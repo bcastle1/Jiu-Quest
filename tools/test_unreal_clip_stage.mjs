@@ -25,6 +25,7 @@ import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { resolveUnityMove } from '../src/unity/bridge.js';
 import { findUnrealClip, unrealClipViews } from '../src/unreal/techniqueClips.js';
+import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 import legHookTakedownTrainingClip from '../src/unreal/legHookTakedownTrainingClip.js';
 import { isOwnerPublishedDraft, techniqueClipReady } from '../src/unreal/techniquePicture.js';
 import { CARD, MAT, TECHNIQUE_IDS, arenaStart, checkArenaWin, checkTraining, curriculumMove, inTraining, openTrainingTechnique, playArena, techniqueStage, watchUnity } from './unreal_technique_checks.mjs';
@@ -298,13 +299,24 @@ try {
   // ---- Techniques: each one switches itself on once every performer it needs has clips ----
   // Every curriculum technique has a clip id, so any of them can be ready.
   const ready = TECHNIQUE_IDS.filter((moveId) => techniqueClipReady(moveId, unrealClipViews));
+  const outcomes = TECHNIQUE_IDS.filter((moveId) => gameplayClipViews(moveId).some((clip) => clip.kind === 'outcome'));
   const ownerDrafts = TECHNIQUE_IDS.filter((moveId) => unrealClipViews(moveId, 'fighter').some(isOwnerPublishedDraft));
   const trainingOnly = legHookTakedownTrainingClip.moveId;
-  const waiting = TECHNIQUE_IDS.filter((moveId) => moveId !== trainingOnly && !ready.includes(moveId) && !ownerDrafts.includes(moveId));
-  report.techniqueClips = { ready, ownerDrafts, trainingOnly, waiting };
+  const waiting = TECHNIQUE_IDS.filter((moveId) => moveId !== trainingOnly && !ready.includes(moveId) && !ownerDrafts.includes(moveId) && !outcomes.includes(moveId));
+  report.techniqueClips = { ready, ownerDrafts, trainingOnly, outcomes, waiting };
   quietUnity = true;
   const lesson = await open({ viewport: { width: 1440, height: 900 } });
   await checkTraining(page, { base, moveId: trainingOnly, views: [legHookTakedownTrainingClip], unity: watchUnity(page), capture, checks });
+  for (const moveId of outcomes) {
+    assert.ok(techniqueClipReady(moveId, gameplayClipViews), `Both winners must be available for ${moveId}`);
+    await openTrainingTechnique(page, curriculumMove(moveId));
+    const player = techniqueStage(page, CARD);
+    await player.locator('video').waitFor();
+    assert.equal(await player.getAttribute('data-move'), moveId);
+    assert.equal(await player.getAttribute('data-camera'), 'wide');
+    assert.equal(await player.locator('video').getAttribute('src'), gameplayClipViews(moveId)[0].video);
+    assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Match finish');
+  }
   await lesson.close();
   for (const moveId of ready) {
     const views = { fighter: unrealClipViews(moveId, 'fighter'), opponent: unrealClipViews(moveId, 'opponent') };
