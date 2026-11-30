@@ -1,4 +1,4 @@
-/* Standalone Unreal character preview (?preview=unreal). Captured stills only. */
+/* Standalone Unreal character gallery (?preview=unreal). */
 /* This page is outside .app-shell, so nothing in src/game reaches it. It wears
    the same "Main Event" look by writing the same values here: near-black page,
    graphite cards, gold for the accent and the selected view, neutral text.
@@ -156,11 +156,16 @@ body:has(.unreal-preview-page) {
   background: #000;
 }
 
-.unreal-preview-frame img {
+.unreal-preview-frame img,
+.unreal-preview-frame video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.unreal-preview-frame.unreal-preview-film {
+  aspect-ratio: 4 / 3;
 }
 
 .unreal-preview-badge {
@@ -205,7 +210,7 @@ body:has(.unreal-preview-page) {
 
 .unreal-preview-views {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin-top: 12px;
 }
@@ -424,21 +429,21 @@ body:has(.unreal-preview-page) {
   }
 
   .unreal-preview-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
   .unreal-preview-views button {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr);
     gap: 8px;
-    padding: 6px 6px 9px;
+    padding: 6px;
     font-size: 12px;
-    text-align: center;
+    text-align: left;
   }
 
   .unreal-preview-views img {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -447,6 +452,12 @@ body:has(.unreal-preview-page) {
   .unreal-preview-frame {
     aspect-ratio: auto;
     height: clamp(210px, 72svh, 360px);
+  }
+
+  .unreal-preview-frame.unreal-preview-film {
+    max-width: 100%;
+    width: auto;
+    margin: 0 auto;
   }
 }
 

@@ -26,24 +26,40 @@ export function UnrealPreviewCard() {
       />
       <span>
         <strong>Unreal Character Preview</strong>
-        <small>See the new fighter in captured stills</small>
+        <small>View fighter stills and a studio clip</small>
       </span>
       <ChevronRight size={28} aria-hidden="true" />
     </a>
   );
 }
 
-// This route never mounts App, reads saved progress, or writes localStorage.
-// It shows captured stills only: no stream, no Unreal session and no renderer change.
+function selectedIdFromUrl() {
+  return findUnrealRender(new URLSearchParams(window.location.search).get('still')).id;
+}
+
 export default function UnrealCharacterPreview() {
-  const [selectedId, setSelectedId] = useState(UNREAL_CHARACTER_RENDERS[0].id);
+  const [selectedId, setSelectedId] = useState(selectedIdFromUrl);
   const selected = findUnrealRender(selectedId);
 
   useEffect(() => {
     const previous = document.title;
     document.title = 'Unreal character preview · JiuQuest';
-    return () => { document.title = previous; };
+    const onPopState = () => setSelectedId(selectedIdFromUrl());
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      document.title = previous;
+      window.removeEventListener('popstate', onPopState);
+    };
   }, []);
+
+  function selectView(id) {
+    if (id === selectedId) return;
+    const url = new URL(window.location.href);
+    if (id === UNREAL_CHARACTER_RENDERS[0].id) url.searchParams.delete('still');
+    else url.searchParams.set('still', id);
+    window.history.pushState(null, '', url);
+    setSelectedId(id);
+  }
 
   return (
     <main className="unreal-preview-page">
@@ -56,49 +72,69 @@ export default function UnrealCharacterPreview() {
         <div>
           <span className="unreal-preview-eyebrow">UNREAL CHARACTER PREVIEW</span>
           <h1>A first look at the new fighter.</h1>
-          <p>Unedited stills captured from the first character build in Unreal Engine, with the belt still at the waist. The same athlete is now in the Fighter Creator and in the Arena's opening stance. Technique animations in Arena and Training move to Unreal clips one technique at a time; a technique keeps the current characters until the clips it needs are ready.</p>
+          <p>Explore the original Unreal Engine fighter captures and a two-character studio study. The first athlete also appears in the Fighter Creator and the Arena's opening stance.</p>
         </div>
-        <span className="unreal-preview-mode">CAPTURED STILLS<span>Not live gameplay</span></span>
+        <span className="unreal-preview-mode">UNREAL ENGINE<span>Stills and video</span></span>
       </header>
 
       <div className="unreal-preview-grid">
-        <section className="unreal-preview-viewer" aria-label="Character stills">
+        <section className="unreal-preview-viewer" aria-label="Character gallery">
           <figure>
-            <div className="unreal-preview-frame">
-              <img
-                key={selected.id}
-                src={unrealRenderUrl(selected)}
-                alt={selected.alt}
-                width={selected.width}
-                height={selected.height}
-                decoding="async"
-              />
-              <span className="unreal-preview-badge">Unreal Engine capture · still image</span>
+            <div className={selected.video ? 'unreal-preview-frame unreal-preview-film' : 'unreal-preview-frame'}>
+              {selected.video ? (
+                <video
+                  key={selected.id}
+                  src={unrealRenderUrl(selected.video)}
+                  poster={unrealRenderUrl(selected)}
+                  width={selected.width}
+                  height={selected.height}
+                  controls
+                  playsInline
+                  preload="none"
+                  aria-label={selected.alt}
+                  aria-describedby="unreal-preview-caption"
+                />
+              ) : (
+                <>
+                  <img
+                    key={selected.id}
+                    src={unrealRenderUrl(selected)}
+                    alt={selected.alt}
+                    width={selected.width}
+                    height={selected.height}
+                    decoding="async"
+                  />
+                  <span className="unreal-preview-badge">Unreal Engine capture · still image</span>
+                </>
+              )}
             </div>
             <figcaption aria-live="polite">
               <strong>{selected.title}</strong>
-              <span>{selected.caption}</span>
-              <a href={unrealRenderUrl(selected)} target="_blank" rel="noreferrer">Open the full capture <span aria-hidden="true">↗</span></a>
+              <span id="unreal-preview-caption">{selected.caption}</span>
+              <a href={unrealRenderUrl(selected)} target="_blank" rel="noreferrer">{selected.video ? 'Open the full-size still' : 'Open the full capture'} <span aria-hidden="true">↗</span></a>
             </figcaption>
           </figure>
           <div className="unreal-preview-views" role="group" aria-label="Character views">
-            {UNREAL_CHARACTER_RENDERS.map((render) => (
-              <button
-                key={render.id}
-                type="button"
-                aria-pressed={render.id === selected.id}
-                onClick={() => setSelectedId(render.id)}
-              >
-                <img src={unrealRenderUrl(render)} alt="" width={render.width} height={render.height} decoding="async" />
-                <span>{render.label}</span>
-              </button>
-            ))}
+            {UNREAL_CHARACTER_RENDERS.map((render) => {
+              const thumbnail = render.thumbnail ?? render;
+              return (
+                <button
+                  key={render.id}
+                  type="button"
+                  aria-pressed={render.id === selected.id}
+                  onClick={() => selectView(render.id)}
+                >
+                  <img src={unrealRenderUrl(thumbnail)} alt="" width={thumbnail.width} height={thumbnail.height} decoding="async" />
+                  <span>{render.label}</span>
+                </button>
+              );
+            })}
           </div>
         </section>
 
         <aside className="unreal-preview-notes" aria-label="Preview status">
           <div>
-            <span className="unreal-preview-eyebrow">IN THESE STILLS</span>
+            <span className="unreal-preview-eyebrow">IN THE GALLERY</span>
             <ul>
               {UNREAL_PREVIEW_SHOWN.map((item) => <li key={item}>{item}</li>)}
             </ul>
@@ -108,7 +144,7 @@ export default function UnrealCharacterPreview() {
             <ul>
               {UNREAL_PREVIEW_AHEAD.map((item) => <li key={item}>{item}</li>)}
             </ul>
-            <p>Technique animations in Arena and Training move to Unreal clips one technique at a time.</p>
+            <p>Technique animations in Arena and Training move to Unreal clips one technique at a time. Each technique keeps the current characters until its clips are ready.</p>
           </div>
           <p className="unreal-preview-safe">Preview only. Your saved fighters, training repetitions, unlocks, and arena results stay unchanged.</p>
         </aside>

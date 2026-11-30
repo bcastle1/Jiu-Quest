@@ -21,9 +21,32 @@ jobs:
     # evaluating this explicit Windows test environment, with renderer metadata.
     runs-on: windows-2025
     timeout-minutes: 60
+    outputs:
+      source_commit: ${{ steps.source.outputs.commit }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+
+      - name: Identify the source to test and publish
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" != pull_request && "$GITHUB_REF" == refs/heads/main ]]; then
+            trailer="$(git log -1 --format='%(trailers:key=Pages-Source)')"
+            if [[ -n "$trailer" ]]; then
+              # A scoped release can publish the reviewed PR head while other
+              # merged work is still awaiting production. Reject arbitrary refs.
+              [[ "$trailer" =~ ^Pages-Source:\ ([0-9a-f]{40})$ ]]
+              candidate="${BASH_REMATCH[1]}"
+              test "$(git cat-file -p HEAD | sed -n '/^$/q; /^parent /p' | wc -l)" -eq 2
+              test "$(git rev-parse HEAD^2)" = "$candidate"
+              git checkout --detach "$candidate"
+            fi
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -102,7 +125,9 @@ jobs:
           exit "$status"
 
       - name: Record exact release
-        run: node -e "const fs=require('node:fs');const u=JSON.parse(fs.readFileSync('releases/unity/release.json'));fs.writeFileSync('dist/release.json',JSON.stringify({commit:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,repository:process.env.GITHUB_REPOSITORY,combatEngine:'unity',unityArchiveSha256:u.sha256,unitySourceFingerprint:u.sourceFingerprint}))"
+        env:
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
+        run: node -e "const fs=require('node:fs');const u=JSON.parse(fs.readFileSync('releases/unity/release.json'));fs.writeFileSync('dist/release.json',JSON.stringify({commit:process.env.SOURCE_COMMIT,workflowCommit:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,repository:process.env.GITHUB_REPOSITORY,combatEngine:'unity',unityArchiveSha256:u.sha256,unitySourceFingerprint:u.sourceFingerprint}))"
 
       - name: Save reviewable website artifact
         uses: actions/upload-artifact@v4
@@ -140,7 +165,9 @@ jobs:
           path: dist
 
       - name: Verify candidate identity before Pages packaging
-        run: node -e "const a=require('node:assert/strict');const r=require('./dist/release.json');a.equal(r.commit,process.env.GITHUB_SHA);a.equal(String(r.runId),process.env.GITHUB_RUN_ID);a.equal(r.combatEngine,'unity')"
+        env:
+          SOURCE_COMMIT: ${{ needs.build.outputs.source_commit }}
+        run: node -e "const a=require('node:assert/strict');const r=require('./dist/release.json');a.equal(r.commit,process.env.SOURCE_COMMIT);a.equal(r.workflowCommit,process.env.GITHUB_SHA);a.equal(String(r.runId),process.env.GITHUB_RUN_ID);a.equal(r.combatEngine,'unity')"
 
       - name: Package the verified candidate for Pages
         uses: actions/upload-pages-artifact@v4

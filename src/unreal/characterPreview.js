@@ -1,7 +1,4 @@
-// Captured stills of the saved Unreal character. The files are the unedited
-// native viewport captures; their size and SHA-256 are pinned so a replaced or
-// re-encoded image cannot silently keep the "unedited capture" label.
-// Nothing in this module starts a stream or selects the combat renderer.
+// Pinned media from the standalone Unreal character gallery.
 export const UNREAL_PREVIEW_ASSET_ROOT = '/assets/unreal-preview';
 export const UNREAL_PREVIEW_PATH = '/?preview=unreal';
 
@@ -42,18 +39,39 @@ export const UNREAL_CHARACTER_RENDERS = Object.freeze([
     bytes: 210373,
     sha256: 'b43ccbd774426b0923e2ed2f31ab71c405bf052abf63dac1a3439fe113397b10',
   }),
+  Object.freeze({
+    id: 'forearm-study',
+    file: 'forearm-study.webp',
+    label: 'Forearm study',
+    title: 'Two-character forearm study',
+    caption: 'A moving camera shows the hands and sleeves of two standing characters posed in Maya and rendered in Unreal Engine.',
+    alt: 'Unreal Engine close-up capture of a white-gi character holding the bare forearm of a second character in a blue gi.',
+    width: 2048,
+    height: 1536,
+    bytes: 2846186,
+    sha256: '377c17e014b5471073c435799a99e76f8d8661e18a24c7ee6cc0a987b4837c04',
+    thumbnail: Object.freeze({
+      file: 'forearm-study-thumb.webp', width: 320, height: 240,
+      bytes: 9280, sha256: '974c5ee6c4fc3c8683537aead12919a7e9c445657be1a86dbede28327f679456',
+    }),
+    video: Object.freeze({
+      file: 'forearm-study.mp4', width: 1440, height: 1080, duration: 3,
+      bytes: 4068586, sha256: 'a1617151632e87014c5683d768785388f73a16b989de9120cef33a5d629a03f2',
+    }),
+  }),
 ]);
 
-// What the stills themselves show, and what has not been shown anywhere yet.
+// Status for the character gallery and the separate in-game renderer.
 export const UNREAL_PREVIEW_SHOWN = Object.freeze([
   'The new athlete, with face and hair detail',
   'White and navy gi',
   'Standing and walking poses',
+  'A two-character studio study',
 ]);
 
 export const UNREAL_PREVIEW_AHEAD = Object.freeze([
   'Paired grappling movement for two fighters',
-  'Video streamed to your browser',
+  'Live Unreal gameplay streamed to your browser',
   'Unreal technique animations in Arena and Training',
 ]);
 

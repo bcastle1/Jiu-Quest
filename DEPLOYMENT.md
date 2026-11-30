@@ -12,6 +12,8 @@ The app ships `public/CNAME`, so Vite copies `CNAME` into `dist/` during build. 
 
 The workflow runs the arena/persistence regression tests before publishing and writes `release.json` with the exact Git commit and Actions run. After deployment, verify `https://jiuquest.com/release.json` against the release commit and exercise the arena on the custom domain. A successful build alone does not verify the deployed experience.
 
+For a scoped release while other merged changes await publication, branch from the live `release.json` commit and merge the reviewed PR with a merge commit. A `Pages-Source: <full PR head SHA>` trailer in that merge commit selects its second parent for the production build. The workflow tests and builds that checkout, and the existing `github-pages` environment publishes from `main`. The live receipt identifies the deployed source in `commit` and the Actions revision in `workflowCommit`. Without the trailer the workflow builds the triggering revision as usual.
+
 ## Arena artwork
 
 The arena uses original generated anime position illustrations, with reviewed body proportions, as settled outcome snapshots. They are not continuous motion capture or a frame-by-frame demonstration of every technique. `src/arena/outcome.js` owns physical top/control roles independently of the player's perspective.

@@ -18,16 +18,39 @@ import { resolveCombatRenderer } from '../src/unreal/renderer.js';
 
 const publicFile = (url) => readFileSync(fileURLToPath(new URL(`../public${url}`, import.meta.url)));
 
+function pinned(asset) {
+  const bytes = publicFile(unrealRenderUrl(asset));
+  assert.equal(bytes.length, asset.bytes, `${asset.file} size`);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), asset.sha256, `${asset.file} hash`);
+  return bytes;
+}
+
 test('every published still is the exact pinned Unreal capture', () => {
-  assert.equal(UNREAL_CHARACTER_RENDERS.length, 3);
+  assert.deepEqual(UNREAL_CHARACTER_RENDERS.map(({ id }) => id), ['white-gi', 'close-up', 'navy-gi-walk', 'forearm-study']);
   for (const render of UNREAL_CHARACTER_RENDERS) {
-    const bytes = publicFile(unrealRenderUrl(render));
-    assert.equal(bytes.length, render.bytes, `${render.file} size`);
-    assert.equal(createHash('sha256').update(bytes).digest('hex'), render.sha256, `${render.file} was replaced or re-encoded`);
-    assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], `${render.file} is not a PNG`);
-    assert.equal(bytes.readUInt32BE(16), render.width, `${render.file} width`);
-    assert.equal(bytes.readUInt32BE(20), render.height, `${render.file} height`);
+    const bytes = pinned(render);
+    if (render.file.endsWith('.png')) {
+      assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+      assert.equal(bytes.readUInt32BE(16), render.width);
+      assert.equal(bytes.readUInt32BE(20), render.height);
+    } else {
+      assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8L');
+      const size = bytes.readUInt32LE(21);
+      assert.equal((size & 0x3fff) + 1, render.width);
+      assert.equal(((size >>> 14) & 0x3fff) + 1, render.height);
+    }
   }
+});
+
+test('the studio study has a pinned MP4 and a small WebP tile', () => {
+  const { video, thumbnail } = findUnrealRender('forearm-study');
+  assert.equal(pinned(video).toString('ascii', 4, 8), 'ftyp');
+  const tile = pinned(thumbnail);
+  assert.equal(tile.toString('ascii', 8, 16), 'WEBPVP8 ');
+  assert.equal(tile.readUInt16LE(26) & 0x3fff, thumbnail.width);
+  assert.equal(tile.readUInt16LE(28) & 0x3fff, thumbnail.height);
+  assert.ok(tile.length < 20000);
+  for (const render of UNREAL_CHARACTER_RENDERS.slice(0, 3)) assert.equal(render.video, undefined);
 });
 
 test('each view has its own id, file, label and description', () => {
@@ -36,7 +59,7 @@ test('each view has its own id, file, label and description', () => {
   }
   for (const render of UNREAL_CHARACTER_RENDERS) {
     assert.match(render.id, /^[a-z-]+$/);
-    assert.match(render.file, /^[a-z-]+\.png$/);
+    assert.match(render.file, /^[a-z-]+\.(png|webp)$/);
     assert.ok(render.caption.length > 20 && render.alt.length > 40, `${render.id} needs a caption and alternative text`);
     assert.match(render.alt, /^Unreal Engine (close-up )?capture/);
     assert.equal(unrealRenderUrl(render), `${UNREAL_PREVIEW_ASSET_ROOT}/${render.file}`);
@@ -48,6 +71,7 @@ test('each view has its own id, file, label and description', () => {
 
 test('standalone preview pages are selected only by their exact names', () => {
   assert.equal(resolvePreviewPage('?preview=unreal'), 'unreal');
+  assert.equal(resolvePreviewPage('?preview=unreal&still=forearm-study'), 'unreal');
   assert.equal(resolvePreviewPage('?engine=snapshot&preview=unreal'), 'unreal');
   assert.equal(resolvePreviewPage('?preview=unity'), 'unity');
   assert.equal(resolvePreviewPage(new URL(UNREAL_PREVIEW_PATH, 'https://jiuquest.com').search), 'unreal');

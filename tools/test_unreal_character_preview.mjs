@@ -1,7 +1,4 @@
-// Verifies the built Unreal character preview in a real browser: the pinned
-// stills decode, every view can be selected, the page fits phones, and nothing
-// starts a player, a stream or a saved-progress write. It checks still images
-// only. It does not run Unreal, render characters or establish video.
+// Exercises image and video playback on the standalone Unreal gallery.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -16,8 +13,9 @@ await mkdir(artifacts, { recursive: true });
 const checks = [], images = [], errors = [], consoleErrors = [], failedResponses = [], layouts = [];
 const runner = runnerNetwork('unreal-character-preview');
 const browserOptions = { headless: true, args: ['--enable-unsafe-swiftshader'], ...(process.env.JIUQUEST_BROWSER_CHANNEL ? { channel: process.env.JIUQUEST_BROWSER_CHANNEL } : {}), ...(process.env.JIUQUEST_BROWSER_EXECUTABLE ? { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE } : {}) };
-const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
-const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Captured still images in desktop Chromium with phone viewport emulation. No Unreal runtime, stream or physical device.' };
+const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Standalone studio captures and video playback in desktop Chromium with phone viewport emulation.' };
+const study = UNREAL_CHARACTER_RENDERS.find(({ id }) => id === 'forearm-study');
 let browser, server, page;
 
 async function staticSite() {
@@ -28,7 +26,17 @@ async function staticSite() {
       const file = resolve(root, `.${pathname.endsWith('/') ? `${pathname}index.html` : pathname}`);
       if (!file.startsWith(`${root}${sep}`)) { response.writeHead(403); response.end(); return; }
       const body = await readFile(file);
-      response.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
+      const headers = { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes' };
+      const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
+      if (range) {
+        const start = Number(range[1]);
+        const end = range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+        if (start > end) { response.writeHead(416, { 'Content-Range': `bytes */${body.length}` }); response.end(); return; }
+        response.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${body.length}`, 'Content-Length': end - start + 1 });
+        response.end(body.subarray(start, end + 1));
+        return;
+      }
+      response.writeHead(200, { ...headers, 'Content-Length': body.length });
       response.end(body);
     } catch { response.writeHead(404); response.end('Not found'); }
   });
@@ -56,16 +64,50 @@ const mainImage = () => page.locator('.unreal-preview-frame img');
 const viewButton = (render) => page.getByRole('group', { name: 'Character views', exact: true }).getByRole('button', { name: render.label, exact: true });
 
 async function shown(render) {
-  await page.waitForFunction((url) => {
-    const image = document.querySelector('.unreal-preview-frame img');
-    return image?.complete && image.naturalWidth > 0 && new URL(image.src).pathname === url;
-  }, unrealRenderUrl(render));
-  assert.deepEqual(await mainImage().evaluate((image) => [image.naturalWidth, image.naturalHeight]), [render.width, render.height], `${render.file} must decode at its captured size`);
-  assert.equal(await mainImage().getAttribute('alt'), render.alt);
+  if (render.video) {
+    const video = page.locator('.unreal-preview-frame video');
+    await video.waitFor();
+    assert.equal(await video.getAttribute('src'), unrealRenderUrl(render.video));
+    assert.equal(await video.getAttribute('poster'), unrealRenderUrl(render));
+    assert.equal(await video.getAttribute('aria-label'), render.alt);
+    assert.equal(await video.evaluate((el) => el.controls && el.playsInline && !el.autoplay && el.preload === 'none'), true);
+    assert.deepEqual(await video.evaluate(async (el) => {
+      const poster = new Image();
+      poster.src = el.poster;
+      await poster.decode();
+      return [poster.naturalWidth, poster.naturalHeight];
+    }), [render.width, render.height]);
+    assert.equal(await viewButton(render).locator('img').getAttribute('src'), unrealRenderUrl(render.thumbnail));
+  } else {
+    await page.waitForFunction((url) => {
+      const image = document.querySelector('.unreal-preview-frame img');
+      return image?.complete && image.naturalWidth > 0 && new URL(image.src).pathname === url;
+    }, unrealRenderUrl(render));
+    assert.deepEqual(await mainImage().evaluate((image) => [image.naturalWidth, image.naturalHeight]), [render.width, render.height]);
+    assert.equal(await mainImage().getAttribute('alt'), render.alt);
+  }
   assert.equal(await page.locator('.unreal-preview-viewer figcaption strong').innerText(), render.title);
   assert.equal(await page.locator('.unreal-preview-viewer figcaption a').getAttribute('href'), unrealRenderUrl(render));
   assert.equal(await viewButton(render).getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('.unreal-preview-views button[aria-pressed="true"]').count(), 1);
+}
+
+async function playStudy() {
+  const video = page.locator('.unreal-preview-frame video');
+  assert.equal(await video.evaluate((el) => el.paused), true);
+  await video.evaluate((el) => el.play());
+  await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.1);
+  const media = await video.evaluate((el) => {
+    el.pause();
+    el.currentTime = el.duration - 0.25;
+    return [el.videoWidth, el.videoHeight, el.duration];
+  });
+  assert.deepEqual(media.slice(0, 2), [study.video.width, study.video.height]);
+  assert.ok(Math.abs(media[2] - study.video.duration) < 0.05);
+  await page.waitForFunction(() => {
+    const el = document.querySelector('video');
+    return el.paused && !el.seeking && el.currentTime >= el.duration - 0.3;
+  });
 }
 
 async function capture(name) {
@@ -87,12 +129,12 @@ try {
   const desktop = await open({ viewport: { width: 1440, height: 1000 } });
   await page.goto(`${base}${UNREAL_PREVIEW_PATH}`); await previewReady();
   assert.match(await page.locator('.unreal-preview-intro').innerText(), /UNREAL CHARACTER PREVIEW/);
-  assert.match(await page.locator('.unreal-preview-intro').innerText(), /CAPTURED STILLS\s+Not live gameplay/);
-  assert.match(await page.locator('.unreal-preview-intro').innerText(), /Technique animations in Arena and Training move to Unreal clips one technique at a time; a technique keeps the current characters until the clips it needs are ready\./);
+  assert.match(await page.locator('.unreal-preview-intro').innerText(), /Stills and video/);
+  assert.match(await page.locator('.unreal-preview-notes').innerText(), /Technique animations in Arena and Training move to Unreal clips one technique at a time/);
   assert.equal(await page.locator('.unreal-preview-badge').innerText(), 'Unreal Engine capture · still image');
   assert.equal(await page.title(), 'Unreal character preview · JiuQuest');
   assert.equal(await page.getByRole('link', { name: /^Return to JiuQuest/ }).getAttribute('href'), '/');
-  checks.push('The page is labeled as captured Unreal stills, not live gameplay, and says technique animations in Arena and Training move to Unreal clips one technique at a time, each keeping the current characters until the clips it needs are ready.');
+  checks.push('The gallery identifies its captured media and opens on the original white-gi still.');
 
   await capture('desktop-white-gi');
   for (const render of [...UNREAL_CHARACTER_RENDERS.slice(1), UNREAL_CHARACTER_RENDERS[0]]) {
@@ -104,12 +146,36 @@ try {
   const frame = await page.locator('.unreal-preview-frame').boundingBox();
   assert.ok(Math.abs(frame.width / frame.height - 1018 / 556) < 0.01, 'Desktop shows the whole capture, uncropped.');
   await viewButton(UNREAL_CHARACTER_RENDERS[2]).focus(); await page.keyboard.press('Enter'); await shown(UNREAL_CHARACTER_RENDERS[2]);
-  checks.push('All three pinned captures decode at 1018 by 556 and can be selected by pointer and keyboard; desktop shows each one uncropped.');
+  checks.push('All four entries can be selected, full-size stills decode at their recorded dimensions, and keyboard selection works.');
 
   assert.equal(await page.locator('canvas, iframe, video, .unity-stage, .app-shell').count(), 0);
   assert.deepEqual(await page.evaluate(() => window.__progressWrites), []);
   assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('jiuquest:')).length), 0);
-  checks.push('The preview mounts no player, stream or game shell and reads or writes no saved progress.');
+  checks.push('Still entries mount no video or game shell and create no saved progress.');
+
+  const studioHref = `${base}${UNREAL_PREVIEW_PATH}&still=forearm-study`;
+  const studyRequests = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === unrealRenderUrl(study.video)) studyRequests.push(request.url());
+  });
+  await page.goto(studioHref); await shown(study);
+  assert.deepEqual(studyRequests, [], 'the paused studio entry should not fetch the MP4 before playback');
+  await playStudy();
+  assert.ok(studyRequests.length > 0, 'playback fetches the MP4');
+  const fullImage = page.waitForEvent('popup');
+  await page.getByRole('link', { name: 'Open the full-size still' }).click();
+  const imageTab = await fullImage;
+  await imageTab.waitForLoadState();
+  assert.equal(new URL(imageTab.url()).pathname, unrealRenderUrl(study));
+  assert.deepEqual(await imageTab.locator('img').evaluate((el) => [el.naturalWidth, el.naturalHeight]), [study.width, study.height]);
+  await imageTab.close();
+  await viewButton(UNREAL_CHARACTER_RENDERS[0]).click(); await shown(UNREAL_CHARACTER_RENDERS[0]);
+  assert.equal(new URL(page.url()).searchParams.has('still'), false);
+  await page.goBack(); await shown(study);
+  await page.reload(); await shown(study);
+  await page.goForward(); await shown(UNREAL_CHARACTER_RENDERS[0]);
+  await page.goto(`${base}${UNREAL_PREVIEW_PATH}&still=unknown`); await shown(UNREAL_CHARACTER_RENDERS[0]);
+  checks.push('The direct studio URL, history, refresh, unknown selection fallback, full-size still, video playback, pause and seek all work.');
 
   await page.goto(base);
   const card = page.getByRole('link', { name: /^Unreal Character Preview/ });
@@ -143,6 +209,12 @@ try {
       await viewButton(render).tap(); await shown(render);
       assert.equal(await fits(), true);
     }
+    const film = page.locator('.unreal-preview-frame video');
+    assert.equal(await film.evaluate((el) => getComputedStyle(el).objectFit), 'contain');
+    const box = await film.boundingBox();
+    assert.ok(Math.abs(box.width / box.height - 4 / 3) < 0.01, 'the studio capture keeps its full 4:3 frame');
+    if (viewport.width > viewport.height) assert.ok(box.height < viewport.height);
+    if (viewport.width === 390) await playStudy();
     await capture(`phone-${viewport.width}x${viewport.height}`);
     assert.deepEqual(await page.evaluate(() => window.__progressWrites), []);
     await phone.close();
