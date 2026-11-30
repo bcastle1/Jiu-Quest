@@ -1,0 +1,11 @@
+{
+  "expected_project_directory": "C:/Users/erikc/JQRuntime/ArmbarMocap_20261129",
+  "source_video": "C:/Users/erikc/OneDrive/Desktop/1 Armbar.mp4",
+  "source_sha256": "764e3b3c5b6c434898069c79778f170e181e0b4b33e0f4f08c66bb148de3b821",
+  "start_frame": 108,
+  "end_frame_exclusive": 180,
+  "source_frame_rate": 24,
+  "enable_foot_locking": false,
+  "content_root": "/Game/ArmbarMarkerless",
+  "note": "First diagnostic trial: original video frames 108..179, 4.5 to 7.5 seconds. Foot locking disabled for a grounded grappling movement. Two overlapping performers and loose gis are outside Epic's recommended single-performer capture conditions. No technique acceptance is implied."
+}

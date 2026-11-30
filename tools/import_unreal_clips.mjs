@@ -24,13 +24,17 @@
 // plays once, shows the player's athlete (the `fighter`), is 1280 by 720 at 30
 // frames a second and 45 to 240 frames long, and needs an acceptance line
 // exactly as a technique clip does.
-// Nothing this tool imports reads the clip list it writes
-// (src/unreal/techniqueClips.data.js), so it runs when that file is missing or
-// broken and writes it again.
+// Full imports do not read the generated clip list, so they also run when
+// that file is missing or broken. Append reads its generated rows as JSON
+// data, without executing the module.
 //
 // Usage:
 //   node tools/import_unreal_clips.mjs <Unreal-render-pack/clips> <ffmpeg bin dir> [--out <dir>] [--acceptance <file>]
 //
+// --append retains the exact published rows and adds only previously absent
+// move/performer/camera entries. It rejects collisions before copying files.
+// With --out, append requires the existing list and pinned media under that
+// output directory; seed a rehearsal directory with the published files first.
 // --out writes public/assets/unreal-clips/... and src/unreal/techniqueClips.data.js
 // under <dir> instead of this working copy (a dry run). --acceptance reads another
 // acceptance list (for a rehearsal). The render pack is not in this repository.
@@ -195,9 +199,57 @@ function pictureSize(ffbin, file) {
   return [stream.width, stream.height];
 }
 
-export function importClips({ source, ffbin, out = ROOT, acceptance }) {
+export function parsePublishedClipRows(text) {
+  // renderDataFile emits one JSON object per frozen row. Parse only that
+  // grammar: a generated file must never execute code while being retained.
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.trim())
+    .filter(line => line && !line.startsWith('//'));
+  if (lines.shift() !== 'export default Object.freeze([' || lines.pop() !== ']);') fail('append needs an intact generated clip list');
+  return lines.map((line) => {
+    const match = /^Object\.freeze\((\{.*\})\),$/.exec(line);
+    if (!match) fail('append clip rows must contain only generated JSON data');
+    try { return JSON.parse(match[1]); } catch { fail('append clip row is not valid JSON data'); }
+  });
+}
+
+export function mergeClipRows(existing, incoming) {
+  if (!Array.isArray(existing) || !Array.isArray(incoming)) fail('clip rows must be arrays');
+  const retainedDrafts = new Set(existing.filter(row => row.draft === true).map(row => row.moveId));
+  for (const row of incoming) {
+    if (retainedDrafts.has(row.moveId)) fail(`append cannot combine another take with retained draft ${row.moveId}; replace it using a complete reviewed pack`);
+  }
+  const keys = new Set();
+  const timings = new Map();
+  for (const row of [...existing, ...incoming]) {
+    const key = `${row.moveId}/${row.performerSide}/${row.camera}`;
+    if (keys.has(key)) fail(`append would replace published clip ${key}; use a complete reviewed pack to replace a clip`);
+    keys.add(key);
+    if (isTechnique(row.moveId) || isMatchMoment(row.moveId)) {
+      const group = `${row.moveId}/${row.performerSide}`;
+      const prior = timings.get(group);
+      if (prior && (prior.frames !== row.frames || Number(prior.fps) !== Number(row.fps))) {
+        fail(`${key}: every view of one performer must have the same frame count and fps, including retained views`);
+      }
+      timings.set(group, prior ?? row);
+    }
+  }
+  return [...existing, ...incoming].sort((a, b) => (a.moveId < b.moveId ? -1 : a.moveId > b.moveId ? 1 : 0)
+    || PERFORMERS.indexOf(a.performerSide) - PERFORMERS.indexOf(b.performerSide)
+    || CAMERAS.indexOf(a.camera) - CAMERAS.indexOf(b.camera));
+}
+
+export function importClips({ source, ffbin, out = ROOT, acceptance, existingClips = [] }) {
   const entries = JSON.parse(readFileSync(path.join(source, 'technique-clips.json'), 'utf8'));
   const { selected, draftsLeftOut, notAccepted } = selectEntries(entries, acceptance);
+  mergeClipRows(existingClips, selected); // Fail before any output mutation.
+  for (const clip of existingClips) {
+    const stem = `${clip.moveId}/${clip.performerSide}-${clip.camera}`;
+    for (const [field, suffix, size, hash] of [['video', '.mp4', clip.bytes, clip.sha256], ['poster', '.webp', clip.posterBytes, clip.posterSha256]]) {
+      if (clip[field] !== `/assets/unreal-clips/${stem}${suffix}`) fail(`unexpected retained ${field} path`);
+      const file = path.join(out, PUBLIC, `${stem}${suffix}`);
+      if (statSync(file).size !== size || sha256(file) !== hash) fail(`retained ${field} differs from its published pin: ${clip[field]}`);
+    }
+  }
   const clips = [];
   for (const entry of selected) {
     const stem = `${entry.moveId}/${entry.performerSide}-${entry.camera}`;
@@ -235,13 +287,16 @@ export function importClips({ source, ffbin, out = ROOT, acceptance }) {
   }
   const data = path.join(out, DATA);
   mkdirSync(path.dirname(data), { recursive: true });
-  writeFileSync(data, renderDataFile(clips));
+  writeFileSync(data, renderDataFile(mergeClipRows(existingClips, clips)));
   return { clips: clips.length, moves: [...new Set(clips.map((clip) => clip.moveId))].sort(), draftsLeftOut, notAccepted,
     videoBytes: clips.reduce((sum, clip) => sum + clip.bytes, 0), posterBytes: clips.reduce((sum, clip) => sum + clip.posterBytes, 0) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);
+  const appendAt = args.indexOf('--append');
+  const append = appendAt >= 0;
+  if (append) args.splice(appendAt, 1);
   const option = (name) => {
     const at = args.indexOf(name);
     if (at < 0) return undefined;
@@ -253,12 +308,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const acceptanceFile = option('--acceptance') ?? path.join(ROOT, ACCEPTANCE);
   const [source, ffbin] = args;
   if (!source || !ffbin || args.length !== 2) {
-    console.error('usage: node tools/import_unreal_clips.mjs <Unreal-render-pack/clips> <ffmpeg bin dir> [--out <dir>] [--acceptance <file>]');
+    console.error('usage: node tools/import_unreal_clips.mjs <Unreal-render-pack/clips> <ffmpeg bin dir> [--out <dir>] [--acceptance <file>] [--append]');
     process.exit(2);
   }
   const acceptance = JSON.parse(readFileSync(acceptanceFile, 'utf8'));
   const target = out ? path.resolve(out) : ROOT;
-  console.log(JSON.stringify(importClips({ source, ffbin, out: target, acceptance }), null, 2));
+  const existingClips = append ? parsePublishedClipRows(readFileSync(path.join(target, DATA), 'utf8')) : [];
+  console.log(JSON.stringify(importClips({ source, ffbin, out: target, acceptance, existingClips }), null, 2));
   const unpinned = filesWithoutRow(target);
   if (unpinned.length) {
     console.error(`The list just written has no row for: ${unpinned.join(', ')}.\nIf that is the owner-published draft, put its row back now: node tools/publish_unreal_clip_draft.mjs --restore (docs/unreal-integration.md, "Owner-published double-leg draft").`);

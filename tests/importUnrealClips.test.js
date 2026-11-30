@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { MATCH_MOMENT_CLIP, readAcceptance, renderDataFile, selectEntries, TECHNIQUE_IDS } from '../tools/import_unreal_clips.mjs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { importClips, MATCH_MOMENT_CLIP, mergeClipRows, parsePublishedClipRows, readAcceptance, renderDataFile, selectEntries, TECHNIQUE_IDS } from '../tools/import_unreal_clips.mjs';
 import { allMoves } from '../src/data/curriculum.js';
 import { UNITY_PREVIEWS, resolveUnityMove } from '../src/unity/bridge.js';
 import { MATCH_MOMENT_IDS } from '../src/unreal/matchMoments.js';
@@ -22,6 +25,66 @@ const clipOf = (moveId, performerSide, camera, extra = {}) => entry(moveId, perf
 const technique = (performerSide, camera, extra = {}) => clipOf('double_leg', performerSide, camera, extra);
 const accept = (clip) => ({ file: clip.file, sha256: clip.sha256, acceptedOn: '2026-11-13' });
 const files = (result) => result.selected.map((clip) => clip.file);
+
+test('partial delivery preserves published drafts and pins while adding both armbar performers', () => {
+  const retained = Object.freeze({ ...technique('fighter', 'side'), draft: true, ownerDraftPublishedOn: '2026-11-18' });
+  const fighter = clipOf('straight_armlock_mount', 'fighter', 'side');
+  const opponent = clipOf('straight_armlock_mount', 'opponent', 'side');
+  const combined = mergeClipRows([retained], [opponent, fighter]);
+  assert.deepEqual(combined, [retained, fighter, opponent]);
+  assert.equal(combined[0], retained);
+  assert.throws(() => mergeClipRows([retained], [{ ...retained, sha256: hash('f') }]), /retained draft/);
+  assert.throws(() => mergeClipRows([fighter], [{ ...fighter, sha256: hash('f') }]), /append would replace published clip/);
+  assert.throws(() => mergeClipRows([], [fighter, fighter]), /append would replace published clip/);
+});
+
+test('append parses published pins and draft notes as data without executing the generated file', () => {
+  const source = readFileSync(new URL('../src/unreal/techniqueClips.data.js', import.meta.url), 'utf8');
+  assert.deepEqual(parsePublishedClipRows(source), published);
+  const special = [{ ...published[0], draftNotice: 'Quotes " and text Object.freeze({}), stay literal.' }];
+  assert.deepEqual(parsePublishedClipRows(renderDataFile(special)), special);
+  assert.deepEqual(parsePublishedClipRows(renderDataFile([])), []);
+  assert.throws(() => parsePublishedClipRows('globalThis.appendExecuted = true;\n' + source), /intact generated/);
+  assert.throws(() => parsePublishedClipRows('export default Object.freeze([\nObject.freeze({"moveId": (() => "x")()}),\n]);'), /JSON data/);
+  assert.throws(() => parsePublishedClipRows('<<<<<<< HEAD\n' + source), /intact generated/);
+});
+
+test('append checks camera timing across retained and incoming views and cannot mix an owner draft with a new take', () => {
+  const retained = clipOf('straight_armlock_mount', 'fighter', 'side');
+  const front = clipOf('straight_armlock_mount', 'fighter', 'front');
+  assert.equal(mergeClipRows([retained], [front]).length, 2);
+  assert.throws(() => mergeClipRows([retained], [{ ...front, frames: 120, durationSeconds: 4 }]), /same frame count and fps/);
+  assert.throws(() => mergeClipRows([retained], [{ ...front, fps: 60, durationSeconds: 2.1 }]), /same frame count and fps/);
+  // Different performers may use different timing; their views never share a seek clock.
+  assert.equal(mergeClipRows([retained], [clipOf('straight_armlock_mount', 'opponent', 'side', { frames: 120, durationSeconds: 4 })]).length, 2);
+  assert.throws(() => mergeClipRows([{ ...technique('fighter', 'side'), draft: true }], [technique('opponent', 'side')]), /retained draft/);
+});
+
+test('append verifies retained media pins before changing the generated list', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'jiuquest-append-pins-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const source = join(folder, 'pack'), out = join(folder, 'site');
+  mkdirSync(source, { recursive: true });
+  writeFileSync(join(source, 'technique-clips.json'), '[]');
+  const media = join(out, 'public/assets/unreal-clips/double_leg');
+  const data = join(out, 'src/unreal/techniqueClips.data.js');
+  mkdirSync(media, { recursive: true });
+  mkdirSync(join(out, 'src/unreal'), { recursive: true });
+  const video = Buffer.from('retained-video'), poster = Buffer.from('retained-poster');
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  const row = { ...published.find(clip => clip.draft === true),
+    bytes: video.length, sha256: digest(video), posterBytes: poster.length, posterSha256: digest(poster) };
+  writeFileSync(join(media, 'fighter-side.mp4'), video);
+  writeFileSync(join(media, 'fighter-side.webp'), poster);
+  const original = renderDataFile([row]);
+  writeFileSync(data, original);
+  const options = { source, out, ffbin: join(folder, 'no-ffmpeg-needed'), existingClips: [row], acceptance: [] };
+  assert.equal(importClips(options).clips, 0);
+  assert.equal(readFileSync(data, 'utf8'), original);
+  writeFileSync(join(media, 'fighter-side.webp'), Buffer.from('replaced-poster'));
+  assert.throws(() => importClips(options), /retained poster differs from its published pin/);
+  assert.equal(readFileSync(data, 'utf8'), original, 'a failed pin check must not rewrite the clip list');
+});
 
 test('a draft is held and listed, whatever it is', () => {
   const result = selectEntries([entry('standing_stance', 'fighter', 'side'), technique('fighter', 'side', { draft: true })], []);
