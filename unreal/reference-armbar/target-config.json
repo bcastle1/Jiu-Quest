@@ -1,0 +1,259 @@
+{
+  "target": {
+    "bodyMesh": "/Game/HumanGiRuntime_20261110_180508/AthleteGi/Body/SKM_MHC_GiRuntimeInput_20261110_180508_BodyMesh.SKM_MHC_GiRuntimeInput_20261110_180508_BodyMesh",
+    "bodySkeleton": "/MetaHumanCharacter/Female/Medium/NormalWeight/Body/metahuman_base_skel.metahuman_base_skel",
+    "installedTargetRig": "/MetaHumanCharacter/Animation/Retargeting/IK_MH_IKRig.IK_MH_IKRig",
+    "targetRootMotionBoneMustBe": "root",
+    "targetPelvisMustBe": "pelvis",
+    "renderBlueprint": "/Game/CharacterVariants/PackAHipBelt_20261110/BP_AthleteGi_HipBelt",
+    "geometryLod": 0
+  },
+  "chainMappingTemplate": [
+    {
+      "chain": "Root",
+      "source": [
+        "root",
+        "root"
+      ],
+      "target": [
+        "Root",
+        "Root"
+      ]
+    },
+    {
+      "chain": "Spine",
+      "source": [
+        "spine_01",
+        "spine_03"
+      ],
+      "target": [
+        "spine_01",
+        "spine_05"
+      ]
+    },
+    {
+      "chain": "Neck",
+      "source": [
+        "neck_01",
+        "neck_01"
+      ],
+      "target": [
+        "neck_01",
+        "neck_02"
+      ]
+    },
+    {
+      "chain": "Head",
+      "source": [
+        "Head",
+        "Head"
+      ],
+      "target": [
+        "Head",
+        "Head"
+      ]
+    },
+    {
+      "chain": "LeftLeg",
+      "source": [
+        "thigh_l",
+        "ball_l"
+      ],
+      "target": [
+        "thigh_l",
+        "ball_l"
+      ],
+      "targetGoal": "LeftFootIK"
+    },
+    {
+      "chain": "LeftClavicle",
+      "source": [
+        "clavicle_l",
+        "clavicle_l"
+      ],
+      "target": [
+        "clavicle_l",
+        "clavicle_l"
+      ],
+      "targetGoal": null
+    },
+    {
+      "chain": "LeftArm",
+      "source": [
+        "upperarm_l",
+        "hand_l"
+      ],
+      "target": [
+        "upperarm_l",
+        "hand_l"
+      ],
+      "targetGoal": "LeftHandIK"
+    },
+    {
+      "chain": "LeftThumb",
+      "source": [
+        "thumb_01_l",
+        "thumb_03_l"
+      ],
+      "target": [
+        "thumb_01_l",
+        "thumb_03_l"
+      ]
+    },
+    {
+      "chain": "LeftIndex",
+      "source": [
+        "index_01_l",
+        "index_03_l"
+      ],
+      "target": [
+        "index_01_l",
+        "index_03_l"
+      ]
+    },
+    {
+      "chain": "LeftMiddle",
+      "source": [
+        "middle_01_l",
+        "middle_03_l"
+      ],
+      "target": [
+        "middle_01_l",
+        "middle_03_l"
+      ]
+    },
+    {
+      "chain": "LeftRing",
+      "source": [
+        "ring_01_l",
+        "ring_03_l"
+      ],
+      "target": [
+        "ring_01_l",
+        "ring_03_l"
+      ]
+    },
+    {
+      "chain": "LeftPinky",
+      "source": [
+        "pinky_01_l",
+        "pinky_03_l"
+      ],
+      "target": [
+        "pinky_01_l",
+        "pinky_03_l"
+      ]
+    },
+    {
+      "chain": "RightLeg",
+      "source": [
+        "thigh_r",
+        "ball_r"
+      ],
+      "target": [
+        "thigh_r",
+        "ball_r"
+      ],
+      "targetGoal": "RightFootIK"
+    },
+    {
+      "chain": "RightClavicle",
+      "source": [
+        "clavicle_r",
+        "clavicle_r"
+      ],
+      "target": [
+        "clavicle_r",
+        "clavicle_r"
+      ],
+      "targetGoal": null
+    },
+    {
+      "chain": "RightArm",
+      "source": [
+        "upperarm_r",
+        "hand_r"
+      ],
+      "target": [
+        "upperarm_r",
+        "hand_r"
+      ],
+      "targetGoal": "RightHandIK"
+    },
+    {
+      "chain": "RightThumb",
+      "source": [
+        "thumb_01_r",
+        "thumb_03_r"
+      ],
+      "target": [
+        "thumb_01_r",
+        "thumb_03_r"
+      ]
+    },
+    {
+      "chain": "RightIndex",
+      "source": [
+        "index_01_r",
+        "index_03_r"
+      ],
+      "target": [
+        "index_01_r",
+        "index_03_r"
+      ]
+    },
+    {
+      "chain": "RightMiddle",
+      "source": [
+        "middle_01_r",
+        "middle_03_r"
+      ],
+      "target": [
+        "middle_01_r",
+        "middle_03_r"
+      ]
+    },
+    {
+      "chain": "RightRing",
+      "source": [
+        "ring_01_r",
+        "ring_03_r"
+      ],
+      "target": [
+        "ring_01_r",
+        "ring_03_r"
+      ]
+    },
+    {
+      "chain": "RightPinky",
+      "source": [
+        "pinky_01_r",
+        "pinky_03_r"
+      ],
+      "target": [
+        "pinky_01_r",
+        "pinky_03_r"
+      ]
+    }
+  ],
+  "unmappedTargetChains": [
+    "LeftIndexMetacarpal",
+    "LeftMiddleMetacarpal",
+    "LeftRingMetacarpal",
+    "LeftPinkyMetacarpal",
+    "RightIndexMetacarpal",
+    "RightMiddleMetacarpal",
+    "RightRingMetacarpal",
+    "RightPinkyMetacarpal"
+  ],
+  "renderAppearance": {
+    "existingNativeBlueprint": "/Game/CharacterVariants/PackAHipBelt_20261110/BP_AthleteGi_HipBelt",
+    "attackerOutfit": "/Game/AthleticFit_20261117/MotionNapeV1/SK_standing_tail_gi_AthleticNapeV1.SK_standing_tail_gi_AthleticNapeV1",
+    "defenderOutfit": "/Game/AthleticFit_20261117/MotionNapeV1/SK_standing_gi_AthleticNapeV1.SK_standing_gi_AthleticNapeV1",
+    "faceMesh": "/Game/HumanGiRuntime_20261110_180508/AthleteGi/Face/SKM_MHC_GiRuntimeInput_20261110_180508_FaceMesh.SKM_MHC_GiRuntimeInput_20261110_180508_FaceMesh",
+    "nativeGiMaterial": "/Game/HumanGiRuntime_20261110_180508/AthleteGi/Clothing/MI_WI_Karate_Male_M_Karate_Male.MI_WI_Karate_Male_M_Karate_Male",
+    "latestPublishedLook": "Athletic MotionNapeV1 with Standard original face and SideSweptFringe hair",
+    "referenceReceipt": "C:/Users/erikc/JQRuntime/ClaudeLook/athletic-motion-20261118/finalpack/proof/double_leg-fighter-side/native-report.json",
+    "note": "Saved native gi derivatives exist in PackB. Hair and face remain blueprint native; no new facial appearance is invented."
+  }
+}

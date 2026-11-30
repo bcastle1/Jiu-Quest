@@ -168,15 +168,21 @@ function checkLabels(state, { clip, title, performer, reducedMotion = false }) {
 }
 
 // Opens Training on the technique and checks the whole study stage. `views` are
-// the fighter's views in button order; `unity` is watchUnity(page).
-export async function checkTraining(page, { base, moveId, views, unity, capture, checks }) {
+// the fighter's views in button order; `unity` is watchUnity(page). An optional
+// beforeMark hook may settle the default preview before measuring the selected
+// technique. The measurement still starts before any technique-selection click.
+export async function checkTraining(page, { base, moveId, views, unity, capture, checks, beforeMark }) {
   const move = curriculumMove(moveId);
   const clip = openingView(moveId, views);
   await page.goto(`${base}/`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
+  if (beforeMark) await beforeMark(page);
   const mark = unity.count();
   await openTrainingTechnique(page, move);
   await page.locator(`${CARD} .unreal-clip-stage[data-kind="technique"][data-move="${moveId}"]`).waitFor();
+  // The phone sidebar can leave the preview below the viewport; real clips
+  // correctly pause while off screen. Reveal it through normal scrolling.
+  await techniqueStage(page, CARD).scrollIntoViewIfNeeded();
   assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Movement preview');
   assert.equal(await page.locator(`${CARD} .unity-stage, ${CARD} .grappling-snapshot-stage`).count(), 0, 'the clip is the only picture');
   await untilPlaying(page, CARD, clip.video);
@@ -256,6 +262,8 @@ export async function checkTrainingReducedMotion(page, { base, moveId, views, ch
   await page.goto(`${base}/`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   await openTrainingTechnique(page, move);
+  await page.locator(`${CARD} .unreal-clip-stage[data-kind="technique"][data-move="${moveId}"]`).waitFor();
+  await techniqueStage(page, CARD).scrollIntoViewIfNeeded();
   await page.waitForFunction((selector) => document.querySelector(`${selector} .unreal-clip-stage[data-kind="technique"] video`)?.readyState >= 1, CARD, { timeout: 15000 });
   await page.waitForTimeout(700);
   const state = await clipState(page, CARD);

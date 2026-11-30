@@ -1,0 +1,19 @@
+{
+  "expected_project_directory": "C:/Users/erikc/JQRuntime/ArmbarMocap_20261129",
+  "source_video": "C:/Users/erikc/OneDrive/Desktop/1 Armbar.mp4",
+  "source_sha256": "764e3b3c5b6c434898069c79778f170e181e0b4b33e0f4f08c66bb148de3b821",
+  "start_frame": 108,
+  "end_frame_exclusive": 180,
+  "source_frame_rate": 24,
+  "enable_foot_locking": false,
+  "content_root": "/Game/ArmbarMarkerless",
+  "prepare_only": false,
+  "reuse_capture": {
+    "asset": "/Game/ArmbarMarkerless/Run_20261129T220656Z_360697fb/Capture/CD_Armbar_Run_20261129T220656Z_360697fb_1.CD_Armbar_Run_20261129T220656Z_360697fb_1",
+    "parent_report": "C:/Users/erikc/JQRuntime/ArmbarMocap_20261129/Saved/ArmbarMocap/Run_20261129T220656Z_360697fb/report.json",
+    "parent_report_sha256": "7da87d879ec455d345ad73028570fbbbf30cb2885eaf09733a9215c46c4877d8",
+    "source_sha256": "764e3b3c5b6c434898069c79778f170e181e0b4b33e0f4f08c66bb148de3b821",
+    "capture_asset_sha256": "d3027f384502b458a64a207f9f6d1474c815aa0f2e569fb51f3a8212418ab630"
+  },
+  "note": "Reuse the successful 321-frame ingest from trial 2. Create a new performance and evidence run. Stop if pinned evidence differs; never re-ingest on reuse failure. Body-only diagnostic trial covers original frames 108..179, 4.5 to 7.5 seconds. Two overlapping grapplers in loose gis require independent technique/contact review."
+}

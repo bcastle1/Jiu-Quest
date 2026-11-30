@@ -20,6 +20,7 @@ from mathutils import Matrix, Quaternion, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clean_bjj_decorations import clean_decorations
 from realistic_fighter import make_realistic_fighter
+from mounted_armbar import pose_mounted_armbar
 
 FPS = 30
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -45,13 +46,14 @@ MOVE_DURATIONS = {
     "trap_roll_escape": 5.0,
     "back_control": 2.3,
     "armbar": 2.6,
+    "straight_armlock_mount": 9.0,
     "triangle_choke": 4.0,
     "rear_naked_choke": 4.0,
     "tap_out": 1.6,
     "reset_neutral": 1.5,
 }
 
-CONTACT_SAMPLED_MOVES = {"trap_roll_escape", "double_leg", "triangle_choke", "rear_naked_choke", "standing_stance"}
+CONTACT_SAMPLED_MOVES = {"trap_roll_escape", "double_leg", "triangle_choke", "rear_naked_choke", "standing_stance", "straight_armlock_mount"}
 READY_HAND_MOVES = {"standing_stance", "grip_fighting", "reset_neutral"}
 FINGER_BONES = tuple(f"{digit}_{segment:02d}_{side}"
                      for side in ("l", "r")
@@ -1106,7 +1108,9 @@ def pose_pair(key: str, attacker: dict, defender: dict, progress: float) -> None
     p = smooth(progress)
     pulse = math.sin(progress * math.pi * 4.0) * 0.05
 
-    if key == "trap_roll_escape":
+    if key == "straight_armlock_mount":
+        pose_mounted_armbar(sys.modules[__name__], attacker, defender, progress)
+    elif key == "trap_roll_escape":
         pose_trap_roll_escape(attacker, defender, progress)
     elif key == "double_leg":
         pose_double_leg(attacker, defender, progress)
@@ -1309,7 +1313,7 @@ def build_move(key: str, duration: float) -> None:
     )
     attacker["root"].parent = pair
     defender["root"].parent = pair
-    if key in READY_HAND_MOVES:
+    if key in READY_HAND_MOVES or key == "straight_armlock_mount":
         for fighter in (attacker, defender):
             fighter["pose_bones"].extend(fighter["armature"].pose.bones[name] for name in FINGER_BONES)
 

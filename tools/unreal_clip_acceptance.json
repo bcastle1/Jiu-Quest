@@ -3,5 +3,25 @@
     "file": "match_greeting/fighter-side.mp4",
     "sha256": "6ea0fe2a32c4a032b048611e871c014f0c93bc342003198ddfcc4960b5eeea73",
     "acceptedOn": "2026-11-18"
+  },
+  {
+    "file": "straight_armlock_mount/fighter-side.mp4",
+    "sha256": "6ee04ec8fd09986ee73cd23be139f77ae2e0b391613c48740e76583bcd79e232",
+    "acceptedOn": "2026-11-29"
+  },
+  {
+    "file": "straight_armlock_mount/fighter-front.mp4",
+    "sha256": "e16e1cf1f203d5c30b144b9442cdffe980716e1d37905e9941991d3156ac633f",
+    "acceptedOn": "2026-11-29"
+  },
+  {
+    "file": "straight_armlock_mount/opponent-side.mp4",
+    "sha256": "8fc18699b0ae66cb9c745a891857640a65db58292a8f2a6dfdd33eca640eeec1",
+    "acceptedOn": "2026-11-29"
+  },
+  {
+    "file": "straight_armlock_mount/opponent-front.mp4",
+    "sha256": "57821bc4bfc68ad239bec5398c2fee409953340c0e68d55ead7e0a4f999f650c",
+    "acceptedOn": "2026-11-29"
   }
 ]
