@@ -69,7 +69,7 @@ import UnrealAthlete, { FighterLookPicker, UnrealAthleteStage } from "./componen
 import AthleteHeadPicker from "./components/AthleteHeadPicker.jsx";
 import { isUnityEnabled, resolveUnityMove } from "./unity/bridge.js";
 import { resolveCombatRenderer } from './unreal/renderer.js';
-import { unrealClipViews } from './unreal/techniqueClips.js';
+import { STRAIGHT_ARM_LOCK_CLIP_ID, gameplayClipViews } from './unreal/gameplayClips.js';
 import legHookTakedownTrainingClip from './unreal/legHookTakedownTrainingClip.js';
 import { techniqueMoves } from './unreal/techniquePicture.js';
 import { unrealClipMoveId } from './unreal/techniqueIds.js';
@@ -1592,7 +1592,8 @@ function Training({
   // another technique forgets it, so coming back tries the clip again.
   const [clipGaveWay, setClipGaveWay] = useState(null);
   useEffect(() => { setClipGaveWay(null); }, [clipMoveId]);
-  const movementPreview = techniqueMoves({ engine: renderer, moveId: resolveUnityMove(selectedMove.id), clipMoveId: clipGaveWay === clipMoveId ? null : clipMoveId, trainingClip, search: window.location.search, views: unrealClipViews });
+  const movementPreview = techniqueMoves({ engine: renderer, moveId: resolveUnityMove(selectedMove.id), clipMoveId: clipGaveWay === clipMoveId ? null : clipMoveId, trainingClip, search: window.location.search, views: gameplayClipViews });
+  const showingOutcome = movementPreview && clipMoveId === STRAIGHT_ARM_LOCK_CLIP_ID;
 
   return (
     <section className="training-grid">
@@ -1655,7 +1656,19 @@ function Training({
           </div>
         </div>
         <div className="training-animation-card">
-          <div className="training-animation-head"><span><h3>{movementPreview ? 'Movement preview' : 'Position reference'}</h3><p>{movementPreview ? 'Review the draft movement where a matching animation is available. Follow the technique steps for the required setup.' : 'A reference for the starting position. Follow the steps below for the exact setup and full sequence.'}</p></span></div>
+          <div className="training-animation-head">
+            {showingOutcome ? (
+              <span>
+                <h3>Match finish</h3>
+                <p>Wide shot of the tap at the end of the exchange.</p>
+              </span>
+            ) : (
+              <span>
+                <h3>{movementPreview ? 'Movement preview' : 'Position reference'}</h3>
+                <p>{movementPreview ? 'Review the draft movement where a matching animation is available. Follow the technique steps for the required setup.' : 'A reference for the starting position. Follow the steps below for the exact setup and full sequence.'}</p>
+              </span>
+            )}
+          </div>
           <GrapplingStage onRendererChange={setRenderer} moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={defaultNpcs[0]} fighterBelt={beltStatus} compact fallback={<GrapplingSnapshotStage state={trainingPosition} fighter={fighter} opponent={defaultNpcs[0]} fighterBelt={beltStatus} compact />} />
         </div>
         {selectedMove.scenario && <div className="scenario-box">

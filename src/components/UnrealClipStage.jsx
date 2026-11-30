@@ -1,6 +1,7 @@
 import { useEffect, useId, useReducer, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
 import { UNREAL_CLIP_LOOK, unrealClipViews } from '../unreal/techniqueClips.js';
+import { gameplayClipViews } from '../unreal/gameplayClips.js';
 import { CLIP_SPEEDS, PASSING_MOMENT_PATIENCE, clipFrameAt, clipFrameTime, initialPlayback, keepsMoment, nextViewAfterFailure, playbackReducer, scrubberText, shouldPlay, speedLabel, techniqueNote, transportFace } from '../unreal/clipPlayback.js';
 import './UnrealClipStage.css';
 
@@ -171,7 +172,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   const resumeFrame = useRef(null);
   const [failed, setFailed] = useState([]);
   const [ownCamera, setOwnCamera] = useState(null);
-  const allViews = trainingClip ? [trainingClip] : unrealClipViews(moveId, performerSide);
+  const allViews = trainingClip ? [trainingClip] : gameplayClipViews(moveId, performerSide);
   const views = allViews.filter((view) => !failed.includes(view.camera));
   const wanted = chosenCamera ?? ownCamera;
   const clip = views.find((view) => view.camera === wanted) ?? views[0] ?? null;
@@ -181,7 +182,8 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     canWatchView: typeof window !== 'undefined' && typeof window.IntersectionObserver === 'function',
     rate: chosenRate ?? 1,
   }));
-  const rate = CLIP_SPEEDS.includes(chosenRate) ? chosenRate : state.rate;
+  const outcome = clip?.kind === 'outcome';
+  const rate = outcome ? 1 : CLIP_SPEEDS.includes(chosenRate) ? chosenRate : state.rate;
   const playing = shouldPlay(state);
 
   useEffect(() => {
@@ -260,7 +262,10 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   const fighterName = fighter?.name || 'Your fighter';
   const opponentName = opponent?.name || 'Opponent';
   const performerName = performerSide === 'opponent' ? opponentName : fighterName;
-  const performs = (side) => (side === performerSide ? ' · performs the technique' : '');
+  const performs = (side) => {
+    if (outcome) return side === performerSide ? ' · wins' : ' · taps';
+    return side === performerSide ? ' · performs the technique' : '';
+  };
   const face = transportFace(state);
   const lastFrame = clip.frames - 1;
   const noteId = `${id}-note`;
@@ -321,7 +326,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     >
       <div className="unreal-clip-frame">
         <header className="unreal-clip-heading">
-          <span>Unreal Engine clip</span>
+          <span>{outcome && !study ? 'Match finish' : 'Unreal Engine clip'}</span>
           <strong>{title}</strong>
           {clip.choreographyReviewed === false && <em className="unreal-clip-draft">Draft choreography</em>}
         </header>
@@ -338,7 +343,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             playsInline
             disableRemotePlayback
             preload="auto"
-            aria-label={`${title}. ${performerName} performs the technique. ${fighterName} in the white gi and ${opponentName} in the navy gi, seen from the ${clip.camera}.`}
+            aria-label={outcome ? `${title}. Wide shot. ${performerName} wins, and ${performerSide === 'fighter' ? opponentName : fighterName} taps.` : `${title}. ${performerName} performs the technique. ${fighterName} in the white gi and ${opponentName} in the navy gi, seen from the ${clip.camera}.`}
             onLoadedData={loaded}
             onEnded={() => dispatch({ type: 'ended', lastFrame })}
             onError={failedView}
@@ -349,7 +354,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             {face === 'Pause' ? <Pause size={16} aria-hidden="true" /> : face === 'Replay' ? <RotateCcw size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             {face}
           </button>
-          {study && (
+          {study && !outcome && (
             <div className="unreal-clip-speeds" role="group" aria-label="Playback speed">
               {CLIP_SPEEDS.map((value) => (
                 <button key={value} type="button" aria-pressed={value === rate} onClick={() => pickRate(value)}>{speedLabel(value)}</button>
@@ -365,7 +370,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
               ))}
             </div>
           )}
-          {study && (
+          {study && !outcome && (
             <input
               className="unreal-clip-scrubber"
               type="range"
@@ -385,7 +390,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
           <small>Athletes and colors are fixed in this clip.</small>
         </div>
       </div>
-      <p className="unreal-clip-note" id={noteId}>{clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : ''}{techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion: state.reducedMotion })}</p>
+      <p className="unreal-clip-note" id={noteId}>{clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : ''}{techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion: state.reducedMotion, outcome })}</p>
     </section>
   );
 }

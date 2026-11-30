@@ -474,7 +474,7 @@ test('Training and the Arena hand the stage the clip id beside the engine move i
   assert.match(stage, /const stage = engine === 'unreal' \? <UnrealGrapplingStage \{\.\.\.props\} moveId=[^>]* \/> : engine === 'unity' \? <UnityGrapplingStage \{\.\.\.props\} \/> : props\.fallback;/);
   // The rule gets both ids. A caller that names no clip id gets the engine's;
   // one that passes null gets no clip.
-  assert.match(stage, /chooseTechniquePicture\(\{ moveId: props\.moveId, clipMoveId: clipMoveId === undefined \? props\.moveId : clipMoveId, performerSide: clipPerformerSide \?\? props\.performerSide, trainingClip, engine, search: window\.location\.search, views: unrealClipViews \}\);/);
+  assert.match(stage, /chooseTechniquePicture\(\{ moveId: props\.moveId, clipMoveId: clipMoveId === undefined \? props\.moveId : clipMoveId, performerSide: clipPerformerSide \?\? props\.performerSide, trainingClip, engine, search: window\.location\.search, views: gameplayClipViews \}\);/);
   // The clip stage plays what the rule chose.
   assert.match(stage, /kind="technique" moveId=\{picture\.moveId\} performerSide=\{picture\.performerSide\} trainingClip=\{picture\.trainingClip\} /);
 
@@ -484,7 +484,7 @@ test('Training and the Arena hand the stage the clip id beside the engine move i
   assert.match(app, /const clipMoveId = unrealClipMoveId\(selectedMove\.id\);/);
   assert.match(app, /const trainingClip = clipMoveId === legHookTakedownTrainingClip\.moveId \? legHookTakedownTrainingClip : undefined;/);
   // The heading leaves the clip out once that clip has given way; the stage keeps its clip id.
-  assert.match(app, /const movementPreview = techniqueMoves\(\{ engine: renderer, moveId: resolveUnityMove\(selectedMove\.id\), clipMoveId: clipGaveWay === clipMoveId \? null : clipMoveId, trainingClip, search: window\.location\.search, views: unrealClipViews \}\);/);
+  assert.match(app, /const movementPreview = techniqueMoves\(\{ engine: renderer, moveId: resolveUnityMove\(selectedMove\.id\), clipMoveId: clipGaveWay === clipMoveId \? null : clipMoveId, trainingClip, search: window\.location\.search, views: gameplayClipViews \}\);/);
   assert.match(app, /<GrapplingStage onRendererChange=\{setRenderer\} moveId=\{resolveUnityMove\(selectedMove\.id\)\} clipMoveId=\{clipMoveId\} trainingClip=\{trainingClip\} onClipUnavailable=\{setClipGaveWay\} moveLabel=\{selectedMove\.name\} /);
 
   // Arena: the clip of the settled exchange beside Unity's playback, which
@@ -722,7 +722,7 @@ test('Training remembers which clip gave way only while that technique is open, 
   // The stage is told nothing new: it keeps the real clip id, so nothing remounts.
   assert.match(app, /<GrapplingStage onRendererChange=\{setRenderer\} moveId=\{resolveUnityMove\(selectedMove\.id\)\} clipMoveId=\{clipMoveId\} trainingClip=\{trainingClip\} onClipUnavailable=\{setClipGaveWay\} /);
   // Both the heading and the line under it follow movementPreview.
-  assert.match(app, /<h3>\{movementPreview \? 'Movement preview' : 'Position reference'\}<\/h3><p>\{movementPreview \? 'Review the draft movement where a matching animation is available\. Follow the technique steps for the required setup\.' : 'A reference for the starting position\. Follow the steps below for the exact setup and full sequence\.'\}<\/p>/);
+  assert.match(app, /<h3>\{movementPreview \? 'Movement preview' : 'Position reference'\}<\/h3>\s*<p>\{movementPreview \? 'Review the draft movement where a matching animation is available\. Follow the technique steps for the required setup\.' : 'A reference for the starting position\. Follow the steps below for the exact setup and full sequence\.'\}<\/p>/);
   // The Arena has no heading and passes no callback.
   assert.doesNotMatch(source('src/components/CombatArenaView.jsx'), /onClipUnavailable/);
 });
@@ -768,6 +768,7 @@ test('a technique clip tells its parent once, after it has handed over to its fa
     react: STAND_IN_REACT,
     'lucide-react': asModule('export const Pause = () => null, Play = () => null, RotateCcw = () => null, SkipForward = () => null;'),
     '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
+    '../unreal/gameplayClips.js': asModule('export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);'),
     '../unreal/clipPlayback.js': repoModule('src/unreal/clipPlayback.js'),
     './UnrealClipStage.css': null,
   });
@@ -864,6 +865,7 @@ test('GrapplingStage hands onClipUnavailable to the technique clip stage only, a
     './UnrealGrapplingStage.jsx': standInComponent('UnrealGrapplingStage'),
     '../unreal/renderer.js': repoModule('src/unreal/renderer.js'),
     '../unreal/techniqueClips.js': asModule(`export { findUnrealClip } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
+    '../unreal/gameplayClips.js': asModule('export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);'),
     '../unreal/techniquePicture.js': repoModule('src/unreal/techniquePicture.js'),
     '../unreal/stances.js': repoModule('src/unreal/stances.js'),
     '../unreal/matchMoments.js': repoModule('src/unreal/matchMoments.js'),
@@ -932,6 +934,7 @@ test('GrapplingStage plays no clip when the clip id is null, and takes the engin
     './UnrealGrapplingStage.jsx': standInComponent('UnrealGrapplingStage'),
     '../unreal/renderer.js': repoModule('src/unreal/renderer.js'),
     '../unreal/techniqueClips.js': asModule(`export { findUnrealClip } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
+    '../unreal/gameplayClips.js': asModule('export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);'),
     '../unreal/techniquePicture.js': repoModule('src/unreal/techniquePicture.js'),
     '../unreal/stances.js': repoModule('src/unreal/stances.js'),
     '../unreal/matchMoments.js': repoModule('src/unreal/matchMoments.js'),
@@ -974,6 +977,7 @@ test('GrapplingStage plays a fighter-only technique with the fighter\'s views al
     './UnrealGrapplingStage.jsx': standInComponent('UnrealGrapplingStage'),
     '../unreal/renderer.js': repoModule('src/unreal/renderer.js'),
     '../unreal/techniqueClips.js': asModule(`export { findUnrealClip } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
+    '../unreal/gameplayClips.js': asModule('export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);'),
     '../unreal/techniquePicture.js': repoModule('src/unreal/techniquePicture.js'),
     '../unreal/stances.js': repoModule('src/unreal/stances.js'),
     '../unreal/matchMoments.js': repoModule('src/unreal/matchMoments.js'),

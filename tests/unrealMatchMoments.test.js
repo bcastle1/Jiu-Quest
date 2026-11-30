@@ -341,6 +341,7 @@ const loadClipStage = () => loadComponent('src/components/UnrealClipStage.jsx', 
   react: STAND_IN_REACT,
   'lucide-react': LUCIDE,
   '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
+  '../unreal/gameplayClips.js': asModule('export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);'),
   '../unreal/clipPlayback.js': repoModule('src/unreal/clipPlayback.js'),
   './UnrealClipStage.css': null,
 });
@@ -376,7 +377,7 @@ test('the moment stage is a third kind of clip stage, and the stance and techniq
   const stage = source('src/components/UnrealClipStage.jsx');
   assert.match(stage, /if \(kind === 'moment'\) return <MomentClip \{\.\.\.props\} \/>;\r?\n {2}return kind === 'technique' \? <TechniqueClip \{\.\.\.props\} \/> : <StanceClip \{\.\.\.props\} \/>;/);
   // The stage needs no module the other kinds do not: it finds a moment's views in the clip list like theirs.
-  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/techniqueClips.js', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
+  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
   assert.match(stage, /^import \{ Pause, Play, RotateCcw, SkipForward \} from 'lucide-react';\r?$/m);
 });
 
@@ -1138,6 +1139,7 @@ const loadGrapplingStage = () => loadComponent('src/components/GrapplingStage.js
   './UnrealGrapplingStage.jsx': standInComponent('UnrealGrapplingStage'),
   '../unreal/renderer.js': repoModule('src/unreal/renderer.js'),
   '../unreal/techniqueClips.js': clipList,
+  '../unreal/gameplayClips.js': asModule(`export { unrealClipViews as gameplayClipViews } from ${JSON.stringify(clipList)};`),
   '../unreal/techniquePicture.js': repoModule('src/unreal/techniquePicture.js'),
   '../unreal/stances.js': repoModule('src/unreal/stances.js'),
   '../unreal/matchMoments.js': momentsInThatList,
