@@ -3,7 +3,8 @@ import UnityGrapplingStage from './UnityGrapplingStage.jsx';
 import UnrealClipStage from './UnrealClipStage.jsx';
 import UnrealGrapplingStage from './UnrealGrapplingStage.jsx';
 import { localUnrealAllowed, resolveCombatRenderer } from '../unreal/renderer.js';
-import { findUnrealClip, unrealClipViews } from '../unreal/techniqueClips.js';
+import { findUnrealClip } from '../unreal/techniqueClips.js';
+import { gameplayClipViews } from '../unreal/gameplayClips.js';
 import { chooseTechniquePicture } from '../unreal/techniquePicture.js';
 import { stanceLoop } from '../unreal/stances.js';
 import { MATCH_GREETING, MATCH_MOMENT_TITLES, findMatchMoment, isMatchMoment, prefersReducedMotion } from '../unreal/matchMoments.js';
@@ -69,7 +70,7 @@ export default function GrapplingStage({ idleStanding = false, onRendererChange,
   // or where it is the one owner-published draft, for that draft's own
   // performer only (src/unreal/techniquePicture.js); until then, and if every
   // view fails, `stage` plays as it does today.
-  const picture = !idleStanding && chooseTechniquePicture({ moveId: props.moveId, clipMoveId: clipMoveId === undefined ? props.moveId : clipMoveId, performerSide: clipPerformerSide ?? props.performerSide, trainingClip, engine, search: window.location.search, views: unrealClipViews });
+  const picture = !idleStanding && chooseTechniquePicture({ moveId: props.moveId, clipMoveId: clipMoveId === undefined ? props.moveId : clipMoveId, performerSide: clipPerformerSide ?? props.performerSide, trainingClip, engine, search: window.location.search, views: gameplayClipViews });
   // The picture without a match moment: exactly what showed before moments.
   const usual = idleClip
     ? <UnrealClipStage key="stance" moveId={idle.moveId} performerSide={idle.performerSide} moveLabel={IDLE_CLIP.label} camera={stanceCamera} onCameraChange={setStanceCamera} wantsPlay={stancePlays} onWantsPlayChange={setStancePlays} opening={handover} fighter={props.fighter} opponent={props.opponent} compact={props.compact} fallback={stage} />

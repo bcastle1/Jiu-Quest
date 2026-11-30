@@ -325,12 +325,10 @@ test('a draft the owner chose to show is marked as a draft, has a line of its ow
   assert.ok(!doubleLeg.includes(UNITY_YES), 'and the line no longer says the site plays Unity for both athletes');
   assert.ok(doubleLeg.includes('- Clips needed: fighter and opponent.'), 'the draft changes nothing about whose clips it needs');
   assert.deepEqual(indexRows(sheet.markdown).find((cells) => cells[1] === code('double_leg')).slice(7), ['yes', 'fighter and opponent', 'fighter: side (draft); opponent: none']);
-  // The accepted mounted armbar counts; the owner-published double-leg draft still contributes zero.
+  // It is on the site, and still no technique plays its Unreal clips by the rule.
   assert.equal(techniqueClipReady('double_leg', unrealClipViews), false);
-  assert.deepEqual(data.techniques.filter((technique) => techniqueClipReady(technique.clipId, unrealClipViews))
-    .map((technique) => technique.clipId), ['straight_armlock_mount']);
-  assert.ok(lines.includes(countsLine(1)));
-  assert.equal(lines[lines.indexOf(countsLine(1)) + 2], `Showing an owner-published draft today: ${code('double_leg')} (fighter side). A draft is an unfinished take the owner chose to show as it is. It is not an accepted clip and is not counted as playing above.`);
+  assert.ok(lines.includes(countsLine(0)));
+  assert.equal(lines[lines.indexOf(countsLine(0)) + 2], `Showing an owner-published draft today: ${code('double_leg')} (fighter side). A draft is an unfinished take the owner chose to show as it is. It is not an accepted clip and is not counted as playing above.`);
   assert.ok(lines.slice(lines.indexOf('## Clip files'), lines.indexOf('## Index')).includes(RULE));
   assert.ok(lines.some((line) => line.endsWith(LEGEND)));
 

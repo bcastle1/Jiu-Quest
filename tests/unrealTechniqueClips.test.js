@@ -133,7 +133,7 @@ test('a clip is a video file and nothing more: no renderer, stream or storage co
   const imports = (path) => [...repoFile(path).toString('utf8').matchAll(/^import (?:[^'"]* from )?['"]([^'"]+)['"];?$/gm)].map((match) => match[1]);
   assert.deepEqual(imports('src/unreal/techniqueClips.js'), ['./techniqueClips.data.js']);
   assert.deepEqual(imports('src/unreal/techniqueClips.data.js'), []);
-  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/techniqueClips.js', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
+  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
   // Having a clip is not an input to renderer selection.
   assert.equal(resolveCombatRenderer('https://jiuquest.com/?clip=standing_stance'), resolveCombatRenderer('https://jiuquest.com/'));
 });
@@ -150,7 +150,7 @@ test('the Arena shows the clip only for an unsettled standing position, and neve
   // A technique shows its clip only when the picture rule says so (its behaviour is in
   // tests/unrealTechniquePicture.test.js), starts again for each new exchange, and hands
   // over to the same stage when it cannot play.
-  assert.match(stage, /const picture = !idleStanding && chooseTechniquePicture\(\{[^}]*views: unrealClipViews \}\);/);
+  assert.match(stage, /const picture = !idleStanding && chooseTechniquePicture\(\{[^}]*views: gameplayClipViews \}\);/);
   assert.match(stage, /picture && picture\.kind === 'clip'\s+\? <UnrealClipStage key=\{`technique:\$\{picture\.moveId\}:\$\{picture\.performerSide\}:\$\{props\.signal \?\? ''\}`\} kind="technique" [^>]*fallback=\{stage\} \/>\s+: stage;/);
   // That picture is what is drawn, unless a match moment takes its place and
   // hands back to it (tests/unrealMatchMoments.test.js). Nothing else is drawn.

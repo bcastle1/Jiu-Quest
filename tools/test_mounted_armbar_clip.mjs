@@ -1,9 +1,5 @@
-// Real release-media check, deliberately separate from fixture suites.
-// Run after importing both performers' mounted-armbar clips and building dist:
-//   node tools/test_mounted_armbar_clip.mjs
-// JIUQUEST_PREVIEW_URL can target that same release on a preview/live host.
-// No assets, catalog entries, game outcomes or network responses are replaced.
-// Browser success verifies delivery/playback; it does not accept choreography.
+// Check the reviewed wide match-result films through the normal Training and Arena UI.
+// Run after release:build, or set JIUQUEST_PREVIEW_URL to a host serving the same commit.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -12,17 +8,17 @@ import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { trainingStartPositions } from '../src/data/curriculum.js';
 import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
-import { unrealClipViews } from '../src/unreal/techniqueClips.js';
+import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 import { techniqueClipReady } from '../src/unreal/techniquePicture.js';
 import {
-  CARD, MAT, checkArenaWin, checkLegend, checkTraining, checkTrainingReducedMotion,
-  clipState, curriculumMove, fits, legendLines, playArena, techniqueStage, watchUnity,
+  CARD, MAT, checkLegend, openTrainingTechnique,
+  curriculumMove, fits, legendLines, playArena, techniqueStage,
 } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
 
 const MOVE = 'straight_armlock_mount';
 const move = curriculumMove(MOVE);
-const views = Object.fromEntries(['fighter', 'opponent'].map((side) => [side, unrealClipViews(MOVE, side)]));
+const views = Object.fromEntries(['fighter', 'opponent'].map((side) => [side, gameplayClipViews(MOVE, side)]));
 const root = resolve('dist');
 const artifacts = resolve(process.env.JIUQUEST_BROWSER_ARTIFACTS || 'tmp/browser', 'mounted-armbar-clip');
 const runner = runnerNetwork('mounted-armbar-clip');
@@ -30,8 +26,9 @@ const checks = [], media = [], screenshots = [], layouts = [], playback = [];
 const pageErrors = [], consoleErrors = [], failedResponses = [];
 const report = {
   startedAtUtc: new Date().toISOString(), status: 'running', moveId: MOVE,
-  scope: 'Actual catalog-pinned MP4/poster files in desktop Chromium and phone viewport emulation. No fixtures, Unreal runtime, physical phone, or choreography acceptance.',
+  scope: 'Catalog-pinned match-result video in desktop Chromium and phone layouts. Arena uses local test progress and seeded random draws. The UI resolves the match.',
 };
+let expectedMissingPath;
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
 let browser, server, page;
 await mkdir(artifacts, { recursive: true });
@@ -64,14 +61,16 @@ async function staticSite() {
 
 async function verifyMedia(base) {
   assert.equal(move.name, 'Straight Arm Lock');
-  assert.equal(techniqueClipReady(MOVE, unrealClipViews), true,
-    'Import real mounted-armbar clips for both performers before running; no fallback or fixture is accepted here');
+  assert.equal(techniqueClipReady(MOVE, gameplayClipViews), true,
+    'The match finish requires an outcome for each winner');
+  assert.deepEqual(Object.values(views).map(side => side.map(clip => clip.camera)), [['wide'], ['wide']]);
   for (const clip of Object.values(views).flat()) {
+    assert.equal(clip.kind, 'outcome');
     assert.notEqual(clip.draft, true, 'This suite checks the normal published catalog path');
     assert.equal(clip.loops, false);
     for (const [kind, bytes, sha256] of [['video', clip.bytes, clip.sha256], ['poster', clip.posterBytes, clip.posterSha256]]) {
       const path = clip[kind];
-      assert.ok(path.startsWith(`/assets/unreal-clips/${MOVE}/`) && !path.includes('..'), 'Only this exact technique folder is valid');
+      assert.equal(path, `/assets/unreal-outcomes/straight-armlock/${clip.performerSide}-wide.${kind === 'video' ? 'mp4' : 'webp'}`);
       assert.match(sha256, /^[a-f0-9]{64}$/);
       const response = await fetch(`${base}${path}`, { signal: AbortSignal.timeout(60000) });
       assert.equal(response.status, 200, `${path} loads from the tested host`);
@@ -82,7 +81,7 @@ async function verifyMedia(base) {
       media.push({ performer: clip.performerSide, camera: clip.camera, kind, path, bytes, sha256 });
     }
   }
-  checks.push('Both performers have the exact mounted-armbar media; all fetched MP4/poster byte lengths and SHA-256 hashes match the source catalog.');
+  checks.push('Both winners have the exact wide outcome media; all fetched MP4/poster byte lengths and SHA-256 hashes match the source catalog.');
 }
 
 async function open(options = {}, arena = false) {
@@ -95,24 +94,25 @@ async function open(options = {}, arena = false) {
         sessionStorage.setItem('armbar-seeded', '1');
         localStorage.setItem('jiuquest:v1', saved);
       }
-      let state = 20261129;
+      let state = 20261128;
       Math.random = () => {
         state = (state + 0x6d2b79f5) >>> 0;
         let value = Math.imul(state ^ (state >>> 15), state | 1);
         value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
         return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
       };
-    }, { saved: JSON.stringify({ selectedFighterId: 'armbar-review', fighters: [{ id: 'armbar-review', name: 'Armbar Review', matches: 1000, progress: { [move.id]: 50, 'trap-roll-escape': 50, 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50 } }] }) });
+    }, { saved: JSON.stringify({ selectedFighterId: 'armbar-review', fighters: [{ id: 'armbar-review', name: 'Armbar Review', matches: 1000, progress: { [move.id]: 50 } }] }) });
   }
   page = await context.newPage();
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
     const entry = { text: message.text(), location: message.location() };
+    if (expectedMissingPath && entry.location?.url && new URL(entry.location.url).pathname === expectedMissingPath) return;
     if (!runner.take(entry)) consoleErrors.push(entry);
   });
   page.on('response', (response) => {
-    if (response.status() >= 400) failedResponses.push({ url: response.url(), status: response.status() });
+    if (response.status() >= 400 && new URL(response.url()).pathname !== expectedMissingPath) failedResponses.push({ url: response.url(), status: response.status() });
   });
   return context;
 }
@@ -121,23 +121,6 @@ async function capture(name) {
   const path = resolve(artifacts, `${name}.png`);
   await page.screenshot({ path, fullPage: false });
   screenshots.push({ name, path });
-}
-
-async function settleDefaultTrainingPreview(trainingPage) {
-  // Opening Training starts its real default rear-naked-choke Unity preview.
-  // Finish that startup before the shared helper marks requests and clicks the
-  // mounted armbar. No request after that mark is filtered or exempted.
-  const defaultMove = curriculumMove('rear_naked_choke');
-  await trainingPage.waitForFunction((name) => document.querySelector('.technique-head h1')?.textContent === name, defaultMove.name);
-  await trainingPage.waitForFunction((selector) =>
-    ['ready', 'error'].includes(document.querySelector(`${selector} .unity-stage`)?.dataset.unityStatus),
-  CARD, { timeout: 95000 });
-  const stage = trainingPage.locator(`${CARD} .unity-stage`);
-  assert.equal(await stage.getAttribute('data-unity-status'), 'ready', await stage.innerText());
-  assert.equal(await stage.getByRole('button', { name: 'Play animation', exact: true }).isEnabled(), true,
-    'The real default Unity preview must finish preparing its move before selecting the armbar');
-  await trainingPage.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  checks.push('The default rear-naked-choke Unity preview reached ready before marking requests and selecting the mounted armbar.');
 }
 
 async function verifyDecoded(scope, clip) {
@@ -150,36 +133,65 @@ async function verifyDecoded(scope, clip) {
   playback.push({ scope, performer: clip.performerSide, camera: clip.camera, ...actual });
 }
 
-async function studyControls(label, touch = false) {
-  const stage = techniqueStage(page, CARD);
-  const current = await clipState(page, CARD);
-  const clip = views.fighter.find((item) => item.camera === current.camera);
-  await verifyDecoded(CARD, clip);
-  const slider = stage.getByRole('slider', { name: 'Review movement', exact: true });
-  // The shared check measures quarter speed. Check the remaining button rates
-  // explicitly too, then use a pointer/touch gesture to scrub real decoded video.
-  for (const [name, rate] of [['0.5×', 0.5], ['1×', 1]]) {
-    await stage.getByRole('group', { name: 'Playback speed', exact: true }).getByRole('button', { name, exact: true }).click();
-    const state = await clipState(page, CARD);
-    assert.deepEqual([state.rate, state.defaultRate], [rate, rate]);
+async function enterTraining(base) {
+  await page.goto(`${base}/`);
+  await page.getByRole('button', { name: 'Training', exact: true }).click();
+  await openTrainingTechnique(page, move);
+}
+
+async function verifyOutcome(scope, side, { reduced = false } = {}) {
+  const clip = views[side][0];
+  const stage = techniqueStage(page, scope);
+  await stage.waitFor();
+  await stage.scrollIntoViewIfNeeded();
+  assert.equal(await stage.getAttribute('data-move'), MOVE);
+  assert.equal(await stage.getAttribute('data-performer'), side);
+  assert.equal(await stage.getAttribute('data-camera'), 'wide');
+  const heading = scope === CARD ? page.locator(`${CARD} .training-animation-head h3`) : stage.locator('.unreal-clip-heading span');
+  assert.equal((await heading.textContent()).trim(), 'Match finish');
+  const other = side === 'fighter' ? 'opponent' : 'fighter';
+  const legend = stage.locator('.unreal-clip-legend');
+  assert.match(await legend.locator(`[data-side="${side}"]`).innerText(), /\bwins\b/i);
+  assert.match(await legend.locator(`[data-side="${other}"]`).innerText(), /\btaps\b/i);
+  assert.equal(await stage.getByRole('button').count(), 1, 'One play/pause/replay control for a single wide shot');
+  assert.equal(await stage.getByRole('slider').count(), 0);
+  const video = stage.locator('video');
+  await page.waitForFunction((selector) => document.querySelector(`${selector} .unreal-clip-stage video`)?.readyState >= 2, scope);
+  assert.equal(await video.evaluate(v => new URL(v.poster).pathname), clip.poster);
+  assert.equal(await video.evaluate(v => v.playbackRate), 1);
+  assert.equal(await video.evaluate(v => v.dataset.checkedOutcome), undefined, 'A new result has its own video');
+  if (reduced) {
+    const play = stage.getByRole('button', { name: 'Play', exact: true });
+    assert.equal(await video.evaluate(v => v.paused && v.currentTime === 0), true);
+    await play.focus();
+    await play.press('Enter');
   }
-  for (const fraction of [0.2, 0.5, 0.9]) {
-    await slider.scrollIntoViewIfNeeded();
-    const box = await slider.boundingBox();
-    assert.ok(box && box.width > 40);
-    const x = box.x + 8 + fraction * (box.width - 16), y = box.y + box.height / 2;
-    if (touch) await page.touchscreen.tap(x, y);
-    else await page.mouse.click(x, y);
-    await page.waitForFunction((selector) => {
-      const video = document.querySelector(`${selector} video`);
-      return video?.readyState >= 2 && video.paused && !video.seeking;
-    }, CARD, { timeout: 15000 });
-    const state = await clipState(page, CARD);
-    assert.ok(Math.abs(state.frame / (clip.frames - 1) - fraction) < 0.07, `${label}: pointer scrub reaches the requested part of the movement`);
-    assert.ok(Math.abs(state.time - (state.frame + 0.5) / clip.fps) <= 1 / clip.fps, `${label}: the displayed frame follows the scrubber`);
-    await capture(`${label}-phase-${Math.round(fraction * 100)}`);
-  }
-  checks.push(`${label}: half and normal speeds set their actual playback rates; pointer/touch scrubbing holds decoded movement at 20%, 50% and 90%.`);
+  await page.waitForFunction((selector) => document.querySelector(`${selector} .unreal-clip-stage video`)?.currentTime >= 0.15, scope);
+  await verifyDecoded(scope, clip);
+  await page.waitForFunction((selector) => document.querySelector(`${selector} .unreal-clip-stage video`)?.ended === true, scope, { timeout: clip.durationSeconds * 1000 + 15000 });
+  const replay = stage.getByRole('button', { name: 'Replay', exact: true });
+  assert.equal(await replay.isVisible(), true);
+  await replay.press('Enter');
+  await page.waitForFunction((selector) => {
+    const v = document.querySelector(`${selector} .unreal-clip-stage video`);
+    return v && !v.ended && !v.paused && v.currentTime < v.duration / 2;
+  }, scope);
+  await video.evaluate(v => { v.dataset.checkedOutcome = 'seen'; });
+}
+
+async function verifyFailureFallback(base) {
+  const requested = [];
+  const target = views.fighter[0].video;
+  expectedMissingPath = target;
+  await page.route('**' + target, route => route.fulfill({ status: 404, body: 'Missing outcome for fallback check' }));
+  page.on('request', request => requested.push(new URL(request.url()).pathname));
+  await enterTraining(base);
+  await page.getByRole('heading', { name: /^Position reference$/i }).waitFor();
+  assert.ok(requested.includes(target));
+  assert.equal(await techniqueStage(page, CARD).count(), 0);
+  assert.equal(await page.locator(`${CARD} .grappling-snapshot-stage`).count(), 1);
+  assert.ok(!requested.some(path => path.includes('/unreal-clips/straight_armlock_mount/') || path === views.opponent[0].video));
+  checks.push('An unavailable outcome returns the Training card to its position reference.');
 }
 
 async function phoneLayout(viewport) {
@@ -189,15 +201,14 @@ async function phoneLayout(viewport) {
   const box = await stage.boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= viewport.width + 1);
   const buttons = await stage.getByRole('button').all();
-  // A single-camera study legitimately has four buttons: play + three speeds.
-  assert.equal(buttons.length, 4 + (views.fighter.length > 1 ? views.fighter.length : 0));
+  assert.equal(buttons.length, 1);
   const heights = await Promise.all(buttons.map(async (button) => (await button.boundingBox()).height));
-  assert.ok(heights.every((height) => height >= 44), 'Every available study button has a 44px tap target');
+  assert.ok(heights.every((height) => height >= 44), 'The playback control has a 44px tap target');
   const legend = checkLegend(await legendLines(page, CARD), `${viewport.width}px mounted-armbar legend`);
   layouts.push({ viewport, stage: box, heights, legend });
 }
 
-async function opponentArena(base, unity) {
+async function opponentArena(base) {
   const start = getPositionForSide(createArenaState(move.starts[0]), 'opponent');
   assert.ok(trainingStartPositions.includes(start), 'The Arena offers the player position that puts the opponent in top mount');
   await page.goto(`${base}/`);
@@ -216,7 +227,6 @@ async function opponentArena(base, unity) {
     // real rival choose and win it; never inject a fabricated result.
     await choices.first().click();
     await page.locator('.sequence-panel .order-stack').waitFor();
-    const unityMark = unity.count();
     await page.getByRole('button', { name: 'Submit sequence', exact: true }).click();
     const outcome = page.locator('.arena-outcome');
     await outcome.waitFor();
@@ -224,10 +234,9 @@ async function opponentArena(base, unity) {
     const opponentWon = (await outcome.getAttribute('class')).includes('is-opponent');
     headlines.push(headline);
     if (!opponentWon || !(headline.endsWith(` executes ${move.name}`) || headline.endsWith(` with ${move.name}`))) continue;
-    const win = { performer: 'opponent', headline, unityMark, stanceBox: null };
-    await checkArenaWin(page, { win, moveId: MOVE, views, unity, title: move.name });
-    const state = await clipState(page, MAT);
-    await verifyDecoded(MAT, views.opponent.find((clip) => clip.camera === state.camera));
+    await verifyOutcome(MAT, 'opponent');
+    const label = await techniqueStage(page, MAT).locator('video').getAttribute('aria-label');
+    assert.ok(label.includes('Ryu Tanaka wins') && headline.includes('Ryu Tanaka'), 'The film and the outcome name the same winner');
     await capture('arena-opponent-mounted-armbar');
     return { attempts: attempt, start, headline };
   }
@@ -236,7 +245,7 @@ async function opponentArena(base, unity) {
 
 try {
   // Fail early when the actual media has not arrived. Never create stand-ins.
-  assert.equal(techniqueClipReady(MOVE, unrealClipViews), true, 'Mounted-armbar performer pair is not imported yet; build with the real media before running this suite');
+  assert.equal(techniqueClipReady(MOVE, gameplayClipViews), true, 'Build with the two published outcome films before running this suite');
   const base = process.env.JIUQUEST_PREVIEW_URL?.replace(/\/$/, '') || await staticSite();
   report.base = base;
   await verifyMedia(base);
@@ -246,42 +255,41 @@ try {
     ...(process.env.JIUQUEST_BROWSER_EXECUTABLE ? { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE } : {}),
   }));
   report.browserVersion = browser.version();
-  let context = await open();
-  await checkTraining(page, { base, moveId: MOVE, views: views.fighter, unity: watchUnity(page), capture, checks, beforeMark: settleDefaultTrainingPreview });
-  await studyControls('desktop');
-  await context.close();
-
-  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }]) {
-    context = await open({ viewport, isMobile: true, hasTouch: true });
-    // Full replay, speed and keyboard/frame checks also run at phone dimensions.
-    await checkTraining(page, { base, moveId: MOVE, views: views.fighter, unity: watchUnity(page), capture: (name) => capture(`${viewport.width}-${name}`), checks, beforeMark: settleDefaultTrainingPreview });
-    await studyControls(`phone-${viewport.width}`, true);
-    await phoneLayout(viewport);
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
+    const phone = viewport.width < 500;
+    const context = await open({ viewport, isMobile: phone, hasTouch: phone });
+    await enterTraining(base);
+    await verifyOutcome(CARD, 'fighter');
+    if (phone) await phoneLayout(viewport);
+    await capture('training-' + viewport.width);
     await context.close();
   }
-
-  context = await open({ reducedMotion: 'reduce' });
-  await checkTrainingReducedMotion(page, { base, moveId: MOVE, views: views.fighter, checks });
-  await capture('training-reduced-motion-after-play');
+  let context = await open({ reducedMotion: 'reduce' });
+  await enterTraining(base);
+  await verifyOutcome(CARD, 'fighter', { reduced: true });
   await context.close();
+  checks.push('Training plays the wide finish on desktop and both phone widths. Reduced motion waits for keyboard Play; Replay restarts it.');
 
   context = await open({}, true);
-  let unity = watchUnity(page);
   report.arenaFighter = await playArena(page, {
-    base, moveId: MOVE, unity, want: (seen) => seen.fighter >= 2,
-    onWin: async (win) => {
-      await checkArenaWin(page, { win, moveId: MOVE, views, unity, title: move.name });
-      const state = await clipState(page, MAT);
-      await verifyDecoded(MAT, views[win.performer].find((clip) => clip.camera === state.camera));
-      await capture(`arena-${win.performer}-mounted-armbar-${win.count}`);
+    base, moveId: MOVE, want: (seen) => seen.fighter >= 2,
+    onWin: async win => {
+      await verifyOutcome(MAT, win.performer);
+      const label = await techniqueStage(page, MAT).locator('video').getAttribute('aria-label');
+      assert.ok(label.includes('Armbar Review wins') && win.headline.includes('Armbar Review'), 'The film and the outcome name the same winner');
+      await capture(`arena-${win.performer}-${win.count}`);
     },
   });
   await context.close();
   context = await open({}, true);
-  unity = watchUnity(page);
-  report.arenaOpponent = await opponentArena(base, unity);
+  report.arenaOpponent = await opponentArena(base);
   await context.close();
-  checks.push('The real Arena plays the fighter clip on two separate top-mount wins and the opponent clip on a bottom-mount loss, each from the beginning.');
+  checks.push('Two player wins and an opponent win each show a new, performer-correct outcome.');
+
+  context = await open();
+  await verifyFailureFallback(base);
+  await context.close();
+  expectedMissingPath = null;
   assert.deepEqual(pageErrors, [], 'No uncaught browser errors');
   assert.deepEqual(consoleErrors, [], 'No unexpected browser console errors');
   assert.deepEqual(failedResponses, [], 'All requested release files load');
