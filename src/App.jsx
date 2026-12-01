@@ -1593,7 +1593,8 @@ function Training({
   const [clipGaveWay, setClipGaveWay] = useState(null);
   useEffect(() => { setClipGaveWay(null); }, [clipMoveId]);
   const movementPreview = techniqueMoves({ engine: renderer, moveId: resolveUnityMove(selectedMove.id), clipMoveId: clipGaveWay === clipMoveId ? null : clipMoveId, trainingClip, search: window.location.search, views: gameplayClipViews });
-  const showingOutcome = movementPreview && clipMoveId === STRAIGHT_ARM_LOCK_CLIP_ID;
+  // The Straight Arm Lock plays its film of the whole technique (src/unreal/gameplayClips.js).
+  const showingFilm = movementPreview && clipMoveId === STRAIGHT_ARM_LOCK_CLIP_ID;
 
   return (
     <section className="training-grid">
@@ -1657,10 +1658,10 @@ function Training({
         </div>
         <div className="training-animation-card">
           <div className="training-animation-head">
-            {showingOutcome ? (
+            {showingFilm ? (
               <span>
-                <h3>Match finish</h3>
-                <p>Wide shot of the tap at the end of the exchange.</p>
+                <h3>Full technique</h3>
+                <p>The whole technique from start to finish, from the mount to the arm lock. Follow the steps below as it plays.</p>
               </span>
             ) : (
               <span>

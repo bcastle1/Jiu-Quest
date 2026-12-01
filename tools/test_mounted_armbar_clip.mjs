@@ -1,5 +1,9 @@
-// Check the reviewed wide match-result films through the normal Training and Arena UI.
+// Check the Straight Arm Lock film through the normal Training and Arena UI: the
+// whole technique, nine seconds, with the real published files of both winners.
 // Run after release:build, or set JIUQUEST_PREVIEW_URL to a host serving the same commit.
+// No asset, list entry, game outcome or network response is replaced, except the
+// one film the last check deliberately takes away.
+// Browser success verifies delivery and playback; it does not review choreography.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -11,12 +15,14 @@ import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 import { techniqueClipReady } from '../src/unreal/techniquePicture.js';
 import {
-  CARD, MAT, checkLegend, openTrainingTechnique,
-  curriculumMove, fits, legendLines, playArena, techniqueStage,
+  CARD, MAT, checkArenaWin, checkLegend, checkTraining, checkTrainingReducedMotion,
+  clipState, curriculumMove, fits, legendLines, openTrainingTechnique, playArena, techniqueStage, watchUnity,
 } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
 
 const MOVE = 'straight_armlock_mount';
+const HEADING = 'Full technique';
+const FILM = { width: 1280, height: 720, fps: 30, frames: 270, durationSeconds: 9 };
 const move = curriculumMove(MOVE);
 const views = Object.fromEntries(['fighter', 'opponent'].map((side) => [side, gameplayClipViews(MOVE, side)]));
 const root = resolve('dist');
@@ -26,7 +32,7 @@ const checks = [], media = [], screenshots = [], layouts = [], playback = [];
 const pageErrors = [], consoleErrors = [], failedResponses = [];
 const report = {
   startedAtUtc: new Date().toISOString(), status: 'running', moveId: MOVE,
-  scope: 'Catalog-pinned match-result video in desktop Chromium and phone layouts. Arena uses local test progress and seeded random draws. The UI resolves the match.',
+  scope: 'The list-pinned nine-second films in desktop Chromium and phone layouts. Arena uses local test progress and seeded random draws; the UI resolves every exchange. No physical phone, and no choreography review.',
 };
 let expectedMissingPath;
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
@@ -61,27 +67,27 @@ async function staticSite() {
 
 async function verifyMedia(base) {
   assert.equal(move.name, 'Straight Arm Lock');
-  assert.equal(techniqueClipReady(MOVE, gameplayClipViews), true,
-    'The match finish requires an outcome for each winner');
-  assert.deepEqual(Object.values(views).map(side => side.map(clip => clip.camera)), [['wide'], ['wide']]);
+  assert.equal(techniqueClipReady(MOVE, gameplayClipViews), true, 'The technique needs the film of each winner');
+  assert.deepEqual(Object.values(views).map((side) => side.map((clip) => [clip.kind, clip.camera])), [[['film', 'film']], [['film', 'film']]]);
   for (const clip of Object.values(views).flat()) {
-    assert.equal(clip.kind, 'outcome');
-    assert.notEqual(clip.draft, true, 'This suite checks the normal published catalog path');
+    assert.notEqual(clip.draft, true, 'This suite checks the normal published path');
     assert.equal(clip.loops, false);
+    // The whole technique: all 270 frames, nine seconds.
+    assert.deepEqual({ width: clip.width, height: clip.height, fps: clip.fps, frames: clip.frames, durationSeconds: clip.durationSeconds }, FILM);
     for (const [kind, bytes, sha256] of [['video', clip.bytes, clip.sha256], ['poster', clip.posterBytes, clip.posterSha256]]) {
       const path = clip[kind];
-      assert.equal(path, `/assets/unreal-outcomes/straight-armlock/${clip.performerSide}-wide.${kind === 'video' ? 'mp4' : 'webp'}`);
+      assert.equal(path, `/assets/unreal-films/straight-armlock/${clip.performerSide}-${sha256.slice(0, 12)}.${kind === 'video' ? 'mp4' : 'webp'}`);
       assert.match(sha256, /^[a-f0-9]{64}$/);
       const response = await fetch(`${base}${path}`, { signal: AbortSignal.timeout(60000) });
       assert.equal(response.status, 200, `${path} loads from the tested host`);
       assert.match(response.headers.get('content-type') || '', kind === 'video' ? /^video\/mp4\b/ : /^image\//);
       const body = Buffer.from(await response.arrayBuffer());
-      assert.equal(body.length, bytes, `${path} byte length matches the release catalog`);
-      assert.equal(createHash('sha256').update(body).digest('hex'), sha256, `${path} hash matches the release catalog`);
+      assert.equal(body.length, bytes, `${path} byte length matches the film list`);
+      assert.equal(createHash('sha256').update(body).digest('hex'), sha256, `${path} hash matches the film list`);
       media.push({ performer: clip.performerSide, camera: clip.camera, kind, path, bytes, sha256 });
     }
   }
-  checks.push('Both winners have the exact wide outcome media; all fetched MP4/poster byte lengths and SHA-256 hashes match the source catalog.');
+  checks.push('Both winners have their nine-second film; every fetched MP4 and poster matches the byte length and SHA-256 of the film list.');
 }
 
 async function open(options = {}, arena = false) {
@@ -123,75 +129,63 @@ async function capture(name) {
   screenshots.push({ name, path });
 }
 
+async function settleDefaultTrainingPreview(trainingPage) {
+  // Opening Training starts its real default rear-naked-choke Unity preview.
+  // Finish that startup before the shared helper marks requests and clicks the
+  // Straight Arm Lock. No request after that mark is filtered or exempted.
+  const defaultMove = curriculumMove('rear_naked_choke');
+  await trainingPage.waitForFunction((name) => document.querySelector('.technique-head h1')?.textContent === name, defaultMove.name);
+  await trainingPage.waitForFunction((selector) =>
+    ['ready', 'error'].includes(document.querySelector(`${selector} .unity-stage`)?.dataset.unityStatus),
+  CARD, { timeout: 95000 });
+  const stage = trainingPage.locator(`${CARD} .unity-stage`);
+  assert.equal(await stage.getAttribute('data-unity-status'), 'ready', await stage.innerText());
+  assert.equal(await stage.getByRole('button', { name: 'Play animation', exact: true }).isEnabled(), true,
+    'The real default Unity preview must finish preparing its move before selecting the Straight Arm Lock');
+  await trainingPage.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+
 async function verifyDecoded(scope, clip) {
   const actual = await techniqueStage(page, scope).locator('video').evaluate((video) => ({
     path: new URL(video.currentSrc || video.src).pathname,
     width: video.videoWidth, height: video.videoHeight, duration: video.duration, error: video.error?.code ?? null,
   }));
   assert.deepEqual([actual.path, actual.width, actual.height, actual.error], [clip.video, clip.width, clip.height, null]);
-  assert.ok(Math.abs(actual.duration - clip.frames / clip.fps) <= 1 / clip.fps + 0.01, 'Decoded duration agrees with the imported frame count');
+  assert.ok(Math.abs(actual.duration - FILM.durationSeconds) <= 1 / clip.fps + 0.01, `The decoded film lasts nine seconds (${actual.duration})`);
   playback.push({ scope, performer: clip.performerSide, camera: clip.camera, ...actual });
 }
 
-async function enterTraining(base) {
-  await page.goto(`${base}/`);
-  await page.getByRole('button', { name: 'Training', exact: true }).click();
-  await openTrainingTechnique(page, move);
-}
-
-async function verifyOutcome(scope, side, { reduced = false } = {}) {
-  const clip = views[side][0];
-  const stage = techniqueStage(page, scope);
-  await stage.waitFor();
-  await stage.scrollIntoViewIfNeeded();
-  assert.equal(await stage.getAttribute('data-move'), MOVE);
-  assert.equal(await stage.getAttribute('data-performer'), side);
-  assert.equal(await stage.getAttribute('data-camera'), 'wide');
-  const heading = scope === CARD ? page.locator(`${CARD} .training-animation-head h3`) : stage.locator('.unreal-clip-heading span');
-  assert.equal((await heading.textContent()).trim(), 'Match finish');
-  const other = side === 'fighter' ? 'opponent' : 'fighter';
-  const legend = stage.locator('.unreal-clip-legend');
-  assert.match(await legend.locator(`[data-side="${side}"]`).innerText(), /\bwins\b/i);
-  assert.match(await legend.locator(`[data-side="${other}"]`).innerText(), /\btaps\b/i);
-  assert.equal(await stage.getByRole('button').count(), 1, 'One play/pause/replay control for a single wide shot');
-  assert.equal(await stage.getByRole('slider').count(), 0);
-  const video = stage.locator('video');
-  await page.waitForFunction((selector) => document.querySelector(`${selector} .unreal-clip-stage video`)?.readyState >= 2, scope);
-  assert.equal(await video.evaluate(v => new URL(v.poster).pathname), clip.poster);
-  assert.equal(await video.evaluate(v => v.playbackRate), 1);
-  assert.equal(await video.evaluate(v => v.dataset.checkedOutcome), undefined, 'A new result has its own video');
-  if (reduced) {
-    const play = stage.getByRole('button', { name: 'Play', exact: true });
-    assert.equal(await video.evaluate(v => v.paused && v.currentTime === 0), true);
-    await play.focus();
-    await play.press('Enter');
+// The shared check plays the film to its end, replays it and measures quarter
+// speed. Here: the other speeds, and the scrubber held at three parts of the
+// technique by pointer or touch, well past the cut near the end.
+async function studyControls(label, touch = false) {
+  const stage = techniqueStage(page, CARD);
+  const [clip] = views.fighter;
+  await verifyDecoded(CARD, clip);
+  assert.equal(await stage.getByRole('group', { name: 'Camera view', exact: true }).count(), 0, 'The film is one directed shot: no camera buttons');
+  const slider = stage.getByRole('slider', { name: 'Review movement', exact: true });
+  for (const [name, rate] of [['0.5×', 0.5], ['1×', 1]]) {
+    await stage.getByRole('group', { name: 'Playback speed', exact: true }).getByRole('button', { name, exact: true }).click();
+    const state = await clipState(page, CARD);
+    assert.deepEqual([state.rate, state.defaultRate], [rate, rate]);
   }
-  await page.waitForFunction((selector) => document.querySelector(`${selector} .unreal-clip-stage video`)?.currentTime >= 0.15, scope);
-  await verifyDecoded(scope, clip);
-  await page.waitForFunction((selector) => document.querySelector(`${selector} .unreal-clip-stage video`)?.ended === true, scope, { timeout: clip.durationSeconds * 1000 + 15000 });
-  const replay = stage.getByRole('button', { name: 'Replay', exact: true });
-  assert.equal(await replay.isVisible(), true);
-  await replay.press('Enter');
-  await page.waitForFunction((selector) => {
-    const v = document.querySelector(`${selector} .unreal-clip-stage video`);
-    return v && !v.ended && !v.paused && v.currentTime < v.duration / 2;
-  }, scope);
-  await video.evaluate(v => { v.dataset.checkedOutcome = 'seen'; });
-}
-
-async function verifyFailureFallback(base) {
-  const requested = [];
-  const target = views.fighter[0].video;
-  expectedMissingPath = target;
-  await page.route('**' + target, route => route.fulfill({ status: 404, body: 'Missing outcome for fallback check' }));
-  page.on('request', request => requested.push(new URL(request.url()).pathname));
-  await enterTraining(base);
-  await page.getByRole('heading', { name: /^Position reference$/i }).waitFor();
-  assert.ok(requested.includes(target));
-  assert.equal(await techniqueStage(page, CARD).count(), 0);
-  assert.equal(await page.locator(`${CARD} .grappling-snapshot-stage`).count(), 1);
-  assert.ok(!requested.some(path => path.includes('/unreal-clips/straight_armlock_mount/') || path === views.opponent[0].video));
-  checks.push('An unavailable outcome returns the Training card to its position reference.');
+  for (const fraction of [0.2, 0.5, 0.9]) {
+    await slider.scrollIntoViewIfNeeded();
+    const box = await slider.boundingBox();
+    assert.ok(box && box.width > 40);
+    const x = box.x + 8 + fraction * (box.width - 16), y = box.y + box.height / 2;
+    if (touch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+    await page.waitForFunction((selector) => {
+      const video = document.querySelector(`${selector} video`);
+      return video?.readyState >= 2 && video.paused && !video.seeking;
+    }, CARD, { timeout: 15000 });
+    const state = await clipState(page, CARD);
+    assert.ok(Math.abs(state.frame / (clip.frames - 1) - fraction) < 0.07, `${label}: the scrubber reaches the requested part of the technique`);
+    assert.ok(Math.abs(state.time - (state.frame + 0.5) / clip.fps) <= 1 / clip.fps, `${label}: the picture follows the scrubber`);
+    await capture(`${label}-phase-${Math.round(fraction * 100)}`);
+  }
+  checks.push(`${label}: half and normal speed set their playback rates; the scrubber holds the film still at 20%, 50% and 90% of the technique.`);
 }
 
 async function phoneLayout(viewport) {
@@ -201,14 +195,15 @@ async function phoneLayout(viewport) {
   const box = await stage.boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= viewport.width + 1);
   const buttons = await stage.getByRole('button').all();
-  assert.equal(buttons.length, 1);
+  // Play and the three speeds; the film has no camera buttons.
+  assert.equal(buttons.length, 4);
   const heights = await Promise.all(buttons.map(async (button) => (await button.boundingBox()).height));
-  assert.ok(heights.every((height) => height >= 44), 'The playback control has a 44px tap target');
-  const legend = checkLegend(await legendLines(page, CARD), `${viewport.width}px mounted-armbar legend`);
+  assert.ok(heights.every((height) => height >= 44), 'Every study button has a 44px tap target');
+  const legend = checkLegend(await legendLines(page, CARD), `${viewport.width}px Straight Arm Lock legend`);
   layouts.push({ viewport, stage: box, heights, legend });
 }
 
-async function opponentArena(base) {
+async function opponentArena(base, unity) {
   const start = getPositionForSide(createArenaState(move.starts[0]), 'opponent');
   assert.ok(trainingStartPositions.includes(start), 'The Arena offers the player position that puts the opponent in top mount');
   await page.goto(`${base}/`);
@@ -223,10 +218,11 @@ async function opponentArena(base) {
     } else await page.locator('.arena-page-heading').getByRole('button', { name: 'Restart match' }).click();
     const choices = page.locator('.combat-moves .combat-group').first().locator('button:not([disabled])');
     await choices.first().waitFor();
-    // From bottom mount the player cannot select a top-mount armbar. Let the
+    // From bottom mount the player cannot select a top-mount arm lock. Let the
     // real rival choose and win it; never inject a fabricated result.
     await choices.first().click();
     await page.locator('.sequence-panel .order-stack').waitFor();
+    const unityMark = unity.count();
     await page.getByRole('button', { name: 'Submit sequence', exact: true }).click();
     const outcome = page.locator('.arena-outcome');
     await outcome.waitFor();
@@ -234,18 +230,37 @@ async function opponentArena(base) {
     const opponentWon = (await outcome.getAttribute('class')).includes('is-opponent');
     headlines.push(headline);
     if (!opponentWon || !(headline.endsWith(` executes ${move.name}`) || headline.endsWith(` with ${move.name}`))) continue;
-    await verifyOutcome(MAT, 'opponent');
+    const win = { performer: 'opponent', headline, unityMark, stanceBox: null };
+    await checkArenaWin(page, { win, moveId: MOVE, views, unity, title: move.name });
+    await verifyDecoded(MAT, views.opponent[0]);
     const label = await techniqueStage(page, MAT).locator('video').getAttribute('aria-label');
-    assert.ok(label.includes('Ryu Tanaka wins') && headline.includes('Ryu Tanaka'), 'The film and the outcome name the same winner');
+    assert.ok(label.includes('Ryu Tanaka performs the whole technique') && headline.includes('Ryu Tanaka'), 'The film and the result name the same winner');
     await capture('arena-opponent-mounted-armbar');
     return { attempts: attempt, start, headline };
   }
-  assert.fail(`The real opponent did not win the mounted armbar in 150 bottom-mount exchanges: ${JSON.stringify(headlines)}`);
+  assert.fail(`The real opponent did not win the Straight Arm Lock in 150 bottom-mount exchanges: ${JSON.stringify(headlines)}`);
+}
+
+async function verifyFailureFallback(base) {
+  const requested = [];
+  const target = views.fighter[0].video;
+  expectedMissingPath = target;
+  await page.route('**' + target, (route) => route.fulfill({ status: 404, body: 'Missing film for the fallback check' }));
+  page.on('request', (request) => requested.push(new URL(request.url()).pathname));
+  await page.goto(`${base}/`);
+  await page.getByRole('button', { name: 'Training', exact: true }).click();
+  await openTrainingTechnique(page, move);
+  await page.getByRole('heading', { name: /^Position reference$/i }).waitFor();
+  assert.ok(requested.includes(target));
+  assert.equal(await techniqueStage(page, CARD).count(), 0);
+  assert.equal(await page.locator(`${CARD} .grappling-snapshot-stage`).count(), 1);
+  assert.ok(!requested.some((path) => path.includes('/unreal-clips/straight_armlock_mount/') || path === views.opponent[0].video), 'No other clip stands in for a film that cannot play');
+  checks.push('A film that cannot load returns the Training card to its position reference, and no other clip is borrowed.');
 }
 
 try {
   // Fail early when the actual media has not arrived. Never create stand-ins.
-  assert.equal(techniqueClipReady(MOVE, gameplayClipViews), true, 'Build with the two published outcome films before running this suite');
+  assert.equal(techniqueClipReady(MOVE, gameplayClipViews), true, 'Build with the two published films before running this suite');
   const base = process.env.JIUQUEST_PREVIEW_URL?.replace(/\/$/, '') || await staticSite();
   report.base = base;
   await verifyMedia(base);
@@ -255,36 +270,43 @@ try {
     ...(process.env.JIUQUEST_BROWSER_EXECUTABLE ? { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE } : {}),
   }));
   report.browserVersion = browser.version();
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
-    const phone = viewport.width < 500;
-    const context = await open({ viewport, isMobile: phone, hasTouch: phone });
-    await enterTraining(base);
-    await verifyOutcome(CARD, 'fighter');
-    if (phone) await phoneLayout(viewport);
-    await capture('training-' + viewport.width);
+
+  // Training: the whole film plays to its last frame, replays, slows down and scrubs.
+  let context = await open();
+  await checkTraining(page, { base, moveId: MOVE, views: views.fighter, unity: watchUnity(page), capture, checks, beforeMark: settleDefaultTrainingPreview, heading: HEADING });
+  await studyControls('desktop');
+  await context.close();
+  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }]) {
+    context = await open({ viewport, isMobile: true, hasTouch: true });
+    await checkTraining(page, { base, moveId: MOVE, views: views.fighter, unity: watchUnity(page), capture: (name) => capture(`${viewport.width}-${name}`), checks, beforeMark: settleDefaultTrainingPreview, heading: HEADING });
+    await studyControls(`phone-${viewport.width}`, true);
+    await phoneLayout(viewport);
     await context.close();
   }
-  let context = await open({ reducedMotion: 'reduce' });
-  await enterTraining(base);
-  await verifyOutcome(CARD, 'fighter', { reduced: true });
+  context = await open({ reducedMotion: 'reduce' });
+  await checkTrainingReducedMotion(page, { base, moveId: MOVE, views: views.fighter, checks });
+  await capture('training-reduced-motion-after-play');
   await context.close();
-  checks.push('Training plays the wide finish on desktop and both phone widths. Reduced motion waits for keyboard Play; Replay restarts it.');
 
+  // Arena: the winner's own film, from its first frame, for the player and for the rival.
   context = await open({}, true);
+  let unity = watchUnity(page);
   report.arenaFighter = await playArena(page, {
-    base, moveId: MOVE, want: (seen) => seen.fighter >= 2,
-    onWin: async win => {
-      await verifyOutcome(MAT, win.performer);
+    base, moveId: MOVE, unity, want: (seen) => seen.fighter >= 2,
+    onWin: async (win) => {
+      await checkArenaWin(page, { win, moveId: MOVE, views, unity, title: move.name });
+      await verifyDecoded(MAT, views[win.performer][0]);
       const label = await techniqueStage(page, MAT).locator('video').getAttribute('aria-label');
-      assert.ok(label.includes('Armbar Review wins') && win.headline.includes('Armbar Review'), 'The film and the outcome name the same winner');
-      await capture(`arena-${win.performer}-${win.count}`);
+      assert.ok(label.includes('Armbar Review performs the whole technique') && win.headline.includes('Armbar Review'), 'The film and the result name the same winner');
+      await capture(`arena-${win.performer}-mounted-armbar-${win.count}`);
     },
   });
   await context.close();
   context = await open({}, true);
-  report.arenaOpponent = await opponentArena(base);
+  unity = watchUnity(page);
+  report.arenaOpponent = await opponentArena(base, unity);
   await context.close();
-  checks.push('Two player wins and an opponent win each show a new, performer-correct outcome.');
+  checks.push('The Arena plays the fighter film on two separate top-mount wins and the opponent film on a rival win, each from its first frame.');
 
   context = await open();
   await verifyFailureFallback(base);

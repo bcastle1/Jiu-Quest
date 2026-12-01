@@ -158,8 +158,11 @@ function checkLabels(state, { clip, title, performer, reducedMotion = false }) {
   assert.equal(state.label, `${title}, Unreal Engine clip`);
   assert.equal(state.tag, clip.choreographyReviewed === false ? 'Draft choreography' : null);
   const draftNotice = clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : '';
-  assert.equal(state.note, draftNotice + techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion }));
-  assert.match(state.note, /Pre-rendered video\. Animated visual reference\. .*Playback does not award points or training repetitions\./);
+  // The film of a whole technique says how it was made; a render-pack clip says what it is.
+  const film = clip.kind === 'film';
+  assert.equal(state.note, draftNotice + techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion, film }));
+  assert.match(state.note, film ? /^Animated in Maya and rendered in Unreal Engine\. Playback does not award points or training repetitions\./
+    : /Pre-rendered video\. Animated visual reference\. .*Playback does not award points or training repetitions\./);
   assert.equal(state.describedBy, state.noteId, 'the region is described by its note');
   const [performs, other] = performer === 'opponent' ? [state.opponentLine, state.fighterLine] : [state.fighterLine, state.opponentLine];
   assert.match(performs, / · performs the technique$/, `the ${performer} performs`);
@@ -171,7 +174,9 @@ function checkLabels(state, { clip, title, performer, reducedMotion = false }) {
 // the fighter's views in button order; `unity` is watchUnity(page). An optional
 // beforeMark hook may settle the default preview before measuring the selected
 // technique. The measurement still starts before any technique-selection click.
-export async function checkTraining(page, { base, moveId, views, unity, capture, checks, beforeMark }) {
+// `heading` is the card's heading over the clip: "Movement preview" for a clip,
+// "Full technique" for the film of a whole technique.
+export async function checkTraining(page, { base, moveId, views, unity, capture, checks, beforeMark, heading = 'Movement preview' }) {
   const move = curriculumMove(moveId);
   const clip = openingView(moveId, views);
   await page.goto(`${base}/`);
@@ -183,14 +188,14 @@ export async function checkTraining(page, { base, moveId, views, unity, capture,
   // The phone sidebar can leave the preview below the viewport; real clips
   // correctly pause while off screen. Reveal it through normal scrolling.
   await techniqueStage(page, CARD).scrollIntoViewIfNeeded();
-  assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Movement preview');
+  assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), heading);
   assert.equal(await page.locator(`${CARD} .unity-stage, ${CARD} .grappling-snapshot-stage`).count(), 0, 'the clip is the only picture');
   await untilPlaying(page, CARD, clip.video);
   let state = await clipState(page, CARD);
   assert.deepEqual([state.move, state.camera, state.path, state.poster], [moveId, clip.camera, clip.video, clip.poster]);
   checkLabels(state, { clip, title: move.name, performer: 'fighter' });
   assert.equal(state.face, 'Pause');
-  checks.push(`Training on ${move.name}: the Unreal clip plays as a "Movement preview", labelled with its kicker, draft tag, note and who performs.`);
+  checks.push(`Training on ${move.name}: the Unreal clip plays as a "${heading}", labelled with its kicker, draft tag, note and who performs.`);
 
   // Plays once and rests on its last frame; one press of Replay starts it again.
   await untilEnded(page, CARD, clip);

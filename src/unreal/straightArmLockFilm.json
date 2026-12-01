@@ -1,0 +1,26 @@
+[
+  {
+    "performerSide": "fighter",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 270,
+    "durationSeconds": 9,
+    "bytes": 1606028,
+    "sha256": "3ff584d07b2228fd81934d590fd6f75ebaa692db5a48cf1f7d1c3498ff6f83e3",
+    "posterBytes": 31850,
+    "posterSha256": "bb1a9ec9ee11e5842167dc2c8f3c1b603b7533b7aed5bd8359ade1e3190dee16"
+  },
+  {
+    "performerSide": "opponent",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "frames": 270,
+    "durationSeconds": 9,
+    "bytes": 1546209,
+    "sha256": "2ed94ba4b8f4338535fbab1ee3914a9f63651726a3d25cf46f748d171e13f42f",
+    "posterBytes": 30412,
+    "posterSha256": "e6e1a938b09926949ed7f9a5d80391e416d737b285d2ae781dc91e97be5a75f2"
+  }
+]

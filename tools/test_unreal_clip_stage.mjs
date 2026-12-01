@@ -299,23 +299,25 @@ try {
   // ---- Techniques: each one switches itself on once every performer it needs has clips ----
   // Every curriculum technique has a clip id, so any of them can be ready.
   const ready = TECHNIQUE_IDS.filter((moveId) => techniqueClipReady(moveId, unrealClipViews));
-  const outcomes = TECHNIQUE_IDS.filter((moveId) => gameplayClipViews(moveId).some((clip) => clip.kind === 'outcome'));
+  // A technique shown as one film of the whole technique (src/unreal/gameplayClips.js).
+  // tools/test_mounted_armbar_clip.mjs checks its playback, study controls and Arena wins.
+  const films = TECHNIQUE_IDS.filter((moveId) => gameplayClipViews(moveId).some((clip) => clip.kind === 'film'));
   const ownerDrafts = TECHNIQUE_IDS.filter((moveId) => unrealClipViews(moveId, 'fighter').some(isOwnerPublishedDraft));
   const trainingOnly = legHookTakedownTrainingClip.moveId;
-  const waiting = TECHNIQUE_IDS.filter((moveId) => moveId !== trainingOnly && !ready.includes(moveId) && !ownerDrafts.includes(moveId) && !outcomes.includes(moveId));
-  report.techniqueClips = { ready, ownerDrafts, trainingOnly, outcomes, waiting };
+  const waiting = TECHNIQUE_IDS.filter((moveId) => moveId !== trainingOnly && !ready.includes(moveId) && !ownerDrafts.includes(moveId) && !films.includes(moveId));
+  report.techniqueClips = { ready, ownerDrafts, trainingOnly, films, waiting };
   quietUnity = true;
   const lesson = await open({ viewport: { width: 1440, height: 900 } });
   await checkTraining(page, { base, moveId: trainingOnly, views: [legHookTakedownTrainingClip], unity: watchUnity(page), capture, checks });
-  for (const moveId of outcomes) {
+  for (const moveId of films) {
     assert.ok(techniqueClipReady(moveId, gameplayClipViews), `Both winners must be available for ${moveId}`);
     await openTrainingTechnique(page, curriculumMove(moveId));
     const player = techniqueStage(page, CARD);
     await player.locator('video').waitFor();
     assert.equal(await player.getAttribute('data-move'), moveId);
-    assert.equal(await player.getAttribute('data-camera'), 'wide');
+    assert.equal(await player.getAttribute('data-camera'), 'film');
     assert.equal(await player.locator('video').getAttribute('src'), gameplayClipViews(moveId)[0].video);
-    assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Match finish');
+    assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Full technique');
   }
   await lesson.close();
   for (const moveId of ready) {

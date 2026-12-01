@@ -182,8 +182,10 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     canWatchView: typeof window !== 'undefined' && typeof window.IntersectionObserver === 'function',
     rate: chosenRate ?? 1,
   }));
-  const outcome = clip?.kind === 'outcome';
-  const rate = outcome ? 1 : CLIP_SPEEDS.includes(chosenRate) ? chosenRate : state.rate;
+  // The film of a whole technique (src/unreal/gameplayClips.js): one directed
+  // shot, so it names no camera, and its note says how it was made.
+  const film = clip?.kind === 'film';
+  const rate = CLIP_SPEEDS.includes(chosenRate) ? chosenRate : state.rate;
   const playing = shouldPlay(state);
 
   useEffect(() => {
@@ -262,10 +264,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   const fighterName = fighter?.name || 'Your fighter';
   const opponentName = opponent?.name || 'Opponent';
   const performerName = performerSide === 'opponent' ? opponentName : fighterName;
-  const performs = (side) => {
-    if (outcome) return side === performerSide ? ' · wins' : ' · taps';
-    return side === performerSide ? ' · performs the technique' : '';
-  };
+  const performs = (side) => (side === performerSide ? ' · performs the technique' : '');
   const face = transportFace(state);
   const lastFrame = clip.frames - 1;
   const noteId = `${id}-note`;
@@ -326,7 +325,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     >
       <div className="unreal-clip-frame">
         <header className="unreal-clip-heading">
-          <span>{outcome && !study ? 'Match finish' : 'Unreal Engine clip'}</span>
+          <span>Unreal Engine clip</span>
           <strong>{title}</strong>
           {clip.choreographyReviewed === false && <em className="unreal-clip-draft">Draft choreography</em>}
         </header>
@@ -343,7 +342,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             playsInline
             disableRemotePlayback
             preload="auto"
-            aria-label={outcome ? `${title}. Wide shot. ${performerName} wins, and ${performerSide === 'fighter' ? opponentName : fighterName} taps.` : `${title}. ${performerName} performs the technique. ${fighterName} in the white gi and ${opponentName} in the navy gi, seen from the ${clip.camera}.`}
+            aria-label={film ? `${title}. ${performerName} performs the whole technique, from start to finish. ${fighterName} in the white gi and ${opponentName} in the navy gi.` : `${title}. ${performerName} performs the technique. ${fighterName} in the white gi and ${opponentName} in the navy gi, seen from the ${clip.camera}.`}
             onLoadedData={loaded}
             onEnded={() => dispatch({ type: 'ended', lastFrame })}
             onError={failedView}
@@ -354,7 +353,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             {face === 'Pause' ? <Pause size={16} aria-hidden="true" /> : face === 'Replay' ? <RotateCcw size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             {face}
           </button>
-          {study && !outcome && (
+          {study && (
             <div className="unreal-clip-speeds" role="group" aria-label="Playback speed">
               {CLIP_SPEEDS.map((value) => (
                 <button key={value} type="button" aria-pressed={value === rate} onClick={() => pickRate(value)}>{speedLabel(value)}</button>
@@ -370,7 +369,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
               ))}
             </div>
           )}
-          {study && !outcome && (
+          {study && (
             <input
               className="unreal-clip-scrubber"
               type="range"
@@ -390,7 +389,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
           <small>Athletes and colors are fixed in this clip.</small>
         </div>
       </div>
-      <p className="unreal-clip-note" id={noteId}>{clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : ''}{techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion: state.reducedMotion, outcome })}</p>
+      <p className="unreal-clip-note" id={noteId}>{clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : ''}{techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion: state.reducedMotion, film })}</p>
     </section>
   );
 }
