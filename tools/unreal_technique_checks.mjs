@@ -153,18 +153,22 @@ const untilStill = (page, scope) => page.waitForFunction((selector) => {
 
 // The words on the stage: kicker, title, draft tag, note and who performs.
 function checkLabels(state, { clip, title, performer, reducedMotion = false }) {
-  assert.equal(state.kicker, 'Unreal Engine clip');
+  const film = clip.kind === 'film';
+  assert.equal(state.kicker, film ? 'Technique animation' : 'Unreal Engine clip');
   assert.equal(state.title, title);
-  assert.equal(state.label, `${title}, Unreal Engine clip`);
+  assert.equal(state.label, `${title}, ${state.kicker}`);
   assert.equal(state.tag, clip.choreographyReviewed === false ? 'Draft choreography' : null);
   const draftNotice = clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : '';
   // The film of a whole technique says how it was made; a render-pack clip says what it is.
-  const film = clip.kind === 'film';
   assert.equal(state.note, draftNotice + techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion, film }));
-  assert.match(state.note, film ? /^Animated in Maya and rendered in Unreal Engine\. Playback does not award points or training repetitions\./
+  assert.match(state.note, film ? /Rotoedge.*JiuQuest athletes.*Playback does not award points or training repetitions\./
     : /Pre-rendered video\. Animated visual reference\. .*Playback does not award points or training repetitions\./);
   assert.equal(state.describedBy, state.noteId, 'the region is described by its note');
   const [performs, other] = performer === 'opponent' ? [state.opponentLine, state.fighterLine] : [state.fighterLine, state.opponentLine];
+  if (film) {
+    assert.match(state.fighterLine, /white gi/i);
+    assert.match(state.opponentLine, /navy gi/i);
+  }
   assert.match(performs, / · performs the technique$/, `the ${performer} performs`);
   assert.doesNotMatch(other, /performs the technique/);
   assert.deepEqual([state.performer, state.muted, state.loop], [performer, true, false], 'silent and plays once');
@@ -195,7 +199,7 @@ export async function checkTraining(page, { base, moveId, views, unity, capture,
   assert.deepEqual([state.move, state.camera, state.path, state.poster], [moveId, clip.camera, clip.video, clip.poster]);
   checkLabels(state, { clip, title: move.name, performer: 'fighter' });
   assert.equal(state.face, 'Pause');
-  checks.push(`Training on ${move.name}: the Unreal clip plays as a "${heading}", labelled with its kicker, draft tag, note and who performs.`);
+  checks.push(`Training on ${move.name}: the video plays as a "${heading}", labelled with its kicker, draft tag, note and who performs.`);
 
   // Plays once and rests on its last frame; one press of Replay starts it again.
   await untilEnded(page, CARD, clip);
@@ -369,6 +373,10 @@ export async function playArena(page, { base, moveId, cap = 150, want, onWin, un
 export async function checkArenaWin(page, { win, moveId, views, unity, title }) {
   const clip = openingView(moveId, views[win.performer]);
   const stage = techniqueStage(page, MAT);
+  const exchangeView = page.getByRole('button', { name: 'Final exchange', exact: true });
+  if (await exchangeView.isVisible() && await exchangeView.getAttribute('aria-pressed') === 'false') {
+    await exchangeView.click();
+  }
   await page.locator(`${MAT} .unreal-clip-stage[data-kind="technique"][data-performer="${win.performer}"][data-move="${moveId}"]`).waitFor({ timeout: 10000 });
   const first = await clipState(page, MAT);
   assert.equal(first.mark, null, 'a new win is a new video, not the last one carried over');

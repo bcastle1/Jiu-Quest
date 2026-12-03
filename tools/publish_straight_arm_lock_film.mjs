@@ -3,13 +3,13 @@
 //   node tools/publish_straight_arm_lock_film.mjs <fighter.mp4> <opponent.mp4> <ffmpeg bin dir>
 //
 // The film is not a clip of the Unreal render pack (tools/import_unreal_clips.mjs):
-// it is one directed shot with a cut, animated in Maya and rendered in Unreal, and
+// it uses Rotoedge’s paired animation on the JiuQuest athletes and
 // it has its own short list, src/unreal/straightArmLockFilm.json, which
 // src/unreal/gameplayClips.js reads. `fighter` is the take in which the player's
 // athlete (white gi) performs the technique; `opponent` is the same film with the
 // two gi colours exchanged, for an Arena exchange the rival wins.
 //
-// Each MP4 is checked (H.264 High, yuv420p, 1280 by 720, 30 frames a second, 270
+// Each MP4 is checked (H.264 High, yuv420p, 1280 by 720, 24 frames a second, 321
 // frames, index before the media, no sound) and copied unchanged. Its poster is
 // cut from its frame 0 with the importer's WebP settings. Both files are named by
 // the start of their own SHA-256, so a revised film gets a new address and no
@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { POSTER_QUALITY } from './import_unreal_clips.mjs';
 
-export const FILM = Object.freeze({ width: 1280, height: 720, fps: 30, frames: 270, durationSeconds: 9 });
+export const FILM = Object.freeze({ width: 1280, height: 720, fps: 24, frames: 321, durationSeconds: 321 / 24 });
 export const FILM_FOLDER = 'public/assets/unreal-films/straight-armlock';
 export const FILM_LIST = 'src/unreal/straightArmLockFilm.json';
 const PERFORMERS = Object.freeze(['fighter', 'opponent']);

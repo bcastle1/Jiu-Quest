@@ -11,9 +11,10 @@ import { resolveArenaClipPlayback, unrealClipMoveId } from '../src/unreal/techni
 const move = allMoves.find((entry) => entry.id === 'straight-armlock-mount');
 const clipMoveId = unrealClipMoveId(move.id);
 const FOLDER = '/assets/unreal-films/straight-armlock';
-// The corrected nine-second render the owner supplied on December 1, 2026
-// (JiuQuest-nine-second-wardrobe-revision.mp4). The fighter's film is that file.
-const OWNER_FILM_SHA256 = '3ff584d07b2228fd81934d590fd6f75ebaa692db5a48cf1f7d1c3498ff6f83e3';
+const PERFORMANCE_SHA256 = {
+  fighter: '1604b5e9d0f642342682ef1cdc9b89c417dd4af0e88dba557ade8c62aadbd0d8',
+  opponent: 'f30002ff512fe857243c843675ddbda4d7b5db60e1223e20e7bd9556518700e3',
+};
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('Straight Arm Lock plays the film of the whole technique in Training and the winning athlete’s take in the Arena', () => {
@@ -35,13 +36,13 @@ test('Straight Arm Lock plays the film of the whole technique in Training and th
   assert.equal(choose({ engine: 'unreal' }).kind, 'engine');
 });
 
-test('each winner has its own nine-second film, pinned and named by its hash, with a matching poster', () => {
+test('each winner has its own full Rotoedge performance and matching first-frame poster', () => {
   const hashes = new Set();
   const published = [];
   for (const performerSide of ['fighter', 'opponent']) {
     const [clip] = gameplayClipViews(clipMoveId, performerSide);
-    // All 270 frames at 30 frames a second: the whole technique, not its last moments.
-    assert.deepEqual([clip.width, clip.height, clip.fps, clip.frames, clip.durationSeconds], [1280, 720, 30, 270, 9]);
+    assert.equal(clip.sha256, PERFORMANCE_SHA256[performerSide]);
+    assert.deepEqual([clip.width, clip.height, clip.fps, clip.frames, clip.durationSeconds], [1280, 720, 24, 321, 13.375]);
     assert.equal(clip.video, `${FOLDER}/${performerSide}-${clip.sha256.slice(0, 12)}.mp4`);
     assert.equal(clip.poster, `${FOLDER}/${performerSide}-${clip.posterSha256.slice(0, 12)}.webp`);
     for (const [url, bytes, sha] of [[clip.video, clip.bytes, clip.sha256], [clip.poster, clip.posterBytes, clip.posterSha256]]) {
@@ -59,16 +60,13 @@ test('each winner has its own nine-second film, pinned and named by its hash, wi
     }
   }
   assert.equal(hashes.size, 4);
-  // The fighter's film is the corrected render itself, byte for byte.
-  assert.equal(gameplayClipViews(clipMoveId, 'fighter')[0].sha256, OWNER_FILM_SHA256);
-  // Nothing else is published beside the two films, and the 2.5-second match finish is gone.
   assert.deepEqual(readdirSync(new URL(`../public${FOLDER}`, import.meta.url)).sort(), published.sort());
   assert.equal(existsSync(new URL('../public/assets/unreal-outcomes', import.meta.url)), false);
 });
 
 test('the film is headed as the full technique, is studied like any technique clip and says how it was made', () => {
-  assert.equal(techniqueNote({ film: true }), 'Animated in Maya and rendered in Unreal Engine. Playback does not award points or training repetitions.');
-  assert.equal(techniqueNote({ film: true, reducedMotion: true }), 'Animated in Maya and rendered in Unreal Engine. Playback does not award points or training repetitions. Reduced motion is on; press Play when ready.');
+  assert.equal(techniqueNote({ film: true }), 'Motion by Rotoedge. Performed by JiuQuest athletes. Playback does not award points or training repetitions.');
+  assert.equal(techniqueNote({ film: true, reducedMotion: true }), 'Motion by Rotoedge. Performed by JiuQuest athletes. Playback does not award points or training repetitions. Reduced motion is on; press Play when ready.');
   // A film says nothing either way about a coach's review, whatever its row holds.
   assert.equal(techniqueNote({ film: true, choreographyReviewed: false }), techniqueNote({ film: true }));
 

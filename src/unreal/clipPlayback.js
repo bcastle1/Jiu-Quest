@@ -119,7 +119,7 @@ export const PASSING_MOMENT_PATIENCE = Object.freeze({ start: 2000, stall: 1000 
 // it was made, and says nothing either way about a coach's review.
 export function techniqueNote({ choreographyReviewed = false, reducedMotion = false, film = false } = {}) {
   return [
-    film ? 'Animated in Maya and rendered in Unreal Engine.' : 'Pre-rendered video. Animated visual reference.',
+    film ? 'Motion by Rotoedge. Performed by JiuQuest athletes.' : 'Pre-rendered video. Animated visual reference.',
     film || choreographyReviewed === true ? null : 'Choreography is a prototype and has not been coach-reviewed.',
     'Playback does not award points or training repetitions.',
     reducedMotion ? 'Reduced motion is on; press Play when ready.' : null,

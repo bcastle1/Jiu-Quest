@@ -55,6 +55,16 @@
   object-position: 50% 70%;
 }
 
+/* Keep the complete frame visible, including on the wide Arena layout. */
+.unreal-clip-stage[data-camera="film"] .unreal-clip-viewport {
+  aspect-ratio: var(--clip-ratio);
+}
+
+.unreal-clip-stage[data-camera="film"] .unreal-clip-viewport video {
+  object-fit: contain;
+  object-position: center;
+}
+
 /* A stance loop that takes over from a greeting which ended on the loop's
    first frame: that frame, laid over the loop's video and trimmed as the video
    is, until the loop shows a frame of its own. */

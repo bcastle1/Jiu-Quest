@@ -264,6 +264,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   const fighterName = fighter?.name || 'Your fighter';
   const opponentName = opponent?.name || 'Opponent';
   const performerName = performerSide === 'opponent' ? opponentName : fighterName;
+  const clipLabel = film ? 'Technique animation' : 'Unreal Engine clip';
   const performs = (side) => (side === performerSide ? ' · performs the technique' : '');
   const face = transportFace(state);
   const lastFrame = clip.frames - 1;
@@ -315,7 +316,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   return (
     <section
       className={study ? 'unreal-clip-stage is-technique is-study' : 'unreal-clip-stage is-technique'}
-      aria-label={`${title}, Unreal Engine clip`}
+      aria-label={`${title}, ${clipLabel}`}
       aria-describedby={noteId}
       data-kind="technique"
       data-move={clip.moveId}
@@ -325,7 +326,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     >
       <div className="unreal-clip-frame">
         <header className="unreal-clip-heading">
-          <span>Unreal Engine clip</span>
+          <span>{clipLabel}</span>
           <strong>{title}</strong>
           {clip.choreographyReviewed === false && <em className="unreal-clip-draft">Draft choreography</em>}
         </header>

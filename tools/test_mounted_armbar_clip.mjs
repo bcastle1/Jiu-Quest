@@ -1,5 +1,5 @@
 // Check the Straight Arm Lock film through the normal Training and Arena UI: the
-// whole technique, nine seconds, with the real published files of both winners.
+// whole Rotoedge performance, with the real published media for both winners.
 // Run after release:build, or set JIUQUEST_PREVIEW_URL to a host serving the same commit.
 // No asset, list entry, game outcome or network response is replaced, except the
 // one film the last check deliberately takes away.
@@ -22,7 +22,7 @@ import { runnerNetwork } from './runner_network.mjs';
 
 const MOVE = 'straight_armlock_mount';
 const HEADING = 'Full technique';
-const FILM = { width: 1280, height: 720, fps: 30, frames: 270, durationSeconds: 9 };
+const FILM = { fps: 24, frames: 321, durationSeconds: 321 / 24 };
 const move = curriculumMove(MOVE);
 const views = Object.fromEntries(['fighter', 'opponent'].map((side) => [side, gameplayClipViews(MOVE, side)]));
 const root = resolve('dist');
@@ -32,7 +32,7 @@ const checks = [], media = [], screenshots = [], layouts = [], playback = [];
 const pageErrors = [], consoleErrors = [], failedResponses = [];
 const report = {
   startedAtUtc: new Date().toISOString(), status: 'running', moveId: MOVE,
-  scope: 'The list-pinned nine-second films in desktop Chromium and phone layouts. Arena uses local test progress and seeded random draws; the UI resolves every exchange. No physical phone, and no choreography review.',
+  scope: 'Rotoedge’s 321-frame performance in desktop Chromium and emulated phone layouts. Arena uses local test progress and seeded random draws. The game resolves every exchange.',
 };
 let expectedMissingPath;
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
@@ -69,11 +69,12 @@ async function verifyMedia(base) {
   assert.equal(move.name, 'Straight Arm Lock');
   assert.equal(techniqueClipReady(MOVE, gameplayClipViews), true, 'The technique needs the film of each winner');
   assert.deepEqual(Object.values(views).map((side) => side.map((clip) => [clip.kind, clip.camera])), [[['film', 'film']], [['film', 'film']]]);
+  assert.notEqual(views.fighter[0].sha256, views.opponent[0].sha256, 'Each winner has a render with the corresponding athlete performing');
+  assert.notEqual(views.fighter[0].posterSha256, views.opponent[0].posterSha256, 'The posters distinguish the two athlete assignments');
   for (const clip of Object.values(views).flat()) {
     assert.notEqual(clip.draft, true, 'This suite checks the normal published path');
     assert.equal(clip.loops, false);
-    // The whole technique: all 270 frames, nine seconds.
-    assert.deepEqual({ width: clip.width, height: clip.height, fps: clip.fps, frames: clip.frames, durationSeconds: clip.durationSeconds }, FILM);
+    assert.deepEqual({ fps: clip.fps, frames: clip.frames, durationSeconds: clip.durationSeconds }, FILM);
     for (const [kind, bytes, sha256] of [['video', clip.bytes, clip.sha256], ['poster', clip.posterBytes, clip.posterSha256]]) {
       const path = clip[kind];
       assert.equal(path, `/assets/unreal-films/straight-armlock/${clip.performerSide}-${sha256.slice(0, 12)}.${kind === 'video' ? 'mp4' : 'webp'}`);
@@ -87,7 +88,7 @@ async function verifyMedia(base) {
       media.push({ performer: clip.performerSide, camera: clip.camera, kind, path, bytes, sha256 });
     }
   }
-  checks.push('Both winners have their nine-second film; every fetched MP4 and poster matches the byte length and SHA-256 of the film list.');
+  checks.push('Both winners resolve to the full 321-frame performance. Each MP4 and poster matches its published byte count and SHA-256.');
 }
 
 async function open(options = {}, arena = false) {
@@ -146,18 +147,28 @@ async function settleDefaultTrainingPreview(trainingPage) {
 }
 
 async function verifyDecoded(scope, clip) {
-  const actual = await techniqueStage(page, scope).locator('video').evaluate((video) => ({
-    path: new URL(video.currentSrc || video.src).pathname,
-    width: video.videoWidth, height: video.videoHeight, duration: video.duration, error: video.error?.code ?? null,
-  }));
+  const actual = await techniqueStage(page, scope).locator('video').evaluate((video) => {
+    const box = video.getBoundingClientRect();
+    const viewport = video.closest('.unreal-clip-viewport').getBoundingClientRect();
+    const fit = getComputedStyle(video).objectFit;
+    const sameAspect = Math.abs(box.width - box.height * video.videoWidth / video.videoHeight) <= 1;
+    return {
+      path: new URL(video.currentSrc || video.src).pathname,
+      width: video.videoWidth, height: video.videoHeight, duration: video.duration, error: video.error?.code ?? null,
+      fit, fullFrame: fit === 'contain' || fit === 'scale-down' || sameAspect,
+      insideViewport: box.width > 0 && box.height > 0 && box.left >= viewport.left - 1 && box.top >= viewport.top - 1
+        && box.right <= viewport.right + 1 && box.bottom <= viewport.bottom + 1,
+    };
+  });
   assert.deepEqual([actual.path, actual.width, actual.height, actual.error], [clip.video, clip.width, clip.height, null]);
-  assert.ok(Math.abs(actual.duration - FILM.durationSeconds) <= 1 / clip.fps + 0.01, `The decoded film lasts nine seconds (${actual.duration})`);
+  assert.ok(Math.abs(actual.duration - FILM.durationSeconds) < 0.005, `The decoded film lasts ${FILM.durationSeconds} seconds (${actual.duration})`);
+  assert.ok(actual.fullFrame && actual.insideViewport, `The ${scope} viewport shows the entire video frame (${JSON.stringify(actual)})`);
   playback.push({ scope, performer: clip.performerSide, camera: clip.camera, ...actual });
 }
 
 // The shared check plays the film to its end, replays it and measures quarter
 // speed. Here: the other speeds, and the scrubber held at three parts of the
-// technique by pointer or touch, well past the cut near the end.
+// technique by pointer or touch.
 async function studyControls(label, touch = false) {
   const stage = techniqueStage(page, CARD);
   const [clip] = views.fighter;
@@ -203,7 +214,7 @@ async function phoneLayout(viewport) {
   layouts.push({ viewport, stage: box, heights, legend });
 }
 
-async function opponentArena(base, unity) {
+async function opponentArena(base, unity, layout) {
   const start = getPositionForSide(createArenaState(move.starts[0]), 'opponent');
   assert.ok(trainingStartPositions.includes(start), 'The Arena offers the player position that puts the opponent in top mount');
   await page.goto(`${base}/`);
@@ -233,12 +244,18 @@ async function opponentArena(base, unity) {
     const win = { performer: 'opponent', headline, unityMark, stanceBox: null };
     await checkArenaWin(page, { win, moveId: MOVE, views, unity, title: move.name });
     await verifyDecoded(MAT, views.opponent[0]);
-    const label = await techniqueStage(page, MAT).locator('video').getAttribute('aria-label');
-    assert.ok(label.includes('Ryu Tanaka performs the whole technique') && headline.includes('Ryu Tanaka'), 'The film and the result name the same winner');
-    await capture('arena-opponent-mounted-armbar');
+    await checkWinner('opponent', 'Ryu Tanaka', headline);
+    await capture(`${layout}-arena-opponent-mounted-armbar`);
     return { attempts: attempt, start, headline };
   }
   assert.fail(`The real opponent did not win the Straight Arm Lock in 150 bottom-mount exchanges: ${JSON.stringify(headlines)}`);
+}
+
+async function checkWinner(side, name, headline) {
+  const stage = techniqueStage(page, MAT);
+  assert.ok(headline.includes(name), 'The result names the winning athlete');
+  assert.ok((await stage.locator(`.unreal-clip-legend [data-side="${side}"]`).innerText()).includes(name), 'The film legend identifies the same athlete in the winning role');
+  assert.ok((await stage.locator('video').getAttribute('aria-label')).includes(name), 'The video identifies the winning athlete to screen readers');
 }
 
 async function verifyFailureFallback(base) {
@@ -289,24 +306,26 @@ try {
   await context.close();
 
   // Arena: the winner's own film, from its first frame, for the player and for the rival.
-  context = await open({}, true);
-  let unity = watchUnity(page);
-  report.arenaFighter = await playArena(page, {
-    base, moveId: MOVE, unity, want: (seen) => seen.fighter >= 2,
-    onWin: async (win) => {
-      await checkArenaWin(page, { win, moveId: MOVE, views, unity, title: move.name });
-      await verifyDecoded(MAT, views[win.performer][0]);
-      const label = await techniqueStage(page, MAT).locator('video').getAttribute('aria-label');
-      assert.ok(label.includes('Armbar Review performs the whole technique') && win.headline.includes('Armbar Review'), 'The film and the result name the same winner');
-      await capture(`arena-${win.performer}-mounted-armbar-${win.count}`);
-    },
-  });
-  await context.close();
-  context = await open({}, true);
-  unity = watchUnity(page);
-  report.arenaOpponent = await opponentArena(base, unity);
-  await context.close();
-  checks.push('The Arena plays the fighter film on two separate top-mount wins and the opponent film on a rival win, each from its first frame.');
+  report.arena = {};
+  for (const [layout, options] of [['desktop', {}], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
+    context = await open(options, true);
+    const unity = watchUnity(page);
+    const fighter = await playArena(page, {
+      base, moveId: MOVE, unity, want: (seen) => seen.fighter >= 2,
+      onWin: async (win) => {
+        await checkArenaWin(page, { win, moveId: MOVE, views, unity, title: move.name });
+        await verifyDecoded(MAT, views[win.performer][0]);
+        await checkWinner(win.performer, win.performer === 'fighter' ? 'Armbar Review' : 'Ryu Tanaka', win.headline);
+        await capture(`${layout}-arena-${win.performer}-mounted-armbar-${win.count}`);
+      },
+    });
+    await context.close();
+    context = await open(options, true);
+    const opponent = await opponentArena(base, watchUnity(page), layout);
+    await context.close();
+    report.arena[layout] = { fighter, opponent };
+  }
+  checks.push('Both desktop and phone Arena show the full frame on two separate fighter wins and a rival win. Each playback starts from its first frame.');
 
   context = await open();
   await verifyFailureFallback(base);

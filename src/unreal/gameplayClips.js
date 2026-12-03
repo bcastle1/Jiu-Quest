@@ -3,13 +3,9 @@ import filmMedia from './straightArmLockFilm.json' with { type: 'json' };
 
 export const STRAIGHT_ARM_LOCK_CLIP_ID = 'straight_armlock_mount';
 
-// The Straight Arm Lock is shown as one film of the whole technique: nine
-// seconds from the mount to the finish, animated in Maya and rendered in
-// Unreal. It is one directed shot with a cut, not the side and front views of a
-// render-pack clip, so it has its own list. Each winner has its own take; the
-// rival's is the same film with the two gi colours exchanged. Both files are
-// named by the start of their SHA-256, so a revised film has a new address.
-// tools/publish_straight_arm_lock_film.mjs writes the list and the files.
+// Both takes use Rotoedge’s paired motion. The winning athlete wears white in
+// the fighter take and navy in the opponent take. The publisher gives each
+// video and its first-frame poster a content-addressed URL.
 const films = filmMedia.map((media) => Object.freeze({
   ...media,
   moveId: STRAIGHT_ARM_LOCK_CLIP_ID,
