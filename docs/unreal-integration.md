@@ -275,7 +275,7 @@ The outfits in a clip are fixed: the player's fighter in a white gi and the oppo
 
 Training and the Arena play Rotoedge’s paired character animation for the mounted Straight Arm Lock (`straight-armlock-mount`). Both athletes perform the same 321-frame sequence in each take, sampled at 24 fps for 13.375 seconds. The player wears a white gi and the rival wears navy. Training and a player win use the white athlete’s take. A rival win uses the take with the navy athlete performing the move.
 
-Each FBX drives its original body with 147 deformation joints and dual-quaternion skinning. The render uses the resulting 21,806 vertex positions per body on every source frame. The JiuQuest uniforms follow those bodies. Both winner takes use the same camera and motion, with the uniform colors assigned to the appropriate athletes.
+Each FBX drives its original body with 147 deformation joints and dual-quaternion skinning. The render uses the resulting 21,806 vertex positions per body on every source frame. The JiuQuest uniforms follow those bodies and deform locally at hand contact. Dean wears the white gi and Standard wears navy. Their heads follow the original head joints, and their exposed hands and feet use skin tones matched to their faces. Both winner takes share the same motion and camera. Each identity stays with its uniform when the roles switch.
 
 The two synchronized source takes came from Rotoedge’s `Shot_01_ANIM_v001` delivery. Char_2 performs the move and Char_1 is the recipient. Both actors retain their positions in the same scene coordinate system.
 
