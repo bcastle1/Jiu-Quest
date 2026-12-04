@@ -161,7 +161,7 @@ function checkLabels(state, { clip, title, performer, reducedMotion = false }) {
   const draftNotice = clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : '';
   // The film of a whole technique says how it was made; a render-pack clip says what it is.
   assert.equal(state.note, draftNotice + techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion, film }));
-  assert.match(state.note, film ? /Rotoedge.*JiuQuest athletes.*Playback does not award points or training repetitions\./
+  assert.match(state.note, film ? /Original animation by Rotoedge\. Playback does not award points or training repetitions\./
     : /Pre-rendered video\. Animated visual reference\. .*Playback does not award points or training repetitions\./);
   assert.equal(state.describedBy, state.noteId, 'the region is described by its note');
   const [performs, other] = performer === 'opponent' ? [state.opponentLine, state.fighterLine] : [state.fighterLine, state.opponentLine];

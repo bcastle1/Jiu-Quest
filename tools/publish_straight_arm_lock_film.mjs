@@ -2,9 +2,8 @@
 //
 //   node tools/publish_straight_arm_lock_film.mjs <fighter.mp4> <opponent.mp4> <ffmpeg bin dir>
 //
-// The film is not a clip of the Unreal render pack (tools/import_unreal_clips.mjs):
-// it uses Rotoedge’s paired animation on the JiuQuest athletes and
-// it has its own short list, src/unreal/straightArmLockFilm.json, which
+// The film uses the bodies, skeletons and animation in Rotoedge’s delivery.
+// Its two uniform assignments are listed in src/unreal/straightArmLockFilm.json, which
 // src/unreal/gameplayClips.js reads. `fighter` is the take in which the player's
 // athlete (white gi) performs the technique; `opponent` is the same film with the
 // two gi colours exchanged, for an Arena exchange the rival wins.

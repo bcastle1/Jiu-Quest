@@ -12,8 +12,8 @@ const move = allMoves.find((entry) => entry.id === 'straight-armlock-mount');
 const clipMoveId = unrealClipMoveId(move.id);
 const FOLDER = '/assets/unreal-films/straight-armlock';
 const PERFORMANCE_SHA256 = {
-  fighter: '1604b5e9d0f642342682ef1cdc9b89c417dd4af0e88dba557ade8c62aadbd0d8',
-  opponent: 'f30002ff512fe857243c843675ddbda4d7b5db60e1223e20e7bd9556518700e3',
+  fighter: 'c34e30add1b7006053610679b5dbd3a0ec24a37d68f363d6f4daec219d620c19',
+  opponent: '7de0681c04b9c994b7867b1add08ddc50b8677f259ea612ad04e60f98d26fd00',
 };
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -65,8 +65,8 @@ test('each winner has its own full Rotoedge performance and matching first-frame
 });
 
 test('the film is headed as the full technique, is studied like any technique clip and says how it was made', () => {
-  assert.equal(techniqueNote({ film: true }), 'Motion by Rotoedge. Performed by JiuQuest athletes. Playback does not award points or training repetitions.');
-  assert.equal(techniqueNote({ film: true, reducedMotion: true }), 'Motion by Rotoedge. Performed by JiuQuest athletes. Playback does not award points or training repetitions. Reduced motion is on; press Play when ready.');
+  assert.equal(techniqueNote({ film: true }), 'Original animation by Rotoedge. Playback does not award points or training repetitions.');
+  assert.equal(techniqueNote({ film: true, reducedMotion: true }), 'Original animation by Rotoedge. Playback does not award points or training repetitions. Reduced motion is on; press Play when ready.');
   // A film says nothing either way about a coach's review, whatever its row holds.
   assert.equal(techniqueNote({ film: true, choreographyReviewed: false }), techniqueNote({ film: true }));
 
