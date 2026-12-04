@@ -12,8 +12,8 @@ const move = allMoves.find((entry) => entry.id === 'straight-armlock-mount');
 const clipMoveId = unrealClipMoveId(move.id);
 const FOLDER = '/assets/unreal-films/straight-armlock';
 const PERFORMANCE_SHA256 = {
-  fighter: '70943887edafcecc86a0b1344fbb79659d40a4c7d6bfe1d5a34f0d790fb0b324',
-  opponent: '150b2a5b48e1779a6b7b23ff54bba4eb5c15292f2395419d9f1722f7cfc5ee9c',
+  fighter: '6b0c582bc77039fc3d1f36b3d6794ecb24eb9aa72f6c089054e9fd28ab8d2a80',
+  opponent: '5b329cb155e2e9d5d73ebddb960a3ecb571c9e6a332e2bb7a8209e2c85057299',
 };
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
