@@ -284,6 +284,10 @@ The two synchronized source takes came from Rotoedge’s `Shot_01_ANIM_v001` del
 | `Fbx/Char_1.fbx` | `75b711ada96f488194dcb725c1e803c4d65706a368838b94aeabc4f1f304e3c8` |
 | `Fbx/Char_2.fbx` | `8c7a30f07718fc31f6b497a5849cd8e56f85f501175c58dd69d6a159dafebd24` |
 
+The lower player’s face in the opening was finished against the existing JiuQuest footage. Each take uses a clear view of that same athlete later in the shot. The correction follows the head and keeps the crossing athlete in the foreground. To reproduce the finish, use the two MP4s from commit `fe81356` with `tools/finish_straight_arm_lock_head.py`. Run the tool with `--help` for its arguments.
+
+For future 3D renders, `python tools/revise_straight_arm_lock_head.py <original.ma> <revised.ma>` creates an editable copy of the supplier’s Maya scene. Three animation curves control the receiving athlete’s head pitch, head turn and neck pitch. They return to the original motion by Maya frame 191.
+
 To publish a revised pair, run `node tools/publish_straight_arm_lock_film.mjs <fighter.mp4> <opponent.mp4> <ffmpeg bin dir>`. The publisher checks the video format, frame count, frame rate and fast-start index, generates a WebP poster from each first frame, and writes the asset hashes and byte counts to `src/unreal/straightArmLockFilm.json`. Both surfaces resolve their media through `gameplayClipViews`.
 
 Training offers playback speeds and a frame scrubber. In the Arena, **Final exchange** reopens the technique after the match celebration. The browser check in `tools/test_mounted_armbar_clip.mjs` exercises Training, player and rival wins, mobile layouts, reduced motion and the unavailable-media fallback.
