@@ -336,12 +336,13 @@ test('a finished match offers its match moment and the final exchange, starting 
 
 // ---- The stage (src/components/UnrealClipStage.jsx), run outside React ----
 
-const LUCIDE = asModule('export const Pause = () => null, Play = () => null, RotateCcw = () => null, SkipForward = () => null;');
+const LUCIDE = asModule('export const Box = () => null, Pause = () => null, Play = () => null, RotateCcw = () => null, SkipForward = () => null;');
 const loadClipStage = () => loadComponent('src/components/UnrealClipStage.jsx', {
   react: STAND_IN_REACT,
   'lucide-react': LUCIDE,
   '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
-  '../unreal/gameplayClips.js': asModule('export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);'),
+  '../unreal/gameplayClips.js': asModule(`export { STRAIGHT_ARM_LOCK_CLIP_ID } from ${JSON.stringify(repoModule('src/unreal/gameplayClips.js'))}; export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);`),
+  './OpeningOrbitDialog.jsx': standInComponent('OpeningOrbitDialog'),
   '../unreal/clipPlayback.js': repoModule('src/unreal/clipPlayback.js'),
   './UnrealClipStage.css': null,
 });
@@ -376,9 +377,9 @@ test('the moment stage is a third kind of clip stage, and the stance and techniq
   assert.deepEqual(UnrealClipStage({ kind: 'moment', moveId: 'match_win', holdLastFrame: true }).props, { moveId: 'match_win', holdLastFrame: true });
   const stage = source('src/components/UnrealClipStage.jsx');
   assert.match(stage, /if \(kind === 'moment'\) return <MomentClip \{\.\.\.props\} \/>;\r?\n {2}return kind === 'technique' \? <TechniqueClip \{\.\.\.props\} \/> : <StanceClip \{\.\.\.props\} \/>;/);
-  // The stage needs no module the other kinds do not: it finds a moment's views in the clip list like theirs.
-  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
-  assert.match(stage, /^import \{ Pause, Play, RotateCcw, SkipForward \} from 'lucide-react';\r?$/m);
+  // The opening dialog loads the 3D renderer on demand.
+  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
+  assert.match(stage, /^import \{ Box, Pause, Play, RotateCcw, SkipForward \} from 'lucide-react';\r?$/m);
 });
 
 test('the greeting plays once, silent and inline, and gives way when it ends: the parent is told at once, once', async (t) => {

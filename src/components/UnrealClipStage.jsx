@@ -1,7 +1,8 @@
 import { useEffect, useId, useReducer, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
+import { Box, Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
 import { UNREAL_CLIP_LOOK, unrealClipViews } from '../unreal/techniqueClips.js';
-import { gameplayClipViews } from '../unreal/gameplayClips.js';
+import { gameplayClipViews, STRAIGHT_ARM_LOCK_CLIP_ID } from '../unreal/gameplayClips.js';
+import OpeningOrbitDialog from './OpeningOrbitDialog.jsx';
 import { CLIP_SPEEDS, PASSING_MOMENT_PATIENCE, clipFrameAt, clipFrameTime, initialPlayback, keepsMoment, nextViewAfterFailure, playbackReducer, scrubberText, shouldPlay, speedLabel, techniqueNote, transportFace } from '../unreal/clipPlayback.js';
 import './UnrealClipStage.css';
 
@@ -166,6 +167,8 @@ function StanceClip({ moveId, performerSide = 'fighter', moveLabel, fighter, opp
 
 function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLabel, fighter, opponent, study = false, fallback = null, camera: chosenCamera, onCameraChange, rate: chosenRate, onRateChange, onUnavailable }) {
   const id = useId();
+  const [orbitOpen, setOrbitOpen] = useState(false);
+  const orbitTrigger = useRef(null);
   const viewportRef = useRef(null);
   const videoRef = useRef(null);
   // Where to put the new file after a camera change: a frame, or null.
@@ -186,7 +189,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   // shot, so it names no camera, and its note says how it was made.
   const film = clip?.kind === 'film';
   const rate = CLIP_SPEEDS.includes(chosenRate) ? chosenRate : state.rate;
-  const playing = shouldPlay(state);
+  const playing = shouldPlay(state) && !orbitOpen;
 
   useEffect(() => {
     const query = reducedMotionQuery();
@@ -361,6 +364,11 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
               ))}
             </div>
           )}
+          {film && clip.moveId === STRAIGHT_ARM_LOCK_CLIP_ID && (
+            <button ref={orbitTrigger} type="button" aria-haspopup="dialog" onClick={() => setOrbitOpen(true)}>
+              <Box size={16} aria-hidden="true" />3D opening view
+            </button>
+          )}
           {views.length > 1 && (
             <div className="unreal-clip-cameras" role="group" aria-label="Camera view">
               {views.map((view) => (
@@ -391,6 +399,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
         </div>
       </div>
       <p className="unreal-clip-note" id={noteId}>{clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : ''}{techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion: state.reducedMotion, film })}</p>
+      {orbitOpen && <OpeningOrbitDialog performerSide={performerSide} triggerRef={orbitTrigger} onDismiss={() => setOrbitOpen(false)} />}
     </section>
   );
 }

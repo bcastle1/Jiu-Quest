@@ -251,6 +251,37 @@
   position: relative;
 }
 
+.opening-orbit-dialog {
+  width: min(60rem, calc(100vw - 1.5rem));
+  max-width: 100%;
+  max-height: calc(100dvh - 1.5rem);
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--line-cool, #2d4050);
+  border-radius: 12px;
+  background: #101720;
+  color: var(--text, #f1f5f8);
+}
+
+.opening-orbit-dialog::backdrop { background: rgba(2, 5, 9, 0.82); }
+.opening-orbit-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.5rem 0.9rem; }
+.opening-orbit-heading h3 { margin: 0; font: 700 1.15rem var(--display, sans-serif); }
+.opening-orbit-heading button {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--line-cool, #2d4050);
+  border-radius: 8px;
+  color: inherit;
+  background: #17222c;
+  cursor: pointer;
+}
+.opening-orbit-dialog > p { margin: 1rem; }
+
 /* Like .unity-draft in the Main Event look. */
 .unreal-clip-draft {
   align-self: center;
