@@ -766,9 +766,10 @@ test('a technique clip tells its parent once, after it has handed over to its fa
   useGlobals(t, { document: { hidden: false, addEventListener() {}, removeEventListener() {} }, __hookRunner: undefined, __clipViews: undefined });
   const { default: UnrealClipStage } = await loadComponent('src/components/UnrealClipStage.jsx', {
     react: STAND_IN_REACT,
-    'lucide-react': asModule('export const Pause = () => null, Play = () => null, RotateCcw = () => null, SkipForward = () => null;'),
+    'lucide-react': asModule('export const Box = () => null, Pause = () => null, Play = () => null, RotateCcw = () => null, SkipForward = () => null;'),
     '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
-    '../unreal/gameplayClips.js': asModule('export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);'),
+    '../unreal/gameplayClips.js': asModule(`export { STRAIGHT_ARM_LOCK_CLIP_ID } from ${JSON.stringify(repoModule('src/unreal/gameplayClips.js'))}; export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);`),
+    './OpeningOrbitDialog.jsx': standInComponent('OpeningOrbitDialog'),
     '../unreal/clipPlayback.js': repoModule('src/unreal/clipPlayback.js'),
     './UnrealClipStage.css': null,
   });

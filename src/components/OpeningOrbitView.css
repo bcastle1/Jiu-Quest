@@ -1,0 +1,70 @@
+.opening-orbit {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  color: var(--text, #f1f5f8);
+  background: #101820;
+}
+
+.opening-orbit-viewport {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  min-height: 180px;
+  overflow: hidden;
+  background: #242e36;
+}
+
+.opening-orbit-viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.opening-orbit-viewport canvas:active { cursor: grabbing; }
+.opening-orbit-viewport canvas:focus-visible {
+  outline: 2px solid var(--gold, #e8c27a);
+  outline-offset: -3px;
+}
+
+.opening-orbit-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: #242e36;
+  font-size: 0.9rem;
+}
+
+.opening-orbit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  padding: 0.7rem 1rem;
+}
+
+.opening-orbit-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--line-cool, #2d4050);
+  border-radius: 8px;
+  color: inherit;
+  background: #17232d;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.opening-orbit-controls button:disabled { opacity: 0.5; cursor: default; }
+.opening-orbit-controls button:focus-visible {
+  outline: 2px solid var(--gold, #e8c27a);
+  outline-offset: 2px;
+}
+.opening-orbit-controls button:hover:enabled { border-color: var(--gold-deep, #a57f38); }
+.opening-orbit-controls small { flex: 1 1 13rem; color: var(--muted, #a6b4c0); font-size: 0.78rem; }

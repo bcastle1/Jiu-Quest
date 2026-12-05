@@ -1,0 +1,248 @@
+import {
+  AnimationMixer, Box3, Color, DirectionalLight, Fog, GridHelper, HemisphereLight,
+  LoopOnce, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera,
+  PlaneGeometry, Scene, Vector3, WebGLRenderer,
+} from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const openingUrl = '/assets/orbit/straight-arm-lock-opening.glb';
+// A three-quarter view across the mat keeps the lower player's face in sight.
+const startingDirection = new Vector3(0.77, 0.53, 0.36).normalize();
+
+function releaseObjects(root) {
+  const resources = new Set();
+  root.traverse((node) => {
+    if (node.geometry) resources.add(node.geometry);
+    if (node.skeleton) resources.add(node.skeleton);
+    for (const material of [node.material].flat()) {
+      if (!material) continue;
+      resources.add(material);
+      for (const value of Object.values(material)) {
+        if (value?.isTexture) resources.add(value);
+      }
+    }
+  });
+  for (const resource of resources) {
+    resource.dispose();
+    if (resource.isTexture) resource.source.data?.close?.();
+  }
+}
+
+function dressPlayers(model, performerSide) {
+  const reversed = performerSide === 'opponent';
+  const materials = new Map();
+  model.traverse((node) => {
+    for (const material of [node.material].flat()) {
+      if (material) materials.set(material.name, material);
+    }
+  });
+  function matchUniform(material) {
+    const slot = material.name.match(/^(Upper|Lower)(.+)$/);
+    if (!slot) return material;
+    return materials.get((slot[1] === 'Upper' ? 'Lower' : 'Upper') + slot[2]) ?? material;
+  }
+  model.traverse((node) => {
+    if (node.name.startsWith('UpperCrew') || node.name.startsWith('LowerSlick')) node.visible = !reversed;
+    if (node.name.startsWith('UpperSlick') || node.name.startsWith('LowerCrew')) node.visible = reversed;
+    if (!node.isMesh) return;
+    node.castShadow = true;
+    node.receiveShadow = true;
+    if (reversed) {
+      node.material = Array.isArray(node.material) ? node.material.map(matchUniform) : matchUniform(node.material);
+    }
+  });
+}
+
+export function createOpeningScene(canvas, performerSide, onPlayback, onFailure) {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+
+  const scene = new Scene();
+  scene.background = new Color(0x242e36);
+  scene.fog = new Fog(0x242e36, 5, 15);
+  const camera = new PerspectiveCamera(37, 1, 0.04, 40);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enablePan = false;
+  controls.minPolarAngle = 0.09;
+  controls.maxPolarAngle = Math.PI / 2 - 0.1;
+  controls.rotateSpeed = 0.8;
+
+  scene.add(new HemisphereLight(0xecf2ff, 0x868078, 1.9));
+  const keyLight = new DirectionalLight(0xfff0dd, 2.35);
+  keyLight.position.set(2, 4, 2);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  Object.assign(keyLight.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.25, far: 9 });
+  keyLight.shadow.camera.updateProjectionMatrix();
+  keyLight.shadow.normalBias = 0.003;
+  keyLight.shadow.bias = -0.0002;
+  scene.add(keyLight);
+  const rim = new DirectionalLight(0xc9e2fa, 1.1);
+  rim.position.set(-2, 2, -1);
+  scene.add(rim);
+
+  const mat = new Mesh(new PlaneGeometry(60, 60), new MeshStandardMaterial({ color: 0x3c4852, roughness: 1 }));
+  mat.rotation.x = -Math.PI / 2;
+  mat.receiveShadow = true;
+  const seams = new GridHelper(22, 22, 0x27343e, 0x27343e);
+  seams.material.transparent = true;
+  seams.material.opacity = 0.25;
+  scene.add(mat, seams);
+
+  const request = new AbortController();
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let model;
+  let mixer;
+  let action;
+  let radius;
+  let state = 'loading';
+  let disposed = false;
+  let frame = 0;
+  let lastFrame = 0;
+  const isReady = () => !disposed && !!action;
+  const render = () => {
+    if (isReady()) renderer.render(scene, camera);
+  };
+  function setState(next) {
+    state = next;
+    onPlayback(next);
+  }
+  function stopTick() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    lastFrame = 0;
+  }
+  function tick(time) {
+    frame = 0;
+    if (!isReady() || state !== 'playing' || document.hidden) return;
+    if (lastFrame) mixer.update((time - lastFrame) / 1000);
+    lastFrame = time;
+    render();
+    if (state === 'playing') frame = requestAnimationFrame(tick);
+  }
+  function syncAnimation() {
+    stopTick();
+    if (state === 'playing' && !document.hidden) frame = requestAnimationFrame(tick);
+  }
+  function motionChanged() {
+    if (reducedMotion.matches && state === 'playing') {
+      setState('paused');
+      stopTick();
+    }
+  }
+  function resetView() {
+    if (!isReady()) return;
+    const vertical = Math.tan(camera.fov * Math.PI / 360);
+    const distance = 0.82 * radius / (vertical * Math.min(1, camera.aspect));
+    camera.position.copy(controls.target).addScaledVector(startingDirection, distance);
+    controls.update();
+    render();
+  }
+  function resize() {
+    const { width, height } = canvas.getBoundingClientRect();
+    if (width < 1 || height < 1) return;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    render();
+  }
+  function fail() {
+    if (disposed || state === 'error') return;
+    stopTick();
+    setState('error');
+    onFailure();
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  controls.addEventListener('change', render);
+  canvas.addEventListener('webglcontextlost', fail);
+  document.addEventListener('visibilitychange', syncAnimation);
+  reducedMotion.addEventListener('change', motionChanged);
+
+  async function load() {
+    const response = await fetch(openingUrl, { signal: request.signal });
+    if (!response.ok) throw new Error('3D opening could not be loaded');
+    const bytes = await response.arrayBuffer();
+    if (disposed) return;
+    const gltf = await new GLTFLoader().parseAsync(bytes, '');
+    if (disposed) {
+      releaseObjects(gltf.scene);
+      return;
+    }
+    model = gltf.scene;
+    scene.add(model);
+    if (!gltf.animations[0]?.duration) throw new Error('3D opening has no animation');
+    dressPlayers(model, performerSide);
+    mixer = new AnimationMixer(model);
+    action = mixer.clipAction(gltf.animations[0]);
+    action.setLoop(LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
+    mixer.setTime(0);
+    model.updateMatrixWorld(true);
+    const bounds = new Box3().setFromObject(model, true);
+    if (bounds.isEmpty()) throw new Error('3D opening has no visible geometry');
+    bounds.getCenter(controls.target);
+    // The two figures lean forward as the upper player sits up. Aim between
+    // both extremes so the whole opening stays framed while the camera is idle.
+    controls.target.y -= 0.10;
+    controls.target.z += 0.12;
+    radius = bounds.getSize(new Vector3()).length() * 0.5;
+    controls.minDistance = radius * 0.85;
+    controls.maxDistance = radius * 5;
+    // Y = 0 is the captured mat, and the cloth compresses below that plane.
+    mat.position.y = -0.003;
+    seams.position.y = mat.position.y + 0.002;
+    mixer.addEventListener('finished', () => setState('ended'));
+    resize();
+    resetView();
+    setState(reducedMotion.matches ? 'paused' : 'playing');
+    syncAnimation();
+  }
+  load().catch(fail);
+
+  return {
+    resetView,
+    togglePlayback() {
+      if (!isReady()) return;
+      if (state === 'ended') action.reset().play();
+      setState(state === 'playing' ? 'paused' : 'playing');
+      syncAnimation();
+    },
+    handleKey(key) {
+      if (!isReady()) return false;
+      const step = Math.PI / 12;
+      switch (key) {
+        case 'ArrowLeft': controls.rotateLeft(step); break;
+        case 'ArrowRight': controls.rotateLeft(-step); break;
+        case 'ArrowUp': controls.rotateUp(step); break;
+        case 'ArrowDown': controls.rotateUp(-step); break;
+        case '+': case '=': controls.dollyIn(0.85); break;
+        case '-': controls.dollyOut(0.85); break;
+        case 'Home': resetView(); break;
+        default: return false;
+      }
+      return true;
+    },
+    dispose() {
+      disposed = true;
+      request.abort();
+      stopTick();
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', syncAnimation);
+      reducedMotion.removeEventListener('change', motionChanged);
+      canvas.removeEventListener('webglcontextlost', fail);
+      controls.removeEventListener('change', render);
+      controls.dispose();
+      mixer?.stopAllAction();
+      if (mixer) mixer.uncacheRoot(model);
+      keyLight.shadow.dispose();
+      releaseObjects(scene);
+      renderer.dispose();
+      if (!canvas.isConnected) renderer.forceContextLoss();
+    },
+  };
+}

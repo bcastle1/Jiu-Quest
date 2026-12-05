@@ -1,8 +1,8 @@
 // Check the Straight Arm Lock film through the normal Training and Arena UI: the
 // whole Rotoedge performance, with the real published media for both winners.
 // Run after release:build, or set JIUQUEST_PREVIEW_URL to a host serving the same commit.
-// No asset, list entry, game outcome or network response is replaced, except the
-// one film the last check deliberately takes away.
+// Failure checks deliberately take away the opening model or film. All other
+// requests and camera interactions use the real release.
 // Browser success verifies delivery and playback; it does not review choreography.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -23,19 +23,21 @@ import { runnerNetwork } from './runner_network.mjs';
 const MOVE = 'straight_armlock_mount';
 const HEADING = 'Full technique';
 const FILM = { fps: 24, frames: 321, durationSeconds: 321 / 24 };
+const OPENING_MODEL = '/assets/orbit/straight-arm-lock-opening.glb';
 const move = curriculumMove(MOVE);
 const views = Object.fromEntries(['fighter', 'opponent'].map((side) => [side, gameplayClipViews(MOVE, side)]));
 const root = resolve('dist');
 const artifacts = resolve(process.env.JIUQUEST_BROWSER_ARTIFACTS || 'tmp/browser', 'mounted-armbar-clip');
 const runner = runnerNetwork('mounted-armbar-clip');
 const checks = [], media = [], screenshots = [], layouts = [], playback = [];
+const openingWinnerPictures = {};
 const pageErrors = [], consoleErrors = [], failedResponses = [];
 const report = {
   startedAtUtc: new Date().toISOString(), status: 'running', moveId: MOVE,
-  scope: 'Rotoedge’s 321-frame performance in desktop Chromium and emulated phone layouts. Arena uses local test progress and seeded random draws. The game resolves every exchange.',
+  scope: 'The 321-frame film and its interactive 3D opening in desktop Chromium and emulated phone layouts. Arena uses local test progress and seeded random draws. The game resolves every exchange.',
 };
-let expectedMissingPath;
-const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
+let expectedMissingPath, modelRequests;
+const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary' };
 let browser, server, page;
 await mkdir(artifacts, { recursive: true });
 
@@ -111,6 +113,8 @@ async function open(options = {}, arena = false) {
     }, { saved: JSON.stringify({ selectedFighterId: 'armbar-review', fighters: [{ id: 'armbar-review', name: 'Armbar Review', matches: 1000, progress: { [move.id]: 50 } }] }) });
   }
   page = await context.newPage();
+  modelRequests = 0;
+  page.on('request', (request) => { if (new URL(request.url()).pathname === OPENING_MODEL) modelRequests++; });
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
@@ -206,12 +210,132 @@ async function phoneLayout(viewport) {
   const box = await stage.boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= viewport.width + 1);
   const buttons = await stage.getByRole('button').all();
-  // Play and the three speeds; the film has no camera buttons.
-  assert.equal(buttons.length, 4);
+  // Play, three speeds and the separate opening view.
+  assert.equal(buttons.length, 5);
   const heights = await Promise.all(buttons.map(async (button) => (await button.boundingBox()).height));
   assert.ok(heights.every((height) => height >= 44), 'Every study button has a 44px tap target');
   const legend = checkLegend(await legendLines(page, CARD), `${viewport.width}px Straight Arm Lock legend`);
   layouts.push({ viewport, stage: box, heights, legend });
+}
+
+async function inspectOpening(scope, side, inspect) {
+  const stage = techniqueStage(page, scope);
+  const opener = stage.getByRole('button', { name: '3D opening view' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: '3D opening view' });
+  const model = dialog.locator(`.opening-orbit[data-performer="${side}"]`);
+  await model.locator('canvas').waitFor();
+  await page.waitForFunction(() => ['paused', 'playing', 'ended'].includes(document.querySelector('dialog .opening-orbit')?.dataset.playback), null, { timeout: 45000 });
+  assert.ok(modelRequests > 0, 'Browser requested the opening model');
+  const video = stage.locator('video');
+  const stoppedAt = await video.evaluate((el) => el.paused ? el.currentTime : -1);
+  assert.ok(stoppedAt >= 0, 'The film pauses when the 3D opening is displayed');
+  await inspect(dialog, model);
+  assert.equal(await video.evaluate((el) => el.currentTime), stoppedAt, 'The hidden film stays on the same frame');
+  await dialog.getByRole('button', { name: 'Back to film' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  assert.ok(await opener.evaluate((button) => button === document.activeElement), 'Closing restores focus to the 3D opening button');
+  const returned = await video.evaluate((el) => el.currentTime);
+  assert.ok(returned >= stoppedAt - 1 / FILM.fps, 'Returning to the film preserves the viewed time');
+}
+
+// Sample the browser screenshot, rather than reading a cleared WebGL buffer.
+async function canvasSample(canvas, name) {
+  const path = resolve(artifacts, `${name}.png`);
+  const screenshot = await canvas.screenshot({ path });
+  screenshots.push({ name, path });
+  return page.evaluate(async (png) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const buffer = new OffscreenCanvas(64, 48).getContext('2d');
+    buffer.drawImage(image, 0, 0, 64, 48);
+    const pixels = buffer.getImageData(0, 0, 64, 48).data;
+    const gray = [];
+    for (let i = 0; i < pixels.length; i += 4) gray.push((pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3);
+    return gray;
+  }, screenshot.toString('base64'));
+}
+
+function pictureDifference(before, after) {
+  return before.reduce((sum, value, index) => sum + Math.abs(value - after[index]), 0) / before.length;
+}
+
+async function orbitGesture(canvas, touch) {
+  const { x, y, width, height } = await canvas.boundingBox();
+  const from = x + width * 0.42, to = x + width * 0.68, row = y + height * 0.52;
+  if (!touch) {
+    await page.mouse.move(from, row);
+    await page.mouse.down();
+    await page.mouse.move(to, row, { steps: 6 });
+    await page.mouse.up();
+    return;
+  }
+  const session = await page.context().newCDPSession(page);
+  try {
+    for (let step = 0; step <= 6; step++) {
+      await session.send('Input.dispatchTouchEvent', {
+        type: step ? 'touchMove' : 'touchStart', touchPoints: [{ x: from + (to - from) * step / 6, y: row }],
+      });
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally {
+    await session.detach();
+  }
+}
+
+async function checkOrbitCamera(label, touch = false) {
+  assert.equal(modelRequests, 0, 'The film loads without downloading the optional opening');
+  await inspectOpening(CARD, 'fighter', async (dialog, model) => {
+    const canvas = model.locator('canvas');
+    const pause = dialog.getByRole('button', { name: 'Pause opening' });
+    if (await pause.isVisible()) await pause.click();
+    assert.ok(await fits(page), 'The orbit view fits its viewport');
+    const original = await canvasSample(canvas, label + '-3d-opening');
+    assert.ok(Math.max(...original) - Math.min(...original) > 45, 'The 3D view displays lit geometry');
+    await orbitGesture(canvas, touch);
+    const rotated = await canvasSample(canvas, label + '-3d-rotated');
+    assert.ok(pictureDifference(original, rotated) > 1, 'Dragging changes the rendered perspective on the paused pose');
+    await dialog.getByRole('button', { name: 'Reset view' }).click();
+    const reset = await canvasSample(canvas, label + '-3d-reset');
+    assert.ok(pictureDifference(original, reset) < pictureDifference(original, rotated), 'Reset restores the original camera');
+    if (!touch) {
+      await canvas.focus();
+      for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+      const keyboard = await canvasSample(canvas, label + '-3d-keyboard');
+      assert.ok(pictureDifference(reset, keyboard) > 1, 'The arrow keys rotate the rendered perspective');
+    }
+  });
+  checks.push(`${label}: the opening loads on demand, rotates by ${touch ? 'touch' : 'mouse and keyboard'}, and restores its camera.`);
+}
+
+async function checkOpeningRecovery() {
+  expectedMissingPath = OPENING_MODEL;
+  await page.route('**' + OPENING_MODEL, (route) => route.fulfill({ status: 404, body: '' }), { times: 1 });
+  await techniqueStage(page, CARD).getByRole('button', { name: '3D opening view' }).click();
+  const dialog = page.getByRole('dialog', { name: '3D opening view' });
+  await dialog.getByText(/3D view couldn.t load/).waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  expectedMissingPath = null;
+  await inspectOpening(CARD, 'fighter', async (view, model) => {
+    assert.equal(await model.getAttribute('data-playback'), 'paused', 'Reduced motion starts paused');
+    const first = await canvasSample(model.locator('canvas'), 'reduced-opening-still');
+    await view.getByRole('button', { name: 'Play opening' }).click();
+    await page.waitForTimeout(600);
+    await view.getByRole('button', { name: 'Pause opening' }).click();
+    const advanced = await canvasSample(model.locator('canvas'), 'reduced-opening-advanced');
+    assert.ok(pictureDifference(first, advanced) > 0.04, 'Playing advances the two rendered athletes');
+  });
+  checks.push('A missing 3D model gives a return to the film and a fresh attempt succeeds. Under reduced motion the opening starts paused and animates on Play.');
+}
+
+async function checkArenaOpening(side) {
+  await inspectOpening(MAT, side, async (dialog, model) => {
+    // The end of the opening is the same pose and camera in both outcomes.
+    await dialog.getByRole('button', { name: 'Replay opening' }).waitFor({ timeout: 20000 });
+    openingWinnerPictures[side] = await canvasSample(model.locator('canvas'), 'arena-' + side + '-3d-opening');
+  });
 }
 
 async function opponentArena(base, unity, layout) {
@@ -246,6 +370,7 @@ async function opponentArena(base, unity, layout) {
     await verifyDecoded(MAT, views.opponent[0]);
     await checkWinner('opponent', 'Ryu Tanaka', headline);
     await capture(`${layout}-arena-opponent-mounted-armbar`);
+    if (layout === 'desktop') await checkArenaOpening('opponent');
     return { attempts: attempt, start, headline };
   }
   assert.fail(`The real opponent did not win the Straight Arm Lock in 150 bottom-mount exchanges: ${JSON.stringify(headlines)}`);
@@ -292,17 +417,20 @@ try {
   let context = await open();
   await checkTraining(page, { base, moveId: MOVE, views: views.fighter, unity: watchUnity(page), capture, checks, beforeMark: settleDefaultTrainingPreview, heading: HEADING });
   await studyControls('desktop');
+  await checkOrbitCamera('desktop');
   await context.close();
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }]) {
     context = await open({ viewport, isMobile: true, hasTouch: true });
     await checkTraining(page, { base, moveId: MOVE, views: views.fighter, unity: watchUnity(page), capture: (name) => capture(`${viewport.width}-${name}`), checks, beforeMark: settleDefaultTrainingPreview, heading: HEADING });
     await studyControls(`phone-${viewport.width}`, true);
     await phoneLayout(viewport);
+    if (viewport.width === 390) await checkOrbitCamera('phone', true);
     await context.close();
   }
   context = await open({ reducedMotion: 'reduce' });
   await checkTrainingReducedMotion(page, { base, moveId: MOVE, views: views.fighter, checks });
   await capture('training-reduced-motion-after-play');
+  await checkOpeningRecovery();
   await context.close();
 
   // Arena: the winner's own film, from its first frame, for the player and for the rival.
@@ -317,6 +445,9 @@ try {
         await verifyDecoded(MAT, views[win.performer][0]);
         await checkWinner(win.performer, win.performer === 'fighter' ? 'Armbar Review' : 'Ryu Tanaka', win.headline);
         await capture(`${layout}-arena-${win.performer}-mounted-armbar-${win.count}`);
+        if (layout === 'desktop' && win.performer === 'fighter' && win.count === 1) {
+          await checkArenaOpening('fighter');
+        }
       },
     });
     await context.close();
@@ -326,6 +457,8 @@ try {
     report.arena[layout] = { fighter, opponent };
   }
   checks.push('Both desktop and phone Arena show the full frame on two separate fighter wins and a rival win. Each playback starts from its first frame.');
+  assert.ok(pictureDifference(openingWinnerPictures.fighter, openingWinnerPictures.opponent) > 1, 'Switching the winner changes the rendered athletes at the identical pose');
+  checks.push('The Arena opens the 3D scene for either winner, displays their different uniform assignments at the same pose, and returns to their film.');
 
   context = await open();
   await verifyFailureFallback(base);
