@@ -91,6 +91,13 @@ async function verifyMedia(base) {
     }
   }
   checks.push('Both winners resolve to the full 321-frame performance. Each MP4 and poster matches its published byte count and SHA-256.');
+  const model = await readFile(new URL('../public' + OPENING_MODEL, import.meta.url));
+  const response = await fetch(base + OPENING_MODEL, { signal: AbortSignal.timeout(60000) });
+  assert.equal(response.status, 200, 'The opening GLB loads from the tested host');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  assert.equal(sha256, createHash('sha256').update(model).digest('hex'), 'The deployed opening matches the reviewed model');
+  media.push({ kind: 'opening-model', path: OPENING_MODEL, bytes: bytes.length, sha256 });
 }
 
 async function open(options = {}, arena = false) {
