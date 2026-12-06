@@ -291,9 +291,11 @@ export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
   const blond={...isaiah,athleteHair:'straight-bangs',athleteHairColor:'blond'};
   const aera={athleteFace:'aera',athleteHair:'messy-bob',athleteHairColor:'groom'};
   const kelvin={athleteFace:'kelvin',athleteHair:'messy-bob',athleteHairColor:'black'};
+  const mateo={...kelvin,athleteFace:'mateo'};
   const casts=[
     ['waves',isaiah,celeste,[26,38,45]],['short',bruce,isaiah,[26,38,45]],
     ['long',celeste,blond,[38,45]],['aera-bob',aera,kelvin,[60]],['kelvin-bob',kelvin,aera,[45]],
+    ['mateo-bob',mateo,isaiah,[60]],
   ];
   const measurements=[];
   for (const [name,left,right,phases] of casts) {
@@ -304,6 +306,12 @@ export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
       await context.addInitScript(save=>localStorage.setItem('jiuquest:v1',JSON.stringify(save)),
         {fighters:[fighter],npcs:[opponent],selectedFighterId:fighter.id,selectedOpponentId:opponent.id});
       const page=await context.newPage();
+      if (name==='mateo-bob') {
+        const green=await sharp({create:{width:1280,height:720,channels:3,background:'#00ff00'}})
+          .webp({lossless:true}).toBuffer();
+        await page.route(/\/assets\/stance-motion\/room\/[^?#]+\.webp(?:[?#].*)?$/,
+          route=>route.fulfill({contentType:'image/webp',body:green}));
+      }
       await page.goto(base+'/');
       await page.getByRole('button',{name:'Arena',exact:true}).click();
       await canvasFrame(page,'.mat-window','side',0);
@@ -326,7 +334,16 @@ export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
           return sum.map(value=>value/area);
         };
         const sample={name,frame};
-        if (left.athleteHair==='messy-bob') {
+        if (name==='mateo-bob') {
+          // The green room exposes any gap between the photographed nape
+          // and the bob. Skin and black strands can both occupy these points.
+          assert.ok(pixels[at(640,80)+1]>245,'the test backdrop is visible behind the fighters');
+          for(const [x,y] of [[511,166],[514,169]]) {
+            const i=at(x,y);
+            assert.ok(pixels[i]-pixels[i+1]>8,
+              'Mateo’s nape covers the room between the strands of his borrowed bob');
+          }
+        } else if (left.athleteHair==='messy-bob') {
           // These areas are clear of the selected strands. The reference RGB
           // is the 3×3 mean from the same face and pose with a shaved head.
           const sites=name==='aera-bob'
