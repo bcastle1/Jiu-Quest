@@ -14,7 +14,7 @@ import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
 import { ATHLETE_BEARDS, ATHLETE_FACES, PRESET_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, athleteFace, athleteHeadKey } from '../src/unreal/athleteHeadOptions.js';
-import { ATHLETE_HEADS, athleteBaseUrl, athleteHeadThumb, athleteHeadUrl, athleteJacketUrl, standingBaseUrl, standingHeadUrl, standingJacketUrl } from '../src/unreal/athleteHeads.js';
+import { ATHLETE_HEADS, athleteBaseUrl, athleteHairThumb, athleteHeadThumb, athleteHeadPicture, athleteHeadUrl, athleteJacketUrl, standingBaseUrl, standingHeadUrl, standingJacketUrl } from '../src/unreal/athleteHeads.js';
 import { findUnrealPositionStill } from '../src/unreal/positionStills.js';
 import { runnerNetwork } from './runner_network.mjs';
 
@@ -244,7 +244,7 @@ try {
     const shown = face.front?.base ?? face.portrait;
     await stageFigure().locator(`img[src="${shown}"]`).evaluate((image) => image.decode());
     assert.deepEqual(await pressed('Face'), [face.id]);
-    assert.equal(await group('Hair').count(), 0);
+    assert.deepEqual(await pressed('Hair'), [face.nativeHair]);
     if (face.front) {
       await athleteShows(stageFigure(), face.id);
       const layers = await stageFigure().locator('.unreal-athlete-layer').evaluateAll((elements) =>
@@ -289,6 +289,35 @@ try {
   assert.ok(start.crown.every((value) => value < 90), `the first athlete has dark hair on the crown (${start.crown})`);
   checks.push('All 19 faces are selectable. Each preset shows its own portrait, survives reload, and offers only its supported controls.');
 
+  // Reuse two very different grooms across face types. Inspect the loaded
+  // image on the fighter and the saved selection after a real page reload.
+  await choice('Face', 'Jelena').click();
+  for (const [name, id] of [['Twisted braids', 'twisted-braids'], ['360 waves', '360-waves']]) {
+    await choice('Hair', name).click();
+    const wanted = athleteHeadPicture({ ...fields('jelena', id, 'groom', 'none'), athleteHairStyled: true });
+    const shown = stageFigure().and(page.locator(`[data-head="${wanted.key}"]`));
+    await shown.locator(`img.unreal-athlete-hair[src="${wanted.hair.url}"]`).evaluate(image => image.decode());
+    assert.deepEqual(await pressed('Face'), ['jelena']);
+    assert.deepEqual(await pressed('Hair'), [id]);
+    assert.deepEqual(await pressed('Hair color'), ['groom']);
+  }
+  await colorChoice('Grey').click();
+  await page.reload();
+  await nav('Profile');
+  await stageFigure().and(page.locator('[data-head="jelena/360-waves/grey"]')).locator('.unreal-athlete-hair').evaluate(image => image.decode());
+  await colorChoice('Original').click();
+  await stageFigure().and(page.locator('[data-head="jelena/360-waves/groom"]')).locator('.unreal-athlete-hair').evaluate(image => image.decode());
+  await colorChoice('Grey').click();
+  await choice('Face', 'Dean').click();
+  await stageFigure().and(page.locator('[data-head="dean/360-waves/grey/none"]')).locator('.unreal-athlete-hair').evaluate(image => image.decode());
+  await choice('Face', 'Jelena').click();
+  await page.getByRole('button', { name: 'Restore Jelena’s original hair' }).click();
+  await athleteShows(stageFigure(), 'jelena');
+  await choice('Face', 'Standard').click();
+  await choice('Hair', 'Side-swept fringe').click();
+  await colorChoice('Black').click();
+  await athleteShows(stageFigure(), PUBLISHED_KEY);
+
   // Hair: another hairstyle is a picture laid over the head; a shaved head shows skin on the crown.
   await choice('Hair', 'Buzz cut, skin fade').click();
   await athleteShows(stageFigure(), 'original/skin-fade/black/none');
@@ -326,7 +355,7 @@ try {
   assert.ok(!near(dean.hand, start.hand, 15) && !near(dean.face, start.face, 30), `another face is another face, with another skin on the hands (${JSON.stringify(dean)} against ${JSON.stringify(start)})`);
   assert.ok(near(dean.chest, start.chest, 8) && near(dean.thigh, start.thigh, 8) && near(dean.belt, start.belt, 8), 'the gi is the same gi');
   const deanThumbs = await group('Hair').locator('img').evaluateAll((pictures) => pictures.map((picture) => new URL(picture.currentSrc || picture.src).pathname));
-  assert.deepEqual(deanThumbs, ATHLETE_HAIRS.map((hair) => athleteHeadThumb('dean', hair.id)), 'the hairstyle buttons show the chosen face');
+  assert.deepEqual(deanThumbs, ATHLETE_HAIRS.map((hair) => athleteHairThumb('dean', hair.id)), 'the hairstyle buttons show the chosen face');
   await choice('Hair', 'Coil buzz cut').click();
   await colorChoice('Black').click();
   await choice('Beard', 'Stubble').click();
@@ -586,6 +615,13 @@ try {
       assert.ok(button.height >= 44 && button.width >= 44, `${button.option} is easy to tap (${Math.round(button.width)} by ${Math.round(button.height)})`);
       assert.ok(button.left >= 0 && button.right <= viewport.width + 0.5, `${button.option} is on screen`);
     }
+    await choice('Hair', 'Braided updo').tap();
+    const originalColor = colorChoice('Original');
+    assert.ok(await originalColor.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
+      `Original color fits at ${viewport.width}px`);
+    await originalColor.tap();
+    await stageFigure().and(page.locator('[data-head="dean/braided-updo/groom/none"]')).locator('.unreal-athlete-hair').evaluate(image => image.decode());
+    await colorChoice('Brown').tap();
     await choice('Hair', 'Coil buzz cut').tap();
     await athleteShows(stageFigure(), 'dean/coil-buzz/brown/none');
     // The stage is out of sight by here: a copy of the head sits with hair color and beard, and follows a tap.

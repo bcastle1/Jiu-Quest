@@ -70,7 +70,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  ATHLETE_BEARDS, CUSTOMIZABLE_FACES as ATHLETE_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, DEFAULT_ATHLETE_HEAD, athleteFace, athleteHeadKey, athleteHeadKeys,
+  ATHLETE_BEARDS, CUSTOMIZABLE_FACES as ATHLETE_FACES, RENDERED_HAIRS as ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, DEFAULT_ATHLETE_HEAD, athleteFace, athleteHeadKey, athleteHeadKeys,
 } from '../src/unreal/athleteHeadOptions.js';
 import { blur, counts, difference, headPicture, over } from './unreal_athlete_head_picture.mjs';
 

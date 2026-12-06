@@ -18,7 +18,8 @@
 /* The head a player chose: a small picture laid over the base's head, under
    the gi layers. Its box is set inline as percentages of the 900 x 1760
    picture. Its edges are soft and end fully transparent, so it needs no trim. */
-.unreal-athlete > img.unreal-athlete-head {
+.unreal-athlete > img.unreal-athlete-head,
+.unreal-athlete > img.unreal-athlete-hair {
   position: absolute;
   pointer-events: none;
 }

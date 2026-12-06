@@ -7,6 +7,24 @@
   gap: 1rem;
 }
 
+.app-shell .native-hair-reset {
+  justify-self: start;
+}
+
+.app-shell.jq-game .athlete-head-picker .groom-color-choice {
+  justify-self: start;
+  width: max-content;
+  height: auto;
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+}
+
+.app-shell.jq-game .athlete-head-picker .groom-color-choice[aria-pressed="true"] {
+  border-color: #e8c27a;
+  color: #e8c27a;
+}
+
 .app-shell .athlete-head-group {
   display: grid;
   gap: 0.5rem;

@@ -184,6 +184,7 @@ export function createFighter(overrides = {}) {
     look: normalizeFighterLook(overrides.look, NEW_FIGHTER_LOOK),
     // The head of the Unreal athlete: face, hairstyle, hair color and beard.
     ...athleteHeadFields(overrides),
+    athleteHairStyled: overrides.athleteHairStyled === true,
     skinTone: overrides.skinTone ?? stockAppearance.skinTone,
     hairColor: overrides.hairColor ?? stockAppearance.hairColor,
     hairStyle: overrides.hairStyle ?? stockAppearance.hairStyle,
@@ -244,6 +245,7 @@ function normalizeState(state) {
     // Saved before the athlete had head choices, or with a choice that no
     // longer exists: the published athlete's head.
     ...athleteHeadFields(fighter),
+    athleteHairStyled: fighter.athleteHairStyled === true,
     stance: normalizeStance(fighter.stance),
     progress: { ...defaultProgress(), ...(fighter.progress ?? {}) },
   }));

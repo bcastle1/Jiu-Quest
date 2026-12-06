@@ -3,8 +3,9 @@ import { ImageOff, LoaderCircle, RotateCcw } from 'lucide-react';
 import { getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
 import { getArenaAppearanceKey, renderArenaAppearance } from '../arena/appearance.js';
 import { usesUnrealAthlete } from '../unreal/athlete.js';
-import { athleteFace } from '../unreal/athleteHeadOptions.js';
+import { athleteFace, hasRenderedHair } from '../unreal/athleteHeadOptions.js';
 import { standingBaseUrl, standingHeadPictures } from '../unreal/athleteHeads.js';
+import UnrealAthlete from './UnrealAthlete.jsx';
 import { classicStandIn } from '../unreal/athleteStandIn.js';
 import { chooseUnrealPositionStill } from '../unreal/positionStills.js';
 import UnrealPositionStill, { useUnrealPositionStill } from './UnrealPositionStill.jsx';
@@ -13,7 +14,9 @@ import './GrapplingSnapshotStage.css';
 function AthleteKey({ athlete, role, player }) {
   const portrait = usesUnrealAthlete(athlete) && athleteFace(athlete.athleteFace).portrait;
   return <div className="snapshot-athlete">
-    {portrait && <img className="snapshot-preset-portrait" src={portrait} alt="" />}
+    {portrait && (athlete.athleteHairStyled
+      ? <span className="mini-portrait snapshot-preset-portrait" aria-hidden="true"><UnrealAthlete fighter={athlete} /></span>
+      : <img className="snapshot-preset-portrait" src={portrait} alt="" />)}
     <span className="snapshot-kit" aria-hidden="true"><i style={{ background: athlete.giTop }} /><i style={{ background: athlete.giPants }} /></span>
     <span><span>{player ? 'You' : athlete.name}</span><small>{role}</small></span>
   </div>;
@@ -79,10 +82,14 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   if (preset?.standing && showStill &&
       standingHeadPictures(unreal.still, { lead, other }).base === standingBaseUrl(unreal.still, snapshot.leadSide === 'opponent' ? 'other' : 'lead', preset.id)) {
     worn = `The athlete wearing your gi and belt colors has your selected ${preset.label} face.`;
+    if (fighter.athleteHairStyled) worn += ' The standing view shows this face’s original haircut.';
     caption = `Unreal Engine · ${preset.label} · your gi and belt colors`;
-  } else if (preset?.portrait) {
+  } else if (preset?.portrait && (showStill || !fighter.athleteHairStyled)) {
     worn = 'Demonstration athletes wear the selected gi and belt colors.';
     caption = 'Demonstration athletes · your gi and belt colors';
+  } else if (showStill && fighter.athleteHair && !hasRenderedHair(fighter.athleteHair)) {
+    worn = 'Your athlete wears the selected gi colors and this face’s original haircut.';
+    caption = 'Unreal Engine · your face and gi colors';
   } else if (showStill) {
     worn = 'Rendered in Unreal Engine. Each athlete wears their own gi and belt colors. Your athlete has the face, hair and beard you chose.';
     caption = 'Unreal Engine · your face, hair, gi and belt colors';

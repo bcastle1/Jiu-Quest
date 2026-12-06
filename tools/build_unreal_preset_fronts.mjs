@@ -1,5 +1,15 @@
 // Build web images from completed Unreal front-camera renders of the JiuQuest athlete.
-// Usage: node tools/build_unreal_preset_fronts.mjs <native-run-directory> [...]
+// Usage: node tools/build_unreal_preset_fronts.mjs [--hair-bases] <native-run-directory> [...]
+// Reproduce a hair base using the preset's approved native front report.
+//   1. Reuse its preset, fitted body, gi, studio and idle at 2.5 s. The front camera
+//      at (0, 325, 88) aims at (0, 0, 88), FOV 30°, manual exposure -9.5, 2400 × 3000.
+//   2. After assembling the donor and before applying its head, import clear_baked_hair
+//      from tools/prepare_unreal_hair_base.py inside Unreal. Record its result in
+//      report['underHairSkin'][id] = clear_baked_hair(head['faceMaterials']).
+//   3. Copy the two approved gi-black and gi-white shots, set hair=false, retain
+//      the authored facial hair, and render both with the original filenames and
+//      samples. The local front renderer writes the per-shot visibility and SHA-256s.
+//   4. Run the builder with --hair-bases on that completed native run directory.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -11,7 +21,10 @@ import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
 
 const sharp = loadSharp();
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
-const presetDir = join(publicDir, 'assets/unreal-athlete/presets');
+const folders = process.argv.slice(2);
+const hairBases = folders[0] === '--hair-bases';
+if (hairBases) folders.shift();
+const presetDir = join(publicDir, 'assets/unreal-athlete', hairBases ? 'hair-bases' : 'presets');
 const front = SCENES.front;
 const [width, height] = front.size;
 const raw = { width, height, channels: 3 };
@@ -86,26 +99,40 @@ async function build(folder, productionJacket, pants) {
     const donor = report.donors[id];
     assert.equal(donor.nativePreset, `/MetaHumanCharacter/Optional/Presets/${face.label}`);
     assert.ok(donor.grooms?.Hair?.groom && donor.grooms.Hair.binding, `Missing the preset hairstyle for ${id}`);
+    if (hairBases && donor.grooms.Hair.groom.endsWith('.Hair_S_BobLayered')) {
+      // This groom also paints a hairline into the highest-detail skin material.
+      const masks = report.underHairSkin?.[id]?.hairAttributeAfter ?? {};
+      assert.ok(Object.entries(masks).some(([slot, texture]) =>
+        slot.includes('LOD0') && texture.endsWith('.T_BakedGroomDefault')),
+      `The layered bob still has a baked scalp mask for ${id}`);
+    }
     const shots = report.shots.filter(shot => shot.head === id);
     assert.ok(shots.length >= 2 && shots.every(shot => Number.isFinite(shot.headGapCm) && shot.headGapCm < 0.1),
       `Face and body joints do not line up for ${id}`);
+    for (const shot of shots) {
+      assert.equal(shot.grooms.Hair, !hairBases, `Unexpected hair visibility for ${id} ${shot.pass}`);
+      for (const [slot, groom] of Object.entries(donor.grooms)) {
+        if (slot !== 'Hair' && groom.groom) assert.ok(shot.grooms[slot], `Missing ${slot} for ${id}`);
+      }
+    }
 
     const [black, white] = await Promise.all(['gi-black', 'gi-white'].map(pass => loadPass(folder, result, id, pass)));
     const jacket = fittedJacket(white, black, productionJacket);
     const verification = verifyGi(id, white, black, jacket, pants);
-    const [left, top, thumbWidth, thumbHeight] = front.thumbBox;
-    const portrait = sharp(white, { raw }).extract({ left, top, width: thumbWidth, height: thumbHeight });
     await mkdir(join(presetDir, id), { recursive: true });
     await Promise.all([
       saveWebp(join(presetDir, id, 'base.webp'), sharp(black, { raw }), 92),
       saveWebp(join(presetDir, id, 'jacket.webp'), sharp(jacket, { raw }), 92),
-      saveWebp(join(presetDir, id + '.webp'), portrait, 94),
     ]);
+    if (!hairBases) {
+      const [left, top, thumbWidth, thumbHeight] = front.thumbBox;
+      const portrait = sharp(white, { raw }).extract({ left, top, width: thumbWidth, height: thumbHeight });
+      await saveWebp(join(presetDir, id + '.webp'), portrait, 94);
+    }
     console.log(JSON.stringify({ id, ...verification }));
   }
 }
 
-const folders = process.argv.slice(2);
 assert.ok(folders.length, 'Supply completed native front render directories');
 const loadLayer = name => sharp(join(publicDir, UNREAL_ATHLETE.layers[name])).removeAlpha().raw().toBuffer();
 const [jacket, pants] = await Promise.all(['jacket', 'pants'].map(loadLayer));
