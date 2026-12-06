@@ -14,6 +14,22 @@ const pins = await readJson('../tools/standing_motion_receipts.json');
 const roles = ['lead', 'other'];
 const urls = new Map();
 
+test('greeting profile masks align with the registered neck for each camera and actor', async () => {
+  const tiles = await readJson('../src/unreal/greetingNapeGuide.json');
+  const atlas = await readFile(new URL('../src/unreal/greetingNapeGuide.png', import.meta.url));
+  const width = atlas.readUInt32BE(16), height = atlas.readUInt32BE(20);
+  const shot = findStandingMotion('match_greeting', 'fighter', 'side');
+  for (const pose of shot.keys.filter(key => key.wardrobe)) {
+    const frame = tiles[pose.sourceFrame];
+    const slots = pose.wardrobe.headSlots;
+    assert.deepEqual(Object.keys(frame).sort(), roles.filter(role => slots[role].camera === 'side'));
+    for (const [role, [x,y,w,h]] of Object.entries(frame)) {
+      assert.deepEqual([w,h], slots[role].neck.box.slice(2));
+      assert.ok(x>=0 && y>=0 && x+w<=width && y+h<=height, role+' frame '+pose.sourceFrame);
+    }
+  }
+});
+
 async function asset(url) {
   assert.match(url, /^\/assets\/stance-motion\/[a-z0-9/.-]+$/);
   if (!urls.has(url)) urls.set(url, readFile(new URL(url.slice(1), root)));

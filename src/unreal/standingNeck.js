@@ -1,3 +1,35 @@
+import profileTiles from './greetingNapeGuide.json' with { type: 'json' };
+
+const profileMasks = new WeakMap();
+const profileAtlas = new URL('./greetingNapeGuide.png', import.meta.url).href;
+let decodedAtlas;
+
+export function greetingNape(shot, actor) {
+  if (shot.moveId !== 'match_greeting') return null;
+  // In the front camera's paired portrait the lead faces away and the other
+  // fighter faces us. Profile views expose only part of the back of the neck.
+  if (actor.camera === 'front') return actor.sourceRole === 'lead' ? 'rear' : null;
+  return profileTiles[shot.sourceFrame]?.[actor.role] ?? null;
+}
+
+async function profileMask(tile, helpers) {
+  if (!decodedAtlas) {
+    decodedAtlas = helpers.loadImage(profileAtlas);
+    decodedAtlas.catch(() => { decodedAtlas = undefined; });
+  }
+  if (!profileMasks.has(tile)) {
+    const pending = decodedAtlas.then(atlas => {
+      const [x,y,w,h] = tile;
+      const ctx = helpers.makeCanvas(w,h).getContext('2d', {willReadFrequently:true});
+      ctx.drawImage(atlas,x,y,w,h,0,0,w,h);
+      return ctx.getImageData(0,0,w,h).data;
+    });
+    profileMasks.set(tile,pending);
+    pending.catch(() => profileMasks.delete(tile));
+  }
+  return profileMasks.get(tile);
+}
+
 function joinChinToThroat(neck, pixels, data, w, h) {
   if (neck.down) {
     // The chin shape belongs to the individual donor. Fill a gap beneath
@@ -32,10 +64,32 @@ function joinChinToThroat(neck, pixels, data, w, h) {
   }
 }
 
-function prepareExposedNape(data, pixels, visibleSkin, w, h) {
+// A donor skull can be narrower than the registered neck. Preserve its
+// outside contour and fill gaps enclosed between the chosen head and throat.
+function exteriorOfNeck(data, photograph, w, h) {
+  const exterior=new Uint8Array(w*h), queue=new Int32Array(w*h);
+  let next=0, count=0;
+  function visit(i) {
+    if (exterior[i] || Math.max(data[i*4+3],photograph[i*4+3])>=240) return;
+    exterior[i]=1;
+    queue[count++]=i;
+  }
+  for (let x=0;x<w;x++) { visit(x); visit((h-1)*w+x); }
+  for (let y=0;y<h;y++) { visit(y*w); visit(y*w+w-1); }
+  while (next<count) {
+    const i=queue[next++], x=i%w;
+    if (x>0) visit(i-1);
+    if (x+1<w) visit(i+1);
+    if (i>=w) visit(i-w);
+    if (i+w<exterior.length) visit(i+w);
+  }
+  return exterior;
+}
+
+function prepareExposedNape(data, visibleSkin, photograph, bare, bareNeck, w, h) {
   // The registered light field extends the nearest exposed skin sample into
   // areas originally hidden by hair. Average that illumination across a small
-  // neighborhood before it meets the fine detail of the shaved portrait.
+  // neighborhood before it meets the fine detail of the selected portrait.
   const stride=w+1, sums=new Uint32Array(stride*(h+1));
   for (let y=0;y<h;y++) {
     let rowSum=0;
@@ -44,15 +98,21 @@ function prepareExposedNape(data, pixels, visibleSkin, w, h) {
       sums[(y+1)*stride+x+1]=sums[y*stride+x+1]+rowSum;
     }
   }
-  const radius=8;
+  const radius=8, exterior=exteriorOfNeck(data,photograph,w,h);
+  // A wispy haircut can leave an open channel into a neck that is solid in
+  // this fighter's shaved portrait. Check both contours independently so
+  // the space outside two separate silhouettes stays clear.
+  const bareExterior=bare ? exteriorOfNeck(bareNeck,bare,w,h) : exterior;
   for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
     const i=y*w+x, at=i*4;
     const x0=Math.max(0,x-radius), x1=Math.min(w,x+radius+1);
     const y0=Math.max(0,y-radius), y1=Math.min(h,y+radius+1);
     const sum=sums[y1*stride+x1]-sums[y0*stride+x1]-sums[y1*stride+x0]+sums[y0*stride+x0];
     data[at]=sum/((x1-x0)*(y1-y0));
-    const skin=pixels[at]>pixels[at+1]*1.04 && pixels[at+1]>pixels[at+2]*.94;
-    if (skin) data[at+3]=Math.max(data[at+3],visibleSkin[i]*pixels[at+3]/255);
+    // Give the photographed head and hair an opaque backing wherever the
+    // posed face mesh has visible neck, even between two loose strands.
+    const support=exterior[i] && bareExterior[i] ? Math.max(photograph[at+3],bare?.[at+3] ?? 0)/255 : 1;
+    data[at+3]=Math.max(data[at+3],visibleSkin[i]*support,bareNeck?.[at+3] ?? 0);
   }
 }
 
@@ -103,7 +163,19 @@ function shadeSelectedSkin(data, pixels, w, h, fallback) {
   }
 }
 
-function featherDonorEdge(target, data, pixels, w, h, x, y, helpers, visibleSkin) {
+// Both layers can be translucent next to the collar. Interpolate their
+// premultiplied colors so the graded profile guide preserves edge coverage.
+function mixProfileSkin(data, original, at, weight) {
+  const oldAlpha=original[at+3]*(1-weight), newAlpha=data[at+3]*weight;
+  const alpha=oldAlpha+newAlpha;
+  if (alpha>0) {
+    for (let c=0;c<3;c++) data[at+c]=(oldAlpha*original[at+c]+newAlpha*data[at+c])/alpha;
+  }
+  data[at+3]=alpha;
+}
+
+function featherDonorEdge(target, data, pixels, w, h, x, y, helpers, lighting) {
+  const {visibleSkin, donor, profile, original}=lighting;
   // The neutral image ends where its own gi begins. Feather its last skin
   // pixels into the selected neck where the posed native skin continues.
   const edge = new Uint8Array(w*h);
@@ -133,13 +205,23 @@ function featherDonorEdge(target, data, pixels, w, h, x, y, helpers, visibleSkin
       const weight=visibleSkin[i]/255 * skinOpacity * t*t*(3-2*t);
       for (let ch=0;ch<3;ch++) data[at+ch]+=(pixels[at+ch]-data[at+ch])*weight;
     }
-    feather.data[at+3]=data[at+3]*skinOpacity*(1-edge[i]/limit);
+    const falloff=skinOpacity*(1-edge[i]/limit);
+    let remove=data[at+3]*falloff;
     if (visibleSkin && edge[i]<limit) {
       // These pixels have already been joined on the underlying neck. Drawing
       // the antialiased portrait edge over them again restores its dark fringe.
       const opaqueBacking=Math.max(0,(data[at+3]-248)/7);
-      feather.data[at+3]=Math.max(feather.data[at+3],visibleSkin[i]*opaqueBacking);
+      remove=Math.max(remove,visibleSkin[i]*opaqueBacking);
     }
+    // Groom subtraction in the sampling pass gives the fraction of the
+    // original portrait visible between the hairs, including fine strands.
+    if (donor && donor[at+3]) remove*=Math.min(1,pixels[at+3]/donor[at+3]);
+    if (profile) {
+      const weight=profile[at]/255;
+      remove=original[at+3]*falloff*(1-weight)+remove*weight;
+      mixProfileSkin(data,original,at,weight);
+    }
+    feather.data[at+3]=remove;
   }
   joinContext.putImageData(feather,0,0);
   const foreground=target.getContext('2d');
@@ -151,7 +233,7 @@ function featherDonorEdge(target, data, pixels, w, h, x, y, helpers, visibleSkin
 
 // The bare nape can become visible when a fighter turns. Fill its native
 // silhouette with the actual selected skin sampled around the visible join.
-export async function drawStandingNeck(ctx, target, source, head, left, top, helpers, fallback, matchDonorLight) {
+export async function drawStandingNeck(ctx, target, source, head, left, top, helpers, fallback, nape, getBareHead) {
   const neck = head.neck;
   const [x,y,w,h] = neck.box;
   const patch = helpers.makeCanvas(w,h);
@@ -162,6 +244,7 @@ export async function drawStandingNeck(ctx, target, source, head, left, top, hel
   const selected = helpers.makeCanvas(w,h);
   const skin = selected.getContext('2d',{willReadFrequently:true});
   skin.drawImage(target,left-x,top-y);
+  const donor = nape && source.groom ? skin.getImageData(0,0,w,h).data : null;
   if (source.groom) {
     const [a,b,c,d,e,f] = head.affine;
     skin.setTransform(a,b,c,d,e-x,f-y);
@@ -170,11 +253,58 @@ export async function drawStandingNeck(ctx, target, source, head, left, top, hel
     skin.resetTransform();
   }
   const pixels = skin.getImageData(0,0,w,h).data;
+  // Strands can hide the chin samples that establish where this fighter's
+  // throat begins. Keep the native coverage for the same ray test on bare skin.
+  const nativeField=donor && getBareHead ? data.slice() : null;
   const permitted=joinChinToThroat(neck,pixels,data,w,h);
-  const visibleSkin=matchDonorLight ? permitted : null;
-  if (visibleSkin) prepareExposedNape(data,pixels,visibleSkin,w,h);
-  shadeSelectedSkin(data,pixels,w,h,fallback);
-  featherDonorEdge(target,data,pixels,w,h,x-left,y-top,helpers,visibleSkin);
+  const visibleSkin=nape ? permitted : null;
+  const profile=visibleSkin && Array.isArray(nape) ? await profileMask(nape,helpers) : null;
+  const original=profile ? data.slice() : null;
+  if (original) shadeSelectedSkin(original,pixels,w,h,fallback);
+  let barePixels, bareNeck;
+  if (visibleSkin) {
+    // A long or dark groom can hide every useful skin sample in this pose.
+    // Recover the same fighter's photographed complexion under the groom.
+    if (donor && getBareHead) {
+      let overlap=0;
+      for (let i=0;i<w*h && overlap<255;i++) {
+        const at=i*4;
+        overlap+=(donor[at+3]-pixels[at+3])*(visibleSkin[i]/255)*(profile ? profile[at]/255 : 1);
+      }
+      if (overlap>=255) {
+        const bare=await getBareHead();
+        const [a,b,c,d,e,f]=head.affine;
+        skin.globalCompositeOperation='source-over';
+        skin.clearRect(0,0,w,h);
+        skin.setTransform(a,b,c,d,e-x,f-y);
+        skin.drawImage(bare.picture,bare.x,bare.y);
+        barePixels=skin.getImageData(0,0,w,h).data;
+        // A borrowed groom and its shaved view use the same photographed
+        // head. A native hairstyle can have its own, narrower head contour.
+        if (source.baseCut && source.baseCut===bare.baseCut) {
+          bareNeck=nativeField;
+          joinChinToThroat(neck,barePixels,bareNeck,w,h);
+        }
+      }
+    }
+    prepareExposedNape(data,visibleSkin,donor ?? pixels,bareNeck ? barePixels : null,bareNeck,w,h);
+  }
+  shadeSelectedSkin(data,barePixels ?? pixels,w,h,fallback);
+  featherDonorEdge(target,data,pixels,w,h,x-left,y-top,helpers,{visibleSkin,donor,profile,original});
   paint.putImageData(field,0,0);
   ctx.drawImage(patch,x,y);
+  if (visibleSkin && donor) {
+    // A foreground matte can also contain the stock head's lighting change.
+    // On physically visible nape it must not clip the selected hair a second
+    // time. The native depth and garment visibility exclude real occluders.
+    const groom=paint.createImageData(w,h);
+    for (let i=0;i<w*h;i++) {
+      const at=i*4, opacity=donor[at+3];
+      if (!opacity) continue;
+      const hair=1-Math.min(1,pixels[at+3]/opacity);
+      groom.data[at+3]=visibleSkin[i]*hair*(profile ? profile[at]/255 : 1);
+    }
+    paint.putImageData(groom,0,0);
+    return patch;
+  }
 }

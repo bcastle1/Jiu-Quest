@@ -3,7 +3,7 @@ import { unrealPositionTints } from './positionStills.js';
 import { standingMediaUrl } from './standingMedia.js';
 import { standingAnimationAppearance, standingHeadCut } from './standingAnimationAppearance.js';
 import { applyClassicStanceLook, classicStandingHeadMask, standingSourceFighter } from './classicStanceLook.js';
-import { composeNamedStance, prepareNamedStance } from './namedStanceAppearance.js';
+import { bareStandingFighter, composeNamedStance, prepareNamedStance } from './namedStanceAppearance.js';
 import { hasFeminineBody } from './athleteBody.js';
 import { fitStandingRole } from './standingBodyFit.js';
 
@@ -124,17 +124,22 @@ function poseImages() {
 
 export function createStanceWardrobe(cast) {
   const neutral = new Map();
-  const neutralFrame = (camera, swapRoles = false, nativeSkin = false) => {
-    const key = camera + (swapRoles ? '-reversed' : '') + (nativeSkin ? '-native-skin' : '');
+  const neutralFrame = (camera, swapRoles = false, appearance = 'dressed') => {
+    const key = camera + (swapRoles ? '-reversed-' : '-') + appearance;
     if (!neutral.has(key)) {
-      const actors = swapRoles ? {
+      let actors = swapRoles ? {
         fighter: cast.opponent, opponent: cast.fighter,
         fighterBelt: cast.opponentBelt, opponentBelt: cast.fighterBelt,
       } : cast;
+      // The same clean view can supply both roles when their hair covers a nape.
+      if (appearance === 'bare') actors = { ...actors,
+        fighter: bareStandingFighter(actors.fighter), opponent: bareStandingFighter(actors.opponent) };
       const images = poseImages();
       // Native skin sample coordinates are registered to the unscaled fingers.
-      const source = nativeSkin ? url => images(url.replace('/feminine/', '/')) : images;
-      neutral.set(key, drawNeutral(camera, actors, source));
+      const source = appearance === 'native-skin' ? url => images(url.replace('/feminine/', '/')) : images;
+      const drawing = drawNeutral(camera, actors, source);
+      neutral.set(key, drawing);
+      drawing.catch(() => { if (neutral.get(key) === drawing) neutral.delete(key); });
     }
     return neutral.get(key);
   };

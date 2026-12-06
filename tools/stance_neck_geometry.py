@@ -22,7 +22,7 @@ def load_face(path):
     return asset,surface,data["sourceMesh"]
 
 
-def surface(face, world, camera, fov, crop, size):
+def _visible_surface(face, world, camera, fov, crop, size):
     asset, triangles, _ = face
     posed = deform(asset,world)
     pixels,depth = project(posed,camera,fov,crop,size)
@@ -67,6 +67,26 @@ def surface(face, world, camera, fov, crop, size):
     visible=hit>=0
     valid_tri=triangles[np.maximum(0,hit)]
     rest=np.einsum("nij,ni->nj",asset[0][valid_tri,:3],bary)
+    box = np.s_[lo[1]:hi[1],lo[0]:hi[0]]
+    return box,rest,visible,zbuf.reshape(height,scale,width,scale)
+
+
+def posterior_skin(face, world, camera, fov, crop, size):
+    """Project the back of the neck, excluding the throat on profile views."""
+    box,rest,visible,depth = _visible_surface(face,world,camera,fov,crop,size)
+    height,scale,width,_ = depth.shape
+    # In the native rest pose the ear roots are at Y=1 cm and the under-chin
+    # bones at Y=7.5–9.8 cm. Fade through the lateral neck on either side of
+    # the ear plane. The registered visible-skin plate supplies its vertical
+    # extent at runtime, including the small area above the stock haircut.
+    t = np.clip((4-rest[:,1])/6,0,1)
+    values = (visible*t*t*(3-2*t)).reshape(height*scale,width*scale)
+    return box,cv.resize(values,(width,height),interpolation=cv.INTER_AREA)
+
+
+def surface(face, world, camera, fov, crop, size):
+    box,rest,visible,depth = _visible_surface(face,world,camera,fov,crop,size)
+    height,scale,width,_ = depth.shape
     # The actual throat lies below the chin, with progressively higher skin
     # visible behind the ears and into the occiput on a rear view.
     side=np.clip((8-rest[:,1])/14,0,1)
@@ -80,8 +100,7 @@ def surface(face, world, camera, fov, crop, size):
     available=cv.resize(jaw_band.reshape(height*scale,width*scale).astype(np.float32),(width,height),interpolation=cv.INTER_AREA)
     geometry=cv.resize(allskin,(width,height),interpolation=cv.INTER_AREA)
     neck=cv.resize(throat,(width,height),interpolation=cv.INTER_AREA)
-    nearest=zbuf.reshape(height,scale,width,scale).min(axis=(1,3))
-    box = np.s_[lo[1]:hi[1],lo[0]:hi[0]]
+    nearest=depth.min(axis=(1,3))
     return box,geometry,neck,nearest,outline,available
 
 

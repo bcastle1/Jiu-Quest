@@ -284,6 +284,150 @@ export async function verifyBoxerNeck(browser, base, sharp, folder) {
   } finally { await context.close(); }
 }
 
+export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
+  const isaiah={athleteFace:'isaiah',athleteHair:'360-waves',athleteHairColor:'groom'};
+  const bruce={athleteFace:'bruce',athleteHair:'short-casual',athleteHairColor:'groom'};
+  const celeste={athleteFace:'celeste',athleteHair:'straight-bangs',athleteHairColor:'groom'};
+  const blond={...isaiah,athleteHair:'straight-bangs',athleteHairColor:'blond'};
+  const aera={athleteFace:'aera',athleteHair:'messy-bob',athleteHairColor:'groom'};
+  const kelvin={athleteFace:'kelvin',athleteHair:'messy-bob',athleteHairColor:'black'};
+  const mateo={...kelvin,athleteFace:'mateo'};
+  const casts=[
+    ['waves',isaiah,celeste,[26,38,45]],['short',bruce,isaiah,[26,38,45]],
+    ['long',celeste,blond,[38,45]],['aera-bob',aera,kelvin,[60]],['kelvin-bob',kelvin,aera,[45]],
+    ['mateo-bob',mateo,isaiah,[60]],
+  ];
+  const measurements=[];
+  for (const [name,left,right,phases] of casts) {
+    const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+    try {
+      const fighter={...player,...left,athleteBeard:'none',giTop:'#000000'};
+      const opponent={...rival,...right,athleteBeard:'none',giTop:'#174d9e'};
+      await context.addInitScript(save=>localStorage.setItem('jiuquest:v1',JSON.stringify(save)),
+        {fighters:[fighter],npcs:[opponent],selectedFighterId:fighter.id,selectedOpponentId:opponent.id});
+      const page=await context.newPage();
+      if (name==='mateo-bob') {
+        const green=await sharp({create:{width:1280,height:720,channels:3,background:'#00ff00'}})
+          .webp({lossless:true}).toBuffer();
+        await page.route(/\/assets\/stance-motion\/room\/[^?#]+\.webp(?:[?#].*)?$/,
+          route=>route.fulfill({contentType:'image/webp',body:green}));
+      }
+      await page.goto(base+'/');
+      await page.getByRole('button',{name:'Arena',exact:true}).click();
+      await canvasFrame(page,'.mat-window','side',0);
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      const frames=await greetingFrames(page,phases,undefined,[1280,720]);
+      for (const [frame,png] of frames) {
+        await writeFile(join(folder,`nape-${name}-${frame}.png`),png);
+        const pixels=await sharp(png).removeAlpha().raw().toBuffer();
+        const at=(x,y)=>(1280*y+x)*3;
+        const light=(x,y)=>{
+          const i=at(x,y);
+          return .299*pixels[i]+.587*pixels[i+1]+.114*pixels[i+2];
+        };
+        const meanRgb=(x,y,radius)=>{
+          const sum=[0,0,0], area=(radius*2+1)**2;
+          for(let dy=-radius;dy<=radius;dy++) for(let dx=-radius;dx<=radius;dx++) {
+            const i=at(x+dx,y+dy);
+            for(let c=0;c<3;c++) sum[c]+=pixels[i+c];
+          }
+          return sum.map(value=>value/area);
+        };
+        const sample={name,frame};
+        if (name==='mateo-bob') {
+          // The green room exposes any gap between the photographed nape
+          // and the bob. Both pixels retain the color from the ordinary dojo.
+          const room=at(640,80);
+          assert.ok(pixels[room]<10 && pixels[room+1]>245,'the green test backdrop is visible behind the fighters');
+          for(const [x,y,expected] of [[511,166,[88,52,38]],[514,169,[84,49,36]]]) {
+            const i=at(x,y);
+            assert.ok(expected.every((v,c)=>Math.abs(v-pixels[i+c])<10),
+              'Mateo’s nape covers the room between the strands of his borrowed bob');
+          }
+        } else if (left.athleteHair==='messy-bob') {
+          // These areas are clear of the selected strands. The reference RGB
+          // is the 3×3 mean from the same face and pose with a shaved head.
+          const sites=name==='aera-bob'
+            ? [[499,172,[218,162,121]],[494,163,[185,140,110]]]
+            : [[505,172,[198,137,96]],[495,167,[170,123,94]]];
+          for(const [x,y,shaved] of sites) {
+            const skin=meanRgb(x,y,1);
+            assert.ok(skin.every((v,c)=>Math.abs(v-shaved[c])<18),
+              `${left.athleteFace}’s exposed neck keeps its own skin tone below the messy bob`);
+          }
+        } else if (frame===26 && name==='waves') {
+          // Isaiah's cropped nape ends to the right of this strip of blue wall.
+          for(const y of [144,145,146]) {
+            const wall=meanRgb(469,y,1);
+            for(const x of [473,475]) {
+              assert.ok(wall.every((v,c)=>Math.abs(v-pixels[at(x,y)+c])<10),
+                'the blue wall remains visible along the outside of Isaiah’s cropped nape');
+            }
+          }
+        } else if (frame===26) {
+          // The turn exposes a previously uncovered patch just beneath Bruce's
+          // hairline. Every interior pixel should share the adjacent neck tone.
+          const nearby=meanRgb(495,163,1);
+          const interior=[[489,160],[491,160],[490,161],[491,161]];
+          for(const [x,y] of interior) {
+            const i=at(x,y);
+            assert.ok(nearby.every((v,c)=>Math.abs(v-pixels[i+c])<20),
+              'the room stays behind Bruce’s exposed nape during the greeting turn');
+          }
+        } else if (name==='long') {
+          // These 5×5 patches follow the same photographed locks across the
+          // nape on the left and the side of the jaw on the right. Both sit
+          // inside the skin repair's footprint. Removing the strands here
+          // exposes the skin underneath even when the rest of the hair survives.
+          const sites=frame===38
+            ? [[510,172,[55,21,9]],[781,164,[115,92,60]]]
+            : [[509,171,[55,21,9]],[781,166,[114,90,60]]];
+          sample.locks=sites.map(([x,y])=>meanRgb(x,y,2));
+          for (const [i,[,,expected]] of sites.entries()) {
+            assert.ok(sample.locks[i].every((v,c)=>Math.abs(v-expected[c])<15),
+              `${i?'Isaiah’s borrowed blond':'Celeste’s native brown'} hair covers the neck in greeting frame ${frame}`);
+          }
+          if (frame===45) {
+            // Opaque strands deeper in Celeste's bob cross the registered
+            // foreground boundary here. Compare with the native hair photo.
+            const swath=[[513,159,[74,32,19]],[510,157,[61,22,8]]];
+            for(const [x,y,photo] of swath) {
+              const i=at(x,y);
+              assert.ok(photo.every((v,c)=>Math.abs(v-pixels[i+c])<10),
+                'the foreground matte preserves opaque strands across Celeste’s nape');
+            }
+          }
+        } else {
+          // Compare the one-row step at the photographed collar cut to local
+          // skin luminance. This measures the same discontinuity on both faces.
+          const sites=frame===38
+            ? [[501,157],[502,157],[508,159],[513,161],[515,162]]
+            : [[500,160],[501,160],[502,160],[506,161],[507,161],[509,162]];
+          let jumps=0,level=0;
+          for (const [x,y] of sites) {
+            level+=light(x,y);
+            jumps+=Math.abs(light(x,y+1)-light(x,y));
+          }
+          sample.relativeStep=jumps/level;
+          assert.ok(sample.relativeStep<.04,`${left.athleteFace} has continuous exposed nape lighting in frame ${frame}`);
+          const skin=meanRgb(...(frame===38?[510,166]:[505,166]),1);
+          assert.ok(skin[0]>skin[1]+15 && skin[1]>skin[2]+3 && (name==='waves'?skin[0]<100:skin[0]>125),
+            `${left.athleteFace} keeps the selected complexion below the short hairstyle`);
+          if (name==='waves' && frame===45) {
+            // Celeste faces the camera. The cast shadow under her chin crosses
+            // the head/neck boundary and should continue across both patches.
+            const outer=meanRgb(752,177,1),inner=meanRgb(759,178,1);
+            assert.ok(outer.every((v,c)=>Math.abs(v-inner[c])<25),
+              'Celeste’s under-jaw shadow continues onto the forward-facing neck');
+          }
+        }
+        measurements.push(sample);
+      }
+    } finally { await context.close(); }
+  }
+  return measurements;
+}
+
 export async function verifyStandingAppearance({ browser, base, artifacts }) {
   const sharp = loadSharp(), pictures = {}, measurements = [], errors = [];
   const folder = join(artifacts,'standing-animation');
@@ -429,6 +573,7 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
   const neck=await verifyDeanKarateBoundary(browser,base,sharp,folder,findStandingMotion('stance_karate','fighter','side'));
   measurements.push({stage:'dean-karate',neck});
   measurements.push({stage:'dean-boxer',neck:await verifyBoxerNeck(browser,base,sharp,folder)});
+  measurements.push({stage:'roster-greeting-necks',samples:await verifyRosterGreetingNecks(browser,base,sharp,folder)});
   assert.deepEqual(errors,[],'the saved standing pairs render without browser errors');
   await writeFile(join(folder,'pixels.json'),JSON.stringify(measurements,null,2)+'\n');
   return measurements;

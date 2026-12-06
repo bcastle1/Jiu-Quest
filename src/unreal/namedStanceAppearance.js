@@ -1,4 +1,4 @@
-import { drawStandingNeck } from './standingNeck.js';
+import { drawStandingNeck, greetingNape } from './standingNeck.js';
 import { classicStandingGroom, standingSourceFighter } from './classicStanceLook.js';
 import { hasFeminineBody } from './athleteBody.js';
 import { drawStandingHandContact, fitStandingRole, standingFitRegions } from './standingBodyFit.js';
@@ -7,6 +7,12 @@ import { standingGroomCut, standingHeadCut } from './standingAnimationAppearance
 // A chosen standing pair can supply several registered poses in one loop.
 // Cache the cropped photographed head and its own groom once per neutral view.
 const preparedHeads = new WeakMap();
+
+export function bareStandingFighter(fighter) {
+  return fighter?.look === 'unreal'
+    ? { ...fighter, athleteHair: 'shaved', athleteHairStyled: true }
+    : { ...fighter, hairStyle: 'bald' };
+}
 
 async function prepareHead(neutral, camera, role, fighter, { makeCanvas, loadImage }) {
   const cuts = await standingHeadCut(camera, role, standingSourceFighter(fighter));
@@ -40,7 +46,7 @@ async function prepareHead(neutral, camera, role, fighter, { makeCanvas, loadIma
     if (classic) alpha.drawImage(classic.image, classic.box[0]-x, classic.box[1]-y);
     else await drawParts(alpha, hair);
   }
-  return { picture, groom, x, y };
+  return { picture, groom, baseCut: cuts[0]?.url, x, y };
 }
 
 function chosenHead(neutral, camera, role, fighter, helpers) {
@@ -56,7 +62,7 @@ function chosenHead(neutral, camera, role, fighter, helpers) {
 }
 
 // The mask bounds and the six-point affine share neutral camera coordinates.
-async function transferHead(ctx, actor, helpers, castRoles, moveId) {
+async function transferHead(ctx, actor, helpers, castRoles, shot) {
   const { makeCanvas, loadImage } = helpers;
   const slot = actor.head;
   const source = await chosenHead(await actor.neutral, actor.camera, actor.sourceRole, actor.fighter, helpers);
@@ -79,11 +85,15 @@ async function transferHead(ctx, actor, helpers, castRoles, moveId) {
   paint.setTransform(...transform);
   paint.drawImage(source.picture, source.x, source.y);
   paint.resetTransform();
+  let visibleNapeHair;
   if (slot.neck) {
     const fallback = sampleSkin(await actor.skinNeutral,slot.skin.sample);
-    const shavedDean = actor.fighter?.look === 'unreal' && actor.fighter.athleteFace === 'dean'
-      && actor.fighter.athleteHair === 'shaved' && moveId === 'match_greeting';
-    await drawStandingNeck(ctx,target,source,slot,left,top,helpers,fallback,shavedDean);
+    const nape = greetingNape(shot,actor);
+    const getBareHead = nape && source.groom ? async () => {
+      const neutral = await helpers.neutralFrame(actor.camera,actor.sourceRole !== actor.role,'bare');
+      return chosenHead(neutral,actor.camera,actor.sourceRole,bareStandingFighter(actor.fighter),helpers);
+    } : null;
+    visibleNapeHair = await drawStandingNeck(ctx,target,source,slot,left,top,helpers,fallback,nape,getBareHead);
   }
   if (slot.foreground) {
     const barrier = makeCanvas(target.width, target.height);
@@ -111,6 +121,11 @@ async function transferHead(ctx, actor, helpers, castRoles, moveId) {
       overlay.drawImage(collar, 0, 0);
       foreground.globalCompositeOperation = 'destination-out';
       foreground.drawImage(atCollar, 0, 0);
+    }
+    if (visibleNapeHair) {
+      const [x,y]=slot.neck.box;
+      foreground.globalCompositeOperation='destination-out';
+      foreground.drawImage(visibleNapeHair,x-left,y-top);
     }
     paint.globalCompositeOperation = 'destination-out';
     paint.drawImage(barrier, 0, 0);
@@ -213,7 +228,7 @@ export function prepareNamedStance(shot, cast, {loadImage,neutralFrame}) {
     const camera = head.camera ?? shot.camera;
     const reversed = sourceRole !== role;
     const neutral = neutralFrame(camera, reversed);
-    const skinNeutral = fit?.hands?.length ? neutralFrame(camera, reversed, true) : neutral;
+    const skinNeutral = fit?.hands?.length ? neutralFrame(camera, reversed, 'native-skin') : neutral;
     return { role, fighter, fit, head, camera, sourceRole, neutral, skinNeutral };
   });
   // These registered photographs are independent. Decode one selected pose
@@ -289,6 +304,6 @@ export async function composeNamedStance(shot, cast, helpers, prepared) {
       }
     }
   }
-  for (const actor of roles) await transferHead(ctx, actor, helpers, roles, shot.moveId);
+  for (const actor of roles) await transferHead(ctx, actor, helpers, roles, shot);
   return applyPresentation(surface, wardrobe.presentation, helpers);
 }
