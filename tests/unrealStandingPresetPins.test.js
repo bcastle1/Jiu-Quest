@@ -271,8 +271,9 @@ test('the chosen body fit changes the chest, waist and hips inside the native to
           assert.fail(name+' missing gi edge at '+y);
         };
         const [waist,hips]=fromLeft?[449,519]:[442,515];
-        assert.ok((edge(after,waist)-edge(before,waist))*(fromLeft?1:-1)>=10,name+' fitted waist narrows');
-        assert.ok((edge(after,hips)-edge(before,hips))*(fromLeft?-1:1)>=6,name+' fitted hips widen');
+        const inward = y => (edge(after,y)-edge(before,y))*(fromLeft?1:-1);
+        assert.ok(inward(waist)>=8 && inward(waist)<=18,name+' keeps a modest waist taper');
+        assert.ok(inward(hips)>=2 && inward(hips)<=10,name+' draws the jacket hem closer to the seat');
       }
     }
   }

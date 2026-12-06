@@ -44,18 +44,40 @@ class FrontFit:
         # Let the panels stand slightly proud over the chest, then draw them
         # back toward the belt. The sleeve, lapel and knot keep the same axis.
         torso_fit = profile(y, [(TOP, 0), (361, 0), (422, -4), (467, -8), (515, 1),
-                               (575, 21), (658, 43), (745, 46), (777, 37),
-                               (858, -9), (917, -13), (BOTTOM, 0)])
+                               (575, 13), (658, 21), (745, 20), (777, 17),
+                               (810, 13), (BOTTOM, 0)])
         side = np.where(dx < 0, 140, 156)
         torso = smoothstep(radius / 142) * (1 - smoothstep((radius - side) / 82))
+        # Keep the knot and its hanging ends aligned as the waist fills out.
+        torso *= 1 - smoothstep((y - 670) / 80) * (1 - smoothstep((radius - 88) / 48))
         offset = np.sign(dx) * (upper * smoothstep((radius - 46) / 158) + torso_fit * torso)
+
+        # Below the belt the far hem projects farther than the near hem.
+        # Follow each panel over the hip and release the fit on the upper thigh.
+        far = np.interp(y, [775, 797, 809, 820, 830, 841, 853, 862, 869, 890, 920, 960, BOTTOM],
+                           [17, 13, 16, 24, 30, 37, 30, 25, 13, 12, 10, 6, 0])
+        near = np.interp(y, [775, 798, 810, 830, 845, 860, 874, 883, 920, 960, BOTTOM],
+                            [17, 12, 16, 23, 21, 16, 14, 8, 5, 2, 0])
+        hip = np.where(dx < 0, -far, near) * smoothstep((radius - 99) / 45)
+        arm = np.sign(dx) * upper * smoothstep((radius - 46) / 158)
+        hip = np.where(x > 638, arm, hip)
+        blend = smoothstep((y - 792) / 20)
+        src_hip = x + offset * (1 - blend) + hip * blend
+
+        # The far hand nearly touches the original hem. Split in the native
+        # gap so opening that space moves the cloth without stretching skin.
+        split = np.interp(y, [792, 800, 812, 824, 836, 843, 848, 852, 857, 862, 866, 878, 920, 940, 946, BOTTOM],
+                             [264, 267, 260, 250, 241, 239, 240, 243, 245, 247, 252, 254, 246, 242, 230, 224])
+        src_arm = x + offset * (1 - blend) + arm * blend
+        src_hip = np.where((y >= 792) & (src_hip < split), 0, src_hip)
+        src_hip = np.where((y >= 792) & (src_arm < split), src_arm, src_hip)
 
         # Shape the overlapping lapels over the chest. A gentle asymmetric drape
         # follows the turned stance and blends back into the jacket at the ribs.
         left = np.exp(-((x - 364) / 64) ** 2 - ((y - 464) / 68) ** 2)
         right = np.exp(-((x - 504) / 78) ** 2 - ((y - 446) / 75) ** 2)
         envelope = smoothstep((y - TOP) / 65) * smoothstep((BOTTOM - y) / 40)
-        src_x = np.clip(x + offset + (11 * left - 10 * right) * envelope, 0, 899)
+        src_x = np.clip(src_hip + (11 * left - 10 * right) * envelope, 0, 899)
         src_y = np.clip(y + (18 * left + 23 * right) * envelope, TOP, BOTTOM - 1)
 
         self.x = src_x.astype(np.int32)

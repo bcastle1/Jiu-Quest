@@ -141,37 +141,43 @@ test('all selected MetaHuman identities save independently and display their own
   assert.equal(bodies.size, presetFronts.length);
 });
 
-test('the six front-view jackets drape over the chest and taper at the belt', async () => {
+test('the six front-view jackets drape over the chest, belt and trouser hips', async () => {
   const sharp = loadSharp();
-  async function garmentWidth(url, y) {
+  async function garmentEdges(url, y, left = 0, width = athlete.width) {
     const row = await sharp(repoFile(`public${url}`))
-      .extract({ left: 0, top: y, width: athlete.width, height: 1 }).greyscale().raw().toBuffer();
+      .extract({ left, top: y, width, height: 1 }).greyscale().raw().toBuffer();
     const first = row.findIndex(value => value > 30);
     const last = row.findLastIndex(value => value > 30);
     assert.ok(first >= 0 && last > first, `visible cloth in ${url} at y=${y}`);
-    return last - first + 1;
+    return { left: left + first, right: left + last, width: last - first + 1 };
   }
   async function meanClothLight(url, x, y) {
     const patch = await sharp(repoFile(`public${url}`))
       .extract({ left: x - 6, top: y - 6, width: 13, height: 13 }).greyscale().raw().toBuffer();
     return patch.reduce((sum, pixel) => sum + pixel, 0) / patch.length;
   }
+  const waist = (await garmentEdges(UNREAL_ATHLETE.layers.belt, 750)).width;
+  const fittedWaist = (await garmentEdges(`${feminineFolder}/belt.webp`, 750)).width;
+  const widthRatio = fittedWaist / waist;
+  assert.ok(widthRatio >= 0.83 && widthRatio <= 0.91, `fuller waist under the belt (${fittedWaist} vs ${waist} px)`);
+  // Sample between the hanging hands, above and below the jacket opening.
+  const hip = await garmentEdges(`${feminineFolder}/pants.webp`, 878, 252, 386);
   for (const face of PRESET_FACES.filter(({ id }) => feminineFaces.has(id))) {
-    const source = await garmentWidth(face.front.jacket, 400);
+    const source = (await garmentEdges(face.front.jacket, 400)).width;
     for (const variant of ['native', 'styled']) {
       const jacket = `${feminineFolder}/${face.id}/${variant}-jacket.webp`;
-      const fitted = await garmentWidth(jacket, 400);
+      const fitted = (await garmentEdges(jacket, 400)).width;
       assert.ok(source - fitted >= 20, `${face.id} ${variant}: narrower shoulders (${fitted} vs ${source} px)`);
       // The nearer panel catches light above its underfold. Average fabric
       // patches away from the lapel seam so small texture changes are tolerated.
       const contrast = await meanClothLight(jacket, 499, 424) - await meanClothLight(jacket, 504, 510);
       assert.ok(contrast >= 48 && contrast <= 70, `${face.id} ${variant}: chest fold contrast ${contrast.toFixed(1)}`);
+      const hem = await garmentEdges(jacket, 846, 252, 386);
+      assert.ok(hem.width > fittedWaist && hem.width < fittedWaist * 1.24, `${jacket}: waist-to-hem drape`);
+      assert.ok(Math.abs(hem.left - hip.left) <= 8 && Math.abs(hem.right - hip.right) <= 8,
+        `${jacket}: the jacket meets the trousers on both sides`);
     }
   }
-  const waist = await garmentWidth(UNREAL_ATHLETE.layers.belt, 750);
-  const fittedWaist = await garmentWidth(`${feminineFolder}/belt.webp`, 750);
-  const widthRatio = fittedWaist / waist;
-  assert.ok(widthRatio >= 0.70 && widthRatio <= 0.75, `the belt follows the fitted waist (${fittedWaist} vs ${waist} px)`);
 });
 
 test('every selected standing face resolves to its verified base and collar in either role', () => {
