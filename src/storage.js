@@ -2,7 +2,6 @@ import { allMoves, beltMoveCount, moves } from "./data/curriculum.js";
 import { NEW_FIGHTER_LOOK, normalizeFighterLook, savedFighterLook } from "./unreal/athlete.js";
 import { athleteHeadFields } from "./unreal/athleteHeadOptions.js";
 
-export const ADMIN_CODE = "patriots";
 export const MAX_FIGHTERS = 5;
 const STORAGE_KEY = "jiuquest:v1";
 const RECOVERY_KEY = `${STORAGE_KEY}:recovery`;

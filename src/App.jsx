@@ -45,8 +45,8 @@ import {
   positionLabels,
   starterMoves,
 } from "./data/curriculum";
+import { verifyAdminCode } from "./adminCode.js";
 import {
-  ADMIN_CODE,
   clampProgress,
   createFighter,
   customizationOptions,
@@ -380,6 +380,8 @@ function App() {
   const [adminGateOpen, setAdminGateOpen] = useState(false);
   const [adminAuthed, setAdminAuthed] = useState(false);
   const [adminCode, setAdminCode] = useState("");
+  const [adminCheckStatus, setAdminCheckStatus] = useState("idle");
+  const adminCheckRef = useRef(null);
   const [musicOn, setMusicOn] = useState(false);
   const selectedOpponent = store.npcs.find(npc => npc.id === store.selectedOpponentId) ?? store.npcs[0];
   const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
@@ -679,17 +681,34 @@ function App() {
     setAdminGateOpen(true);
   };
 
-  const submitAdminCode = (event) => {
+  const updateAdminCode = (code) => {
+    adminCheckRef.current = null;
+    setAdminCheckStatus("idle");
+    setAdminCode(code);
+  };
+
+  const closeAdminGate = () => {
+    updateAdminCode("");
+    setAdminGateOpen(false);
+  };
+
+  const submitAdminCode = async (event) => {
     event.preventDefault();
-    if (adminCode.trim().toLowerCase() === ADMIN_CODE) {
-      setAdminAuthed(true);
-      setAdminGateOpen(false);
-      setAdminCode("");
-      setView("admin");
-      notify("Admin controls opened for this device.");
-    } else {
-      notify("That access code was not accepted. Please try again.", "error");
+    if (adminCheckRef.current) return;
+    const check = verifyAdminCode(adminCode.trim());
+    adminCheckRef.current = check;
+    setAdminCheckStatus("checking");
+    const accepted = await check.catch(() => false);
+    if (adminCheckRef.current !== check) return;
+    if (!accepted) {
+      adminCheckRef.current = null;
+      setAdminCheckStatus("rejected");
+      return;
     }
+    setAdminAuthed(true);
+    closeAdminGate();
+    setView("admin");
+    notify("Admin controls opened for this device.");
   };
 
   const startCombat = (npc = combat.npc, startPosition = fighter.startPose) => {
@@ -1064,23 +1083,25 @@ function App() {
       </button>
 
       {adminGateOpen && (
-        <Modal title="Admin Access" onClose={() => setAdminGateOpen(false)}>
+        <Modal title="Admin Access" onClose={closeAdminGate}>
           <form className="gate-form" onSubmit={submitAdminCode}>
             <label htmlFor="admin-code">Access code</label>
             <input
               id="admin-code"
               autoFocus
               value={adminCode}
-              onChange={(event) => setAdminCode(event.target.value)}
+              onChange={(event) => updateAdminCode(event.target.value)}
+              aria-invalid={adminCheckStatus === "rejected"}
+              aria-describedby={adminCheckStatus === "rejected" ? "admin-code-error" : undefined}
               placeholder="Enter code"
               type="password"
             />
-            <button className="primary-button" type="submit">
+            <button className="primary-button" type="submit" aria-disabled={adminCheckStatus === "checking"}>
               <Shield size={18} />
-              Open Admin
+              {adminCheckStatus === "checking" ? "Checking…" : "Open Admin"}
             </button>
-            {adminCode && adminCode.trim().toLowerCase() !== ADMIN_CODE && (
-              <p className="form-error">Code not accepted.</p>
+            {adminCheckStatus === "rejected" && (
+              <p id="admin-code-error" className="form-error" role="alert">Code not accepted.</p>
             )}
           </form>
         </Modal>
