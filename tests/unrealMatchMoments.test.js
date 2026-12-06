@@ -346,6 +346,8 @@ const loadClipStage = () => loadComponent('src/components/UnrealClipStage.jsx', 
   '../unreal/gameplayClips.js': asModule(`export { STRAIGHT_ARM_LOCK_CLIP_ID } from ${JSON.stringify(repoModule('src/unreal/gameplayClips.js'))}; export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);`),
   './OpeningOrbitDialog.jsx': standInComponent('OpeningOrbitDialog'),
   './PersonalizedStance.jsx': standInComponent('PersonalizedStance'),
+  './TechniqueFaceCanvas.jsx': standInComponent('TechniqueFaceCanvas'),
+  '../unreal/clipFace.js': repoModule('src/unreal/clipFace.js'),
   '../unreal/clipPlayback.js': repoModule('src/unreal/clipPlayback.js'),
   './UnrealClipStage.css': null,
 });

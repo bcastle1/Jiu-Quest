@@ -1,0 +1,119 @@
+// Check the white player's face through Fighter Creator, Training, and the real video transport.
+// Run against a local release build or set JIUQUEST_PREVIEW_URL to the deployed build.
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+import { assertPlayerPixels } from './clip_face_browser_checks.mjs';
+import { CARD, curriculumMove, openTrainingTechnique, techniqueStage } from './unreal_technique_checks.mjs';
+
+async function checkPresentedFrames(stage, fps) {
+  const samples = await stage.evaluate((element, fps) => new Promise((resolve, reject) => {
+    const video = element.querySelector('video');
+    const canvas = element.querySelector('canvas.technique-face-canvas');
+    const samples = [];
+    let request;
+    const timeout = setTimeout(() => {
+      video.cancelVideoFrameCallback(request);
+      reject(new Error('Timed out collecting decoded video frames'));
+    }, 10000);
+    function presented(_, { mediaTime }) {
+      // The animation tick follows this frame's video callbacks, including the
+      // actual canvas paint. Sample during playback, before pause or seek can redraw it.
+      requestAnimationFrame(() => {
+        samples.push([mediaTime, Number(canvas.dataset.frame)]);
+        if (samples.length < 14) request = video.requestVideoFrameCallback(presented);
+        else { clearTimeout(timeout); resolve(samples); }
+      });
+    }
+    request = video.requestVideoFrameCallback(presented);
+  }), fps);
+  assert.ok(samples.some(([time]) => Math.floor(time * fps + 1e-6) < Math.round(time * fps)), 'Decoded timestamps exercise microsecond truncation');
+  for (const [time, painted] of samples) {
+    assert.equal(painted, Math.round(time * fps), `The source frame at ${time}s and ${fps} fps uses its own face and occlusion`);
+  }
+}
+
+const artifacts = resolve(process.env.JIUQUEST_BROWSER_ARTIFACTS || 'tmp/browser', 'clip-faces');
+const server = process.env.JIUQUEST_PREVIEW_URL ? null : await preview({ preview: { port: 0, host: '127.0.0.1' } });
+const base = process.env.JIUQUEST_PREVIEW_URL || `http://127.0.0.1:${server.httpServer.address().port}`;
+const browser = await chromium.launch({
+  headless: true, args: ['--enable-unsafe-swiftshader'],
+  ...(process.env.JIUQUEST_BROWSER_CHANNEL && { channel: process.env.JIUQUEST_BROWSER_CHANNEL }),
+  ...(process.env.JIUQUEST_BROWSER_EXECUTABLE && { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE }),
+});
+await mkdir(artifacts, { recursive: true });
+try {
+  for (const width of [1440, 390]) {
+    const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', err => errors.push(err.message));
+    const nav = label => page.getByRole('button', { name: label, exact: true }).click();
+    const stage = techniqueStage(page, CARD);
+    async function choose(face) {
+      await nav('Profile');
+      await page.getByRole('group', { name: 'Face', exact: true }).locator(`button[data-option="${face}"]`).click();
+      await page.waitForFunction(value => JSON.parse(localStorage.getItem('jiuquest:v1'))?.fighters?.[0]?.athleteFace === value, face);
+      await page.reload();
+      await nav('Training');
+    }
+    async function scrub(frame) {
+      const slider = stage.getByRole('slider', { name: 'Review movement' });
+      await slider.fill(String(frame));
+      await stage.locator(`canvas.technique-face-canvas[data-frame="${frame}"]:visible`).waitFor();
+      assert.equal(await stage.locator('video').evaluate(v => v.paused), true);
+    }
+    await page.goto(base);
+    const hashes = [];
+    for (const face of ['aera', 'mateo']) {
+      await choose(face);
+      await openTrainingTechnique(page, curriculumMove('leg_hook_takedown'));
+      await stage.getByRole('button', { name: 'Play', exact: true }).waitFor();
+      hashes.push(await assertPlayerPixels(stage, { face, frame: 0, center: [732, 126], radius: 96, poster: true, preserved: [805, 112] }));
+      await stage.getByRole('button', { name: 'Play', exact: true }).click();
+      await page.waitForFunction(() => Number(document.querySelector('.training-animation-card .technique-face-canvas')?.dataset.frame) > 2);
+      if (face === 'aera') await checkPresentedFrames(stage, 30);
+      await stage.getByRole('button', { name: 'Pause', exact: true }).click();
+      await scrub(48);
+      await assertPlayerPixels(stage, { face, frame: 48, center: [819, 145], radius: 98 });
+      await page.screenshot({ path: resolve(artifacts, `leg-hook-${width}-${face}.png`) });
+    }
+    assert.notEqual(hashes[0], hashes[1], 'Saved faces produce distinct player-head pixels on the identical poster');
+    await openTrainingTechnique(page, curriculumMove('double_leg'));
+    await assertPlayerPixels(stage, { face: 'mateo', frame: 63, center: [890, 350], radius: 110, poster: true, hidden: true });
+    await scrub(30);
+    await assertPlayerPixels(stage, { face: 'mateo', frame: 30, center: [689, 321], radius: 97, preserved: [680, 297] });
+    await scrub(42);
+    await assertPlayerPixels(stage, { face: 'mateo', frame: 42, center: [805, 325], radius: 98, hidden: true });
+    await scrub(84);
+    await assertPlayerPixels(stage, { face: 'mateo', frame: 84, center: [946, 359], radius: 100 });
+    const angleUrl = '**/film-head-angles/mateo.json*';
+    let releaseAngles;
+    const held = new Promise(resolve => { releaseAngles = resolve; });
+    await page.route(angleUrl, async route => { await held; await route.continue(); }, { times: 1 });
+    const requested = page.waitForRequest(angleUrl);
+    await openTrainingTechnique(page, curriculumMove('straight_armlock_mount'));
+    await requested;
+    await stage.locator('canvas.technique-face-canvas:visible').waitFor();
+    await stage.getByRole('button', { name: 'Play', exact: true }).click();
+    await checkPresentedFrames(stage, 24);
+    await scrub(150);
+    const canvas = stage.locator('canvas.technique-face-canvas');
+    const flat = await canvas.evaluate(el => Array.from(el.getContext('2d').getImageData(467, 176, 74, 56).data));
+    releaseAngles();
+    await page.waitForFunction(before => {
+      const canvas = document.querySelector('.training-animation-card canvas.technique-face-canvas');
+      const now = canvas.getContext('2d').getImageData(467, 176, 74, 56).data;
+      return canvas.dataset.frame === '150' && now.some((value, i) => Math.abs(value - before[i]) > 8);
+    }, flat);
+    assert.ok(await stage.locator('video').evaluate(video => video.paused), 'Late angle art upgrades the paused frame without restarting the film');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  process.stdout.write('Saved faces, isolated player pixels, occlusion, reduced motion and seek passed at 1440px and 390px.\n');
+} finally {
+  await browser.close();
+  await server?.close();
+}
