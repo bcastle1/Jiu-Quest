@@ -279,11 +279,15 @@ export async function drawStandingNeck(ctx, target, source, head, left, top, hel
         skin.setTransform(a,b,c,d,e-x,f-y);
         skin.drawImage(bare.picture,bare.x,bare.y);
         barePixels=skin.getImageData(0,0,w,h).data;
-        bareNeck=nativeField;
-        joinChinToThroat(neck,barePixels,bareNeck,w,h);
+        // A borrowed groom and its shaved view use the same photographed
+        // head. A native hairstyle can have its own, narrower head contour.
+        if (source.baseCut && source.baseCut===bare.baseCut) {
+          bareNeck=nativeField;
+          joinChinToThroat(neck,barePixels,bareNeck,w,h);
+        }
       }
     }
-    prepareExposedNape(data,visibleSkin,donor ?? pixels,barePixels,bareNeck,w,h);
+    prepareExposedNape(data,visibleSkin,donor ?? pixels,bareNeck ? barePixels : null,bareNeck,w,h);
   }
   shadeSelectedSkin(data,barePixels ?? pixels,w,h,fallback);
   featherDonorEdge(target,data,pixels,w,h,x-left,y-top,helpers,{visibleSkin,donor,profile,original});

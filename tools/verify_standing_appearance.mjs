@@ -336,11 +336,12 @@ export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
         const sample={name,frame};
         if (name==='mateo-bob') {
           // The green room exposes any gap between the photographed nape
-          // and the bob. Skin and black strands can both occupy these points.
-          assert.ok(pixels[at(640,80)+1]>245,'the test backdrop is visible behind the fighters');
-          for(const [x,y] of [[511,166],[514,169]]) {
+          // and the bob. Both pixels retain the color from the ordinary dojo.
+          const room=at(640,80);
+          assert.ok(pixels[room]<10 && pixels[room+1]>245,'the green test backdrop is visible behind the fighters');
+          for(const [x,y,expected] of [[511,166,[88,52,38]],[514,169,[84,49,36]]]) {
             const i=at(x,y);
-            assert.ok(pixels[i]-pixels[i+1]>8,
+            assert.ok(expected.every((v,c)=>Math.abs(v-pixels[i+c])<10),
               'Mateo’s nape covers the room between the strands of his borrowed bob');
           }
         } else if (left.athleteHair==='messy-bob') {
@@ -358,8 +359,10 @@ export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
           // Isaiah's cropped nape ends to the right of this strip of blue wall.
           for(const y of [144,145,146]) {
             const wall=meanRgb(469,y,1);
-            assert.ok(wall.every((v,c)=>Math.abs(v-pixels[at(473,y)+c])<10),
-              'the blue wall remains visible along the outside of Isaiah’s cropped nape');
+            for(const x of [473,475]) {
+              assert.ok(wall.every((v,c)=>Math.abs(v-pixels[at(x,y)+c])<10),
+                'the blue wall remains visible along the outside of Isaiah’s cropped nape');
+            }
           }
         } else if (frame===26) {
           // The turn exposes a previously uncovered patch just beneath Bruce's

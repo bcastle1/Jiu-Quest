@@ -46,7 +46,7 @@ async function prepareHead(neutral, camera, role, fighter, { makeCanvas, loadIma
     if (classic) alpha.drawImage(classic.image, classic.box[0]-x, classic.box[1]-y);
     else await drawParts(alpha, hair);
   }
-  return { picture, groom, x, y };
+  return { picture, groom, baseCut: cuts[0]?.url, x, y };
 }
 
 function chosenHead(neutral, camera, role, fighter, helpers) {
