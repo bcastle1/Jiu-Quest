@@ -96,7 +96,7 @@ export default function UnrealAthlete({ fighter, belt = 'white', className = '',
 function PresetPortrait({ picture, name, className }) {
   return (
     <span className={`unreal-athlete unreal-preset-portrait is-ready ${className}`.trim()} data-head={picture.key}>
-      <img key={picture.key} src={picture.portrait} alt={`${name || 'Fighter'} · ${picture.label}`} draggable={false} />
+      <img key={picture.key} src={picture.portrait} alt={name || 'Fighter portrait'} draggable={false} />
     </span>
   );
 }

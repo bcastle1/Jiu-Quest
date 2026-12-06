@@ -85,12 +85,6 @@
   line-height: 1.15;
 }
 
-.app-shell .athlete-head-options button small {
-  color: #aab6c2;
-  font-size: 0.74rem;
-  line-height: 1.3;
-}
-
 .app-shell .athlete-head-options button:hover {
   border-color: #5b6f84;
 }

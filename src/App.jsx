@@ -1429,7 +1429,7 @@ function Dashboard({
 function athleteLookNote(face, fighter) {
   if (face.front && fighter.athleteHairStyled) {
     return face.standing
-      ? `Your profile and fighter portraits show your selected hairstyle. The Unreal standing view shows ${face.label} with the original haircut. Clips and stance pictures use demonstration athletes.`
+      ? 'Your profile and fighter portraits show your selected hairstyle. The Unreal standing view shows your selected face with its original haircut. Clips and stance pictures use demonstration athletes.'
       : 'Your profile and fighter portraits show your selected hairstyle. Grappling scenes use demonstration athletes.';
   }
   if (face.standing) return 'Your chosen face appears in your portraits and the Unreal standing view. Clips and stance pictures use demonstration athletes.';
