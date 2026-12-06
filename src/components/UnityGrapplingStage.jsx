@@ -8,7 +8,7 @@ import './UnityGrapplingStage.css';
 
 let nextInstance = 0;
 
-export default function UnityGrapplingStage({ moveId, moveLabel, performerSide = 'fighter', fighter, opponent, fighterBelt, opponentBelt, signal = '', fallback = null, unavailableReason, compact = false }) {
+export default function UnityGrapplingStage({ moveId, moveLabel, performerSide = 'fighter', fighter, opponent, fighterBelt, opponentBelt, signal = '', fallback = null, fallbackLabel = 'Settled position snapshot', unavailableReason, compact = false }) {
   const id = useId();
   const stageRef = useRef(null);
   const viewportRef = useRef(null);
@@ -169,7 +169,7 @@ export default function UnityGrapplingStage({ moveId, moveLabel, performerSide =
 
   if (!supported) return <section className="unity-unavailable" aria-label="Unity preview unavailable">
     <p><AlertCircle size={16} aria-hidden="true" />{unavailableReason || 'This technique does not have a matching Unity animation yet.'}</p>
-    <small>Settled position snapshot · no animated technique is being substituted.</small>
+    <small>{fallbackLabel} · no animated technique is being substituted.</small>
     {fallback}
   </section>;
 
@@ -194,6 +194,6 @@ export default function UnityGrapplingStage({ moveId, moveLabel, performerSide =
     </div>
     {stageMessage && <p className="unity-stage-message" role="status">{stageMessage}</p>}
     <p className="unity-scene-note">Animated visual reference. Choreography is a prototype and has not been coach-reviewed.{reducedMotion ? ' Reduced motion is on; press Play when ready.' : ''} Playback does not award points or training repetitions.</p>
-    {status.phase === 'error' && fallback && <div className="unity-snapshot-fallback"><p>Settled position snapshot · Unity did not load</p>{fallback}</div>}
+    {status.phase === 'error' && fallback && <div className="unity-snapshot-fallback"><p>{fallbackLabel} · Unity did not load</p>{fallback}</div>}
   </section>;
 }

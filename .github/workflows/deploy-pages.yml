@@ -20,7 +20,7 @@ jobs:
     # Two Linux hosted runs missed that gate; retain those results while
     # evaluating this explicit Windows test environment, with renderer metadata.
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 90
     outputs:
       source_commit: ${{ steps.source.outputs.commit }}
     steps:

@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import { createArenaState } from '../src/arena/outcome.js';
 import { allMoves } from '../src/data/curriculum.js';
 import { UNITY_PREVIEWS } from '../src/unity/bridge.js';
-import { PASSING_MOMENT_PATIENCE } from '../src/unreal/clipPlayback.js';
 import * as momentIds from '../src/unreal/matchMomentIds.js';
 import * as moments from '../src/unreal/matchMoments.js';
 import {
@@ -263,7 +262,7 @@ test('a match that starts on the feet asks for the greeting with a flag that is 
   assert.match(app, /\n {4}setCombat\(\{\r?\n {6}\.\.\.createCombatState\(npc\),\r?\n {6}active: true,/, 'startCombat starts from createCombatState');
   assert.doesNotMatch(source('src/storage.js'), /resultView/);
   // The match state is React state only: what is saved is the store, which has no such field.
-  assert.match(app, /const \[combat, setCombat\] = useState\(\(\) => createCombatState\(store\.npcs\[0\]\)\);/);
+  assert.match(app, /const \[combat, setCombat\] = useState\(\(\) => createCombatState\(selectedOpponent\)\);/);
   assert.deepEqual([...new Set([...app.matchAll(/\bsaveState\(([^()]*)\)/g)].map((match) => match[1]))], ['store']);
   assert.doesNotMatch(source('src/storage.js'), /greeting/);
 });
@@ -285,7 +284,8 @@ test('the Arena asks the stage for the greeting only at the idle standing start,
   // Focus elsewhere in the mat window, such as the stance loop's controls when no greeting could show, is left alone.
   assert.match(arena, /const greetingStage = matRef\.current\?\.querySelector\('\.unreal-clip-stage\[data-kind="moment"\]'\);\r?\n\s+if \(greetingStage\?\.contains\(document\.activeElement\)\) chooseRef\.current\?\.focus\(\{ preventScroll: true \}\);\r?\n\s+endGreeting\(\);/);
   assert.doesNotMatch(arena, /matRef\.current\?\.contains\(/);
-  assert.match(arena, /onChange=\{\(stance\) => \{\s*showNamedStance\(stance\);\s*onStanceChange\(stance\);\s*(?:\/\/[^\n]*\n\s*)*endGreeting\(\);/);
+  const stanceChange = /onChange=\{\(stance\) => \{([\s\S]*?)\n\s*\}\}/.exec(arena)?.[1] ?? '';
+  assert.match(stanceChange, /\bshowNamedStance\(stance\);[\s\S]*?\bonStanceChange\(stance\);[\s\S]*?\bendGreeting\(\);/);
   assert.equal(arena.match(/\bendGreeting\(\)/g).length, 2, 'when the greeting is over, and when the stance changes');
   // A new opponent resets the match without it.
   const reset = /const changeOpponent = \(event\) => \{(?<body>[\s\S]*?)\n {2}\};/.exec(arena)?.groups.body;
@@ -345,6 +345,7 @@ const loadClipStage = () => loadComponent('src/components/UnrealClipStage.jsx', 
   '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
   '../unreal/gameplayClips.js': asModule(`export { STRAIGHT_ARM_LOCK_CLIP_ID } from ${JSON.stringify(repoModule('src/unreal/gameplayClips.js'))}; export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);`),
   './OpeningOrbitDialog.jsx': standInComponent('OpeningOrbitDialog'),
+  './PersonalizedStance.jsx': standInComponent('PersonalizedStance'),
   '../unreal/clipPlayback.js': repoModule('src/unreal/clipPlayback.js'),
   './UnrealClipStage.css': null,
 });
@@ -369,659 +370,133 @@ const motionWindow = (reduce) => {
   return { window: { matchMedia: () => query }, set(value) { query.matches = value; for (const listener of listeners) listener(); } };
 };
 
-test('the moment stage is a third kind of clip stage, and the stance and technique kinds are untouched', async (t) => {
-  useGlobals(t, { document: { hidden: false, addEventListener() {}, removeEventListener() {} }, window: undefined, __hookRunner: undefined, __clipViews: undefined });
-  const { default: UnrealClipStage } = await loadClipStage();
-  assert.equal(UnrealClipStage({ kind: 'moment', moveId: 'match_greeting' }).type.name, 'MomentClip');
-  assert.equal(UnrealClipStage({ kind: 'technique', moveId: 'double_leg' }).type.name, 'TechniqueClip');
-  for (const kind of [undefined, 'stance', 'loop', 'Moment']) assert.equal(UnrealClipStage({ kind, moveId: 'standing_stance' }).type.name, 'StanceClip', String(kind));
-  // `kind` is not handed on.
-  assert.deepEqual(UnrealClipStage({ kind: 'moment', moveId: 'match_win', holdLastFrame: true }).props, { moveId: 'match_win', holdLastFrame: true });
-  const stage = source('src/components/UnrealClipStage.jsx');
-  assert.match(stage, /if \(kind === 'moment'\) return <MomentClip \{\.\.\.props\} \/>;\r?\n {2}return kind === 'technique' \? <TechniqueClip \{\.\.\.props\} \/> : <StanceClip \{\.\.\.props\} \/>;/);
-  // The opening dialog loads the 3D renderer on demand.
-  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/standingMedia.js', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
-  assert.match(stage, /^import \{ Box, Pause, Play, RotateCcw, SkipForward \} from 'lucide-react';\r?$/m);
+test('the stance and its greeting forward the saved cast to the personalized player, while techniques and results keep their films', async () => {
+  const { default: Clip } = await loadClipStage();
+  const look = {fighter:{look:'classic',hairStyle:'mohawk'},opponent:{look:'unreal',athleteHair:'twisted-braids'}};
+  for (const [kind,moveId] of [['stance','stance_boxing'],[undefined,'standing_stance'],['moment','match_greeting']]) {
+    const node = Clip({kind,moveId,...look});
+    assert.equal(node.type.name,'PersonalizedStance');
+    assert.deepEqual(node.props,{moveId,...look});
+  }
+  assert.equal(Clip({kind:'technique',moveId:'double_leg'}).type.name,'TechniqueClip');
+  assert.equal(Clip({kind:'moment',moveId:'match_win'}).type.name,'MomentClip');
 });
 
-test('the greeting plays once, silent and inline, and gives way when it ends: the parent is told at once, once', async (t) => {
-  useGlobals(t, { document: { hidden: false, addEventListener() {}, removeEventListener() {} }, window: undefined, __hookRunner: undefined, __clipViews: undefined });
-  const { default: UnrealClipStage } = await loadClipStage();
-  // The greeting's time limit is a timer. This test's clock stands still, so it never runs out here.
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  globalThis.__clipViews = viewsOf({ match_greeting: { fighter: ['side', 'front'] } });
-  const runner = globalThis.__hookRunner = createHookRunner();
-  const told = [];
-  const onDone = (...args) => told.push({ args, whileRendering: runner.rendering });
-  const element = UnrealClipStage({ kind: 'moment', moveId: 'match_greeting', moveLabel: 'Match greeting', fighter: { name: 'Clipper' }, opponent: { name: 'Ryu Tanaka' }, fallback: FALLBACK, onDone });
-  let tree = runner.render(element.type, element.props);
-
-  // One video: the side view, from its first frame (the poster), never looping.
-  const video = videoOf(tree);
-  assert.deepEqual([video.props.src, video.props.poster], ['/assets/unreal-clips/match_greeting/fighter-side.mp4', '/assets/unreal-clips/match_greeting/fighter-side.webp']);
-  assert.deepEqual([video.props.loop, video.props.muted, video.props.playsInline, video.props.disableRemotePlayback, video.props.preload, video.props.controls], [false, true, true, true, 'auto', undefined]);
-  assert.equal(video.props['aria-label'], 'Match greeting. Clipper in the white gi and Ryu Tanaka in the navy gi, seen from the side.');
-  // The section says what it is, as every Unreal clip does.
-  assert.deepEqual([tree.type, tree.props.className, tree.props['aria-label'], tree.props['data-kind'], tree.props['data-move'], tree.props['data-camera'], tree.props['data-held'], tree.props['data-ended']],
-    ['section', 'unreal-clip-stage is-moment', 'Match greeting, Unreal Engine clip', 'moment', 'match_greeting', 'side', 'false', 'false']);
-  const heading = findElement(tree, (node) => node.props?.className === 'unreal-clip-heading');
-  assert.deepEqual([heading.type, text(heading)], ['header', 'Unreal EngineMatch greeting']);
-  // The legend is the one every clip has.
-  const legend = findElement(tree, (node) => node.props?.className === 'unreal-clip-legend');
-  assert.equal(text(legend), 'Clipper (you): white giRyu Tanaka: navy giAthletes and colors are fixed in this clip.');
-  // One control: Skip. No camera buttons, no Replay, no note.
-  assert.deepEqual(buttons(tree).map((button) => [text(button), button.props.type, button.props.className]), [['Skip', 'button', 'unreal-clip-play']]);
-  assert.equal(findElement(tree, (node) => node.props?.className === 'unreal-clip-note'), null);
-  assert.equal(tree.props['aria-describedby'], undefined);
-  // The picture box has the clip's shape, and no still behind the video unless one is given.
-  const viewport = findElement(tree, (node) => node.props?.className === 'unreal-clip-viewport');
-  assert.deepEqual(viewport.props.style, { '--clip-ratio': '1280 / 720', backgroundImage: undefined });
-  assert.deepEqual(told, []);
-
-  // It ends: the parent is told from the event itself, before the next render, and the fallback takes its place.
-  video.props.onEnded();
-  assert.deepEqual(told, [{ args: ['match_greeting'], whileRendering: false }]);
-  tree = runner.render(element.type, element.props);
-  assert.equal(tree, FALLBACK);
-  // Nothing more is said, also to a new callback, and nothing can bring the moment back.
-  const late = [];
-  for (const callback of [onDone, (...args) => late.push(args)]) assert.equal(runner.render(element.type, { ...element.props, onDone: callback }), FALLBACK);
-  video.props.onEnded();
-  video.props.onError();
-  assert.equal(runner.render(element.type, element.props), FALLBACK);
-  assert.equal(told.length, 1);
-  assert.deepEqual(late, []);
-});
-
-test('the greeting gives way at once when it is skipped, cannot load, is refused, or motion is reduced, and never leaves an empty box', async (t) => {
-  useGlobals(t, { document: { hidden: false, addEventListener() {}, removeEventListener() {} }, window: undefined, __hookRunner: undefined, __clipViews: undefined });
-  const { default: UnrealClipStage } = await loadClipStage();
-  // The greeting's time limit is a timer. This test's clock stands still, so it never runs out here.
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  globalThis.__clipViews = viewsOf({ match_greeting: { fighter: ['side', 'front'] } });
-  const mount = (props = {}) => {
-    const runner = globalThis.__hookRunner = createHookRunner();
-    const told = [];
-    const element = UnrealClipStage({ kind: 'moment', moveId: 'match_greeting', moveLabel: 'Match greeting', fallback: FALLBACK, onDone: (...args) => told.push({ args, whileRendering: runner.rendering }), ...props });
-    return { runner, told, render: () => runner.render(element.type, element.props) };
+test('the personalized greeting uses native frames once, hands its last real picture to the following loop, and supports skip and reduced motion', async t => {
+  const noop = () => {};
+  const motion = motionWindow(false), frames = [], callbacks = new Map(), listeners = new Map();
+  let handle = 0;
+  useGlobals(t,{window:motion.window,document:{hidden:false,addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)},
+    __hookRunner:undefined,__standProbe:undefined,
+    requestAnimationFrame:callback=>{callbacks.set(++handle,callback);return handle;},
+    cancelAnimationFrame:id=>callbacks.delete(id)});
+  t.mock.timers.enable({apis:['setTimeout']});
+  const cast = {fighter:{name:'Saved left',giTop:'#112a58'},opponent:{name:'Saved right',giPants:'#e0e0e0'}};
+  const shot = {moveId:'match_greeting',performerSide:'fighter',camera:'side',background:'dojo',motion:{atlas:'greeting-motion'},frames:99,fps:30};
+  const loads = [], copying = [], covered = [], completed = [];
+  const canvas = {width:1280,height:720,dataset:{},getContext:()=>({drawImage:image=>covered.push(image)})};
+  globalThis.__standProbe = {
+    shot,build:(shot,actors)=>{loads.push({shot,actors});return Promise.resolve({});},
+    image:async url=>url,
+    make:()=>({getContext:()=>({drawImage:source=>copying.push(source)})}),
+    install:()=>({draw:frame=>frames.push(frame),destroy:noop}),
   };
-  const once = [{ args: ['match_greeting'], whileRendering: false }];
-
-  // Skip.
-  {
-    const { told, render } = mount();
-    buttons(render())[0].props.onClick();
-    assert.deepEqual(told, once);
-    assert.equal(render(), FALLBACK);
-  }
-  // The side view cannot load. A passing moment does not try its other view: what follows takes over.
-  {
-    const { told, render } = mount();
-    videoOf(render()).props.onError();
-    assert.deepEqual(told, once);
-    assert.equal(render(), FALLBACK);
-    assert.equal(render(), FALLBACK);
-    assert.deepEqual(told, once);
-  }
-  // No view is published at all: the fallback from the first render, and the parent is told after it.
-  {
-    globalThis.__clipViews = viewsOf({});
-    const { told, render } = mount();
-    assert.equal(render(), FALLBACK);
-    assert.deepEqual(told, once);
-    assert.equal(render(), FALLBACK);
-    assert.deepEqual(told, once);
-    globalThis.__clipViews = viewsOf({ match_greeting: { fighter: ['side', 'front'] } });
-  }
-  // Reduced motion: no greeting. The fallback shows from the first render, with no video made at all.
-  {
-    globalThis.window = motionWindow(true).window;
-    const { told, render } = mount();
-    assert.equal(render(), FALLBACK);
-    assert.deepEqual(told, once);
-    assert.equal(render(), FALLBACK);
-    assert.deepEqual(told, once);
-  }
-  // Motion is reduced while it plays: it gives way then.
-  {
-    const motion = motionWindow(false);
-    globalThis.window = motion.window;
-    const { told, render } = mount();
-    assert.ok(videoOf(render()));
-    assert.deepEqual(told, []);
-    motion.set(true);
-    assert.equal(render(), FALLBACK);
-    assert.deepEqual(told, once);
-    // Turning motion back on does not start it again.
-    motion.set(false);
-    assert.equal(render(), FALLBACK);
-    assert.deepEqual(told, once);
-    globalThis.window = undefined;
-  }
-  // No callback and no fallback given: it still ends, and draws nothing of its own.
-  {
-    const { render } = mount({ onDone: undefined, fallback: undefined });
-    videoOf(render()).props.onEnded();
-    assert.equal(render(), null);
-  }
-  // Given the still of the picture whose place it takes, the box shows that still behind the
-  // video, so it is not black while the greeting's own files arrive. The video is what it was.
-  {
-    const still = '/assets/unreal-clips/standing_stance/fighter-side.webp';
-    const { told, render } = mount({ backdrop: still });
-    const tree = render();
-    const viewport = findElement(tree, (node) => node.props?.className === 'unreal-clip-viewport');
-    assert.deepEqual(viewport.props.style, { '--clip-ratio': '1280 / 720', backgroundImage: `url("${still}")` });
-    assert.deepEqual([videoOf(tree).props.src, videoOf(tree).props.poster], ['/assets/unreal-clips/match_greeting/fighter-side.mp4', '/assets/unreal-clips/match_greeting/fighter-side.webp']);
-    // The still leaves with the greeting.
-    videoOf(tree).props.onEnded();
-    assert.deepEqual(told, once);
-    assert.equal(render(), FALLBACK);
-  }
-  // The browser refuses to start a video nobody asked for: the greeting is over. Any other
-  // rejection (the element was replaced) is not a refusal.
-  for (const [name, refused] of [['NotAllowedError', true], ['AbortError', false]]) {
-    const { runner, told, render } = mount();
-    const calls = [];
-    const video = { muted: false, pause: () => calls.push('pause'), play: () => { calls.push('play'); return Promise.reject(Object.assign(new Error(name), { name })); } };
-    // The second ref the stage makes is its <video>.
-    const useRef = runner.useRef;
-    let refs = 0;
-    runner.useRef = (current) => { const slot = useRef(current); refs += 1; if (refs === 2) slot.current = video; return slot; };
-    assert.ok(videoOf(render()));
-    assert.deepEqual([calls, video.muted], [['play'], true], 'it starts by itself, silent');
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.deepEqual(told, refused ? once : [], name);
-    assert.equal(render() === FALLBACK, refused, name);
-  }
-});
-
-test('a greeting that plays to its end hands on a still of its last frame just before it tells its parent; one that is skipped, fails, is refused or runs out of time does not, and the end of a match never does', async (t) => {
-  // A browser that makes canvases. Each records how big it was made and what was drawn into it.
-  const made = [];
-  const makeCanvas = (name) => {
-    assert.equal(name, 'canvas');
-    const canvas = { width: 0, height: 0, drawn: [] };
-    canvas.getContext = (type) => (type === '2d' ? { drawImage: (...args) => canvas.drawn.push(args) } : null);
-    made.push(canvas);
-    return canvas;
+  const {default:Stance} = await loadComponent('src/components/PersonalizedStance.jsx',{
+    react:STAND_IN_REACT,'lucide-react':LUCIDE,
+    '../unreal/standingMotion.js':asModule('export const findStandingMotion=()=>globalThis.__standProbe.shot, standingMotionViews=()=>[globalThis.__standProbe.shot];'),
+    '../unreal/stanceCanvas.js':asModule('export const createStanceWardrobe=actors=>shot=>globalThis.__standProbe.build(shot,actors), loadStanceImage=url=>globalThis.__standProbe.image(url), makeCanvas=()=>globalThis.__standProbe.make();'),
+    '../unreal/stancePlayer.js':asModule('export const installStancePlayer=(...args)=>globalThis.__standProbe.install(...args);'),
+    '../unreal/matchMoments.js':repoModule('src/unreal/matchMoments.js'),
+  });
+  const runner = globalThis.__hookRunner = createHookRunner(tree=>{
+    const host = findElement(tree,node=>node.type==='canvas');
+    if (host) host.props.ref.current=canvas;
+  });
+  const props = {...cast,moveId:shot.moveId,onLastFrame:()=>completed.push('last'),onDone:id=>completed.push(id)};
+  const render = ()=>runner.render(Stance,props);
+  const tick = time=>{
+    for(const [id,callback] of [...callbacks]) {callbacks.delete(id);callback(time);}
   };
-  useGlobals(t, { document: { hidden: false, addEventListener() {}, removeEventListener() {}, createElement: makeCanvas }, window: undefined, __hookRunner: undefined, __clipViews: undefined });
-  const { default: UnrealClipStage } = await loadClipStage();
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  globalThis.__clipViews = viewsOf({ match_greeting: { fighter: ['side', 'front'] }, match_win: { fighter: ['side', 'front'] } });
-  // A moment with a stand-in <video> (its second ref) that tells the test, in order, of the still
-  // it hands on and of its end.
-  const mount = (props = {}, { refuse = false } = {}) => {
-    const runner = globalThis.__hookRunner = createHookRunner();
-    const told = [];
-    const video = { muted: false, pause() {}, play: () => (refuse ? Promise.reject(Object.assign(new Error('refused'), { name: 'NotAllowedError' })) : Promise.resolve()) };
-    const useRef = runner.useRef;
-    let refs = 0;
-    runner.useRef = (current) => { const slot = useRef(current); refs += 1; if (refs === 2) slot.current = video; return slot; };
-    const element = UnrealClipStage({ kind: 'moment', moveId: 'match_greeting', moveLabel: 'Match greeting', fallback: FALLBACK, onDone: (...args) => told.push(['done', ...args]), onLastFrame: (still, ...rest) => told.push(['last frame', still, rest.length]), ...props });
-    return { told, video, render: () => runner.render(element.type, element.props) };
+  const ready = async()=>{for(let i=0;i<5;i++) await Promise.resolve();};
+  let tree=render();await ready();tree=render();
+  assert.deepEqual(loads,[{shot:{...shot,startFrame:0,sourceFrame:0,wardrobe:undefined},actors:cast}]);
+  assert.deepEqual([tree.props['data-kind'],tree.props['data-camera'],canvas.dataset.ready,canvas.dataset.frame],['moment','side','true','0']);
+  assert.deepEqual(covered,[],'the first load has no prior actor image to display');
+  assert.deepEqual(buttons(tree).map(text),['Skip']);
+  tick(1000);tick(1500);tick(4267);tick(4300);tick(4400);
+  assert.deepEqual(frames,[0,15,98]);
+  assert.deepEqual(copying,[canvas]);
+  assert.deepEqual(completed,['last','match_greeting']);
+  assert.equal(callbacks.size,0,'the greeting never wraps');
+  runner.unmount();
+  completed.length=0;
+  const delayed = Promise.withResolvers();
+  const opening={startFrame:0,sourceFrame:0,wardrobe:{id:'opening'}};
+  const middle={startFrame:10,sourceFrame:10,wardrobe:{id:'middle'}};
+  const last={startFrame:60,sourceFrame:60,wardrobe:{id:'finish'}};
+  globalThis.__standProbe.shot={...shot,keys:[opening,middle,last]};
+  const baked=[];
+  globalThis.__standProbe.build=async pose=>{
+    baked.push(pose.sourceFrame);
+    return pose.sourceFrame===10 ? delayed.promise : pose.wardrobe;
   };
+  const installs=[];
+  globalThis.__standProbe.install=(canvas,active,art)=>{installs.push(art);return {draw:f=>frames.push(f),destroy:noop};};
+  const warm = globalThis.__hookRunner = createHookRunner(tree=>{
+    const host=findElement(tree,node=>node.type==='canvas');
+    if(host) host.props.ref.current=canvas;
+  });
+  frames.length=0;
+  warm.render(Stance,props);
+  assert.equal(covered.length,1,'the warm opening immediately reuses the previous completed frame of the same cast');
+  await ready();await ready();warm.render(Stance,props);
+  assert.deepEqual(frames,[0],'the normal opening paints before its middle key resolves');
+  assert.equal(installs[0].poses[1].surface,null);
+  assert.deepEqual(baked,[0,10],'a slow second key does not start decoding later full-size poses at the same time');
+  tick(1000);tick(1300);tick(1400);
+  assert.deepEqual(frames,[0,9],'a delayed middle pose holds the last personalized pixels');
+  assert.equal(installs[0].poses[0].surface,null,'the consumed full-size opening surface has been released');
+  assert.equal(callbacks.size,0,'the gesture stops advancing while waiting');
+  t.mock.timers.tick(2900);
+  document.hidden=true;listeners.get('visibilitychange')();
+  document.hidden=false;listeners.get('visibilitychange')();tick(5000);
+  delayed.resolve(middle.wardrobe);await ready();await ready();
+  t.mock.timers.tick(2300);
+  assert.equal(warm.render(Stance,props)?.props['data-kind'],'moment','resuming cancels every stale key timeout');
+  tick(6000);tick(6100);
+  assert.deepEqual(frames,[0,9,12,15],'the wait does not skip ahead in the gesture');
+  tick(8900);tick(9000);
+  assert.deepEqual(completed,['last','match_greeting']);
+  warm.unmount();
 
-  // It plays to its end. Its last frame is on screen, and the stage hands it on whole, drawn into
-  // a canvas of the clip's size, then says the greeting is over: the still is there before what
-  // follows is drawn.
-  {
-    const { told, video, render } = mount();
-    const greeting = videoOf(render());
-    assert.deepEqual([told, made], [[], []], 'nothing is drawn while it plays');
-    greeting.props.onEnded();
-    assert.deepEqual(told.map(([what]) => what), ['last frame', 'done']);
-    const [[, still, extra], [, id]] = told;
-    assert.deepEqual([made.length, still === made[0], extra, id], [1, true, 0, 'match_greeting']);
-    assert.deepEqual([still.width, still.height, still.drawn], [1280, 720, [[video, 0, 0, 1280, 720]]]);
-    assert.equal(render(), FALLBACK);
-    // An end that comes late hands nothing more on.
-    greeting.props.onEnded();
-    assert.equal(told.length, 2);
-    made.length = 0;
-  }
-  // The front view hands on its own last frame, at its own size.
-  {
-    const { told, video, render } = mount({ camera: 'front' });
-    const greeting = videoOf(render());
-    assert.equal(greeting.props.src, '/assets/unreal-clips/match_greeting/fighter-front.mp4');
-    greeting.props.onEnded();
-    assert.deepEqual([told[0][1].drawn, told.map(([what]) => what)], [[[video, 0, 0, 1280, 720]], ['last frame', 'done']]);
-    made.length = 0;
-  }
-  // Every other way a greeting leaves is a cut, not its last frame: nothing is drawn or handed on.
-  const once = [['done', 'match_greeting']];
-  for (const [name, leave] of [['Skip', (tree) => buttons(tree)[0].props.onClick()], ['a file that cannot play', (tree) => videoOf(tree).props.onError()]]) {
-    const { told, render } = mount();
-    const tree = render();
-    leave(tree);
-    assert.deepEqual(told, once, name);
-    // An end after that hands nothing on either.
-    videoOf(tree).props.onEnded();
-    assert.deepEqual([told, made], [once, []], name);
-  }
-  {
-    const { told, render } = mount();
-    const greeting = videoOf(render());
-    t.mock.timers.tick(PASSING_MOMENT_PATIENCE.start);
-    assert.deepEqual(told, once, 'a greeting that did not start in time');
-    greeting.props.onEnded();
-    assert.deepEqual([told, made], [once, []]);
-  }
-  {
-    const { told, render } = mount({}, { refuse: true });
-    const greeting = videoOf(render());
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.deepEqual(told, once, 'a browser that refuses to start it');
-    greeting.props.onEnded();
-    assert.deepEqual([told, made], [once, []]);
-  }
-  // Asked for no still, it ends as before and draws nothing.
-  {
-    const { told, render } = mount({ onLastFrame: undefined });
-    videoOf(render()).props.onEnded();
-    assert.deepEqual([told, made], [once, []]);
-  }
-  // Where nothing can be drawn (no canvas in this browser, or no 2D drawing), there is no still to
-  // hand on, and the greeting still ends.
-  for (const [name, document] of [['no canvas', { hidden: false, addEventListener() {}, removeEventListener() {} }], ['no 2D drawing', { hidden: false, addEventListener() {}, removeEventListener() {}, createElement: () => ({ getContext: () => null }) }]]) {
-    const before = globalThis.document;
-    globalThis.document = document;
-    const { told, render } = mount();
-    videoOf(render()).props.onEnded();
-    assert.deepEqual(told, once, name);
-    globalThis.document = before;
-  }
-  // The end of a match holds its last frame on its own picture: it never hands it on.
-  {
-    const { told, render } = mount({ moveId: 'match_win', moveLabel: 'Match won', holdLastFrame: true });
-    videoOf(render()).props.onEnded();
-    assert.deepEqual([told, made], [[], []]);
-    assert.equal(render().props['data-ended'], 'true');
-  }
-});
+  // A slow animation callback can cross two adjacent photographed poses.
+  // Each gesture still appears before the final handoff.
+  completed.length=0; frames.length=0;
+  const closeKeys = [0,5,6,20].map(frame=>({startFrame:frame,sourceFrame:frame,wardrobe:{frame}}));
+  globalThis.__standProbe.shot = {...shot,keys:closeKeys};
+  globalThis.__standProbe.build = async pose=>pose.wardrobe;
+  const crowded = globalThis.__hookRunner = createHookRunner(tree=>{
+    const host=findElement(tree,node=>node.type==='canvas');
+    if(host) host.props.ref.current=canvas;
+  });
+  const changedCast = {...props,fighter:{...cast.fighter,name:'New pair'}};
+  crowded.render(Stance,changedCast);await ready();await ready();await ready();
+  tick(1000);tick(1900);await ready();tick(2000);await ready();tick(2600);
+  const sources=frames.map(frame=>closeKeys.findLast(pose=>pose.startFrame<=frame).sourceFrame);
+  assert.deepEqual([...new Set(sources)],[0,5,6,20]);
+  crowded.unmount();
 
-test('a greeting whose picture does not start in two seconds, or runs out of data and stands still for a second, gives way; the end of a match has no such limit', async (t) => {
-  useGlobals(t, { document: { hidden: false, addEventListener() {}, removeEventListener() {} }, window: undefined, __hookRunner: undefined, __clipViews: undefined });
-  const { default: UnrealClipStage } = await loadClipStage();
-  // The clock is this test's: time passes only when it says so.
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const clock = t.mock.timers;
-  assert.deepEqual({ ...PASSING_MOMENT_PATIENCE }, { start: 2000, stall: 1000 });
-  assert.ok(Object.isFrozen(PASSING_MOMENT_PATIENCE));
-  globalThis.__clipViews = viewsOf({ match_greeting: { fighter: ['side', 'front'] }, match_win: { fighter: ['side', 'front'] } });
-  const mount = (props = {}) => {
-    const runner = globalThis.__hookRunner = createHookRunner();
-    const told = [];
-    const element = UnrealClipStage({ kind: 'moment', moveId: 'match_greeting', moveLabel: 'Match greeting', fallback: FALLBACK, onDone: (...args) => told.push({ args, whileRendering: runner.rendering }), ...props });
-    return { runner, told, element, render: (extra = {}) => runner.render(element.type, { ...element.props, ...extra }) };
-  };
-  const once = [{ args: ['match_greeting'], whileRendering: false }];
-
-  // Its file is slow, or hangs without failing: no event comes at all. After two seconds the
-  // greeting is over, the parent is told from the timer itself, and the fallback takes the box.
-  {
-    const { told, render } = mount();
-    const video = videoOf(render());
-    clock.tick(1999);
-    assert.deepEqual(told, []);
-    assert.ok(videoOf(render()), 'still the greeting, on the still behind it');
-    clock.tick(1);
-    assert.deepEqual(told, once);
-    assert.equal(render(), FALLBACK);
-    // It never plays late: whatever the file does afterwards changes nothing.
-    video.props.onPlaying();
-    video.props.onWaiting();
-    video.props.onEnded();
-    clock.tick(60000);
-    assert.equal(render(), FALLBACK);
-    assert.deepEqual(told, once);
-  }
-  // It starts in time: the limit is gone, however long the greeting is.
-  {
-    const { told, render } = mount();
-    const video = videoOf(render());
-    clock.tick(1500);
-    video.props.onPlaying();
-    clock.tick(60000);
-    assert.deepEqual(told, []);
-    assert.ok(videoOf(render()));
-    video.props.onEnded();
-    assert.deepEqual(told, once);
-    assert.equal(render(), FALLBACK);
-  }
-  // A browser says "waiting" while the first frames load. That is the same wait, not a new
-  // one: two seconds from the start, neither sooner nor later.
-  {
-    const { told, render } = mount();
-    const video = videoOf(render());
-    clock.tick(1500);
-    video.props.onWaiting();
-    clock.tick(499);
-    assert.deepEqual(told, []);
-    clock.tick(1);
-    assert.deepEqual(told, once);
-    assert.equal(render(), FALLBACK);
-  }
-  // It runs out of data halfway: after a second without moving it is over.
-  {
-    const { told, render } = mount();
-    const video = videoOf(render());
-    video.props.onPlaying();
-    clock.tick(700);
-    video.props.onWaiting();
-    clock.tick(999);
-    assert.deepEqual(told, []);
-    assert.ok(videoOf(render()));
-    clock.tick(1);
-    assert.deepEqual(told, once);
-    assert.equal(render(), FALLBACK);
-  }
-  // A short stop that recovers is no reason to give way, and each stop gets its own second.
-  {
-    const { told, render } = mount();
-    const video = videoOf(render());
-    video.props.onPlaying();
-    video.props.onWaiting();
-    clock.tick(900);
-    video.props.onPlaying();
-    clock.tick(60000);
-    assert.deepEqual(told, []);
-    video.props.onWaiting();
-    clock.tick(600);
-    // A second "waiting" during the same stop does not start the second again.
-    video.props.onWaiting();
-    clock.tick(399);
-    assert.deepEqual(told, []);
-    clock.tick(1);
-    assert.deepEqual(told, once);
-    assert.equal(render(), FALLBACK);
-  }
-  // Skip, the end and a failed file each end the wait with the greeting: nothing is said twice.
-  for (const leave of [(tree) => buttons(tree)[0].props.onClick(), (tree) => videoOf(tree).props.onEnded(), (tree) => videoOf(tree).props.onError()]) {
-    const { told, render } = mount();
-    leave(render());
-    assert.deepEqual(told, once);
-    assert.equal(render(), FALLBACK);
-    clock.tick(60000);
-    assert.equal(render(), FALLBACK);
-    assert.deepEqual(told, once);
-  }
-  // The timer tells whoever is listening when it runs out, not whoever was listening at the start.
-  {
-    const { told, render } = mount();
-    const later = [];
-    render();
-    render({ onDone: (...args) => later.push(args) });
-    clock.tick(2000);
-    assert.deepEqual([told, later], [[], [['match_greeting']]]);
-  }
-  // Reduced motion: the greeting is over before it starts, and no wait is left running.
-  {
-    globalThis.window = motionWindow(true).window;
-    const { told, render } = mount();
-    assert.equal(render(), FALLBACK);
-    clock.tick(60000);
-    assert.equal(render(), FALLBACK);
-    assert.deepEqual(told, once);
-    globalThis.window = undefined;
-  }
-  // The end of a match waits on its first frame for as long as its file takes, as a technique
-  // clip does: no limit at the start, and none when it runs out of data.
-  {
-    const { told, render } = mount({ moveId: 'match_win', moveLabel: 'Match won', holdLastFrame: true });
-    const video = videoOf(render());
-    clock.tick(600000);
-    video.props.onWaiting();
-    clock.tick(600000);
-    video.props.onPlaying();
-    video.props.onWaiting();
-    clock.tick(600000);
-    assert.deepEqual(told, []);
-    assert.equal(render().props['data-move'], 'match_win');
-  }
-  // The stage is told by the browser's own events, on the one <video> a moment draws.
-  const stage = source('src/components/UnrealClipStage.jsx');
-  assert.equal(stage.match(/onPlaying=\{stopWaiting\}\r?\n\s+onWaiting=\{\(\) => wait\(PASSING_MOMENT_PATIENCE\.stall\)\}/g).length, 1);
-  assert.match(stage, /useEffect\(\(\) => \{\r?\n {4}if \(over\) return undefined;\r?\n {4}wait\(PASSING_MOMENT_PATIENCE\.start\);\r?\n {4}return stopWaiting;\r?\n {2}\}, \[over\]\);/);
-  // "stalled" only says the download paused; the picture may still be moving from what has arrived.
-  assert.doesNotMatch(stage, /onStalled/);
-});
-
-test('the stance loop lets its parent hold Play and Pause, as it lets it hold the camera, and is unchanged without one', async (t) => {
-  useGlobals(t, { document: { hidden: false, addEventListener() {}, removeEventListener() {} }, window: undefined, __hookRunner: undefined, __clipViews: undefined });
-  const { default: UnrealClipStage } = await loadClipStage();
-  globalThis.__clipViews = viewsOf({ standing_stance: { fighter: ['side', 'front'] } });
-  // A stance loop with a stand-in <video>: what the stage does to it, and what it tells its parent.
-  const mount = (props = {}, { refuse = false } = {}) => {
-    const runner = globalThis.__hookRunner = createHookRunner();
-    const calls = [];
-    const told = [];
-    const video = { muted: false, pause: () => calls.push('pause'), play: () => { calls.push('play'); return refuse ? Promise.reject(Object.assign(new Error('refused'), { name: 'NotAllowedError' })) : Promise.resolve(); } };
-    // The first ref the stance stage makes is its <video>.
-    const useRef = runner.useRef;
-    let refs = 0;
-    runner.useRef = (current) => { const slot = useRef(current); refs += 1; if (refs === 1) slot.current = video; return slot; };
-    const element = UnrealClipStage({ moveId: 'standing_stance', moveLabel: 'Standing stance', fallback: FALLBACK, onWantsPlayChange: (...args) => told.push(args), ...props });
-    assert.equal(element.type.name, 'StanceClip');
-    return { calls, told, render: (extra = {}) => runner.render(element.type, { ...element.props, ...extra }) };
-  };
-  const face = (tree) => text(buttons(tree)[0]);
-
-  // No parent holding it (or one that has nothing to say yet): it plays by itself, and Pause and
-  // Play are its own, exactly as before. Each press is reported.
-  for (const props of [{ onWantsPlayChange: undefined }, { wantsPlay: null }, { wantsPlay: undefined }]) {
-    const { calls, told, render } = mount(props);
-    assert.equal(face(render()), 'Pause');
-    assert.deepEqual(calls, ['play']);
-    buttons(render())[0].props.onClick();
-    assert.equal(face(render()), 'Play');
-    assert.deepEqual(calls, ['play', 'pause']);
-    buttons(render())[0].props.onClick();
-    assert.equal(face(render()), 'Pause');
-    assert.deepEqual(calls, ['play', 'pause', 'play']);
-    assert.deepEqual(told, props.onWantsPlayChange === undefined && Object.hasOwn(props, 'onWantsPlayChange') ? [] : [[false], [true]]);
-  }
-  // The parent says the loop was paused: a loop that comes back starts paused, on its poster.
-  {
-    const { calls, told, render } = mount({ wantsPlay: false });
-    assert.equal(face(render()), 'Play');
-    assert.deepEqual(calls, ['pause'], 'it is not started');
-    assert.deepEqual(told, []);
-    // Play is asked of the parent, and plays once the parent says so.
-    buttons(render())[0].props.onClick();
-    assert.deepEqual(told, [[true]]);
-    assert.equal(face(render({ wantsPlay: true })), 'Pause');
-    assert.deepEqual(calls, ['pause', 'play']);
-    buttons(render({ wantsPlay: true }))[0].props.onClick();
-    assert.deepEqual(told, [[true], [false]]);
-  }
-  // The parent says it plays, also for someone who asks for reduced motion: Play was their own press.
-  {
-    globalThis.window = motionWindow(true).window;
-    const own = mount();
-    assert.equal(face(own.render()), 'Play', 'reduced motion starts paused');
-    assert.deepEqual([own.calls, own.told], [['pause'], []]);
-    const held = mount({ wantsPlay: true });
-    assert.equal(face(held.render()), 'Pause');
-    assert.deepEqual(held.calls, ['play']);
-    globalThis.window = undefined;
-  }
-  // What stops the loop without a press is reported too, so the parent knows the loop stands still:
-  // reduced motion turned on while it plays, and a browser that refuses to start it.
-  {
-    const motion = motionWindow(false);
-    globalThis.window = motion.window;
-    const { told, render } = mount();
-    assert.equal(face(render()), 'Pause');
-    motion.set(true);
-    assert.equal(face(render()), 'Play');
-    assert.deepEqual(told, [[false]]);
-    globalThis.window = undefined;
-  }
-  {
-    const { calls, told, render } = mount({}, { refuse: true });
-    assert.equal(face(render()), 'Pause');
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(face(render()), 'Play');
-    assert.deepEqual([calls, told], [['play', 'pause'], [[false]]]);
-  }
-  // The stage reads the parent's word before its own, as it does for the camera.
-  const stage = source('src/components/UnrealClipStage.jsx');
-  assert.match(stage, /const \[ownPlay, setOwnPlay\] = useState\(\(\) => !reducedMotionQuery\(\)\?\.matches\);\r?\n {2}const wantsPlay = chosenPlay \?\? ownPlay;\r?\n {2}const setWantsPlay = \(value\) => \{ setOwnPlay\(value\); onWantsPlayChange\?\.\(value\); \};/);
-});
-
-test('a stance loop handed the greeting\'s last frame lays it over its video until the video shows a frame of its own while it plays, and is otherwise the loop it always was', async (t) => {
-  useGlobals(t, { document: { hidden: false, addEventListener() {}, removeEventListener() {} }, window: undefined, __hookRunner: undefined, __clipViews: undefined });
-  const { default: UnrealClipStage } = await loadClipStage();
-  globalThis.__clipViews = viewsOf({ standing_stance: { fighter: ['side', 'front'] } });
-  // What the greeting hands on: a canvas with its last frame in it.
-  const still = Object.freeze({ width: 1280, height: 720, what: 'the greeting\'s last frame' });
-  // A stance loop with a stand-in <video> (its first ref). With `frames` the browser can say when it
-  // presents a frame (requestVideoFrameCallback); without, the stage has the clock to go by.
-  const mount = (props = {}, { frames = true } = {}) => {
-    const runner = globalThis.__hookRunner = createHookRunner();
-    const calls = [];
-    const waiting = [];
-    const listeners = {};
-    const video = {
-      muted: false, currentTime: 0,
-      pause: () => calls.push('pause'), play: () => { calls.push('play'); return Promise.resolve(); },
-      addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
-      removeEventListener: (type, listener) => { listeners[type] = (listeners[type] ?? []).filter((item) => item !== listener); },
-    };
-    if (frames) {
-      video.requestVideoFrameCallback = (callback) => { waiting.push(callback); return waiting.length; };
-      video.cancelVideoFrameCallback = (handle) => { calls.push(`cancel ${handle}`); waiting[handle - 1] = null; };
-    }
-    const useRef = runner.useRef;
-    let refs = 0;
-    runner.useRef = (current) => { const slot = useRef(current); refs += 1; if (refs === 1) slot.current = video; return slot; };
-    const element = UnrealClipStage({ moveId: 'standing_stance', moveLabel: 'Standing stance', fallback: FALLBACK, opening: still, ...props });
-    assert.equal(element.type.name, 'StanceClip');
-    // Each stage renders with its own hooks, so two can be compared side by side.
-    return { calls, waiting, listeners, video, render: (extra = {}) => { globalThis.__hookRunner = runner; return runner.render(element.type, { ...element.props, ...extra }); } };
-  };
-  const cover = (tree) => findElement(tree, (node) => node.type === 'canvas');
-  const viewportOf = (tree) => findElement(tree, (node) => node.props?.className === 'unreal-clip-viewport');
-  // A drawn tree with its handlers and refs named rather than compared: two stages never share those.
-  const shape = (tree) => JSON.parse(JSON.stringify(tree, (key, value) => (key === 'ref' ? 'a ref' : typeof value === 'function' ? `function ${value.name}` : value)));
-  // The loop as it is drawn without a still, for comparison.
-  const plain = shape(mount({ opening: undefined }).render());
-
-  // It plays. Over its video, in the picture box, lies a canvas the clip's size with the still in it.
-  // The video is exactly the one a loop always has: the same file, poster and settings.
-  {
-    const { calls, waiting, video, render } = mount();
-    let tree = render();
-    const [first, second, ...more] = [].concat(viewportOf(tree).props.children).filter(Boolean);
-    assert.deepEqual([first.type, second?.type, more.length], ['video', 'canvas', 0], 'the still lies over the video');
-    assert.deepEqual(shape(first), shape(videoOf(plain)), 'the video is the one the loop always has');
-    assert.equal(first.props.poster, '/assets/unreal-clips/standing_stance/fighter-side.webp', 'its poster too, under the still');
-    const canvas = cover(tree);
-    assert.deepEqual([canvas.props.className, canvas.props.width, canvas.props.height, canvas.props['aria-hidden']], ['unreal-clip-handover', 1280, 720, 'true']);
-    // Put on the page, the canvas has the still drawn into it whole, in the same step.
-    const drawn = [];
-    canvas.props.ref({ width: 1280, height: 720, getContext: (type) => (type === '2d' ? { drawImage: (...args) => drawn.push(args) } : null) });
-    assert.deepEqual(drawn, [[still, 0, 0, 1280, 720]]);
-    canvas.props.ref(null);
-    // The same drawing hand from render to render, so it is not drawn again each time.
-    assert.equal(cover(render()).props.ref, canvas.props.ref);
-    // It started playing, and waits for the browser to present one of its frames.
-    assert.deepEqual([calls, waiting.length], [['play'], 1]);
-    // Until then the still stays, however often the loop is drawn.
-    for (let index = 0; index < 3; index += 1) assert.ok(cover(render()));
-    assert.equal(waiting.length, 1, 'one wait');
-    // A frame of its own is on screen: the still goes, and the loop is the loop alone. The wait is
-    // over and called off.
-    const presented = waiting[0];
-    presented();
-    tree = render();
-    assert.equal(cover(tree), null);
-    assert.deepEqual(shape(tree), plain, 'then it is drawn exactly as a loop without a still');
-    assert.deepEqual([calls, waiting], [['play', 'cancel 1'], [null]]);
-    // A callback that comes late anyway brings nothing back, and nothing waits again.
-    presented();
-    assert.equal(cover(render()), null);
-    assert.deepEqual([calls, waiting.length, video.muted], [['play', 'cancel 1'], 1, true]);
-  }
-  // The player paused the loop before the greeting: it rests on the still, which is the frame the
-  // loop starts from, and waits for no frame. Play starts the wait; the first frame ends it.
-  {
-    const { calls, waiting, render } = mount({ wantsPlay: false });
-    assert.ok(cover(render()));
-    assert.deepEqual([calls, waiting.length], [['pause'], 0]);
-    for (let index = 0; index < 3; index += 1) assert.ok(cover(render({ wantsPlay: false })));
-    assert.equal(waiting.length, 0);
-    assert.ok(cover(render({ wantsPlay: true })));
-    assert.deepEqual([calls, waiting.length], [['pause', 'play'], 1]);
-    // Paused again before a frame came: the wait is called off, and the still stays.
-    assert.ok(cover(render({ wantsPlay: false })));
-    assert.deepEqual(calls, ['pause', 'play', 'pause', 'cancel 1']);
-    assert.ok(cover(render({ wantsPlay: true })));
-    waiting[1]();
-    assert.equal(cover(render({ wantsPlay: true })), null);
-  }
-  // Without frame callbacks: the still goes the first time the clock has moved.
-  {
-    const { listeners, video, render } = mount({}, { frames: false });
-    assert.ok(cover(render()));
-    assert.equal(listeners.timeupdate.length, 1);
-    listeners.timeupdate[0]();
-    assert.ok(cover(render()), 'a clock still at 0 has shown no frame of its own');
-    video.currentTime = 0.04;
-    listeners.timeupdate[0]();
-    assert.equal(cover(render()), null);
-    assert.equal(listeners.timeupdate.length, 0, 'and it stops listening');
-  }
-  // Another view is another picture: the still goes with the view it was taken for, and does not
-  // come back with it.
-  {
-    const { render } = mount();
-    const tree = render();
-    assert.ok(cover(tree));
-    buttons(tree).find((button) => text(button) === 'Front').props.onClick();
-    assert.deepEqual([videoOf(render()).props.src, cover(render())], ['/assets/unreal-clips/standing_stance/fighter-front.mp4', null]);
-    buttons(render()).find((button) => text(button) === 'Side').props.onClick();
-    assert.deepEqual([videoOf(render()).props.src, cover(render())], ['/assets/unreal-clips/standing_stance/fighter-side.mp4', null]);
-  }
-  // So is another stance's loop. A new starting stance is the same stage drawing another file (the
-  // mat window keys every stance loop alike), here while the loop is paused and so rests on the still:
-  // the still never lies over the other file, and it goes for good, so it does not come back with
-  // the standard stance either.
-  {
-    globalThis.__clipViews = viewsOf({ standing_stance: { fighter: ['side', 'front'] }, stance_karate: { fighter: ['side'] } });
-    const { render } = mount({ wantsPlay: false });
-    assert.ok(cover(render({ wantsPlay: false })));
-    const tree = render({ moveId: 'stance_karate', wantsPlay: false });
-    assert.deepEqual([videoOf(tree).props.src, cover(tree)], ['/assets/unreal-clips/stance_karate/fighter-side.mp4', null]);
-    const back = render({ moveId: 'standing_stance', wantsPlay: false });
-    assert.deepEqual([videoOf(back).props.src, cover(back)], ['/assets/unreal-clips/standing_stance/fighter-side.mp4', null]);
-    globalThis.__clipViews = viewsOf({ standing_stance: { fighter: ['side', 'front'] } });
-  }
-  // The still is taken when the loop mounts: one handed over later is not shown, and one taken
-  // stays though the parent no longer has it.
-  {
-    const { render } = mount({ opening: null });
-    assert.equal(cover(render()), null);
-    assert.equal(cover(render({ opening: still })), null);
-    const taken = mount();
-    assert.ok(cover(taken.render()));
-    assert.ok(cover(taken.render({ opening: null })));
-  }
-  // A file that cannot play still gives way to the fallback, still and all.
-  {
-    const { render } = mount();
-    videoOf(render()).props.onError();
-    assert.equal(render(), FALLBACK);
-  }
-  // Without a still nothing changes: no canvas, and no wait for a frame.
-  {
-    const { calls, waiting, render } = mount({ opening: undefined });
-    assert.equal(cover(render()), null);
-    assert.deepEqual([calls, waiting.length], [['play'], 0]);
-  }
+  completed.length=0;
+  const second = globalThis.__hookRunner = createHookRunner(tree=>{
+    const host=findElement(tree,node=>node.type==='canvas');
+    if(host) host.props.ref.current=canvas;
+  });
+  const replay=second.render(Stance,props);
+  buttons(replay)[0].props.onClick();
+  assert.deepEqual(completed,['match_greeting'],'skip reports completion without transferring an unrelated frame');
+  completed.length=0;
+  motion.set(true);
+  assert.ok(completed.includes('match_greeting'),'switching on reduced motion exits a playing greeting');
 });
 
 test('the end of a match plays once and holds its last frame, with Replay and the other view, and waits for Play under reduced motion', async (t) => {
@@ -1188,12 +663,10 @@ test('GrapplingStage plays the greeting in the stance loop\'s place, on the loop
   assert.equal(rest.length, 0, 'one stage is drawn');
   assert.deepEqual([moment.props.key, moment.props.kind, moment.props.moveId, moment.props.moveLabel, moment.props.holdLastFrame, moment.props.camera], ['moment:match_greeting:', 'moment', 'match_greeting', 'Match greeting', false, 'side']);
   assert.deepEqual([moment.props.fighter, moment.props.opponent, moment.props.onDone], [ATHLETES.fighter, ATHLETES.opponent, onMomentDone]);
-  // Until its own first frame is there, its box shows the still of the loop it takes the place of.
-  assert.equal(moment.props.backdrop, '/assets/unreal-clips/standing_stance/fighter-side.webp');
+  assert.equal(moment.props.backdrop, undefined, 'the opening never uses a stock poster');
   // What it hands back to is the stance loop, which hands on to the engine stage as it always did.
   assert.deepEqual([moment.props.fallback.props.key, moment.props.fallback.props.moveId], ['stance', 'standing_stance']);
-  const engine = findElement(moment.props.fallback.props.fallback, named('UnityGrapplingStage'));
-  assert.deepEqual(engine.props, engineProps(idleProps()), 'the engine stage gets the props it always got, and nothing about the moment');
+  assert.equal(moment.props.fallback.props.fallback, PICTURE, 'a failed personal loop restores the saved position picture');
   assert.deepEqual(told, [], 'a moment that shows is not over');
 
   // It is over (the clip stage says so through onDone; the Arena then stops asking): the loop is back.
@@ -1210,7 +683,7 @@ test('GrapplingStage plays the greeting in the stance loop\'s place, on the loop
   [moment] = clips(tree);
   assert.deepEqual([moment.props.kind, moment.props.camera, moment.props.fallback.props.camera], ['moment', 'front', 'front']);
   // The still behind it is the loop's in that view: the picture that was on screen.
-  assert.equal(moment.props.backdrop, '/assets/unreal-clips/standing_stance/fighter-front.webp');
+  assert.equal(moment.props.backdrop, undefined);
   tree = runner.render(GrapplingStage, idleProps({ onMomentDone }));
   assert.deepEqual([clips(tree)[0].props.key, clips(tree)[0].props.camera], ['stance', 'front']);
   // A greeting with a side view only is not shown over the loop's front view: from the front loop
@@ -1241,7 +714,7 @@ test('GrapplingStage plays the greeting in the stance loop\'s place, on the loop
   // greeting that has one too, the greeting opens on the front again, over the front still.
   tree = runner.render(GrapplingStage, idleProps({ momentId: 'match_greeting', onMomentDone }));
   [moment] = clips(tree);
-  assert.deepEqual([moment.props.kind, moment.props.fallback.props.moveId, moment.props.camera, moment.props.backdrop], ['moment', 'standing_stance', 'front', '/assets/unreal-clips/standing_stance/fighter-front.webp']);
+  assert.deepEqual([moment.props.kind, moment.props.fallback.props.moveId, moment.props.camera, moment.props.backdrop], ['moment', 'standing_stance', 'front', undefined]);
   assert.deepEqual(told, []);
   // A greeting published with its front view alone is not shown, also to someone whose loop is on
   // the front view: a moment needs its side view. The loop stays, and the Arena is told once.
@@ -1539,21 +1012,14 @@ test('GrapplingStage draws a match moment by these lines, and Training asks for 
   // The greeting passes; the end of a match holds its last frame. Only the greeting gets a still
   // behind it: the stance loop's poster, in the view the loop is showing. The greeting, which
   // shows only where it ends on the loop that follows, is asked for its last frame.
-  assert.match(stage, /kind="moment" moveId=\{moment\.moveId\} moveLabel=\{MATCH_MOMENT_TITLES\[moment\.moveId\]\} holdLastFrame=\{!greeting\} camera=\{greeting \? moment\.camera : undefined\} backdrop=\{greeting \? loopView\.poster : undefined\} fighter=\{props\.fighter\} opponent=\{props\.opponent\} onDone=\{onMomentDone\} onLastFrame=\{endsOnLoop \? setHandover : undefined\} fallback=\{usual\} \/>/);
+  assert.match(stage, /kind="moment" moveId=\{moment\.moveId\} moveLabel=\{MATCH_MOMENT_TITLES\[moment\.moveId\]\} holdLastFrame=\{!greeting\} camera=\{greeting \? moment\.camera : undefined\} onWantsPlayChange=\{greeting \? setStancePlays : undefined\} fighterBelt=\{props\.fighterBelt\} opponentBelt=\{props\.opponentBelt\} fighter=\{props\.fighter\} opponent=\{props\.opponent\} onDone=\{onMomentDone\} onLastFrame=\{endsOnLoop \? setHandover : undefined\} fallback=\{usual\} \/>/);
   // That frame is handed to the loop that mounts in the greeting's place, and held here for that render only.
   assert.match(stage, /const \[handover, setHandover\] = useState\(null\);\r?\n {2}useEffect\(\(\) => \{\r?\n {4}if \(handover !== null\) setHandover\(null\);\r?\n {2}\}, \[handover\]\);/);
   assert.equal(stage.match(/\bhandover\b/g).length, 4, 'declared, forgotten by that effect (read twice there), and handed to the stance loop alone');
-  // The still is trimmed as the video is, and only a match moment's box can have one.
-  const css = source('src/components/UnrealClipStage.css');
-  assert.match(css, /\.unreal-clip-stage\.is-moment \.unreal-clip-viewport \{\s+background-position: 50% 70%;\s+background-repeat: no-repeat;\s+background-size: cover;\s+\}/);
-  assert.match(css, /\.unreal-clip-viewport video \{[^}]*object-fit: cover;[^}]*object-position: 50% 70%;[^}]*\}/);
-  assert.equal(css.match(/background-size:/g).length, 1);
-  assert.match(source('src/components/UnrealClipStage.jsx'), /<div ref=\{viewportRef\} className="unreal-clip-viewport" style=\{\{ '--clip-ratio': `\$\{clip\.width\} \/ \$\{clip\.height\}`, backgroundImage: backdrop \? `url\("\$\{standingMediaUrl\(backdrop\)\}"\)` : undefined \}\}>/);
-  assert.equal(source('src/components/UnrealClipStage.jsx').match(/backgroundImage/g).length, 1, 'the stance loop and the technique clip have no still behind them');
-  // The greeting's last frame lies over a stance loop's video instead, in a canvas trimmed as
-  // the video is, and only the stance loop draws one.
-  assert.match(css, /\.unreal-clip-viewport \.unreal-clip-handover \{\s+position: absolute;\s+inset: 0;\s+display: block;\s+width: 100%;\s+height: 100%;\s+object-fit: cover;\s+object-position: 50% 70%;\s+pointer-events: none;\s+\}/);
-  assert.equal(source('src/components/UnrealClipStage.jsx').match(/unreal-clip-handover/g).length, 1);
+  const personal = source('src/components/PersonalizedStance.jsx');
+  assert.match(personal, /const cover = firstFrame\.current \|\| \(neutralSide && previousNeutralFrame\?\.key === handoffKey && previousNeutralFrame\.image\)/);
+  assert.match(personal, /drawImage\(cover, 0, 0, canvas\.width, canvas\.height\)/);
+  assert.doesNotMatch(personal, /<video|\.poster\b/);
   // A moment that cannot be shown is reported after the render.
   assert.match(stage, /const momentMissing = Boolean\(momentId\) && !moment;\r?\n {2}useEffect\(\(\) => \{\r?\n {4}if \(momentMissing\) onMomentDone\?\.\(momentId\);\r?\n {2}\}, \[momentMissing, momentId\]\);/);
   // The stance loop's view, and whether it was paused, are kept only while the loop, or the
@@ -1579,7 +1045,6 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
   './UnrealAthlete.jsx': standInComponent('UnrealAthlete'),
   '../unity/bridge.js': repoModule('src/unity/bridge.js'),
   '../unreal/athlete.js': repoModule('src/unreal/athlete.js'),
-  '../unreal/athleteHeadOptions.js': repoModule('src/unreal/athleteHeadOptions.js'),
   '../unreal/matchMoments.js': momentsInThatList,
   '../unreal/stances.js': repoModule('src/unreal/stances.js'),
   '../unreal/techniqueIds.js': repoModule('src/unreal/techniqueIds.js'),
@@ -1716,7 +1181,8 @@ test('the picture chosen for a finished match is kept with the match: it still s
   findElement(draw(), (node) => node.type === 'select' && node.props['aria-label'] === 'Choose opponent').props.onChange({ target: { value: RIVAL.id } });
   assert.deepEqual([match.combat.result, match.combat.resultView, match.combat.phase], [null, null, 'idle']);
   tree = draw();
-  assert.deepEqual([header(tree), asked(tree)], [null, null]);
+  assert.equal(findElement(header(tree), node => node.props?.['aria-label'] === 'Standing view').props.role, 'group');
+  assert.equal(asked(tree), null);
 
   // No toggle, and nothing kept, for a match whose moment is not published, for one whose front
   // view alone is, and for a settled exchange of a match that is still running.

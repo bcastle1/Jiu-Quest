@@ -23,10 +23,9 @@
 // Unity stage, still under "Movement preview"; ?engine=unity; ?engine=snapshot)
 // and the Arena (a player's and a rival's win, a second win starting from frame
 // 0, the cut from the stance in the same box). For Establish the Clinch Control
-// it checks the same Training stage under "Movement preview", the position
-// picture under ?engine=snapshot and ?engine=unity, what Training shows when
-// none of its views can play (exactly what the release build without technique
-// clips shows: the position picture under "Position reference") and that the
+// it checks the same Training stage under "Movement preview", the still under
+// ?engine=snapshot, and the personalized standing reference under ?engine=unity.
+// It also checks the same standing reference when no technique view plays, that the
 // clip plays again once the technique is opened anew, and the player's and the
 // rival's clip in the Arena. For the Mat Tackle it checks that the Arena plays
 // the winner's clip after a standing start and the position picture after a
@@ -53,6 +52,7 @@ import { UNREAL_CLIPS, findUnrealClip } from '../src/unreal/techniqueClips.js';
 import { FIGHTER_ONLY_CLIP_IDS, TECHNIQUE_PERFORMERS, techniqueClipPerformers } from '../src/unreal/techniquePicture.js';
 import { CARD, MAT, arenaStart, checkArenaWin, checkLegend, checkTraining, checkTrainingPhone, checkTrainingReducedMotion, clipState, curriculumMove, inTraining, legendLines, openTrainingTechnique, playArena, techniqueStage, watchUnity } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
+import { waitForMovingStance } from './standing_animation_browser.mjs';
 
 const MOVE = 'double_leg';
 // A technique Unity does not animate, which starts standing like the double leg.
@@ -72,7 +72,7 @@ const FIGHTER_ONLY_MOVE = 'hook_sweep';
 // Every technique a bundle has fixture clips of; the server answers their
 // files with the stance's.
 const SERVED_FIXTURES = [...FIXTURE_MOVES, FIGHTER_ONLY_MOVE];
-const dist = resolve('dist');
+const dist = resolve(process.env.JIUQUEST_BROWSER_DIST || 'dist');
 const work = resolve('tmp/unreal-technique-clips');
 const artifacts = resolve(process.env.JIUQUEST_BROWSER_ARTIFACTS || 'tmp/browser', 'unreal-technique-clips');
 await mkdir(artifacts, { recursive: true });
@@ -80,7 +80,7 @@ const checks = [], images = [], errors = [], consoleErrors = [], expectedConsole
 const runner = runnerNetwork('unreal-technique-clips');
 const browserOptions = { headless: true, args: ['--enable-unsafe-swiftshader'], ...(process.env.JIUQUEST_BROWSER_CHANNEL ? { channel: process.env.JIUQUEST_BROWSER_CHANNEL } : {}), ...(process.env.JIUQUEST_BROWSER_EXECUTABLE ? { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE } : {}) };
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.wasm': 'application/wasm', '.data': 'application/octet-stream', '.glb': 'model/gltf-binary' };
-const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Fixture technique clips (relabelled stance files) in a test bundle, desktop Chromium with phone viewport emulation. No Unreal runtime, no WebGL.' };
+const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Fixture technique clips and personalized standing references in Training and Arena, using desktop Chromium and phone viewports.' };
 const STORAGE_KEY = 'jiuquest:v1';
 // A returning player who has learned the four techniques Unity animates today,
 // and Establish the Clinch Control.
@@ -223,6 +223,7 @@ const openTraining = async (base, search = '') => {
 // Waits until the position picture under the Unity-unavailable note in `scope`
 // has loaded (or given up), so its text has settled.
 const settledPicture = (scope) => page.waitForFunction((selector) => ['ready', 'error'].includes(document.querySelector(`${selector} .unity-unavailable .grappling-snapshot-stage`)?.dataset.ready), scope, { timeout: 15000 });
+const movingStandingReference = () => waitForMovingStance(page, { moveId: 'standing_stance', camera: 'side' }, `${CARD} .unity-unavailable`);
 
 // What Training's picture card shows: the heading, the line under it, all of
 // its text, and which stages it holds.
@@ -230,7 +231,8 @@ const trainingCard = () => page.locator(CARD).evaluate((card) => ({
   heading: card.querySelector('.training-animation-head h3')?.textContent ?? null,
   line: card.querySelector('.training-animation-head p')?.textContent ?? null,
   text: card.innerText.replace(/\s+/g, ' ').trim(),
-  clipStages: card.querySelectorAll('.unreal-clip-stage').length,
+  techniqueStages: card.querySelectorAll('.unreal-clip-stage[data-kind="technique"]').length,
+  stanceStages: card.querySelectorAll('.unreal-clip-stage[data-kind="stance"]').length,
   unityStages: card.querySelectorAll('.unity-stage').length,
   unavailable: card.querySelectorAll('.unity-unavailable').length,
   pictures: card.querySelectorAll('.grappling-snapshot-stage').length,
@@ -298,11 +300,13 @@ try {
   await openTraining(base, '?engine=unity');
   await page.locator(`${CARD} .unity-stage[data-engine="unity"]`).waitFor({ timeout: 15000 });
   assert.equal(await techniqueStage(page, CARD).count(), 0, '?engine=unity keeps Unity for the technique');
+  assert.equal(await page.locator(`${CARD} .unity-snapshot-fallback > p`).innerText(), 'Position reference · Unity did not load');
   assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Movement preview');
   await page.goto(`${base}/?engine=snapshot`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   await page.locator('.training-sidebar').getByRole('button', { name: new RegExp(TITLE) }).first().click();
   await page.locator(`${CARD} .grappling-snapshot-stage`).waitFor({ timeout: 15000 });
+  assert.equal(await page.locator(`${CARD} .unreal-clip-stage, ${CARD} .mat-view-toggle`).count(), 0, 'explicit snapshots keep the standing reference still');
   assert.equal(await techniqueStage(page, CARD).count(), 0, '?engine=snapshot turns technique clips off');
   assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Position reference');
   await context.close();
@@ -314,33 +318,39 @@ try {
   unity = watchUnity(page);
   await checkTraining(page, { base, moveId: NO_UNITY, views: views(both, 'fighter', NO_UNITY), unity, capture, checks });
   await context.close();
-  // An explicit choice of position pictures or of Unity turns its clip off, and
-  // Unity has no animation of it: the position picture shows.
+  // Both overrides disable the technique clip. Only explicit snapshots also
+  // disable the personalized standing reference.
   context = await open();
   for (const search of ['?engine=snapshot', '?engine=unity']) {
     await page.goto(`${base}/${search}`);
     await page.getByRole('button', { name: 'Training', exact: true }).click();
     await openTrainingTechnique(page, curriculumMove(NO_UNITY));
-    await page.locator(`${CARD} .grappling-snapshot-stage`).waitFor({ timeout: 15000 });
+    if (search === '?engine=snapshot') {
+      await page.locator(`${CARD} .grappling-snapshot-stage`).waitFor({ timeout: 15000 });
+      assert.equal(await page.locator(`${CARD} .unreal-clip-stage[data-kind="stance"]`).count(), 0);
+    } else {
+      await movingStandingReference();
+      assert.equal(await page.locator(`${CARD} .unity-unavailable > small`).innerText(), 'Position reference · no animated technique is being substituted.');
+    }
     assert.equal(await techniqueStage(page, CARD).count(), 0, `${search} turns the ${NO_UNITY} clip off`);
     assert.equal(await page.locator(`${CARD} .unity-stage`).count(), 0, `Unity has no animation of ${NO_UNITY}`);
     assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Position reference', search);
   }
   await context.close();
-  checks.push(`${NO_UNITY_TITLE}, which Unity does not animate, plays its clip in Training under "Movement preview" on the release default; ?engine=snapshot and ?engine=unity show the position picture under "Position reference".`);
+  checks.push(`${NO_UNITY_TITLE} plays its technique clip on the release default. The snapshot override shows a still and the Unity override shows the saved pair's standing reference under "Position reference".`);
 
   // When none of its views can play, its clip gives way to the stage's own
-  // picture, and Training shows exactly what the release build without
-  // technique clips shows for it: the position picture under "Position reference".
+  // picture. Training returns to the same personalized standing reference
+  // shown in the release without the technique clips.
   bundle = dist;
   context = await open();
   await page.goto(`${base}/`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   await openTrainingTechnique(page, curriculumMove(NO_UNITY));
-  await settledPicture(CARD);
+  await movingStandingReference();
   const withoutClips = await trainingCard();
   await context.close();
-  assert.deepEqual([withoutClips.heading, withoutClips.clipStages, withoutClips.unityStages, withoutClips.unavailable, withoutClips.pictures], ['Position reference', 0, 0, 1, 1], 'the release build shows the position picture');
+  assert.deepEqual([withoutClips.heading, withoutClips.techniqueStages, withoutClips.stanceStages, withoutClips.unityStages, withoutClips.unavailable, withoutClips.pictures], ['Position reference', 0, 1, 0, 1, 0], 'the release build shows the personalized standing reference');
   bundle = bundles.both;
   const noUnityFiles = ['fighter', 'opponent'].flatMap((side) => ['side', 'front'].map((camera) => `${NO_UNITY}/${side}-${camera}.mp4`));
   context = await open({}, { blocked: noUnityFiles });
@@ -349,7 +359,7 @@ try {
   await page.goto(`${base}/`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   await openTrainingTechnique(page, curriculumMove(NO_UNITY));
-  await settledPicture(CARD);
+  await movingStandingReference();
   await page.waitForFunction((selector) => document.querySelector(`${selector} .training-animation-head h3`)?.textContent === 'Position reference', CARD, { timeout: 15000 });
   assert.deepEqual([...new Set(clipRequests)].sort(), [`/assets/unreal-clips/${NO_UNITY}/fighter-front.mp4`, `/assets/unreal-clips/${NO_UNITY}/fighter-side.mp4`], 'both of the player\'s views were tried');
   assert.deepEqual(await trainingCard(), withoutClips, 'the clip gave way to exactly what the release build shows');
@@ -368,7 +378,7 @@ try {
   assert.equal(await page.locator(`${CARD} .unity-unavailable, ${CARD} .grappling-snapshot-stage, ${CARD} .unity-stage`).count(), 0, 'the clip is the only picture');
   assert.equal((await clipState(page, CARD)).path, `/assets/unreal-clips/${NO_UNITY}/fighter-side.mp4`);
   await context.close();
-  checks.push(`When none of ${NO_UNITY_TITLE}'s views can play, Training shows exactly what the release build without technique clips shows (heading, line, text and stages): the position picture under "Position reference", with no clip stage and no Unity stage. With the files back, opening another technique and then ${NO_UNITY_TITLE} again plays its clip under "Movement preview".`);
+  checks.push(`When every technique view fails, ${NO_UNITY_TITLE} returns to the same personalized standing reference as the release build. With the files back, opening the technique again plays its clip under "Movement preview".`);
 
   // ---- Arena: both performers have clips ----
   context = await open({}, { saved: PLAYER, seeded: true });
@@ -504,8 +514,8 @@ try {
   await page.goto(`${base}/`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   await openTrainingTechnique(page, curriculumMove(NO_UNITY));
-  await page.locator(`${CARD} .unity-unavailable .grappling-snapshot-stage`).waitFor({ timeout: 15000 });
-  assert.equal(await page.locator(`${CARD} .unreal-clip-stage, ${CARD} .unity-stage`).count(), 0, 'half a technique never plays as a clip');
+  await movingStandingReference();
+  assert.equal(await page.locator(`${CARD} .unreal-clip-stage[data-kind="technique"], ${CARD} .unity-stage`).count(), 0, 'half a technique never plays as a clip');
   assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Position reference');
   await context.close();
   context = await open({}, { saved: PLAYER, seeded: true });
@@ -519,7 +529,7 @@ try {
     },
   });
   await context.close();
-  checks.push(`With clips for the fighter only, ${NO_UNITY_TITLE} shows the position picture: in Training under "Position reference", and for both the player's and the rival's wins in the Arena.`);
+  checks.push(`With clips for the fighter only, ${NO_UNITY_TITLE} shows the personalized standing reference in Training and the position picture after either athlete wins in the Arena.`);
 
   // ---- The fighter only has clips, and that is all the hook sweep needs ----
   // The rival never performs it from its clip start, so its fighter clips

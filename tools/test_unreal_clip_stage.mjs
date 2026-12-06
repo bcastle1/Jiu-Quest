@@ -31,6 +31,7 @@ import legHookTakedownTrainingClip from '../src/unreal/legHookTakedownTrainingCl
 import { isOwnerPublishedDraft, techniqueClipReady } from '../src/unreal/techniquePicture.js';
 import { CARD, MAT, TECHNIQUE_IDS, arenaStart, checkArenaWin, checkTraining, curriculumMove, inTraining, openTrainingTechnique, playArena, techniqueStage, watchUnity } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
+import { selectStandingStill, waitForMovingStance, watchStandingLoop } from './standing_animation_browser.mjs';
 
 const root = resolve('dist');
 const artifacts = resolve(process.env.JIUQUEST_BROWSER_ARTIFACTS || 'tmp/browser', 'unreal-clip-stage');
@@ -77,7 +78,7 @@ async function open(options) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
   page = await context.newPage();
   // One context below cuts the clips off on purpose; its load errors are expected.
-  if (blockClips) await page.route((url) => url.pathname.startsWith('/assets/') && url.pathname.endsWith('.mp4'), (route) => route.abort());
+  if (blockClips) await page.route(url => url.pathname.startsWith('/assets/') && (url.pathname.endsWith('.mp4') || url.pathname.includes('/stance-motion/')), route => blockClips ? route.abort() : route.continue());
   // The technique steps below look at which stage shows, not at Unity itself,
   // so Unity's build manifest answers 404 there and WebGL never starts.
   const unityOff = quietUnity;
@@ -100,8 +101,8 @@ async function open(options) {
 // four techniques Unity animates, with the matches behind them that it takes
 // to win with a white-belt starter now and then. Math.random is seeded so the
 // run repeats.
-async function seededFight(move) {
-  const fight = await open({ viewport: { width: 1440, height: 900 } });
+async function seededFight(move, options = { viewport: { width: 1440, height: 900 } }) {
+  const fight = await open(options);
   await fight.addInitScript(({ key, value }) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem(key, value); } }, { key: 'jiuquest:v1', value: JSON.stringify({ selectedFighterId: 'clipper', fighters: [{ id: 'clipper', name: 'Clipper', matches: 1000, progress: { 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50, 'trap-roll-escape': 50, [move.id]: 50 } }] }) });
   await fight.addInitScript(() => {
     let state = 20261113;
@@ -119,11 +120,10 @@ const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= d
 const nav = async (name) => { await page.getByRole('button', { name, exact: true }).click(); };
 // The stance clip. A technique clip is the same component with data-kind="technique".
 const stage = () => page.locator('.mat-window .unreal-clip-stage[data-kind="stance"]');
-const video = () => stage().locator('video');
-const watch = () => video().evaluate((element) => ({
-  path: new URL(element.currentSrc || element.src).pathname, poster: new URL(element.poster).pathname,
-  paused: element.paused, time: element.currentTime, ready: element.readyState, size: [element.videoWidth, element.videoHeight],
-  muted: element.muted, loop: element.loop, inline: element.playsInline, controls: element.controls, error: element.error?.code ?? null,
+const canvas = () => stage().locator('canvas[data-ready="true"]');
+const watch = () => canvas().evaluate(element => ({
+  frame:Number(element.dataset.frame), size:[element.width,element.height],
+  kind:element.closest('section').dataset.kind, camera:element.closest('section').dataset.camera,
 }));
 const box = async (locator) => { const found = await locator.boundingBox(); return { x: found.x, y: found.y, width: found.width, height: found.height, right: found.x + found.width, bottom: found.y + found.height }; };
 
@@ -135,13 +135,11 @@ async function capture(name) {
 
 // The clip is on screen, decoded at its real size, and moving.
 async function playing(clip, label) {
-  await page.waitForFunction((path) => {
-    const element = document.querySelector('.mat-window .unreal-clip-stage[data-kind="stance"] video');
-    return element && new URL(element.currentSrc || element.src).pathname === path && element.readyState >= 2 && !element.paused && element.currentTime > 0.05;
-  }, clip.video, { timeout: 30000 });
+  await waitForMovingStance(page,clip);
   const state = await watch();
-  assert.deepEqual([state.path, state.poster, state.size, state.error], [clip.video, clip.poster, [clip.width, clip.height], null]);
-  assert.deepEqual([state.muted, state.loop, state.inline, state.controls], [true, clip.loops, true, false], 'silent, looping as its clip says, inline, with the page\'s own controls');
+  assert.deepEqual([state.kind,state.camera], ['stance',clip.camera]);
+  assert.ok(state.size.every(size=>size>0) && state.frame>=0 && state.frame<clip.frames);
+  assert.equal(await stage().locator('video, audio').count(),0,'the personalized view renders silently on the canvas');
   playback.push({ label, ...state });
   return state;
 }
@@ -159,23 +157,18 @@ try {
   await nav('Arena');
   await stage().waitFor();
   assert.deepEqual([await stage().getAttribute('data-move'), await stage().getAttribute('data-camera')], ['standing_stance', 'side']);
-  assert.equal(await stage().getAttribute('aria-label'), 'Standing stance, Unreal Engine clip');
+  assert.match(await stage().getAttribute('aria-label'), /[Ss]tanding stance/);
   await playing(SIDE, 'side');
   // A 1.8 second loop: within a few seconds the clock must have gone back to the start.
-  await page.waitForFunction(() => {
-    const element = document.querySelector('.mat-window .unreal-clip-stage[data-kind="stance"] video');
-    window.__clipPeak = Math.max(window.__clipPeak ?? 0, element.currentTime);
-    return window.__clipPeak > 1 && element.currentTime < window.__clipPeak - 0.5;
-  }, null, { timeout: 15000, polling: 50 });
+  await watchStandingLoop(page,SIDE);
   assert.equal(await page.locator('.mat-window .grappling-snapshot-stage, .mat-window .unity-stage').count(), 0, 'the clip replaces the settled-position picture while it shows');
-  checks.push('The Arena opens on the Unreal standing-stance clip: 1280 by 720, silent, playing and looping.');
+  checks.push('The Arena opens on a silent canvas that paints both fighters and wraps from the end of the standing animation to its beginning.');
 
   const legend = await stage().locator('.unreal-clip-legend').innerText();
   const [fighterName, opponentName] = await page.locator('.arena-top .fighter-card strong').allTextContents();
-  assert.ok(legend.includes(`${fighterName} (you): white gi`) && legend.includes(`${opponentName}: navy gi`), legend);
-  assert.match(legend, /Athletes and colors are fixed in this clip\./);
-  assert.match(await video().getAttribute('aria-label'), /^Standing stance\. .+ in the white gi and .+ in the navy gi, seen from the side\.$/);
-  checks.push('The legend says who wears which gi and that the clip\'s colors are fixed.');
+  assert.ok(legend.includes(fighterName) && legend.includes(opponentName), legend);
+  assert.doesNotMatch(legend,/fixed in this clip/i);
+  checks.push('The legend identifies both saved fighters.');
 
   // Wide stage: the words sit on the picture, so the start buttons stay in view.
   const [stageBox, pictureBox] = [await box(stage()), await box(stage().locator('.unreal-clip-viewport'))];
@@ -200,10 +193,10 @@ try {
   assert.equal(await cameras.getByRole('button', { name: 'Front' }).getAttribute('aria-pressed'), 'true');
   await capture('desktop-arena-front');
   await stage().getByRole('button', { name: 'Pause', exact: true }).focus(); await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.querySelector('.mat-window .unreal-clip-stage[data-kind="stance"] video').paused);
-  const held = (await watch()).time;
+  await stage().getByRole('button',{name:'Play',exact:true}).waitFor();
+  const held = (await watch()).frame;
   await page.waitForTimeout(400);
-  assert.equal((await watch()).time, held, 'a paused clip does not move');
+  assert.equal((await watch()).frame, held, 'a paused stance does not move');
   await stage().getByRole('button', { name: 'Play', exact: true }).click();
   await playing(FRONT, 'front after play');
   await cameras.getByRole('button', { name: 'Side' }).click();
@@ -249,13 +242,13 @@ try {
   await page.goto(`${base}/?engine=snapshot`);
   await nav('Arena');
   await stage().waitFor();
-  await page.waitForFunction(() => document.querySelector('.mat-window .unreal-clip-stage[data-kind="stance"] video')?.readyState >= 1);
+  await canvas().waitFor();
   await page.waitForTimeout(600);
   const still = await watch();
-  assert.deepEqual([still.paused, still.time], [true, 0], 'reduced motion starts on the still poster');
+  assert.deepEqual([await stage().getByRole('button',{name:'Play',exact:true}).count(), still.frame], [1, 0], 'reduced motion holds the personalized first frame');
   await stage().getByRole('button', { name: 'Play', exact: true }).click();
   await playing(SIDE, 'reduced motion after Play');
-  checks.push('With reduced motion the clip waits on its poster until Play is pressed.');
+  checks.push('Reduced motion holds the saved pair at frame zero until Play is pressed.');
   await calm.close();
 
   // ---- A clip that cannot load ----
@@ -268,9 +261,13 @@ try {
   assert.match(await page.locator('.snapshot-position').innerText(), /Standing/);
   await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
   assert.equal(await page.locator('.combat-moves .combat-group button:not([disabled])').count() > 0, true, 'the match still starts');
-  checks.push('If the video cannot load, the Arena shows the position snapshot and the match still starts.');
-  await broken.close();
+  const retry = page.getByRole('button',{name:'Retry stance animation',exact:true});
+  await retry.waitFor();
   blockClips = false;
+  await retry.click();
+  await waitForMovingStance(page,SIDE);
+  checks.push('A failed animation leaves the match playable. Retry restores the chosen pair after its media is available.');
+  await broken.close();
 
   // ---- Phones ----
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
@@ -403,6 +400,19 @@ try {
       },
     });
     await fight.close();
+    if (arenaStart(move)?.position === 'standing') {
+      const phone = await seededFight(move, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const mobileUnity = watchUnity(page);
+      try {
+        await playArena(page, { base, moveId, unity: mobileUnity, want: counts => counts.fighter >= 1,
+          onWin: async win => {
+            if (win.performer !== 'fighter') return;
+            assert.ok(win.stanceBox, 'the standing match has a picture immediately before the exchange');
+            await checkArenaWin(page, { win, moveId, views, unity: mobileUnity, title: move.name });
+          },
+        });
+      } finally { await phone.close(); }
+    }
     checks.push(`${move.name}: exact owner-approved draft plays in Training/player Arena with its flaw note and no Front view; rival win selects the prior Unity stage (${seen.headlines.join('; ')}). Unity is withheld in this routing suite, so this does not certify rival WebGL playback.`);
   }
 
@@ -422,6 +432,7 @@ try {
       if (!inTraining(move)) { shown.arenaOnly.push(moveId); continue; }
       const unity = resolveUnityMove(move.id) !== null;
       await openTrainingTechnique(page, move);
+      if (!unity) await selectStandingStill(page);
       await (unity ? unityStage(CARD) : positionPicture(CARD)).waitFor({ timeout: 15000 });
       assert.equal(await techniqueStage(page, CARD).count(), 0, `${moveId} has no Unreal clips of every performer it needs, so it shows none`);
       if (!unity) assert.equal(await page.locator(`${CARD} .unity-stage`).count(), 0, `Unity has no animation of ${moveId}, so it shows the position picture`);

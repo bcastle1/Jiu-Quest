@@ -4,7 +4,7 @@ A fighter has one of seven fighting stances. It is chosen in the Fighter Creator
 
 ## What plays
 
-Unreal renders each stance to a video file and the page plays the file. `src/unreal/stances.js` maps a stance to its clips:
+Unreal supplies the paired skeletal motion and the registered camera images. The browser assembles the selected characters and animates them using that motion. `src/unreal/stances.js` maps a stance to its native clips.
 
 | Clip | What it shows |
 | --- | --- |
@@ -16,9 +16,9 @@ The ids are `wrestling`, `sumo`, `boxing`, `karate`, `muay_thai`, `sambo` and `c
 
 The Arena's side and front wrestling loops use the paired Unreal camera renders. Both athletes have a closer-fitting gi across the back of the shoulders. Their heads tip slightly and their eyes meet. The indoor-dojo greeting settles into the side view. The Unreal catalog keeps the original accepted greeting as its source.
 
-With customized Unreal athletes, **Your fighters** shows their selected faces, hairstyles and gi colors. Its upper-body plates use the side portrait camera's neutral, white-gi and white-belt passes. The saved heads and groom overlays follow the head motion measured in that camera. The ends of the shoulder-length style follow the revised shoulder contour. Each fighter has a small independent weight shift, which eases out at the hips. Reduced-motion and Training views hold the pose still. Selecting a named stance opens **Stance animation** and plays its published video. **Your fighters** returns to the saved actors.
+**Stance animation** shows the selected fighter and rival with their saved faces, hairstyles, hair colors and gear. The side and front views each use their own Unreal camera captures. The default stance uses the lowered shoulders, forward upper backs and open hands of the reference pose. **Your fighters** holds the pair still. Selecting a named stance returns to the animation. Reduced motion opens on the first frame with a Play control.
 
-To regenerate the fitted artwork, run `python tools/build_standing_fit.py <prior-fc_pair-capture> <revised-fc_pair-capture> <native-groom-mattes>` with NumPy, Pillow and OpenCV installed. The six presets with fitted bodies use the same camera landmarks as their torso, gi, pants and belt. The builder checks the native capture and groom hashes, then records the five source hashes and the digest of the published assets in `src/unreal/standingFit.pins.json`.
+The paired pose and fingers are recorded in `tools/unreal_standing_portrait.json`. The native wardrobe passes distinguish each actor’s body, jacket, trousers, belt and hair. `tools/build_stance_motion_manifest.py` binds those camera registrations to their verified native motion. The six fitted body presets use measurements from the same camera as the garment and silhouette. The greeting and Capoeira also sample the fingers and sleeves as the wrists turn. `tools/standing_motion_receipts.json` records the source frames and rig comparisons.
 
 `stanceLoop(fighterStance, opponentStance)` picks the loop:
 
@@ -36,7 +36,7 @@ It also reports `exact`: whether the clip shows the player in the stance they ch
 
 ## Rebuilding the neutral wrestling pose
 
-In the licensed Unreal project, build the paired portrait with `tools/unreal_standing_portrait.py` and its adjacent JSON recipe from PR #47. Run `tools/render_reference_stance_clips.py` through the native Movie Render Queue runner with `JIUQUEST_NATIVE_ROOT`, `JIUQUEST_STANDING_SEQUENCE`, `JIUQUEST_STANDING_OFFSETS` and `JIUQUEST_STANDING_VIEW`. Use the portrait Level Sequence and JSON for the middle two values. The runner supplies `CLAUDELOOK_OUT`. The render entry builds the fitted shoulder, neck and eye tracks under `FittedNapeV1`, then adds the 54-frame weight shift under `MovingIdleV1`. Each version gets separate animation and Level Sequence packages. The greeting renders all 99 frames and blends the idle motion into its two endpoints.
+In the licensed Unreal project, build the paired portrait with `tools/unreal_standing_portrait.py` and its adjacent JSON recipe. Run `tools/render_reference_stance_clips.py` with the native Movie Render Queue runner. Set `JIUQUEST_NATIVE_ROOT`, `JIUQUEST_STANDING_SEQUENCE`, `JIUQUEST_STANDING_OFFSETS` and `JIUQUEST_STANDING_VIEW` to the capture root, approved sequence, bone offsets and camera view. The runner supplies the output directory in `CLAUDELOOK_OUT`. The side and front camera passes share the registered pose. The greeting uses its original gesture between two holds on the approved neutral frame.
 
 The render entry uses `tools/standing_rig/prepare_reference_gi_collar.py` to build the moving gi from the original mesh inspection and the MotionNapeV1 readback. For the five stationary wardrobe passes, call the same helper with each role’s original mesh JSON and its matching `athletic-20261117-author-v1` readback. Use `standing-tail-gi` for the lead and `standing-gi` for the other athlete. Pass each generated JSON file to `fit_reference_stance.fitted_jacket` with a separate new AthleticFit package. Render frame zero of the fitted side sequence at 2560 × 1440 with the portrait plan’s 45° camera and original five wardrobe passes.
 

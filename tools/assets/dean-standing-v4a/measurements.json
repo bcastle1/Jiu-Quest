@@ -1,0 +1,38 @@
+{
+  "sequence": "/Game/StandingPortrait_20261206_v4a/LS_StandingReference",
+  "camera": "side",
+  "roles": {
+    "lead": {
+      "box": [
+        552,
+        240,
+        61,
+        41
+      ],
+      "file": "lead.png",
+      "sha256": "7d98520d12cee4e5663d92ba44d57fd3c598d18026286d9d25dfb6f4a1549773",
+      "sources": {
+        "standardBlack": "693a5824627015913ef0b510de489a84c0d164a2d3b69c9463474fe0a88f34db",
+        "standardWhite": "6062e72642d4b09db64bb75635de8f8f5dba07ea2d3d51ecb77ead664fc5bd93",
+        "deanBlack": "7ee419f056c59eba083fa4b564bc4d59cb1495c5d5297181164cd57edb48605f",
+        "deanWhite": "aca6fa41b43e09d4e38a94f597e491ebadddc9337e225f1acac8cabf90615fbf"
+      }
+    },
+    "other": {
+      "box": [
+        1021,
+        224,
+        23,
+        25
+      ],
+      "file": "other.png",
+      "sha256": "e5fe29e32e74f77fb05dccc930c99c6b5c8cdfde87803ad1c90e2f89b7b0a1d4",
+      "sources": {
+        "standardBlack": "693a5824627015913ef0b510de489a84c0d164a2d3b69c9463474fe0a88f34db",
+        "standardWhite": "18b88892d65a5075f9b62221ed5b5f6615079e57282695fe2e03727e04ae1348",
+        "deanBlack": "cac01f3b10c6c248754c751cae849955c1eaa3b21211bcaf114ac711cafc21da",
+        "deanWhite": "1df44074ffe94a1ae880a2250b75c98d36fd147e7f0b445607e2ced5abc1865e"
+      }
+    }
+  }
+}

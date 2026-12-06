@@ -55,19 +55,21 @@ export const athleteBaseUrl = (face) => frontLayerUrl(face, 'base');
 export const athleteJacketUrl = (face) => frontLayerUrl(face, 'jacket');
 export const athleteHeadUrl = (key) => `${athlete.folder}/${fileKey(key)}.webp`;
 
-function standingBodyFolder(faceId) {
-  return '/assets/unreal-positions/standing' + (hasFeminineBody(faceId) ? '/feminine' : '');
+function standingBodyFolder(faceId, cameraArt) {
+  return (cameraArt?.folder ?? '/assets/unreal-positions/standing') + (hasFeminineBody(faceId) ? '/feminine' : '');
 }
 
-function standingLayerUrl(still, role, id, layer) {
+function standingLayerUrl(still, role, id, layer, cameraArt) {
   const face = athleteFace(id);
   if (face.portrait) {
-    if (still.position !== 'standing' || !face.standing) return null;
-    const folder = hasFeminineBody(face.id) ? `${standingBodyFolder(face.id)}/presets/${face.id}` : face.standing;
+    const registered = still.position === 'standing' || (cameraArt && still.position === 'standing-front');
+    if (!registered || !face.standing) return null;
+    const folder = cameraArt || hasFeminineBody(face.id) ? `${standingBodyFolder(face.id, cameraArt)}/presets/${face.id}` : face.standing;
     return `${folder}/${role}-${layer}.webp`;
   }
   if (face.id === PUBLISHED_FACE) return still.layers[layer === 'jacket' ? JACKET_LAYER[role] : 'base'];
-  return `${standing.folder}/${role}-${layer}-${face.id}.webp`;
+  const folder = cameraArt ? cameraArt.folder + '/heads' : standing.folder;
+  return `${folder}/${role}-${layer}-${face.id}.webp`;
 }
 export const standingBaseUrl = (still, role, face) => standingLayerUrl(still, role, face, 'base');
 export const standingJacketUrl = (still, role, face) => standingLayerUrl(still, role, face, 'jacket');
@@ -131,7 +133,7 @@ function placed(url, box, width, height) {
 // The athlete as published before a player could choose a head.
 export const PUBLISHED_ATHLETE_PICTURE = Object.freeze({ key: null, baseKey: null, base: UNREAL_ATHLETE.layers.base, jacket: UNREAL_ATHLETE.layers.jacket, head: null });
 
-function usesOriginalPresetRender(fighter, face, head) {
+export function usesOriginalPresetRender(fighter, face, head) {
   return usesPresetHair(fighter) || (head.hair === face.nativeHair && head.hairColor === 'groom');
 }
 
@@ -178,18 +180,18 @@ export function athleteHeadPicture(fighter) {
 
 // Each body pass was captured beside the original reference athlete. Select
 // the face, collar and haircut for each role independently before combining them.
-function standingRole(still, role, fighter) {
+function standingRole(still, role, fighter, cameraArt) {
   if (fighter?.look === 'classic') return {};
   const head = athleteHeadOf(fighter);
   const face = athleteFace(head.face);
   const picture = {};
   if (face.id !== PUBLISHED_FACE) {
-    picture.base = standingBaseUrl(still, role, face.id);
+    picture.base = standingLayerUrl(still, role, face.id, 'base', cameraArt);
     if (!picture.base) return {};
-    picture.jacket = standingJacketUrl(still, role, face.id);
+    picture.jacket = standingLayerUrl(still, role, face.id, 'jacket', cameraArt);
   }
   if (face.portrait) {
-    const folder = standingBodyFolder(face.id);
+    const folder = standingBodyFolder(face.id, cameraArt);
     if (hasFeminineBody(face.id)) {
       picture.pants = folder + '/' + role + '-pants.webp';
       picture.belt = folder + '/' + role + '-belt.webp';
@@ -204,19 +206,21 @@ function standingRole(still, role, fighter) {
     const rendered = hasRenderedHair(head.hair);
     const underlay = rendered ? head : { ...head, hair: 'shaved' };
     if (!isBaseAthleteHead(underlay)) {
-      const url = standingHeadUrl(role, athleteHeadKey(underlay));
-      picture.head = { role, ...placed(url, standing[role].headBox, still.width, still.height) };
+      const key = athleteHeadKey(underlay);
+      const url = cameraArt ? `${cameraArt.folder}/heads/${role}-${fileKey(key)}.webp` : standingHeadUrl(role, key);
+      const box = cameraArt?.headBoxes[role] ?? standing[role].headBox;
+      picture.head = { role, ...placed(url, box, still.width, still.height) };
     }
     if (rendered) return picture;
   }
-  const sprite = standingHairSprite(role, face.id, head.hair, head.hairColor);
+  const sprite = standingHairSprite(role, face.id, head.hair, head.hairColor, cameraArt);
   if (sprite) picture.hair = { role, ...placed(sprite.url, sprite.box, still.width, still.height) };
   return picture;
 }
 
-export function standingHeadPictures(still, { lead, other }) {
-  const left = standingRole(still, 'lead', lead);
-  const right = standingRole(still, 'other', other);
+export function standingHeadPictures(still, { lead, other }, cameraArt) {
+  const left = standingRole(still, 'lead', lead, cameraArt);
+  const right = standingRole(still, 'other', other, cameraArt);
   const base = left.base || right.base || still.layers.base;
   const otherBase = left.base && right.base ? right.base : null;
   const layers = {};
@@ -228,5 +232,5 @@ export function standingHeadPictures(still, { lead, other }) {
   const heads = [left.head, right.head].filter(Boolean);
   const hairs = [left.hair, right.hair].filter(Boolean);
   const key = [base, otherBase, ...heads.map(part => part.url), ...hairs.map(part => part.url)].filter(Boolean).join('|');
-  return { key, base, otherBase, layers, heads, hairs };
+  return { key, base, otherBase, layers, heads, hairs, ...(otherBase && cameraArt?.otherMask ? {otherMask: cameraArt.otherMask} : {}) };
 }

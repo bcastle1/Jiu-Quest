@@ -1,6 +1,9 @@
 import fit from './standingFit.json' with { type: 'json' };
 import eyeTiles from './standingEyeTiles.json' with { type: 'json' };
 
+// These fitted plates and gaze tiles were photographed against the previous side pose.
+const fittedSequence = '/Game/StandingPortrait_20261205_v3final/LS_StandingReference';
+
 function place(box, still) {
   const [x, y, width, height] = box;
   return {
@@ -12,7 +15,7 @@ function place(box, still) {
 }
 
 export function fittedStandingJackets(still, layers) {
-  if (still.position !== 'standing') return [];
+  if (still.sourceSequence !== fittedSequence) return [];
   return Object.entries(fit).map(([role, { box }]) => {
     const layer = role + 'Jacket';
     const jacket = layers[layer] ?? still.layers[layer];
@@ -37,6 +40,7 @@ export function fittedStandingKit(fit, layer) {
 }
 
 export function fittedStandingEyes(still, heads) {
+  if (still.sourceSequence !== fittedSequence) return [];
   return heads.map(({ role, url }) => {
     const stem = url.split('/').pop().replace(/\.webp$/, '');
     const face = stem.split('-')[1];
@@ -57,6 +61,7 @@ export function fittedStandingEyes(still, heads) {
 // The source crop is rendered into a 3:2 stage at every viewport width. Apply
 // the camera-space head transform about the sprite's own top-left corner.
 export function fittedStandingSprite(part, still) {
+  if (still.sourceSequence !== fittedSequence) return part.style;
   const [a, b, tx, c, d, ty] = fit[part.role].transform;
   const { left, top, width, height } = part.style;
   const x = parseFloat(left) * still.width / 100;

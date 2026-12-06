@@ -447,21 +447,22 @@ test('Dean’s collar stays in front of the neck and its white fabric is supplie
 
 test('Dean’s nape remains behind the recolorable collar in both standing roles', async () => {
   const sharp = loadSharp();
-  const pixel = (file, left, top) => sharp(repoFile(`public${standing.folder}/${file}.webp`))
+  const readPixel = (bytes, left, top) => sharp(bytes)
     .extract({ left, top, width: 1, height: 1 }).raw().toBuffer();
-  for (const [role, sceneX, sceneY] of [['lead', 540, 247], ['other', 1057, 229]]) {
+  const pixel = (file, x, y) => readPixel(repoFile(`public${standing.folder}/${file}.webp`), x, y);
+  const measurements = JSON.parse(repoFile('tools/assets/dean-standing-v4a/measurements.json'));
+  assert.equal(measurements.sequence, still.sourceSequence);
+  const fabric = { lead: [[555, 256], [575, 245], [601, 267]], other: [[1030, 226]] };
+  const neck = { lead: [612, 269], other: [1033, 235] };
+  for (const [role, points] of Object.entries(fabric)) {
     const [left, top] = standing[role].headBox;
-    const x = sceneX - left, y = sceneY - top;
+    const measurement = measurements.roles[role];
+    const [maskLeft, maskTop] = measurement.box;
+    const mask = repoFile(`tools/assets/dean-standing-v4a/${measurement.file}`);
+    assert.equal(createHash('sha256').update(mask).digest('hex'), measurement.sha256);
+    const coverage = async ([x, y]) => (await readPixel(mask, x - maskLeft, y - maskTop))[0];
+    assert.equal(await coverage(neck[role]), 0, `${role}: the original neckline is preserved`);
     const overlays = LAID.filter(key => key.startsWith('dean/'));
-    const [base, jacket, heads] = await Promise.all([
-      pixel(`${role}-base-dean`, left + x, top + y),
-      pixel(`${role}-jacket-dean`, left + x, top + y),
-      Promise.all(overlays.map(key => pixel(`${role}-${key.replaceAll('/', '-')}`, x, y))),
-    ]);
-    assert.ok(Math.max(...base) < 60 && Math.min(...jacket) > 160, `${role}: nape covered by tintable cloth`);
-    for (const [index, head] of heads.entries()) {
-      assert.equal(head[3], 0, `${role}: ${overlays[index]} leaves the collar visible`);
-    }
     const swapped = standingHeadPictures(still, { [role]: withHead({ face: 'dean', hair: '360-waves', hairColor: 'blond', beard: 'none' }) });
     assert.equal(swapped.layers[`${role}Jacket`], `${standing.folder}/${role}-jacket-dean.webp`);
     assert.equal(swapped.heads[0].url, `${standing.folder}/${role}-dean-shaved-black-none.webp`);
@@ -470,11 +471,25 @@ test('Dean’s nape remains behind the recolorable collar in both standing roles
     const sprite = sharp(repoFile(`public${groom.url}`)).ensureAlpha();
     const { width, height } = await sprite.metadata();
     const fraction = name => parseFloat(groom.style[name]) / 100;
-    const gx = Math.floor((sceneX / still.width - fraction('left')) / fraction('width') * width);
-    const gy = Math.floor((sceneY / still.height - fraction('top')) / fraction('height') * height);
-    if (gx >= 0 && gx < width && gy >= 0 && gy < height) {
-      const rgba = await sprite.extract({ left: gx, top: gy, width: 1, height: 1 }).raw().toBuffer();
-      assert.equal(rgba[3], 0, `${role}: the transferred short style leaves the collar visible`);
+    for (const [sceneX, sceneY] of points) {
+      const x = sceneX - left, y = sceneY - top;
+      assert.equal(await coverage([sceneX, sceneY]), 255);
+      const [base, jacket, nativeBase, nativeJacket, heads] = await Promise.all([
+        pixel(`${role}-base-dean`, sceneX, sceneY),
+        pixel(`${role}-jacket-dean`, sceneX, sceneY),
+        readPixel(repoFile(`public${still.layers.base}`), sceneX, sceneY),
+        readPixel(repoFile(`public${still.layers[`${role}Jacket`]}`), sceneX, sceneY),
+        Promise.all(overlays.map(key => pixel(`${role}-${key.replaceAll('/', '-')}`, x, y))),
+      ]);
+      assert.deepEqual(base, nativeBase, `${role}: the native dark fabric is visible`);
+      assert.deepEqual(jacket, nativeJacket, `${role}: the native gi lighting is visible`);
+      heads.forEach((head, index) => assert.equal(head[3], 0, `${role}: ${overlays[index]} leaves the collar visible`));
+      const gx = Math.floor((sceneX / still.width - fraction('left')) / fraction('width') * width);
+      const gy = Math.floor((sceneY / still.height - fraction('top')) / fraction('height') * height);
+      if (gx >= 0 && gx < width && gy >= 0 && gy < height) {
+        const rgba = await sprite.clone().extract({ left: gx, top: gy, width: 1, height: 1 }).raw().toBuffer();
+        assert.equal(rgba[3], 0, `${role}: the transferred short style leaves the collar visible`);
+      }
     }
   }
 });

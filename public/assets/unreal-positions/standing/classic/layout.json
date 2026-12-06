@@ -1,0 +1,202 @@
+{
+  "width": 1620,
+  "height": 1080,
+  "sequence": "/Game/StandingPortrait_20261206_v4a/LS_StandingReference",
+  "maskVersion": 1,
+  "sources": {
+    "side": {
+      "bald": "90b5f31136b58c69855f5e0ce4b2b0e920935c62afc76f6af5b9c0a6287d7a2c",
+      "wardrobeReceipt": "524ef4a15860b9d10afac690ee736bdf3bdd35428e9894cf59ba0f09a5782ff1",
+      "bodyMasks": {
+        "lead": "886f6485a067766724db74608697bab644cc28b9df77d3f824ab1dba485fd52d",
+        "other": "f92cd929a03e2d8951effc063de0668fb177a829b8687cd2669d37c96b00a2cc"
+      },
+      "shoulders": {
+        "lead": {},
+        "other": {}
+      },
+      "visibleGi": {
+        "black": "693a5824627015913ef0b510de489a84c0d164a2d3b69c9463474fe0a88f34db",
+        "lead": "6062e72642d4b09db64bb75635de8f8f5dba07ea2d3d51ecb77ead664fc5bd93",
+        "other": "18b88892d65a5075f9b62221ed5b5f6615079e57282695fe2e03727e04ae1348"
+      }
+    },
+    "front": {
+      "bald": "1f9abf481e753b7e66dbe3270dd718e89d8713e56f0e49db7eb1ce0022b9f0a7",
+      "wardrobeReceipt": "524ef4a15860b9d10afac690ee736bdf3bdd35428e9894cf59ba0f09a5782ff1",
+      "bodyMasks": {
+        "lead": "d6e4664b918347d239bd99740c555d558e5468f89aefb274c17d7edee95241a8",
+        "other": "698e46d0b3de20aa520e948f7364bee936585710d494b71be43e11013a1734ec"
+      },
+      "shoulders": {
+        "lead": {},
+        "other": {}
+      },
+      "visibleGi": {
+        "black": "21df5d793d078d9ac75b0fe2468d07ad6193849f0359d496da4a7ce21121eb3f",
+        "lead": "4617c5553954c947e22846ee0f803c10b50cd1138598ea56f7942d7d44017cb3",
+        "other": "795a14d4f53dc21ed804007dbaaba60d5b61e675adc6fa5a26edc627ec66fa8e"
+      }
+    }
+  },
+  "side": {
+    "lead": {
+      "view": "profile",
+      "facing": 1,
+      "angle": -0.06367,
+      "skullWidth": 99.5,
+      "crown": [
+        654.5,
+        150.0
+      ],
+      "hairHeight": 0.8882,
+      "facePoints": [
+        [
+          636.75,
+          218.93
+        ],
+        [
+          697.75,
+          225.0
+        ],
+        [
+          690.64,
+          267.8
+        ]
+      ],
+      "box": [
+        221,
+        30,
+        593,
+        970
+      ],
+      "patch": [
+        492,
+        358,
+        22.89,
+        23.88,
+        -0.025468000000000005
+      ],
+      "maskSha256": "4335a56735eec942b07acbda7e022fdcb804872a13f012c6521f7009b0766007"
+    },
+    "other": {
+      "view": "profile",
+      "facing": -1,
+      "angle": 0.05635,
+      "skullWidth": 102.5,
+      "crown": [
+        962.0,
+        128.0
+      ],
+      "hairHeight": 0.9332,
+      "facePoints": [
+        [
+          990.18,
+          202.61
+        ],
+        [
+          925.01,
+          210.01
+        ],
+        [
+          930.44,
+          250.63
+        ]
+      ],
+      "box": [
+        798,
+        5,
+        600,
+        995
+      ],
+      "patch": [
+        1106,
+        344,
+        23.57,
+        24.6,
+        0.02254
+      ],
+      "maskSha256": "bf9b9e8eee628267f7c4425a1bffe0acdf56d7e124fb4a77e8a959c50ab3990f"
+    }
+  },
+  "front": {
+    "lead": {
+      "view": "rear",
+      "facing": 1,
+      "angle": -0.0194,
+      "skullWidth": 92.0,
+      "crown": [
+        741.5,
+        214.0
+      ],
+      "hairHeight": 1.2561,
+      "facePoints": [
+        [
+          756.1,
+          287.2
+        ],
+        [
+          783.82,
+          286.63
+        ],
+        [
+          766.41,
+          326.57
+        ]
+      ],
+      "rear": [
+        741.5,
+        214.0,
+        92.0,
+        122.29,
+        717.24
+      ],
+      "box": [
+        300,
+        103,
+        589,
+        951
+      ],
+      "maskSha256": "1137fe19a19d939b1d9d9bd843b294454d0ffa3c6a3ae5f1f6111729b76a5dba"
+    },
+    "other": {
+      "view": "front",
+      "facing": 1,
+      "angle": 0.10496,
+      "skullWidth": 85.0,
+      "crown": [
+        949.0,
+        198.0
+      ],
+      "hairHeight": 1.3326,
+      "facePoints": [
+        [
+          914.31,
+          268.36
+        ],
+        [
+          944.54,
+          271.62
+        ],
+        [
+          930.71,
+          306.49
+        ]
+      ],
+      "box": [
+        796,
+        96,
+        426,
+        803
+      ],
+      "patch": [
+        1036,
+        382,
+        19.55,
+        20.4,
+        0.041984
+      ],
+      "maskSha256": "f4c412f808eea6506c6eb299cd14ff71e2a4a08608ae2fffa27bac96a1b1eef0"
+    }
+  }
+}

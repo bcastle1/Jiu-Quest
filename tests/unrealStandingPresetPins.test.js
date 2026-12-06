@@ -7,15 +7,18 @@ import { STANDING_MEDIA_DIRECTORIES } from '../src/unreal/standingMedia.js';
 import { standingMediaVersion } from '../tools/standing_media_version.mjs';
 import test from 'node:test';
 import { loadSharp } from '../tools/build_unreal_athlete_heads.mjs';
-import proofs from '../src/unreal/athletePresetStanding.pins.json' with { type: 'json' };
 import { PRESET_FACES } from '../src/unreal/athleteHeadOptions.js';
 import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import { standingHeadPictures } from '../src/unreal/athleteHeads.js';
+import { standingGroomCut, standingHeadCut } from '../src/unreal/standingAnimationAppearance.js';
 import stills from '../src/unreal/positionStills.data.js';
 import { fittedStandingEyes, fittedStandingJackets, fittedStandingSprite } from '../src/unreal/standingPoseFit.js';
 import fit from '../src/unreal/standingFit.json' with { type: 'json' };
 import eyeTiles from '../src/unreal/standingEyeTiles.json' with { type: 'json' };
 import fitProof from '../src/unreal/standingFit.pins.json' with { type: 'json' };
+
+const oldRegistration = { ...stills.find(row=>row.position==='standing'),
+  sourceSequence:'/Game/StandingPortrait_20261205_v3final/LS_StandingReference' };
 
 test('the fitted artwork is pinned to the five revised wardrobe captures', () => {
   const passes = ['ref__base', 'ref__lead-belt-white', 'ref__lead-gi-white', 'ref__other-belt-white', 'ref__other-gi-white'];
@@ -36,9 +39,9 @@ test('the fitted artwork is pinned to the five revised wardrobe captures', () =>
   assert.equal(hash.digest('hex'), fitProof.patchSetSha256);
 });
 
-test('each rendered head uses its own iris tile in the same crop and hairstyle', async () => {
+test('each head in the previous side pose uses its own iris tile in the same crop and hairstyle', async () => {
   const sharp = loadSharp();
-  const still = stills.find(entry => entry.position === 'standing');
+  const still = oldRegistration;
   for (const [role, faces] of Object.entries(eyeTiles)) {
     for (const { box, names } of Object.values(faces)) {
       assert.equal(names.length, 36);
@@ -55,8 +58,8 @@ test('each rendered head uses its own iris tile in the same crop and hairstyle',
   }
 });
 
-test('every saved neutral outfit has a matching dark and tintable patch in each role', async () => {
-  const still = stills.find(entry => entry.position === 'standing');
+test('each outfit in the previous side pose has a matching dark and tintable patch in each role', async () => {
+  const still = oldRegistration;
   const sharp = loadSharp();
   for (const role of ['lead', 'other']) {
     const layer = role + 'Jacket';
@@ -82,6 +85,16 @@ test('every saved neutral outfit has a matching dark and tintable patch in each 
     const point = fittedStandingSprite({ role, style: { left:'32%', top:'5%', width:'12%', height:'15%' } }, still);
     assert.ok(point.transform.includes('matrix(') && !point.transform.includes('NaN'));
   }
+});
+
+test('the new native pose uses its own face, hair and garment placement', () => {
+  const still = stills.find(row=>row.position==='standing');
+  assert.notEqual(still.sourceSequence,oldRegistration.sourceSequence);
+  const part = {role:'lead',url:'/assets/unreal-positions/standing/heads/lead-original-shaved-black-none.webp',
+    style:{left:'31%',top:'8%',width:'15%',height:'21%'}};
+  assert.deepEqual(fittedStandingEyes(still,[part]),[]);
+  assert.deepEqual(fittedStandingJackets(still,{}),[]);
+  assert.deepEqual(fittedStandingSprite(part,still),part.style);
 });
 
 test('standing head and hair registration follows the native eye and nose landmarks', () => {
@@ -126,10 +139,15 @@ test('the revised camera plates preserve the selected body at the chest and wais
   }
 });
 
-test('both standing roles publish the verified natural and hairless assets for every preset', () => {
+for (const [camera,directory,manifest] of [
+  ['side','standing','athletePresetStanding.pins.json'],
+  ['front','standing-front','athletePresetStandingFront.pins.json'],
+]) test(camera+' standing roles publish the verified natural and hairless assets for every preset', () => {
+  const proofs = JSON.parse(readFileSync(new URL('../src/unreal/'+manifest, import.meta.url)));
   const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
   const recipe = readFileSync(new URL('../tools/unreal_standing_portrait.json', import.meta.url), 'utf8');
   assert.equal(digest(recipe.replaceAll('\r\n', '\n')), proofs.recipeSha256);
+  assert.ok([proofs.recipeSha256, digest(recipe.replaceAll('\r\n','\n').replaceAll('\n','\r\n'))].includes(proofs.nativeRecipeSha256));
   assert.equal(proofs.sequence, stills.find((entry) => entry.position === 'standing').sourceSequence);
   assert.deepEqual(Object.keys(proofs.faces).sort(), PRESET_FACES.map((face) => face.id).sort());
   for (const [id, face] of Object.entries(proofs.faces)) {
@@ -141,9 +159,9 @@ test('both standing roles publish the verified natural and hairless assets for e
         assert.match(pins.blackPng, /^[a-f0-9]{64}$/);
         assert.match(pins.whitePng, /^[a-f0-9]{64}$/);
         assert.notEqual(pins.blackPng, pins.whitePng);
-        const directory = kind === 'natural' ? 'presets' : 'hair-bases';
+        const type = kind === 'natural' ? 'presets' : 'hair-bases';
         for (const layer of ['base', 'jacket']) {
-          const path = new URL('../public/assets/unreal-positions/standing/' + directory + '/' + id +
+          const path = new URL('../public/assets/unreal-positions/' + directory + '/' + type + '/' + id +
             '/' + role + '-' + layer + '.webp', import.meta.url);
           assert.equal(digest(readFileSync(path)), pins[layer + 'Webp'], path.pathname);
         }
@@ -152,50 +170,110 @@ test('both standing roles publish the verified natural and hairless assets for e
   }
 });
 
-test('the raised standing collar accepts gi tint with each clean preset and stays behind long native hair', async () => {
+test('the raised collar takes the chosen gi color, and photographed long locks stay in front in both cameras', async () => {
   const sharp = loadSharp();
-  for (const { id } of PRESET_FACES) {
-    for (const [role, [left, top]] of Object.entries({ lead: [533, 259], other: [1067, 239] })) {
-      for (const directory of ['hair-bases', 'presets']) {
-        // Celeste's long loose hair covers both collar probes. Aoi wears a short style at the nape.
-        if (directory === 'presets' && !['celeste', 'aoi'].includes(id)) continue;
-        const file = new URL('../public/assets/unreal-positions/standing/' + directory + '/' + id + '/' +
-          role + '-jacket.webp', import.meta.url);
-        const [, green] = await sharp(readFileSync(file)).extract({ left, top, width: 1, height: 1 }).raw().toBuffer();
-        const hidden = id === 'celeste' && directory === 'presets';
-        assert.ok(hidden ? green < 26 : green > 100, file.pathname + ' tint signal ' + green);
+  const probes = {
+    standing: { lead:{collar:[544,269],lock:[581,266]}, other:{collar:[1067,248],lock:[1043,254]} },
+    'standing-front': { lead:{collar:[696,332],lock:[725,334]}, other:{collar:[1002,303],lock:[1017,317]} },
+  };
+  for (const [camera,roles] of Object.entries(probes)) {
+    for (const [role,{collar,lock}] of Object.entries(roles)) {
+      const jacket = async (folder,id,[left,top]) => {
+        const file=new URL('../public/assets/unreal-positions/'+camera+'/'+folder+'/'+id+'/'+role+'-jacket.webp',import.meta.url);
+        const [,green]=await sharp(readFileSync(file)).extract({left,top,width:1,height:1}).raw().toBuffer();
+        return green;
+      };
+      for (const {id} of PRESET_FACES) {
+        const light=await jacket('hair-bases',id,collar);
+        assert.ok(light>100,camera+' '+role+' '+id+' has native garment light at the exposed nape ('+light+')');
+      }
+      // The two probes are distinct: a photographed lock sits in front of
+      // the lapel while the short rear shoulder fold remains in view.
+      for (const fit of ['','feminine/']) {
+        const hairless=await jacket(fit+'hair-bases','celeste',lock);
+        const natural=await jacket(fit+'presets','celeste',lock);
+        assert.ok(hairless>100 && natural<26, camera+' '+role+' '+fit+'long lock defeats gi tint ('+hairless+', '+natural+')');
       }
     }
   }
 });
 
-test('the selected standing fit changes chest, waist and hip contours and preserves the other athlete and floor', async () => {
+test('the braid around Jelena’s bun stays visible when her hair moves or changes color', async () => {
   const sharp = loadSharp();
-  const root = new URL('../public/assets/unreal-positions/standing/', import.meta.url);
-  const crops = { lead: { left: 810, top: 0, width: 810, height: 1080 }, other: { left: 0, top: 0, width: 810, height: 1080 } };
-  for (const [role, opposite] of Object.entries(crops)) {
-    const file = 'presets/tuya/' + role;
-    const read = (fit, layer) => sharp(readFileSync(new URL((fit ? 'feminine/' : '') + file + '-' + layer + '.webp', root)));
-    for (const area of [opposite, { left: 0, top: 730, width: 1620, height: 350 }]) {
-      const pair = await Promise.all([false, true].map(fit => read(fit, 'base').extract(area).raw().toBuffer()));
-      assert.ok(pair[0].equals(pair[1]), role + ' keeps the opposite fighter and floor pixel-identical');
-    }
-    const jackets = await Promise.all([false, true].map(fit => read(fit, 'jacket').extractChannel('green').raw().toBuffer()));
-    // Horizontal slices on the 1080 × 720 reference. Sample the side of the
-    // jacket facing the camera at the chest, small of the back, and hip.
-    function edge(pixels, y, from, to, step) {
-      for (let x = from; x !== to; x += step) {
-        const index = Math.round(y * 1.5) * 1620 + Math.round(x * 1.5);
-        if (pixels[index] > 68) return x;
+  const sites = {side:{lead:[606,148],other:[1023,129]}, front:{lead:[685,219],other:[998,205]}};
+  const native = {look:'unreal', athleteFace:'jelena'};
+  const grey = {...native, athleteHairStyled:true, athleteHair:'braided-updo', athleteHairColor:'grey'};
+  for (const [camera, roles] of Object.entries(sites)) {
+    for (const [role, [cx,cy]] of Object.entries(roles)) {
+      const layers = [
+        ...standingHeadCut(camera,role,native),
+        ...standingGroomCut(camera,role,native),
+        ...standingGroomCut(camera,role,grey),
+      ];
+      assert.equal(layers.length, 3);
+      for (const {url, box:[x,y,width,height]} of layers) {
+        const {data,info} = await sharp(readFileSync(new URL('../public'+url,import.meta.url)))
+          .ensureAlpha().extractChannel('alpha').raw().toBuffer({resolveWithObject:true});
+        for (const [dx,dy] of [[0,0],[-4,0],[4,0],[0,-4],[0,4]]) {
+          const u=Math.floor((cx+dx-x)*info.width/width),v=Math.floor((cy+dy-y)*info.height/height);
+          assert.ok(u>=0 && u<info.width && v>=0 && v<info.height && data[v*info.width+u]>=248,
+            camera+' '+role+' '+url+' retains the photographed outer braid');
+        }
       }
-      assert.fail(role + ' jacket is missing at ' + y);
     }
-    const left = role === 'lead';
-    for (const [y, forward, sign] of [[240, true, 1], [285, false, 1], [345, false, -1]]) {
-      const fromRight = left === forward;
-      const low = left ? 120 : 610, high = left ? 415 : 940;
-      const [before, after] = jackets.map(jacket => edge(jacket, y, fromRight ? high : low, fromRight ? low : high, fromRight ? -1 : 1));
-      assert.ok((after - before) * sign * (left ? 1 : -1) >= 5, role + ' changes the garment contour at ' + y);
+  }
+});
+
+test('the chosen body fit changes the chest, waist and hips inside the native torso for both standing cameras', async () => {
+  const sharp = loadSharp();
+  // The four boxes come from the native frame-zero shoulder and pelvis projections.
+  const torsos = {
+    standing: { lead:[221,263,371,377], other:[991,238,394,391] },
+    'standing-front': { lead:[377,337,358,397], other:[878,306,298,309] },
+  };
+  for (const [camera,roles] of Object.entries(torsos)) {
+    const folder = new URL('../public/assets/unreal-positions/'+camera+'/',import.meta.url);
+    for (const [role,[left,top,width,height]] of Object.entries(roles)) {
+      const name=camera+' '+role;
+      const material=(fit,layer) => sharp(readFileSync(new URL(
+        (fit?'feminine/':'')+'hair-bases/celeste/'+role+'-'+layer+'.webp',folder)));
+      const [normal,fitted]=await Promise.all([false,true].map(fit=>material(fit,'base').raw().toBuffer()));
+      // Compare the entire scene outside the selected role's calibrated torso,
+      // including its unchanged head, the other fighter and the floor.
+      for(let y=0;y<1080;y++) {
+        const start=y*1620*3, end=start+1620*3;
+        const same=(a,b)=>normal.subarray(a,b).equals(fitted.subarray(a,b));
+        if(y<top || y>=top+height) assert.ok(same(start,end),name+' changed outside its torso at row '+y);
+        else assert.ok(same(start,start+left*3) && same(start+(left+width)*3,end),name+' changed another role at row '+y);
+      }
+      const jackets=await Promise.all([false,true].map(fit=>material(fit,'jacket').extractChannel('green').raw().toBuffer()));
+      const [before,after]=jackets;
+      for(const [region,low,high] of [['chest',.14,.38],['waist',.38,.72],['hip',.72,.95]]) {
+        let folds=0, outline=0;
+        for(let y=top+Math.round(height*low);y<top+Math.round(height*high);y++) {
+          for(let x=left;x<left+width;x++) {
+            const i=y*1620+x;
+            if(Math.abs(after[i]-before[i])>6) folds++;
+            if((after[i]>68)!==(before[i]>68)) outline++;
+          }
+        }
+        assert.ok(folds>600 && outline>=3,name+' changes '+region+' fabric and contour ('+folds+', '+outline+')');
+      }
+      if(camera==='standing') {
+        // The horizontal fold edges are visible on the outside of each athlete.
+        // The left forearm covers the chest silhouette in this pose.
+        const fromLeft=role==='lead';
+        const edge=(pixels,y)=>{
+          for (let i=0;i<width;i++) {
+            const x=fromLeft?left+i:left+width-1-i;
+            if(pixels[y*1620+x]>68) return x;
+          }
+          assert.fail(name+' missing gi edge at '+y);
+        };
+        const [waist,hips]=fromLeft?[449,519]:[442,515];
+        assert.ok((edge(after,waist)-edge(before,waist))*(fromLeft?1:-1)>=10,name+' fitted waist narrows');
+        assert.ok((edge(after,hips)-edge(before,hips))*(fromLeft?-1:1)>=6,name+' fitted hips widen');
+      }
     }
   }
 });

@@ -1,56 +1,4509 @@
 {
-  "sequence": "/Game/StandingPortrait_20261205_v3final/LS_StandingReference",
-  "runPrefix": "standing-portrait-v3final",
-  "origins": { "lead": [381, 36], "other": [882, 11] },
-  "noseDepth": { "lead": 95, "other": 106 },
-  "foregroundJawEdges": {
-    "straight-bangs": {
-      "lead": [[210,252],[220,246],[230,238],[240,228],[250,218],[260,213],[270,206],[280,197],[300,184],[330,171]],
-      "other": [[210,84],[220,91],[230,99],[240,108],[250,116],[260,123],[270,130],[280,137],[300,146],[330,156]]
+  "sequence": "/Game/StandingPortrait_20261206_v4a/LS_StandingReference",
+  "recipeSha256": "e549722d120495009a1e35f735203d56f813b6641d489cb937b8fc139fb638f8",
+  "nativeRecipeSha256": "692a8fb4fd3624189e9652a069153705cb5cc1ce288146d9b820b0078b20877b",
+  "runPrefix": "stance-v4-custom",
+  "camera": "side",
+  "sceneCrop": [
+    510,
+    255,
+    1620,
+    1080
+  ],
+  "origins": {
+    "lead": [
+      366,
+      47
+    ],
+    "other": [
+      834,
+      25
+    ]
+  },
+  "headBoxes": {
+    "lead": [
+      431,
+      72,
+      270,
+      280
+    ],
+    "other": [
+      899,
+      50,
+      270,
+      280
+    ]
+  },
+  "landmarks": {
+    "lead": {
+      "original": {
+        "FACIAL_L_Eye": [
+          691.769,
+          224.687
+        ],
+        "FACIAL_R_Eye": [
+          691.35,
+          222.396
+        ],
+        "FACIAL_L_Pupil": [
+          698.103,
+          227.393
+        ],
+        "FACIAL_R_Pupil": [
+          697.746,
+          225.004
+        ],
+        "FACIAL_L_EyeParallel": [
+          691.788,
+          224.69
+        ],
+        "FACIAL_R_EyeParallel": [
+          691.35,
+          222.396
+        ],
+        "FACIAL_L_Ear": [
+          640.018,
+          224.688
+        ],
+        "FACIAL_R_Ear": [
+          636.748,
+          218.93
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          702.889,
+          248.309
+        ],
+        "FACIAL_C_Forehead": [
+          702.151,
+          213.796
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          646.899,
+          237.95
+        ],
+        "FACIAL_L_Jawline": [
+          665.842,
+          270.041
+        ],
+        "FACIAL_R_Jawline": [
+          664.466,
+          267.036
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          694.057,
+          211.486
+        ],
+        "FACIAL_R_ForeheadOut": [
+          692.93,
+          208.243
+        ],
+        "FACIAL_L_CheekOuter": [
+          683.617,
+          237.246
+        ],
+        "FACIAL_R_CheekOuter": [
+          683.312,
+          234.63
+        ],
+        "FACIAL_C_LipUpper": [
+          693.188,
+          260.869
+        ],
+        "FACIAL_C_LipLower": [
+          690.64,
+          267.803
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "dean": {
+        "FACIAL_L_Eye": [
+          692.576,
+          219.284
+        ],
+        "FACIAL_R_Eye": [
+          691.809,
+          216.649
+        ],
+        "FACIAL_L_Pupil": [
+          700.077,
+          222.032
+        ],
+        "FACIAL_R_Pupil": [
+          699.162,
+          219.283
+        ],
+        "FACIAL_L_EyeParallel": [
+          692.578,
+          219.28
+        ],
+        "FACIAL_R_EyeParallel": [
+          691.809,
+          216.649
+        ],
+        "FACIAL_L_Ear": [
+          640.551,
+          221.494
+        ],
+        "FACIAL_R_Ear": [
+          636.984,
+          215.535
+        ],
+        "FACIAL_C_NoseBridge": [
+          707.288,
+          216.903
+        ],
+        "FACIAL_C_NoseTip": [
+          706.194,
+          244.343
+        ],
+        "FACIAL_C_Forehead": [
+          704.84,
+          207.691
+        ],
+        "FACIAL_C_Chin1": [
+          692.111,
+          277.187
+        ],
+        "FACIAL_C_Chin2": [
+          691.075,
+          281.203
+        ],
+        "FACIAL_C_Chin3": [
+          686.329,
+          285.227
+        ],
+        "FACIAL_C_Jaw": [
+          650.162,
+          235.077
+        ],
+        "FACIAL_L_Jawline": [
+          662.798,
+          263.278
+        ],
+        "FACIAL_R_Jawline": [
+          660.925,
+          260.218
+        ],
+        "FACIAL_L_Jawline1": [
+          667.128,
+          272.35
+        ],
+        "FACIAL_R_Jawline1": [
+          664.981,
+          268.323
+        ],
+        "FACIAL_L_ForeheadOut": [
+          695.181,
+          206.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          694.119,
+          203.353
+        ],
+        "FACIAL_L_CheekOuter": [
+          683.862,
+          231.563
+        ],
+        "FACIAL_R_CheekOuter": [
+          683.074,
+          228.85
+        ],
+        "FACIAL_C_LipUpper": [
+          696.431,
+          261.332
+        ],
+        "FACIAL_C_LipLower": [
+          693.893,
+          268.169
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "aera": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "aoi": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "bruce": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "cameron": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "celeste": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "etta": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "isaiah": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "jelena": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "kelvin": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "mateo": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "omari": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "orlando": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "trey": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "tuya": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "victor": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "vivian": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      },
+      "walter": {
+        "FACIAL_L_Eye": [
+          685.765,
+          226.423
+        ],
+        "FACIAL_R_Eye": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Pupil": [
+          691.758,
+          228.477
+        ],
+        "FACIAL_R_Pupil": [
+          690.898,
+          226.262
+        ],
+        "FACIAL_L_EyeParallel": [
+          685.768,
+          226.425
+        ],
+        "FACIAL_R_EyeParallel": [
+          684.834,
+          224.242
+        ],
+        "FACIAL_L_Ear": [
+          639.495,
+          228.401
+        ],
+        "FACIAL_R_Ear": [
+          636.243,
+          223.633
+        ],
+        "FACIAL_C_NoseBridge": [
+          703.901,
+          224.175
+        ],
+        "FACIAL_C_NoseTip": [
+          698.875,
+          249.516
+        ],
+        "FACIAL_C_Forehead": [
+          695.809,
+          217.157
+        ],
+        "FACIAL_C_Chin1": [
+          691.174,
+          277.996
+        ],
+        "FACIAL_C_Chin2": [
+          690.914,
+          282.901
+        ],
+        "FACIAL_C_Chin3": [
+          686.841,
+          288.221
+        ],
+        "FACIAL_C_Jaw": [
+          648.409,
+          239.073
+        ],
+        "FACIAL_L_Jawline": [
+          660.153,
+          264.856
+        ],
+        "FACIAL_R_Jawline": [
+          658.335,
+          262.494
+        ],
+        "FACIAL_L_Jawline1": [
+          670.229,
+          279.229
+        ],
+        "FACIAL_R_Jawline1": [
+          669.105,
+          275.669
+        ],
+        "FACIAL_L_ForeheadOut": [
+          687.646,
+          215.466
+        ],
+        "FACIAL_R_ForeheadOut": [
+          686.347,
+          212.482
+        ],
+        "FACIAL_L_CheekOuter": [
+          677.185,
+          238.272
+        ],
+        "FACIAL_R_CheekOuter": [
+          676.152,
+          236.129
+        ],
+        "FACIAL_C_LipUpper": [
+          689.328,
+          262.44
+        ],
+        "FACIAL_C_LipLower": [
+          685.891,
+          269.348
+        ],
+        "head": [
+          632.765,
+          243.848
+        ],
+        "neck_01": [
+          590.73,
+          284.723
+        ],
+        "neck_02": [
+          611.749,
+          265.05
+        ]
+      }
     },
-    "curly-bob": {
-      "lead": [[220,254],[229,245],[236,234],[246,222],[256,213],[267,207]],
-      "other": [[220,89],[229,95],[236,100],[244,105],[252,112],[263,119]]
+    "other": {
+      "original": {
+        "FACIAL_L_Eye": [
+          931.141,
+          206.789
+        ],
+        "FACIAL_R_Eye": [
+          923.117,
+          205.028
+        ],
+        "FACIAL_L_Pupil": [
+          925.014,
+          210.014
+        ],
+        "FACIAL_R_Pupil": [
+          916.833,
+          208.099
+        ],
+        "FACIAL_L_EyeParallel": [
+          931.122,
+          206.793
+        ],
+        "FACIAL_R_EyeParallel": [
+          923.117,
+          205.028
+        ],
+        "FACIAL_L_Ear": [
+          990.177,
+          202.607
+        ],
+        "FACIAL_R_Ear": [
+          969.792,
+          198.31
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          917.15,
+          231.802
+        ],
+        "FACIAL_C_Forehead": [
+          915.979,
+          196.759
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          972.151,
+          217.32
+        ],
+        "FACIAL_L_Jawline": [
+          964.269,
+          251.365
+        ],
+        "FACIAL_R_Jawline": [
+          949.109,
+          246.824
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          930.018,
+          193.194
+        ],
+        "FACIAL_R_ForeheadOut": [
+          918.928,
+          191.161
+        ],
+        "FACIAL_L_CheekOuter": [
+          941.99,
+          219.017
+        ],
+        "FACIAL_R_CheekOuter": [
+          929.788,
+          216.794
+        ],
+        "FACIAL_C_LipUpper": [
+          927.539,
+          243.81
+        ],
+        "FACIAL_C_LipLower": [
+          930.439,
+          250.632
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "dean": {
+        "FACIAL_L_Eye": [
+          930.256,
+          201.282
+        ],
+        "FACIAL_R_Eye": [
+          922.184,
+          199.314
+        ],
+        "FACIAL_L_Pupil": [
+          923.0,
+          204.631
+        ],
+        "FACIAL_R_Pupil": [
+          914.983,
+          202.476
+        ],
+        "FACIAL_L_EyeParallel": [
+          930.253,
+          201.278
+        ],
+        "FACIAL_R_EyeParallel": [
+          922.184,
+          199.314
+        ],
+        "FACIAL_L_Ear": [
+          988.838,
+          199.365
+        ],
+        "FACIAL_R_Ear": [
+          969.623,
+          194.965
+        ],
+        "FACIAL_C_NoseBridge": [
+          911.086,
+          200.271
+        ],
+        "FACIAL_C_NoseTip": [
+          913.601,
+          228.024
+        ],
+        "FACIAL_C_Forehead": [
+          912.981,
+          190.746
+        ],
+        "FACIAL_C_Chin1": [
+          929.402,
+          260.224
+        ],
+        "FACIAL_C_Chin2": [
+          930.724,
+          264.174
+        ],
+        "FACIAL_C_Chin3": [
+          935.658,
+          267.928
+        ],
+        "FACIAL_C_Jaw": [
+          968.52,
+          214.657
+        ],
+        "FACIAL_L_Jawline": [
+          966.573,
+          244.247
+        ],
+        "FACIAL_R_Jawline": [
+          952.372,
+          240.141
+        ],
+        "FACIAL_L_Jawline1": [
+          961.657,
+          253.943
+        ],
+        "FACIAL_R_Jawline1": [
+          947.886,
+          248.789
+        ],
+        "FACIAL_L_ForeheadOut": [
+          928.673,
+          188.529
+        ],
+        "FACIAL_R_ForeheadOut": [
+          917.468,
+          186.364
+        ],
+        "FACIAL_L_CheekOuter": [
+          941.29,
+          213.186
+        ],
+        "FACIAL_R_CheekOuter": [
+          929.776,
+          211.017
+        ],
+        "FACIAL_C_LipUpper": [
+          924.288,
+          244.51
+        ],
+        "FACIAL_C_LipLower": [
+          927.238,
+          251.239
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "aera": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "aoi": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "bruce": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "cameron": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "celeste": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "etta": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "isaiah": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "jelena": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "kelvin": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "mateo": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "omari": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "orlando": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "trey": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "tuya": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "victor": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "vivian": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      },
+      "walter": {
+        "FACIAL_L_Eye": [
+          936.901,
+          208.164
+        ],
+        "FACIAL_R_Eye": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Pupil": [
+          931.081,
+          210.692
+        ],
+        "FACIAL_R_Pupil": [
+          924.057,
+          208.853
+        ],
+        "FACIAL_L_EyeParallel": [
+          936.898,
+          208.166
+        ],
+        "FACIAL_R_EyeParallel": [
+          929.991,
+          206.397
+        ],
+        "FACIAL_L_Ear": [
+          988.75,
+          206.564
+        ],
+        "FACIAL_R_Ear": [
+          972.296,
+          202.773
+        ],
+        "FACIAL_C_NoseBridge": [
+          914.874,
+          207.412
+        ],
+        "FACIAL_C_NoseTip": [
+          921.223,
+          232.735
+        ],
+        "FACIAL_C_Forehead": [
+          922.511,
+          199.721
+        ],
+        "FACIAL_C_Chin1": [
+          930.385,
+          260.959
+        ],
+        "FACIAL_C_Chin2": [
+          930.963,
+          265.881
+        ],
+        "FACIAL_C_Chin3": [
+          935.297,
+          270.98
+        ],
+        "FACIAL_C_Jaw": [
+          970.579,
+          218.566
+        ],
+        "FACIAL_L_Jawline": [
+          967.305,
+          245.704
+        ],
+        "FACIAL_R_Jawline": [
+          955.649,
+          242.728
+        ],
+        "FACIAL_L_Jawline1": [
+          958.849,
+          261.344
+        ],
+        "FACIAL_R_Jawline1": [
+          944.412,
+          256.27
+        ],
+        "FACIAL_L_ForeheadOut": [
+          936.161,
+          196.899
+        ],
+        "FACIAL_R_ForeheadOut": [
+          926.195,
+          194.874
+        ],
+        "FACIAL_L_CheekOuter": [
+          947.449,
+          219.64
+        ],
+        "FACIAL_R_CheekOuter": [
+          937.979,
+          217.744
+        ],
+        "FACIAL_C_LipUpper": [
+          931.46,
+          245.118
+        ],
+        "FACIAL_C_LipLower": [
+          935.267,
+          251.849
+        ],
+        "head": [
+          986.414,
+          222.273
+        ],
+        "neck_01": [
+          1017.312,
+          269.83
+        ],
+        "neck_02": [
+          1002.288,
+          246.721
+        ]
+      }
     }
   },
-  "guides": {
-    "lead": [[1.000264, 0.03349, -8.140944], [-0.03349, 1.000264, 6.272763]],
-    "other": [[1.01847, 0.202263, -35.060342], [-0.202263, 1.01847, 27.895776]]
-  },
-  "braids": {
+  "bodyFits": {
     "lead": {
-      "cap": [[156.2,152.8],[161.4,117.5],[186.3,102.5],[204.9,94.8],[230.3,94.0],[254.5,101.9],[264.9,115.0],[268.6,126.9],[247.7,115.9],[234.8,115.4],[217.3,113.0],[207.2,116.2],[190.3,119.2],[176.4,135.6],[171.6,154.6],[165.6,175.0],[156.0,177.2]],
-      "strands": [
-        [5,[[172.0,120.9],[168.8,140.4],[169.0,160.3],[166.8,180.2],[160.1,189.5]]],
-        [5,[[179.6,116.7],[172.6,137.0],[172.7,158.3],[172.5,176.4],[167.1,191.1]]],
-        [5,[[188.2,112.4],[177.4,134.5],[176.3,154.2],[177.8,172.3],[175.6,188.6],[171.2,193.4]]],
-        [4,[[198.0,110.7],[186.6,124.4],[181.3,141.3],[182.1,160.0],[186.5,179.8],[184.5,195.0]]],
-        [4,[[208.9,107.4],[198.3,120.6],[194.1,138.9],[192.6,158.3],[193.0,178.4],[194.1,195.7]]],
-        [4,[[216.2,112.1],[217.4,127.4],[217.0,146.5],[216.7,167.6],[216.1,189.5],[212.1,208.1]]],
-        [4,[[241.6,111.3],[238.9,130.7],[235.3,148.8],[232.7,167.9],[228.0,187.7],[220.3,212.8]]],
-        [4,[[249.6,110.9],[252.9,124.5],[252.3,142.6],[248.7,162.4],[246.2,179.4],[240.6,200.1]]],
-        [3.9,[[259.9,119.2],[264.7,135.7],[265.5,154.6],[264.8,170.9],[261.4,188.5],[257.5,205.9],[258.4,218.3]]]
+      "box": [
+        221,
+        263,
+        371,
+        377
+      ],
+      "points": [
+        [
+          465.395,
+          315.16,
+          76.359,
+          54.113,
+          3.738,
+          15.415
+        ],
+        [
+          425.06,
+          360.848,
+          57.849,
+          77.626,
+          7.077,
+          5.629
+        ],
+        [
+          531.148,
+          401.227,
+          60.143,
+          52.725,
+          14.47,
+          7.509
+        ],
+        [
+          540.924,
+          419.667,
+          47.563,
+          32.734,
+          7.393,
+          1.88
+        ],
+        [
+          376.281,
+          417.152,
+          84.001,
+          81.528,
+          11.456,
+          -1.554
+        ],
+        [
+          345.113,
+          458.577,
+          83.945,
+          72.818,
+          16.455,
+          -1.134
+        ],
+        [
+          434.726,
+          530.29,
+          52.56,
+          34.026,
+          -8.327,
+          -5.734
+        ],
+        [
+          265.504,
+          522.357,
+          81.38,
+          60.368,
+          -11.351,
+          0.304
+        ],
+        [
+          311.707,
+          571.544,
+          81.422,
+          67.823,
+          -8.957,
+          1.764
+        ]
+      ],
+      "light": [
+        [
+          532.8183,
+          396.3338,
+          27.5881,
+          27.5881,
+          0.055
+        ],
+        [
+          511.238,
+          428.4972,
+          33.7759,
+          18.9574,
+          -0.09
+        ]
       ]
     },
     "other": {
-      "cap": [[46.6,151.7],[50.6,127.5],[68.1,112.3],[85.0,101.9],[109.9,94.9],[133.6,99.4],[150.2,108.8],[161.3,122.1],[171.5,145.8],[175.8,165.1],[160.2,160.0],[150.1,142.3],[141.3,126.2],[125.7,119.5],[110.6,118.0],[91.9,123.7],[80.5,124.3],[67.5,130.6],[61.3,140.5]],
-      "strands": [
-        [4,[[74.5,120.6],[65.1,130.9],[69.2,153.8],[75.8,172.2],[81.2,189.1],[87.8,206.7],[96.4,223.7]]],
-        [4,[[84.5,115.8],[77.2,131.9],[78.4,147.0],[87.3,165.5],[95.4,182.8],[101.7,195.8],[107.9,210.9]]],
-        [4.5,[[95.1,116.4],[92.7,132.0],[99.9,150.2],[108.8,168.0],[116.5,184.7],[121.7,202.9],[125.4,217.0]]],
-        [4.5,[[107.9,109.0],[117.7,120.3],[127.8,140.5],[136.0,158.7],[141.4,176.2],[143.0,193.9],[146.8,211.4]]],
-        [4,[[126.4,118.3],[132.2,136.0],[139.0,151.5],[146.0,171.8],[147.9,187.3],[149.8,200.0]]],
-        [4.3,[[135.6,111.8],[145.7,124.0],[149.8,140.5],[154.8,155.7],[157.3,173.7],[156.8,201.2]]],
-        [5,[[141.9,116.1],[155.3,129.1],[159.3,146.5],[164.2,169.1],[167.8,184.8],[168.2,195.3]]],
-        [5,[[145.8,120.6],[157.8,132.6],[163.5,148.3],[168.7,167.9],[175.3,189.6]]],
-        [4,[[152.6,125.4],[161.8,139.2],[167.9,151.4],[171.9,168.5],[178.8,187.4]]]
+      "box": [
+        991,
+        238,
+        394,
+        391
+      ],
+      "points": [
+        [
+          1125.493,
+          292.356,
+          70.143,
+          53.747,
+          -4.001,
+          14.401
+        ],
+        [
+          1184.899,
+          347.924,
+          51.27,
+          76.487,
+          -7.341,
+          4.415
+        ],
+        [
+          1034.395,
+          372.463,
+          58.724,
+          56.201,
+          -14.781,
+          7.556
+        ],
+        [
+          1034.032,
+          400.669,
+          44.65,
+          37.082,
+          -7.44,
+          3.142
+        ],
+        [
+          1208.641,
+          389.621,
+          79.186,
+          81.709,
+          -10.383,
+          -1.752
+        ],
+        [
+          1245.214,
+          431.598,
+          81.659,
+          70.306,
+          -15.376,
+          -0.082
+        ],
+        [
+          1135.12,
+          514.466,
+          53.527,
+          32.099,
+          8.515,
+          -5.787
+        ],
+        [
+          1318.542,
+          501.45,
+          81.622,
+          62.703,
+          11.656,
+          1.653
+        ],
+        [
+          1277.953,
+          555.846,
+          77.863,
+          72.817,
+          7.837,
+          1.951
+        ]
+      ],
+      "light": [
+        [
+          1039.4875,
+          372.0658,
+          29.3695,
+          29.3695,
+          0.055
+        ],
+        [
+          1050.1028,
+          409.6626,
+          31.8664,
+          20.5197,
+          -0.09
+        ]
       ]
     }
-  },
-  "groomEdges": {
-    "curly-bob": {"other":[[0,267],[100,267],[108,250],[119,254],[130,254],[139,253],[148,249],[159,245],[169,247],[176,251],[183,249],[190,240],[199,229],[212,209],[399,202]]},
-    "layered-bob": {"lead":[[142.0,198.7],[156.3,200.8],[167.2,200.8],[176.0,197.1],[183.0,196.3],[189.8,191.3],[197.8,185.2],[204.0,184.6],[209.1,177.5],[216.0,174.5],[224.7,171.1],[234.6,168.2],[243.6,165.9],[254.6,164.7],[263.9,164.1],[271.9,152.6]],"other":[[34.9,142.7],[45.8,137.8],[59.6,142.9],[79.2,159.0],[94.8,169.0],[102.9,175.9],[107.1,190.2],[116.2,197.8],[123.2,197.4],[129.1,192.3],[133.9,189.7],[138.9,199.0],[141.5,205.0],[152.0,204.1],[169.3,207.0],[185.0,200.0]]},
-    "short-casual": {"lead":[[131.6,201.7],[164.3,197.0],[176.5,192.8],[186.8,183.8],[192.5,159.6],[198.2,150.1],[206.3,145.7],[214.3,148.4],[219.6,155.3],[224.7,159.2],[233.1,146.8],[243.9,136.4],[254.4,129.3],[269.8,129.2]],"other":[[34.8,145.1],[48.3,142.2],[65.8,147.0],[83.2,155.3],[96.4,162.1],[107.3,169.1],[112.7,165.9],[117.8,159.7],[123.5,156.5],[132.4,157.7],[139.5,164.4],[146.4,184.9],[157.7,196.0],[177.7,197.4]]},
-    "updo-buns": {"lead":[[103.3,197.6],[159.8,195.6],[172.8,191.9],[183.5,186.4],[192.2,175.3],[197.6,163.0],[203.3,154.8],[210.3,153.6],[217.4,156.3],[224.4,160.1],[230.6,166.9],[238.7,155.7],[247.1,147.3],[256.2,141.1],[264.8,129.7],[275.0,125.6]],"other":[[38.3,147.8],[47.8,143.9],[64.5,144.7],[78.6,154.2],[92.1,163.6],[103.2,175.5],[114.2,179.9],[119.3,170.9],[124.2,163.7],[131.2,163.2],[138.9,171.7],[147.8,179.4],[158.9,186.5],[176.8,192.3],[206.2,196.8]]}
   }
 }

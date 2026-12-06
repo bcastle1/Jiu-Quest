@@ -35,7 +35,7 @@ export async function loadComponent(path, imports) {
 // Hooks for one component at a time. render() is one commit: the component
 // runs, then the effects whose inputs changed, again while an effect changes
 // state. A handler called between renders changes state as an event would.
-export function createHookRunner() {
+export function createHookRunner(commit) {
   const slots = [];
   let cursor = 0;
   let effects = [];
@@ -65,6 +65,10 @@ export function createHookRunner() {
       effects.push(() => { slot.cleanup?.(); slot.cleanup = effect(); slot.deps = deps; });
     },
     useId: () => ':clip:',
+    unmount() {
+      for (const slot of slots) slot.cleanup?.();
+      slots.length=0;
+    },
     render(component, props) {
       for (let pass = 0; pass < 10; pass += 1) {
         cursor = 0;
@@ -73,6 +77,7 @@ export function createHookRunner() {
         runner.rendering = true;
         let tree;
         try { tree = component(props); } finally { runner.rendering = false; }
+        commit?.(tree);
         for (const effect of effects) effect();
         if (!changed) return tree;
       }

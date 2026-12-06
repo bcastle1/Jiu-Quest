@@ -46,7 +46,7 @@
   background: #000;
 }
 
-.unreal-clip-viewport video {
+.unreal-clip-viewport :is(video, .stance-animation-canvas) {
   display: block;
   width: 100%;
   height: 100%;
@@ -60,7 +60,7 @@
   aspect-ratio: var(--clip-ratio);
 }
 
-.unreal-clip-stage[data-camera="film"] .unreal-clip-viewport video {
+.unreal-clip-stage[data-camera="film"] .unreal-clip-viewport :is(video, .stance-animation-canvas) {
   object-fit: contain;
   object-position: center;
 }
@@ -167,6 +167,16 @@
   font-size: 0.78rem;
 }
 
+/* Anchor each Arena picture at the same point during a cut. On narrow
+   stages, longer technique and draft headings can wrap beneath the picture. */
+.mat-window :is(.unreal-clip-stage, .unreal-clip-frame) {
+  display: flex;
+  flex-direction: column;
+}
+@container unreal-clip (max-width: 619.99px) {
+  .mat-window .unreal-clip-viewport { order: -1; }
+}
+
 /* Wide enough for the athletes to stand clear of the corners: the picture is
    trimmed a little above and below, and the heading, controls and legend sit
    on its dark margins, so the stage is no taller than the picture. */
@@ -241,9 +251,9 @@
      shell and Muay Thai guard show rows 80 to 720 to keep the near foot in
      frame. The handover still uses the same crop as the video.
      tools/test_stance_picker.mjs checks the measured head and foot rows. */
-  .unreal-clip-stage[data-kind="stance"][data-move="stance_boxing"][data-camera="front"] .unreal-clip-viewport video,
+  .unreal-clip-stage[data-kind="stance"][data-move="stance_boxing"][data-camera="front"] .unreal-clip-viewport :is(video, .stance-animation-canvas),
   .unreal-clip-stage[data-kind="stance"][data-move="stance_boxing"][data-camera="front"] .unreal-clip-viewport .unreal-clip-handover,
-  .unreal-clip-stage[data-kind="stance"][data-move="stance_muay_thai"][data-camera="front"] .unreal-clip-viewport video,
+  .unreal-clip-stage[data-kind="stance"][data-move="stance_muay_thai"][data-camera="front"] .unreal-clip-viewport :is(video, .stance-animation-canvas),
   .unreal-clip-stage[data-kind="stance"][data-move="stance_muay_thai"][data-camera="front"] .unreal-clip-viewport .unreal-clip-handover {
     object-position: 50% 100%;
   }
@@ -402,3 +412,5 @@
     min-width: 0;
   }
 }
+
+.stance-loading { position: absolute; inset: 0; display: grid; place-items: center; color: white; }

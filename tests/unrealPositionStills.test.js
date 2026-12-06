@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { HELD_UNREAL_POSITION_STILLS, UNREAL_POSITION_STILLS, chooseUnrealPositionStill, findUnrealPositionStill, unrealPositionTints } from '../src/unreal/positionStills.js';
 import { createArenaState, getArenaSnapshot } from '../src/arena/outcome.js';
 import { beltColors } from '../src/data/curriculum.js';
+import standingArt from '../src/unreal/standingAnimationArt.json' with { type:'json' };
 
 const repoPath = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const repoFile = (path) => readFileSync(repoPath(path));
@@ -49,15 +50,20 @@ test('stills name real Arena pictures, with no repeats and no stray files', () =
   for (const still of UNREAL_POSITION_STILLS) {
     for (const family of still.families) assert.equal(snapshotOf(family).key, still.position, `${family} is pictured by ${still.position}`);
   }
+  const expected = UNREAL_POSITION_STILLS.flatMap(still=>Object.values(still.layers));
+  if (standingArt.front?.still) expected.push(...Object.values(standingArt.front.still.layers));
+  for (const view of Object.values(standingArt)) if (view.otherMask) expected.push(view.otherMask);
   const published = [];
   for (const position of readdirSync(repoPath('public/assets/unreal-positions'))) {
     for (const file of readdirSync(repoPath(`public/assets/unreal-positions/${position}`))) {
-      // The face catalog tests open the body, collar and groom assets for both roles.
-      if (file === 'heads' || (position === 'standing' && ['presets', 'hair-bases', 'hairstyles', 'feminine', 'shoulders'].includes(file))) continue;
+      // The face and Classic appearance suites verify the assets inside these folders.
+      if (position === 'standing' && ['classic','shoulders'].includes(file)) continue;
+      if (['standing','standing-front'].includes(position) &&
+          ['heads','presets','hair-bases','hairstyles','feminine','head-masks'].includes(file)) continue;
       published.push(`/assets/unreal-positions/${position}/${file}`);
     }
   }
-  assert.deepEqual(published.sort(), UNREAL_POSITION_STILLS.flatMap((still) => Object.values(still.layers)).sort());
+  assert.deepEqual(published.sort(), expected.sort());
 });
 
 test('only the standing position has an Unreal still so far', () => {
@@ -102,14 +108,14 @@ test('the personalized standing scene uses the revised native stance and verifie
   assert.equal(chooseUnrealPositionStill(snapshotOf('standing'), ['standing']), null);
   // The same native sequence supplies the personalized still and the side-view stance loop.
   assert.deepEqual([standing.sourceClip, standing.sourceFrame, standing.sourceSequence], [
-    'standing_stance/fighter-side.mp4', 0, '/Game/StandingPortrait_20261205_v3final/LS_StandingReference',
+    'standing_stance/fighter-side.mp4', 0, '/Game/StandingPortrait_20261206_v4a/LS_StandingReference',
   ]);
   assert.deepEqual({ ...standing.sources }, {
-    'base.png': 'e5995cb6b7a7b4e256ba2fa42e1b0b56c76fcd26a3ce5ce90f6178a7e5ec3cf5',
-    'lead-gi-white.png': '180d376c9e8b8b5e221b344ad6664471968afd6321629883e1aae45e82117b54',
-    'other-gi-white.png': '240c9cfa493f7040af674ded8ceda861c83e3de45b72ede7f324229119a961bc',
-    'lead-belt-white.png': '84f612f14c450bafb804d07ce6d4f10e850ccecd80d5859c62c0a6e34cad3e0f',
-    'other-belt-white.png': '69b0882cd52a0f162862b24c6dc0a53d03b9a85563237c19bad3992144d2671c',
+    'base.png': '693a5824627015913ef0b510de489a84c0d164a2d3b69c9463474fe0a88f34db',
+    'lead-gi-white.png': '6062e72642d4b09db64bb75635de8f8f5dba07ea2d3d51ecb77ead664fc5bd93',
+    'other-gi-white.png': '18b88892d65a5075f9b62221ed5b5f6615079e57282695fe2e03727e04ae1348',
+    'lead-belt-white.png': 'e5aecfed9a947846dd951d3381359bcd00fd06af7309e8f5b289d1a3b88b21ca',
+    'other-belt-white.png': '707cfef43254abb7fd0f64ec0535455446584e34f18fefbd3ec43f9ea688d3fd',
   });
 });
 
@@ -134,7 +140,8 @@ test('each layer takes its own athlete\'s color, and only a safe color', () => {
 
 test('the snapshot stage asks the selection rule for Unreal-look players and keeps the classic picture as the fallback', () => {
   const stage = repoFile('src/components/GrapplingSnapshotStage.jsx').toString('utf8');
-  assert.match(stage, /const unreal = unrealStills && usesUnrealAthlete\(fighter\) \? chooseUnrealPositionStill\(snapshot\) : null;/);
+  assert.match(stage, /const unreal = unrealStills && !mixedStanding && usesUnrealAthlete\(fighter\) \? chooseUnrealPositionStill\(snapshot\) : null;/);
+  assert.match(stage, /mixedStanding\s*\? drawNeutral\('side', JSON\.parse\(castKey\)\)/);
   // The Lab describes a grip exchange for Standing, which the classic picture shows and the still does not.
   assert.match(repoFile('src/components/GrapplingPositionLab.jsx').toString('utf8'), /<GrapplingSnapshotStage [^>]*unrealStills=\{false\} \/>/);
   assert.match(stage, /const showStill = Boolean\(unreal\) && stillStatus !== 'error';/);

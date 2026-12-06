@@ -13,7 +13,7 @@ export function standingMediaVersion(publicDir) {
       const name = relative + entry.name;
       if (entry.isDirectory()) {
         addDirectory(name + '/');
-      } else if (entry.isFile() && /\.(?:webp|mp4)$/.test(name)) {
+      } else if (entry.isFile() && /\.(?:webp|mp4|png|json)$/.test(name)) {
         digest.update(name).update('\0');
         digest.update(createHash('sha256').update(readFileSync(join(publicDir, name))).digest());
       }

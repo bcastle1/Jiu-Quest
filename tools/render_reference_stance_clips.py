@@ -14,20 +14,15 @@ import sys
 
 import unreal
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "standing_rig"))
-from animate_reference_idle import moving_sequence
-from fit_reference_stance import fitted_jacket, sequence_for as fit_sequence
-from prepare_reference_gi_collar import prepare as prepare_collar
-
 ROOT = Path(os.environ["JIUQUEST_NATIVE_ROOT"])
 SEQUENCE = os.environ["JIUQUEST_STANDING_SEQUENCE"]
 config = Path(os.environ["JIUQUEST_STANDING_OFFSETS"]).read_bytes()
 recipe = json.loads(config)
 offsets = recipe.get("roles", recipe)
 folder = SEQUENCE.rsplit("/", 1)[0]
-source_digest = hashlib.sha256(config).hexdigest()[:10]
-destination = folder + "/Arena_" + source_digest
-motion_folder = "/Game/StandingReferenceMotionV1/Source_" + source_digest
+pose_digest = hashlib.sha256(config).hexdigest()
+destination = folder + "/Arena_" + pose_digest[:10]
+completion_tag = "JiuQuestStandingSource"
 job = "reference_stance_clip"
 assets = unreal.EditorAssetLibrary
 sys.path.insert(0, str(ROOT / "athletic-motion-20261118/baseline-lib"))
@@ -55,34 +50,54 @@ def partial_rotation(q, weight):
 
 def greeting_animation(source, role):
     target = destination + "/" + source.get_name()
-    if assets.does_asset_exist(target):
-        return unreal.load_asset(target)
-    animation = assets.duplicate_asset(source.get_path_name(), target)
+    animation = unreal.load_asset(target) if assets.does_asset_exist(target) else None
+    if animation and assets.get_metadata_tag(animation, completion_tag) == pose_digest:
+        return animation
+    if animation is None:
+        animation = assets.duplicate_asset(source.get_path_name(), target)
     assert animation and animation.get_path_name().startswith(destination + "/")
     options = unreal.AnimPoseEvaluationOptions()
     options.evaluation_type = unreal.AnimDataEvalType.RAW
     options.should_retarget = False
     options.extract_root_motion = False
     options.incorporate_root_motion_into_pose = True
-    delta = offsets[role]["deltaLocalByBone"]
-    positions = offsets[role].get("offsetLocalCmByBone", {})
-    tracks = {name: ([], [], []) for name in dict.fromkeys([*delta, *positions])}
+    reference = unreal.load_asset(folder + "/AS_StandingReference_" + role)
+    assert reference, "Missing accepted standing animation for " + role
+    first = unreal.AnimPoseExtensions.get_anim_pose_at_frame(reference, 0, options)
     count = unreal.AnimationLibrary.get_num_keys(source)
+    # The 99-frame sequence places a 97-frame gesture between its two
+    # neutral holds. The gesture asset also carries one closing sample.
+    assert count == 98, f"Unexpected native greeting sample count: {count}"
+    model = animation.get_editor_property("data_model_interface")
+    names = [str(name) for name in model.get_bone_track_names()]
+    targets = {name: unreal.AnimPoseExtensions.get_bone_pose(first, name, unreal.AnimPoseSpaces.LOCAL) for name in names}
+    # Preserve the greeting's timing and movement. Correct its two resting
+    # poses relative to the original endpoint on that end of the clip.
+    corrections = []
+    for endpoint in (0, count-2):
+        original = unreal.AnimPoseExtensions.get_anim_pose_at_frame(source, endpoint, options)
+        side = {}
+        for name, target_pose in targets.items():
+            start = unreal.AnimPoseExtensions.get_bone_pose(original, name, unreal.AnimPoseSpaces.LOCAL)
+            q, end = start.rotation, target_pose.rotation
+            side[name] = (target_pose.translation - start.translation,
+                          product([end.x,end.y,end.z,end.w], [-q.x,-q.y,-q.z,q.w]),
+                          target_pose.scale3d - start.scale3d)
+        corrections.append(side)
+    tracks = {name: ([], [], []) for name in names}
     for frame in range(count):
-        pose = unreal.AnimPoseExtensions.get_anim_pose_at_frame(source, frame, options)
+        pose = unreal.AnimPoseExtensions.get_anim_pose_at_frame(source, min(frame, count-2), options)
         distance = max(0, min(frame, count - 2 - frame))
         u = min(1., distance / 19.)
         weight = 1. - u*u*(3. - 2.*u)
         for bone in tracks:
             raw = unreal.AnimPoseExtensions.get_bone_pose(pose, bone, unreal.AnimPoseSpaces.LOCAL)
+            position, correction, scale = corrections[int(frame >= count//2)][bone]
             q = raw.rotation
-            rotation = delta.get(bone, (0., 0., 0., 1.))
-            changed = product(partial_rotation(rotation, weight), [q.x, q.y, q.z, q.w])
-            dx, dy, dz = positions.get(bone, (0., 0., 0.))
-            t = raw.translation
-            tracks[bone][0].append(unreal.Vector(t.x + weight*dx, t.y + weight*dy, t.z + weight*dz))
-            tracks[bone][1].append(unreal.Quat(*changed))
-            tracks[bone][2].append(raw.scale3d)
+            rotation = product(partial_rotation(correction, weight), [q.x,q.y,q.z,q.w])
+            tracks[bone][0].append(raw.translation + position * weight)
+            tracks[bone][1].append(unreal.Quat(*rotation))
+            tracks[bone][2].append(raw.scale3d + scale * weight)
     controller = unreal.AnimSequencerController()
     controller.set_model(animation.get_editor_property("data_model_interface"))
     controller.open_bracket("Match the neutral standing pose at the greeting endpoints", False)
@@ -91,15 +106,18 @@ def greeting_animation(source, role):
             assert controller.set_bone_track_keys(bone, *keys, False), bone
     finally:
         controller.close_bracket(False)
+    assets.set_metadata_tag(animation, completion_tag, pose_digest)
     assert assets.save_loaded_asset(animation, False)
     return animation
 
 
 def sequence_for(source, greeting):
     target = destination + "/" + source.rsplit("/", 1)[1]
-    if assets.does_asset_exist(target):
+    sequence = unreal.load_asset(target) if assets.does_asset_exist(target) else None
+    if sequence and assets.get_metadata_tag(sequence, completion_tag) == pose_digest:
         return target
-    sequence = assets.duplicate_asset(source, target)
+    if sequence is None:
+        sequence = assets.duplicate_asset(source, target)
     assert sequence and sequence.get_path_name().startswith(destination + "/")
     bound_roles = set()
     for binding in sequence.get_bindings():
@@ -113,14 +131,21 @@ def sequence_for(source, greeting):
                     continue
                 role = original.get_name().rsplit("_", 1)[-1]
                 assert role in offsets, "Unexpected skeletal animation " + original.get_name()
-                if greeting:
+                if greeting and original.get_name().startswith('AS_MO_match_greeting_'):
+                    assert section.get_start_frame() == 1 and section.get_end_frame() == 98
                     params.animation = greeting_animation(original, role)
                 else:
                     params.animation = unreal.load_asset(folder + "/AS_StandingReference_" + role)
+                    if greeting:
+                        # The original opening held the old loop's middle frame.
+                        # The selected-pair animation starts on neutral frame zero.
+                        params.start_frame_offset = unreal.FrameNumber(0)
+                        params.first_loop_start_frame_offset = unreal.FrameNumber(0)
                 assert params.animation
                 section.set_editor_property("params", params)
                 bound_roles.add(role)
     assert bound_roles == {"Attacker", "Defender"}
+    assets.set_metadata_tag(sequence, completion_tag, pose_digest)
     assert assets.save_loaded_asset(sequence, False)
     return target
 
@@ -138,29 +163,12 @@ def shot():
         spec["sequence"] = sequence_for(spec["sequence"], greeting)
     if spec.get("probeSequence"):
         spec["probeSequence"] = sequence_for(spec["probeSequence"], False) if "opponent" in view else SEQUENCE
-    def final_sequence(source, is_greeting=False):
-        fitted = fit_sequence(source, motion_folder + "/FittedNapeV1", is_greeting)
-        return moving_sequence(fitted, motion_folder + "/MovingIdleV1", is_greeting)
-
-    if greeting:
-        final_sequence(SEQUENCE)
-    spec["sequence"] = final_sequence(spec["sequence"], greeting)
-    if spec.get("probeSequence"):
-        spec["probeSequence"] = final_sequence(spec["probeSequence"])
-    outfits = set(spec["outfitMeshes"].values())
-    accepted = "/Game/AthleticFit_20261117/MotionNapeV1/SK_standing_gi_AthleticNapeV1"
-    if outfits != {accepted + "." + accepted.rsplit("/", 1)[1]}:
-        raise ValueError("Expected the motion capture's athletic standing gi on both actors")
-    output = Path(os.environ["CLAUDELOOK_OUT"])
-    package = "/Game/AthleticFit_20261117/StandingReferenceCollarV1/SK_MovingStandingGi"
-    patch = output / "standing-gi-collar.json"
-    if not assets.does_asset_exist(package):
-        prepare_collar(ROOT / "out/athletic-20261117-inspect-v1/standing-gi.json",
-                       ROOT / "out/athletic-motion-20261118-author-nape-v1/standing-gi-readback.json", patch)
-    jacket = fitted_jacket(patch, package, output / "standing-gi-collar-native.json")
-    spec["outfitMeshes"] = {role: jacket for role in spec["outfitMeshes"]}
-    if greeting:
-        spec["frames"] = list(range(99))
+    # Use the published portrait garments on every frame, including the
+    # central greeting that rises above the neutral shoulder line.
+    spec["outfitMeshes"] = {
+        role: "/Game/AthleticFit_20261117/V1/" + mesh + "." + mesh
+        for role, mesh in (("Attacker", "SK_standing_tail_gi_AthleticV1"), ("Defender", "SK_standing_gi_AthleticV1"))
+    }
     spec.update(job=job, stem="pose-{frame:04d}", spatialSamples=32, renderWarmUp=32,
                 engineWarmUp=32, timeoutSeconds=2600)
     return spec

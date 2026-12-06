@@ -260,7 +260,7 @@ test('a match starts from Standing Start, Kneeling Start, any Position Start opt
   assert.match(app, /const startCombat = \(npc = combat\.npc, startPosition = fighter\.startPose\) => \{/);
   assert.match(app, /\n {6}\.\.\.createArenaState\(startPosition\),\r?\n {6}startPosition,\r?\n/);
   // The Overview's Open Arena button starts from the profile's start pose, one of the profile's options.
-  assert.deepEqual([...app.matchAll(/\bstartCombat\(([^()]*)\)/g)].map((match) => match[1]), ['npcs[0], fighter.startPose']);
+  assert.deepEqual([...app.matchAll(/\bstartCombat\(([^()]*)\)/g)].map((match) => match[1]), ['']);
   assert.deepEqual(profile, ['standing', 'kneeling']);
   assert.match(app, /label="Start position"\r?\n\s+value=\{fighter\.startPose\}\r?\n\s+options=\{\["standing", "kneeling"\]\}\r?\n\s+onChange=\{\(startPose\) => updateFighter\(\{ startPose \}\)\}/);
   assert.match(source('src/storage.js'), /startPose: overrides\.startPose \?\? "standing",/);

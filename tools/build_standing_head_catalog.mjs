@@ -29,6 +29,8 @@ for (const folder of captureFolders) {
   assert.equal(report.athletic.configSha256, pack.athleticRender.configSha256, dir);
   assert.equal(result.expectedStills, result.outputs.length, dir);
   assert.equal(result.stills, result.outputs.length, dir);
+  assert.ok(Number.isInteger(report.spec.spatialSamples) && report.spec.spatialSamples > 0, dir);
+  for (const capture of report.captures) assert.equal(capture.mrqReport.spatialSamples, report.spec.spatialSamples, dir);
   for (const shot of result.outputs) {
     assert.deepEqual([shot.camera, shot.frame, shot.set, shot.width, shot.height], ['side', 0, 'dojo_tatami', 2560, 1440], shot.file);
     assert.equal(shot.file, basename(shot.file));
@@ -38,7 +40,7 @@ for (const folder of captureFolders) {
     assert.deepEqual([data.length, sha(data)], [shot.bytes, shot.sha256], file);
     entries.set(shot.file, { file, bytes: data.length, sha256: shot.sha256 });
   }
-  runs.push({ scene: 'standing', out: dir, stills: result.stills, planSha256: report.planSha256,
+  runs.push({ scene: 'standing', out: dir, stills: result.stills, spatialSamples: report.spec.spatialSamples, planSha256: report.planSha256,
     athleticConfigSha256: report.athletic.configSha256, reportSha256: sha(readFileSync(join(dir, 'report.json'))) });
 }
 function replaceStandingShots(value) {
@@ -55,7 +57,10 @@ function replaceStandingShots(value) {
 }
 pack.standing = replaceStandingShots(pack.standing);
 assert.equal(entries.size, 0, 'Unassigned native captures: ' + [...entries.keys()].join(', '));
-pack.standingRender = { ...pack.standingRender, sequence };
+// Different camera runs can use different spatial sample counts. Keep that
+// information with the individual native receipts instead of the shared label.
+pack.renderer = pack.renderer?.replace(/, \d+ spatial samples per still$/, '');
+pack.standingRender = { ...pack.standingRender, sequence, spatialSamples: [...new Set(runs.map(run => run.spatialSamples))].sort((a,b) => a-b) };
 pack.runs = [...pack.runs.filter(row => row.scene !== 'standing'), ...runs];
 pack.madeOnUtc = new Date().toISOString();
 pack.note = 'The front captures retain their original V2 catalog. Standing captures use the indicated portrait sequence and the same V2 wardrobe and head plans.';

@@ -485,7 +485,7 @@ test('Training and the Arena hand the stage the clip id beside the engine move i
   assert.match(app, /const trainingClip = clipMoveId === legHookTakedownTrainingClip\.moveId \? legHookTakedownTrainingClip : undefined;/);
   // The heading leaves the clip out once that clip has given way; the stage keeps its clip id.
   assert.match(app, /const movementPreview = techniqueMoves\(\{ engine: renderer, moveId: resolveUnityMove\(selectedMove\.id\), clipMoveId: clipGaveWay === clipMoveId \? null : clipMoveId, trainingClip, search: window\.location\.search, views: gameplayClipViews \}\);/);
-  assert.match(app, /<GrapplingStage onRendererChange=\{setRenderer\} moveId=\{resolveUnityMove\(selectedMove\.id\)\} clipMoveId=\{clipMoveId\} trainingClip=\{trainingClip\} onClipUnavailable=\{setClipGaveWay\} moveLabel=\{selectedMove\.name\} /);
+  assert.match(app, /<GrapplingStage onRendererChange=\{setRenderer\} fallbackLabel="Position reference" moveId=\{resolveUnityMove\(selectedMove\.id\)\} clipMoveId=\{clipMoveId\} trainingClip=\{trainingClip\} onClipUnavailable=\{setClipGaveWay\} moveLabel=\{selectedMove\.name\} /);
 
   // Arena: the clip of the settled exchange beside Unity's playback, which
   // stays as it was. An exchange that asks for no clip passes null, so the
@@ -720,7 +720,7 @@ test('Training remembers which clip gave way only while that technique is open, 
   assert.equal(app.match(/\bsetClipGaveWay\b/g).length, 3, 'declared, cleared on a new technique, handed to the stage');
   assert.equal(app.match(/\bclipGaveWay\b/g).length, 2, 'declared, and read by the heading only');
   // The stage is told nothing new: it keeps the real clip id, so nothing remounts.
-  assert.match(app, /<GrapplingStage onRendererChange=\{setRenderer\} moveId=\{resolveUnityMove\(selectedMove\.id\)\} clipMoveId=\{clipMoveId\} trainingClip=\{trainingClip\} onClipUnavailable=\{setClipGaveWay\} /);
+  assert.match(app, /<GrapplingStage onRendererChange=\{setRenderer\} fallbackLabel="Position reference" moveId=\{resolveUnityMove\(selectedMove\.id\)\} clipMoveId=\{clipMoveId\} trainingClip=\{trainingClip\} onClipUnavailable=\{setClipGaveWay\} /);
   // Both the heading and the line under it follow movementPreview.
   assert.match(app, /<h3>\{movementPreview \? 'Movement preview' : 'Position reference'\}<\/h3>\s*<p>\{movementPreview \? 'Review the draft movement where a matching animation is available\. Follow the technique steps for the required setup\.' : 'A reference for the starting position\. Follow the steps below for the exact setup and full sequence\.'\}<\/p>/);
   // The Arena has no heading and passes no callback.
@@ -772,6 +772,7 @@ test('a technique clip tells its parent once, after it has handed over to its fa
     '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
     '../unreal/gameplayClips.js': asModule(`export { STRAIGHT_ARM_LOCK_CLIP_ID } from ${JSON.stringify(repoModule('src/unreal/gameplayClips.js'))}; export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);`),
     './OpeningOrbitDialog.jsx': standInComponent('OpeningOrbitDialog'),
+    './PersonalizedStance.jsx': standInComponent('PersonalizedStance'),
     '../unreal/clipPlayback.js': repoModule('src/unreal/clipPlayback.js'),
     './UnrealClipStage.css': null,
   });
@@ -848,14 +849,9 @@ test('a technique clip tells its parent once, after it has handed over to its fa
 
   // A stance clip never calls it.
   {
-    const runner = globalThis.__hookRunner = createHookRunner();
-    const told = [];
-    const { component, props } = stageFor({ moveId: 'standing_stance', fallback, onUnavailable: () => told.push('told') });
-    assert.equal(component.name, 'StanceClip');
-    const tree = runner.render(component, props);
-    video(tree).props.onError();
-    assert.equal(runner.render(component, props), fallback);
-    assert.deepEqual(told, []);
+    const { component, props } = stageFor({ moveId: 'standing_stance', fallback });
+    assert.equal(component.name, 'PersonalizedStance');
+    assert.equal(Object.hasOwn(props, 'onUnavailable'), false);
   }
 });
 
@@ -926,7 +922,7 @@ test('GrapplingStage hands onClipUnavailable to the technique clip stage only, a
   const stance = findElement(idle, named('UnrealClipStage'));
   assert.equal(stance.props.key, 'stance');
   assert.equal(Object.hasOwn(stance.props, 'onUnavailable'), false);
-  assert.equal(findElement(stance.props.fallback, named('UnityGrapplingStage')).props.onClipUnavailable, undefined);
+  assert.equal(stance.props.fallback, picture, 'the stance hands a failure to the saved standing picture');
   const selected = globalThis.__hookRunner.render(GrapplingStage, { ...callers.Arena, idleStanding: true, showStandingFighters: true });
   assert.equal(findElement(selected, named('UnrealClipStage')), null);
   assert.equal(findElement(selected, (element) => element === picture), picture, 'the personalized standing picture is visible on the normal Unity release');

@@ -7,8 +7,12 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const [capturePath, sequence, reviewPath, flag] = process.argv.slice(2);
-assert.ok(capturePath && sequence?.startsWith('/Game/') && reviewPath && (!flag || flag === '--install'),
+const [capturePath, sequence, reviewPath, ...options] = process.argv.slice(2);
+const settingsIndex = options.indexOf('--settings');
+const settings = settingsIndex >= 0 ? options.splice(settingsIndex, 2)[1] : null;
+assert.ok(settingsIndex < 0 || settings, 'Supply --settings with a wardrobe registration file');
+const install = options.includes('--install');
+assert.ok(capturePath && sequence?.startsWith('/Game/') && reviewPath && options.every(arg => arg === '--install'),
   'Supply the native job, its accepted sequence and a review directory');
 const root = fileURLToPath(new URL('..', import.meta.url));
 const capture = resolve(capturePath), review = resolve(reviewPath);
@@ -61,12 +65,13 @@ await writeFile(join(pack, 'positions.json'), JSON.stringify(entries, null, 2));
 const moduleFile = join(review, 'positionStills.data.mjs');
 const layers = join(review, 'layers');
 const build = spawnSync(process.execPath, [join(root, 'tools/build_unreal_position_layers.mjs'), pack,
-  '--public', layers, '--module', moduleFile, '--debug', join(review, 'wardrobe')], { encoding: 'utf8' });
+  '--public', layers, '--module', moduleFile, '--debug', join(review, 'wardrobe'),
+  ...(settings ? ['--settings', resolve(settings)] : [])], { encoding: 'utf8' });
 assert.equal(build.status, 0, build.stderr);
 await writeFile(join(review, 'wardrobe-report.json'), build.stdout);
 const [still] = (await import(pathToFileURL(moduleFile))).default;
 assert.equal(still.sourceSequence, sequence);
-if (flag === '--install') {
+if (install) {
   for (const url of Object.values(still.layers)) {
     await copyFile(join(layers, 'standing', url.split('/').pop()), join(root, 'public', url));
   }

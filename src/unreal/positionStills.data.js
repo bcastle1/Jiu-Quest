@@ -10,7 +10,7 @@ const stills = [
     "height": 1080,
     "camera": "side",
     "sourceClip": "standing_stance/fighter-side.mp4",
-    "sourceSequence": "/Game/StandingPortrait_20261205_v3final/LS_StandingReference",
+    "sourceSequence": "/Game/StandingPortrait_20261206_v4a/LS_StandingReference",
     "sourceFrame": 0,
     "poseReviewed": false,
     "layers": {
@@ -24,40 +24,56 @@ const stills = [
     },
     "files": {
       "base": {
-        "bytes": 70562,
-        "sha256": "3fb9555798104fa53027f475f712db6feaed7defb1404bce10c3ff667773cdc1"
+        "bytes": 68694,
+        "sha256": "4c585922757ce60267102060a3b4a6e852efc5484d587e1d9f2f7d4b39a60ae9"
       },
       "leadBelt": {
-        "bytes": 5544,
-        "sha256": "dddd6ed8085b07e0dde0396a55ef07a46b05de04b445537b592a3b1bacd2dbbf"
+        "bytes": 5404,
+        "sha256": "bda9e5be3094163a82c4a896e58ef678dd3feba7bcbe633bad77a7ad2d727321"
       },
       "leadJacket": {
-        "bytes": 16636,
-        "sha256": "05fc7b9673f2aedf4242904c62e6304c0f8c47a817668388abf95dc5b4b5012e"
+        "bytes": 18018,
+        "sha256": "4b40b22e11fd7b9faf2f498910623cd84d05e1a3bf579d89455a4eaa1c3fc1b0"
       },
       "leadPants": {
-        "bytes": 14814,
-        "sha256": "40f870290fad3a0f9ad6cf89db62a5d75a5a5332f4585bcd29042805696c8083"
+        "bytes": 14154,
+        "sha256": "ea108bfd83e4b3e9dca0559f3b02d03a04ed34bed3e2630932f3fd4cad288076"
       },
       "otherBelt": {
-        "bytes": 6916,
-        "sha256": "0e0ba6eb226273fcbdcfaf79caee3e99b08f9aed0f757adc31917d3bab87ccd9"
+        "bytes": 5802,
+        "sha256": "a8396a3b1c6b55d66a7fb7664d95aaea59cc6cb66c8c0f2361710ca07186f8a4"
       },
       "otherJacket": {
-        "bytes": 14724,
-        "sha256": "34827f889f4f09ab7565446126b801b27887ce3a93a2174dcca0f812f8029f1d"
+        "bytes": 16626,
+        "sha256": "ecb09d53f8e4655e8a70313b50459fd8a8e6932720611f63e5cf1c81f90b347b"
       },
       "otherPants": {
-        "bytes": 16008,
-        "sha256": "d6fbe96d140ccb9f010fcb4a2a0ddf9c660af0d202bbf08d55ce14d050ea590a"
+        "bytes": 15592,
+        "sha256": "6572b513099adfda23b497ca43eada62432478de68547cebcc06f6c4b8f56464"
       }
     },
     "sources": {
-      "base.png": "e5995cb6b7a7b4e256ba2fa42e1b0b56c76fcd26a3ce5ce90f6178a7e5ec3cf5",
-      "lead-gi-white.png": "180d376c9e8b8b5e221b344ad6664471968afd6321629883e1aae45e82117b54",
-      "other-gi-white.png": "240c9cfa493f7040af674ded8ceda861c83e3de45b72ede7f324229119a961bc",
-      "lead-belt-white.png": "84f612f14c450bafb804d07ce6d4f10e850ccecd80d5859c62c0a6e34cad3e0f",
-      "other-belt-white.png": "69b0882cd52a0f162862b24c6dc0a53d03b9a85563237c19bad3992144d2671c"
+      "base.png": "693a5824627015913ef0b510de489a84c0d164a2d3b69c9463474fe0a88f34db",
+      "lead-gi-white.png": "6062e72642d4b09db64bb75635de8f8f5dba07ea2d3d51ecb77ead664fc5bd93",
+      "other-gi-white.png": "18b88892d65a5075f9b62221ed5b5f6615079e57282695fe2e03727e04ae1348",
+      "lead-belt-white.png": "e5aecfed9a947846dd951d3381359bcd00fd06af7309e8f5b289d1a3b88b21ca",
+      "other-belt-white.png": "707cfef43254abb7fd0f64ec0535455446584e34f18fefbd3ec43f9ea688d3fd"
+    },
+    "collarSources": {
+      "lead": {
+        "base": "693a5824627015913ef0b510de489a84c0d164a2d3b69c9463474fe0a88f34db",
+        "white": "6062e72642d4b09db64bb75635de8f8f5dba07ea2d3d51ecb77ead664fc5bd93",
+        "clothBase": "65ce89bc72f82f999547749ff096a40ab5c955f03fe8187be7ab8a486a621322",
+        "clothWhite": "070431e7f03040cc5a5573c19ae3862a7596a5d92bd3a0b8b23db92b8bcda5df",
+        "pixels": 0
+      },
+      "other": {
+        "base": "693a5824627015913ef0b510de489a84c0d164a2d3b69c9463474fe0a88f34db",
+        "white": "18b88892d65a5075f9b62221ed5b5f6615079e57282695fe2e03727e04ae1348",
+        "clothBase": "65ce89bc72f82f999547749ff096a40ab5c955f03fe8187be7ab8a486a621322",
+        "clothWhite": "84752a869623184a423f9bf4cb458f1567df46d5c3bb26e55d539870ad760475",
+        "pixels": 0
+      }
     }
   }
 ];
