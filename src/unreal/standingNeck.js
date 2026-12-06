@@ -28,6 +28,31 @@ function joinChinToThroat(neck, pixels, data, w, h) {
       }
       if (above && below && above+below<=neck.join+2) data[i*4+3]=permitted[i];
     }
+    return permitted;
+  }
+}
+
+function prepareExposedNape(data, pixels, visibleSkin, w, h) {
+  // The registered light field extends the nearest exposed skin sample into
+  // areas originally hidden by hair. Average that illumination across a small
+  // neighborhood before it meets the fine detail of the shaved portrait.
+  const stride=w+1, sums=new Uint32Array(stride*(h+1));
+  for (let y=0;y<h;y++) {
+    let rowSum=0;
+    for (let x=0;x<w;x++) {
+      rowSum+=data[(y*w+x)*4];
+      sums[(y+1)*stride+x+1]=sums[y*stride+x+1]+rowSum;
+    }
+  }
+  const radius=8;
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+    const i=y*w+x, at=i*4;
+    const x0=Math.max(0,x-radius), x1=Math.min(w,x+radius+1);
+    const y0=Math.max(0,y-radius), y1=Math.min(h,y+radius+1);
+    const sum=sums[y1*stride+x1]-sums[y0*stride+x1]-sums[y1*stride+x0]+sums[y0*stride+x0];
+    data[at]=sum/((x1-x0)*(y1-y0));
+    const skin=pixels[at]>pixels[at+1]*1.04 && pixels[at+1]>pixels[at+2]*.94;
+    if (skin) data[at+3]=Math.max(data[at+3],visibleSkin[i]*pixels[at+3]/255);
   }
 }
 
@@ -78,7 +103,7 @@ function shadeSelectedSkin(data, pixels, w, h, fallback) {
   }
 }
 
-function featherDonorEdge(target, data, pixels, w, h, x, y, helpers) {
+function featherDonorEdge(target, data, pixels, w, h, x, y, helpers, visibleSkin) {
   // The neutral image ends where its own gi begins. Feather its last skin
   // pixels into the selected neck where the posed native skin continues.
   const edge = new Uint8Array(w*h);
@@ -98,8 +123,23 @@ function featherDonorEdge(target, data, pixels, w, h, x, y, helpers) {
   const joinContext=join.getContext('2d');
   const feather=joinContext.createImageData(w,h);
   for (let i=0;i<edge.length;i++) {
-    const skinOpacity=pixels[i*4+3]/255;
-    feather.data[i*4+3]=data[i*4+3]*skinOpacity*(1-edge[i]/limit);
+    const at=i*4, skinOpacity=pixels[at+3]/255;
+    if (visibleSkin?.[i] && skinOpacity) {
+      // During the turn the body mask clips the portrait at the top of the
+      // native nape. Continue the same photographed skin behind that cut.
+      // The native visibility channel excludes the gi, hands and background.
+      // The last two portrait texels can already contain its old collar.
+      const t=Math.max(0,(edge[i]-2)/(limit-2));
+      const weight=visibleSkin[i]/255 * skinOpacity * t*t*(3-2*t);
+      for (let ch=0;ch<3;ch++) data[at+ch]+=(pixels[at+ch]-data[at+ch])*weight;
+    }
+    feather.data[at+3]=data[at+3]*skinOpacity*(1-edge[i]/limit);
+    if (visibleSkin && edge[i]<limit) {
+      // These pixels have already been joined on the underlying neck. Drawing
+      // the antialiased portrait edge over them again restores its dark fringe.
+      const opaqueBacking=Math.max(0,(data[at+3]-248)/7);
+      feather.data[at+3]=Math.max(feather.data[at+3],visibleSkin[i]*opaqueBacking);
+    }
   }
   joinContext.putImageData(feather,0,0);
   const foreground=target.getContext('2d');
@@ -111,7 +151,7 @@ function featherDonorEdge(target, data, pixels, w, h, x, y, helpers) {
 
 // The bare nape can become visible when a fighter turns. Fill its native
 // silhouette with the actual selected skin sampled around the visible join.
-export async function drawStandingNeck(ctx, target, source, head, left, top, helpers, fallback) {
+export async function drawStandingNeck(ctx, target, source, head, left, top, helpers, fallback, matchDonorLight) {
   const neck = head.neck;
   const [x,y,w,h] = neck.box;
   const patch = helpers.makeCanvas(w,h);
@@ -130,9 +170,11 @@ export async function drawStandingNeck(ctx, target, source, head, left, top, hel
     skin.resetTransform();
   }
   const pixels = skin.getImageData(0,0,w,h).data;
-  joinChinToThroat(neck,pixels,data,w,h);
+  const permitted=joinChinToThroat(neck,pixels,data,w,h);
+  const visibleSkin=matchDonorLight ? permitted : null;
+  if (visibleSkin) prepareExposedNape(data,pixels,visibleSkin,w,h);
   shadeSelectedSkin(data,pixels,w,h,fallback);
-  featherDonorEdge(target,data,pixels,w,h,x-left,y-top,helpers);
+  featherDonorEdge(target,data,pixels,w,h,x-left,y-top,helpers,visibleSkin);
   paint.putImageData(field,0,0);
   ctx.drawImage(patch,x,y);
 }

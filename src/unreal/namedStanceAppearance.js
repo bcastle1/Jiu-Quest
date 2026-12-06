@@ -56,7 +56,7 @@ function chosenHead(neutral, camera, role, fighter, helpers) {
 }
 
 // The mask bounds and the six-point affine share neutral camera coordinates.
-async function transferHead(ctx, actor, helpers, castRoles) {
+async function transferHead(ctx, actor, helpers, castRoles, moveId) {
   const { makeCanvas, loadImage } = helpers;
   const slot = actor.head;
   const source = await chosenHead(await actor.neutral, actor.camera, actor.sourceRole, actor.fighter, helpers);
@@ -81,7 +81,9 @@ async function transferHead(ctx, actor, helpers, castRoles) {
   paint.resetTransform();
   if (slot.neck) {
     const fallback = sampleSkin(await actor.neutral,slot.skin.sample);
-    await drawStandingNeck(ctx,target,source,slot,left,top,helpers,fallback);
+    const shavedDean = actor.fighter?.look === 'unreal' && actor.fighter.athleteFace === 'dean'
+      && actor.fighter.athleteHair === 'shaved' && moveId === 'match_greeting';
+    await drawStandingNeck(ctx,target,source,slot,left,top,helpers,fallback,shavedDean);
   }
   if (slot.foreground) {
     const barrier = makeCanvas(target.width, target.height);
@@ -274,6 +276,6 @@ export async function composeNamedStance(shot, cast, helpers, prepared) {
       ctx.drawImage(bodies,...fit.box,...fit.box);
     }
   }
-  for (const actor of roles) await transferHead(ctx, actor, helpers, roles);
+  for (const actor of roles) await transferHead(ctx, actor, helpers, roles, shot.moveId);
   return applyPresentation(surface, wardrobe.presentation, helpers);
 }
