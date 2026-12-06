@@ -340,6 +340,7 @@ const LUCIDE = asModule('export const Box = () => null, Pause = () => null, Play
 const loadClipStage = () => loadComponent('src/components/UnrealClipStage.jsx', {
   react: STAND_IN_REACT,
   'lucide-react': LUCIDE,
+  '../arena/playbackClip.js': repoModule('src/arena/playbackClip.js'),
   '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
   '../unreal/gameplayClips.js': asModule(`export { STRAIGHT_ARM_LOCK_CLIP_ID } from ${JSON.stringify(repoModule('src/unreal/gameplayClips.js'))}; export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);`),
   './OpeningOrbitDialog.jsx': standInComponent('OpeningOrbitDialog'),
@@ -378,7 +379,7 @@ test('the moment stage is a third kind of clip stage, and the stance and techniq
   const stage = source('src/components/UnrealClipStage.jsx');
   assert.match(stage, /if \(kind === 'moment'\) return <MomentClip \{\.\.\.props\} \/>;\r?\n {2}return kind === 'technique' \? <TechniqueClip \{\.\.\.props\} \/> : <StanceClip \{\.\.\.props\} \/>;/);
   // The opening dialog loads the 3D renderer on demand.
-  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
+  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
   assert.match(stage, /^import \{ Box, Pause, Play, RotateCcw, SkipForward \} from 'lucide-react';\r?$/m);
 });
 
@@ -1139,6 +1140,7 @@ const loadGrapplingStage = () => loadComponent('src/components/GrapplingStage.js
   './UnrealClipStage.jsx': standInComponent('UnrealClipStage'),
   './UnrealGrapplingStage.jsx': standInComponent('UnrealGrapplingStage'),
   '../unreal/renderer.js': repoModule('src/unreal/renderer.js'),
+  '../arena/playbackClip.js': repoModule('src/arena/playbackClip.js'),
   '../unreal/techniqueClips.js': clipList,
   '../unreal/gameplayClips.js': asModule(`export { unrealClipViews as gameplayClipViews } from ${JSON.stringify(clipList)};`),
   '../unreal/techniquePicture.js': repoModule('src/unreal/techniquePicture.js'),
@@ -1526,7 +1528,7 @@ test('GrapplingStage draws a match moment by these lines, and Training asks for 
   assert.match(stage, /const momentFits = isMatchMoment\(momentId\) && engine !== 'unreal' && \(greeting \? Boolean\(idleClip\) && !prefersReducedMotion\(\) : !idleStanding\);/);
   // The view the loop is showing is worked out once: the chosen view where this loop has it, else
   // its side view. The greeting opens on that view, and the end of a match on its own.
-  assert.match(stage, /const loopView = idleClip \? \(stanceCamera && findUnrealClip\(idle\.moveId, idle\.performerSide, stanceCamera\)\) \|\| idleClip : null;/);
+  assert.match(stage, /const loopView = idleClip \? arenaPlaybackClip\(\(stanceCamera && findUnrealClip\(idle\.moveId, idle\.performerSide, stanceCamera\)\) \|\| idleClip\) : null;/);
   assert.match(stage, /const published = momentFits \? findMatchMoment\(momentId, greeting \? loopView\.camera : undefined\) : null;/);
   assert.equal(stage.match(/\bstanceCamera\b/g).length, 5, 'declared, tested for the reset, read twice for the loop\'s view and handed to the loop: the greeting never reads the choice itself');
   // The greeting shows only where it ends on the first frame of the loop that follows: over the

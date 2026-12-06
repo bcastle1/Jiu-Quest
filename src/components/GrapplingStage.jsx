@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { arenaPlaybackClip } from '../arena/playbackClip.js';
 import UnityGrapplingStage from './UnityGrapplingStage.jsx';
 import UnrealClipStage from './UnrealClipStage.jsx';
 import UnrealGrapplingStage from './UnrealGrapplingStage.jsx';
@@ -65,7 +66,7 @@ export default function GrapplingStage({ idleStanding = false, onRendererChange,
   // side whatever was chosen for another loop before. The greeting opens on
   // this view, and its box shows this view's still until the greeting's own
   // first frame is there.
-  const loopView = idleClip ? (stanceCamera && findUnrealClip(idle.moveId, idle.performerSide, stanceCamera)) || idleClip : null;
+  const loopView = idleClip ? arenaPlaybackClip((stanceCamera && findUnrealClip(idle.moveId, idle.performerSide, stanceCamera)) || idleClip) : null;
   // A technique plays its Unreal clips once every performer it needs has one,
   // or where it is the one owner-published draft, for that draft's own
   // performer only (src/unreal/techniquePicture.js); until then, and if every

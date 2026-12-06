@@ -19,6 +19,7 @@ import { chromium, errors as playwrightErrors } from 'playwright';
 import { defaultNpcs } from '../src/storage.js';
 import { UNREAL_STANCES, findStance, stanceLoop } from '../src/unreal/stances.js';
 import { findUnrealClip, unrealClipViews } from '../src/unreal/techniqueClips.js';
+import { arenaPlaybackClip } from '../src/arena/playbackClip.js';
 import { runnerNetwork } from './runner_network.mjs';
 
 const root = resolve('dist');
@@ -143,7 +144,7 @@ async function waitForVideo(what, test, argument, options) {
 // note is there exactly when the clip cannot show the stance asked for.
 async function shows(stance, label) {
   const choice = stanceLoop(stance, RIVAL_STANCE);
-  const clip = findUnrealClip(choice.moveId, choice.performerSide);
+  const clip = arenaPlaybackClip(findUnrealClip(choice.moveId, choice.performerSide));
   assert.ok(clip, `${stance} leads to a published clip`);
   await waitForVideo(`${label}: ${clip.video} playing on the stage`, (path) => {
     const element = document.querySelector('.mat-window .unreal-clip-stage video');
@@ -285,10 +286,11 @@ try {
     const views = unrealClipViews(choice.moveId, choice.performerSide);
     assert.deepEqual([choice.exact, views.map((view) => view.camera)], [true, ['side', 'front']], `${stance.label}: its own loop, published in the side and front views`);
     for (const [view, step] of [[views[0], 'opens on'], [views[1], 'Front plays'], [views[0], 'Side brings back']]) {
+      const playback = arenaPlaybackClip(view);
       const label = `${stance.label}, ${view.camera}`;
       const pressed = cameras().getByRole('button', { name: CAMERA_LABELS[view.camera], exact: true });
       if (step !== 'opens on') await pressed.click();
-      await untilPlaying(view.video, `${stance.label}: ${step} the ${view.camera} view`);
+      await untilPlaying(playback.video, `${stance.label}: ${step} the ${view.camera} view`);
       assert.deepEqual([await loopStage().getAttribute('data-move'), await loopStage().getAttribute('data-camera'), await pressed.getAttribute('aria-pressed')], [choice.moveId, view.camera, 'true'], `${stance.label}: ${step} the ${view.camera} view`);
       const name = `${view.moveId}/${view.performerSide}-${view.camera}`;
       const measured = MEASURED_ROWS[name];
@@ -300,8 +302,8 @@ try {
       assert.ok(rows.first <= measured.head - 10 && rows.last >= measured.foot + 6, `${label}: the box shows rows ${rows.first} to ${rows.last}, so the heads (from row ${measured.head}) and the feet (down to row ${measured.foot}) are whole`);
       const position = measured.foot + 6 > USUAL_TRIM.lastRow ? TOP_TRIM : USUAL_TRIM.position;
       assert.equal(rows.position, position, `${label}: ${position === TOP_TRIM ? 'the feet reach below the usual trim, so the whole trim comes off the top' : 'the usual trim'}`);
-      const through = await playsThrough(view, label);
-      viewsSeen.push({ stance: stance.label, step, video: view.video, frames: view.frames, measured: { head: measured.head, foot: measured.foot }, rows, ...through });
+      const through = await playsThrough(playback, label);
+      viewsSeen.push({ stance: stance.label, step, video: playback.video, frames: view.frames, measured: { head: measured.head, foot: measured.foot }, rows, ...through });
       if (step === 'Front plays' && ['boxing', 'muay_thai'].includes(stance.id)) await capture(`desktop-${stance.id.replace('_', '-')}-front`);
     }
   }

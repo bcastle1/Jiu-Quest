@@ -225,6 +225,18 @@
     flex-basis: auto;
   }
 
+  /* These labels sit over the dojo's light plaster walls on a wide stage. */
+  [data-setting="indoor-dojo"] .unreal-clip-heading,
+  [data-setting="indoor-dojo"] .unreal-clip-legend {
+    background: rgba(8, 12, 18, 0.92);
+  }
+  [data-setting="indoor-dojo"] .unreal-clip-heading {
+    border-bottom-right-radius: 8px;
+  }
+  [data-setting="indoor-dojo"] .unreal-clip-legend {
+    border-bottom-left-radius: 8px;
+  }
+
   /* Two to one trims 80 of a clip's 720 rows, and the usual trim above shows
      rows 56 to 696. A stance view whose feet reach lower takes the whole trim
      from the empty top instead and shows rows 80 to 720: the front views of
