@@ -77,7 +77,7 @@ async function open(options) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
   page = await context.newPage();
   // One context below cuts the clips off on purpose; its load errors are expected.
-  if (blockClips) await page.route('**/assets/**/*.mp4', (route) => route.abort());
+  if (blockClips) await page.route((url) => url.pathname.startsWith('/assets/') && url.pathname.endsWith('.mp4'), (route) => route.abort());
   // The technique steps below look at which stage shows, not at Unity itself,
   // so Unity's build manifest answers 404 there and WebGL never starts.
   const unityOff = quietUnity;

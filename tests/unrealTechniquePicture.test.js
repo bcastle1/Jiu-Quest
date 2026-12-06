@@ -465,7 +465,7 @@ test('Training and the Arena hand the stage the clip id beside the engine move i
   // props (tests/unrealMatchMoments.test.js) are taken out before the rest is
   // spread, so the Unity stage, the local Unreal stage and the fallback get
   // the props they always got.
-  assert.match(stage, /export default function GrapplingStage\(\{ idleStanding = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, \.\.\.props \}\) \{/);
+  assert.match(stage, /export default function GrapplingStage\(\{ idleStanding = false, showStandingFighters = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, \.\.\.props \}\) \{/);
   assert.doesNotMatch(stage, /props\.(?:clip(?:MoveId|PerformerSide)|trainingClip|onClipUnavailable|momentId|onMomentDone)/);
   // The callback goes to the technique clip stage and nowhere else.
   assert.equal(stage.match(/onClipUnavailable/g).length, 3, 'named in the comment, taken out, handed on');
@@ -494,7 +494,7 @@ test('Training and the Arena hand the stage the clip id beside the engine move i
   assert.match(arena, /import \{ resolveArenaClipPlayback \} from "\.\.\/unreal\/techniqueIds\.js";/);
   assert.match(arena, /const unityPlayback = resolveArenaUnityPlayback\(combat\.result\);/);
   assert.match(arena, /const clipPlayback = resolveArenaClipPlayback\(combat\.result\);/);
-  assert.match(arena, /<GrapplingStage\s+idleStanding=\{idleStanding\}\s+moveId=\{unityPlayback\?\.moveId\}\s+performerSide=\{unityPlayback\?\.performerSide\}\s+clipMoveId=\{clipPlayback \? clipPlayback\.clipMoveId : null\}\s+clipPerformerSide=\{clipPlayback\?\.performerSide\}\s+moveLabel=\{combat\.result\?\.techniqueName\}\s+signal=\{combat\.result\?\.animationSignal\}/);
+  assert.match(arena, /<GrapplingStage\s+idleStanding=\{idleStanding\}\s+showStandingFighters=\{showFighters\}\s+moveId=\{unityPlayback\?\.moveId\}\s+performerSide=\{unityPlayback\?\.performerSide\}\s+clipMoveId=\{clipPlayback \? clipPlayback\.clipMoveId : null\}\s+clipPerformerSide=\{clipPlayback\?\.performerSide\}\s+moveLabel=\{combat\.result\?\.techniqueName\}\s+signal=\{combat\.result\?\.animationSignal\}/);
 });
 
 test('the Leg Hook Takedown lesson plays its own Unreal preview and preserves explicit renderer choices', () => {
@@ -767,6 +767,7 @@ test('a technique clip tells its parent once, after it has handed over to its fa
   const { default: UnrealClipStage } = await loadComponent('src/components/UnrealClipStage.jsx', {
     react: STAND_IN_REACT,
     'lucide-react': asModule('export const Box = () => null, Pause = () => null, Play = () => null, RotateCcw = () => null, SkipForward = () => null;'),
+    '../unreal/standingMedia.js': repoModule('src/unreal/standingMedia.js'),
     '../arena/playbackClip.js': repoModule('src/arena/playbackClip.js'),
     '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
     '../unreal/gameplayClips.js': asModule(`export { STRAIGHT_ARM_LOCK_CLIP_ID } from ${JSON.stringify(repoModule('src/unreal/gameplayClips.js'))}; export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);`),
@@ -926,6 +927,9 @@ test('GrapplingStage hands onClipUnavailable to the technique clip stage only, a
   assert.equal(stance.props.key, 'stance');
   assert.equal(Object.hasOwn(stance.props, 'onUnavailable'), false);
   assert.equal(findElement(stance.props.fallback, named('UnityGrapplingStage')).props.onClipUnavailable, undefined);
+  const selected = globalThis.__hookRunner.render(GrapplingStage, { ...callers.Arena, idleStanding: true, showStandingFighters: true });
+  assert.equal(findElement(selected, named('UnrealClipStage')), null);
+  assert.equal(findElement(selected, (element) => element === picture), picture, 'the personalized standing picture is visible on the normal Unity release');
 });
 
 test('GrapplingStage plays no clip when the clip id is null, and takes the engine move id as the clip id only when none is named', async (t) => {

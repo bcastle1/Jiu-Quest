@@ -1,5 +1,6 @@
 import { useEffect, useId, useReducer, useRef, useState } from 'react';
 import { Box, Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
+import { standingMediaUrl } from '../unreal/standingMedia.js';
 import { arenaPlaybackClip } from '../arena/playbackClip.js';
 import { UNREAL_CLIP_LOOK, unrealClipViews } from '../unreal/techniqueClips.js';
 import { gameplayClipViews, STRAIGHT_ARM_LOCK_CLIP_ID } from '../unreal/gameplayClips.js';
@@ -128,8 +129,8 @@ function StanceClip({ moveId, performerSide = 'fighter', moveLabel, fighter, opp
         <video
           key={clip.video}
           ref={videoRef}
-          src={clip.video}
-          poster={clip.poster}
+          src={standingMediaUrl(clip.video)}
+          poster={standingMediaUrl(clip.poster)}
           width={clip.width}
           height={clip.height}
           loop={clip.loops}
@@ -338,8 +339,8 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
           <video
             key={clip.video}
             ref={videoRef}
-            src={clip.video}
-            poster={clip.poster}
+            src={standingMediaUrl(clip.video)}
+            poster={standingMediaUrl(clip.poster)}
             width={clip.width}
             height={clip.height}
             loop={clip.loops}
@@ -613,12 +614,12 @@ function MomentClip({ moveId, performerSide = 'fighter', moveLabel, fighter, opp
           <span>Unreal Engine</span>
           <strong>{title}</strong>
         </header>
-        <div ref={viewportRef} className="unreal-clip-viewport" style={{ '--clip-ratio': `${clip.width} / ${clip.height}`, backgroundImage: backdrop ? `url("${backdrop}")` : undefined }}>
+        <div ref={viewportRef} className="unreal-clip-viewport" style={{ '--clip-ratio': `${clip.width} / ${clip.height}`, backgroundImage: backdrop ? `url("${standingMediaUrl(backdrop)}")` : undefined }}>
           <video
             key={clip.video}
             ref={videoRef}
-            src={clip.video}
-            poster={clip.poster}
+            src={standingMediaUrl(clip.video)}
+            poster={standingMediaUrl(clip.poster)}
             width={clip.width}
             height={clip.height}
             loop={false}

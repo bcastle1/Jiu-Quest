@@ -76,7 +76,7 @@ import { techniqueMoves } from './unreal/techniquePicture.js';
 import { unrealClipMoveId } from './unreal/techniqueIds.js';
 import { resolvePreviewPage } from './unreal/characterPreview.js';
 import { usesUnrealAthlete } from './unreal/athlete.js';
-import { athleteFace, hasRenderedHair } from './unreal/athleteHeadOptions.js';
+import { athleteFace } from './unreal/athleteHeadOptions.js';
 import showcaseFighters from './showcaseCards.data.js';
 import unrealStancePictures from './unreal/stancePictures.data.js';
 import { stanceCopy } from './unreal/stances.js';
@@ -1006,6 +1006,7 @@ function App() {
         {view === "training" && (
           <Training
             fighter={fighter}
+            opponent={store.npcs.find((npc) => npc.id === defaultNpcs[0].id) ?? store.npcs[0] ?? defaultNpcs[0]}
             beltStatus={beltStatus}
             selectedBelt={selectedBelt}
             setSelectedBelt={setSelectedBelt}
@@ -1427,15 +1428,10 @@ function Dashboard({
 }
 
 function athleteLookNote(face, fighter) {
-  if (face.front && fighter.athleteHairStyled) {
-    return face.standing
-      ? 'Your profile and fighter portraits show your selected hairstyle. The Unreal standing view shows your selected face with its original haircut. Clips and stance pictures use demonstration athletes.'
-      : 'Your profile and fighter portraits show your selected hairstyle. Grappling scenes use demonstration athletes.';
-  }
-  if (face.standing) return 'Your chosen face appears in your portraits and the Unreal standing view. Clips and stance pictures use demonstration athletes.';
+  if (face.standing) return 'Your portraits and the standing view in Training and the Arena show your chosen face, hairstyle and hair color. Stance animations use demonstration athletes.';
+  if (face.front && fighter.athleteHairStyled) return 'Your profile and fighter portraits show your selected hairstyle. Grappling scenes use demonstration athletes.';
   if (face.front) return 'Your fighter wears your selected gi colors and rank belt. Grappling scenes use demonstration athletes.';
   if (face.portrait) return 'Your chosen face appears in your profile and fighter portraits. Grappling scenes use demonstration athletes. You can set your gi colors below.';
-  if (fighter.athleteHair && !hasRenderedHair(fighter.athleteHair)) return 'Your profile and fighter portraits show your selected hairstyle. Standing pictures use this face’s original haircut.';
   return 'Choose this athlete’s face, hair and beard. Your portrait and the Unreal standing picture show this look in Training and the Arena. Clips and stance pictures use demonstration athletes.';
 }
 
@@ -1582,6 +1578,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
 
 function Training({
   fighter,
+  opponent,
   beltStatus,
   selectedBelt,
   setSelectedBelt,
@@ -1686,7 +1683,7 @@ function Training({
               </span>
             )}
           </div>
-          <GrapplingStage onRendererChange={setRenderer} moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={defaultNpcs[0]} fighterBelt={beltStatus} compact fallback={<GrapplingSnapshotStage state={trainingPosition} fighter={fighter} opponent={defaultNpcs[0]} fighterBelt={beltStatus} compact />} />
+          <GrapplingStage onRendererChange={setRenderer} moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact fallback={<GrapplingSnapshotStage state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />} />
         </div>
         {selectedMove.scenario && <div className="scenario-box">
           <h3>Starting scenario</h3>
@@ -1998,12 +1995,12 @@ function AdminPanel({ store, setStore, setView }) {
         {store.npcs.map((npc) => (
           <div className="npc-editor" key={npc.id}>
             <div className="npc-preview-card">
-              <FighterArt
+              {usesUnrealAthlete(npc) ? <UnrealAthlete fighter={npc} belt={npc.belt} /> : <FighterArt
                 fighter={npc}
                 beltStatus={{ belt: npc.belt, stripes: npc.stripes }}
                 pose={getFighterPose(npc)}
                 className="admin-npc-fighter"
-              />
+              />}
             </div>
             <div className="npc-admin-fields">
               <label className="npc-field">
@@ -2064,23 +2061,10 @@ function AdminPanel({ store, setStore, setView }) {
                 />
               </div>
               <label className="npc-field">
-                <span>Gender</span>
-                <select value={npc.gender ?? "boy"} onChange={(event) => updateNpc(npc.id, { gender: event.target.value })}>
-                  {customizationOptions.genders.map((gender) => (
-                    <option key={gender} value={gender}>
-                      {gender}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="npc-field">
-                <span>Hair Style</span>
-                <select value={npc.hairStyle ?? "shadow spikes"} onChange={(event) => updateNpc(npc.id, { hairStyle: event.target.value })}>
-                  {customizationOptions.hairStyles.map((style) => (
-                    <option key={style} value={style}>
-                      {style}
-                    </option>
-                  ))}
+                <span>Fighter look</span>
+                <select value={usesUnrealAthlete(npc) ? 'unreal' : 'classic'} onChange={(event) => updateNpc(npc.id, { look: event.target.value })}>
+                  <option value="classic">Classic</option>
+                  <option value="unreal">Unreal athlete</option>
                 </select>
               </label>
               <label className="npc-field">
@@ -2093,24 +2077,50 @@ function AdminPanel({ store, setStore, setView }) {
                   ))}
                 </select>
               </label>
-              <label className="npc-field">
-                <span>Patch</span>
-                <select value={npc.emblem ?? "triangle"} onChange={(event) => updateNpc(npc.id, { emblem: event.target.value })}>
-                  {customizationOptions.emblems.map((emblem) => (
-                    <option key={emblem} value={emblem}>
-                      {emblem}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="npc-field npc-swatch-field">
-                <span>Skin</span>
-                <SwatchInput options={customizationOptions.skinTones} value={npc.skinTone} onChange={(skinTone) => updateNpc(npc.id, { skinTone })} label="NPC skin tone" />
-              </div>
-              <div className="npc-field npc-swatch-field">
-                <span>Hair</span>
-                <SwatchInput options={customizationOptions.hairColors} value={npc.hairColor} onChange={(hairColor) => updateNpc(npc.id, { hairColor })} label="NPC hair color" />
-              </div>
+              {usesUnrealAthlete(npc) ? (
+                <div className="npc-head-picker">
+                  <AthleteHeadPicker fighter={npc} belt={npc.belt} onChange={(patch) => updateNpc(npc.id, patch)} />
+                </div>
+              ) : <>
+                <label className="npc-field">
+                  <span>Gender</span>
+                  <select value={npc.gender ?? "boy"} onChange={(event) => updateNpc(npc.id, { gender: event.target.value })}>
+                    {customizationOptions.genders.map((gender) => (
+                      <option key={gender} value={gender}>
+                        {gender}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="npc-field">
+                  <span>Hair Style</span>
+                  <select value={npc.hairStyle ?? "shadow spikes"} onChange={(event) => updateNpc(npc.id, { hairStyle: event.target.value })}>
+                    {customizationOptions.hairStyles.map((style) => (
+                      <option key={style} value={style}>
+                        {style}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="npc-field">
+                  <span>Patch</span>
+                  <select value={npc.emblem ?? "triangle"} onChange={(event) => updateNpc(npc.id, { emblem: event.target.value })}>
+                    {customizationOptions.emblems.map((emblem) => (
+                      <option key={emblem} value={emblem}>
+                        {emblem}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="npc-field npc-swatch-field">
+                  <span>Skin</span>
+                  <SwatchInput options={customizationOptions.skinTones} value={npc.skinTone} onChange={(skinTone) => updateNpc(npc.id, { skinTone })} label="NPC skin tone" />
+                </div>
+                <div className="npc-field npc-swatch-field">
+                  <span>Hair</span>
+                  <SwatchInput options={customizationOptions.hairColors} value={npc.hairColor} onChange={(hairColor) => updateNpc(npc.id, { hairColor })} label="NPC hair color" />
+                </div>
+              </>}
               <div className="npc-field npc-swatch-field">
                 <span>Gi Jacket</span>
                 <SwatchInput options={customizationOptions.giColors} value={npc.giTop} onChange={(giTop) => updateNpc(npc.id, { giTop })} label="NPC gi jacket" />

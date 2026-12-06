@@ -48,5 +48,6 @@ test('the Profile\'s stance picker shows them only to fighters with the Unreal l
   assert.match(app, /getImage=\{\(stance\) => \(unrealLook \? unrealStanceArt\[stance\] : null\) \?\? stanceArt\[stance\] \?\? stanceArt\["wrestling stance"\]\}/);
   assert.match(app, /renderPreview=\{unrealLook \? undefined : \(stance\) => \(\s*<FighterArt/, 'the classic look keeps its own stance figures');
   // On a narrow hero the Unreal athletes stand behind the headline.
-  assert.match(repoFile('src/components/UnrealAthlete.css').toString('utf8'), /\.app-shell \.hero-stage\.has-athlete \{\s*background:[^}]*url\('\/assets\/unreal-clips\/standing_stance\/fighter-side\.webp'\)/);
+  assert.match(repoFile('src/main.jsx').toString('utf8'), /standingMediaUrl\('\/assets\/unreal-clips\/standing_stance\/fighter-side\.webp'\)/);
+  assert.match(repoFile('src/components/UnrealAthlete.css').toString('utf8'), /\.app-shell \.hero-stage\.has-athlete \{\s*background:[^}]*var\(--standing-stance-poster\)/);
 });

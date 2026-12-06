@@ -596,7 +596,8 @@ if (isAthleticV2) {
   for (const role of ['lead', 'other']) {
     const edits = await fitDeanStandingCollar(sharp, role, readdirSync(folder),
       name => readFileSync(join(folder, name)),
-      name => publishedLayer(`/assets/unreal-positions/standing/${name}`));
+      name => publishedLayer(`/assets/unreal-positions/standing/${name}`),
+      pack.standingRender?.sequence, standing.headBoxes[role]);
     const layers = standingData[role];
     publishCollarEdits(folder, edits, [layers.bases, layers.jackets, layers.heads]);
   }

@@ -554,6 +554,7 @@ async function main() {
       height: settings.size[1],
       camera: first.camera,
       sourceClip: first.sourceClip ?? null,
+      ...(first.sourceSequence ? { sourceSequence: first.sourceSequence } : {}),
       sourceFrame: first.sourceFrame ?? null,
       poseReviewed: Object.values(entries).every((entry) => entry.poseReviewed === true),
       layers: urls,

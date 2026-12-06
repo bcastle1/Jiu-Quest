@@ -318,7 +318,7 @@ test('a finished match offers its match moment and the final exchange, starting 
   // when the player leaves the Arena (the last test in this file runs the Arena through such a visit).
   assert.match(arena, /const keepResultView = \(view, opening = false\) => setCombat\(\(current\) => \(\r?\n {4}current\.result\?\.animationSignal === resultSignal && !\(opening && current\.resultView\?\.signal === resultSignal\)\r?\n {6}\? \{ \.\.\.current, resultView: \{ signal: resultSignal, view \} \}\r?\n {6}: current\r?\n {2}\)\);/);
   assert.match(arena, /useEffect\(\(\) => \{\r?\n {4}if \(resultSignal !== null\) keepResultView\(openingView, true\);\r?\n {2}\}, \[resultSignal\]\);/);
-  assert.equal(arena.match(/\buseState\(/g).length, 2, 'the announcement and the position start, and nothing about the finished match\'s picture');
+  assert.doesNotMatch(arena, /\[(resultView|resultChoice|resultMoment),\s*\w+\]\s*=\s*useState\(/, 'the finished match picture belongs to the match');
   // The toggle: two buttons in one named group, each saying whether it is the one pressed.
   assert.match(arena, /\{resultChoice && \(\r?\n\s+<header className="mat-window-header">\r?\n\s+<div className="segmented mat-view-toggle" role="group" aria-label="Match picture">/);
   assert.match(arena, /\{\[\["result", "Match result"\], \["exchange", "Final exchange"\]\]\.map\(\(\[view, label\]\) => \(\r?\n\s+<button key=\{view\} type="button" className=\{resultView === view \? "active" : undefined\} aria-pressed=\{resultView === view\} onClick=\{\(\) => showResultView\(view\)\}>\{label\}<\/button>/);
@@ -340,6 +340,7 @@ const LUCIDE = asModule('export const Box = () => null, Pause = () => null, Play
 const loadClipStage = () => loadComponent('src/components/UnrealClipStage.jsx', {
   react: STAND_IN_REACT,
   'lucide-react': LUCIDE,
+  '../unreal/standingMedia.js': repoModule('src/unreal/standingMedia.js'),
   '../arena/playbackClip.js': repoModule('src/arena/playbackClip.js'),
   '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
   '../unreal/gameplayClips.js': asModule(`export { STRAIGHT_ARM_LOCK_CLIP_ID } from ${JSON.stringify(repoModule('src/unreal/gameplayClips.js'))}; export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);`),
@@ -379,7 +380,7 @@ test('the moment stage is a third kind of clip stage, and the stance and techniq
   const stage = source('src/components/UnrealClipStage.jsx');
   assert.match(stage, /if \(kind === 'moment'\) return <MomentClip \{\.\.\.props\} \/>;\r?\n {2}return kind === 'technique' \? <TechniqueClip \{\.\.\.props\} \/> : <StanceClip \{\.\.\.props\} \/>;/);
   // The opening dialog loads the 3D renderer on demand.
-  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
+  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/standingMedia.js', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
   assert.match(stage, /^import \{ Box, Pause, Play, RotateCcw, SkipForward \} from 'lucide-react';\r?$/m);
 });
 
@@ -1547,7 +1548,7 @@ test('GrapplingStage draws a match moment by these lines, and Training asks for 
   assert.match(css, /\.unreal-clip-stage\.is-moment \.unreal-clip-viewport \{\s+background-position: 50% 70%;\s+background-repeat: no-repeat;\s+background-size: cover;\s+\}/);
   assert.match(css, /\.unreal-clip-viewport video \{[^}]*object-fit: cover;[^}]*object-position: 50% 70%;[^}]*\}/);
   assert.equal(css.match(/background-size:/g).length, 1);
-  assert.match(source('src/components/UnrealClipStage.jsx'), /<div ref=\{viewportRef\} className="unreal-clip-viewport" style=\{\{ '--clip-ratio': `\$\{clip\.width\} \/ \$\{clip\.height\}`, backgroundImage: backdrop \? `url\("\$\{backdrop\}"\)` : undefined \}\}>/);
+  assert.match(source('src/components/UnrealClipStage.jsx'), /<div ref=\{viewportRef\} className="unreal-clip-viewport" style=\{\{ '--clip-ratio': `\$\{clip\.width\} \/ \$\{clip\.height\}`, backgroundImage: backdrop \? `url\("\$\{standingMediaUrl\(backdrop\)\}"\)` : undefined \}\}>/);
   assert.equal(source('src/components/UnrealClipStage.jsx').match(/backgroundImage/g).length, 1, 'the stance loop and the technique clip have no still behind them');
   // The greeting's last frame lies over a stance loop's video instead, in a canvas trimmed as
   // the video is, and only the stance loop draws one.
@@ -1578,6 +1579,7 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
   './UnrealAthlete.jsx': standInComponent('UnrealAthlete'),
   '../unity/bridge.js': repoModule('src/unity/bridge.js'),
   '../unreal/athlete.js': repoModule('src/unreal/athlete.js'),
+  '../unreal/athleteHeadOptions.js': repoModule('src/unreal/athleteHeadOptions.js'),
   '../unreal/matchMoments.js': momentsInThatList,
   '../unreal/stances.js': repoModule('src/unreal/stances.js'),
   '../unreal/techniqueIds.js': repoModule('src/unreal/techniqueIds.js'),

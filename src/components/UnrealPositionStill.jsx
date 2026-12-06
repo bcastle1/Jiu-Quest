@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { beltColors } from '../data/curriculum.js';
+import { standingMediaUrl } from '../unreal/standingMedia.js';
 import { standingHeadPictures } from '../unreal/athleteHeads.js';
 import { unrealPositionTints } from '../unreal/positionStills.js';
 import './UnrealPositionStill.css';
 
 // The files one picture of a still needs: the base for the faces of the two
-// athletes, the pictures laid over their heads, and the gi layers (an athlete
-// with another face has a jacket layer of its own, which fits its neck).
+// athletes, their head and hair overlays, and their gi layers. A customized
+// face has its own jacket layer fitted at the collar.
 function filesOf(still, heads) {
   const layers = Object.entries(still.layers).filter(([name]) => name !== 'base').map(([name, url]) => heads.layers[name] ?? url);
-  return [heads.base, ...heads.heads.map((head) => head.url), ...layers];
+  const overlays = [...heads.heads, ...heads.hairs].map((part) => part.url);
+  return [heads.base, heads.otherBase, ...overlays, ...layers].filter(Boolean);
 }
 
 // One load per picture, shared by every stage on the page. A still is only
@@ -23,7 +25,7 @@ function loadStill(still, heads) {
       const image = new Image();
       image.onload = () => resolve(true);
       image.onerror = () => resolve(false);
-      image.src = url;
+      image.src = standingMediaUrl(url);
     }))).then((results) => {
       const complete = results.every(Boolean);
       // A failed load is not remembered, so the next stage tries again.
@@ -63,12 +65,16 @@ export default function UnrealPositionStill({ still, ready, lead, other, leadBel
   const heads = standingHeadPictures(still, { lead, other });
   return (
     <span className={`unreal-position-still ${ready ? 'is-ready' : ''}`.trim()} role="img" aria-label={label} data-position={still.position}>
-      <img src={heads.base} alt="" width={still.width} height={still.height} draggable={false} />
+      <img src={standingMediaUrl(heads.base)} alt="" width={still.width} height={still.height} draggable={false} />
+      {heads.otherBase && <img className="unreal-position-other-base" src={standingMediaUrl(heads.otherBase)} alt="" width={still.width} height={still.height} draggable={false} />}
       {heads.heads.map((head) => (
-        <img key={head.role} className="unreal-position-head" data-head={head.role} src={head.url} alt="" style={head.style} draggable={false} />
+        <img key={head.role} className="unreal-position-head" data-head={head.role} src={standingMediaUrl(head.url)} alt="" style={head.style} draggable={false} />
       ))}
       {tints.map((tint) => (
-        <span key={tint.name} className="unreal-position-layer" data-layer={tint.name} style={{ backgroundImage: `url(${heads.layers[tint.name] ?? tint.url})`, backgroundColor: tint.color }} />
+        <span key={tint.name} className="unreal-position-layer" data-layer={tint.name} style={{ backgroundImage: `url(${standingMediaUrl(heads.layers[tint.name] ?? tint.url)})`, backgroundColor: tint.color }} />
+      ))}
+      {heads.hairs.map((hair) => (
+        <img key={hair.role} className="unreal-position-hair" data-hair={hair.role} src={standingMediaUrl(hair.url)} alt="" style={hair.style} draggable={false} />
       ))}
     </span>
   );

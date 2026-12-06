@@ -34,7 +34,7 @@ export default function UnityGrapplingStage({ moveId, moveLabel, performerSide =
   const scene = {
     moveId, performerSide,
     fighter: toUnityAthlete(classicStandIn(fighter), fighterBelt),
-    opponent: toUnityAthlete(opponent, opponentBelt),
+    opponent: toUnityAthlete(classicStandIn(opponent), opponentBelt),
   };
   const sceneKey = JSON.stringify(scene);
   sceneRef.current = { ...scene, speed, camera, compactViewport: compactViewportRef.current };

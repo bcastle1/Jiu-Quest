@@ -3,10 +3,13 @@
 // Each run directory contains the renderer's original PNGs, report.json, and job-result.json.
 // --out receives four WebPs per verified face. --qa receives the source hashes,
 // reconstructed gi comparisons, and cropped previews for both athlete roles.
-// --repo changes the source checkout. --reference-check checks the historical Dean pair in a native output root.
+// Add --hairless for scalp-hair-off pairs captured with render_unreal_standing_hair_bases.py.
+// For the reference pose, supply --groom-mattes with the native full-frame masks for each role.
+// --repo changes the source checkout. --reference-check checks the matching native Dean pair in a native output root.
 import assert from 'node:assert/strict';
+import { fitStandingPresetCollar } from './fit_standing_preset_collar.mjs';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -18,8 +21,11 @@ function option(name, fallback) {
   return args.splice(i, 2)[1];
 }
 const repo = resolve(option('--repo', fileURLToPath(new URL('..', import.meta.url))));
+const hairless = args.includes('--hairless');
+if (hairless) args.splice(args.indexOf('--hairless'), 1);
 const root = option('--out');
 const qa = option('--qa');
+const mattes = option('--groom-mattes');
 const calibration = option('--reference-check');
 assert.ok(root && qa && (args.length || calibration), 'Supply --out, --qa and at least one completed native run');
 const { SCENES, loadSharp, giLight } = await import(
@@ -48,8 +54,10 @@ for (const name of ['base', 'leadJacket', 'leadPants', 'otherJacket', 'otherPant
 }
 await Promise.all([mkdir(root, { recursive: true }), mkdir(qa, { recursive: true })]);
 
-async function loadPass(folder, result, report, id, role, color) {
-  const stem = id + '__' + role + '-' + color;
+async function loadPass(folder, result, report, id, role, color, scalpHidden = hairless) {
+  const cleanStem = id + '__' + role + '-bald-' + color;
+  const combined = scalpHidden && report.spec.passes.some((entry) => entry.pass === cleanStem);
+  const stem = combined ? cleanStem : id + '__' + role + '-' + color;
   const file = stem + '.0000.png';
   const entry = result.outputs.find((row) => row.file === file);
   const capture = report.outputs.find((row) => row.stem === stem);
@@ -81,8 +89,16 @@ async function loadPass(folder, result, report, id, role, color) {
   const applied = joints.roles[actor];
   assert.equal(applied.head, id);
   assert.equal(state.roles[actor].meshes.face, donor.faceMesh, 'Different face mesh captured for ' + stem);
-  for (const name of ['Hair', 'Eyebrows']) {
-    assert.equal(applied.grooms[name], true, 'Groom hidden for ' + stem + ' ' + name);
+  assert.equal(shot.heads[actor].hair, !scalpHidden, 'Wrong scalp hair setting for ' + stem);
+  const grooms = scalpHidden
+    ? Object.keys(donor.grooms).filter((name) => donor.grooms[name].groom)
+    : ['Hair', 'Eyebrows'];
+  if (scalpHidden) {
+    assert.equal(shot.heads[actor].skin, true, 'Preset skin must be retained for ' + stem);
+    assert.equal(shot.heads[actor].beard, true, 'Preset facial hair must be retained for ' + stem);
+  }
+  for (const name of grooms) {
+    assert.equal(applied.grooms[name], name !== 'Hair' || !scalpHidden, 'Wrong groom visibility for ' + stem + ' ' + name);
     assert.equal(
       applied.groomSimulation.find((g) => g.name === name)?.groom,
       donor.grooms[name].groom,
@@ -111,6 +127,18 @@ async function loadPass(folder, result, report, id, role, color) {
     frozenPose.every((pose) => /^[a-f0-9]{64}$/.test(pose.body) && /^[a-f0-9]{64}$/.test(pose.outfit)),
     'Missing frozen pose hashes for ' + stem
   );
+  const counterpart = report.captures.find((row) => row.stem === (combined ? id + '__' + role + '-' + color : cleanStem));
+  if (counterpart) {
+    assert.equal(counterpart.state.roles[actor].meshes.face, state.roles[actor].meshes.face,
+      'Different face mesh between hair-on and hairless renders: ' + stem);
+    for (const name of Object.values(roles)) {
+      const before = state.roles[name].allBonesSha256;
+      const after = counterpart.state.roles[name].allBonesSha256;
+      assert.equal(before.body, after.body, 'Body moved between hair-on and hairless renders: ' + stem);
+      assert.equal(before.outfit, after.outfit, 'Outfit moved between hair-on and hairless renders: ' + stem);
+      if (name === actor) assert.equal(before.face, after.face, 'Selected face moved between scalp passes: ' + stem);
+    }
+  }
   return {
     pixels,
     sha256: entry.sha256,
@@ -209,11 +237,32 @@ function compareRender(black, white, jacket, pants) {
   };
 }
 
-async function buildImages(id, role, dark, light, staging) {
-  const bakedJacket = roleJacket(dark.pixels, light.pixels, role);
+async function buildImages(id, role, dark, light, staging, clean) {
+  let bakedBase = dark.pixels;
+  let bakedJacket = roleJacket(dark.pixels, light.pixels, role);
+  let collar;
+  if (clean) {
+    let hair, matteSha256;
+    if (!hairless) {
+      assert.ok(mattes, 'Supply --groom-mattes with the registered role masks from build_standing_groom_mattes.py');
+      const bytes = await readFile(join(mattes, id + '-' + role + '.png'));
+      matteSha256 = sha(bytes);
+      const decoded = await sharp(bytes).greyscale().raw().toBuffer({ resolveWithObject: true });
+      assert.deepEqual([decoded.info.width, decoded.info.height, decoded.info.channels], [width, height, 1]);
+      hair = decoded.data;
+    }
+    const fit = fitStandingPresetCollar({
+      role, width, base: bakedBase, jacket: bakedJacket, cleanBase: clean[0].pixels, hair,
+      cleanJacket: hairless ? bakedJacket : roleJacket(clean[0].pixels, clean[1].pixels, role),
+      commonBase: layer.base, commonJacket: layer[role + 'Jacket']
+    });
+    bakedBase = fit.base;
+    bakedJacket = fit.jacket;
+    collar = { registeredPixels: fit.registered, exposedPixels: fit.visible, matteSha256 };
+  }
   const encoded = await Promise.all(
     [
-      [dark.pixels, 90],
+      [bakedBase, 90],
       [bakedJacket, scene.jacketQuality]
     ].map(([pixels, quality]) => rawPipeline(pixels).webp({ quality, effort: 6 }).toBuffer())
   );
@@ -256,6 +305,7 @@ async function buildImages(id, role, dark, light, staging) {
   );
   await writeFile(join(qa, id + '-' + role + '.png'), preview);
   return {
+    collar,
     dark: dark.sha256,
     light: light.sha256,
     spatialSamples: [dark.samples, light.samples],
@@ -269,8 +319,26 @@ async function buildImages(id, role, dark, light, staging) {
 }
 
 if (calibration) {
-  // Independent historical native capture of the already-published Dean head in both roles.
-  // This check is written only into the separate review directory.
+  // Calibrate with independent mixed-Dean captures at the same pose as the published wardrobe.
+  const calibrationRuns = {};
+  if (still.sourceSequence) {
+    const directories = (await readdir(calibration, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort().reverse();
+    for (const [name, prefix] of [['reference', 'mixed'], ['faces-white', 'mixedwhite']]) {
+      for (const directory of directories) {
+        const candidate = join(calibration, directory);
+        if (!(await stat(join(candidate, prefix + '__lead-dean.0000.png')).catch(() => null))) continue;
+        const receipt = await json(join(candidate, 'job-result.json')).catch(() => null);
+        if (!receipt?.ok) continue;
+        const report = await json(join(candidate, 'report.json'));
+        if (report.spec.sequence === still.sourceSequence && report.status === 'complete') {
+          calibrationRuns[name] = candidate;
+          break;
+        }
+      }
+      assert.ok(calibrationRuns[name], 'Missing mixed Dean ' + name + ' capture for ' + still.sourceSequence);
+    }
+  }
   const checkDir = await mkdtemp(join(qa, 'dean-reference-'));
   for (const role of Object.keys(roles)) {
     const passes = await Promise.all(
@@ -278,7 +346,7 @@ if (calibration) {
         ['reference', 'mixed'],
         ['faces-white', 'mixedwhite']
       ].map(async ([name, prefix]) => {
-        const folder = join(calibration, 'athletic-20261117-standing-' + name + '-v2');
+        const folder = calibrationRuns[name] ?? join(calibration, 'athletic-20261117-standing-' + name + '-v2');
         const report = await json(join(folder, 'job-result.json'));
         assert.ok(report.ok);
         const file = prefix + '__' + role + '-dean.0000.png';
@@ -297,7 +365,7 @@ if (calibration) {
       })
     );
     const evidence = await buildImages('dean-reference', role, ...passes, checkDir);
-    console.log('Historical Dean calibration ' + role + ' ' + JSON.stringify(evidence.quality));
+    console.log('Native Dean calibration ' + role + ' ' + JSON.stringify(evidence.quality));
   }
 }
 
@@ -312,7 +380,7 @@ for (const folder of args.map((arg) => resolve(arg))) {
   assert.deepEqual(report.spec.frames, [0]);
   assert.deepEqual(report.spec.cameras.side.position, [560, 24, 115]);
   assert.deepEqual(report.spec.cameras.side.aim, [0, 24, 90]);
-  assert.equal(report.spec.sequence, '/Game/CodexHands_20261115_v1/LS_WrestlingLoop_fighter_side');
+  assert.equal(report.spec.sequence, still.sourceSequence ?? '/Game/CodexHands_20261115_v1/LS_WrestlingLoop_fighter_side');
   for (const [actor, mesh] of [
     ['Attacker', 'SK_standing_tail_gi_AthleticV1'],
     ['Defender', 'SK_standing_gi_AthleticV1']
@@ -332,6 +400,18 @@ for (const folder of args.map((arg) => resolve(arg))) {
         donor.faceMaterials.length > 0,
       'Missing preset styling: ' + id
     );
+    const scalp = report.underHairSkin?.[id];
+    if (hairless) {
+      const slots = Object.values(scalp?.hairAttributeAfter ?? {});
+      assert.ok(slots.length && slots.every((path) => path?.endsWith('/T_BakedGroomDefault.T_BakedGroomDefault')),
+        'The native baked scalp hair map must be cleared for ' + id);
+    }
+    if (report.scalpPasses) {
+      const expected = hairless ? scalp.hairAttributeAfter : scalp.hairAttributeBefore;
+      const passes = report.scalpPasses.filter((pass) => pass.face === id && pass.hair === !hairless);
+      assert.ok(passes.length >= 2, 'Expected native scalp material readbacks in both roles for ' + id);
+      for (const pass of passes) assert.deepEqual(pass.slots, expected, 'Incorrect bound scalp material for ' + id);
+    }
     const destination = join(root, id);
     const staged = await mkdtemp(join(root, '.' + id + '-'));
     const record = { face: id, preset: donor.nativePreset, run: basename(folder), roles: {} };
@@ -345,7 +425,13 @@ for (const folder of args.map((arg) => resolve(arg))) {
           passes[1].frozenPose,
           'Head, body or outfit moved between passes: ' + id + ' ' + role
         );
-        record.roles[role] = await buildImages(id, role, ...passes, staged);
+        let clean;
+        if (still.sourceSequence === '/Game/StandingPortrait_20261205_v3final/LS_StandingReference') {
+          clean = hairless ? passes : await Promise.all(
+            ['black', 'white'].map((color) => loadPass(folder, result, report, id, role, color, true))
+          );
+        }
+        record.roles[role] = await buildImages(id, role, ...passes, staged, clean);
       }
       const exists = await stat(destination).catch((error) => {
         if (error.code === 'ENOENT') return null;

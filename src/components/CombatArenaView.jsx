@@ -9,6 +9,7 @@ import StancePicker from "./StancePicker.jsx";
 import UnrealAthlete from "./UnrealAthlete.jsx";
 import { resolveArenaUnityPlayback } from "../unity/bridge.js";
 import { usesUnrealAthlete } from "../unreal/athlete.js";
+import { athleteHeadOf, isDefaultAthleteHead } from "../unreal/athleteHeadOptions.js";
 import { MATCH_GREETING, findMatchMoment, matchResultMoment, prefersReducedMotion } from "../unreal/matchMoments.js";
 import { findStance, stanceLoop } from "../unreal/stances.js";
 import { resolveArenaClipPlayback } from "../unreal/techniqueIds.js";
@@ -65,6 +66,7 @@ export default function CombatArenaView({
 }) {
   const [announcement, setAnnouncement] = useState("");
   const [positionStart, setPositionStart] = useState('mount-bottom');
+  const [stanceDemoPair, setStanceDemoPair] = useState(null);
   const nextActionRef = useRef(null);
   const orderRef = useRef(null);
   const chooseRef = useRef(null);
@@ -102,6 +104,11 @@ export default function CombatArenaView({
   // Both athletes on their feet and no exchange result on screen (choosing a
   // technique clears it, in any round): the stance is what shows.
   const idleStanding = !combat.result && combat.position === 'standing';
+  const standingChoice = idleStanding && [fighter, opponent].some(athlete =>
+    usesUnrealAthlete(athlete) && (athlete.athleteHairStyled || !isDefaultAthleteHead(athleteHeadOf(athlete)))
+  );
+  const pair = JSON.stringify([fighter.id, opponent.id]);
+  const showFighters = standingChoice && stanceDemoPair !== pair;
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
   const greeting = combat.greeting === true && idleStanding;
@@ -332,8 +339,17 @@ export default function CombatArenaView({
                 </div>
               </header>
             )}
+            {standingChoice && (
+              <header className="mat-window-header">
+                <div className="segmented mat-view-toggle" role="group" aria-label="Standing view">
+                  <button type="button" className={showFighters ? 'active' : undefined} aria-pressed={showFighters} onClick={() => setStanceDemoPair(null)}>Your fighters</button>
+                  <button type="button" className={showFighters ? undefined : 'active'} aria-pressed={!showFighters} onClick={() => setStanceDemoPair(pair)}>Stance animation</button>
+                </div>
+              </header>
+            )}
             <GrapplingStage
               idleStanding={idleStanding}
+              showStandingFighters={showFighters}
               moveId={unityPlayback?.moveId}
               performerSide={unityPlayback?.performerSide}
               clipMoveId={clipPlayback ? clipPlayback.clipMoveId : null}

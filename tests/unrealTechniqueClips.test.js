@@ -134,7 +134,7 @@ test('a clip is a video file and nothing more: no renderer, stream or storage co
   assert.deepEqual(imports('src/unreal/techniqueClips.js'), ['./techniqueClips.data.js']);
   assert.deepEqual(imports('src/unreal/techniqueClips.data.js'), []);
   assert.deepEqual(imports('src/arena/playbackClip.js'), []);
-  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
+  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/standingMedia.js', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
   // Having a clip is not an input to renderer selection.
   assert.equal(resolveCombatRenderer('https://jiuquest.com/?clip=standing_stance'), resolveCombatRenderer('https://jiuquest.com/'));
 });
@@ -144,7 +144,8 @@ test('the Arena shows the clip only for an unsettled standing position, and neve
   assert.match(stage, /const IDLE_CLIP = Object\.freeze\(\{ moveId: 'standing_stance', label: 'Standing stance' \}\);/);
   // The stance the clip shows is the player's when Unreal has rendered it, else the standard one.
   assert.match(stage, /const idle = stanceLoop\(props\.fighter\?\.stance, props\.opponent\?\.stance\);/);
-  assert.match(stage, /const idleClip = idleStanding && engine !== 'unreal' && findUnrealClip\(idle\.moveId, idle\.performerSide\);/);
+  assert.match(stage, /const personalized = idleStanding && showStandingFighters && engine !== 'unreal';/);
+  assert.match(stage, /const idleClip = idleStanding && !personalized && engine !== 'unreal' && findUnrealClip\(idle\.moveId, idle\.performerSide\);/);
   // `usual` is the picture without a match moment: the stance loop for an
   // unsettled standing position, else the technique's clip or the engine stage.
   assert.match(stage, /const usual = idleClip\s+\? <UnrealClipStage key="stance" moveId=\{idle\.moveId\} performerSide=\{idle\.performerSide\} moveLabel=\{IDLE_CLIP\.label\} [^>]*fallback=\{stage\} \/>/);
@@ -152,7 +153,7 @@ test('the Arena shows the clip only for an unsettled standing position, and neve
   // tests/unrealTechniquePicture.test.js), starts again for each new exchange, and hands
   // over to the same stage when it cannot play.
   assert.match(stage, /const picture = !idleStanding && chooseTechniquePicture\(\{[^}]*views: gameplayClipViews \}\);/);
-  assert.match(stage, /picture && picture\.kind === 'clip'\s+\? <UnrealClipStage key=\{`technique:\$\{picture\.moveId\}:\$\{picture\.performerSide\}:\$\{props\.signal \?\? ''\}`\} kind="technique" [^>]*fallback=\{stage\} \/>\s+: stage;/);
+  assert.match(stage, /picture && picture\.kind === 'clip'\s+\? <UnrealClipStage key=\{`technique:\$\{picture\.moveId\}:\$\{picture\.performerSide\}:\$\{props\.signal \?\? ''\}`\} kind="technique" [^>]*fallback=\{stage\} \/>\s+: personalized \? props\.fallback : stage;/);
   // That picture is what is drawn, unless a match moment takes its place and
   // hands back to it (tests/unrealMatchMoments.test.js). Nothing else is drawn.
   assert.match(stage, /\{moment\s+\? <UnrealClipStage key=\{`moment:\$\{moment\.moveId\}:\$\{props\.signal \?\? ''\}`\} kind="moment" [^>]*fallback=\{usual\} \/>\s+: usual\}\s+<\/>;/);

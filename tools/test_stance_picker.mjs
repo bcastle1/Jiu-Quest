@@ -80,8 +80,8 @@ const notReady = (stance) => `The ${findStance(stance).label} animation is not r
 // row includes the shaded toes on the mat. Pin each measurement to the video it came from.
 // The wide stage must show at least 10 rows above the head and 6 below the feet.
 const MEASURED_ROWS = Object.freeze({
-  'standing_stance/fighter-side': { sha256: '8e203f771c04e84912906fc16f1ee0ceecf9c86d1d9322319fb520d7b85c107f', head: 152, foot: 627 },
-  'standing_stance/fighter-front': { sha256: '02bf15866eec0425042c93ff1914ee9bdef049ee76eb0212c30ba05453ba6be0', head: 136, foot: 683 },
+  'standing_stance/fighter-side': { sha256: 'a32ef1110b4b59ededd2aa9a701986b6fabfe98046186bd5d58128e013948b13', head: 179, foot: 627 },
+  'standing_stance/fighter-front': { sha256: '35f8014e0259ba23ffdc40c87ad2d23bb287eb8e5b7fa69d4c7ec30d915582e7', head: 164, foot: 683 },
   'stance_sumo/fighter-side': { sha256: '5039da8f4e78126763a454921ff15089dfef8783924eeb202554087d5354f981', head: 150, foot: 637 },
   'stance_sumo/fighter-front': { sha256: '2eb554febd57ca8632e88fd74c696156b0488ec96f65b38561b78315b6e7fc94', head: 164, foot: 657 },
   'stance_boxing/fighter-side': { sha256: '72dae874fb75e2e4dec621ef48fdf122a1211a893ade053e9a5c091f9131d7ee', head: 139, foot: 627 },

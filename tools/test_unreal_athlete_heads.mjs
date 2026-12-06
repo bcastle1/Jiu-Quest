@@ -12,9 +12,11 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
+import { createServer as createViteServer } from 'vite';
+import { beltColors } from '../src/data/curriculum.js';
 import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
 import { ATHLETE_BEARDS, ATHLETE_FACES, PRESET_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, athleteFace, athleteHeadKey } from '../src/unreal/athleteHeadOptions.js';
-import { ATHLETE_HEADS, athleteBaseUrl, athleteHairThumb, athleteHeadThumb, athleteHeadPicture, athleteHeadUrl, athleteJacketUrl, standingBaseUrl, standingHeadUrl, standingJacketUrl } from '../src/unreal/athleteHeads.js';
+import { ATHLETE_HEADS, athleteBaseUrl, athleteHairThumb, athleteHeadThumb, athleteHeadPicture, athleteHeadUrl, athleteJacketUrl, standingBaseUrl, standingHeadPictures, standingHeadUrl, standingJacketUrl } from '../src/unreal/athleteHeads.js';
 import { findUnrealPositionStill } from '../src/unreal/positionStills.js';
 import { runnerNetwork } from './runner_network.mjs';
 
@@ -57,6 +59,7 @@ async function staticSite() {
 }
 
 // A browser profile. `saved` is what a returning visitor already has on the device.
+const isBlockedAsset = (url) => url.pathname === blocked;
 async function open(options, saved) {
   const context = await browser.newContext({ reducedMotion: 'reduce', deviceScaleFactor: 1, ...options });
   if (saved) {
@@ -68,7 +71,7 @@ async function open(options, saved) {
   }
   page = await context.newPage();
   // One profile below removes a head file on purpose; its load error is expected.
-  if (blocked) await page.route(`**${blocked}`, (route) => route.abort());
+  if (blocked) await page.route(isBlockedAsset, (route) => route.abort());
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() !== 'error') return; const entry = { text: message.text(), location: message.location() }; if (!runner.take(entry)) (blocked ? expectedConsoleErrors : consoleErrors).push(entry); });
   page.on('response', (response) => { if (response.status() >= 400) failedResponses.push({ url: response.url(), status: response.status() }); });
@@ -81,7 +84,8 @@ const technique = async (name) => { await page.getByRole('button', { name: new R
 const stageFigure = () => page.locator('.profile-stage .unreal-athlete-stage-figure');
 const group = (name) => page.locator('.athlete-head-picker').getByRole('group', { name, exact: true });
 const choice = (name, label) => group(name).getByRole('button', { name: label, exact: true });
-const faceChoice = (id) => choice('Face', `Face ${ATHLETE_FACES.findIndex(face => face.id === id) + 1}`);
+const faceName = (id) => `Face ${ATHLETE_FACES.findIndex(face => face.id === id) + 1}`;
+const faceChoice = (id) => choice('Face', faceName(id));
 const sourceNames = new RegExp(`\\b(?:${ATHLETE_FACES.map(face => face.label).join('|')})\\b`, 'i');
 const colorChoice = (label) => group('Hair color').getByRole('button', { name: `Hair color: ${label}`, exact: true });
 const swatch = (label, color) => page.getByRole('button', { name: `${label}: ${color}`, exact: true });
@@ -212,6 +216,81 @@ async function stillShows(scope, key, playerPants, playerJacket) {
   return role;
 }
 
+async function checkStandingHair(scope, role, fighter, partner) {
+  const opposite = role === 'lead' ? 'other' : 'lead';
+  const expected = standingHeadPictures(STILL, { [role]: fighter, [opposite]: partner });
+  const figure = page.locator(`${scope} .unreal-position-still.is-ready`);
+  await figure.locator(`:scope > img[src^="${expected.base}?v="]`).evaluate((image) => image.decode());
+  if (expected.otherBase) {
+    await figure.locator(`img.unreal-position-other-base[src^="${expected.otherBase}?v="]`).evaluate((image) => image.decode());
+  }
+  const versions = await figure.evaluate((element) => Array.from(element.children, (part) => {
+    const url = part.tagName === 'IMG' ? part.src : getComputedStyle(part).backgroundImage.match(/url\("([^"]+)"\)/)?.[1];
+    return new URL(url).searchParams.get('v');
+  }));
+  assert.equal(new Set(versions).size, 1, 'all standing images and wardrobe layers load from the same release');
+  assert.match(versions[0], /^[a-f0-9]{16}$/);
+  const dismiss = page.getByRole('button', { name: 'Dismiss notification', exact: true });
+  if (await dismiss.isVisible()) await dismiss.click();
+  await figure.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  for (const sprite of expected.hairs) {
+    const groom = figure.locator(`.unreal-position-hair[data-hair="${sprite.role}"][src^="${sprite.url}?v="]`);
+    await groom.evaluate((image) => image.decode());
+    const visible = await figure.screenshot();
+    const withoutGroom = await figure.screenshot({ style: `.unreal-position-hair[data-hair="${sprite.role}"] { visibility: hidden !important; }` });
+    assert.ok(!visible.equals(withoutGroom), `the ${sprite.role} hairstyle visibly paints over the standing figure`);
+  }
+  assert.equal(await figure.locator(`.unreal-position-hair[data-hair="${role}"]`).count(), fighter.athleteHair === 'shaved' ? 0 : 1);
+  assert.equal(await figure.locator(`.unreal-position-hair[data-hair="${opposite}"]`).count(), partner ? 1 : 0);
+}
+
+// Exercise the real protected editor in a loopback-only component fixture.
+// Its saved roster is then opened in the public application under test.
+async function styleRival(roster) {
+  const fixture = await createViteServer({
+    cacheDir: 'tmp/standing-editor-vite', logLevel: 'error',
+    optimizeDeps: { entries: ['tools/__tests__/standing-rival.html'] },
+    server: { host: '127.0.0.1', port: 0, hmr: false },
+    plugins: [{
+      name: 'standing-rival-editor-test', enforce: 'pre',
+      transform(source, id) {
+        if (id.replaceAll('\\', '/').endsWith('/src/App.jsx?standing-editor-test')) return `${source}\nexport { AdminPanel };`;
+      },
+    }],
+  });
+  const context = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, roster);
+  try {
+    await fixture.listen();
+    await page.goto(`http://127.0.0.1:${fixture.httpServer.address().port}/tools/__tests__/standing-rival.html`);
+    const editor = page.locator('.npc-editor').first();
+    const look = editor.getByRole('combobox', { name: 'Fighter look', exact: true });
+    assert.equal(await look.inputValue(), 'classic', 'an existing rival starts in the classic editor');
+    await look.selectOption('unreal');
+    const pick = (group, name) => editor.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true });
+    await pick('Face', faceName('isaiah')).click();
+    await pick('Hair', 'Twisted braids').click();
+    await pick('Hair color', 'Hair color: Blond').click();
+    await editor.getByRole('combobox', { name: 'Belt', exact: true }).selectOption('blue');
+    const preview = editor.locator('.npc-preview-card .unreal-athlete.is-ready[data-head="isaiah/twisted-braids/blond"]');
+    await preview.locator('.unreal-athlete-hair').evaluate((image) => image.decode());
+    await look.selectOption('classic');
+    assert.equal(await editor.locator('.athlete-head-picker').count(), 0);
+    await look.selectOption('unreal');
+    await preview.locator('.unreal-athlete-hair').evaluate((image) => image.decode());
+    await page.reload();
+    await preview.locator('.unreal-athlete-hair').evaluate((image) => image.decode());
+    assert.equal(await pick('Hair', 'Twisted braids').getAttribute('aria-pressed'), 'true');
+    assert.ok(await fits(), 'the NPC appearance editor fits the phone viewport');
+    const result = await savedState();
+    const [rival] = result.npcs;
+    assert.deepEqual([rival.look, rival.athleteFace, rival.athleteHair, rival.athleteHairColor, rival.belt], ['unreal', 'isaiah', 'twisted-braids', 'blond', 'blue']);
+    return result;
+  } finally {
+    await context.close();
+    await fixture.close();
+  }
+}
+
 try {
   const base = process.env.JIUQUEST_PREVIEW_URL?.replace(/\/$/, '') || await staticSite();
   browser = runner.closingIdleFirst(await chromium.launch(browserOptions));
@@ -289,7 +368,7 @@ try {
   await page.locator(`.belt-mini .mini-fighter img[src="${presetSrc}"]`).evaluate((image) => image.decode());
   await technique('Guillotine choke');
   assert.match(await page.locator('main .snapshot-position small').innerText(),
-    chosenPreset.standing ? /selected face/i : /demonstration athletes/i);
+    chosenPreset.standing ? /your face, hair, gi and belt colors/i : /demonstration athletes/i);
   await nav('Arena');
   await page.locator(`.arena-top .fighter-card.has-portrait .mini-portrait img[src="${presetSrc}"]`).evaluate((image) => image.decode());
   await nav('Profile');
@@ -315,6 +394,12 @@ try {
   await page.reload();
   await nav('Profile');
   await stageFigure().and(page.locator('[data-head="jelena/360-waves/grey"]')).locator('.unreal-athlete-hair').evaluate(image => image.decode());
+  await nav('Training');
+  await technique('Guillotine choke');
+  const styledJelena = { ...fields('jelena', '360-waves', 'grey', 'none'), athleteHairStyled: true };
+  await checkStandingHair('main', 'lead', styledJelena);
+  await capture('desktop-standing-jelena-waves', { element: page.locator('main .unreal-position-still') });
+  await nav('Profile');
   await colorChoice('Original').click();
   await stageFigure().and(page.locator('[data-head="jelena/360-waves/groom"]')).locator('.unreal-athlete-hair').evaluate(image => image.decode());
   await colorChoice('Grey').click();
@@ -446,11 +531,97 @@ try {
   await page.reload();
   await nav('Arena');
   await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  assert.equal(await stillShows('.mat-window', chosen, BLACK), 'lead');
+  const standingView = page.getByRole('group', { name: 'Standing view' });
+  const fightersView = standingView.getByRole('button', { name: 'Your fighters', exact: true });
+  const animationView = standingView.getByRole('button', { name: 'Stance animation', exact: true });
+  assert.equal(await fightersView.getAttribute('aria-pressed'), 'true');
+  await animationView.click();
+  assert.equal(await animationView.getAttribute('aria-pressed'), 'true');
   const legend = page.locator('.unreal-clip-legend').first();
   await legend.waitFor();
   assert.match(await legend.innerText(), /Athletes and colors are fixed in this clip\./);
-  checks.push('In the Arena the scoreboard shows the player as a round portrait with the chosen head, the standing position picture shows that head on the player\'s athlete, and the moving stance clip says that its athletes and colors are fixed.');
+  await fightersView.click();
+  assert.equal(await stillShows('.mat-window', chosen, BLACK), 'lead');
+  checks.push('The Arena opens on the saved appearance. The standing view can switch to the animated demonstration and back to the player’s fighters.');
   await desktop.close();
+
+  // A normal visit on a phone, using a haircut saved before this standing update.
+  const mobileFighter = { ...fields('celeste', 'braided-updo', 'brown', 'none'), athleteHairStyled: true };
+  const roster = savedFighter(mobileFighter);
+  roster.fighters.push({ ...roster.fighters[0], ...styledJelena, id: 'second-athlete', name: 'Second Athlete' });
+  roster.fighters.push({ id: 'original-athlete', name: 'Original Athlete', look: 'unreal' });
+  roster.npcs = [{ id: 'standing-rival', name: 'Standing Rival' }];
+  const edited = await styleRival(roster);
+  const [mobileRival] = edited.npcs;
+  const styledPhone = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' }, edited);
+  const greetingFiles = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes('/match_greeting/')) greetingFiles.push(path);
+  });
+  await page.goto(`${base}/`);
+  await nav('Training');
+  await technique('Guillotine choke');
+  await checkStandingHair('main', 'lead', mobileFighter, mobileRival);
+  await nav('Arena');
+  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await checkStandingHair('.mat-window', 'lead', mobileFighter, mobileRival);
+  await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption('original-athlete');
+  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await checkStandingHair('.mat-window', 'other', mobileRival);
+  const rivalBelt = page.locator('.mat-window .unreal-position-still [data-layer="otherBelt"]');
+  assert.equal(await rivalBelt.evaluate((layer) => getComputedStyle(layer).backgroundColor), rgb(beltColors.blue));
+  checks.push('The NPC editor saves Isaiah’s blond twists and blue belt. A player using the default Unreal face sees the edited opponent in the standing opener.');
+  await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption('second-athlete');
+  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await checkStandingHair('.mat-window', 'lead', styledJelena, mobileRival);
+  assert.deepEqual(greetingFiles, [], 'starting in Your fighters preserves both saved looks throughout the opening');
+  await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption(roster.selectedFighterId);
+  await page.getByLabel('Your starting position', { exact: true }).selectOption('standing-headlock');
+  await page.getByRole('button', { name: 'Position Start', exact: true }).click();
+  await checkStandingHair('.mat-window', 'other', mobileFighter, mobileRival);
+  assert.ok(await fits());
+  await capture('phone-standing-celeste-updo', { element: page.locator('.mat-window .unreal-position-still') });
+  await nav('Profile');
+  await choice('Hair', 'Shaved').click();
+  await stageFigure().and(page.locator('.is-ready[data-head="celeste/shaved"]')).waitFor();
+  await page.reload();
+  await nav('Arena');
+  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await checkStandingHair('.mat-window', 'lead', { ...mobileFighter, athleteHair: 'shaved' }, mobileRival);
+  await styledPhone.close();
+  checks.push('Saved waves and a braided updo visibly paint in Training and both Arena positions. Switching fighters on the normal mobile opener preserves each look, and a shaved selection survives reload.');
+
+  const savedRyu = { ...mobileRival, id: 'npc-ryu' };
+  const orderedRivals = [{ id: 'first-rival', name: 'First rival', look: 'classic' }, savedRyu];
+  const trainingWithRyu = await open({ viewport: { width: 390, height: 844 } }, { ...edited, npcs: orderedRivals });
+  await page.goto(`${base}/`);
+  await nav('Training');
+  await technique('Guillotine choke');
+  await checkStandingHair('main', 'lead', mobileFighter, savedRyu);
+  await trainingWithRyu.close();
+  checks.push('Training draws the edited primary partner when that NPC is present and the first saved partner when it is absent.');
+
+  const classicPlayer = { ...edited.fighters[0], id: 'classic-player', look: 'classic' };
+  async function classicOpeningWith(rival) {
+    const context = await open({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference' },
+      { ...edited, selectedFighterId: classicPlayer.id, fighters: [classicPlayer], npcs: [rival] });
+    try {
+      await page.goto(`${base}/`);
+      await nav('Arena');
+      await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+      assert.equal(await page.getByRole('button', { name: 'Your fighters', exact: true }).getAttribute('aria-pressed'), 'true');
+      const stage = page.locator('.mat-window .grappling-snapshot-stage[data-ready="ready"][data-picture="classic"]');
+      const image = await stage.locator('canvas.snapshot-canvas').evaluate(canvas => canvas.toDataURL('image/png'));
+      assert.equal(await page.locator('.mat-window video').count(), 0);
+      return image;
+    } finally { await context.close(); }
+  }
+  const classicWithTwists = await classicOpeningWith(mobileRival);
+  const classicWithShavedRival = await classicOpeningWith({ ...mobileRival, athleteHair: 'shaved' });
+  assert.notEqual(classicWithTwists, classicWithShavedRival, 'only the rival haircut changed in the Classic standing picture');
+  checks.push('A Classic player facing a saved Unreal rival opens on Your fighters. Changing only the rival’s selected haircut repaints the Classic standing picture.');
 
   const standingFaces = PRESET_FACES.filter((face) => face.standing);
   report.standingPresets = [];
@@ -462,7 +633,7 @@ try {
     await technique('Guillotine choke');
     assert.equal(await stillShows('main', face.id, BLACK, NAVY), 'lead');
     const caption = await page.locator('main .snapshot-position small').innerText();
-    assert.match(caption, /selected face/i);
+    assert.equal(caption, 'Unreal Engine · your face, hair, gi and belt colors');
     assert.doesNotMatch(caption, sourceNames);
     assert.doesNotMatch(await page.locator('main .unreal-position-still').getAttribute('aria-label'), sourceNames);
     if (face === standingFaces[0]) {
@@ -497,7 +668,7 @@ try {
     await portrait.evaluate(image => image.decode());
     assert.doesNotMatch(await portrait.getAttribute('alt'), sourceNames);
     assert.equal(await stageFigure().getAttribute('data-head'), fitted.id);
-    await page.unroute(`**${blocked}`);
+    await page.unroute(isBlockedAsset);
     await stageFigure().locator(`img[src="${fitted.front.base}"]`).evaluate((image) => image.decode());
     await athleteShows(stageFigure(), fitted.id);
     await missingJacket.close();
@@ -541,7 +712,7 @@ try {
   // The athlete shows another head than the pressed buttons: it keeps its sign that it is working on it.
   assert.equal(await stageFigure().evaluate((element) => element.classList.contains('is-changing')), true, 'while the picture is still to be tried again the athlete is marked as changing');
   // The file is tried again by itself: once it can load, the chosen head shows without another press.
-  await page.unroute(`**${blocked}`);
+  await page.unroute(isBlockedAsset);
   await athleteShows(stageFigure(), 'dean/skin-fade/brown/none');
   await athleteShows(page.locator('.fighter-select .mini-portrait .unreal-athlete'), 'dean/skin-fade/brown/none');
   await page.waitForFunction(() => !document.querySelector('.profile-stage .unreal-athlete-stage-figure').classList.contains('is-changing'));
@@ -570,7 +741,7 @@ try {
   await nav('Profile');
   await stageFigure().and(page.locator('.is-ready[data-head="published"]')).waitFor({ timeout: 30000 });
   assert.equal(await stageFigure().locator(':scope > img:not(.unreal-athlete-head)').evaluate((image) => image.naturalWidth), 0, 'the base picture did not load');
-  await page.unroute(`**${blocked}`);
+  await page.unroute(isBlockedAsset);
   await athleteShows(stageFigure(), 'original/skin-fade/brown/stubble');
   assert.ok(await stageFigure().locator(':scope > img:not(.unreal-athlete-head)').evaluate((image) => image.complete && image.naturalWidth === 900), 'the body is painted again under the chosen head');
   checks.push('A base picture that failed in the page is painted again by the next try that succeeds, so a head never stays over a blank body.');
@@ -584,6 +755,21 @@ try {
   checks.push('If the head of the standing picture cannot load, the stage shows the classic picture, never another face.');
   await brokenStill.close();
   blocked = null;
+
+  blocked = standingHeadPictures(STILL, { lead: styledJelena }).hairs[0].url;
+  const missingGroom = await open({ viewport: { width: 390, height: 844 } }, savedFighter(styledJelena));
+  await page.goto(`${base}/?engine=snapshot`);
+  await nav('Training');
+  await technique('Guillotine choke');
+  await page.locator('main .grappling-snapshot-stage[data-ready="ready"][data-picture="classic"]').waitFor();
+  await page.unroute(isBlockedAsset);
+  blocked = null;
+  await nav('Profile');
+  await nav('Training');
+  await technique('Guillotine choke');
+  await checkStandingHair('main', 'lead', styledJelena);
+  await missingGroom.close();
+  checks.push('A missing standing groom falls back to classic art. Returning to the stage retries it and restores the selected haircut.');
 
   // ---- A fighter saved before the choices existed is the published athlete ----
   const older = await open({ viewport: { width: 1440, height: 1000 } }, savedFighter({}, { giTop: '#b61f2b' }));

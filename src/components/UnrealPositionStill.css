@@ -19,9 +19,17 @@
 /* The head a player chose: a small picture laid over that athlete's head in the
    base, under the gi layers. Its box is set inline as percentages of the
    picture; its edges are soft and end fully transparent. */
-.unreal-position-still > img.unreal-position-head {
+.unreal-position-still > img.unreal-position-head,
+.unreal-position-still > img.unreal-position-hair {
   position: absolute;
   pointer-events: none;
+}
+
+/* The fixed camera centers the gap between the two fighters' fingertips. */
+.unreal-position-other-base {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 0 50%);
 }
 
 /* The athletes, their heads and their gis arrive as separate files. Nothing
