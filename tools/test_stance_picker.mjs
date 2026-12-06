@@ -75,25 +75,21 @@ const box = async (locator) => { const found = await locator.boundingBox(); retu
 const chosen = () => group().getByRole('radio', { checked: true }).getAttribute('aria-label');
 const notReady = (stance) => `The ${findStance(stance).label} animation is not ready yet, so standing animations start from the standard wrestling stance for now. Your choice is saved.`;
 
-// The rows of the 720 that the athletes reach in each published view of a stance loop with a front
-// view, measured on the decoded frames of that exact file (named by its SHA-256) on November 18,
-// 2026: `head`, the highest row with any pixel of a head over every frame (the backdrop above the
-// athletes is black, so every pixel there of luminance 5 or more is the athlete), and `foot`, the
-// lowest row of a foot (the feet stand planted; read on frames across the loop, with the shaded
-// undersides of the toes counted). On a wide stage the picture box must show from 10 rows above
-// `head` to 6 rows below `foot`. A new take is a new file: measure it and change this list (and, if
-// its feet need it, the trim in src/components/UnrealClipStage.css) before this suite passes again.
+// Measure the full extent of both athletes on the decoded frames of each published camera view.
+// The head row is the first pixel with luminance of at least 5 against the black backdrop. The foot
+// row includes the shaded toes on the mat. Pin each measurement to the video it came from.
+// The wide stage must show at least 10 rows above the head and 6 below the feet.
 const MEASURED_ROWS = Object.freeze({
-  'standing_stance/fighter-side': { sha256: '3cd59069d4fb5864bd513ba9bb2866db4b5b3ea9a64778f0a2491aa55f6d8838', head: 172, foot: 626 },
-  'standing_stance/fighter-front': { sha256: '4e5b43724bc6eae2bd6041e0b1b6581b739a595056ea2a181284a99ed366f1dd', head: 156, foot: 684 },
-  'stance_sumo/fighter-side': { sha256: 'beb6c2b5010a2d8457578f9a5a5ee0f6c43d376bba0c5da3520c3bcb83abbc22', head: 172, foot: 637 },
-  'stance_sumo/fighter-front': { sha256: 'b8e555fcba030ad569af052f76da0f18a525f7bd07fa50690b0ddd08c806938f', head: 181, foot: 657 },
-  'stance_boxing/fighter-side': { sha256: '85cb3d4147b9c1c3c742f04ffc4074857ef0dcc41c9adfd28e3b4b8ac005bd53', head: 139, foot: 626 },
-  'stance_boxing/fighter-front': { sha256: '3b22b13089a4eeb5ef1fde228e1b4667d03e54133d7c70092ee18e53e69697ae', head: 108, foot: 708 },
-  'stance_muay_thai/fighter-side': { sha256: '1d80467b7b283d2556327b5337bc4040b02ae049d86da8319c205257b997d13b', head: 133, foot: 626 },
-  'stance_muay_thai/fighter-front': { sha256: '9f1357a1df5f33d3f585f13184806bd72bc832090f32e4f48177af06e6efc70c', head: 100, foot: 709 },
-  'stance_sambo/fighter-side': { sha256: '1d3eef4fd132eb7f7d007ed489a1526d382c3a0f80003bddf5abf8f77ad7dcf9', head: 172, foot: 626 },
-  'stance_sambo/fighter-front': { sha256: '939daa4e7259065d0afe8a77f56a3c391fbdcc05a4fc5487f721497552a6c9d7', head: 181, foot: 636 },
+  'standing_stance/fighter-side': { sha256: '8e203f771c04e84912906fc16f1ee0ceecf9c86d1d9322319fb520d7b85c107f', head: 152, foot: 627 },
+  'standing_stance/fighter-front': { sha256: '02bf15866eec0425042c93ff1914ee9bdef049ee76eb0212c30ba05453ba6be0', head: 136, foot: 683 },
+  'stance_sumo/fighter-side': { sha256: '5039da8f4e78126763a454921ff15089dfef8783924eeb202554087d5354f981', head: 150, foot: 637 },
+  'stance_sumo/fighter-front': { sha256: '2eb554febd57ca8632e88fd74c696156b0488ec96f65b38561b78315b6e7fc94', head: 164, foot: 657 },
+  'stance_boxing/fighter-side': { sha256: '72dae874fb75e2e4dec621ef48fdf122a1211a893ade053e9a5c091f9131d7ee', head: 139, foot: 627 },
+  'stance_boxing/fighter-front': { sha256: '962a4cd9fa4efc1ad7e90a73e1093aee053d9286419887f0ae974a9f0b7eef6c', head: 108, foot: 710 },
+  'stance_muay_thai/fighter-side': { sha256: '75013ee4ed2dd14aa8098f34762018380104f21c1b470369b3a15f1d1558fced', head: 133, foot: 627 },
+  'stance_muay_thai/fighter-front': { sha256: '38d452fd16ca4deab3fd2a6bb61e81bbb7f547d60dedfca60e72b1b27f51cd85', head: 100, foot: 711 },
+  'stance_sambo/fighter-side': { sha256: 'fb148d35fe0d9802a9ec1774405351de032ed0d6c24cb8113b3f2a99c0225b23', head: 150, foot: 627 },
+  'stance_sambo/fighter-front': { sha256: 'd29dc425663d0c6c0034d4ade99fa2e45859f38be781da52c6829c736853631d', head: 165, foot: 635 },
 });
 // On a wide stage the usual trim shows rows 56 to 696; a view whose feet need more is trimmed from
 // the top instead and shows rows 80 to 720.

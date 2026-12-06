@@ -1,8 +1,8 @@
-// Each dojo render uses the timing and poses of one particular source clip.
-// A newer import should play as delivered until its dojo render is ready.
+// Each dojo render matches the timing of a specific source clip. The greeting
+// opens and settles into the dojo stance. A newer import plays as delivered.
 const dojoSources = Object.freeze({
-  'standing_stance/fighter-side': '3cd59069d4fb5864bd513ba9bb2866db4b5b3ea9a64778f0a2491aa55f6d8838',
-  'standing_stance/fighter-front': '4e5b43724bc6eae2bd6041e0b1b6581b739a595056ea2a181284a99ed366f1dd',
+  'standing_stance/fighter-side': '8e203f771c04e84912906fc16f1ee0ceecf9c86d1d9322319fb520d7b85c107f',
+  'standing_stance/fighter-front': '02bf15866eec0425042c93ff1914ee9bdef049ee76eb0212c30ba05453ba6be0',
   'match_greeting/fighter-side': '6ea0fe2a32c4a032b048611e871c014f0c93bc342003198ddfcc4960b5eeea73',
 });
 

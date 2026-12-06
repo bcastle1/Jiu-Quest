@@ -8,14 +8,14 @@ import { findUnrealClip } from '../src/unreal/techniqueClips.js';
 test('the default Arena stance and greeting have matching dojo videos and posters', () => {
   const reviewed = [
     { move: 'standing_stance', camera: 'side',
-      video: '670f44e5b7e768dbc2a414472cee9fd18a8c93f911d6c743d63375465fd6a3ff',
-      poster: '529122ae3240544b0309f7f8c6dd0024aee1c96f1b60056e7b847169d6d8fc11' },
+      video: '5a20887782affbc375efe996ae8f457044da82230c413d856ceb4e88309b9fd9',
+      poster: 'c66f0328483bcc7c4542f98c2fa55982c5e8d104650f16b053701103aca59401' },
     { move: 'standing_stance', camera: 'front',
-      video: 'b8b61185b33d56e8afedd05b9029e312a4c2a0333ef25b1a108fb7e715d58842',
-      poster: '9bc8103fd707acc8286e56369edf0c1f207f5d3fe2167357cd2a364a6be5a719' },
+      video: '0ee42d33cb59154eb17d0f78bdccf90d5cee326ed0ed1df97ea623bb3b357e0a',
+      poster: '588906270d763473fb60d5af76d7aa13df68e927214da3241007d6b5f4bfd204' },
     { move: 'match_greeting', camera: 'side',
-      video: 'd39fe782b41558ac09124880588b8174a0f2c7c6638343f5d76efec56a99bbfa',
-      poster: '17ad474c3bbaec53ca513c6af7d605ff00cd3704d2e03846deca06f3baf83a7c' },
+      video: 'f405b6c32be4d12ee579ae0a0204dae1ed2a2726c0618355532c71bd91c6aa83',
+      poster: 'de99530bdb5d552da6663bf55e22367b3a9703c2bc154f24e97b1658ecf747da' },
   ];
   for (const { move, camera, video, poster } of reviewed) {
     const original = findUnrealClip(move, 'fighter', camera);
