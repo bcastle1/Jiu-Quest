@@ -1,5 +1,6 @@
 import { useEffect, useId, useReducer, useRef, useState } from 'react';
 import { Box, Pause, Play, RotateCcw, SkipForward } from 'lucide-react';
+import { arenaPlaybackClip } from '../arena/playbackClip.js';
 import { UNREAL_CLIP_LOOK, unrealClipViews } from '../unreal/techniqueClips.js';
 import { gameplayClipViews, STRAIGHT_ARM_LOCK_CLIP_ID } from '../unreal/gameplayClips.js';
 import OpeningOrbitDialog from './OpeningOrbitDialog.jsx';
@@ -50,7 +51,7 @@ function StanceClip({ moveId, performerSide = 'fighter', moveLabel, fighter, opp
   const camera = chosenCamera ?? ownCamera;
   // Another view is another picture: the greeting's last frame (below) goes.
   const setCamera = (value) => { setOwnCamera(value); setHandover(null); onCameraChange?.(value); };
-  const clip = views.find((view) => view.camera === camera) ?? views[0] ?? null;
+  const clip = arenaPlaybackClip(views.find((view) => view.camera === camera) ?? views[0] ?? null);
   const videoRef = useRef(null);
   // What the person wants. People who ask for reduced motion start paused.
   // Like the camera, it may be held by the parent, which is told of every
@@ -118,7 +119,7 @@ function StanceClip({ moveId, performerSide = 'fighter', moveLabel, fighter, opp
   const fighterName = fighter?.name || 'Your fighter';
   const opponentName = opponent?.name || 'Opponent';
   return (
-    <section className={compact ? 'unreal-clip-stage compact' : 'unreal-clip-stage'} aria-label={`${title}, Unreal Engine clip`} data-kind="stance" data-move={clip.moveId} data-camera={clip.camera}>
+    <section className={compact ? 'unreal-clip-stage compact' : 'unreal-clip-stage'} aria-label={`${title}, Unreal Engine clip`} data-kind="stance" data-move={clip.moveId} data-camera={clip.camera} data-setting={clip.setting}>
       <header className="unreal-clip-heading">
         <span>Unreal Engine</span>
         <strong>{title}</strong>
@@ -446,7 +447,7 @@ function MomentClip({ moveId, performerSide = 'fighter', moveLabel, fighter, opp
   const allViews = unrealClipViews(moveId, performerSide);
   const views = allViews.filter((view) => !failed.includes(view.camera));
   const wanted = chosenCamera ?? ownCamera;
-  const clip = views.find((view) => view.camera === wanted) ?? views[0] ?? null;
+  const clip = arenaPlaybackClip(views.find((view) => view.camera === wanted) ?? views[0] ?? null);
   const [state, dispatch] = useReducer(playbackReducer, undefined, () => initialPlayback({
     reducedMotion: Boolean(reducedMotionQuery()?.matches),
     hidden: typeof document !== 'undefined' && document.hidden === true,
@@ -603,6 +604,7 @@ function MomentClip({ moveId, performerSide = 'fighter', moveLabel, fighter, opp
       data-kind="moment"
       data-move={clip.moveId}
       data-camera={clip.camera}
+      data-setting={clip.setting}
       data-held={holdLastFrame ? 'true' : 'false'}
       data-ended={state.ended ? 'true' : 'false'}
     >

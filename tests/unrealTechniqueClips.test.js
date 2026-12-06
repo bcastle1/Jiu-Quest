@@ -133,7 +133,8 @@ test('a clip is a video file and nothing more: no renderer, stream or storage co
   const imports = (path) => [...repoFile(path).toString('utf8').matchAll(/^import (?:[^'"]* from )?['"]([^'"]+)['"];?$/gm)].map((match) => match[1]);
   assert.deepEqual(imports('src/unreal/techniqueClips.js'), ['./techniqueClips.data.js']);
   assert.deepEqual(imports('src/unreal/techniqueClips.data.js'), []);
-  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
+  assert.deepEqual(imports('src/arena/playbackClip.js'), []);
+  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
   // Having a clip is not an input to renderer selection.
   assert.equal(resolveCombatRenderer('https://jiuquest.com/?clip=standing_stance'), resolveCombatRenderer('https://jiuquest.com/'));
 });

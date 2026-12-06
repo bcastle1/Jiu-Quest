@@ -23,6 +23,7 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
+import { arenaPlaybackClip } from '../src/arena/playbackClip.js';
 import { resolveUnityMove } from '../src/unity/bridge.js';
 import { findUnrealClip, unrealClipViews } from '../src/unreal/techniqueClips.js';
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
@@ -39,8 +40,8 @@ const runner = runnerNetwork('unreal-clip-stage');
 const browserOptions = { headless: true, args: ['--enable-unsafe-swiftshader'], ...(process.env.JIUQUEST_BROWSER_CHANNEL ? { channel: process.env.JIUQUEST_BROWSER_CHANNEL } : {}), ...(process.env.JIUQUEST_BROWSER_EXECUTABLE ? { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE } : {}) };
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
 const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Pre-rendered video files (stance loops, and any published technique clips) played in desktop Chromium, with phone viewport emulation. No Unreal runtime, stream or physical device.' };
-const SIDE = findUnrealClip('standing_stance', 'fighter', 'side');
-const FRONT = findUnrealClip('standing_stance', 'fighter', 'front');
+const SIDE = arenaPlaybackClip(findUnrealClip('standing_stance', 'fighter', 'side'));
+const FRONT = arenaPlaybackClip(findUnrealClip('standing_stance', 'fighter', 'front'));
 let browser, server, page, blockClips = false, quietUnity = false;
 
 async function staticSite() {
@@ -76,7 +77,7 @@ async function open(options) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
   page = await context.newPage();
   // One context below cuts the clips off on purpose; its load errors are expected.
-  if (blockClips) await page.route('**/assets/unreal-clips/**/*.mp4', (route) => route.abort());
+  if (blockClips) await page.route('**/assets/**/*.mp4', (route) => route.abort());
   // The technique steps below look at which stage shows, not at Unity itself,
   // so Unity's build manifest answers 404 there and WebGL never starts.
   const unityOff = quietUnity;

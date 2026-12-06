@@ -54,6 +54,7 @@ import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { build } from 'vite';
+import { arenaPlaybackClip } from '../src/arena/playbackClip.js';
 import { defaultNpcs } from '../src/storage.js';
 import { PASSING_MOMENT_PATIENCE } from '../src/unreal/clipPlayback.js';
 import { MATCH_GREETING, MATCH_LOSS, MATCH_MOMENT_IDS, MATCH_MOMENT_TITLES, MATCH_WIN, isMatchMoment } from '../src/unreal/matchMoments.js';
@@ -97,10 +98,10 @@ const LOSING_TECHNIQUE = 'Protect Your Position';
 const SEED = 20261115;
 // The stance loop the Arena opens on for a new fighter against the first rival.
 const IDLE = stanceLoop(DEFAULT_STANCE, defaultNpcs[0].stance);
-const IDLE_CLIP = findUnrealClip(IDLE.moveId, IDLE.performerSide);
+const IDLE_CLIP = arenaPlaybackClip(findUnrealClip(IDLE.moveId, IDLE.performerSide));
 const FIXTURE_SECONDS = IDLE_CLIP.frames / IDLE_CLIP.fps;
 // The greeting the release build plays: the published side view.
-const GREETING = findUnrealClip(MATCH_GREETING, 'fighter', 'side');
+const GREETING = arenaPlaybackClip(findUnrealClip(MATCH_GREETING, 'fighter', 'side'));
 const GREETING_SECONDS = GREETING ? GREETING.frames / GREETING.fps : 0;
 // How much later than its time limit a greeting may be seen to give way: the
 // limit is a timer in the page, and a busy machine runs it late, never early.
@@ -334,7 +335,7 @@ async function open({ saved = null, blocked = [], reducedMotion = 'no-preference
   await page.route('**/unity/build-manifest.json', (route) => route.fulfill({ status: 404, body: 'Unity is not started by this suite' }));
   for (const file of blocked) await page.route(`**/assets/unreal-clips/${file}`, (route) => route.abort());
   const asked = momentRequests = [];
-  page.on('request', (request) => { const { pathname } = new URL(request.url()); if (pathname.startsWith('/assets/unreal-clips/match_')) asked.push(pathname); });
+  page.on('request', (request) => { const { pathname } = new URL(request.url()); if (/^\/assets\/(unreal-clips|arena\/dojo)\/match_/.test(pathname)) asked.push(pathname); });
   page.on('dialog', (dialog) => dialog.accept());
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -667,7 +668,7 @@ async function noGreetingOver(clip, start) {
 async function greetingFollowsTheLoop() {
   const context = await open();
   await openArena();
-  const front = findUnrealClip(IDLE.moveId, IDLE.performerSide, 'front');
+  const front = arenaPlaybackClip(findUnrealClip(IDLE.moveId, IDLE.performerSide, 'front'));
   const karate = stanceLoop('karate stance', defaultNpcs[0].stance);
   const karateClip = findUnrealClip(karate.moveId, karate.performerSide);
   assert.ok(front, 'the standard stance loop has a front view');
@@ -1002,7 +1003,7 @@ async function finishedWithoutMoments({ saved, techniqueName, rival, search }) {
   const picture = { html: await matPicture(), box: await pictureBox() };
   // The one moment it draws is the greeting, at the start, cut short by the first technique.
   assert.deepEqual((await stages()).filter((stage) => stage.startsWith('moment:')), [`moment:${MATCH_GREETING}`], 'the only moment the release build drew is the greeting at the start of the match');
-  assert.deepEqual(momentRequests.filter((path) => !path.startsWith(`/assets/unreal-clips/${MATCH_GREETING}/`)), [], 'the release build asked for no end-of-match file');
+  assert.deepEqual(momentRequests.filter((path) => ![GREETING.video, GREETING.poster].includes(path)), [], 'the release build asked for no end-of-match file');
   await context.close();
   return { result, picture };
 }
@@ -1600,7 +1601,7 @@ async function releaseGreetingReducedMotion() {
 // Muay Thai loops from the front) and over a loop of the rival's stance there
 // is no greeting, its files are not asked for, and the loop carries on.
 async function releaseNoGreetingOverOtherLoops() {
-  const front = findUnrealClip(IDLE.moveId, IDLE.performerSide, 'front');
+  const front = arenaPlaybackClip(findUnrealClip(IDLE.moveId, IDLE.performerSide, 'front'));
   const karate = stanceLoop('karate stance', defaultNpcs[0].stance);
   const karateClip = findUnrealClip(karate.moveId, karate.performerSide);
   const boxing = stanceLoop('boxer shell', defaultNpcs[0].stance);

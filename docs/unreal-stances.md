@@ -14,6 +14,8 @@ Unreal renders each stance to a video file and the page plays the file. `src/unr
 
 The ids are `wrestling`, `sumo`, `boxing`, `karate`, `muay_thai`, `sambo` and `capoeira`. The wrestling stance has no clips of its own: its loop is `standing_stance` and it needs no entry.
 
+The Arena's side and front views of the standard wrestling stance use new Unreal renders of both athletes with a straighter upper back. The six named stances use an upper-body adjustment to their existing camera renders, retaining the individual stance motions. The indoor-dojo version of the opening greeting settles into the revised side view. The original greeting and its acceptance record remain in the Unreal clip catalog.
+
 `stanceLoop(fighterStance, opponentStance)` picks the loop:
 
 1. the player's stance, when Unreal has rendered it;
