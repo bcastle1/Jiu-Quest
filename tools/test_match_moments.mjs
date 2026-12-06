@@ -224,7 +224,7 @@ function watchPage({ limits }) {
     const video = stage?.querySelector('video');
     const still = stage?.querySelector('.unreal-clip-handover') ?? null;
     if (video && !loopVideos.has(video)) {
-      const entry = { path: new URL(video.getAttribute('src'), location.href).pathname, poster: video.getAttribute('poster'), born: at(), stillAtBirth: Boolean(still), frames: [], firstFrame: null, stillGone: null };
+      const entry = { path: new URL(video.getAttribute('src'), location.href).pathname, poster: new URL(video.getAttribute('poster'), location.href).pathname, born: at(), stillAtBirth: Boolean(still), frames: [], firstFrame: null, stillGone: null };
       loopVideos.set(video, entry);
       log.loops.push(entry);
       video.requestVideoFrameCallback?.((now, meta) => {
@@ -333,7 +333,7 @@ async function open({ saved = null, blocked = [], reducedMotion = 'no-preference
   page = await context.newPage();
   // A Unity stage shows, but Unity itself is not started.
   await page.route('**/unity/build-manifest.json', (route) => route.fulfill({ status: 404, body: 'Unity is not started by this suite' }));
-  for (const file of blocked) await page.route(`**/assets/unreal-clips/${file}`, (route) => route.abort());
+  for (const file of blocked) await page.route((url) => url.pathname === '/assets/unreal-clips/' + file, (route) => route.abort());
   const asked = momentRequests = [];
   page.on('request', (request) => { const { pathname } = new URL(request.url()); if (/^\/assets\/(unreal-clips|arena\/dojo)\/match_/.test(pathname)) asked.push(pathname); });
   page.on('dialog', (dialog) => dialog.accept());
@@ -1469,7 +1469,7 @@ async function releaseHandoverHeldBack() {
   await momentStage().scrollIntoViewIfNeeded();
   // From now on the loop's file is held back.
   const heldBack = [];
-  const loopFile = `**${IDLE_CLIP.video}`;
+  const loopFile = (url) => url.pathname === IDLE_CLIP.video;
   await page.route(loopFile, (route) => { heldBack.push(route); });
   await greetingResumed();
   await page.locator(HANDOVER_STILL).waitFor({ timeout: 30000 });

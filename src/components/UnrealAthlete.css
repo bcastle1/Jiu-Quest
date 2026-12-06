@@ -214,7 +214,7 @@
   background:
     linear-gradient(90deg, #09121bd6, #09121b8c 56%, #09121b33),
     linear-gradient(0deg, #09121bd9, transparent 70%),
-    #000 url('/assets/unreal-clips/standing_stance/fighter-side.webp') 46% 12% / auto 125% no-repeat;
+    #000 var(--standing-stance-poster) 46% 12% / auto 125% no-repeat;
 }
 
 /* With room, the hero becomes the athlete's studio: black, lit by the aura,

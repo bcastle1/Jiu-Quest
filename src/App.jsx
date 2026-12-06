@@ -1006,6 +1006,7 @@ function App() {
         {view === "training" && (
           <Training
             fighter={fighter}
+            opponent={store.npcs.find((npc) => npc.id === defaultNpcs[0].id) ?? store.npcs[0] ?? defaultNpcs[0]}
             beltStatus={beltStatus}
             selectedBelt={selectedBelt}
             setSelectedBelt={setSelectedBelt}
@@ -1577,6 +1578,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
 
 function Training({
   fighter,
+  opponent,
   beltStatus,
   selectedBelt,
   setSelectedBelt,
@@ -1681,7 +1683,7 @@ function Training({
               </span>
             )}
           </div>
-          <GrapplingStage onRendererChange={setRenderer} moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={defaultNpcs[0]} fighterBelt={beltStatus} compact fallback={<GrapplingSnapshotStage state={trainingPosition} fighter={fighter} opponent={defaultNpcs[0]} fighterBelt={beltStatus} compact />} />
+          <GrapplingStage onRendererChange={setRenderer} moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact fallback={<GrapplingSnapshotStage state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />} />
         </div>
         {selectedMove.scenario && <div className="scenario-box">
           <h3>Starting scenario</h3>

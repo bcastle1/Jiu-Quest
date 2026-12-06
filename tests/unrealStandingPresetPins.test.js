@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { STANDING_MEDIA_DIRECTORIES } from '../src/unreal/standingMedia.js';
+import { standingMediaVersion } from '../tools/standing_media_version.mjs';
 import test from 'node:test';
 import { loadSharp } from '../tools/build_unreal_athlete_heads.mjs';
 import proofs from '../src/unreal/athletePresetStanding.pins.json' with { type: 'json' };
@@ -48,4 +52,25 @@ test('the raised standing collar accepts gi tint with each clean preset and stay
       }
     }
   }
+});
+
+test('a replacement standing image or movie changes the shared release fingerprint', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'standing-media-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  for (const directory of STANDING_MEDIA_DIRECTORIES) {
+    mkdirSync(join(folder, directory.slice(1)), { recursive: true });
+  }
+  const body = join(folder, 'assets/unreal-positions/standing/base.webp');
+  const movie = join(folder, 'assets/arena/dojo/standing_stance/fighter-side.mp4');
+  writeFileSync(body, 'first standing pose');
+  writeFileSync(movie, 'first stance movie');
+  const first = standingMediaVersion(folder);
+  assert.match(first, /^[a-f0-9]{16}$/);
+  writeFileSync(body, 'first standing pose');
+  assert.equal(standingMediaVersion(folder), first);
+  writeFileSync(body, 'second standing pose');
+  const second = standingMediaVersion(folder);
+  assert.notEqual(second, first);
+  writeFileSync(movie, 'second stance movie');
+  assert.notEqual(standingMediaVersion(folder), second);
 });

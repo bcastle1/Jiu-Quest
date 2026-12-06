@@ -340,6 +340,7 @@ const LUCIDE = asModule('export const Box = () => null, Pause = () => null, Play
 const loadClipStage = () => loadComponent('src/components/UnrealClipStage.jsx', {
   react: STAND_IN_REACT,
   'lucide-react': LUCIDE,
+  '../unreal/standingMedia.js': repoModule('src/unreal/standingMedia.js'),
   '../arena/playbackClip.js': repoModule('src/arena/playbackClip.js'),
   '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
   '../unreal/gameplayClips.js': asModule(`export { STRAIGHT_ARM_LOCK_CLIP_ID } from ${JSON.stringify(repoModule('src/unreal/gameplayClips.js'))}; export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);`),
@@ -379,7 +380,7 @@ test('the moment stage is a third kind of clip stage, and the stance and techniq
   const stage = source('src/components/UnrealClipStage.jsx');
   assert.match(stage, /if \(kind === 'moment'\) return <MomentClip \{\.\.\.props\} \/>;\r?\n {2}return kind === 'technique' \? <TechniqueClip \{\.\.\.props\} \/> : <StanceClip \{\.\.\.props\} \/>;/);
   // The opening dialog loads the 3D renderer on demand.
-  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
+  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/standingMedia.js', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
   assert.match(stage, /^import \{ Box, Pause, Play, RotateCcw, SkipForward \} from 'lucide-react';\r?$/m);
 });
 
@@ -1547,7 +1548,7 @@ test('GrapplingStage draws a match moment by these lines, and Training asks for 
   assert.match(css, /\.unreal-clip-stage\.is-moment \.unreal-clip-viewport \{\s+background-position: 50% 70%;\s+background-repeat: no-repeat;\s+background-size: cover;\s+\}/);
   assert.match(css, /\.unreal-clip-viewport video \{[^}]*object-fit: cover;[^}]*object-position: 50% 70%;[^}]*\}/);
   assert.equal(css.match(/background-size:/g).length, 1);
-  assert.match(source('src/components/UnrealClipStage.jsx'), /<div ref=\{viewportRef\} className="unreal-clip-viewport" style=\{\{ '--clip-ratio': `\$\{clip\.width\} \/ \$\{clip\.height\}`, backgroundImage: backdrop \? `url\("\$\{backdrop\}"\)` : undefined \}\}>/);
+  assert.match(source('src/components/UnrealClipStage.jsx'), /<div ref=\{viewportRef\} className="unreal-clip-viewport" style=\{\{ '--clip-ratio': `\$\{clip\.width\} \/ \$\{clip\.height\}`, backgroundImage: backdrop \? `url\("\$\{standingMediaUrl\(backdrop\)\}"\)` : undefined \}\}>/);
   assert.equal(source('src/components/UnrealClipStage.jsx').match(/backgroundImage/g).length, 1, 'the stance loop and the technique clip have no still behind them');
   // The greeting's last frame lies over a stance loop's video instead, in a canvas trimmed as
   // the video is, and only the stance loop draws one.

@@ -104,7 +104,7 @@ export default function CombatArenaView({
   // Both athletes on their feet and no exchange result on screen (choosing a
   // technique clears it, in any round): the stance is what shows.
   const idleStanding = !combat.result && combat.position === 'standing';
-  const standingChoice = idleStanding && usesUnrealAthlete(fighter) && [fighter, opponent].some(athlete =>
+  const standingChoice = idleStanding && [fighter, opponent].some(athlete =>
     usesUnrealAthlete(athlete) && (athlete.athleteHairStyled || !isDefaultAthleteHead(athleteHeadOf(athlete)))
   );
   const pair = JSON.stringify([fighter.id, opponent.id]);

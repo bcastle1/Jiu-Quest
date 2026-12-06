@@ -2,12 +2,15 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import fontPreload from "./tools/vite_font_preload.mjs";
 import licensedMusic from "./tools/vite_licensed_music.mjs";
+import { standingMediaVersion } from "./tools/standing_media_version.mjs";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   // fontPreload adds the heading typeface to the built index.html, so a first
   // visit starts downloading it with the page. It does nothing in the dev server.
   // licensedMusic tells the app which licensed tracks this build carries (docs/music.md).
   plugins: [react(), fontPreload(), licensedMusic()],
+  define: { __JQ_STANDING_MEDIA_VERSION__: JSON.stringify(standingMediaVersion(fileURLToPath(new URL('./public/', import.meta.url)))) },
   base: "/",
   // The app has one HTML entry. Do not scan ignored vendor/demo HTML trees.
   optimizeDeps: { entries: ["index.html"] },

@@ -87,7 +87,7 @@ test('a still replaces the classic picture only where it is at least as exact', 
   assert.equal(choose(null), null);
 });
 
-test('the crouched standing still is shown with the dojo renders of the ready-hand passes', () => {
+test('the personalized standing scene uses the revised native stance and verified dojo wardrobe passes', () => {
   // The five wardrobe passes pin both athletes to the same frame of the reviewed Unreal sequence.
   // To hold a still back again, list it in HELD_UNREAL_POSITION_STILLS and change this test with it.
   assert.deepEqual(HELD_UNREAL_POSITION_STILLS, []);
@@ -149,7 +149,7 @@ test('the snapshot stage asks the selection rule for Unreal-look players and kee
   assert.match(component, /return \[heads\.base, heads\.otherBase, \.\.\.overlays, \.\.\.layers\]\.filter\(Boolean\);/);
   // an athlete with another face has a jacket layer of its own: loaded and painted in the published one's place
   assert.match(component, /\.map\(\(\[name, url\]\) => heads\.layers\[name\] \?\? url\);/);
-  assert.match(component, /backgroundImage: `url\(\$\{heads\.layers\[tint\.name\] \?\? tint\.url\}\)`/);
+  assert.match(component, /backgroundImage: `url\(\$\{standingMediaUrl\(heads\.layers\[tint\.name\] \?\? tint\.url\)\}\)`/);
   assert.match(component, /const complete = results\.every\(Boolean\);/);
   // The data and its helpers bring in nothing that could start a renderer.
   const module = repoFile('src/unreal/positionStills.js').toString('utf8');

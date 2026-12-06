@@ -1,0 +1,16 @@
+// Standing plates, groom overlays and their matching filmed pose share a release fingerprint.
+export const STANDING_MEDIA_DIRECTORIES = [
+  '/assets/unreal-positions/standing/',
+  '/assets/unreal-clips/standing_stance/',
+  '/assets/unreal-clips/match_greeting/',
+  '/assets/arena/dojo/standing_stance/',
+  '/assets/arena/dojo/match_greeting/',
+];
+
+const version = typeof __JQ_STANDING_MEDIA_VERSION__ === 'string' ? __JQ_STANDING_MEDIA_VERSION__ : '';
+
+// The manifests keep logical disk paths. Only browser requests carry the content version.
+export function standingMediaUrl(path) {
+  if (!version || !STANDING_MEDIA_DIRECTORIES.some((directory) => path?.startsWith(directory))) return path;
+  return path + '?v=' + version;
+}

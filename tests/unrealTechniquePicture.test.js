@@ -767,6 +767,7 @@ test('a technique clip tells its parent once, after it has handed over to its fa
   const { default: UnrealClipStage } = await loadComponent('src/components/UnrealClipStage.jsx', {
     react: STAND_IN_REACT,
     'lucide-react': asModule('export const Box = () => null, Pause = () => null, Play = () => null, RotateCcw = () => null, SkipForward = () => null;'),
+    '../unreal/standingMedia.js': repoModule('src/unreal/standingMedia.js'),
     '../arena/playbackClip.js': repoModule('src/arena/playbackClip.js'),
     '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
     '../unreal/gameplayClips.js': asModule(`export { STRAIGHT_ARM_LOCK_CLIP_ID } from ${JSON.stringify(repoModule('src/unreal/gameplayClips.js'))}; export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);`),

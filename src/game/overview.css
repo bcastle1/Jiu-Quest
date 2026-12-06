@@ -293,7 +293,7 @@
   /* Hero: both athletes in full above the words. Same picture URL as the base rule. */
   .app-shell.jq-game .hero-stage.has-athlete {
     min-height: 0;
-    background: #05080b url('/assets/unreal-clips/standing_stance/fighter-side.webp') 50% 0 / 100% auto no-repeat;
+    background: #05080b var(--standing-stance-poster) 50% 0 / 100% auto no-repeat;
   }
   .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop {
     background: linear-gradient(180deg, rgba(5, 8, 11, 0) 52cqw, #05080b 56.25cqw);
