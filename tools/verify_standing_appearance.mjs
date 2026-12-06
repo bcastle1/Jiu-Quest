@@ -230,14 +230,46 @@ export async function verifyBoxerNeck(browser, base, sharp, folder) {
       await writeFile(join(folder,'dean-greeting-contact-'+color.slice(1)+'.png'),gesture);
       const contact=await sharp(gesture).removeAlpha().raw().toBuffer();
       const rgb=(x,y)=>[...contact.subarray((y*1280+x)*3,(y*1280+x)*3+3)];
+      // This diagonal across the bare nape is wholly inside skin at frame 45.
+      // A continuous lighting gradient passes through the midpoint of the
+      // two nearby rows. The former join produced a narrow dark stripe there.
+      const napeLine=[[507,155],[509,156],[511,157],[512,158],[513,159],[515,161]];
+      const underEar=[[512,160],[514,161],[515,162],[516,163],[517,164]];
+      const luminance=(x,y)=>{
+        const [r,g,b]=rgb(x,y);
+        return .299*r+.587*g+.114*b;
+      };
+      const deviation=([x,y])=>Math.abs(luminance(x,y)-(luminance(x,y-2)+luminance(x,y+2))/2);
+      const napeOffsets=napeLine.map(deviation),earOffsets=underEar.map(deviation);
+      const mean=values=>values.reduce((total,value)=>total+value,0)/values.length;
+      // Below the diagonal the same overlap ended in a shallow stair-step
+      // across the nape, still several pixels above the real gi collar.
+      const lowerEdge=[[500,160],[501,160],[502,160],[506,161],[507,161],[509,162]];
+      const lowerSteps=lowerEdge.map(([x,y])=>Math.abs(luminance(x,y+1)-luminance(x,y)));
+      sample.greetingNeckDeviation={
+        nape:mean(napeOffsets),underEar:mean(earOffsets),max:Math.max(...napeOffsets,...earOffsets),
+        lowerStep:mean(lowerSteps),
+      };
       sample.greetingNape=[rgb(505,162),rgb(508,162),rgb(511,164)];
       sample.greetingLapel=rgb(500,176);
       assert.ok(sample.greetingNape.every(([r,g,b])=>r>90 && r>g+15 && g>b+8),
         'the selected rear neck fills the native greeting silhouette through contact');
+      // The dojo sign passes behind this strip of Dean's head. Its white and
+      // blue lettering shows through if the upper blending edge loses opacity.
+      const upperNape=[[522,154],[524,156],[526,159],[528,161]];
+      assert.ok(upperNape.every(([x,y])=>{
+        const [r,,b]=rgb(x,y);
+        return r-b>72;
+      }),'the shaved upper nape keeps its photographed skin color in front of the dojo sign');
       samples.push(sample);
       await page.close();
     }
     const [blackGi,blueGi]=samples;
+    for (const [i,sample] of samples.entries()) {
+      const {nape,underEar,max,lowerStep}=sample.greetingNeckDeviation;
+      assert.ok(nape<5 && underEar<5 && max<10 && lowerStep<5,
+        `shaved Dean’s greeting neck has continuous lighting in the ${colors[i]} gi (nape ${nape.toFixed(1)}, under ear ${underEar.toFixed(1)}, max ${max.toFixed(1)}, lower edge ${lowerStep.toFixed(1)})`);
+    }
     const distance=(a,b)=>Math.max(...a.map((value,i)=>Math.abs(value-b[i])));
     assert.ok(blackGi.neck.every((pixel,i)=>pixel.every((value,c)=>Math.abs(value-blueGi.neck[i][c])<6)),
       'the native exposed neck is independent of the jacket tint');
