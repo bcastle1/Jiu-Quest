@@ -4,6 +4,7 @@ import { getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
 import { getArenaAppearanceKey, renderArenaAppearance } from '../arena/appearance.js';
 import { usesUnrealAthlete } from '../unreal/athlete.js';
 import { athleteFace } from '../unreal/athleteHeadOptions.js';
+import { standingBaseUrl, standingHeadPictures } from '../unreal/athleteHeads.js';
 import { classicStandIn } from '../unreal/athleteStandIn.js';
 import { chooseUnrealPositionStill } from '../unreal/positionStills.js';
 import UnrealPositionStill, { useUnrealPositionStill } from './UnrealPositionStill.jsx';
@@ -69,13 +70,17 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
 
   const label = getArenaPositionLabel(state);
   const exact = showStill ? unreal.exact : snapshot.exactPositionAvailable;
-  const preset = usesUnrealAthlete(fighter) && athleteFace(fighter.athleteFace).portrait;
+  const preset = usesUnrealAthlete(fighter) && athleteFace(fighter.athleteFace);
   // What the picture shows of each athlete. A player with the Unreal athlete
   // chose no classic hairstyle, skin tone or emblem: the classic picture draws
   // the stand-in look, and says so.
   let worn = 'Each athlete wears their selected gi colors, hair, skin tone, belt, emblem and aura.';
   let caption = 'Position snapshot · your appearance';
-  if (preset) {
+  if (preset?.standing && showStill &&
+      standingHeadPictures(unreal.still, { lead, other }).base === standingBaseUrl(unreal.still, snapshot.leadSide === 'opponent' ? 'other' : 'lead', preset.id)) {
+    worn = `The athlete wearing your gi and belt colors has your selected ${preset.label} face.`;
+    caption = `Unreal Engine · ${preset.label} · your gi and belt colors`;
+  } else if (preset?.portrait) {
     worn = 'Demonstration athletes wear the selected gi and belt colors.';
     caption = 'Demonstration athletes · your gi and belt colors';
   } else if (showStill) {

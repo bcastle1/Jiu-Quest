@@ -1,0 +1,370 @@
+// Build the left and right neutral standing views from verified native black/white gi pairs.
+// node tools/build_unreal_preset_standing.mjs --out assets-dir --qa review-dir run-dir [...]
+// Each run directory contains the renderer's original PNGs, report.json, and job-result.json.
+// --out receives four WebPs per verified face. --qa receives the source hashes,
+// reconstructed gi comparisons, and cropped previews for both athlete roles.
+// --repo changes the source checkout. --reference-check checks the historical Dean pair in a native output root.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { basename, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const args = process.argv.slice(2);
+function option(name, fallback) {
+  const i = args.indexOf(name);
+  if (i < 0) return fallback;
+  assert.ok(args[i + 1] && !args[i + 1].startsWith('--'), name);
+  return args.splice(i, 2)[1];
+}
+const repo = resolve(option('--repo', fileURLToPath(new URL('..', import.meta.url))));
+const root = option('--out');
+const qa = option('--qa');
+const calibration = option('--reference-check');
+assert.ok(root && qa && (args.length || calibration), 'Supply --out, --qa and at least one completed native run');
+const { SCENES, loadSharp, giLight } = await import(
+  pathToFileURL(join(repo, 'tools/build_unreal_athlete_heads.mjs'))
+);
+const { PRESET_FACES } = await import(pathToFileURL(join(repo, 'src/unreal/athleteHeadOptions.js')));
+const { default: stills } = await import(pathToFileURL(join(repo, 'src/unreal/positionStills.data.js')));
+const sharp = loadSharp();
+const scene = SCENES.standing;
+const still = stills.find((s) => s.position === 'standing');
+const [width, height] = scene.size;
+const [left, top, cropWidth, cropHeight] = scene.crop;
+const raw = { width, height, channels: 3 };
+const roles = { lead: 'Attacker', other: 'Defender' };
+const sha = (data) => createHash('sha256').update(data).digest('hex');
+const json = async (file) => JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
+const rawPipeline = (pixels) => sharp(pixels, { raw });
+const decode = (bytes) => sharp(bytes).removeAlpha().toColourspace('srgb').raw().toBuffer();
+const rgb = (pixels) => ({ width, height, data: pixels });
+
+const layer = {};
+for (const name of ['base', 'leadJacket', 'leadPants', 'otherJacket', 'otherPants']) {
+  const bytes = await readFile(join(repo, 'public', still.layers[name]));
+  assert.equal(sha(bytes), still.files[name].sha256, name + ' differs from the published layer');
+  layer[name] = await decode(bytes);
+}
+await Promise.all([mkdir(root, { recursive: true }), mkdir(qa, { recursive: true })]);
+
+async function loadPass(folder, result, report, id, role, color) {
+  const stem = id + '__' + role + '-' + color;
+  const file = stem + '.0000.png';
+  const entry = result.outputs.find((row) => row.file === file);
+  const capture = report.outputs.find((row) => row.stem === stem);
+  const shot = report.spec.passes.find((shot) => shot.pass === stem);
+  // The renderer records a new head only when the next pass changes that athlete.
+  // The black and white pair share the same settled face, independently recorded in both captures.
+  const preceding = report.spec.passes
+    .slice(0, report.spec.passes.indexOf(shot) + 1)
+    .map((pass) => pass.pass)
+    .reverse();
+  const appliedPass = preceding.find((pass) => report.heads.some((row) => row.pass === pass));
+  const joints = report.heads.find((row) => row.pass === appliedPass);
+  const frame = report.captures.find((row) => row.stem === stem);
+  const state = frame?.state;
+  const actor = roles[role];
+  const otherActor = actor === 'Attacker' ? 'Defender' : 'Attacker';
+  assert.ok(entry && capture && shot && joints && state, 'Missing render data for ' + stem);
+  assert.equal(entry.camera, 'side');
+  assert.equal(entry.frame, 0);
+  assert.equal(entry.set, 'dojo_tatami');
+  assert.equal(capture.sameFrozenGeometry, true);
+  assert.equal(shot.heads[actor].head, id);
+  assert.ok(!shot.heads[otherActor].head, 'Unexpected second face in ' + stem);
+  assert.deepEqual(shot.gi[actor], color === 'white' ? [1, 1, 1] : [0, 0, 0]);
+  assert.deepEqual(shot.gi[otherActor], [0, 0, 0]);
+  assert.deepEqual(shot.belt[actor], [0, 0, 0]);
+  assert.deepEqual(shot.belt[otherActor], [0, 0, 0]);
+  const donor = report.donors[id];
+  const applied = joints.roles[actor];
+  assert.equal(applied.head, id);
+  assert.equal(state.roles[actor].meshes.face, donor.faceMesh, 'Different face mesh captured for ' + stem);
+  for (const name of ['Hair', 'Eyebrows']) {
+    assert.equal(applied.grooms[name], true, 'Groom hidden for ' + stem + ' ' + name);
+    assert.equal(
+      applied.groomSimulation.find((g) => g.name === name)?.groom,
+      donor.grooms[name].groom,
+      'Different native groom captured for ' + stem + ' ' + name
+    );
+  }
+  assert.ok(!joints.roles[otherActor].head, 'Other athlete face was replaced in ' + stem);
+  assert.ok(
+    Object.values(roles).every((name) => Number.isFinite(joints.headGapCm[name]) && joints.headGapCm[name] < 0.1),
+    'Standing neck alignment: ' + stem
+  );
+  const data = await readFile(join(folder, file));
+  assert.equal(data.length, entry.bytes);
+  assert.equal(sha(data), entry.sha256);
+  assert.equal(entry.sha256, capture.sha256);
+  const metadata = await sharp(data).metadata();
+  assert.deepEqual([metadata.format, metadata.width, metadata.height], ['png', ...scene.render]);
+  const pixels = await sharp(data)
+    .extract({ left, top, width: cropWidth, height: cropHeight })
+    .removeAlpha()
+    .toColourspace('srgb')
+    .raw()
+    .toBuffer();
+  const frozenPose = Object.values(roles).map((roleName) => state.roles[roleName].allBonesSha256);
+  assert.ok(
+    frozenPose.every((pose) => /^[a-f0-9]{64}$/.test(pose.body) && /^[a-f0-9]{64}$/.test(pose.outfit)),
+    'Missing frozen pose hashes for ' + stem
+  );
+  return {
+    pixels,
+    sha256: entry.sha256,
+    neckGapCm: joints.headGapCm[actor],
+    frozenPose,
+    samples: frame.mrqReport.renderSettingsReadback.spatial
+  };
+}
+
+function meanDifference(a, b, [x, y, w, h]) {
+  let sum = 0;
+  for (let row = y; row < y + h; row++) {
+    const start = (row * width + x) * 3,
+      end = start + w * 3;
+    for (let i = start; i < end; i++) sum += Math.abs(a[i] - b[i]);
+  }
+  return sum / (3 * w * h);
+}
+
+function compareUnchangedHalf(base, role) {
+  // The other athlete and room are identical. Exclude the central hands and dark empty background.
+  const midpoint = Math.floor(width / 2);
+  const start = role === 'lead' ? midpoint + 40 : 0;
+  const end = role === 'lead' ? width : midpoint - 40;
+  const histogram = new Uint32Array(256);
+  let samples = 0;
+  let total = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = start; x < end; x++) {
+      const i = (y * width + x) * 3;
+      if (Math.max(layer.base[i], layer.base[i + 1], layer.base[i + 2]) < 14) continue;
+      for (let c = 0; c < 3; c++) {
+        const delta = Math.abs(layer.base[i + c] - base[i + c]);
+        histogram[delta]++;
+        total += delta;
+        samples++;
+      }
+    }
+  }
+  let cumulative = 0;
+  const percentile99 = histogram.findIndex((count) => (cumulative += count) >= samples * 0.99);
+  return { mean: total / samples, percentile99 };
+}
+
+function roleJacket(black, white, role) {
+  // Keep the exact published hem. Extend the native collar area across the shoulders so
+  // long hair occludes the gi for this particular face. Feather into the unchanged fabric.
+  const [x, y, w, h] = scene.headBoxes[role];
+  const area = { left: x - 145, top: Math.max(0, y - 40), width: w + 290, height: 0 };
+  area.height = y + h + 145 - area.top;
+  const native = giLight(rgb(white), rgb(black)).data;
+  const original = layer[role + 'Jacket'];
+  const result = Buffer.from(original);
+  for (let row = area.top; row < area.top + area.height; row++) {
+    for (let col = area.left; col < area.left + area.width; col++) {
+      const edge = Math.min(col - area.left, area.left + area.width - 1 - col, area.top + area.height - 1 - row);
+      const amount = Math.min(1, edge / 14);
+      const offset = (row * width + col) * 3;
+      for (let c = 0; c < 3; c++)
+        result[offset + c] = Math.round(
+          original[offset + c] + amount * (native[offset + c] - original[offset + c])
+        );
+    }
+  }
+  return result;
+}
+
+function compareRender(black, white, jacket, pants) {
+  let clothError = 0,
+    cloth = 0,
+    addedError = 0,
+    added = 0;
+  for (let i = 0; i < black.length; i += 3) {
+    const d = Math.min(white[i] - black[i], white[i + 1] - black[i + 1], white[i + 2] - black[i + 2]);
+    const bright = d > 45;
+    const painted =
+      Math.max(jacket[i] + pants[i], jacket[i + 1] + pants[i + 1], jacket[i + 2] + pants[i + 2]) > 45;
+    if (!bright && !painted) continue;
+    let e = 0;
+    for (let c = 0; c < 3; c++)
+      e += Math.abs(Math.min(255, black[i + c] + jacket[i + c] + pants[i + c]) - white[i + c]);
+    if (bright) {
+      clothError += e;
+      cloth++;
+    }
+    if (painted && !bright) {
+      addedError += e;
+      added++;
+    }
+  }
+  return {
+    garmentPixels: cloth,
+    garmentMAE: clothError / (3 * cloth),
+    paintedOutsideBrightGarment: added,
+    excessMAEOverGarment: addedError / (3 * cloth)
+  };
+}
+
+async function buildImages(id, role, dark, light, staging) {
+  const bakedJacket = roleJacket(dark.pixels, light.pixels, role);
+  const encoded = await Promise.all(
+    [
+      [dark.pixels, 90],
+      [bakedJacket, scene.jacketQuality]
+    ].map(([pixels, quality]) => rawPipeline(pixels).webp({ quality, effort: 6 }).toBuffer())
+  );
+  const [base, jacket] = await Promise.all(encoded.map(decode));
+  const pants = layer[role + 'Pants'];
+  const other = role === 'lead' ? 'other' : 'lead';
+  const quality = compareRender(base, light.pixels, jacket, pants);
+  quality.activeHeadMAE = meanDifference(base, layer.base, scene.headBoxes[role]);
+  quality.otherHeadMAE = meanDifference(base, layer.base, scene.headBoxes[other]);
+  quality.unchangedHalf = compareUnchangedHalf(base, role);
+  assert.ok(
+    quality.unchangedHalf.mean < 1.8 && quality.unchangedHalf.percentile99 < 10,
+    id + ' ' + role + ': the other athlete or room shifted ' + JSON.stringify(quality.unchangedHalf)
+  );
+  quality.baseEncodingMAE = meanDifference(base, dark.pixels, [0, 0, width, height]);
+  assert.ok(
+    quality.garmentPixels > 12000 && quality.garmentMAE < 11,
+    id + ' ' + role + ': wrong gi or frame ' + JSON.stringify(quality)
+  );
+  assert.ok(
+    quality.excessMAEOverGarment < 1.8,
+    id + ' ' + role + ': paint spills outside gi ' + JSON.stringify(quality)
+  );
+  assert.ok(
+    quality.baseEncodingMAE < 2 && quality.otherHeadMAE < 3.5 && quality.activeHeadMAE > 1,
+    id + ' ' + role + ': wrong role or scene ' + JSON.stringify(quality)
+  );
+  const proof = Buffer.from(base);
+  const custom = role === 'lead' ? [0.45, 0.66, 0.91] : [0.86, 0.64, 0.55];
+  for (let i = 0; i < proof.length; i++)
+    proof[i] = Math.min(255, base[i] + jacket[i] * custom[i % 3] + pants[i] * 0.35);
+  const [x, y, w, h] = scene.headBoxes[role];
+  const preview = await rawPipeline(proof)
+    .extract({ left: x - 85, top: Math.max(0, y - 25), width: w + 170, height: h + 145 })
+    .resize(260, 270, { fit: 'cover' })
+    .png()
+    .toBuffer();
+  await Promise.all(
+    ['base', 'jacket'].map((kind, i) => writeFile(join(staging, role + '-' + kind + '.webp'), encoded[i]))
+  );
+  await writeFile(join(qa, id + '-' + role + '.png'), preview);
+  return {
+    dark: dark.sha256,
+    light: light.sha256,
+    spatialSamples: [dark.samples, light.samples],
+    headGapCm: [dark.neckGapCm, light.neckGapCm],
+    base: sha(encoded[0]),
+    jacket: sha(encoded[1]),
+    baseBytes: encoded[0].length,
+    jacketBytes: encoded[1].length,
+    quality
+  };
+}
+
+if (calibration) {
+  // Independent historical native capture of the already-published Dean head in both roles.
+  // This check is written only into the separate review directory.
+  const checkDir = await mkdtemp(join(qa, 'dean-reference-'));
+  for (const role of Object.keys(roles)) {
+    const passes = await Promise.all(
+      [
+        ['reference', 'mixed'],
+        ['faces-white', 'mixedwhite']
+      ].map(async ([name, prefix]) => {
+        const folder = join(calibration, 'athletic-20261117-standing-' + name + '-v2');
+        const report = await json(join(folder, 'job-result.json'));
+        assert.ok(report.ok);
+        const file = prefix + '__' + role + '-dean.0000.png';
+        const entry = report.outputs.find((row) => row.file === file);
+        const bytes = await readFile(join(folder, file));
+        assert.ok(entry && sha(bytes) === entry.sha256 && entry.camera === 'side' && entry.frame === 0);
+        return {
+          pixels: await sharp(bytes)
+            .extract({ left, top, width: cropWidth, height: cropHeight })
+            .removeAlpha()
+            .toColourspace('srgb')
+            .raw()
+            .toBuffer(),
+          sha256: entry.sha256
+        };
+      })
+    );
+    const evidence = await buildImages('dean-reference', role, ...passes, checkDir);
+    console.log('Historical Dean calibration ' + role + ' ' + JSON.stringify(evidence.quality));
+  }
+}
+
+for (const folder of args.map((arg) => resolve(arg))) {
+  const [result, report] = await Promise.all(['job-result.json', 'report.json'].map((f) => json(join(folder, f))));
+  assert.ok(
+    result.ok && result.job === 'fc_pair' && report.status === 'complete',
+    'Native job incomplete: ' + basename(folder)
+  );
+  assert.equal(report.spec.camera, 'side');
+  assert.equal(report.spec.cameraFov, 45);
+  assert.deepEqual(report.spec.frames, [0]);
+  assert.deepEqual(report.spec.cameras.side.position, [560, 24, 115]);
+  assert.deepEqual(report.spec.cameras.side.aim, [0, 24, 90]);
+  assert.equal(report.spec.sequence, '/Game/CodexHands_20261115_v1/LS_WrestlingLoop_fighter_side');
+  for (const [actor, mesh] of [
+    ['Attacker', 'SK_standing_tail_gi_AthleticV1'],
+    ['Defender', 'SK_standing_gi_AthleticV1']
+  ]) {
+    const outfit = report.outfits.find((row) => row.role === actor);
+    assert.equal(outfit?.shown, '/Game/AthleticFit_20261117/V1/' + mesh + '.' + mesh);
+  }
+  for (const id of Object.keys(report.donors)) {
+    const face = PRESET_FACES.find((f) => f.id === id);
+    assert.ok(face, 'Unrecognized preset: ' + id);
+    const donor = report.donors[id];
+    assert.equal(donor.nativePreset, '/MetaHumanCharacter/Optional/Presets/' + face.label);
+    assert.ok(
+      donor.grooms.Hair?.groom &&
+        donor.grooms.Hair.binding &&
+        donor.grooms.Eyebrows?.groom &&
+        donor.faceMaterials.length > 0,
+      'Missing preset styling: ' + id
+    );
+    const destination = join(root, id);
+    const staged = await mkdtemp(join(root, '.' + id + '-'));
+    const record = { face: id, preset: donor.nativePreset, run: basename(folder), roles: {} };
+    try {
+      for (const role of Object.keys(roles)) {
+        const passes = await Promise.all(
+          ['black', 'white'].map((c) => loadPass(folder, result, report, id, role, c))
+        );
+        assert.deepEqual(
+          passes[0].frozenPose,
+          passes[1].frozenPose,
+          'Head, body or outfit moved between passes: ' + id + ' ' + role
+        );
+        record.roles[role] = await buildImages(id, role, ...passes, staged);
+      }
+      const exists = await stat(destination).catch((error) => {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+      });
+      if (exists) {
+        for (const role of Object.keys(roles)) {
+          for (const kind of ['base', 'jacket']) {
+            const existing = await readFile(join(destination, role + '-' + kind + '.webp'));
+            assert.equal(sha(existing), record.roles[role][kind], 'A different face set already exists for ' + id);
+          }
+        }
+      } else {
+        await rename(staged, destination);
+      }
+      await writeFile(join(qa, id + '.json'), JSON.stringify(record, null, 2) + '\n');
+      console.log(JSON.stringify(record));
+    } finally {
+      await rm(staged, { recursive: true, force: true });
+    }
+  }
+}
