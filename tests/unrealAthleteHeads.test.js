@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  ATHLETE_BEARDS, ATHLETE_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, ATHLETE_HEAD_FIELDS, DEFAULT_ATHLETE_HEAD,
+  ATHLETE_BEARDS, ATHLETE_FACES, CUSTOMIZABLE_FACES, PRESET_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, ATHLETE_HEAD_FIELDS, DEFAULT_ATHLETE_HEAD,
   athleteHeadFields, athleteHeadKey, athleteHeadKeys, athleteHeadOf, isBaseAthleteHead, isDefaultAthleteHead,
 } from '../src/unreal/athleteHeadOptions.js';
 import {
@@ -13,6 +13,7 @@ import {
   standingBaseUrl, standingHeadPictures, standingHeadUrl, standingJacketUrl,
 } from '../src/unreal/athleteHeads.js';
 import pins from '../src/unreal/athleteHeads.pins.js';
+import presetFronts from '../src/unreal/athletePresetFronts.json' with { type: 'json' };
 import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
 import { findUnrealPositionStill } from '../src/unreal/positionStills.js';
 import { ATHLETE_STAND_IN, classicStandIn, standInAppearance } from '../src/unreal/athleteStandIn.js';
@@ -24,9 +25,9 @@ const repoFile = (path) => readFileSync(fileURLToPath(new URL(`../${path}`, impo
 const STORAGE_KEY = 'jiuquest:v1';
 const baseKey = (face) => athleteHeadKey({ face: face.id, ...face.base });
 const KEYS = athleteHeadKeys();
-const BASE_KEYS = ATHLETE_FACES.map(baseKey);
+const BASE_KEYS = CUSTOMIZABLE_FACES.map(baseKey);
 const LAID = KEYS.filter((key) => !BASE_KEYS.includes(key));
-const OTHER_FACES = ATHLETE_FACES.slice(1).map((face) => face.id);
+const OTHER_FACES = CUSTOMIZABLE_FACES.slice(1).map((face) => face.id);
 const still = findUnrealPositionStill('standing');
 const { athlete, standing } = ATHLETE_HEADS;
 const withHead = (head) => ({ name: 'Tester', giTop: '#f8fbff', giPants: '#f8fbff', ...Object.fromEntries(Object.entries(head).map(([part, id]) => [ATHLETE_HEAD_FIELDS[part], id])) });
@@ -58,7 +59,7 @@ function expectedFiles() {
   for (const face of OTHER_FACES) files.push({ url: athleteBaseUrl(face), size: [athlete.width, athlete.height], alpha: false, what: `front base ${face}` });
   for (const face of OTHER_FACES) files.push({ url: athleteJacketUrl(face), size: [athlete.width, athlete.height], alpha: false, what: `front jacket ${face}` });
   for (const key of LAID) files.push({ url: athleteHeadUrl(key), size: athlete.headBox.slice(2), alpha: true, what: `front head ${key}` });
-  for (const face of ATHLETE_FACES) for (const hair of ATHLETE_HAIRS) files.push({ url: athleteHeadThumb(face.id, hair.id), size: [athlete.thumbSize, athlete.thumbSize], alpha: false, what: `thumb ${face.id} ${hair.id}` });
+  for (const face of CUSTOMIZABLE_FACES) for (const hair of ATHLETE_HAIRS) files.push({ url: athleteHeadThumb(face.id, hair.id), size: [athlete.thumbSize, athlete.thumbSize], alpha: false, what: `thumb ${face.id} ${hair.id}` });
   for (const role of ['lead', 'other']) {
     for (const face of OTHER_FACES) files.push({ url: standingBaseUrl(still, role, face), size: [standing.width, standing.height], alpha: false, what: `standing ${role} base ${face}` });
     for (const face of OTHER_FACES) files.push({ url: standingJacketUrl(still, role, face), size: [standing.width, standing.height], alpha: false, what: `standing ${role} jacket ${face}` });
@@ -67,8 +68,8 @@ function expectedFiles() {
   return files;
 }
 
-test('the head choices are two faces, five hairstyles, four hair colours and two beards', () => {
-  assert.deepEqual(ATHLETE_FACES.map((face) => face.id), ['original', 'dean']);
+test('the two faces with custom renders support five hairstyles, four hair colours and two beards', () => {
+  assert.deepEqual(CUSTOMIZABLE_FACES.map((face) => face.id), ['original', 'dean']);
   assert.deepEqual(ATHLETE_HAIRS.map((hair) => hair.id), ['fringe', 'skin-fade', 'coily-fade', 'coil-buzz', 'shaved']);
   assert.deepEqual(ATHLETE_HAIR_COLORS.map((color) => color.id), ['black', 'brown', 'blond', 'grey']);
   assert.deepEqual(ATHLETE_BEARDS.map((beard) => beard.id), ['none', 'stubble']);
@@ -81,7 +82,46 @@ test('the head choices are two faces, five hairstyles, four hair colours and two
   // The first face is the published athlete, and a default head is exactly that athlete.
   assert.deepEqual({ face: ATHLETE_FACES[0].id, ...ATHLETE_FACES[0].base }, { ...DEFAULT_ATHLETE_HEAD });
   assert.deepEqual(Object.keys(ATHLETE_HEAD_FIELDS), ['face', 'hair', 'hairColor', 'beard']);
-  for (const face of ATHLETE_FACES) assert.ok(KEYS.includes(baseKey(face)), `${face.id} base is one of the choices`);
+  for (const face of CUSTOMIZABLE_FACES) assert.ok(KEYS.includes(baseKey(face)), `${face.id} base is one of the choices`);
+});
+
+test('all selected MetaHuman identities save independently and display their own portrait', () => {
+  const labels = ['Mateo', 'Omari', 'Orlando', 'Trey', 'Tuya', 'Victor', 'Vivian', 'Walter', 'Aera', 'Aoi', 'Cameron', 'Bruce', 'Celeste', 'Etta', 'Isaiah', 'Jelena', 'Kelvin'];
+  assert.deepEqual(ATHLETE_FACES.map(({ label }) => label), ['Standard', 'Dean', ...labels]);
+  assert.equal(new Set(presetFronts).size, presetFronts.length);
+  assert.ok(presetFronts.every((id) => PRESET_FACES.some((face) => face.id === id)));
+  const portraits = new Set();
+  const bodies = new Set();
+  for (const { id, label, portrait, front } of PRESET_FACES) {
+    const fighter = createFighter({ name: id, look: 'unreal', athleteFace: id, athleteHairColor: 'blond' });
+    onDevice([fighter], () => assert.equal(loadState().fighters[0].athleteFace, id));
+    assert.equal(athleteHeadThumb(id, 'fringe'), portrait);
+    const picture = athleteHeadPicture(fighter);
+    const identity = { key: id, label, portrait };
+    assert.equal(athleteBaseUrl(id), front?.base ?? null);
+    assert.equal(athleteJacketUrl(id), front?.jacket ?? null);
+    if (front) {
+      assert.deepEqual(picture, { key: id, baseKey: id, ...front, head: null, fallbackPortrait: identity });
+      for (const file of [front.base, front.jacket]) {
+        const pixels = repoFile(`public${file}`);
+        const { width, height } = webp(pixels);
+        assert.deepEqual([width, height], [athlete.width, athlete.height], file);
+        if (file === front.base) bodies.add(createHash('sha256').update(pixels).digest('hex'));
+      }
+    } else {
+      assert.deepEqual(picture, identity);
+    }
+    assert.equal(athleteHeadKey(athleteHeadOf(fighter)), id);
+    assert.equal(classicStandIn(fighter).skinTone, fighter.skinTone);
+    assert.equal(classicStandIn(fighter).gender, fighter.gender);
+    assert.deepEqual(standingHeadPictures(still, { lead: fighter }).heads, []);
+    const bytes = repoFile(`public${portrait}`);
+    const { width, height } = webp(bytes);
+    assert.ok(width === height && width >= 128, label);
+    portraits.add(createHash('sha256').update(bytes).digest('hex'));
+  }
+  assert.equal(portraits.size, labels.length);
+  assert.equal(bodies.size, presetFronts.length);
 });
 
 test('a head is named face/hair/colour/beard, and a shaved head without a beard has one picture for every colour', () => {
@@ -89,7 +129,7 @@ test('a head is named face/hair/colour/beard, and a shaved head without a beard 
   assert.equal(athleteHeadKey({ face: 'dean', hair: 'shaved', hairColor: 'grey', beard: 'none' }), 'dean/shaved/black/none');
   assert.equal(athleteHeadKey({ face: 'dean', hair: 'shaved', hairColor: 'grey', beard: 'stubble' }), 'dean/shaved/grey/stubble');
   // per face: four hairstyles in four colours with and without a beard, a shaved head, and a shaved head with a beard in four colours
-  assert.equal(KEYS.length, ATHLETE_FACES.length * (4 * 4 * 2 + 1 + 4));
+  assert.equal(KEYS.length, CUSTOMIZABLE_FACES.length * (4 * 4 * 2 + 1 + 4));
   assert.equal(new Set(KEYS).size, KEYS.length);
   assert.ok(isDefaultAthleteHead(DEFAULT_ATHLETE_HEAD));
   assert.ok(isBaseAthleteHead({ face: 'dean', ...ATHLETE_FACES[1].base }));
@@ -124,7 +164,7 @@ test('the page knows where the head pictures are and how large, and every other 
 test('every choice has its published picture, pinned by size and SHA-256, and nothing else is published', () => {
   const files = expectedFiles();
   // per other face a base and a jacket layer, in the front view and in both places of the standing still
-  assert.equal(files.length, 2 * OTHER_FACES.length + LAID.length + ATHLETE_FACES.length * ATHLETE_HAIRS.length + 2 * (2 * OTHER_FACES.length + LAID.length));
+  assert.equal(files.length, 2 * OTHER_FACES.length + LAID.length + CUSTOMIZABLE_FACES.length * ATHLETE_HAIRS.length + 2 * (2 * OTHER_FACES.length + LAID.length));
   assert.deepEqual(Object.keys(pins.files).sort(), files.map((file) => file.url).sort(), 'the pinned files are exactly the files the choices need');
   for (const file of files) {
     const bytes = repoFile(`public${file.url}`);
@@ -218,7 +258,7 @@ test('the athlete of a fighter is the base of the chosen face with the chosen he
     assert.equal(picture.head === null, BASE_KEYS.includes(key), key);
     if (picture.head) assert.ok(pins.files[picture.head.url], key);
   }
-  for (const face of ATHLETE_FACES) for (const hair of ATHLETE_HAIRS) assert.ok(pins.files[athleteHeadThumb(face.id, hair.id)], `${face.id} ${hair.id}`);
+  for (const face of CUSTOMIZABLE_FACES) for (const hair of ATHLETE_HAIRS) assert.ok(pins.files[athleteHeadThumb(face.id, hair.id)], `${face.id} ${hair.id}`);
   assert.equal(athleteHeadThumb('nobody', 'fringe'), null);
   assert.equal(athleteHeadThumb('dean', 'mullet'), null);
 });
@@ -320,7 +360,7 @@ test('the classic pictures and the Unity scene take the nearest classic look fro
   assert.equal(classicStandIn(rival), rival);
   assert.equal(classicStandIn(undefined), undefined);
   // every choice has a classic value the classic renderers know
-  for (const face of ATHLETE_FACES) {
+  for (const face of CUSTOMIZABLE_FACES) {
     assert.ok(customizationOptions.skinTones.includes(ATHLETE_STAND_IN.face[face.id].skinTone), face.id);
     assert.ok(customizationOptions.genders.includes(ATHLETE_STAND_IN.face[face.id].gender), face.id);
   }
@@ -361,7 +401,8 @@ test('the Arena scoreboard shows the round portrait of a player with the Unreal 
 
 test('a head picture that cannot load leaves the chosen face as its base shows it, and a missing base leaves the published athlete', () => {
   const component = repoFile('src/components/UnrealAthlete.jsx').toString('utf8');
-  assert.match(component, /const shown = !hasBody \? PUBLISHED_PICTURE : hasHead \? wanted : \{ \.\.\.wanted, key: wanted\.baseKey, head: null \};/);
+  assert.match(component, /const fallback = wanted\.fallbackPortrait \?\? PUBLISHED_PICTURE;/);
+  assert.match(component, /const shown = !hasBody \? fallback : hasHead \? wanted : \{ \.\.\.wanted, key: wanted\.baseKey, head: null \};/);
   // the files are tried again twice, whichever file failed, and a pending try ends with the athlete
   assert.match(component, /const RETRY_DELAYS = \[4000, 15000\];/);
   assert.match(component, /const waiting = !arrived\.every\(Boolean\) && tries < RETRY_DELAYS\.length;/);

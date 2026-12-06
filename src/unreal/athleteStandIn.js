@@ -43,6 +43,9 @@ export const ATHLETE_STAND_IN = Object.freeze({ face: FACE, hairStyle: HAIR_STYL
 // The classic appearance that stands for the head of one fighter.
 export function standInAppearance(fighter) {
   const head = athleteHeadOf(fighter);
+  // For presets with a fixed portrait the reference scenes use the fighter's
+  // saved classic appearance. The portrait has no authored classic equivalent.
+  if (!FACE[head.face]) return { emblem: EMBLEM };
   return { ...FACE[head.face], hairStyle: HAIR_STYLE[head.hair], hairColor: HAIR_COLOR[head.hairColor], emblem: EMBLEM };
 }
 

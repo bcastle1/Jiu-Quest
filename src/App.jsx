@@ -76,6 +76,7 @@ import { techniqueMoves } from './unreal/techniquePicture.js';
 import { unrealClipMoveId } from './unreal/techniqueIds.js';
 import { resolvePreviewPage } from './unreal/characterPreview.js';
 import { usesUnrealAthlete } from './unreal/athlete.js';
+import { athleteFace } from './unreal/athleteHeadOptions.js';
 import showcaseFighters from './showcaseCards.data.js';
 import unrealStancePictures from './unreal/stancePictures.data.js';
 import { stanceCopy } from './unreal/stances.js';
@@ -1427,6 +1428,9 @@ function Dashboard({
 
 function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, canCreate, resetProgress, saveStatus }) {
   const unrealLook = usesUnrealAthlete(fighter);
+  const face = athleteFace(fighter.athleteFace);
+  const portrait = unrealLook && face.portrait;
+  const giPreview = unrealLook && (!portrait || face.front);
   return (
     <section className="profile-grid">
       <div className="profile-stage panel">
@@ -1457,7 +1461,11 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
 
         <FighterLookPicker value={fighter.look} onChange={(look) => updateFighter({ look })} />
         {unrealLook && (
-          <p className="fighter-look-note">Choose this athlete's face, hair and beard, then the gi colors below. The belt follows your rank. Your portrait and the Unreal standing picture show this look in Training and the Arena. Clips and stance pictures show the standard athlete, and classic position pictures follow your hair color and haircut.</p>
+          <p className="fighter-look-note">{portrait
+            ? face.front
+              ? 'Your fighter wears your selected gi colors and rank belt. Grappling scenes use demonstration athletes.'
+              : 'Your chosen face appears in your profile and fighter portraits. Grappling scenes use demonstration athletes. You can set your gi colors below.'
+            : 'Choose this athlete’s face, hair and beard. Your portrait and the Unreal standing picture show this look in Training and the Arena. Clips and stance pictures use demonstration athletes.'}</p>
         )}
         {unrealLook && <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} />}
 
@@ -1521,8 +1529,8 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
 
         {!unrealLook && <Swatches label="Skin Tone" value={fighter.skinTone} options={customizationOptions.skinTones} onChange={(skinTone) => updateFighter({ skinTone })} />}
         {!unrealLook && <Swatches label="Hair Color" value={fighter.hairColor} options={customizationOptions.hairColors} onChange={(hairColor) => updateFighter({ hairColor })} />}
-        <div className={unrealLook ? "gi-colors with-athlete" : "gi-colors"}>
-          {unrealLook && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="gi-colors-athlete" label="Gi color preview" />}
+        <div className={giPreview ? "gi-colors with-athlete" : "gi-colors"}>
+          {giPreview && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="gi-colors-athlete" label="Gi color preview" />}
           <Swatches label="Gi Jacket" value={fighter.giTop} options={customizationOptions.giColors} onChange={(giTop) => updateFighter({ giTop })} />
           <Swatches label="Gi Pants" value={fighter.giPants} options={customizationOptions.giColors} onChange={(giPants) => updateFighter({ giPants })} />
         </div>

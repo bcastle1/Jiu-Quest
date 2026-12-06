@@ -32,8 +32,13 @@ const hasBase = (face) => face === PUBLISHED_FACE || data.baseFaces.includes(fac
 const JACKET_LAYER = Object.freeze({ lead: 'leadJacket', other: 'otherJacket' });
 
 // Where each picture is published. A head is named by its key, face/hair/colour/beard.
-export const athleteBaseUrl = (face) => (face === PUBLISHED_FACE ? UNREAL_ATHLETE.layers.base : `${athlete.folder}/base-${face}.webp`);
-export const athleteJacketUrl = (face) => (face === PUBLISHED_FACE ? UNREAL_ATHLETE.layers.jacket : `${athlete.folder}/jacket-${face}.webp`);
+function frontLayerUrl(id, layer) {
+  const face = athleteFace(id);
+  if (face.portrait) return face.front?.[layer] ?? null;
+  return face.id === PUBLISHED_FACE ? UNREAL_ATHLETE.layers[layer] : `${athlete.folder}/${layer}-${face.id}.webp`;
+}
+export const athleteBaseUrl = (face) => frontLayerUrl(face, 'base');
+export const athleteJacketUrl = (face) => frontLayerUrl(face, 'jacket');
 export const athleteHeadUrl = (key) => `${athlete.folder}/${fileKey(key)}.webp`;
 export const standingBaseUrl = (still, role, face) => (face === PUBLISHED_FACE ? still.layers.base : `${standing.folder}/${role}-base-${face}.webp`);
 export const standingJacketUrl = (still, role, face) => (face === PUBLISHED_FACE ? still.layers[JACKET_LAYER[role]] : `${standing.folder}/${role}-jacket-${face}.webp`);
@@ -41,6 +46,8 @@ export const standingHeadUrl = (role, key) => `${standing.folder}/${role}-${file
 
 // The small picture of a face with a hairstyle, for the Fighter Creator's buttons.
 export function athleteHeadThumb(face, hair) {
+  const portrait = athleteFace(face).portrait;
+  if (portrait) return portrait;
   const known = ATHLETE_FACES.some((option) => option.id === face) && ATHLETE_HAIRS.some((option) => option.id === hair);
   return known ? `${athlete.folder}/thumb-${face}-${hair}.webp` : null;
 }
@@ -68,6 +75,14 @@ export const PUBLISHED_ATHLETE_PICTURE = Object.freeze({ key: null, baseKey: nul
 // picture shows by itself, which is what stays if the head picture cannot load.
 export function athleteHeadPicture(fighter) {
   const head = athleteHeadOf(fighter);
+  const face = athleteFace(head.face);
+  if (face.front) {
+    return {
+      key: face.id, baseKey: face.id, ...face.front, head: null,
+      fallbackPortrait: { key: face.id, portrait: face.portrait, label: face.label },
+    };
+  }
+  if (face.portrait) return { key: face.id, portrait: face.portrait, label: face.label };
   // A face without a published base shows the published athlete, never a wrong head.
   if (!hasBase(head.face)) return PUBLISHED_ATHLETE_PICTURE;
   const key = athleteHeadKey(head);
