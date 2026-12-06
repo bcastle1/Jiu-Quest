@@ -227,6 +227,7 @@ const seedFighters = () => [
 
 const defaultState = () => ({
   selectedFighterId: "fighter-ryon",
+  selectedOpponentId: defaultNpcs[0].id,
   fighters: seedFighters(),
   npcs: defaultNpcs,
   adminSettings: defaultAdminSettings,
@@ -292,6 +293,7 @@ function normalizeState(state) {
   return {
     selectedFighterId:
       normalizedFighters.some((fighter) => fighter.id === state?.selectedFighterId) ? state.selectedFighterId : normalizedFighters[0].id,
+    selectedOpponentId: normalizedNpcs.find(npc => npc.id === state?.selectedOpponentId)?.id ?? normalizedNpcs[0].id,
     fighters: normalizedFighters,
     npcs: normalizedNpcs,
     adminSettings: {

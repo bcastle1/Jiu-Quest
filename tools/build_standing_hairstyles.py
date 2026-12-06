@@ -1,11 +1,11 @@
-"""Extract and fit grooms from paired side-camera Unreal captures for the standing scene.
+"""Extract and fit grooms from a registered standing camera's native Unreal captures.
 
-Pass the native out/ directory containing the final eight-pass roster runs,
-the matching standing heads.json for Standard and Dean, and the pinned ONNX
-face parser used by build_athlete_hair_sprites.py. Each role has black/white gi
-shots with and without the preset's hair. The final standing sequence, crop
-origins and native guide registrations live in standing_hairstyle_pose.json.
-Requires Pillow, NumPy, OpenCV and ONNX Runtime. --review writes contact sheets.
+Pass the native out directory, its corresponding Standard/Dean heads.json and
+the pinned face parser used by build_athlete_hair_sprites.py. The original
+side sources use the measured guides in standing_hairstyle_pose.json. A pose
+produced by standing_capture_geometry.py uses actual facial landmarks and
+the native hair-identification material pass for its own camera. Both paths
+use genuine hair-on/off and black/white-gi pairs. --review writes comparisons.
 """
 import argparse
 import hashlib
@@ -21,6 +21,7 @@ import onnxruntime as ort
 from PIL import Image
 
 from build_athlete_hair_sprites import MODEL_HASH, STYLES as FRONT_STYLES, alpha_matte, kernel, read_json
+from standing_capture_geometry import ACTORS, CAMERA_POSITION, read_canvas, source_shot
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT / "public/assets/unreal-positions/standing/hairstyles"
@@ -35,18 +36,13 @@ FITTED = set(read_json(DATA / "athleteHairFit.json")["styles"])
 
 
 def crop(path, role, digest, pose=None):
-    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-        raise ValueError(f"Source digest mismatch: {path}")
-    with Image.open(path) as im:
-        if im.size != (2560, 1440):
-            raise ValueError(f"Unexpected image dimensions: {path}")
-        left, top = (pose["origins"] if pose else ORIGINS)[role]
-        x, y = left + 510, top + 255
-        return np.asarray(im.convert("RGB").crop((x, y, x + SIZE, y + SIZE)))
+    origins = pose["origins"] if pose else ORIGINS
+    camera = pose.get("camera", "side") if pose else "side"
+    return read_canvas(path, digest, camera, (*origins[role], SIZE, SIZE))
 
 
 @lru_cache(maxsize=None)
-def roster_run(native, prefix, face, sequence=None):
+def roster_run(native, prefix, face, sequence=None, view="side"):
     for folder in sorted(native.glob(f"{prefix}-{face}-*"), reverse=True):
         result_file = folder / "job-result.json"
         if not result_file.is_file():
@@ -56,17 +52,17 @@ def roster_run(native, prefix, face, sequence=None):
             continue
         report = read_json(folder / "report.json")
         spec = report["spec"]
-        camera = spec["cameras"]["side"]
+        camera = spec["cameras"][view]
         if (result["job"] != "fc_pair" or report["status"] != "complete" or
                 report["donors"][face]["nativePreset"].split("/")[-1].lower() != face):
             raise ValueError(f"Unexpected standing character: {folder}")
         if sequence and spec["sequence"] != sequence:
             raise ValueError(f"Unexpected standing pose: {folder}")
-        if (spec["camera"] != "side" or spec["cameraFov"] != 45 or spec["frames"] != [0]
-                or camera["position"] != [560, 24, 115] or camera["aim"] != [0, 24, 90]):
+        if (view not in spec["views"] or spec["cameraFov"] != 45 or spec["frames"] != [0]
+                or camera["position"] != CAMERA_POSITION[view] or camera["aim"] != [0, 24, 90]):
             raise ValueError(f"Different standing camera: {folder}")
         if sequence:
-            captures = {shot["pass"]: shot["state"] for shot in report["captures"]}
+            captures = {shot["pass"]: shot["state"] for shot in report["captures"] if shot["camera"] == view}
             for role, actor in (("lead", "Attacker"), ("other", "Defender")):
                 poses = []
                 for groom in ("", "bald-"):
@@ -83,8 +79,9 @@ def roster_run(native, prefix, face, sequence=None):
 
 def load_roster(native, prefix, face, role, color, pose=None):
     bald = prefix == "standing-hairless"
+    view = pose.get("camera", "side") if pose else "side"
     folder, result, report = roster_run(native, pose["runPrefix"] if pose else prefix, face,
-                                        pose["sequence"] if pose else None)
+                                        pose["sequence"] if pose else None, view)
     if bald:
         slots = report.get("underHairSkin", {}).get(face, {}).get("hairAttributeAfter", {})
         if not any("LOD0" in name and texture.endswith(".T_BakedGroomDefault")
@@ -100,26 +97,80 @@ def load_roster(native, prefix, face, role, color, pose=None):
         raise ValueError(f"Unexpected garment pass in {folder} {stem}")
     # Adjacent black and white shots share the previously applied head.
     earlier = report["spec"]["passes"][:report["spec"]["passes"].index(shot) + 1]
-    applied = {row["pass"]: row for row in report["heads"]}
+    applied = {row["pass"]: row for row in report["heads"] if row.get("camera", view) == view}
     readback = next(applied[row["pass"]] for row in reversed(earlier) if row["pass"] in applied)
     actual = readback["roles"][actor]
     if actual["head"] != face or actual["grooms"]["Hair"] != settings["hair"]:
         raise ValueError(f"Rendered head disagrees with its requested state: {folder} {stem}")
-    match = next(r for r in result["outputs"] if r["pass"] == stem)
-    if match["camera"] != "side" or match["frame"] != 0:
-        raise ValueError(f"Wrong frame: {folder} {stem}")
-    return crop(folder / match["file"], role, match["sha256"], pose)
+    file, digest, _ = source_shot(folder, result, report, view, stem)
+    return crop(file, role, digest, pose)
 
 
-def load_legacy(variants, face, role, hair, pose=None):
+def load_legacy(variants, face, role, hair, pose=None, color="black"):
     row = next((r for r in variants if r["face"] == face and r["hair"] == hair and
-                r["hairColor"] == "black" and r["beard"] == "none"), None)
+                r["hairColor"] == color and r["beard"] == "none"), None)
     if row is None:
-        raise FileNotFoundError(f"Missing standing variant {face}/{hair}/black/none")
+        raise FileNotFoundError(f"Missing standing variant {face}/{hair}/{color}/none")
     return crop(Path(row["file"]), role, row["sha256"], pose)
 
 
-def scalp(bald, role, pose=None):
+def material_guide(native, face, role, pose):
+    view = pose["camera"]
+    directory, result, report = roster_run(native, pose["runPrefix"], face, pose["sequence"], view)
+    stem = f"{face}__hair-guide"
+    file, digest, state = source_shot(directory, result, report, view, stem)
+    row = next(row for row in report["heads"] if row["pass"] == stem and row["camera"] == view)
+    applied = row["roles"][ACTORS[role]]
+    if (applied["head"] != face or not applied["grooms"]["Hair"]
+            or not any(slot["written"].get("hairDye", [0,0])[1] > .99 for slot in applied["tint"]["Hair"])):
+        raise ValueError(f"Native groom ID material missing in {file} {role}")
+    _, _, natural = source_shot(directory, result, report, view, f"{face}__{role}-black")
+    if state["roles"][ACTORS[role]]["allBonesSha256"] != natural["roles"][ACTORS[role]]["allBonesSha256"]:
+        raise ValueError(f"Hair identification pass moved {file} {role}")
+    return crop(file, role, digest, pose)
+
+
+def baked_scalp(native, face, role, pose):
+    directory, result, report = roster_run(native, pose["runPrefix"], face, pose["sequence"], pose["camera"])
+    authored = report["underHairSkin"][face]["hairAttributeBefore"]
+    if all(value.endswith(".T_BakedGroomDefault") for key,value in authored.items() if "LOD0" in key):
+        return None
+    if report["authoredScalp"][pose["camera"]][ACTORS[role]] != authored:
+        raise ValueError(f"Baked LOD0 hairline did not match its donor for {face}/{role}")
+    file,digest,_ = source_shot(directory,result,report,pose["camera"],f"{face}__native-scalp")
+    return crop(file,role,digest,pose)
+
+
+def calibrated_scalp(bald, role, face, pose):
+    origin = np.asarray(pose["origins"][role])
+    joints = {key: np.asarray(point)-origin for key, point in pose["landmarks"][role][face].items()}
+    ears = (joints["FACIAL_L_Ear"] + joints["FACIAL_R_Ear"]) / 2
+    nose = joints["FACIAL_C_NoseTip"]
+    # The skin above the brow is isolated against the native hall in both
+    # cameras. The ear bounds exclude the neighbor, upraised hands and collar.
+    x0, x1 = max(0, round(ears[0]-103)), min(SIZE, round(ears[0]+113))
+    y0, y1 = max(0, round(ears[1]-162)), min(SIZE, round(ears[1]-15))
+    solid = bald[:, x0:x1].max(axis=2) > 13
+    visible = np.flatnonzero(solid[y0:y1].sum(axis=1) >= 6)
+    if not len(visible):
+        raise ValueError(f"Missing {pose['camera']} bald skull for {face}/{role}")
+    top = int(visible[0]+y0)
+    height = float(nose[1]-top)
+    if not 45 < height < 165:
+        raise ValueError(f"Implausible crown-to-nose span {height} for {face}/{role}")
+    left = np.argmax(solid, axis=1).astype(float)+x0
+    right = x1 - np.argmax(solid[:, ::-1], axis=1).astype(float)
+    span = slice(top + round(height*.39), top + round(height*.53))
+    width = float(np.median((right-left)[span]))
+    if not 57 < width < 176:
+        raise ValueError(f"Implausible projected skull width {width} for {face}/{role}")
+    return {"top": top, "height": height, "width": width, "center": float(np.median((left+right)[span])/2),
+            "role": role, "left": left, "right": right, "camera": pose["camera"], "landmarks": joints}
+
+
+def scalp(bald, role, pose=None, face=None):
+    if pose and "landmarks" in pose:
+        return calibrated_scalp(bald, role, face, pose)
     # On this registered lighting pass the profile is against black. Limit the
     # scan to the skull so hands, clothing and the second fighter are excluded.
     start, end = (137, 323) if role == "lead" else (23, 207)
@@ -163,6 +214,204 @@ def compact(alpha):
         raise ValueError("Empty groom matte")
     components = 1 + np.flatnonzero(stats[1:, cv2.CC_STAT_AREA] > 11)
     return alpha * cv2.dilate(np.isin(ids, components).astype("uint8"), kernel(1))
+
+
+# These actual groom assemblies color their roots separately from their ends.
+# Maximum photographed width from the head center and depth below the crown
+# use the selected view's measured bare scalp as their unit.
+UNDYED_GROOM_EXTENTS = {
+    "straight-bangs": (3.1, 3.6),   # Long locks extend over the shoulders.
+    "braided-updo": (1.45, .91),    # The gathered braid sits above both ears.
+    "layered-bob": (1.36, 1.89),    # Short ends fall behind the ears and nape.
+    "swept-up": (1.32, 1.51),       # The light waves taper along the hairline.
+    "fringe": (1.45, 2.04),         # The sides and nape have their own color.
+    "brush-cut": (1.22, 1.43),      # Pale fibers above the scalp resist dye.
+    "curly-fade": (1.30, 1.44),     # The full curls sit over a short taper.
+}
+
+
+def length_prior(session, light, style, pose=None, role=None):
+    if style not in UNDYED_GROOM_EXTENTS: return None
+    model=alpha_matte(session,cv2.resize(light,(512,512),interpolation=cv2.INTER_CUBIC))
+    prior=cv2.resize(model,(SIZE,SIZE),interpolation=cv2.INTER_AREA)
+    visibility=np.ones((SIZE,SIZE),np.float32)
+    if style=="straight-bangs" and pose and role:
+        # The far-side wisps are hidden behind this donor's cheek and collar.
+        # Trace the actual foreground edge to remove their reflections from
+        # the dark gi while leaving the long near-side sections visible.
+        registration=read_json(ROOT/"tools/standing_ombre_occlusion.json")
+        polygon=registration.get(pose["camera"],{}).get(role)
+        if pose.get("sequence")==registration["sequence"] and polygon:
+            points=np.rint(np.asarray(polygon)-pose["origins"][role]).astype("int32")
+            cv2.fillPoly(visibility,[points],0)
+            visibility=cv2.GaussianBlur(visibility,(5,5),.9)
+    return prior,visibility,style
+
+
+def photographed_lengths(rgb, under, light, bare_light, guide, root, frame):
+    """Recover undyed groom sections from independently matched photographic exposures."""
+    prior,visibility,style=guide
+    stroke=rgb-under
+    minimum=np.maximum(-stroke/np.maximum(under,1),stroke/np.maximum(255-under,1)).max(axis=2).clip(0,1)
+    white=bare_light.astype(np.float32)
+    fabric=(white-under).mean(axis=2)
+    visible=(light.astype(np.float32)-rgb).mean(axis=2)
+    # The white gi can bounce several dozen levels of warm light onto bare
+    # neck skin. A real white cloth surface is neutral in the actual photo.
+    garment=(fabric>24)&(white.mean(axis=2)>58)&(np.ptp(white,axis=2)<.16*white.mean(axis=2)+4)
+    on_gi=(1-visible/np.maximum(1,fabric)).clip(0,1)
+    emitted=rgb-(1-on_gi[:,:,None])*under
+    ink=emitted.max(axis=2)
+    real_strand=np.maximum(((ink-1)/6).clip(0,1),((on_gi-.80)/.15).clip(0,1))
+    fabric_alpha=on_gi*real_strand
+    hall=under.max(axis=2)<8
+    bright=rgb.max(axis=2)
+    strength=np.max(np.abs(stroke),axis=2)
+    strands=(bright/np.maximum(15,.84*cv2.dilate(bright,kernel(4)))).clip(0,1)
+    interior=cv2.erode(np.uint8((bright>6)&(prior>.46)),kernel(2)).astype(np.float32)
+    hall_alpha=np.maximum(interior,strands)*((strength-.8)/3).clip(0,1)
+    # The parser locates the hair/cheek boundary, while the independent
+    # hair-off exposure prevents native skin or its cast shadow entering the sprite.
+    semantic=((prior-.07)/.79).clip(0,1)
+    skin_alpha=np.maximum(minimum*.96,semantic)*((strength-3)/12).clip(0,1)*((prior-.31)/.40).clip(0,1)
+    if style=="brush-cut":
+        # The bleached top is densely cut, while the tapered sides expose
+        # pores and native skin between individual pale fibers. The fibers
+        # against the hall give their true color, independently of this skin.
+        depth=(np.arange(SIZE)[:,None]-frame["top"])/frame["height"]
+        crown=((.76-depth)/.43).clip(0,1)
+        fine=minimum*((strength-2)/6).clip(0,1)
+        weights=np.array([.2126,.7152,.0722],dtype=np.float32)
+        measured_light=rgb@weights
+        chroma=(rgb[:,:,0]-rgb[:,:,2])/np.maximum(measured_light,1)
+        blonde=hall & (measured_light>26) & (prior>.45)
+        fiber=np.median(chroma[blonde]) if np.count_nonzero(blonde)>20 else .22
+        skin_color=under[:,:,0]-under[:,:,2]-fiber*(under@weights)
+        mixed_color=rgb[:,:,0]-rgb[:,:,2]-fiber*measured_light
+        pale=(1-mixed_color/np.maximum(skin_color,12)).clip(0,1)
+        pale*=((skin_color-10)/15).clip(0,1)*((strength-2)/8).clip(0,1)
+        skin_alpha=np.maximum.reduce((fine,pale,.31*crown*semantic))*scalp_support(frame,frame["role"])
+    elif style=="curly-fade":
+        depth=(np.arange(SIZE)[:,None]-frame["top"])/frame["height"]
+        crown=((.49-depth)/.31).clip(0,1)
+        measured_taper=minimum*((strength-2)/8).clip(0,1)*((prior-.08)/.43).clip(0,1)
+        skin_alpha=np.maximum(measured_taper,.86*crown*semantic)*scalp_support(frame,frame["role"])
+    measured=np.where(garment,fabric_alpha,np.where(hall,hall_alpha,skin_alpha))
+    xs=np.arange(SIZE)[None,:];ys=np.arange(SIZE)[:,None]
+    half_width,depth=UNDYED_GROOM_EXTENTS[style]
+    area=((np.abs(xs-frame["center"])<half_width*frame["width"]) &
+          (ys>frame["top"]-.85*frame["height"]) & (ys<frame["top"]+depth*frame["height"]))
+    measured*=area
+    joint=cv2.dilate(np.uint8((measured>.115)|(root>.18)),kernel(2))
+    _,labels=cv2.connectedComponents(joint,8)
+    seeds=np.unique(labels[root>.34]);connected=np.isin(labels,seeds[seeds!=0])
+    extension=measured*connected*visibility
+    if style in ("brush-cut","curly-fade"):
+        return extension
+    # The smooth crown and back have a continuous opaque hair mass. Matching
+    # donor hair/skin colors can leave small holes surrounded by those strands.
+    solid=np.uint8(np.maximum(extension,root)>.62)
+    solid=cv2.morphologyEx(solid,cv2.MORPH_CLOSE,kernel(3))
+    count,ids,stats,_=cv2.connectedComponentsWithStats(1-solid,8)
+    opaque=(np.max(np.abs(light.astype(np.float32)-rgb),axis=2)<5)&(strength>12)&(rgb[:,:,0]-rgb[:,:,2]>8)
+    for i in range(1,count):
+        l,t,w,h,n=stats[i]
+        if 6<=n<640 and l>0 and t>0 and l+w<SIZE and t+h<SIZE:
+            hole=ids==i
+            solid[hole]=1
+    fill=(solid>0)&opaque
+    extension[fill]=np.maximum(extension[fill],.99*visibility[fill])
+    if style=="fringe":
+        # The undyed black fringe falls below a raw RGB level of two in its
+        # darkest folds against the black hall. Interior strand neighborhoods
+        # enclosed by the photographed silhouette remain solid on a light gi.
+        dark_folds=cv2.erode(solid,kernel(2)).astype(bool)&hall&(prior>.78)
+        extension[dark_folds]=np.maximum(extension[dark_folds],.98*visibility[dark_folds])
+    return extension
+
+
+def extract_material_groom(dark, bare, guide, light, bare_light, frame, dyed=True, scalp_only=None, tight=False, lengths=None):
+    """Recover a registered groom from its material change and native black/white garment pair."""
+    rgb, under, marked = (value.astype(np.float32) for value in (dark, bare, guide))
+    shift = marked - rgb
+    signal = (shift[:, :, 1] - .5*(shift[:, :, 0]+shift[:, :, 2]) if dyed
+              else np.max(np.abs(shift), axis=2))
+    yy, xx = np.mgrid[:SIZE, :SIZE]
+    neighborhood = ((np.abs(xx-frame["center"]) < frame["width"]*1.38)
+                    & (yy > frame["top"]-frame["height"]*.90) & (yy < frame["top"]+frame["height"]*2.5))
+    signal = np.maximum(0, signal)*neighborhood
+    if dyed:
+        # The marker exposes both actors together. In the front view the
+        # opponent's skin and hand can change inside this actor's crop.
+        # Recover only strands connected to the dyed crown of this head.
+        green = marked[:, :, 1] - .5*(marked[:, :, 0]+marked[:, :, 2])
+        material = (signal > 6) & (green > 5)
+        near_material = cv2.dilate(np.uint8(material), kernel(4)).astype(bool)
+        joined = cv2.dilate(np.uint8((signal > 1) & near_material), kernel(2))
+        _, components = cv2.connectedComponents(joined, 8)
+        crown = material & (np.abs(xx-frame["center"]) < frame["width"]*.64)
+        crown &= (yy < frame["top"]+frame["height"]*.82)
+        attached = np.unique(components[crown])
+        signal *= near_material & np.isin(components, attached[attached != 0])
+    if (signal > 12).sum() < 90:
+        raise ValueError("Native hair material changed too few pixels to localize the groom")
+    peak = cv2.dilate(signal, kernel(5))
+    dense = ((signal-1.5)/np.maximum(10, .69*peak)).clip(0, 1)
+    # Normalize strand opacity against the actual donor's bare skin.  This
+    # keeps fine, partially transparent hair transferable between complexions.
+    minimum = np.maximum((under-rgb)/np.maximum(1, under), (rgb-under)/np.maximum(1, 255-under)).max(axis=2).clip(0, 1)
+    nearby = cv2.dilate(np.uint8(signal > 3), kernel(2)).astype(bool)
+    coverage = np.maximum(dense, minimum * nearby)
+    hall = under.max(axis=2) < 6
+    silhouette = ((rgb.max(axis=2)-1)/7).clip(0, 1)
+    coverage = np.where(hall & nearby, np.maximum(coverage, silhouette), coverage)
+    if light is not None:
+        # If clothing lies behind a strand, the native white/black light
+        # difference yields its opacity directly, including subpixel locks.
+        before = (bare_light.astype(np.float32) - under).mean(axis=2)
+        after = (light.astype(np.float32) - rgb).mean(axis=2)
+        cloth = before > 24
+        coverage = np.where(cloth & nearby, (1 - after/np.maximum(before,1)).clip(0,1), coverage)
+    coverage *= np.maximum((signal/.9).clip(0,1), (nearby & hall) * silhouette)
+    if dyed and not tight:
+        # Shading inside a continuous strand mass changes how brightly the
+        # diagnostic green photographs. An uninterrupted dyed patch over
+        # replaced scalp is opaque, even when an adjacent strand is brighter.
+        inset=cv2.erode(np.uint8(signal>16),kernel(3)).astype(np.float32)
+        changed=np.max(np.abs(rgb-under),axis=2)
+        surface=((under.max(axis=2)-16)/11).clip(0,1)
+        if light is not None:
+            surface*=1-((bare_light.astype(np.float32)-under).mean(axis=2)-18).clip(0,20)/20
+        coverage=np.maximum(coverage,.97*inset*surface*((changed-18)/26).clip(0,1))
+    if tight or not dyed:
+        # A very short native cut reveals the donor complexion between
+        # follicles. Estimate opacity there from the material-independent
+        # black hair / bare-skin measurement. Grey legacy material passes
+        # also lighten eyebrows, which remain identical in the true hair pair.
+        delta = np.max(np.abs(rgb-under), axis=2)
+        scalp_zone = scalp_support(frame, frame["role"])
+        skin = (under.max(axis=2) > 23) & ~hall
+        wider = cv2.dilate(np.uint8(signal > 2.6), kernel(6)).astype(bool)
+        translucent = minimum * ((delta-1.8)/5).clip(0,1)
+        coverage = np.where(skin, np.minimum(coverage,translucent*1.14+.004), coverage)
+        coverage = np.maximum(coverage, translucent*scalp_zone*wider)
+        if not dyed:
+            coverage *= np.maximum(scalp_zone, hall*nearby)
+    if scalp_only is not None:
+        # Authored LOD0 bob line measured with the strand component invisible.
+        # Its dark painted roots can extend past the dyed groom's last strand.
+        painted = scalp_only.astype(np.float32)
+        darkening = (under-painted).mean(axis=2)
+        roots = ((under-painted)/np.maximum(under,1)).max(axis=2).clip(0,1)
+        roots *= ((darkening-2)/9).clip(0,1)*neighborhood*(yy < frame["top"]+1.3*frame["height"])
+        coverage = 1-(1-coverage)*(1-roots)
+    if lengths is not None:
+        extension=photographed_lengths(rgb,under,light,bare_light,lengths,coverage,frame)
+        coverage=np.maximum(coverage,extension)
+    alpha = compact(coverage.astype(np.float32)).clip(0, 1)
+    fg = (rgb-(1-alpha[:, :, None])*under) / np.maximum(.001, alpha[:, :, None])
+    fg[alpha < .5/255] = 0
+    return Image.fromarray(np.uint8(np.rint(np.dstack((fg.clip(0,255), alpha*255)))))
 
 
 # Centerlines in the native Cameron profile captures. The parser labels the
@@ -270,6 +519,13 @@ def scalp_support(frame, role):
     if role == "other":
         forward *= -1
     depth = (yy - frame["top"]) / frame["height"]
+    if frame.get("camera") == "front":
+        if role == "lead":
+            rim = np.interp(forward,[-.67,-.4,0,.42,.67],[.79,1.00,1.05,.84,.54])
+        else:
+            rim = np.interp(np.abs(forward),[0,.25,.40,.56,.68],[.50,.53,.64,.88,.93])
+        fade = ((rim+.09-depth)/.22).clip(0,1) * ((.70-np.abs(forward))/.09).clip(0,1)
+        return fade*fade*(3-2*fade)*(depth>-.16)
     rim = np.interp(forward, [-.65, -.46, -.27, 0, .23, .42, .65],
                     [1.05, 1.05, .76, .69, .63, .55, .43])
     fade = ((rim + .14 - depth) / .32).clip(0, 1)
@@ -427,7 +683,30 @@ def extract(session, light, bare_light, dark, bare_dark, style, role, frame, pos
     return Image.fromarray(np.uint8(np.rint(np.dstack((fg.clip(0, 255), alpha * 255)))))
 
 
-def colors(im):
+def measured_tint_lighting(sprite, dark, bare, marker):
+    """Record fiber lighting for pale tints from the two actual lit materials."""
+    rgba=np.asarray(sprite,dtype=np.float32)
+    alpha=rgba[:,:,3]/255
+    visible=alpha>.6
+    if np.count_nonzero(visible)<20:
+        raise ValueError("Insufficient native strands to measure tint lighting")
+    lum=rgba[:,:,:3]@np.array([.2126,.7152,.0722])
+    peak=max(30,np.percentile(lum[visible],97))
+    native=(lum/peak).clip(0,1.18)**.55
+    # A naturally light or ombre groom retains strand detail in its original
+    # photo. A dyed, near-black groom also supplies a second lit exposure in
+    # which the actor's dark fibers can be seen individually.
+    shift=marker.astype(np.float32)-dark.astype(np.float32)
+    response=shift[:,:,1]-.5*(shift[:,:,0]+shift[:,:,2])
+    dyed_fraction=np.mean(response[visible]>12)
+    use_dye=np.clip((dyed_fraction-.65)/.22,0,1)
+    green=((marker[:,:,1]-(1-alpha)*bare[:,:,1])/np.maximum(alpha,.01)).clip(0,255)/255
+    illumination=(1-use_dye)*(.14+.78*native)+use_dye*(.77*green**1.5+.23*native)
+    light=np.uint8(np.rint(255*illumination.clip(0,1)))
+    return Image.fromarray(np.dstack((light,light,light,rgba[:,:,3].astype(np.uint8))))
+
+
+def colors(im, lighting=None):
     data = np.asarray(im)
     alpha = data[:, :, 3]
     lum = data[:, :, :3] @ np.array([.2126, .7152, .0722])
@@ -442,7 +721,15 @@ def colors(im):
     yield "groom", im
     for name, ramp in COLORS.items():
         ramp = np.array(ramp)
-        tinted = ramp[segment] + t[:, :, None] * (ramp[segment+1] - ramp[segment])
+        if lighting is not None and name in ("blond","grey"):
+            # Bright fiber pigments reveal genuine lighting that a black
+            # material can crush into the same 8-bit pixel value.
+            level=np.asarray(lighting)[:,:,0].astype(np.float32)*(2/255)
+            branch=np.int32(level>1)
+            weight=(level-branch)[:,:,None]
+        else:
+            branch,weight=segment,t[:,:,None]
+        tinted = ramp[branch] + weight * (ramp[branch+1] - ramp[branch])
         yield name, Image.fromarray(np.uint8(np.rint(np.dstack((tinted.clip(0, 255), alpha)))))
 
 
@@ -452,6 +739,11 @@ def transverse(outline, levels):
     front = outline["top"] + outline["height"] * levels.clip(.045, .61)
     back = outline["top"] + outline["height"] * levels.clip(.045, .98)
     yl, yr = (back, front) if outline["role"] == "lead" else (front, back)
+    if outline.get("camera") == "front":
+        # Fighter-front sees the lead from behind and the rival near face-on.
+        # Stop above ears on the rival and below them over the rear-facing nape.
+        extent = .98 if outline["role"] == "lead" else .72
+        yl = yr = outline["top"] + outline["height"] * levels.clip(.045, extent)
     rows = np.arange(SIZE)
     return np.interp(yl, rows, outline["left"]), np.interp(yr, rows, outline["right"])
 
@@ -487,12 +779,13 @@ def publish(path, contents):
         temporary.unlink(missing_ok=True)
 
 
-def save_colors(im, folder, style):
+def save_colors(im, folder, style, lighting=None):
     bounds = im.getchannel("A").getbbox()
     if not bounds or min(bounds[:2]) == 0 or max(bounds[2:]) == SIZE:
         raise ValueError(f"Empty or clipped groom {folder} {style}: {bounds}")
     folder.mkdir(parents=True, exist_ok=True)
-    for color, pic in colors(im.crop(bounds)):
+    source_light=lighting.crop(bounds) if lighting is not None else None
+    for color, pic in colors(im.crop(bounds),source_light):
         buffer = BytesIO()
         pic.save(buffer, format="WEBP", quality=94, alpha_quality=100, method=5)
         publish(folder / f"{style}-{color}.webp", buffer.getvalue())
@@ -522,6 +815,8 @@ def main():
     parser.add_argument("--available", action="store_true", help="process completed native runs during rendering")
     args = parser.parse_args()
     pose = read_json(args.pose) if args.pose else None
+    view = pose.get("camera", "side") if pose else "side"
+    registered = bool(pose and "landmarks" in pose)
     if hashlib.sha256(args.model.read_bytes()).hexdigest() != MODEL_HASH:
         raise ValueError("Unexpected parser model digest")
     opts = ort.SessionOptions()
@@ -530,7 +825,7 @@ def main():
     pack = read_json(args.pack)
     if pose:
         camera = pack.get("standingRender", {})
-        if camera.get("sequence") != pose["sequence"] or camera.get("camera") != "side" or camera.get("frame") != 0:
+        if camera.get("sequence") != pose["sequence"] or camera.get("camera") != view or camera.get("frame") != 0:
             raise ValueError("The Standard/Dean head pack belongs to a different standing pose")
     variants = pack["standing"]["variants"]
     ids = ["original", "dean", *read_json(DATA / "athletePresetStanding.json")]
@@ -538,6 +833,8 @@ def main():
     for role in ORIGINS:
         frames, bare, bare_light = {}, {}, {}
         for face in ids:
+            if registered and args.available and face not in pose["landmarks"][role]:
+                continue
             try:
                 if face in ("original", "dean"):
                     black = light = load_legacy(variants, face, role, "shaved", pose)
@@ -548,7 +845,7 @@ def main():
                 if args.available:
                     continue
                 raise
-            frames[face] = scalp(black, role, pose)
+            frames[face] = scalp(black, role, pose, face)
             bare[face], bare_light[face] = black, light
         boxes = result["boxes"][role] = {face: {} for face in frames}
         for style, (donor, groom) in STYLES.items():
@@ -557,6 +854,8 @@ def main():
             if groom is None:
                 try:
                     light = load_legacy(variants, donor, role, style, pose)
+                    if registered:
+                        guide = load_legacy(variants, donor, role, style, pose, "grey")
                 except FileNotFoundError:
                     if args.available:
                         continue
@@ -564,19 +863,32 @@ def main():
                 dark = None
             else:
                 folder, _, report = roster_run(args.native, pose["runPrefix"] if pose else "roster-standing",
-                                              donor, pose["sequence"] if pose else None)
+                                              donor, pose["sequence"] if pose else None, view)
                 if report["donors"][donor]["grooms"]["Hair"]["groom"].split(".")[-1] != groom:
                     raise ValueError(f"Different donor groom in {folder}")
                 light = load_roster(args.native, "roster-standing", donor, role, "white", pose)
                 dark = load_roster(args.native, "roster-standing", donor, role, "black", pose)
-            sprite = extract(session, light, bare_light[donor], dark, bare[donor], style, role, frames[donor], pose)
-            out = args.stage / HERE.relative_to(ROOT) / role
+                if registered:
+                    guide = material_guide(args.native, donor, role, pose)
+            if registered:
+                sprite = extract_material_groom(dark if dark is not None else light, bare[donor], guide,
+                                                light if dark is not None else None, bare_light[donor],
+                                                frames[donor], dyed=groom is not None,
+                                                scalp_only=baked_scalp(args.native,donor,role,pose) if groom else None,
+                                                tight=style in FITTED or style == "afro-fade",
+                                                lengths=length_prior(session,light,style,pose,role))
+            else:
+                sprite = extract(session, light, bare_light[donor], dark, bare[donor], style, role, frames[donor], pose)
+            lighting=measured_tint_lighting(sprite,dark,bare[donor],guide) if registered and groom is not None else None
+            directory = "standing-front" if view == "front" else "standing"
+            out = args.stage / "public/assets/unreal-positions" / directory / "hairstyles" / role
             if style not in FITTED:
-                bounds = save_colors(sprite, out, style)
+                bounds = save_colors(sprite, out, style, lighting)
             for face, frame in frames.items():
                 if style in FITTED:
                     warped = fit(sprite, frames[donor], frame)
-                    bounds = save_colors(warped, out / "fitted" / face, style)
+                    warped_light=fit(lighting,frames[donor],frame) if lighting is not None else None
+                    bounds = save_colors(warped, out / "fitted" / face, style, warped_light)
                     boxes[face][style] = target_box(bounds, role, frame, frame, pose)
                 else:
                     boxes[face][style] = target_box(bounds, role, frames[donor], frame, pose)
@@ -600,7 +912,7 @@ def main():
             fighters.append(f'      "{face}": {{\n' + ",\n".join(entries) + '\n      }')
         roles.append(f'    "{role}": {{\n' + ",\n".join(fighters) + '\n    }')
     rows.append(",\n".join(roles))
-    metadata = args.stage / "src/unreal/standingHairstyles.json"
+    metadata = args.stage / "src/unreal" / ("standingFrontHairstyles.json" if view == "front" else "standingHairstyles.json")
     metadata.parent.mkdir(parents=True, exist_ok=True)
     publish(metadata, ("\n".join([*rows, '  }', '}', ''])).encode("utf-8"))
 

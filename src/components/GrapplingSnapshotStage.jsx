@@ -6,6 +6,7 @@ import { usesUnrealAthlete } from '../unreal/athlete.js';
 import { athleteFace } from '../unreal/athleteHeadOptions.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import { classicStandIn } from '../unreal/athleteStandIn.js';
+import { drawNeutral } from '../unreal/stanceCanvas.js';
 import { chooseUnrealPositionStill } from '../unreal/positionStills.js';
 import UnrealPositionStill, { useUnrealPositionStill } from './UnrealPositionStill.jsx';
 import './GrapplingSnapshotStage.css';
@@ -21,7 +22,7 @@ function AthleteKey({ athlete, role, player }) {
   </div>;
 }
 
-export default function GrapplingSnapshotStage({ state, fighter, opponent, fighterBelt, opponentBelt, result, onReplay, compact = false, unrealStills = true, standingIdle = false }) {
+export default function GrapplingSnapshotStage({ state, fighter, opponent, fighterBelt, opponentBelt, result, onReplay, compact = false, unrealStills = true, standingCast = false }) {
   const canvasRef = useRef(null);
   const [renderStatus, setRenderStatus] = useState({ key: null, status: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -39,14 +40,17 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   const otherBelt = snapshot.leadSide === 'opponent' ? fighterBelt : opponentBelt;
   const appearanceKey = getArenaAppearanceKey(snapshot.key, lead, other, leadBelt, otherBelt);
   const sceneKey = `${snapshot.key}-${snapshot.leadSide}-${appearanceKey}`;
-  const renderKey = `${sceneKey}-${attempt}-${replay}`;
+  const mixedStanding = standingCast && unrealStills && snapshot.family === 'standing' &&
+    (!usesUnrealAthlete(fighter) || !usesUnrealAthlete(opponent));
+  const castKey = mixedStanding ? JSON.stringify({ fighter, opponent, fighterBelt, opponentBelt }) : '';
+  const renderKey = `${sceneKey}-${attempt}-${replay}-${castKey}`;
   // A player who chose the Unreal athlete sees the Unreal still for this
   // position when one exists and is not held back
   // (HELD_UNREAL_POSITION_STILLS), with each saved look on its own athlete.
   // The classic picture stays as the fallback if any
   // of its files cannot load, and for every position Unreal has not rendered.
   // A caller whose words describe the classic picture turns the stills off.
-  const unreal = unrealStills && usesUnrealAthlete(fighter) ? chooseUnrealPositionStill(snapshot) : null;
+  const unreal = unrealStills && !mixedStanding && usesUnrealAthlete(fighter) ? chooseUnrealPositionStill(snapshot) : null;
   const stillStatus = useUnrealPositionStill(unreal?.still ?? null, lead, other);
   const showStill = Boolean(unreal) && stillStatus !== 'error';
   const status = showStill ? stillStatus : renderStatus.key === renderKey ? renderStatus.status : 'loading';
@@ -57,15 +61,18 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
     setStatus('loading');
     const buffer = document.createElement('canvas');
     const context = buffer.getContext('2d', { willReadFrequently: true });
-    const render = context ? renderArenaAppearance(context, { key: snapshot.key, primary: lead, secondary: other, primaryBelt: leadBelt, secondaryBelt: otherBelt }) : Promise.reject(new Error('Canvas unavailable'));
-    render.then(() => {
+    const render = mixedStanding
+      ? drawNeutral('side', JSON.parse(castKey))
+      : context && renderArenaAppearance(context, { key: snapshot.key, primary: lead, secondary: other, primaryBelt: leadBelt, secondaryBelt: otherBelt }).then(() => buffer);
+    Promise.resolve(render).then(image => {
+      if (!image) throw new Error('Canvas unavailable');
       if (cancelled || !canvasRef.current) return;
       const canvas = canvasRef.current;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas unavailable');
-      canvas.width = buffer.width;
-      canvas.height = buffer.height;
-      ctx.drawImage(buffer, 0, 0);
+      canvas.width = image.width;
+      canvas.height = image.height;
+      ctx.drawImage(image, 0, 0);
       setStatus('ready');
     }).catch(() => { if (!cancelled) setStatus('error'); });
     return () => { cancelled = true; };
@@ -79,7 +86,10 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   // the stand-in look, and says so.
   let worn = 'Each athlete wears their selected gi colors, hair, skin tone, belt, emblem and aura.';
   let caption = 'Position snapshot · your appearance';
-  if (preset?.standing && showStill) {
+  if (mixedStanding) {
+    worn = 'Both athletes wear their selected faces, hairstyles, gi and belt colors.';
+    caption = 'Your fighters · standing stance';
+  } else if (preset?.standing && showStill) {
     worn = 'The athlete wearing your gi and belt colors has your selected face, hairstyle and hair color.';
     caption = 'Unreal Engine · your face, hair, gi and belt colors';
   } else if (preset?.portrait && (showStill || !fighter.athleteHairStyled)) {
@@ -95,10 +105,10 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   const description = exact
     ? `${label}. ${snapshot.topSide ? `${snapshot.topSide === 'fighter' ? fighter.name : opponent.name} is on top.` : snapshot.controlSide ? `${snapshot.controlSide === 'fighter' ? fighter.name : opponent.name} holds control.` : 'Both athletes are in a neutral position.'} ${worn}`
     : `General grappling reference. The exact ${label.toLowerCase()} setup is not pictured. Follow the technique steps and position labels.`;
-  return <figure className={`grappling-snapshot-stage ${compact ? 'compact' : ''}`} data-position={snapshot.key} data-top-side={snapshot.topSide ?? 'neutral'} data-control-side={snapshot.controlSide ?? 'neutral'} data-ready={status} data-picture={showStill ? 'unreal' : 'classic'}>
+  return <figure className={`grappling-snapshot-stage ${compact ? 'compact' : ''}`} data-position={snapshot.key} data-top-side={snapshot.topSide ?? 'neutral'} data-control-side={snapshot.controlSide ?? 'neutral'} data-ready={status} data-picture={showStill || mixedStanding ? 'unreal' : 'classic'}>
     <div className="snapshot-image-wrap" key={`${sceneKey}-${replay}`}>
       {showStill
-        ? <UnrealPositionStill still={unreal.still} ready={status === 'ready'} lead={lead} other={other} leadBelt={leadBelt} otherBelt={otherBelt} label={description} standingIdle={standingIdle} />
+        ? <UnrealPositionStill still={unreal.still} ready={status === 'ready'} lead={lead} other={other} leadBelt={leadBelt} otherBelt={otherBelt} label={description} />
         : <canvas ref={canvasRef} className={`snapshot-canvas ${status === 'ready' ? 'is-ready' : ''}`} role="img" aria-label={description} />}
       {status !== 'ready' && <div className="snapshot-loading" role="status" aria-live="polite">
         {status === 'error' ? <><ImageOff size={24} /><span>{result ? 'The position image could not load. Your match result is shown below.' : 'The position image could not load. Try loading it again.'}</span><button onClick={() => setAttempt((value) => value + 1)}><RotateCcw size={15} />Retry image</button></> : <><LoaderCircle size={22} className="snapshot-spinner" /><span>Preparing your arena…</span></>}

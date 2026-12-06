@@ -466,16 +466,29 @@ async function main() {
       }
       layers[`${athlete}Belt`] = belt;
       const window = settings.hem?.[athlete], outline = settings.jacket?.[athlete];
-      if (window && outline) fail(`${position}/${athlete}: give a hem window or a jacket outline, not both`);
+      const trouserMask = settings.trouserMasks?.[athlete];
+      if ([window,outline,trouserMask].filter(Boolean).length > 1) fail(`${position}/${athlete}: garment division inputs conflict`);
+      let clothClass;
+      if (trouserMask) {
+        const bytes = readFileSync(trouserMask.file);
+        if (sha256(bytes) !== trouserMask.sha256) fail(`${position}/${athlete}: garment mask changed`);
+        const image = sharp(bytes);
+        const meta = await image.metadata();
+        if (meta.width !== settings.size[0] || meta.height !== settings.size[1]) fail(`${position}/${athlete}: wrong camera mask size`);
+        clothClass = await image.removeAlpha().greyscale().resize(cropWidth,cropHeight,{kernel:'linear'}).raw().toBuffer();
+      }
       let rebuilt;
-      if (window || outline) {
+      if (window || outline || clothClass) {
         const hem = window ? hemLine(white, giRegion, beltRegion, window, width) : null;
         const depth = outline ? insideOutline(outline, width, height) : null;
         const jacket = new Float32Array(pixelCount * 3), pants = new Float32Array(pixelCount * 3);
         for (let y = 0; y < height; y += 1) {
           for (let x = 0; x < width; x += 1) {
             // The same four-pixel ramp either way: across the hem row, or across the traced outline.
-            const share = outline ? 0.5 + depth[y * width + x] / 4.0 : (hem.line[x] + 2.0 - y) / 4.0;
+            const column = x-left, row = y-top;
+            const trouserWeight = clothClass && row >= 0 && row < cropHeight && column >= 0 && column < cropWidth
+              ? clothClass[row*cropWidth+column]/255 : 0;
+            const share = clothClass ? 1-trouserWeight : outline ? 0.5 + depth[y * width + x] / 4.0 : (hem.line[x] + 2.0 - y) / 4.0;
             const above = f32(Math.min(1, Math.max(0, share))), below = f32(1 - above);
             const at = (y * width + x) * 3;
             for (let channel = 0; channel < 3; channel += 1) {
@@ -486,7 +499,9 @@ async function main() {
         }
         layers[`${athlete}Jacket`] = jacket;
         layers[`${athlete}Pants`] = pants;
-        if (outline) {
+        if (clothClass) {
+          details[athlete] = { nativeTrouserMaskSha256: trouserMask.sha256 };
+        } else if (outline) {
           details[athlete] = { outlinePoints: outline.length };
         } else {
           const [first, last] = window.columns;
@@ -518,7 +533,7 @@ async function main() {
       // where the overlap trim above takes light out of the gi on purpose.
       details[athlete].whiteMeanError = round(errorSum / errorCount, 3);
       details[athlete].beltOverlapTrimmed = overlapPixels;
-      if (debug && (window || outline)) {
+      if (debug && (window || outline || clothClass)) {
         mkdirSync(debug, { recursive: true });
         const jacket = layers[`${athlete}Jacket`], pants = layers[`${athlete}Pants`];
         const jacketTint = [0.1, 0.25, 0.9].map(f32), pantsTint = [0.9, 0.2, 0.15].map(f32);
@@ -533,7 +548,9 @@ async function main() {
 
     const folder = join(publicFolder, position);
     mkdirSync(folder, { recursive: true });
-    for (const stale of readdirSync(folder)) if (stale.endsWith('.webp')) unlinkSync(join(folder, stale));
+    for (const stale of readdirSync(folder)) {
+      if (/^(base|(lead|other)-(gi|jacket|pants|belt))\.webp$/.test(stale)) unlinkSync(join(folder, stale));
+    }
     const files = {}, urls = {};
     for (const [name, pixels] of Object.entries(layers)) {
       const fileName = `${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}.webp`;
@@ -541,6 +558,21 @@ async function main() {
       const resized = resizeLanczos(cut, cropWidth, cropHeight, settings.size[0], settings.size[1]);
       // When the crop already has the published size, Pillow returns it unchanged. The resample here must agree.
       if (cropWidth === settings.size[0] && cropHeight === settings.size[1] && Buffer.compare(Buffer.from(cut), Buffer.from(resized)) !== 0) fail(`${position}/${name}: resampling at the same size changed the picture`);
+      for (const [role, correction] of Object.entries(settings.collarCloth ?? {})) {
+        const patch = name === 'base' ? correction.base : name === role+'Jacket' ? correction.jacket : null;
+        if (!patch) continue;
+        const photo = readFileSync(patch.file);
+        if (sha256(photo) !== patch.sha256) fail(`${position}/${role}: garment-only collar reference changed`);
+        const {data,info} = await sharp(photo).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+        const [x,y,w,h] = correction.box;
+        if (w!==info.width || h!==info.height || info.channels!==4 || x<0 || y<0 || x+w>settings.size[0] || y+h>settings.size[1]) fail('Incorrect native collar registration');
+        for (let row=0;row<h;row++) {
+          for (let col=0;col<w;col++) {
+            const i=4*(row*w+col), j=3*((y+row)*settings.size[0]+x+col), alpha=data[i+3]/255;
+            for(let c=0;c<3;c++) resized[j+c]=Math.round(resized[j+c]+alpha*(data[i+c]-resized[j+c]));
+          }
+        }
+      }
       const data = await sharp(Buffer.from(resized), { raw: { width: settings.size[0], height: settings.size[1], channels: 3 } }).webp({ quality: name === 'base' ? 90 : quality, effort: 6 }).toBuffer();
       writeFileSync(join(folder, fileName), data);
       files[name] = { bytes: data.length, sha256: sha256(data) };
@@ -560,6 +592,9 @@ async function main() {
       layers: urls,
       files,
       sources,
+      ...(settings.collarCloth ? {collarSources:Object.fromEntries(Object.entries(settings.collarCloth).map(
+        ([role,correction])=>[role,{...correction.sources,pixels:correction.pixels,
+          ...(correction.base ? {basePatch:correction.base.sha256,jacketPatch:correction.jacket.sha256} : {})}]))} : {}),
     });
     report[position] = { crop: settings.crop, size: settings.size, ...(cloth ? { cloth } : {}), ...(quality === 88 ? {} : { quality }), ...details, bytes: Object.values(files).reduce((sum, item) => sum + item.bytes, 0) };
   }

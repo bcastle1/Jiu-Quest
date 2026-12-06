@@ -61,7 +61,7 @@ import {
   saveState,
   getStorageStatus,
 } from "./storage";
-import GrapplingSnapshotStage from "./components/GrapplingSnapshotStage";
+import TrainingPositionReference from "./components/TrainingPositionReference.jsx";
 import ArenaFaceoff from "./components/ArenaFaceoff.jsx";
 import GrapplingStage from "./components/GrapplingStage.jsx";
 import UnityCombatPreview from "./components/UnityCombatPreview.jsx";
@@ -381,7 +381,8 @@ function App() {
   const [adminAuthed, setAdminAuthed] = useState(false);
   const [adminCode, setAdminCode] = useState("");
   const [musicOn, setMusicOn] = useState(false);
-  const [combat, setCombat] = useState(() => createCombatState(store.npcs[0]));
+  const selectedOpponent = store.npcs.find(npc => npc.id === store.selectedOpponentId) ?? store.npcs[0];
+  const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
   const musicEngineRef = useRef(null);
   const musicSettingsRef = useRef(null);
   const musicEngine = () => {
@@ -394,9 +395,9 @@ function App() {
   useEffect(() => {
     if (activeFighterRef.current === store.selectedFighterId) return;
     activeFighterRef.current = store.selectedFighterId;
-    setCombat(createCombatState(store.npcs[0]));
+    setCombat(createCombatState(selectedOpponent));
     notify('Active fighter changed. Your next match will use this fighter and appearance.', 'info');
-  }, [store.selectedFighterId, store.npcs, notify]);
+  }, [store.selectedFighterId, selectedOpponent, notify]);
 
   const fighter = useMemo(
     () => store.fighters.find((item) => item.id === store.selectedFighterId) ?? store.fighters[0],
@@ -479,14 +480,15 @@ function App() {
   useEffect(() => {
     const nextNpc = store.npcs.find((npc) => npc.id === combat.npc?.id);
     if (!nextNpc) {
-      setCombat(createCombatState(store.npcs[0]));
+      setCombat(createCombatState(selectedOpponent));
+      setStore(current => ({ ...current, selectedOpponentId: selectedOpponent.id }));
       notify("Selected opponent was removed. The arena has been reset.", "info");
       return;
     }
     setCombat((current) => {
       return current.npc?.id === nextNpc.id && nextNpc !== current.npc ? { ...current, npc: nextNpc } : current;
     });
-  }, [store.npcs, combat.npc?.id, notify]);
+  }, [store.npcs, selectedOpponent, combat.npc?.id, notify]);
 
   // Music keeps playing while the player moves around the app. A change of screen, song or
   // intensity is handed to the engine, which crossfades to it; only the music switch stops it.
@@ -987,7 +989,6 @@ function App() {
             setView={setView}
             setSelectedMoveId={setSelectedMoveId}
             startCombat={startCombat}
-            npcs={store.npcs}
           />
         )}
 
@@ -1006,7 +1007,7 @@ function App() {
         {view === "training" && (
           <Training
             fighter={fighter}
-            opponent={store.npcs.find((npc) => npc.id === defaultNpcs[0].id) ?? store.npcs[0] ?? defaultNpcs[0]}
+            opponent={selectedOpponent}
             beltStatus={beltStatus}
             selectedBelt={selectedBelt}
             setSelectedBelt={setSelectedBelt}
@@ -1027,6 +1028,7 @@ function App() {
             combat={combat}
             setCombat={setCombat}
             npcs={store.npcs}
+            onOpponentChange={id => setStore(current => ({ ...current, selectedOpponentId: id }))}
             unlockedMoves={unlockedMoves}
             chooseCombatMove={chooseCombatMove}
             resolveCombatTurn={resolveCombatTurn}
@@ -1246,7 +1248,6 @@ function Dashboard({
   setView,
   setSelectedMoveId,
   startCombat,
-  npcs,
 }) {
   const featuredMoves = ["take-the-back-mount", "rear-naked-choke", "guillotine-choke"].map((id) =>
     allMoves.find((move) => move.id === id),
@@ -1408,7 +1409,7 @@ function Dashboard({
           <button
             className="danger-button full"
             onClick={() => {
-              startCombat(npcs[0], fighter.startPose);
+              startCombat();
               setView("combat");
             }}
           >
@@ -1428,11 +1429,11 @@ function Dashboard({
 }
 
 function athleteLookNote(face, fighter) {
-  if (face.standing) return 'Your portraits and the standing view in Training and the Arena show your chosen face, hairstyle and hair color. Stance animations use demonstration athletes.';
+  if (face.standing) return 'Your fighter wears your selected face, hairstyle, hair color and gi in standing animations in Training and the Arena.';
   if (face.front && fighter.athleteHairStyled) return 'Your profile and fighter portraits show your selected hairstyle. Grappling scenes use demonstration athletes.';
   if (face.front) return 'Your fighter wears your selected gi colors and rank belt. Grappling scenes use demonstration athletes.';
   if (face.portrait) return 'Your chosen face appears in your profile and fighter portraits. Grappling scenes use demonstration athletes. You can set your gi colors below.';
-  return 'Choose this athlete’s face, hair and beard. Your portrait and the Unreal standing picture show this look in Training and the Arena. Clips and stance pictures use demonstration athletes.';
+  return 'Choose your fighter’s face, hair and beard. Your portraits and standing animations in Training and the Arena use this look and your gi colors.';
 }
 
 function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, canCreate, resetProgress, saveStatus }) {
@@ -1683,7 +1684,7 @@ function Training({
               </span>
             )}
           </div>
-          <GrapplingStage onRendererChange={setRenderer} moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact fallback={<GrapplingSnapshotStage state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />} />
+          <GrapplingStage onRendererChange={setRenderer} moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact fallback={<TrainingPositionReference state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />} />
         </div>
         {selectedMove.scenario && <div className="scenario-box">
           <h3>Starting scenario</h3>

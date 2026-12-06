@@ -1,0 +1,812 @@
+{
+  "sequence": "/Game/StandingPortrait_20261206_v4a/LS_StandingReference",
+  "recipeSha256": "e549722d120495009a1e35f735203d56f813b6641d489cb937b8fc139fb638f8",
+  "nativeRecipeSha256": "692a8fb4fd3624189e9652a069153705cb5cc1ce288146d9b820b0078b20877b",
+  "commonLayers": {
+    "base": "d3cfdd349cc7a41e2ab1259ef52a1af529b49927266a7bddf7e959f4361944e1",
+    "leadBelt": "ae4f00320ec3f4b0faad6547621509ca325fa021aa9c7ca5b3d506f49aed9c3b",
+    "leadJacket": "37c3d32c9b8e19382a5c05e1075c1cf4f915a2f27aaf73aabd8d5ce8d1ba05c5",
+    "leadPants": "b7cbd960a85fbe0d1e71fc0dc16082c10df86118a08aaf9407fc40503a9ebf13",
+    "otherBelt": "b5b59e9956c59db1f689488ac4be6243198e7e9dd08ef2b86b64e8a611467fd1",
+    "otherJacket": "a62ab7b8287c334c34dd9fdc6be721c5d7a634e54b94435098faa1b38d097180",
+    "otherPants": "b510449c168aa4f51d3f2913db5de8df23f78ed4c69771c3cb2ff173a2c07046"
+  },
+  "legacySources": {
+    "dean/coily-fade/black/none": "5184f84a3fb64ccd9f7a397b36b27fa55b7d0fa1a49a21e120e8b42ac8d89987",
+    "dean/coily-fade/black/stubble": "d1fe25572319927549c6d12f8978384fa72e2e90c3865221d12c7d35a6ab2ec3",
+    "dean/coily-fade/brown/none": "0c600f0e7221fde57e18b4979fca04ee86a7cea171e3ae165230fa0093d07bbc",
+    "dean/coily-fade/brown/stubble": "94a18b91a3098b3f59d285acbf39872b06caf7ccf92ada43c05c802cef49d359",
+    "dean/coily-fade/blond/none": "ccd544537e53fbc9f62048aa2980d4c4c0493aea4ffd389f98e9567f64bc01aa",
+    "dean/coily-fade/blond/stubble": "5cb6c416e3e1b181750a9d221f07d495f31c212a1865601013c1e8ea12b8461a",
+    "dean/coily-fade/grey/none": "7d7a520ad3c22c74c83baed653fe15693847f21a369a5bf78734400c85bf1743",
+    "dean/coily-fade/grey/stubble": "794261d0384e6b9583eb365865c85b544f1a26859b2a843dc66b082e8c74b7bb",
+    "dean/fringe/black/none": "b748da8bf8ed84594be59a9c3b2e04aa1d58a25fefa1218c7bd4e27a1e2d4c66",
+    "dean/fringe/black/stubble": "9785faef77e18f2f01c6f0599bf95b5a4dd236bb80109dc97e4f91af848fb000",
+    "dean/fringe/brown/none": "c5a94836e887d8b6334ced5ebad16d5dd7bc16a9c90ee07c0b0cb0909ad2abe9",
+    "dean/fringe/brown/stubble": "7fd3c23ad08d9d81043c0d16f2fe44bfcc39c9bfbb30675560f9cabca0813dd9",
+    "dean/fringe/blond/none": "947fc82247b1684b439efbc0dbc0689b91605d608178647b7e675efc90a19c55",
+    "dean/fringe/blond/stubble": "421328aed7b963a90fed1bf17354e9239a4d03b35ede93528de3b68dc35825dd",
+    "dean/fringe/grey/none": "b6a83c1a0fc644c1ef63a6076671eb489ddbe1ecbd3b3a7d4f23f0d1b7f5681d",
+    "dean/fringe/grey/stubble": "106ee87ee75892506ea622a0ecd38234f5b3313b0735acc2f91fc0419cd6e692",
+    "dean/coil-buzz/black/none": "bc6221cc8640b355c6d5eeb2325acc9569f4c9188a01d1efc0da18cc05d0ec55",
+    "dean/coil-buzz/black/stubble": "2f25321e426da24a296b8c07f775317bee713f1d82bb732055adcb2d335c6234",
+    "dean/coil-buzz/brown/none": "6baaf422204aea78b64db4d6090b6147f1a272c95c6bf130bd4c7334bd7b0763",
+    "dean/coil-buzz/brown/stubble": "473c7538f9a679a4000aef614b6ec5bc4acff8eebb8eacb59284ba91b0a72fa3",
+    "dean/coil-buzz/blond/none": "e1dc274f536ecd10d8224e9b66adc5ee532db6ed9e7bc6f5d5441069d5cfe259",
+    "dean/coil-buzz/blond/stubble": "bd89b7222141c7e84ce2bd0d3d5bf78b06d6f414fced51c7be31d3c2fa9fd115",
+    "dean/coil-buzz/grey/none": "2b5fde45f318f3772a25b04de49aec404b317dd4a1c3944ab250d3f75ca2cd88",
+    "dean/coil-buzz/grey/stubble": "0d459a45ca9d511a55be158569eb2ed22edb93a10dfdf873b443c61b7c0a2cd6",
+    "dean/shaved/black/none": "36877848e8ca96dcbbb4aef72417ab20792c7e0f90cb82962d1fc041961ec9d5",
+    "dean/shaved/black/stubble": "963822028e4cc052d0338f34d103a02b83b60108e06322673663146bdee69b3f",
+    "dean/shaved/brown/stubble": "7a5d6ac1cb8553de8bf4218378299e4c23acb2f07bafb5396cee84c2ea91d60f",
+    "dean/shaved/blond/stubble": "05b70b4063fa2258a9dddd2c3324a09a9892fcf81fae94044f36c1402c27f0e5",
+    "dean/shaved/grey/stubble": "0dc11b1ed7824c482b6e8bb4433790d72a72ea1e1ca4a7f500df5772dca97521",
+    "dean/skin-fade/black/none": "1876f893c812b554a4815ee24402e3692ad6b2eb2a5e5867bf7af2a1bd925ac7",
+    "dean/skin-fade/black/stubble": "e8606058dd1be47de2a383d325bb685e90adf03212fd401885732c9646bbb25a",
+    "dean/skin-fade/brown/none": "0df0a85343c83a350e9c233d724396810c49085fa8d3f31f3eec19ff04907c89",
+    "dean/skin-fade/brown/stubble": "a8c73f4a0e12f1ca60d9245548b3f007346d20d9f71dc3652ab7f6e6b7610634",
+    "dean/skin-fade/blond/none": "a880763bfa245b38d783cb75ac0f0ec821ef56759d92f411068dc5c8d1101698",
+    "dean/skin-fade/blond/stubble": "fd82fec72fc0d073fa71485cccc9afc01054aaab4924e4c8c3f3a0559f76b73b",
+    "dean/skin-fade/grey/none": "c6226d5d32edf7ce9703325054178c2abe5df319c475ba7d372e0ceb93fb6168",
+    "dean/skin-fade/grey/stubble": "30ee8f54d7e7842209f704b93f8db290d696c79fade46e94bc6747a37c28b8a3",
+    "original/coil-buzz/black/none": "5525ae67a69f264d2bf4d4656974a6ba89019ec302484901627719c61da4c102",
+    "original/coil-buzz/black/stubble": "2e6a2776fed0c63d5d7b213fce6eff3a937d21b1d9e06c3618fe9c88a5741b4b",
+    "original/coil-buzz/brown/none": "ff9bec60e32ca7fcc75e50d9176bc2369f7b2cd6198a36dbab7796094b8e93a6",
+    "original/coil-buzz/brown/stubble": "84b4694d45cb9620abeb9040513bafbc66c201f4aed12e6a49bff1c3d7a550d8",
+    "original/coil-buzz/blond/none": "9b68b5d82fe5b9b87eeca295f756ac731f3893a713595327c7ac01537bfa4777",
+    "original/coil-buzz/blond/stubble": "3b7efb5b5eac9d433e45ca440934cbb8ae8d3c61720d76ff7460e456a8399f79",
+    "original/coil-buzz/grey/none": "f35c81059465e34034b14514f4e7ffd9350afc1b9db9c6215f60d7470604843c",
+    "original/coil-buzz/grey/stubble": "c61e4daa249885e9d8e231be4d0bb2e84c48c8549c6b2aa69367a3a4ce1161ea",
+    "original/coily-fade/black/none": "9386c232fa6459ac3db3bfd55c57c174b3cf96a77fe597411cd29595e21d88d5",
+    "original/coily-fade/black/stubble": "432cd62063a0fde4ed41105950ecd60d5215ec7f9503495ddd3206f5aec3421a",
+    "original/coily-fade/brown/none": "3a25a46e8cd8dde46bb6c50f372fd06e8c71c016b30d71f103a277b0cf5a17b5",
+    "original/coily-fade/brown/stubble": "3af9540d70d71ce70f0e9d2a5e5390c9e9c2ab043032706da5711fa494a62b1d",
+    "original/coily-fade/blond/none": "d8c8301a5e1662aa506ef2ee4c88a72091b51530b00b845d5a2ac1c51d4a3f7d",
+    "original/coily-fade/blond/stubble": "def03bf95185a653425ab9f7f30a2f4f1de2055c072a9a371657471d53a4197e",
+    "original/coily-fade/grey/none": "1b3a2f1f842ba489e54834cd09eb38aa33f4c9b130a021ec809c6c09dcad0422",
+    "original/coily-fade/grey/stubble": "6e41867230995efcb3ee48c98d016d86a655ef1c3d976355a083acd317b788b5",
+    "original/fringe/black/none": "359256578591a4fa63f79c17993d705ff1cd05bbfdc1082d95fef2546e9fc827",
+    "original/fringe/black/stubble": "625cc8752af307b53d78f42b01c079df4b6ac03b674816357d0d337ac9520964",
+    "original/fringe/brown/none": "68082a684aac7e37992754a9793f3eb5861a958f954ef1af633a931584b44b77",
+    "original/fringe/brown/stubble": "40c5022dfd95873f0fd3fe7974c1a8d41e5737b4ea23b0c92bd4f9ecc90ad6f3",
+    "original/fringe/blond/none": "c88b9ea7cae5f6e6440b1ec1326190920a7e430f63ec03e79d833d77d94c8fdc",
+    "original/fringe/blond/stubble": "524b32addcfec6557ec40d27ea0938515d28371cbbc55606d418fe3fbb60b407",
+    "original/fringe/grey/none": "36d98f4890c9719c18df419381c899f8f665369e3d338c23f2ed42ad06b7cdb9",
+    "original/fringe/grey/stubble": "8e62b49b2c0369fe1948d0cac14d2b4443a9ec9c630031b713febd08a75ecd43",
+    "original/shaved/black/none": "1f9abf481e753b7e66dbe3270dd718e89d8713e56f0e49db7eb1ce0022b9f0a7",
+    "original/shaved/black/stubble": "e89fb27ef3d0ced8a063b951344b95327ec2c7c7a4d2da56762c0928946abbfb",
+    "original/shaved/brown/stubble": "5c66306c1987656eda534c05e1f417004643dc9e6049158fb920e900477ae898",
+    "original/shaved/blond/stubble": "38fda179d1a2c7b716c71943e29baef803b73ae7e5c1def34a75954e5830481c",
+    "original/shaved/grey/stubble": "ba12a38e461c7d42eedbddeb933a7eb0525832fbbe0ec9759d9cd172617ed6a4",
+    "original/skin-fade/black/none": "1a0bcc881587b82efeb758cd3816dc6d77300dd7634bad7b62929a99f70f9f27",
+    "original/skin-fade/black/stubble": "f8649aceca3e6345e8094497888f65fa5d7781f6bc06929f784903f445027661",
+    "original/skin-fade/brown/none": "c7b12b13ab449130c67021995420056546cd661442087ce8981eab9fa05bdde7",
+    "original/skin-fade/brown/stubble": "9299491244dedc0153be03a6c3b291fd23629922463e9ffdf0407be352bc96f5",
+    "original/skin-fade/blond/none": "f735aba2769c5445573517efe06e514f6c368bb10c8f92234cfabc89d081adeb",
+    "original/skin-fade/blond/stubble": "063e03d2a95521fff3cca43da54aaaf646b6eaeadc76257d1bf41cc025049b78",
+    "original/skin-fade/grey/none": "0def79a4cf71e65f316297e71418959ff230ccdea9ed52efb2f4fe048ed3ecfa",
+    "original/skin-fade/grey/stubble": "733d7e4076f61f9ceaf93da9ffe4951b90cf0b6381463a14f1380d363149f42f"
+  },
+  "nativeGrooms": {
+    "mateo": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_M_SideSweptFringe/Hair_M_SideSweptFringe.Hair_M_SideSweptFringe",
+      "guidePng": "fb05e063230ffc99faa3926a23ffa7ad9f5608032c0705b660413457673c6284"
+    },
+    "omari": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_S_CurlyFade/Hair_S_CurlyFade.Hair_S_CurlyFade",
+      "guidePng": "0fcec5af6eab431c500f1ece08f43fb8366e8d4439c753d6b6fbd7aec9721d5e"
+    },
+    "orlando": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_S_SweptUp/Hair_S_SweptUp.Hair_S_SweptUp",
+      "guidePng": "d5486aaafd73020e8077e63198cd100ccedeba31655cf667efb23c49715df14c"
+    },
+    "trey": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_S_AfroFade/Hair_S_AfroFade.Hair_S_AfroFade",
+      "guidePng": "240483544bb2adfcb222a5d8b23d38892ea8baea7645af7b737d52ce50bf1080"
+    },
+    "tuya": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_M_BobCurly/Hair_M_BobCurly.Hair_M_BobCurly",
+      "guidePng": "26b6fa2d4edd0a138f4890114fdd63600ecff852f7f79d653c1e6681d82a0777"
+    },
+    "victor": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_S_BrushCut/Hair_S_BrushCut.Hair_S_BrushCut",
+      "guidePng": "057d81eefef416e6b50d2c21d0bf0d1e4dbfc3272249cbe41d8da2c4f13879b4"
+    },
+    "vivian": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_S_BobLayered/Hair_S_BobLayered.Hair_S_BobLayered",
+      "guidePng": "cbeca38e1b54d162d8ed8b468422bbd97046ea18ce14022a8403b53721097965",
+      "scalpPng": "8c28fefb39b920b80c6252e1297094bb19556a9538899d80b6d7069c2cbe2148"
+    },
+    "walter": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_S_BobLayered/Hair_S_BobLayered.Hair_S_BobLayered",
+      "guidePng": "fe160ce229d046f381803e2c608bb3565c3d0a7a295161710dc1d798e4403264",
+      "scalpPng": "05edb4c0d441acd650efcacd93c40a64e25a3011868dcf0196b2c801099e5d20"
+    },
+    "aera": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_M_BobMessy/Hair_M_BobMessy.Hair_M_BobMessy",
+      "guidePng": "cbefdbbc11c028e5661dcc524cc75840e9c30abe80d113cde8b7ccdd14a7cb65"
+    },
+    "aoi": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_S_UpdoBuns/Hair_S_UpdoBuns.Hair_S_UpdoBuns",
+      "guidePng": "b38ec5729207d423932f61af46f2a14e4929631f07a4699ea4315420406dafa8"
+    },
+    "cameron": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_M_TwistedBraids/Hair_M_TwistedBraids.Hair_M_TwistedBraids",
+      "guidePng": "e9cd8d8875baafaa3e15078987943070890627d51b13eeafe48635efcf85cdf0"
+    },
+    "bruce": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_S_Casual/Hair_S_Casual.Hair_S_Casual",
+      "guidePng": "e105a49a4a9e7131d8ea739c43a1f607d2312aa4510e71ccbd0526203ce9308a"
+    },
+    "celeste": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_L_StraightBangs/Hair_L_StraightBangs.Hair_L_StraightBangs",
+      "guidePng": "39cbc43187c8f5fc2aa522a5bee3ad963b1355df3a1a20acc89ff9843736cf27"
+    },
+    "etta": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_S_CoilBuzzCut/Hair_S_CoilBuzzCut.Hair_S_CoilBuzzCut",
+      "guidePng": "04473f0a3e33ad666f12fca9d60b2a0d6e3a2118de44913c856c1a00265bdfa6"
+    },
+    "isaiah": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_S_360Waves/Hair_S_360Waves.Hair_S_360Waves",
+      "guidePng": "989c23c1f8000819132c01d37f570b2d73d987ba85c509857908550cba37a52b"
+    },
+    "jelena": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_S_UpdoBraids/Hair_S_UpdoBraids.Hair_S_UpdoBraids",
+      "guidePng": "ca314293c25eddf59abe612d1b476f2aa5c828cab3ab8f6438af46281c6af37f"
+    },
+    "kelvin": {
+      "groom": "/MetaHumanCharacter/Optional/Grooms/GroomAssets/Hair/Hair_S_CurlyFade/Hair_S_CurlyFade.Hair_S_CurlyFade",
+      "guidePng": "2dcd3ba3360bc636cc9213d60063983dcef76755936ee1008ff34602a6ea644b"
+    }
+  },
+  "faces": {
+    "mateo": {
+      "lead": {
+        "natural": {
+          "blackPng": "a2a53a517df91e1a9217db1bffc4e86b1c1876957ac7cff40b59e75c65cfdaf5",
+          "whitePng": "566a3c2cbd6a0b8b22b27fd40d58803a82ff0bfd0300a1e86f37aaddc7c745b7",
+          "baseWebp": "df6e0e42b9123473359ec6d227514f4ccca8b78dc998f3673b97859a3d4f5a87",
+          "jacketWebp": "404a72a06f6164fe5c6643ca7dace47c28487be60969dfb8d3d074994c3681d3",
+          "hairMattePng": "35f87982ab2c1a2ebd8c46a434137e724b9adb55a855cfdd6568144121e1898c"
+        },
+        "hairless": {
+          "blackPng": "7f71378833f56400891a4098c07d26cda141c489e177b61a308897a433dce860",
+          "whitePng": "1ed010cc77bd3a46764de4c1aaefbf224ed5f5504bda804ecea825af54be40bb",
+          "baseWebp": "de632db2c6c0e8b04b0bcaef9617501f556b196ac545f5f3cb36e4392eeefa36",
+          "jacketWebp": "96e18ccf58745af9027b151a35b407e529242945ea68c408da2018cc8b1d0013"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "ac55173dc67a4c7c3a003328a03f634e50f6fd5816bf34a0ac2bac239bebc36b",
+          "whitePng": "cc5216e17fe039b746266bf11efc5fd44f8c60d71dafc8a35ef345f2d8a68868",
+          "baseWebp": "d568798b60e317217dae55501f20ae13c3ef2d10d49f31ee0ef0d31b2e1a004f",
+          "jacketWebp": "17cd3c2fc94986d292287785ec05bd9bb2f8fe19a9cd763738f81ea87d28d50c",
+          "hairMattePng": "43bde7614a0832c88fc985acce8bbbbd6f9a46a6bc436cdb83bd727a5ca0b76a"
+        },
+        "hairless": {
+          "blackPng": "e9ed125aee0686ce89c96a2116b17b416a9069dffeb49c232ee99753923964d0",
+          "whitePng": "7e1689d008076f1236ee29e374dd45957683bcc52c1b25facc821a28c38a1fbe",
+          "baseWebp": "99bc5e77ff4c5d5dd9093151ceb855d76adaeae987e0b83c80d19fb2541f23b3",
+          "jacketWebp": "9078d8cd8a04f467e026592e33f476d869f41177086c8e53e65a1af50bece1d3"
+        }
+      }
+    },
+    "omari": {
+      "lead": {
+        "natural": {
+          "blackPng": "d93a1ed84a04c600e551998599950e52161fd1b444b1b2ce378da95887f96cf4",
+          "whitePng": "b6af934e1096c2faaa8383a031d1d997a3e8b212cb04313b5acf01faf6a1851c",
+          "baseWebp": "92f3140057ad724c6816e26250ab010e8a01607dc02f31a23cfae71784fb268a",
+          "jacketWebp": "735ed94fc6758de9cc009be35757cdc1f163704ba63172f6c2316386aea9af65",
+          "hairMattePng": "3b6963e2d0f50cacbae14163cdaa04804f649cc2bfcb473e08786911929eca34"
+        },
+        "hairless": {
+          "blackPng": "17110d95ec2c02424526435763bb335616fe8eb507442c36fb1723aae9d0dd70",
+          "whitePng": "a743c999703b86fb9e9f1ef9e9bf56980de2f2808041993d8ad71ad0e5029eb4",
+          "baseWebp": "094b7da9ff9adc630b2345b28e3a0b1365b4b47691a89ff14e29ae7eafeffb76",
+          "jacketWebp": "fad87fdb1955b9114e8423e2eaf8125d5fd9b4e5bb19536aeca95f0ad76d02e9"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "c6518f6ab3075d3e0b541d2b0a7aeaab928af5234cdbde07726d4fdd1dd35868",
+          "whitePng": "a73e05044bc461addc6d656bc75551fe0e1b39ff7d7433718ef2ee906b77cf9a",
+          "baseWebp": "603027cf228b0832f6bd416553fd85ec3e83552cf16c105c5ce825a55ed226fb",
+          "jacketWebp": "0332b5b623890d488b5aace7656048dd6e2659338559a3672d8d2255b9226d89",
+          "hairMattePng": "8cbb0ffb3718e35760dc923b8e74f0c96c9a638cee56cc786f0c29fc31335fbe"
+        },
+        "hairless": {
+          "blackPng": "ddd9d7a2f9f5c83dba9e738c1b8baaf9175503a10cea2aa7e796c44988804ef6",
+          "whitePng": "f933bbed632352aaa52fbd982c42a7b4c5bf39cecef3db2561ad0d7c3a64d2b6",
+          "baseWebp": "7adc9c09fe21586759450ccb8f21fddb79b29cf80e00d1925a91f889f8ff2090",
+          "jacketWebp": "776a2ace7d599981ffa78d0c18c35570b96a9ef40a5f78fdfadb5b69fcbb3854"
+        }
+      }
+    },
+    "orlando": {
+      "lead": {
+        "natural": {
+          "blackPng": "8b1399f3527e02f7869f5aadbf5a2e8feeb0c61e4b0f1d8529a9eec2f8178056",
+          "whitePng": "4343d0fba60c615a21a76edc2ffb1d0f3bb22865ade197fd04f061ea3e90b929",
+          "baseWebp": "81b66f0c766d97ffced383064f2cc6781c1a5a22f10d56c75064baa278790ba4",
+          "jacketWebp": "384e3559463f047b306d12719c37df71694475df28c5f1a80a372b66e31cee11",
+          "hairMattePng": "ddd60410fe5d231430b264e535d53dc9832b3b2f09337d8d433544dca7874d8e"
+        },
+        "hairless": {
+          "blackPng": "1544d35f308049fe8ac851550d96114bf8fe38faa209845cdc9cf29db0d0100f",
+          "whitePng": "e2dd539050f2026fba4f126487635891672f874ad7ed8d0b0aa31ff3df9e4bae",
+          "baseWebp": "7c5bb9e1ff535ab3eeb71c49623c5d7b981cb01756862eeac7043b3f353d3b03",
+          "jacketWebp": "663d1002798f98d184b17d070ea6c35a3b3f64d88855e0eeab3ef11c4fbf82ac"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "25e787237539bad6c0672e06cd748accbd0c1b817e124818c750ac89959b99c8",
+          "whitePng": "b1113b46df57f7dea524f636f5ee12883ed6fb37c2d840a33c960dc5590057a1",
+          "baseWebp": "f7d44fef9ea62fdc607bc798144ffa8af3d096fd16cf1505e7855f6d6fc73b53",
+          "jacketWebp": "b5d872ca544f7cccb681efeed9856916e507af0c8ed887b3e4c5b1fc0459d01c",
+          "hairMattePng": "e1f3df4e3635986605e2dd4d5e8a411f36102ac9466dd3b3588455b20d74fe0c"
+        },
+        "hairless": {
+          "blackPng": "832bf5241f96e55b10745ad5a2f41600c20981c048db38535f5d73015d9cc113",
+          "whitePng": "623b7d25a868b5ced3fa2cb375a8155ad922683e0468d4967f5ad729322fece3",
+          "baseWebp": "a37f0fba877272e98717282faf29475cc5b5725fcda7a0899a4c7f41dbeb53fb",
+          "jacketWebp": "9661e185e480f86368629e02f0bf4734b17dbd9aad0de6704aaf5dc81f5dbdd5"
+        }
+      }
+    },
+    "trey": {
+      "lead": {
+        "natural": {
+          "blackPng": "ba9d47cb7c3f017285938df6f77e8ff4ad6a13d9f76495cc0c0f083aa92b3337",
+          "whitePng": "d1bea2b44b786d11d154fd51d725e6ee7491426cf54ca1bdb3620fac6eea22ed",
+          "baseWebp": "9b546135ae0aa659284aa8c9fc27891c7cecdc6c4ff94bf9b61335d8aefe9004",
+          "jacketWebp": "cc900361ac159075ca23b3852ef0a2a4ac0d621ce2f9332b0ce4ed4048482c0e",
+          "hairMattePng": "0a4f938f7b804373c1142fdf2dd084634699a40a10151abf7240afb5c59f3684"
+        },
+        "hairless": {
+          "blackPng": "a7f8b44ea7194251cf76fcf5d4107e55d6488959bb8a8b1fdcb4a40d3a54584c",
+          "whitePng": "32bdc0f049337e481a9623802be08a091850c63d1fe07f175e68f6a3677f9ed7",
+          "baseWebp": "a6378a610cda589cfe5a40bd5b13e134028c130d0d3adc87ae39384dac130a43",
+          "jacketWebp": "c044a2fef64be933dcc6b87b7f8dcd7f50f77f993c24158f81f6fb0b42883edc"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "fe87e9b53e4f9cfe090ddbb372009c0c5a7ef5fed6b39d3087f2b1f2cb8fdc38",
+          "whitePng": "53a6d4f0a8c5cb2705217195f7815f1ad9e1a5cb33a13d201d3a814be6ce7af2",
+          "baseWebp": "2baf9ba147a2f74751bf2750caf46a01f85a05eec4f96280f5a36f79f15e7cc4",
+          "jacketWebp": "6503913f52ea66e5e595afca653d298172320f826833453d2591e92d66134d3c",
+          "hairMattePng": "b143bf380d4155aace76f9db5dd7b18a8a819089cea6932c49c386723f869698"
+        },
+        "hairless": {
+          "blackPng": "59b61e9089253f4eaed75abc6cdf832cf74e694f9e716284421b57217800901d",
+          "whitePng": "41b558f6b9bba79c8de22118c5fa38759de3840656cd8875d6fa77b328e982fc",
+          "baseWebp": "f17fdb05f1d73bb52fb4a7c7b3ebe21a32759f07a56937fade40aa783e388921",
+          "jacketWebp": "e38073132b33cda4e66fff57d25a2abb0cf5ada3e4cd00baf17f60fa5f1ebf9d"
+        }
+      }
+    },
+    "tuya": {
+      "lead": {
+        "natural": {
+          "blackPng": "f4faec95586ac65285dc8ba42bf9a638f5db9ca7fc512296416bff2927bc7b8d",
+          "whitePng": "7f5703f6635d8e67f1f93a7f28a87d767b78529bb6c7fd77a1b7a8b30ef77466",
+          "baseWebp": "1b5494089926607df8202fd7132b189b904a791dc8449544a37fd81fedf1b8aa",
+          "jacketWebp": "8599022773a156cf70dbfd1186be875f0c437243ddf3df00c4e427002bae5347",
+          "hairMattePng": "dc807589ecb217a2867c306600d5c0f8368c1b903ec0e6dd59718845089246c3"
+        },
+        "hairless": {
+          "blackPng": "ed59c68ccd8cb9dba1d07f58862a538919bd6667a78badb68ae2192dc254c642",
+          "whitePng": "0e419ee33fd9e4cff150edec30397db8f605d238ecdbb4ef880890be64de81c8",
+          "baseWebp": "a12abcd50257e926f8e7992f10bbf579ffccb9741188f9c8586be4a11bf177ac",
+          "jacketWebp": "b4860654f5cf75abd5bca7bfd5577705e37e05f9e0790d24801b70798569f887"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "d21ca5d92705bc8ae7e8005c975839d708ac28b6fd2f36433edced0cfdd6106d",
+          "whitePng": "b6220a5fa019804a579d3c6a09163266462c8d6dc3ef3e63b2af18162725c93e",
+          "baseWebp": "c11ddf1f7182d3696f2502f7ecf54d555a79250ff85ed8d98cecaf2aca7973cf",
+          "jacketWebp": "d357131b66934c85792ac4f39bea06c0d61d051d65ecdec0e08bb584fd338c69",
+          "hairMattePng": "75a3a33b47acd063f6c40283e79b58aee67d04b7a1f8f3cee27f789726415ace"
+        },
+        "hairless": {
+          "blackPng": "d81cc622c976e415b5937949a92a56af06372cf6d3ba4727c0243ff8930d0145",
+          "whitePng": "ea0c938805c64b9825ea83b8f7264f654da955237c1587f37fa1d71eeae81595",
+          "baseWebp": "21dd01aa2abea55c1557fbbd0745f395510bfa23560ebf060013b549e6610c6d",
+          "jacketWebp": "764253061e75bfa5b02bfe76c94e4d6a3ef99d4380dea935a99a2ac7627ac2a0"
+        }
+      }
+    },
+    "victor": {
+      "lead": {
+        "natural": {
+          "blackPng": "6695f0f63540b5ed656551af880e38a328fbca99f4c63b0def41f030a62040fe",
+          "whitePng": "b0fc5a4cd24bdec983d3ead24e33ea6b7ca7ddc820cec1771b7a5f06499bba8b",
+          "baseWebp": "0bf09b41e034ec7de82b80dccad8cef61b9d6482549da818fe65e2462bb49017",
+          "jacketWebp": "9ad1b15b785530d9759229e24abf51cc957af37f420930ce56100196b2a69009",
+          "hairMattePng": "3fb1f39639ccc5d6e1616a1d08592d3e1e406623e78fe228b31187fb4584de60"
+        },
+        "hairless": {
+          "blackPng": "3f1007a2fb1b7428506276d113130929333af32596f6097db060ab53ba4beb9c",
+          "whitePng": "fb50bfa7d75308a34e9bf0de74c0c543f1a9372b54ac6b6b47a6f2b9202635be",
+          "baseWebp": "679f70157bcc3a99a61c6b14b3cd94621a25051fa7d9275cc4a0e1035e4811bb",
+          "jacketWebp": "9128300bc3358a4d7532f355f891e5b5b99371990b92be8c84f799193fab79c9"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "0a62c96dc7e1d09ed7a9276b9ab43b4a1798eaa834ba90a51a3b5fd18c5ddb72",
+          "whitePng": "9269cdcdd8fdbeeb0676d9a7402241e4da1e291a36eedf8525293222c714eb4c",
+          "baseWebp": "b1baeb225dd8d118d621f871db4f32e72e592a25bd06e7ab7d67d63e0d03a30f",
+          "jacketWebp": "9189b3f5a3a5a2d22ed6dbcbfa24e6f14f81a6050923b5bb04bc7cfc8689c473",
+          "hairMattePng": "7ce45e1fbbc801c355d350b05696d66c3c1965861044198c1171654a4149b408"
+        },
+        "hairless": {
+          "blackPng": "38acdcdd173378fe0eb73a3a8b798b9d556a809a5953bab385c74cd3daefa983",
+          "whitePng": "ebdb1ff21fef181b08f1883a507ff12e4288f39dc525df94d4130f7ceb6bd5ed",
+          "baseWebp": "05d9df24a92bfb7c7a3db1993effb842596a56c0a45762b7c5e3b597faf4dbbf",
+          "jacketWebp": "8bb9a2346a3b2dc79711d882b11bd7dfaaf436b64d0f2419e93cfe8d7ec142ab"
+        }
+      }
+    },
+    "vivian": {
+      "lead": {
+        "natural": {
+          "blackPng": "d70716b50b28671e396c43aec23a936ca449a8988c8c8623e62e20d2f349fe8a",
+          "whitePng": "385572e353abc2d9a7bb12043eb283e75b1925d01ef01dfc7711ad4831c1d70a",
+          "baseWebp": "6215f17ccddd79be68f73a413747aee3d09f877044d26dad557ee33882fd3f11",
+          "jacketWebp": "d15dec26d5cb1753cfa0f2e064bb2f45d78247709f0383bfd0ed2b58e3c3cfd5",
+          "hairMattePng": "61c7e79890d9e16853a19385223dde074b578d3c0d51a34f733340b093b861d8"
+        },
+        "hairless": {
+          "blackPng": "71ba3f27b314b734bbfbc777504f526f24bac03b30dc09b238ccf29cb8fa8c93",
+          "whitePng": "debe682d6e9801019b8ec1017399c71d52b2f9336acc4c430ad9a4f5cf516d13",
+          "baseWebp": "8d84e29b30d81d24040cd71c6f59716193123129c5d7f944191a320dcc17b66c",
+          "jacketWebp": "8e687fd3c6e66cbfebf8a954efce3cced76d1e9ce546719be4c97a739bc01fce"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "33069429afcac3bea71488b1b17d1f56edd5ee97ffe31a6a29e26e629264a0b5",
+          "whitePng": "e346a2b9dac9e844a70118c50490b21e0330564991a9e79ed90fef1ed129b9ba",
+          "baseWebp": "353ad8011bcd42b0a61765ccf76919ae937a6789d54c168b85e5cd319cb2d9b5",
+          "jacketWebp": "f0cf97ee0f97dd74acf00b595dbc21425761dbfbd8d840dd953245c3f4b7c73f",
+          "hairMattePng": "8adcf8f4c80a7a40d34417ae0439ed21771fbce726c1f1fa7a24cf3d9d7ebb5c"
+        },
+        "hairless": {
+          "blackPng": "3a7d3630e6d52a19cdbb77621dea381996f0d33ac4dc7446908fa903f7574535",
+          "whitePng": "1aa01a69a06d9eb9188c46ee8e1006fc69bd6142a603f2856f35d434e908a007",
+          "baseWebp": "ef843a37b46c9ffc684e233d09624ea217c9edf4d5576ac1f81a52b044cfe961",
+          "jacketWebp": "ac26fc0a971ed695716d54dbae7072728f08ed27efa4a8a7c51cb8cb837fd759"
+        }
+      }
+    },
+    "walter": {
+      "lead": {
+        "natural": {
+          "blackPng": "f1e1492aedea122487c7921e8973df2cddd9b5562b04371cadc9f064f4d4f8be",
+          "whitePng": "aefe3e83fe91492f7e7a6654c38b5b97cb61a0294887209e82b70d6e0c055382",
+          "baseWebp": "f2001acde050f9b2945827665cd50218a4b9b3383088a8bc66b293f484be381b",
+          "jacketWebp": "4955d7becb8dbc67689ef52ab43204992d3c31ede2f86a06df69eda9a90d31af",
+          "hairMattePng": "0b35dad5728c9a517d2d2a0a692d381b13c12f8bfb3050b572471f52ee7a7a0c"
+        },
+        "hairless": {
+          "blackPng": "61dfd8e8c2f9e317d1862fe4d00ebecf700842a12f1f9fb5f2697d91e7f495fe",
+          "whitePng": "d98aaf4cdedde4c839eb3f2dc234c4bc678aa42cca34cbe18cc36b9157a57c30",
+          "baseWebp": "f10c85e5252e96bd041fefbf02e5e1e8a2cc693ff73886d861d0a87c94801a3b",
+          "jacketWebp": "fa43b8c8af8acd6eb8ba2162974cf735b96d1b2c0bd5eec4005aef77493a1e36"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "b6c393f9201d33038ba3824b7af5a0f3146477033a8e2c3f547c58125e6b86f5",
+          "whitePng": "133fded90ce5d13e80d59c513927e382fdf8116c347c7af98247fa34b0bdbdfd",
+          "baseWebp": "65e9335317e05538aec25d7efac43f7900ff239f8e51970a6f4b6f0255e08cb9",
+          "jacketWebp": "3d03bfe56e991715693d8bbead39602dac231e6801fa4d62fc0cbde2f27af048",
+          "hairMattePng": "57014dcdea1849dc931ea816e0d28eaa268da1ac135fa66ddec956256b857af3"
+        },
+        "hairless": {
+          "blackPng": "e7bcd9fc08f6b0b6dc0738c3b05c7ca59c4036ead71cce593c0278dfca524854",
+          "whitePng": "aff99687e154033c91c8bbc211a2b29af455bbd0dcaea11b51091031dd7b5a7a",
+          "baseWebp": "aa0a602c7395a9bd5e5d36fe3976cadb35d771673730be7bd1948774a9121824",
+          "jacketWebp": "e75548ef8e896ad026e2eda5aea2d631df368f9202fe9d8e11f90165cd504a32"
+        }
+      }
+    },
+    "aera": {
+      "lead": {
+        "natural": {
+          "blackPng": "4302a4ba2ebe07c27dcb18dc5f2ad8729a13c0c3404258ffc0ba9553495bd62d",
+          "whitePng": "f98752990a72e2c79950a04f63747b4ab6d49e314ab01bc1f5b825d8d989cc7e",
+          "baseWebp": "9cd47208b79f9c3d4ada0432694b63540fa84292634b11ef5a4ff216a2437b06",
+          "jacketWebp": "05266caec1579bfcce258ffb8af6e012e7317ec3d31c10e936ff16c039472496",
+          "hairMattePng": "b2a4b1f521b9a52f56fef30923c26d53a5dabdf249cc793f0c990da88887472c"
+        },
+        "hairless": {
+          "blackPng": "ea8dc07d55c37a57b27460d47c46ab9718fff697dc64ac102c4cfadad3dc76ec",
+          "whitePng": "5fdfbc32e04daa2f3aedc93ab1f2e6b1a216a39a857511408f2d9bda427f482f",
+          "baseWebp": "0c5c2ede258e9f08bec20899bf13ef773deda5b4f58570515f68582a7183db9e",
+          "jacketWebp": "b754923069bbb297fb05e04378d0b2b8d1aa2789488e5186406d153c62624985"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "dbd3e18ddfdf69f58d77a0542dff0bc5d46bef8769b66ce74061f1877f4b1d6c",
+          "whitePng": "3f5052525991b4dcc12de97b86cadd81cf5c57937df2a25a76b6af9bf4dc59be",
+          "baseWebp": "268c700625f8a5babab8b015c97c027271cdb5423dbce3dc73144daafc14aada",
+          "jacketWebp": "4daca488caf9604708be26e8a27423ef7d0b8cdd0f53dc83ad96d6d7f95adc92",
+          "hairMattePng": "57cc1f6100ccccd6aaffb91c9d4727c2ada64bc39d1ba0a7324582c456e006af"
+        },
+        "hairless": {
+          "blackPng": "7351f3b4d3f9e3208c626fcbbacad7ae46c8a4db7bfa2d4a74877c143000588f",
+          "whitePng": "0e6f6b44d99bf4c272c5517ad4f30355dd08c446c34600420f8e8124a70b3291",
+          "baseWebp": "3e030e1cdd84639221e37894d9bec11e66b992093fb1870c14a86c8fc551986f",
+          "jacketWebp": "557a43bf057cec839e75323fd99d83483caffc3be2c2210b7063a50e217a8bb6"
+        }
+      }
+    },
+    "aoi": {
+      "lead": {
+        "natural": {
+          "blackPng": "62403519fbe8c5783d8444b9ff2ea025667ba35dad0b82aa641cdb1f4db218f4",
+          "whitePng": "aa9752c7da9cdf5ad09481d281455503d04e09ca88249b8c5115422e946e2102",
+          "baseWebp": "5ee9d7cf0b8c7f6175dcd571b8e530687f6f02d5533f0e59724f646c35a38c8b",
+          "jacketWebp": "2fcbb851a52917075e6d4f79a2ebd3758a8238fe2d3921a451c59cc53a775964",
+          "hairMattePng": "d8a9e72731bff8c9fb5e616a92faeb476c7187eb6d42a9b9abf20bb8e23a06c8"
+        },
+        "hairless": {
+          "blackPng": "d52bc20c7c3bd4aa7953f4dfb663a1238370cc9d60da7b70fea3297a18f4a4e0",
+          "whitePng": "e67a3d9f9e324ee3687a08075c1f568a7fe681299f85c667c82366898e68a9a6",
+          "baseWebp": "db7c3a3a5e2ea52600059154b72ecf279c77d6c278c5dfce892154c4fdc552e0",
+          "jacketWebp": "d651ac5711bbdec9378f8b55f76bdc1dafcf36440bbfe6ffed4101caec46eb96"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "f426b89a408833e7abbfa5652db69c64273623101163911edb3e52f5f0e5aec5",
+          "whitePng": "c01a8611d057070e6b9a6fcf9f6d90cb6603a5742ad5bc820fcd1e5e1ae40b2c",
+          "baseWebp": "2c27ea2af4ae7710522d0dd0625eb57c19cdb6037fee1814de0dc24bf5240a9a",
+          "jacketWebp": "31c88f864d37ea744ba21be83519de172e7a27cdd9074f7394e745deae54409d",
+          "hairMattePng": "568e009eab800ad7e8424d0f005651e4cd03100dda93d6f659ae397759582ac7"
+        },
+        "hairless": {
+          "blackPng": "e25da65ec2ec9ff01d1e2db09fab49b36f369c33d0dd1e19ba8bcd9df17c29fa",
+          "whitePng": "7bb5b2e2a100fef15e7f4d65435b184b3994fc83807ec7bdee089b312866d764",
+          "baseWebp": "d990040c41bfa3ec4964b82f8278cc5c4c247fa45d45eb11949575cd9a630b43",
+          "jacketWebp": "428396b3d2db0d3042f4b2ba584ab01d58b07118107392f20a6124d2e1148320"
+        }
+      }
+    },
+    "cameron": {
+      "lead": {
+        "natural": {
+          "blackPng": "0dba3bf62692b685cdb9997493b300bac1c860f61ce63c0cb8f34e435770e78f",
+          "whitePng": "70e98668047d39105ff92135010611c9aa0f71883460457ca910d9d8af42bb7d",
+          "baseWebp": "40a556c180c68a0db33022d5e17b832727e81cb564f6271537d817581717bb11",
+          "jacketWebp": "ac55570b2a76024745d7cc758cf3312d8618ed20eb44c58f4ebeaa2414a6cd9b",
+          "hairMattePng": "5a0e0b66dde54654008fcec7e5c383c3ed9bcfe4863cd0ce1f118107cd854033"
+        },
+        "hairless": {
+          "blackPng": "f2b8d30b90464cc758c363d997863bad6fe090e52617e9de4be164c5fa20daac",
+          "whitePng": "64d5604f8c60675e4db7084b8223117a4deb88f3ec1b5e4701bd6cad4a17ad15",
+          "baseWebp": "d12edf0e186d1ceb9d8a0cbcdcb7dd4c9c1318a20f2029a56bbb474ffd9a8ed0",
+          "jacketWebp": "1b65a72c782374e1da23877539a76c38d22c33dc4fac2298684e52fb392f7263"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "3ac9f465aa7e7cdbc3ad538dcff4c016410451b6214ffb4b78cc675fdd54aaad",
+          "whitePng": "87ee8faf8b93e2454845a7e06d2126b2051e5db78cf259d59c5a5b51d5040b6b",
+          "baseWebp": "e150ae51c9da85829c8db428cae934a7a71bb490f1f3cc6a6f6c0a3bc3459257",
+          "jacketWebp": "fe1f26e88420ad166625cb34230eb59dc41c50a916646af780fac492fe49bec0",
+          "hairMattePng": "c1a4017286488d1fd403641e3be3f141bc68c6826c6eebdc809b591dae59f0d5"
+        },
+        "hairless": {
+          "blackPng": "e924604b2e82ac418c9b003bb0cf8a55aafaf103ea3226de43437b700f870061",
+          "whitePng": "be409ddd9a46a65cd9d992bf7328f36adccde5619e694bf75c9b9933f4fb241f",
+          "baseWebp": "c6fafefef783c978ed3679ba139b46a8a698983bae36e1c7ef569d632a8cbf57",
+          "jacketWebp": "a3b32a47bc48fe2f57dc6d8a03a23300bff266aa05e67c96321d83493697b8a2"
+        }
+      }
+    },
+    "bruce": {
+      "lead": {
+        "natural": {
+          "blackPng": "d09550b5ab195754683be7cb9568718b4d340de6face65219f12586c8ee9d690",
+          "whitePng": "10b8da385edac9649f561af08dca3efa2106a5aec667164101f300c424b1636e",
+          "baseWebp": "2270d6de000aa106e586485195143fb5a82dfddd35df62fd37d84fc6e7ff661a",
+          "jacketWebp": "0f439f51c46467154e33c8a074e61ec1e00b61cd71552df27471b300018967b2",
+          "hairMattePng": "eb762cb011b13445b9eb8bfc32945cfb2260001e58e2b46cc9990b6a3e0cb507"
+        },
+        "hairless": {
+          "blackPng": "2c9b8cf95a1a38124bfa122abeeb605d5d26b1e991105e1e64c7f8f7292d33de",
+          "whitePng": "b000b681ec76d4dd8736e24685a0f273cb7e81663451ebd25de45cd6103ea656",
+          "baseWebp": "fbeafad7ec2504698dfef37b345bc074c41fee5e13839d121c393e9333744e9d",
+          "jacketWebp": "a427ce29baf36d5f38d465cb85c92501881bf2e208e17e719379029310d8310d"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "70e47c9bfc4eeccd73b71949cffe90decb56407f824512187d41ebecae6f08b0",
+          "whitePng": "d79c3138fffbe66e714de115ab74708383a0cc26154eef4b1637eaf485f09945",
+          "baseWebp": "87ab8a53914e16f842cc1b689c8c6e7de4fe69607b8454ecb28db9abb3a8060a",
+          "jacketWebp": "1c9d516681cb2b80d8890e5ac01bf0378138836190d6ac267f9b53551374449c",
+          "hairMattePng": "61d77799a5b00558f127d90eb80acdace36e8bdf2d22ff787a4ddd2a6b4d130d"
+        },
+        "hairless": {
+          "blackPng": "16b826a0b1041eef719fd944c9b976fd8d27972a699e3361e3c90261e7e69cb2",
+          "whitePng": "a0b535d608e0dbfb2030df6f5b44b3a0a2783909b8a23f3e761d382cd0406162",
+          "baseWebp": "114cd31d05acdcebda92409a720b38bb6737e639130f5d4a08f5b3906add69ce",
+          "jacketWebp": "6de2530368cd91992e20a022a51962ac70933d14c87b2121d570725c45877596"
+        }
+      }
+    },
+    "celeste": {
+      "lead": {
+        "natural": {
+          "blackPng": "877f663b202146a39381b589acb03044f4ba9925c689e98fcbd20ab5bc254c47",
+          "whitePng": "57a977f287dcf00193c712b4d48fac5551e523e1d8ffc3611ef2559e1776b449",
+          "baseWebp": "b72613e0d1c167f0ddb9593467d90abbf8f06a62415430b9ba52817e02c5d40d",
+          "jacketWebp": "ae2d322aabb7008e3837577c43046933c946666e5fdc76379870c819d136720a",
+          "hairMattePng": "4d86d74f1dd6e30e6d3dfe4a514b3876f404d7da91387f36678265668d5966d0"
+        },
+        "hairless": {
+          "blackPng": "3c4ca95b310ae92c96182959fe7a2a59f6753ace8257ff197594014ce8aa3c3e",
+          "whitePng": "ff6b0a6f6ac8de71f91dd566535bfa7ad75cdacff86346e66aa1105fe8eceea9",
+          "baseWebp": "535d0a9e9a5f6223096b4d45cb90de2af664fad0346c613752ea016c163a10fb",
+          "jacketWebp": "4cb5d682f06969aa978510572500631d0f94a371f81dd9a2b76dda4c51efb026"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "2c27a4c54f4f626377ad1adc52bb0d6072a313afaabff4868ff7e98698168a90",
+          "whitePng": "450210a1b4eb5315110c8333c87aae9e37ddd12a9e814b42e5eef88b1ae23547",
+          "baseWebp": "1fa8288ebc3a5dc2e588fffb1a530443b8b47f49180fc29cd62cad17d6853077",
+          "jacketWebp": "6fb620de701be324e030fc287a5bbd4f5c1f8edcc593cf183ea4a6b3be242dc4",
+          "hairMattePng": "28c8946dd6128fb762307a5a6069d7274a51e0201d62e08287eb914a0fdc764a"
+        },
+        "hairless": {
+          "blackPng": "38a129567c0bbdcc4fe64c8ac6be773e211dcaa0aaf46906e65237a1972252f0",
+          "whitePng": "decb54a5229a82b6b20fe7c33a3db1ce8f29438726645b8202a7e587d09fd954",
+          "baseWebp": "3ec088c157d70184f35453a81d84217e759d18d4619e8584086570e878dcbf02",
+          "jacketWebp": "50061e3bdae0775f4f7fa7b90d2eb1cd20291baa213e97411a314089d297f344"
+        }
+      }
+    },
+    "etta": {
+      "lead": {
+        "natural": {
+          "blackPng": "9f91a83ade32105526441eea001d1880ed5e1777793c86abbbfef496048d355c",
+          "whitePng": "7415e5f4366959c433e815de510818b2427edbddae3d951b0661db52d6b93011",
+          "baseWebp": "52797590259c1fea587b3d0cbedab5ad2028b860d84559dca8237de455717aed",
+          "jacketWebp": "2ae85922c559b3ff9d8ca8db42f4316f207a3e36ef871889f1ab86481575f576",
+          "hairMattePng": "3ee62fdcd9e57ae2808ad446542df8613e3df416a78b87ae967432de0238d4ad"
+        },
+        "hairless": {
+          "blackPng": "ea2b7c24ab2c6365121b02e46412d1a37e350a45c0bffe4080e5ab82233055c4",
+          "whitePng": "7eadae7881b88d7b3d5fc447bdac5917f8adaea63360ca7ede09bf3b0af16742",
+          "baseWebp": "273ad0a44f7ded03c6134d9a0d2a3060eebfe9a58d6dac23794615afb85156b9",
+          "jacketWebp": "d5748e1504e7f549dc1bf010b0ccec35d1cb1440e48e112863c47b7b18c4b07d"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "15d892ae93a6a38778673236c444880769bb0370068e63d4dfabb3a6ff7b90d0",
+          "whitePng": "1f32e1cb48138ca84cb7d353ece4080328e9db4a975b3bfdbf03c2d048ba4353",
+          "baseWebp": "07aaf9d6748d934c3ba38199bcddfaefd62dc57b26243c160aa5f42b5f394bc1",
+          "jacketWebp": "5e04c1020a2c5a6080014a57ea3bf489d8dad2a9ed27dd85f01cf0f80b704136",
+          "hairMattePng": "dc7a5c37406e9882bd54b322c2d138946c0f7ffa7aa49efaa96a05043b4a5f5f"
+        },
+        "hairless": {
+          "blackPng": "6575f37ba415ad46ca7ee4c0b868de4b5245af0310c62935c9758c3202388f54",
+          "whitePng": "4a764156d58c26dd8bed167e005299a484e36d6b27044544d25431a8bd7ad9aa",
+          "baseWebp": "25d1e76f66d3001a3e1150efc7bf58a23c26715735a0a793130b81b88f99e252",
+          "jacketWebp": "c924263ba900d83c69662924de01a02d429ef37e5c2f4850ed1e87466e379193"
+        }
+      }
+    },
+    "isaiah": {
+      "lead": {
+        "natural": {
+          "blackPng": "7d795529ea6c831b64c8fc91d86fb06ce38b6065536d19e7aed85c9024f3fc66",
+          "whitePng": "bed67bd31793b0815a333de3f1ce55b50589bd52b1d5dbb32c379b189ecbd5c7",
+          "baseWebp": "d84e746e4ee406c4c9185044eb4d4201b5d31e21e882a9bfbb098a84029dc2aa",
+          "jacketWebp": "85f808485ddfefa9c4441dcda8ab222483859c86d4dcba94c3416bef0d54c6dc",
+          "hairMattePng": "fab6c7f07f5565fc5e38c6837e8a08853bcab62374de104e3d1005946f6a6f09"
+        },
+        "hairless": {
+          "blackPng": "44d3a75d4bb7eaae86861404c1530bd2211980751f22dcc6b51cb0c2aba78b26",
+          "whitePng": "3d7863667b4435e37b361f1303f411b1c8694018a909562e8363656d7d58d652",
+          "baseWebp": "cc7174a9cf6aaed83bb8a34fc40165847cf779aeb1530b63c80b890b60fc17cd",
+          "jacketWebp": "61f06523b41345361f3856df477e0298fdd17c6b9227dd4d7e515e320f59c030"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "acab2c9d568b01b8270d25078ef145369a11d26c3551b510b6956e4da34e88b7",
+          "whitePng": "98b99f7a1357d15054f41f975326dcad777ab30b325df078bbf8e58308b786b9",
+          "baseWebp": "934ed1dff81c36d0660ca4db7461e7f436cc2e0032bd7246d66d1b4e81f38a19",
+          "jacketWebp": "e4bbb55cbffd340cc283eb2d4265090a80aaa69d08f38c382b33c0afb2df53cc",
+          "hairMattePng": "d4b79b5172d6705ec577aa72a5836dcf4222b3fa6be5d79c4c7f11043d5b6614"
+        },
+        "hairless": {
+          "blackPng": "6a679eff976a4551cf5ffe9342103d1759dfeabf86bc2854c1b62c65b230df17",
+          "whitePng": "febd88babaa615a06759e5ff9f6df6b2d70b6b32bbde184232e8ace57ce6c23a",
+          "baseWebp": "b1caa6db46d23dfcc2ea13d0f40ec10cf8832f981b9c666b03eab12d4d740ef5",
+          "jacketWebp": "3140fc825a8911a6ae2a717a8922f1e104c25624baa20e0403c54574e0debbea"
+        }
+      }
+    },
+    "jelena": {
+      "lead": {
+        "natural": {
+          "blackPng": "6aa4d9fb2aa41b93718055c42033d5e014e1e5d682e169b960987a9b9d34e06a",
+          "whitePng": "8e9d1b2fa20a1eed8814f8c868ddb36fd9377226637b070b46f8828d712c8969",
+          "baseWebp": "f41452fc55a4afda5546272ee459bcc683ac63cc3e690d32507ce72131996926",
+          "jacketWebp": "e3dbe46891927607a713084146da8272ec4bca4245c6eeed589cf79428adba0b",
+          "hairMattePng": "328f368e2e636ccbc10019fc90d2d6822424fde5ff07f4c396019b56be94068a"
+        },
+        "hairless": {
+          "blackPng": "77cdbad6de54f9bc6defdde30c303064066a6a9a8ac910d3386f853064f34bc5",
+          "whitePng": "a4a0a97704a02f68468915898105fa3466ced68b5839474adf9c34e03986a14c",
+          "baseWebp": "9d051ce5e8330351a93e9107db6ac0673e31232dedf1b4dbb34d76182a8672a5",
+          "jacketWebp": "9714c7eb3fa591c75708c43758d656b7b4de54d27517ea9aceeed9329301d50f"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "72fc8aa394e308aa517d6dc343ae7ba5f206a328385d4d87ac0cc68d2d01275a",
+          "whitePng": "53cbf9f5731f8fa7daa568da078a5143f1ddfbc90ef1b5288c7c14d91f6bd1dc",
+          "baseWebp": "65dbd133f95f9e0d7ba380d6dd8f9364fbbdafc67ea72662ba1c4ff9b6edba0b",
+          "jacketWebp": "2d75b1f05891a588ae11717ab453c6a27d459152789df17e38cf00db304d1166",
+          "hairMattePng": "33e2e299166462265fdedb2b54ac898b87bad7525db05b3acebe06e29e821b81"
+        },
+        "hairless": {
+          "blackPng": "25bdfc48ca92d3c96547d1e1104d3f83320d29f21c5bfb15d1bf7bced6209896",
+          "whitePng": "ea1b7ad2b0a725f607ed94cbb7c0a028ba2daa2766d9c3d02fe18891ad0fb19b",
+          "baseWebp": "5cfc0ebc09c4666507428601716695a7a0b14bf4ea4f549341792332f95bf80f",
+          "jacketWebp": "92d8d8706571fa4fa2cdb22d68be176fbba7ee622bb63e62533ca86f68da0288"
+        }
+      }
+    },
+    "kelvin": {
+      "lead": {
+        "natural": {
+          "blackPng": "3805473fe75be4eade601396c34cc1019fada60bfbde666eecfbda93db6a105b",
+          "whitePng": "59483f9103622fea4bd6a9e6148f6f9da54fff0f6ebecd353441cd3fb8cb23a0",
+          "baseWebp": "bdf5ed652bb5f11f1e452ccd1c33c6684993bf86fbadf5f62b68e3aabc59f29b",
+          "jacketWebp": "4a658529d211afaf10831e4f17342baff0a080bd1d9ede4253b322a594f18253",
+          "hairMattePng": "46d5d73ffc563af4b543eaca2f44d91cc60ac748e0d97f13da8a714a81ada659"
+        },
+        "hairless": {
+          "blackPng": "2b4a5bd6ee2292965ce167268df8a526072f7a44a19ee98dbd712278576643c7",
+          "whitePng": "7ef29805001d06d74af5ac8858eeab45af366af2bdaa5c0fdbdfdec74a0e461d",
+          "baseWebp": "e150eca545a4b5b7fd111d6ed238ac574c64bc2fb53b7b1e1ec5d34c813b9d75",
+          "jacketWebp": "000ad2329796d9501617af418be10f67b0637113efa3ba43c323848db02ee76e"
+        }
+      },
+      "other": {
+        "natural": {
+          "blackPng": "e8b349cbdd4984c63e9051da8fea711011ee880d40515ceef850181d99267855",
+          "whitePng": "33f691ad3c46f50e229954e675e81360bf70139f2fe14ded81d11119f7c0bb9f",
+          "baseWebp": "be3cc96f6163a26d8e3cc5f1a767b4cc41d2e586692b2f6a227dc47a0d084b92",
+          "jacketWebp": "c279299e1d0ed08cc0a394dd26a0410fee7fa06239f610985a75a2283af8c1b2",
+          "hairMattePng": "cbabb0a3884f8293d8a58d9419af85180dee4ed9a34eaa3279551dc23d556917"
+        },
+        "hairless": {
+          "blackPng": "3ecb8b904105bf59ecdbc1674d1f0799b2ff4f8363534627dcefce57e23821a8",
+          "whitePng": "4fe48657ecf4e035ed194ea9246159d7f10d946dca10f6a7ffecfbf37c2f30b6",
+          "baseWebp": "e56c735ad63d431f0d1ea3a85f3c6705a0e91d9a0420769780fd841960c38e60",
+          "jacketWebp": "ce057bbca0b63566968919f818bcd2984e0e051288575ec71c65f14fc2707163"
+        }
+      }
+    }
+  },
+  "sampling": {
+    "mateo": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    },
+    "omari": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    },
+    "orlando": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    },
+    "trey": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    },
+    "tuya": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    },
+    "victor": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    },
+    "vivian": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    },
+    "walter": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    },
+    "aera": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    },
+    "aoi": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    },
+    "cameron": {
+      "spatial": 64,
+      "temporal": 1,
+      "engineWarmup": 64,
+      "renderWarmup": 64
+    },
+    "bruce": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    },
+    "celeste": {
+      "spatial": 64,
+      "temporal": 1,
+      "engineWarmup": 64,
+      "renderWarmup": 64
+    },
+    "etta": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    },
+    "isaiah": {
+      "spatial": 64,
+      "temporal": 1,
+      "engineWarmup": 64,
+      "renderWarmup": 64
+    },
+    "jelena": {
+      "spatial": 64,
+      "temporal": 1,
+      "engineWarmup": 64,
+      "renderWarmup": 64
+    },
+    "kelvin": {
+      "spatial": 32,
+      "temporal": 1,
+      "engineWarmup": 32,
+      "renderWarmup": 32
+    }
+  }
+}

@@ -10,8 +10,7 @@ import { chooseTechniquePicture } from '../unreal/techniquePicture.js';
 import { stanceLoop } from '../unreal/stances.js';
 import { MATCH_GREETING, MATCH_MOMENT_TITLES, findMatchMoment, isMatchMoment, prefersReducedMotion } from '../unreal/matchMoments.js';
 
-// The recorded demonstration uses the player's stance when its clip exists.
-// The personalized standing view uses the camera-matched fighter still.
+// The shared neutral pose also supplies the opening and closing frames of the greeting.
 const IDLE_CLIP = Object.freeze({ moveId: 'standing_stance', label: 'Standing stance' });
 
 // `clipMoveId` is the technique's Unreal clip id and `clipPerformerSide` is who
@@ -54,8 +53,7 @@ export default function GrapplingStage({ idleStanding = false, showStandingFight
     onRendererChange?.(value);
   };
   const stage = engine === 'unreal' ? <UnrealGrapplingStage {...props} moveId={idleStanding ? IDLE_CLIP.moveId : props.moveId} moveLabel={idleStanding ? IDLE_CLIP.label : props.moveLabel} /> : engine === 'unity' ? <UnityGrapplingStage {...props} /> : props.fallback;
-  // The local live preview renders the stance itself. On the site, the
-  // personalized scene and the recorded demonstration share the mat window.
+  // Both standing views use the selected pair. The local Unreal preview renders its own scene.
   const idle = stanceLoop(props.fighter?.stance, props.opponent?.stance);
   const personalized = idleStanding && showStandingFighters && engine !== 'unreal';
   const idleClip = idleStanding && !personalized && engine !== 'unreal' && findUnrealClip(idle.moveId, idle.performerSide);
@@ -74,7 +72,7 @@ export default function GrapplingStage({ idleStanding = false, showStandingFight
   const picture = !idleStanding && chooseTechniquePicture({ moveId: props.moveId, clipMoveId: clipMoveId === undefined ? props.moveId : clipMoveId, performerSide: clipPerformerSide ?? props.performerSide, trainingClip, engine, search: window.location.search, views: gameplayClipViews });
   // The picture without a match moment: exactly what showed before moments.
   const usual = idleClip
-    ? <UnrealClipStage key="stance" moveId={idle.moveId} performerSide={idle.performerSide} moveLabel={IDLE_CLIP.label} camera={stanceCamera} onCameraChange={setStanceCamera} wantsPlay={stancePlays} onWantsPlayChange={setStancePlays} opening={handover} fighter={props.fighter} opponent={props.opponent} compact={props.compact} fallback={stage} />
+    ? <UnrealClipStage key="stance" moveId={idle.moveId} performerSide={idle.performerSide} moveLabel={IDLE_CLIP.label} camera={stanceCamera} onCameraChange={setStanceCamera} wantsPlay={stancePlays} onWantsPlayChange={setStancePlays} opening={handover} fighterBelt={props.fighterBelt} opponentBelt={props.opponentBelt} fighter={props.fighter} opponent={props.opponent} compact={props.compact} fallback={props.fallback} />
     : picture && picture.kind === 'clip'
       ? <UnrealClipStage key={`technique:${picture.moveId}:${picture.performerSide}:${props.signal ?? ''}`} kind="technique" moveId={picture.moveId} performerSide={picture.performerSide} trainingClip={picture.trainingClip} moveLabel={props.moveLabel} study={Boolean(props.compact)} camera={camera ?? picture.camera} onCameraChange={setCamera} rate={rate} onRateChange={setRate} fighter={props.fighter} opponent={props.opponent} onUnavailable={onClipUnavailable} fallback={stage} />
       : personalized ? props.fallback : stage;
@@ -106,7 +104,7 @@ export default function GrapplingStage({ idleStanding = false, showStandingFight
   return <>
     {local && <label className="unreal-renderer-choice">Character graphics<select aria-label="Character graphics" value={engine} onChange={choose}><option value="unity">Unity</option><option value="unreal">Unreal · local preview</option><option value="snapshot">Position snapshots</option></select></label>}
     {moment
-      ? <UnrealClipStage key={`moment:${moment.moveId}:${props.signal ?? ''}`} kind="moment" moveId={moment.moveId} moveLabel={MATCH_MOMENT_TITLES[moment.moveId]} holdLastFrame={!greeting} camera={greeting ? moment.camera : undefined} backdrop={greeting ? loopView.poster : undefined} fighter={props.fighter} opponent={props.opponent} onDone={onMomentDone} onLastFrame={endsOnLoop ? setHandover : undefined} fallback={usual} />
+      ? <UnrealClipStage key={`moment:${moment.moveId}:${props.signal ?? ''}`} kind="moment" moveId={moment.moveId} moveLabel={MATCH_MOMENT_TITLES[moment.moveId]} holdLastFrame={!greeting} camera={greeting ? moment.camera : undefined} onWantsPlayChange={greeting ? setStancePlays : undefined} fighterBelt={props.fighterBelt} opponentBelt={props.opponentBelt} fighter={props.fighter} opponent={props.opponent} onDone={onMomentDone} onLastFrame={endsOnLoop ? setHandover : undefined} fallback={usual} />
       : usual}
   </>;
 }

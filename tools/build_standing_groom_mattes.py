@@ -17,7 +17,7 @@ import build_standing_hairstyles as hair
 
 
 def native_matte(native, face, role, pose, session):
-    _, _, report = hair.roster_run(native, pose["runPrefix"], face, pose["sequence"])
+    _, _, report = hair.roster_run(native, pose["runPrefix"], face, pose["sequence"], pose.get("camera","side"))
     groom = report["donors"][face]["grooms"]["Hair"]["groom"].split(".")[-1]
     style, donor = next((style, donor) for style, (donor, asset) in hair.STYLES.items() if asset == groom)
     native_pose = copy.deepcopy(pose)
@@ -28,7 +28,7 @@ def native_matte(native, face, role, pose, session):
     dark = hair.load_roster(native, "roster-standing", face, role, "black", pose)
     bare_light = hair.load_roster(native, "standing-hairless", face, role, "white", pose)
     bare_dark = hair.load_roster(native, "standing-hairless", face, role, "black", pose)
-    target = hair.scalp(bare_dark, role, pose)
+    target = hair.scalp(bare_dark, role, pose, face)
     # Walter and Vivian share the same groom. Measure the ear and nape on the
     # actual wearer when placing the lower-edge guide for their native matte.
     if donor != face and style in pose.get("groomEdges", {}):
@@ -38,7 +38,14 @@ def native_matte(native, face, role, pose, session):
         native_pose["groomEdges"][style][role] = [
             [target["center"] + (x-source["center"]) * target["width"]/source["width"],
              target["top"] + (y-source["top"]) * target["height"]/source["height"]] for x, y in line]
-    sprite = hair.extract(session, light, bare_light, dark, bare_dark, style, role, target, native_pose)
+    if "landmarks" in pose:
+        guide = hair.material_guide(native, face, role, pose)
+        sprite = hair.extract_material_groom(dark, bare_dark, guide, light, bare_light, target,
+                                             scalp_only=hair.baked_scalp(native,face,role,pose),
+                                             tight=style in hair.FITTED or style == "afro-fade",
+                                             lengths=hair.length_prior(session,light,style,pose,role))
+    else:
+        sprite = hair.extract(session, light, bare_light, dark, bare_dark, style, role, target, native_pose)
     full = Image.new("L", (1620, 1080))
     full.paste(sprite.getchannel("A"), tuple(pose["origins"][role]))
     return full

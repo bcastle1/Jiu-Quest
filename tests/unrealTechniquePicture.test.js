@@ -772,6 +772,7 @@ test('a technique clip tells its parent once, after it has handed over to its fa
     '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
     '../unreal/gameplayClips.js': asModule(`export { STRAIGHT_ARM_LOCK_CLIP_ID } from ${JSON.stringify(repoModule('src/unreal/gameplayClips.js'))}; export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);`),
     './OpeningOrbitDialog.jsx': standInComponent('OpeningOrbitDialog'),
+    './PersonalizedStance.jsx': standInComponent('PersonalizedStance'),
     '../unreal/clipPlayback.js': repoModule('src/unreal/clipPlayback.js'),
     './UnrealClipStage.css': null,
   });
@@ -848,14 +849,9 @@ test('a technique clip tells its parent once, after it has handed over to its fa
 
   // A stance clip never calls it.
   {
-    const runner = globalThis.__hookRunner = createHookRunner();
-    const told = [];
-    const { component, props } = stageFor({ moveId: 'standing_stance', fallback, onUnavailable: () => told.push('told') });
-    assert.equal(component.name, 'StanceClip');
-    const tree = runner.render(component, props);
-    video(tree).props.onError();
-    assert.equal(runner.render(component, props), fallback);
-    assert.deepEqual(told, []);
+    const { component, props } = stageFor({ moveId: 'standing_stance', fallback });
+    assert.equal(component.name, 'PersonalizedStance');
+    assert.equal(Object.hasOwn(props, 'onUnavailable'), false);
   }
 });
 
@@ -926,7 +922,7 @@ test('GrapplingStage hands onClipUnavailable to the technique clip stage only, a
   const stance = findElement(idle, named('UnrealClipStage'));
   assert.equal(stance.props.key, 'stance');
   assert.equal(Object.hasOwn(stance.props, 'onUnavailable'), false);
-  assert.equal(findElement(stance.props.fallback, named('UnityGrapplingStage')).props.onClipUnavailable, undefined);
+  assert.equal(stance.props.fallback, picture, 'the stance hands a failure to the saved standing picture');
   const selected = globalThis.__hookRunner.render(GrapplingStage, { ...callers.Arena, idleStanding: true, showStandingFighters: true });
   assert.equal(findElement(selected, named('UnrealClipStage')), null);
   assert.equal(findElement(selected, (element) => element === picture), picture, 'the personalized standing picture is visible on the normal Unity release');

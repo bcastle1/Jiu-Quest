@@ -1,6 +1,6 @@
 import { applyGiPalette, fabricChannel, parseGiColor } from './giPalette.js';
-import atlas from '../../public/assets/arena/hair/atlas-layout.json';
-import frontHairAtlas from '../../public/assets/arena/hair/front-atlas-layout.json';
+import atlas from '../../public/assets/arena/hair/atlas-layout.json' with { type: 'json' };
+import frontHairAtlas from '../../public/assets/arena/hair/front-atlas-layout.json' with { type: 'json' };
 import { ARENA_BELT_MASKS } from './beltMasks.js';
 
 // Authored against 1536 × 1024 cleanplates. P = source blue/cyan athlete;
@@ -128,17 +128,42 @@ function shadeSkin(data, i, color, sourceRed) {
   for (let c = 0; c < 3; c++) data[i + c] = Math.min(255, Math.round(color[c] * shade + highlight));
 }
 
+function standingFeatures(face) {
+  const [left,right,lip]=face.points;
+  const w=face.skullWidth ?? (right[0]-left[0])*2.25;
+  const eyes=face.eye ? [right] : [left,right];
+  const eyeY=eyes[0][1], noseX=face.eye ? lip[0]+w*.115 : lip[0];
+  return [...eyes.map(([x,y])=>[x,y-w*.037,w*.158,w*.125]),
+    [noseX,eyeY+(lip[1]-eyeY)*.62,w*.145,w*.112],
+    [lip[0],lip[1]-w*.023,w*.168,w*.085]];
+}
+
 function tintedSprite(image, descriptor, color, kind) {
   const key = `${kind}:${descriptor.crop.join(',')}:${color}`;
   if (spriteCache.has(key)) return spriteCache.get(key);
   const [x,y,w,h] = descriptor.crop;
   const canvas = newCanvas(w,h), ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(image,x,y,w,h,0,0,w,h);
-  const pixels = ctx.getImageData(0,0,w,h), rgb = parseGiColor(color, kind === 'hair' ? '#11131c' : '#d99b71');
+  const pixels = ctx.getImageData(0,0,w,h), rgb = parseGiColor(color, kind.includes('hair') ? '#11131c' : '#d99b71');
+  const features = kind === 'face-features' && standingFeatures(descriptor);
   for (let i = 0; i < pixels.data.length; i += 4) {
     const d = pixels.data, r=d[i],g=d[i+1],b=d[i+2];
-    if (kind === 'head' || kind === 'front') {
+    if (kind === 'head' || kind === 'front' || kind === 'face-features') {
       if (isArenaSkinPixel(r,g,b)) shadeSkin(d,i,rgb,r);
+      if (features) {
+        // Leave the photographed cheek and forehead lighting visible. Stamp
+        // the selected drawn eyes, eyebrow shapes, nose and mouth on the skull.
+        if (!d[i+3]) continue;
+        const px=x+(i/4)%w,py=y+Math.floor(i/4/w);
+        let region=0;
+        for (const [cx,cy,rx,ry] of features) {
+          region=Math.max(region,1-((px-cx)/rx)**2-((py-cy)/ry)**2);
+        }
+        const ink=Math.max(0,Math.min(1,(185-r)/90));
+        const sclera=r>145 && Math.max(r,g,b)-Math.min(r,g,b)<r*.21;
+        d[i+3]*=Math.min(1,region*3)*(sclera ? 1 : .10+.90*ink);
+        continue;
+      }
       // Facial presets change the facial features within the existing skull.
       // Their separate scalp and neck outlines must never form a second head.
       const py=Math.floor(i/4/w)+y,px=(i/4)%w+x;
@@ -155,6 +180,36 @@ function tintedSprite(image, descriptor, color, kind) {
   ctx.putImageData(pixels,0,0);
   if (spriteCache.size > 48) spriteCache.delete(spriteCache.keys().next().value);
   spriteCache.set(key,canvas); return canvas;
+}
+
+// The same authored Classic faces and hair used by the position paintings.
+// Coordinates are in the source atlas, including the visible eyes and lower lip.
+export async function classicStandingSprites(athlete, view, includeFace = true) {
+  const gender = Object.hasOwn(atlas.heads.presets, athlete.gender) ? athlete.gender : 'boy';
+  const front = view === 'front';
+  const rear = view === 'rear';
+  const preset = atlas.heads.presets[gender];
+  const frontal = {
+    boy: { src: '/assets/arena/hair/front-boy.webp', crop: [0, 0, 128, 139], points: [[41,53],[86,53],[64,92]] },
+    girl: { src: '/assets/arena/hair/front-faces.png', crop: [157,60,680,750], points: [[367,394],[618,394],[495,615]] },
+    'non-binary': { src: '/assets/arena/hair/front-faces.png', crop: [934,60,680,750], points: [[1150,394],[1393,394],[1275,622]] },
+  };
+  const lowerLip = { boy: [490,532], girl: [1178,517], 'non-binary': [1858,522] };
+  const face = front ? frontal[gender] : { ...preset, src: atlas.heads.src, points: [preset.ear, preset.eye, lowerLip[gender]] };
+  const hairAtlas = front || rear ? frontHairAtlas : atlas.hair;
+  const hairName = Object.hasOwn(hairAtlas.styles, athlete.hairStyle) ? athlete.hairStyle : 'shadow spikes';
+  const style = athlete.hairStyle === 'bald' ? null : hairAtlas.styles[hairName];
+  const rearStyle = rear && style ? atlas.hair.styles[hairName] : null;
+  const [faceImage, hairImage, rearImage] = await Promise.all([
+    rear || !includeFace ? null : loadImage(face.src),
+    style ? loadImage(hairAtlas.src) : null,
+    rearStyle ? loadImage(atlas.hair.src) : null,
+  ]);
+  return {
+    face: faceImage && { ...face, image: tintedSprite(faceImage, face, athlete.skinTone, 'face-features') },
+    hair: hairImage && { ...style, name:hairName, image: tintedSprite(hairImage, style, athlete.hairColor, front || rear ? 'frontal-hair' : 'hair'),
+      rear: rearImage && {...rearStyle,image:tintedSprite(rearImage,rearStyle,athlete.hairColor,'hair')} },
+  };
 }
 
 function headTransform(target, descriptor) {

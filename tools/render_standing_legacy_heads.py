@@ -17,20 +17,29 @@ sequence = os.environ['CLAUDELOOK_STANDING_SEQUENCE']
 if not sequence.startswith('/Game/') or '..' in sequence:
     raise ValueError('An Unreal Level Sequence package path is required')
 sys.path[:0] = [str(native / 'scripts' / 'lib'), str(native / 'scripts' / 'variants' / 'athletic_20261117')]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import athletic_render
 import cl_capture
 import cl_scenes
+from unreal_standing_face_landmarks import register_landmarks
 
 original_scene = cl_scenes.one_set_from_settings
 
 
 def portrait_scene(spec):
     spec = original_scene(spec)
-    if spec['job'] != 'fc_pair' or spec['camera'] != 'side' or spec['frames'] != [0]:
-        raise ValueError('This wrapper expects a frame-zero side-camera standing head plan')
+    if spec['job'] != 'fc_pair' or spec['camera'] not in ('side', 'front') or spec['frames'] != [0]:
+        raise ValueError('Expected a frame-zero standing head plan with a native camera')
     spec['sequence'] = sequence
     spec['resetClockBeforeProbe'] = True
+    if os.environ.get('JIUQUEST_STANDING_CAMERAS'):
+        spec['warmUpSizes'] = []
+        # The common photographic reference is the 64-sample master. Alternate
+        # wardrobe plates retain full resolution and a frozen 32-sample render.
+        common = any(shot.get('stem') == 'ref__base' for shot in plan['shots'])
+        if not common:
+            spec.update(spatialSamples=32, engineWarmUp=32, renderWarmUp=32)
     return spec
 
 
@@ -49,5 +58,6 @@ def wait_for_clock(capture, delta):
 
 
 cl_scenes.one_set_from_settings = portrait_scene
+register_landmarks(cl_capture)
 cl_capture.Capture.tick = wait_for_clock
 athletic_render.run('fc_pair')

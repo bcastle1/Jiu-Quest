@@ -15,12 +15,14 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
-import { chromium, errors as playwrightErrors } from 'playwright';
+import { chromium } from 'playwright';
 import { defaultNpcs } from '../src/storage.js';
 import { UNREAL_STANCES, findStance, stanceLoop } from '../src/unreal/stances.js';
 import { findUnrealClip, unrealClipViews } from '../src/unreal/techniqueClips.js';
 import { arenaPlaybackClip } from '../src/arena/playbackClip.js';
 import { runnerNetwork } from './runner_network.mjs';
+import { waitForMovingStance, watchStandingLoop } from './standing_animation_browser.mjs';
+import { findStandingMotion } from '../src/unreal/standingMotion.js';
 
 const root = resolve('dist');
 const artifacts = resolve(process.env.JIUQUEST_BROWSER_ARTIFACTS || 'tmp/browser', 'stance-picker');
@@ -80,8 +82,8 @@ const notReady = (stance) => `The ${findStance(stance).label} animation is not r
 // row includes the shaded toes on the mat. Pin each measurement to the video it came from.
 // The wide stage must show at least 10 rows above the head and 6 below the feet.
 const MEASURED_ROWS = Object.freeze({
-  'standing_stance/fighter-side': { sha256: '25598fc125a3524cfae8c98827e9866b8f43b4ac62890a4a3c16b939d40b851c', head: 176, foot: 628 },
-  'standing_stance/fighter-front': { sha256: '9737fa71cefc39c397e2ed4883ee5d90c8c78d3dc7aa7c2cfc4f9eaf74922864', head: 162, foot: 683 },
+  'standing_stance/fighter-side': { sha256: 'b7d02838021e4ed8c6197c42be5a4a192c69804a4060ff0ca0622b5d81d851e3', head: 183, foot: 627 },
+  'standing_stance/fighter-front': { sha256: '2c2c4222d8401aae61cb808f387d5bff222a63f729a22b85e910ee557416d248', head: 168, foot: 683 },
   'stance_sumo/fighter-side': { sha256: '7e58e50dc3454cd133b33ade355a57a3b8d920e54e8b1ba3a36b084797f01f9f', head: 174, foot: 637 },
   'stance_sumo/fighter-front': { sha256: 'e7cd4ba5eb82177d99a25fd38e4d25bbdf72c0e8d3b5219c1ceb442aa3c927ff', head: 182, foot: 687 },
   'stance_boxing/fighter-side': { sha256: 'e7375a1f1b312efea5d0b25486979bedd32237b6f9fdcbfe45a218d4aba2fac0', head: 137, foot: 629 },
@@ -104,48 +106,13 @@ async function capture(name) {
   images.push({ name, path: file, bytes: data.length });
 }
 
-// Every video on the page as the browser has it: its stage, its file, how much of it has loaded,
-// and whether it plays, is paused or has failed.
-const videoStates = () => page.evaluate(() => [...document.querySelectorAll('video')].map((element) => {
-  const stage = element.closest('.unreal-clip-stage');
-  const round = (seconds) => Math.round(seconds * 1000) / 1000;
-  return {
-    stage: stage ? [stage.dataset.kind, stage.dataset.move, stage.dataset.camera].filter(Boolean).join(' ') : null,
-    src: element.currentSrc || element.src,
-    readyState: element.readyState,
-    networkState: element.networkState,
-    error: element.error ? element.error.code : null,
-    paused: element.paused,
-    ended: element.ended,
-    currentTime: round(element.currentTime),
-    buffered: Array.from({ length: element.buffered.length }, (_, index) => [round(element.buffered.start(index)), round(element.buffered.end(index))]),
-  };
-}));
-
-// page.waitForFunction for a video. A wait that times out fails with the state of every video on
-// the page, also kept in the report, so a failure (in CI too) says what the video was doing. The
-// wait itself is as long as before.
-async function waitForVideo(what, test, argument, options) {
-  try {
-    return await page.waitForFunction(test, argument, options);
-  } catch (error) {
-    if (!(error instanceof playwrightErrors.TimeoutError)) throw error;
-    const videos = await videoStates().catch((reason) => `not readable (${reason.message})`);
-    report.videoTimeouts = [...(report.videoTimeouts ?? []), { what, atUtc: new Date().toISOString(), videos }];
-    throw new Error(`${what}: timed out after ${options.timeout} ms. The videos on the page: ${JSON.stringify(videos)}`, { cause: error });
-  }
-}
-
 // The clip on the stage is the one this stance leads to, it is playing, and the
 // note is there exactly when the clip cannot show the stance asked for.
 async function shows(stance, label) {
   const choice = stanceLoop(stance, RIVAL_STANCE);
   const clip = arenaPlaybackClip(findUnrealClip(choice.moveId, choice.performerSide));
   assert.ok(clip, `${stance} leads to a published clip`);
-  await waitForVideo(`${label}: ${clip.video} playing on the stage`, (path) => {
-    const element = document.querySelector('.mat-window .unreal-clip-stage video');
-    return element && new URL(element.currentSrc || element.src).pathname === path && element.readyState >= 2 && !element.paused && element.currentTime > 0.05;
-  }, clip.video, { timeout: 30000 });
+  await waitForMovingStance(page, clip);
   assert.equal(await stage().getAttribute('data-move'), choice.moveId, label);
   const heading = await picker().locator('.stance-picker-heading').innerText();
   assert.ok(heading.includes(findStance(stance).label) && heading.includes(findStance(stance).copy), heading);
@@ -166,43 +133,15 @@ async function shows(stance, label) {
   return choice;
 }
 
-// The stance loop's stage plays this file.
-const untilPlaying = (path, label) => waitForVideo(`${label}: ${path} playing on the stance loop's stage`, (wanted) => {
-  const element = document.querySelector('.mat-window .unreal-clip-stage[data-kind="stance"] video');
-  return element && new URL(element.currentSrc || element.src).pathname === wanted && element.readyState >= 2 && !element.paused && element.currentTime > 0.05;
-}, path, { timeout: 30000 });
-
-// The loop on the stage is this file, set to loop, as long as its clip says,
-// and it plays to its end and starts again: its clock passes the last half
-// second of the loop, then goes back by more than half the loop.
-async function playsThrough(clip, label) {
-  const seen = await waitForVideo(`${label}: ${clip.video} playing to the end of its loop and on into the next`, ({ path, seconds }) => {
-    const element = document.querySelector('.mat-window .unreal-clip-stage[data-kind="stance"] video');
-    if (!element || new URL(element.currentSrc || element.src).pathname !== path || element.paused) return false;
-    const watched = window.__loopWatch?.path === path ? window.__loopWatch : (window.__loopWatch = { path, peak: 0 });
-    watched.peak = Math.max(watched.peak, element.currentTime);
-    return watched.peak > seconds - 0.5 && element.currentTime < watched.peak - seconds / 2
-      ? { peak: watched.peak, after: element.currentTime, duration: element.duration, loop: element.loop, size: [element.videoWidth, element.videoHeight] }
-      : false;
-  }, { path: clip.video, seconds: clip.durationSeconds }, { timeout: 20000 + clip.durationSeconds * 2000, polling: 40 });
-  const state = await seen.jsonValue();
-  await page.evaluate(() => { delete window.__loopWatch; });
-  assert.equal(state.loop, true, `${label}: the stance clip loops`);
-  assert.ok(Math.abs(state.duration - clip.durationSeconds) < 0.1, `${label}: the browser plays the ${clip.frames}-frame file (${state.duration} s)`);
-  assert.deepEqual(state.size, [clip.width, clip.height], `${label}: decoded at its real size`);
-  return state;
-}
-
-// The rows of the clip that the stance loop's picture box shows, worked out from the video's box
-// and its computed style: object-fit: cover fills the box, a box flatter than the picture trims
-// rows, and the second value of object-position says how much of the trim comes off the top.
-const shownRows = () => loopStage().locator('.unreal-clip-viewport video').evaluate((element) => {
+// Report visible rows in the 720-high native animation frame. A software
+// canvas uses the same framing at a lower output resolution.
+const shownRows = () => loopStage().locator('.unreal-clip-viewport canvas[data-ready="true"]').evaluate((element) => {
   const style = getComputedStyle(element);
   const { width, height } = element.getBoundingClientRect();
-  const scale = Math.max(width / element.videoWidth, height / element.videoHeight);
+  const scale = Math.max(width / element.width, height / element.height);
   const y = style.objectPosition.split(' ')[1] ?? '';
-  const first = (element.videoHeight - height / scale) * (parseFloat(y) / 100);
-  const tenth = (value) => Math.round(value * 10) / 10;
+  const first = (element.height - height / scale) * (parseFloat(y) / 100);
+  const tenth = (value) => Math.round(value * 720 / element.height * 10) / 10;
   return { fit: style.objectFit, position: style.objectPosition, percent: y.endsWith('%'), first: tenth(first), last: tenth(first + height / scale) };
 });
 
@@ -261,6 +200,11 @@ try {
   assert.equal(await chosen(), 'Boxer Shell');
   await shows('boxer shell', 'boxer chosen by keyboard');
   checks.push('Arrow keys move the choice from stance to stance.');
+  await page.getByRole('button',{name:'Your fighters',exact:true}).click();
+  await page.locator('.mat-window .grappling-snapshot-stage').waitFor();
+  await radio('Boxer Shell').click();
+  assert.equal(await page.getByRole('button',{name:'Stance animation',exact:true}).getAttribute('aria-pressed'),'true');
+  await shows('boxer shell','clicking the selected named stance reopens its saved animation');
 
   // Every stance whose loop has a front view, in the picker's order. The boxer shell's and the Muay
   // Thai guard's loops are motion-capture takes, longer than the others; all of them have a side
@@ -286,7 +230,7 @@ try {
       const label = `${stance.label}, ${view.camera}`;
       const pressed = cameras().getByRole('button', { name: CAMERA_LABELS[view.camera], exact: true });
       if (step !== 'opens on') await pressed.click();
-      await untilPlaying(playback.video, `${stance.label}: ${step} the ${view.camera} view`);
+      await waitForMovingStance(page,view);
       assert.deepEqual([await loopStage().getAttribute('data-move'), await loopStage().getAttribute('data-camera'), await pressed.getAttribute('aria-pressed')], [choice.moveId, view.camera, 'true'], `${stance.label}: ${step} the ${view.camera} view`);
       const name = `${view.moveId}/${view.performerSide}-${view.camera}`;
       const measured = MEASURED_ROWS[name];
@@ -298,7 +242,11 @@ try {
       assert.ok(rows.first <= measured.head - 10 && rows.last >= measured.foot + 6, `${label}: the box shows rows ${rows.first} to ${rows.last}, so the heads (from row ${measured.head}) and the feet (down to row ${measured.foot}) are whole`);
       const position = measured.foot + 6 > USUAL_TRIM.lastRow ? TOP_TRIM : USUAL_TRIM.position;
       assert.equal(rows.position, position, `${label}: ${position === TOP_TRIM ? 'the feet reach below the usual trim, so the whole trim comes off the top' : 'the usual trim'}`);
-      const through = await playsThrough(playback, label);
+      const motion = findStandingMotion(view.moveId,view.performerSide,view.camera);
+      const through = await watchStandingLoop(page,view,motion);
+      const {head,foot} = through.painted;
+      assert.ok(rows.first <= head-6 && rows.last >= foot+3,
+        `${label}: selected hair through toes occupy rows ${head}–${foot} within visible rows ${rows.first}–${rows.last}`);
       viewsSeen.push({ stance: stance.label, step, video: playback.video, frames: view.frames, measured: { head: measured.head, foot: measured.foot }, rows, ...through });
       if (step === 'Front plays' && ['boxing', 'muay_thai'].includes(stance.id)) await capture(`desktop-${stance.id.replace('_', '-')}-front`);
     }
@@ -357,6 +305,12 @@ try {
     await group().locator('label', { has: page.getByRole('radio', { name: 'Capoeira Rhythm', exact: true }) }).tap();
     assert.equal(await chosen(), 'Capoeira Rhythm');
     await shows('capoeira rhythm', `${viewport.width}px capoeira`);
+    if (viewport.width === 390) {
+      const clip = findUnrealClip('stance_capoeira','fighter','side');
+      const personal = findStandingMotion('stance_capoeira','fighter','side');
+      assert.deepEqual([clip.frames, personal.frames, personal.fps], [96,96,30]);
+      await watchStandingLoop(page,clip,personal);
+    }
     assert.equal(await fits(), true);
     layouts.push({ viewport, picker: pickerBox });
     await picker().scrollIntoViewIfNeeded();

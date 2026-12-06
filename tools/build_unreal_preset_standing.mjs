@@ -7,7 +7,7 @@
 // For the reference pose, supply --groom-mattes with the native full-frame masks for each role.
 // --repo changes the source checkout. --reference-check checks the matching native Dean pair in a native output root.
 import assert from 'node:assert/strict';
-import { fitStandingPresetCollar } from './fit_standing_preset_collar.mjs';
+import { fitStandingPresetCollar, loadStandingCollarPhotograph } from './fit_standing_preset_collar.mjs';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
@@ -27,15 +27,22 @@ const root = option('--out');
 const qa = option('--qa');
 const mattes = option('--groom-mattes');
 const calibration = option('--reference-check');
+const cameraLayout = option('--camera-layout');
+const reference = option('--reference-module', join(repo, 'src/unreal/positionStills.data.js'));
+const layerRoot = option('--layer-root', join(repo, 'public'));
 assert.ok(root && qa && (args.length || calibration), 'Supply --out, --qa and at least one completed native run');
 const { SCENES, loadSharp, giLight } = await import(
   pathToFileURL(join(repo, 'tools/build_unreal_athlete_heads.mjs'))
 );
 const { PRESET_FACES } = await import(pathToFileURL(join(repo, 'src/unreal/athleteHeadOptions.js')));
-const { default: stills } = await import(pathToFileURL(join(repo, 'src/unreal/positionStills.data.js')));
+const { default: stills } = await import(pathToFileURL(resolve(reference)));
 const sharp = loadSharp();
-const scene = SCENES.standing;
-const still = stills.find((s) => s.position === 'standing');
+const layout = cameraLayout ? JSON.parse(await readFile(cameraLayout, 'utf8')) : null;
+const view = layout?.camera ?? 'side';
+assert.ok(['side', 'front'].includes(view));
+const scene = layout ? {...SCENES.standing, crop: layout.sceneCrop, headBoxes: layout.headBoxes} : SCENES.standing;
+const still = stills.find((s) => s.camera === view && s.families.includes('standing'));
+assert.ok(still, 'Missing registered standing camera ' + view);
 const [width, height] = scene.size;
 const [left, top, cropWidth, cropHeight] = scene.crop;
 const raw = { width, height, channels: 3 };
@@ -48,7 +55,7 @@ const rgb = (pixels) => ({ width, height, data: pixels });
 
 const layer = {};
 for (const name of ['base', 'leadJacket', 'leadPants', 'otherJacket', 'otherPants']) {
-  const bytes = await readFile(join(repo, 'public', still.layers[name]));
+  const bytes = await readFile(join(layerRoot, still.layers[name]));
   assert.equal(sha(bytes), still.files[name].sha256, name + ' differs from the published layer');
   layer[name] = await decode(bytes);
 }
@@ -58,9 +65,9 @@ async function loadPass(folder, result, report, id, role, color, scalpHidden = h
   const cleanStem = id + '__' + role + '-bald-' + color;
   const combined = scalpHidden && report.spec.passes.some((entry) => entry.pass === cleanStem);
   const stem = combined ? cleanStem : id + '__' + role + '-' + color;
-  const file = stem + '.0000.png';
-  const entry = result.outputs.find((row) => row.file === file);
-  const capture = report.outputs.find((row) => row.stem === stem);
+  const entry = result.outputs.find((row) => row.pass === stem && row.camera === view);
+  const file = entry?.file;
+  const capture = report.outputs.find((row) => row.pass === stem && row.camera === view);
   const shot = report.spec.passes.find((shot) => shot.pass === stem);
   // The renderer records a new head only when the next pass changes that athlete.
   // The black and white pair share the same settled face, independently recorded in both captures.
@@ -68,14 +75,16 @@ async function loadPass(folder, result, report, id, role, color, scalpHidden = h
     .slice(0, report.spec.passes.indexOf(shot) + 1)
     .map((pass) => pass.pass)
     .reverse();
-  const appliedPass = preceding.find((pass) => report.heads.some((row) => row.pass === pass));
-  const joints = report.heads.find((row) => row.pass === appliedPass);
-  const frame = report.captures.find((row) => row.stem === stem);
+  const heads = report.heads.filter((row) => !row.camera || row.camera === view);
+  const appliedPass = preceding.find((pass) => heads.some((row) => row.pass === pass));
+  const joints = heads.find((row) => row.pass === appliedPass);
+  const frame = report.captures.find((row) => row.pass === stem && row.camera === view);
   const state = frame?.state;
   const actor = roles[role];
   const otherActor = actor === 'Attacker' ? 'Defender' : 'Attacker';
   assert.ok(entry && capture && shot && joints && state, 'Missing render data for ' + stem);
-  assert.equal(entry.camera, 'side');
+  assert.equal(basename(file), file);
+  assert.equal(entry.camera, view);
   assert.equal(entry.frame, 0);
   assert.equal(entry.set, 'dojo_tatami');
   assert.equal(capture.sameFrozenGeometry, true);
@@ -118,6 +127,7 @@ async function loadPass(folder, result, report, id, role, color, scalpHidden = h
   assert.deepEqual([metadata.format, metadata.width, metadata.height], ['png', ...scene.render]);
   const pixels = await sharp(data)
     .extract({ left, top, width: cropWidth, height: cropHeight })
+    .resize(width, height, { kernel: 'lanczos3' })
     .removeAlpha()
     .toColourspace('srgb')
     .raw()
@@ -127,7 +137,7 @@ async function loadPass(folder, result, report, id, role, color, scalpHidden = h
     frozenPose.every((pose) => /^[a-f0-9]{64}$/.test(pose.body) && /^[a-f0-9]{64}$/.test(pose.outfit)),
     'Missing frozen pose hashes for ' + stem
   );
-  const counterpart = report.captures.find((row) => row.stem === (combined ? id + '__' + role + '-' + color : cleanStem));
+  const counterpart = report.captures.find((row) => row.camera === view && row.pass === (combined ? id + '__' + role + '-' + color : cleanStem));
   if (counterpart) {
     assert.equal(counterpart.state.roles[actor].meshes.face, state.roles[actor].meshes.face,
       'Different face mesh between hair-on and hairless renders: ' + stem);
@@ -168,6 +178,7 @@ function compareUnchangedHalf(base, role) {
   let total = 0;
   for (let y = 0; y < height; y++) {
     for (let x = start; x < end; x++) {
+      if (layout?.steadyAreas && !layout.steadyAreas[role].some(([l,t,w,h]) => x >= l && x < l+w && y >= t && y < t+h)) continue;
       const i = (y * width + x) * 3;
       if (Math.max(layer.base[i], layer.base[i + 1], layer.base[i + 2]) < 14) continue;
       for (let c = 0; c < 3; c++) {
@@ -178,6 +189,7 @@ function compareUnchangedHalf(base, role) {
       }
     }
   }
+  assert.ok(samples > 1000, 'The unchanged actor has too few registered sample pixels');
   let cumulative = 0;
   const percentile99 = histogram.findIndex((count) => (cumulative += count) >= samples * 0.99);
   return { mean: total / samples, percentile99 };
@@ -251,14 +263,25 @@ async function buildImages(id, role, dark, light, staging, clean) {
       assert.deepEqual([decoded.info.width, decoded.info.height, decoded.info.channels], [width, height, 1]);
       hair = decoded.data;
     }
+    let photograph;
+    if (layout?.presetClothFolder) {
+      const patches=await json(join(layout.presetClothFolder,id,'collar-cloth.json'));
+      photograph=await loadStandingCollarPhotograph(patches[role],clean[0].sha256,clean[1].sha256,sharp);
+    }
     const fit = fitStandingPresetCollar({
       role, width, base: bakedBase, jacket: bakedJacket, cleanBase: clean[0].pixels, hair,
       cleanJacket: hairless ? bakedJacket : roleJacket(clean[0].pixels, clean[1].pixels, role),
-      commonBase: layer.base, commonJacket: layer[role + 'Jacket']
+      commonBase: layer.base, commonJacket: layer[role + 'Jacket'], registration: layout?.collars[role], photograph
     });
     bakedBase = fit.base;
     bakedJacket = fit.jacket;
     collar = { registeredPixels: fit.registered, exposedPixels: fit.visible, matteSha256 };
+    if (layout) {
+      const mask = await sharp(fit.mask.data,{raw:{width:fit.mask.width,height:fit.mask.height,channels:1}}).png().toBuffer();
+      const name = id+'-'+role+'-collar.png';
+      await writeFile(join(qa,name),mask);
+      collar.correction = {file:name,box:fit.mask.box,sha256:sha(mask)};
+    }
   }
   const encoded = await Promise.all(
     [
@@ -375,11 +398,11 @@ for (const folder of args.map((arg) => resolve(arg))) {
     result.ok && result.job === 'fc_pair' && report.status === 'complete',
     'Native job incomplete: ' + basename(folder)
   );
-  assert.equal(report.spec.camera, 'side');
+  assert.ok(report.spec.views.includes(view));
   assert.equal(report.spec.cameraFov, 45);
   assert.deepEqual(report.spec.frames, [0]);
-  assert.deepEqual(report.spec.cameras.side.position, [560, 24, 115]);
-  assert.deepEqual(report.spec.cameras.side.aim, [0, 24, 90]);
+  assert.deepEqual(report.spec.cameras[view].position, view === 'side' ? [560, 24, 115] : [320, 420, 145]);
+  assert.deepEqual(report.spec.cameras[view].aim, [0, 24, 90]);
   assert.equal(report.spec.sequence, still.sourceSequence ?? '/Game/CodexHands_20261115_v1/LS_WrestlingLoop_fighter_side');
   for (const [actor, mesh] of [
     ['Attacker', 'SK_standing_tail_gi_AthleticV1'],
@@ -426,7 +449,7 @@ for (const folder of args.map((arg) => resolve(arg))) {
           'Head, body or outfit moved between passes: ' + id + ' ' + role
         );
         let clean;
-        if (still.sourceSequence === '/Game/StandingPortrait_20261205_v3final/LS_StandingReference') {
+        if (layout || still.sourceSequence === '/Game/StandingPortrait_20261205_v3final/LS_StandingReference') {
           clean = hairless ? passes : await Promise.all(
             ['black', 'white'].map((color) => loadPass(folder, result, report, id, role, color, true))
           );

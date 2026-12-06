@@ -46,7 +46,7 @@
   background: #000;
 }
 
-.unreal-clip-viewport video {
+.unreal-clip-viewport :is(video, .stance-animation-canvas) {
   display: block;
   width: 100%;
   height: 100%;
@@ -60,7 +60,7 @@
   aspect-ratio: var(--clip-ratio);
 }
 
-.unreal-clip-stage[data-camera="film"] .unreal-clip-viewport video {
+.unreal-clip-stage[data-camera="film"] .unreal-clip-viewport :is(video, .stance-animation-canvas) {
   object-fit: contain;
   object-position: center;
 }
@@ -241,9 +241,9 @@
      shell and Muay Thai guard show rows 80 to 720 to keep the near foot in
      frame. The handover still uses the same crop as the video.
      tools/test_stance_picker.mjs checks the measured head and foot rows. */
-  .unreal-clip-stage[data-kind="stance"][data-move="stance_boxing"][data-camera="front"] .unreal-clip-viewport video,
+  .unreal-clip-stage[data-kind="stance"][data-move="stance_boxing"][data-camera="front"] .unreal-clip-viewport :is(video, .stance-animation-canvas),
   .unreal-clip-stage[data-kind="stance"][data-move="stance_boxing"][data-camera="front"] .unreal-clip-viewport .unreal-clip-handover,
-  .unreal-clip-stage[data-kind="stance"][data-move="stance_muay_thai"][data-camera="front"] .unreal-clip-viewport video,
+  .unreal-clip-stage[data-kind="stance"][data-move="stance_muay_thai"][data-camera="front"] .unreal-clip-viewport :is(video, .stance-animation-canvas),
   .unreal-clip-stage[data-kind="stance"][data-move="stance_muay_thai"][data-camera="front"] .unreal-clip-viewport .unreal-clip-handover {
     object-position: 50% 100%;
   }
@@ -402,3 +402,5 @@
     min-width: 0;
   }
 }
+
+.stance-loading { position: absolute; inset: 0; display: grid; place-items: center; color: white; }

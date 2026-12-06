@@ -129,12 +129,12 @@ test('lookups return the exact view asked for, side first', () => {
   for (const swatch of [UNREAL_CLIP_LOOK.fighter.swatch, UNREAL_CLIP_LOOK.opponent.swatch]) assert.match(swatch, /^#[0-9a-f]{6}$/);
 });
 
-test('a clip is a video file and nothing more: no renderer, stream or storage code', () => {
+test('filmed techniques and personalized stances have separate player modules', () => {
   const imports = (path) => [...repoFile(path).toString('utf8').matchAll(/^import (?:[^'"]* from )?['"]([^'"]+)['"];?$/gm)].map((match) => match[1]);
   assert.deepEqual(imports('src/unreal/techniqueClips.js'), ['./techniqueClips.data.js']);
   assert.deepEqual(imports('src/unreal/techniqueClips.data.js'), []);
   assert.deepEqual(imports('src/arena/playbackClip.js'), []);
-  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/standingMedia.js', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
+  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/standingMedia.js', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', './PersonalizedStance.jsx', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
   // Having a clip is not an input to renderer selection.
   assert.equal(resolveCombatRenderer('https://jiuquest.com/?clip=standing_stance'), resolveCombatRenderer('https://jiuquest.com/'));
 });
@@ -148,7 +148,7 @@ test('the Arena shows the clip only for an unsettled standing position, and neve
   assert.match(stage, /const idleClip = idleStanding && !personalized && engine !== 'unreal' && findUnrealClip\(idle\.moveId, idle\.performerSide\);/);
   // `usual` is the picture without a match moment: the stance loop for an
   // unsettled standing position, else the technique's clip or the engine stage.
-  assert.match(stage, /const usual = idleClip\s+\? <UnrealClipStage key="stance" moveId=\{idle\.moveId\} performerSide=\{idle\.performerSide\} moveLabel=\{IDLE_CLIP\.label\} [^>]*fallback=\{stage\} \/>/);
+  assert.match(stage, /const usual = idleClip\s+\? <UnrealClipStage key="stance" moveId=\{idle\.moveId\} performerSide=\{idle\.performerSide\} moveLabel=\{IDLE_CLIP\.label\} [^>]*fallback=\{props\.fallback\} \/>/);
   // A technique shows its clip only when the picture rule says so (its behaviour is in
   // tests/unrealTechniquePicture.test.js), starts again for each new exchange, and hands
   // over to the same stage when it cannot play.

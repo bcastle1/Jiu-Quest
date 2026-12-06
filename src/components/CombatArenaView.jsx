@@ -9,7 +9,7 @@ import StancePicker from "./StancePicker.jsx";
 import UnrealAthlete from "./UnrealAthlete.jsx";
 import { resolveArenaUnityPlayback } from "../unity/bridge.js";
 import { usesUnrealAthlete } from "../unreal/athlete.js";
-import { athleteHeadOf, isDefaultAthleteHead } from "../unreal/athleteHeadOptions.js";
+
 import { MATCH_GREETING, findMatchMoment, matchResultMoment, prefersReducedMotion } from "../unreal/matchMoments.js";
 import { DEFAULT_STANCE, findStance, stanceLoop } from "../unreal/stances.js";
 import { resolveArenaClipPlayback } from "../unreal/techniqueIds.js";
@@ -63,10 +63,11 @@ export default function CombatArenaView({
   notify,
   onTrain,
   onStanceChange,
+  onOpponentChange,
 }) {
   const [announcement, setAnnouncement] = useState("");
   const [positionStart, setPositionStart] = useState('mount-bottom');
-  const [stanceDemoPair, setStanceDemoPair] = useState(null);
+  const [standingStillPair, setStandingStillPair] = useState(null);
   const nextActionRef = useRef(null);
   const orderRef = useRef(null);
   const chooseRef = useRef(null);
@@ -104,13 +105,10 @@ export default function CombatArenaView({
   // Both athletes on their feet and no exchange result on screen (choosing a
   // technique clears it, in any round): the stance is what shows.
   const idleStanding = !combat.result && combat.position === 'standing';
-  const standingChoice = idleStanding && [fighter, opponent].some(athlete =>
-    usesUnrealAthlete(athlete) && (athlete.athleteHairStyled || !isDefaultAthleteHead(athleteHeadOf(athlete)))
-  );
   const pair = JSON.stringify([fighter.id, opponent.id]);
-  const showFighters = standingChoice && stanceDemoPair !== pair;
+  const showFighters = idleStanding && standingStillPair === pair;
   const showNamedStance = stance => {
-    if (standingChoice && stance !== DEFAULT_STANCE) setStanceDemoPair(pair);
+    if (showFighters && stance !== DEFAULT_STANCE) setStandingStillPair(null);
   };
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
@@ -223,6 +221,7 @@ export default function CombatArenaView({
   const changeOpponent = (event) => {
     const nextNpc = npcs.find((npc) => npc.id === event.target.value);
     if (!nextNpc) return;
+    onOpponentChange?.(nextNpc.id);
     setCombat((current) => ({
       ...current,
       ...createArenaState("standing"),
@@ -342,11 +341,11 @@ export default function CombatArenaView({
                 </div>
               </header>
             )}
-            {standingChoice && (
+            {idleStanding && (
               <header className="mat-window-header">
                 <div className="segmented mat-view-toggle" role="group" aria-label="Standing view">
-                  <button type="button" className={showFighters ? 'active' : undefined} aria-pressed={showFighters} onClick={() => setStanceDemoPair(null)}>Your fighters</button>
-                  <button type="button" className={showFighters ? undefined : 'active'} aria-pressed={!showFighters} onClick={() => setStanceDemoPair(pair)}>Stance animation</button>
+                  <button type="button" className={showFighters ? 'active' : undefined} aria-pressed={showFighters} onClick={() => setStandingStillPair(pair)}>Your fighters</button>
+                  <button type="button" className={showFighters ? undefined : 'active'} aria-pressed={!showFighters} onClick={() => setStandingStillPair(null)}>Stance animation</button>
                 </div>
               </header>
             )}
@@ -365,7 +364,7 @@ export default function CombatArenaView({
               fighterBelt={beltStatus}
               opponent={opponent}
               unavailableReason={!combat.result ? 'The settled position is shown until a supported exchange succeeds.' : 'This exchange has no matching successful Unity animation yet.'}
-              fallback={<GrapplingSnapshotStage state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={combat.result} standingIdle={showFighters} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
+              fallback={<GrapplingSnapshotStage standingCast={idleStanding} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
             />
           </div>
 

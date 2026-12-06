@@ -16,8 +16,9 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { HELD_UNREAL_POSITION_STILLS, findUnrealPositionStill } from '../src/unreal/positionStills.js';
-import fit from '../src/unreal/standingFit.json' with { type: 'json' };
+import { defaultNpcs } from '../src/storage.js';
 import { runnerNetwork } from './runner_network.mjs';
+import { selectStandingStill } from './standing_animation_browser.mjs';
 
 const root = resolve('dist');
 const artifacts = resolve(process.env.JIUQUEST_BROWSER_ARTIFACTS || 'tmp/browser', 'unreal-position-still');
@@ -30,17 +31,9 @@ const report = { startedAtUtc: new Date().toISOString(), status: 'running', scop
 const STORAGE_KEY = 'jiuquest:v1';
 const WHITE = '#f8fbff', BLACK = '#151922';
 const STILL = findUnrealPositionStill('standing');
-const upperBody = Object.entries(fit).flatMap(([role, { box }]) => {
-  const jacket = STILL.layers[role + 'Jacket'].replace('/standing/', '/standing/shoulders/');
-  const waist = `/assets/unreal-positions/standing/shoulders/${role}-waist.webp`;
-  return [
-    { layer: 'base', box, url: jacket, half: 0 }, { layer: role+'Jacket', box, url: jacket, half: 1 },
-    { layer: role+'Pants', box, url: waist, half: 0 }, { layer: role+'Belt', box, url: waist, half: 1 },
-  ];
-});
 const HELD = HELD_UNREAL_POSITION_STILLS.includes(STILL.position);
 // The player: white jacket, black pants, so all four gi halves in the picture differ.
-const PLAYER = { selectedFighterId: 'tinted', fighters: [{ id: 'tinted', name: 'Tinted', look: 'unreal', giTop: WHITE, giPants: BLACK }] };
+const PLAYER = { selectedFighterId: 'tinted', fighters: [{ id: 'tinted', name: 'Tinted', look: 'unreal', giTop: WHITE, giPants: BLACK }], npcs:defaultNpcs.map(npc=>({...npc,look:'unreal'})) };
 const DESIGNED = { selectedFighterId: 'designed', fighters: [{ id: 'designed', name: 'Designed', gender: 'girl', hairStyle: 'braided top', skinTone: '#a86b4d', hairColor: '#3b251b', emblem: 'lion', giTop: '#1d7d68', giPants: WHITE }] };
 // Places on the crouched standing still, as fractions of its width and height.
 // Each gi-half and belt point is inside a bright patch of its own layer, away
@@ -48,14 +41,14 @@ const DESIGNED = { selectedFighterId: 'designed', fighters: [{ id: 'designed', n
 // lead's upper back and near thigh, the other's shoulder and near thigh, and
 // the flat of each belt. The last is the lead athlete's cheek, which no color
 // touches. They belong to this pose and crop: work them out again from the
-// layers when the still is rebuilt. On the December standing portrait, each
+// layers when the still is rebuilt. On the registered v4 pose, each
 // fabric point has at least a 10-pixel margin where its layer is above 100
 // and the other five are below 20. All six layers stay below 8 through a
-// 22-pixel margin around the cheek.
+// 20-pixel margin around the cheek.
 const POINTS = {
-  leadJacket: [0.2938, 0.3315], leadPants: [0.3062, 0.6657], leadBelt: [0.2093, 0.4593],
-  otherJacket: [0.6796, 0.3065], otherPants: [0.7494, 0.5963], otherBelt: [0.7784, 0.4148],
-  leadFace: [0.3833, 0.225],
+  leadJacket: [0.29877, 0.32593], leadPants: [0.27222, 0.59444], leadBelt: [0.21049, 0.46019],
+  otherJacket: [0.68642, 0.32685], otherPants: [0.75247, 0.59907], otherBelt: [0.77716, 0.41574],
+  leadFace: [0.41790, 0.22222],
 };
 let browser, server, page, blockedLayer = null;
 
@@ -121,6 +114,7 @@ async function overviewFaceoff() {
 
 // The stage inside `scope` has settled on one picture and painted it.
 async function settled(scope, picture) {
+  await selectStandingStill(page);
   const stage = page.locator(`${scope} .grappling-snapshot-stage`);
   await page.waitForFunction(({ selector, wanted }) => {
     const element = document.querySelector(selector);
@@ -165,8 +159,8 @@ async function inspect(stage) {
 // and what base + layer x color says it should be, read from the same files.
 async function painted(stage, label) {
   const data = (await stage.locator('.unreal-position-still').screenshot()).toString('base64');
-  const colors = await page.evaluate(async ({ data, points, layers, upperBody }) => {
-    const pixelsOf = async (source, layer) => {
+  const colors = await page.evaluate(async ({ data, points, layers }) => {
+    const pixelsOf = async (source) => {
       const image = new Image();
       image.src = source;
       await image.decode();
@@ -174,13 +168,6 @@ async function painted(stage, label) {
       canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
       const context = canvas.getContext('2d', { willReadFrequently: true });
       context.drawImage(image, 0, 0);
-      for (const patch of upperBody.filter(patch => patch.layer === layer)) {
-        const atlas = new Image();
-        atlas.src = patch.url;
-        await atlas.decode();
-        const [x, y, w, h] = patch.box;
-        context.drawImage(atlas, 0, patch.half * h, w, h, x, y, w, h);
-      }
       // A square patch around the point, `reach` screenshot pixels each way,
       // scaled so it covers the same part of the picture in every image.
       return ([x, y], reach) => {
@@ -196,13 +183,13 @@ async function painted(stage, label) {
     await probe.decode();
     const shotWidth = probe.naturalWidth;
     const shot = await pixelsOf(probe.src);
-    const files = Object.fromEntries(await Promise.all(Object.entries(layers).map(async ([name, url]) => [name, await pixelsOf(url, name)])));
+    const files = Object.fromEntries(await Promise.all(Object.entries(layers).map(async ([name, url]) => [name, await pixelsOf(url)])));
     return Object.fromEntries(Object.entries(points).map(([name, point]) => [name, {
       painted: shot(point, 2).map(Math.round),
       base: files.base(point, 2),
       layers: Object.fromEntries(Object.keys(layers).filter((layer) => layer !== 'base').map((layer) => [layer, files[layer](point, 2)])),
     }]));
-  }, { data, points: POINTS, layers: STILL.layers, upperBody });
+  }, { data, points: POINTS, layers: STILL.layers });
   samples.push({ label, colors: Object.fromEntries(Object.entries(colors).map(([name, value]) => [name, value.painted])) });
   return colors;
 }
@@ -220,7 +207,7 @@ async function stillShown(base) {
   await nav('Training');
   await technique('Guillotine choke');
   let stage = await settled('main', 'unreal');
-  assert.equal(await stage.locator('.standing-idle-filter').count(), 0, 'Training poses stay still');
+  assert.equal(await stage.locator('.standing-idle-filter,.unreal-standing-shoulder').count(),0,'the registered v4 still uses its native upper body');
   const state = await inspect(stage);
   assert.match(state.label, /^Standing\. Both athletes are in a neutral position\. Rendered in Unreal Engine\. Each athlete wears their own gi and belt colors\. Your athlete has the face, hair and beard you chose\.$/);
   assert.match(await stage.locator('.snapshot-position').innerText(), /^Standing\s+Unreal Engine · your face, hair, gi and belt colors$/);
@@ -305,7 +292,7 @@ async function stillShown(base) {
   report.arenaSettled = { label: settledLabel, stillChecked: settledLabel === 'Standing' };
   checks.push('In the Arena a standing headlock start uses the still as a general reference; when an exchange settles on the feet the still shows it, and Review repaints it.');
   await desktop.close();
-  assert.deepEqual([...new Set(stillRequests)].sort(), [...new Set([...Object.values(STILL.layers), ...upperBody.map(patch => patch.url)])].sort(), 'the complete neutral outfit and its fitted plates were requested');
+  for (const url of Object.values(STILL.layers)) assert.ok(stillRequests.includes(url),'the personalized standing picture requested '+url);
 
   // ---- A fighter someone designed keeps the classic picture ----
   stillRequests.length = 0;
@@ -314,10 +301,11 @@ async function stillShown(base) {
   await overviewFaceoff();
   await nav('Training');
   await technique('Guillotine choke');
-  stage = await settled('main', 'classic');
-  assert.match(await stage.locator('.snapshot-position').innerText(), /Position snapshot · your appearance$/);
-  assert.deepEqual(stillRequests, [], 'no still layer is downloaded for a classic fighter');
-  checks.push('A fighter with the classic look keeps the classic picture, and no still file is downloaded.');
+  await selectStandingStill(page);
+  stage = page.locator('main .grappling-snapshot-stage[data-picture="unreal"][data-ready="ready"]');
+  const mixed = stage.locator('canvas.snapshot-canvas');
+  assert.ok(await mixed.evaluate(canvas => canvas.toDataURL().length > 10000),'the mixed standing picture includes the designed Classic fighter');
+  checks.push('The mixed standing picture uses the saved Classic fighter and the same native scene as the animation.');
   await designed.close();
 
   // ---- A layer that cannot load ----
