@@ -1,6 +1,6 @@
 {
   "assetTotals": {
-    "bytes": 31875718,
+    "bytes": 31875122,
     "files": 1570
   },
   "assets": {
@@ -404,9 +404,9 @@
       "bytes": 3716,
       "sha256": "25dd56ca04b9419a053b562a51dd0e87658541d04a8a3b7b7023fee31f5fa04a"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f26-lead-behind-lead-fitted-3d5ddb2ac5d3.webp": {
-      "bytes": 4558,
-      "sha256": "3d5ddb2ac5d37037102b2fb8aa7dd98f87f90bcde2d9d881574b90cffebc28a6"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f26-lead-behind-lead-fitted-3edd27913cb2.webp": {
+      "bytes": 4528,
+      "sha256": "3edd27913cb23a83abdc5a347dc48ce6ac772be1a34e47a6fa2d39478da8ec12"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f26-lead-behind-other-7aa9e877fdf6.webp": {
       "bytes": 898,
@@ -2452,9 +2452,9 @@
       "bytes": 1828,
       "sha256": "865b83cfbea841529603f640706f323394349ba37993d824d8742e1a4a7ac78a"
     },
-    "/assets/stance-motion/stance-boxing-fighter-front-front-lead-behind-lead-fitted-ca05f6c1d614.webp": {
-      "bytes": 2940,
-      "sha256": "ca05f6c1d6148a7f51a45d4b462171e8feec64a88cb3b6db016b1293565eb696"
+    "/assets/stance-motion/stance-boxing-fighter-front-front-lead-behind-lead-fitted-7208370dc211.webp": {
+      "bytes": 2934,
+      "sha256": "7208370dc211c97228b63de31fbbab80235abd636ba169bb19f471ddef57aa09"
     },
     "/assets/stance-motion/stance-boxing-fighter-front-front-lead-behind-other-86be52bdb754.webp": {
       "bytes": 34,
@@ -2472,9 +2472,9 @@
       "bytes": 1828,
       "sha256": "865b83cfbea841529603f640706f323394349ba37993d824d8742e1a4a7ac78a"
     },
-    "/assets/stance-motion/stance-boxing-fighter-front-front-lead-hair-over-collar-fitted-ca05f6c1d614.webp": {
-      "bytes": 2940,
-      "sha256": "ca05f6c1d6148a7f51a45d4b462171e8feec64a88cb3b6db016b1293565eb696"
+    "/assets/stance-motion/stance-boxing-fighter-front-front-lead-hair-over-collar-fitted-7208370dc211.webp": {
+      "bytes": 2934,
+      "sha256": "7208370dc211c97228b63de31fbbab80235abd636ba169bb19f471ddef57aa09"
     },
     "/assets/stance-motion/stance-boxing-fighter-front-front-lead-jacket-867512cca401.webp": {
       "bytes": 18624,
@@ -2496,9 +2496,9 @@
       "bytes": 3346,
       "sha256": "ce0fcd95f879720030949c28ebc6a1cfe4d61fa009e91bdd9cc63f6d6533cea8"
     },
-    "/assets/stance-motion/stance-boxing-fighter-front-front-other-behind-other-fitted-f0766d27b3f7.webp": {
-      "bytes": 6024,
-      "sha256": "f0766d27b3f765de06495145400de914db60d44b603421fbbf15d911f122f5fa"
+    "/assets/stance-motion/stance-boxing-fighter-front-front-other-behind-other-fitted-86060c0d0b22.webp": {
+      "bytes": 6040,
+      "sha256": "86060c0d0b2220c20576d2ed2326934104c5324df5ca2f0c1499f91ac9ae4a8d"
     },
     "/assets/stance-motion/stance-boxing-fighter-front-front-other-belt-54ce3039329a.webp": {
       "bytes": 6390,
@@ -2552,9 +2552,9 @@
       "bytes": 5062,
       "sha256": "1c923226dded4a1c21d59f6c142266c92f8ae70f01d23e881c99d6157e8c55cd"
     },
-    "/assets/stance-motion/stance-boxing-fighter-side-side-lead-behind-lead-fitted-1388a1f15289.webp": {
-      "bytes": 8168,
-      "sha256": "1388a1f152897763b1561de95e88413f2773da7e4a2dd43df7b32beb49b54c18"
+    "/assets/stance-motion/stance-boxing-fighter-side-side-lead-behind-lead-fitted-1e6bf849bb13.webp": {
+      "bytes": 8182,
+      "sha256": "1e6bf849bb13e8471dbc01f6e62b06753647a7c3faeba986f4e96e375993bb86"
     },
     "/assets/stance-motion/stance-boxing-fighter-side-side-lead-behind-other-437d8fe69543.webp": {
       "bytes": 504,
@@ -2600,9 +2600,9 @@
       "bytes": 3614,
       "sha256": "0e5e488c7b83283a35a51366b1085f1d7175771321a8c1a7aac9929947138c56"
     },
-    "/assets/stance-motion/stance-boxing-fighter-side-side-other-behind-other-fitted-a12cfda12e90.webp": {
-      "bytes": 4880,
-      "sha256": "a12cfda12e90c38cc8131ffb16d4197afded6104157facfdc4f433aab074dd1b"
+    "/assets/stance-motion/stance-boxing-fighter-side-side-other-behind-other-fitted-63fbddcc301f.webp": {
+      "bytes": 4856,
+      "sha256": "63fbddcc301fb693bd4651970c0a3d45ee27d4c2656f415eac1d100e26c6bc78"
     },
     "/assets/stance-motion/stance-boxing-fighter-side-side-other-belt-507f3a4f07a9.webp": {
       "bytes": 6648,
@@ -2664,9 +2664,9 @@
       "bytes": 4826,
       "sha256": "ca776fedc5cf1055588a97063fda540c4799299eb1672c0e89736832770bbdeb"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-lead-behind-lead-fitted-8e309a251256.webp": {
-      "bytes": 6770,
-      "sha256": "8e309a251256cf1a94a0c7126298fb8e6604790297f7c2b1f74cbabfde9fb213"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-lead-behind-lead-fitted-d4a9b3a25e07.webp": {
+      "bytes": 6742,
+      "sha256": "d4a9b3a25e074e25c96abb4e1919244fcce42999c0b8fcd15cbc80c4ad1c5643"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-lead-behind-other-1510ef992236.webp": {
       "bytes": 1058,
@@ -2712,9 +2712,9 @@
       "bytes": 3772,
       "sha256": "232de23d103f65c60bd4eda92144825c6a58578083684d28025bf4bdd868fec8"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-other-behind-other-fitted-120b3c3153a8.webp": {
-      "bytes": 5240,
-      "sha256": "120b3c3153a88ddc5c307026cfe303ef4fc1d009dbc26dd265c16cb40f0946e4"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-other-behind-other-fitted-9b566a1ce102.webp": {
+      "bytes": 5208,
+      "sha256": "9b566a1ce102f880a8db2e1a8898bcd6cd995cde8343d9c7d9be4bfc46ffbd3f"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-other-belt-c47fff645e30.webp": {
       "bytes": 6602,
@@ -2760,9 +2760,9 @@
       "bytes": 3616,
       "sha256": "62b22e75c77ccb8f3eb7983376f84127db8ae98343954fec1dc43e40898636dc"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-lead-behind-lead-fitted-67c7acd3f464.webp": {
-      "bytes": 5610,
-      "sha256": "67c7acd3f464e64bcedae58e1a2be1a9c9568534888d8cce9bdf980e2d0dd354"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-lead-behind-lead-fitted-ff2df00a170b.webp": {
+      "bytes": 5606,
+      "sha256": "ff2df00a170b7284577015305abd968fe4c1d47921af97a61dab614f4d29dee8"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-lead-behind-other-1b0c3aa884cb.webp": {
       "bytes": 884,
@@ -2808,9 +2808,9 @@
       "bytes": 3824,
       "sha256": "4051286e56621b27be9b1196f5e19f92dbbdd79841edf9fceb58e333f9dc5f64"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-other-behind-other-fitted-1c24cad23838.webp": {
-      "bytes": 5268,
-      "sha256": "1c24cad238386d5686acf9ca2c481d58ea780b58a1cfa9fa6193404b6a77a735"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-other-behind-other-fitted-2af3857279f1.webp": {
+      "bytes": 5256,
+      "sha256": "2af3857279f135cac64a986c2b0cc6465be0b9ae2a10b94e0071f82614f6c7e8"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-other-belt-95882e2f5b03.webp": {
       "bytes": 6046,
@@ -2856,9 +2856,9 @@
       "bytes": 4016,
       "sha256": "1a8604483849e9548d816b179c4a5c06a14846e23167a4e3d234c51c2986963d"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-lead-behind-lead-fitted-8ad7ae072698.webp": {
-      "bytes": 5924,
-      "sha256": "8ad7ae07269829b9e371784081f67f2887e75d4af806e9f4d88d654a8d89afaf"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-lead-behind-lead-fitted-ebf69336e98e.webp": {
+      "bytes": 5944,
+      "sha256": "ebf69336e98eafc1622a7d6dffc0e36ce027fd2ad385cdc0dd1568e740d92619"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-lead-behind-other-bf85a4418741.webp": {
       "bytes": 862,
@@ -2904,9 +2904,9 @@
       "bytes": 3818,
       "sha256": "d41882ef573de249ee41941c04debea8759765e2c31acaec2f3b5e5ad1ea72ed"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-other-behind-other-fitted-b14fc31046d8.webp": {
-      "bytes": 5218,
-      "sha256": "b14fc31046d8419e672e66a258a6acba71df0a350fe462775af553663336fe0b"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-other-behind-other-fitted-0f822350fff8.webp": {
+      "bytes": 5200,
+      "sha256": "0f822350fff819dbf0420f63a4079b242275058eaea089fc6836a3772beb6f6a"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-other-belt-056290acdbd0.webp": {
       "bytes": 6138,
@@ -2952,9 +2952,9 @@
       "bytes": 4292,
       "sha256": "95180fc6bfcd25af4b96bee068cf14f7973e13f78f5025c07d68b89bbcfb6c51"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-lead-behind-lead-fitted-6318cbc59a7b.webp": {
-      "bytes": 6614,
-      "sha256": "6318cbc59a7b51ad0d85751f846ad6d5c3c44490b4490ae64cccfc749fc563e5"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-lead-behind-lead-fitted-4da5de3665cc.webp": {
+      "bytes": 6626,
+      "sha256": "4da5de3665ccd722fe1079de6b1a178f66c2e7154d960cdf6ab665485279f53a"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-lead-behind-other-3a3ecdc318d1.webp": {
       "bytes": 510,
@@ -3000,9 +3000,9 @@
       "bytes": 4006,
       "sha256": "58eb963c63fd342ada1bf82736ef23f675365ea96b06f173f893f5ce29163bc5"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-other-behind-other-fitted-baace59c1301.webp": {
-      "bytes": 5436,
-      "sha256": "baace59c13015e0d6cc76c51d72568a0d623966c2f4d5abdbeb95ecd78401d69"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-other-behind-other-fitted-2c1cc6faf2fe.webp": {
+      "bytes": 5428,
+      "sha256": "2c1cc6faf2fe35244ab36b5f7333b08fa15582662bce1afe4596bb99fc159970"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-other-belt-b78d883d4095.webp": {
       "bytes": 6740,
@@ -3096,9 +3096,9 @@
       "bytes": 3914,
       "sha256": "dcb05bcd27a97246e180db57be2033c05def1c99af7b9fd04a7db6ba2af4e3e6"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-other-behind-other-fitted-7abd36339be1.webp": {
-      "bytes": 5344,
-      "sha256": "7abd36339be188ea91e0acc8a699d6882353cfd4d5272d1969d5efa6524b8675"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-other-behind-other-fitted-8eb028e94a11.webp": {
+      "bytes": 5328,
+      "sha256": "8eb028e94a111d4961003defc127e2875de8aad56928469185513ebdace8f670"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-other-belt-696148ba74ee.webp": {
       "bytes": 6764,
@@ -3192,9 +3192,9 @@
       "bytes": 3948,
       "sha256": "c197b9576272871713de32a1e7351d9daec2c8220cf1fbc1091dee5132d60635"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-other-behind-other-fitted-51e009643fcd.webp": {
-      "bytes": 5366,
-      "sha256": "51e009643fcd4cbfd86e01ac8f833e125236a3af086b3146881685ab597fc66c"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-other-behind-other-fitted-876201bf3ed6.webp": {
+      "bytes": 5354,
+      "sha256": "876201bf3ed6a388ef95e50f56bf118f505d2a94ed9253f2c22b345f028fd8a1"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-other-belt-1c4d67113815.webp": {
       "bytes": 6310,
@@ -3288,9 +3288,9 @@
       "bytes": 3938,
       "sha256": "3ffd284bc8702835ab33bb921de6da39ad7c8e5c9cea41aa65dae929fe26871c"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-other-behind-other-fitted-e51d70d01755.webp": {
-      "bytes": 5414,
-      "sha256": "e51d70d01755a8e867feade5ba0fb0d46f79cddc36618a238b3072cc810aef4b"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-other-behind-other-fitted-502edfa7e555.webp": {
+      "bytes": 5388,
+      "sha256": "502edfa7e5552a4a253dd97de574a7b39bb25cd5907b2b4f5934b2cf80446a78"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-other-belt-6ceb53e08300.webp": {
       "bytes": 6818,
@@ -3384,9 +3384,9 @@
       "bytes": 4308,
       "sha256": "538916099ca5b73eded6c4acd3001a1be16d291167560c7d239e73b402ec6a45"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-other-behind-other-fitted-974c3903d4cc.webp": {
-      "bytes": 5522,
-      "sha256": "974c3903d4cc771d310ab0cf74771a65873a4c029a7790c1ed24430bd803c995"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-other-behind-other-fitted-3f5030771c00.webp": {
+      "bytes": 5504,
+      "sha256": "3f5030771c005e9ec3e51ae61b7a5528cf636fbbb437f3156f28ec7de2b9e30d"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-other-belt-f47ce9b1a37f.webp": {
       "bytes": 6610,
@@ -3480,9 +3480,9 @@
       "bytes": 4134,
       "sha256": "dbd5b7ca6b2eb1ee94a16f0fbc080d2c28ef714c71038cfe6219401b58691065"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-other-behind-other-fitted-a07c434f1682.webp": {
-      "bytes": 5892,
-      "sha256": "a07c434f1682026c90739871e7027887f028ddbd43acc1b5b6be8c5d82b6c369"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-other-behind-other-fitted-4e5cf758d575.webp": {
+      "bytes": 5880,
+      "sha256": "4e5cf758d575e163e177bb186d6c4f2aceca7bc1a651ca811ab89645325c7c26"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-other-belt-b4abccf20fbc.webp": {
       "bytes": 6360,
@@ -3576,9 +3576,9 @@
       "bytes": 4178,
       "sha256": "49a5720f747e6082c451f8eebbc474572075a50edb9bac66764b1d5d5f1587d6"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-other-behind-other-fitted-40c9df8e359d.webp": {
-      "bytes": 6008,
-      "sha256": "40c9df8e359d0c6df782593843af4eea34accf564a4793479bf056b5dace1d8e"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-other-behind-other-fitted-e1e39b4915f7.webp": {
+      "bytes": 5996,
+      "sha256": "e1e39b4915f75b26c1d5a8f284f8241f3208b208b0ef35809be268c379c0eebf"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-other-belt-fdb4e9e2f657.webp": {
       "bytes": 6334,
@@ -3672,9 +3672,9 @@
       "bytes": 4164,
       "sha256": "4f808076d895a44d3e88c02638608ce0a4083894e120d2830932a1cd7447abe2"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-other-behind-other-fitted-6f5a0869b52b.webp": {
-      "bytes": 5932,
-      "sha256": "6f5a0869b52b017332cd1f64e6e7a7f6dcc90034c2c4aa7fd5b820f3ae3ba28a"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-other-behind-other-fitted-213716092b4a.webp": {
+      "bytes": 5926,
+      "sha256": "213716092b4a18f44ba7c62e5fd3b339adc749dcee33db1345e7796475a0a637"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-other-belt-b41d9673a14a.webp": {
       "bytes": 6350,
@@ -3768,9 +3768,9 @@
       "bytes": 4190,
       "sha256": "42f557479def3d6cae4cafcc2b032d568d31978bccb2d791ea5841fd6c67eb9d"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-other-behind-other-fitted-796bab353aa5.webp": {
-      "bytes": 5902,
-      "sha256": "796bab353aa580fe65bedabb802b93d74da4111dd4c6ae5783a7acd0068da135"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-other-behind-other-fitted-3964ad33bfdc.webp": {
+      "bytes": 5876,
+      "sha256": "3964ad33bfdcb2ff2cc9f503abe8fc79f8695fa7c99ed38191147d16a81fcf8d"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-other-belt-d917be15361a.webp": {
       "bytes": 6580,
@@ -3816,9 +3816,9 @@
       "bytes": 3892,
       "sha256": "a9b1abc7a2dbf5e7933ddb9699a8256aee7538c2c28022f3f3b3e80a5cd9476b"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-lead-behind-lead-fitted-29ed7828a925.webp": {
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-lead-behind-lead-fitted-cc448efd040a.webp": {
       "bytes": 5388,
-      "sha256": "29ed7828a925f956946ebd131917a147e0a89839a19f1e3a65ee1e1832f088e1"
+      "sha256": "cc448efd040a230ef1199f9d6d94b9db532e4c39d79ea98f7ec93833308b28a9"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-lead-behind-other-398000cabcdb.webp": {
       "bytes": 568,
@@ -3864,9 +3864,9 @@
       "bytes": 4080,
       "sha256": "a4270d09d8e60c5d1efd372c3ace12cba95d7baae323ea7f77b4f65f02e3f1eb"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-other-behind-other-fitted-9b77934610ef.webp": {
-      "bytes": 5780,
-      "sha256": "9b77934610efc774e58d8f152852247557039cd80c0ba171fea892eb4832718e"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-other-behind-other-fitted-1f20d5b8b659.webp": {
+      "bytes": 5766,
+      "sha256": "1f20d5b8b659bf73386a406b4d0a9d6afb45389e29f2505bfc6525e907f16257"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-other-belt-d2679e4bea5b.webp": {
       "bytes": 6338,
@@ -3912,9 +3912,9 @@
       "bytes": 3518,
       "sha256": "02c8da43a5473eab9bfb78940a6bda714aa369d51feaf17ac17e74436442249f"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-lead-behind-lead-fitted-1bd44f5cdd75.webp": {
-      "bytes": 5156,
-      "sha256": "1bd44f5cdd75a0c94a598eb41c12e48998116a3c3f2f28e1c696d46c23c64a53"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-lead-behind-lead-fitted-f764c6ee3532.webp": {
+      "bytes": 5150,
+      "sha256": "f764c6ee353299ed374d7ec94c01a4af0df7df46a34128535abd3bd8c8f4396c"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-lead-behind-other-c0e6d3a85f71.webp": {
       "bytes": 570,
@@ -3960,9 +3960,9 @@
       "bytes": 4086,
       "sha256": "fc00e20e6ac1295d22286221fe3a734bead0a6cf35076ba4a0acaf1182a79f27"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-other-behind-other-fitted-5b60b8bbe233.webp": {
-      "bytes": 5746,
-      "sha256": "5b60b8bbe233de67624eaa8a0f32f542d1a8d34f60f2a1cc396ce311bf47672a"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-other-behind-other-fitted-85080ffb6bcf.webp": {
+      "bytes": 5734,
+      "sha256": "85080ffb6bcfce99188b6fecdc23acb326ac7d8547d785913fd0f3992e6af029"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-other-belt-dcefc8e937ff.webp": {
       "bytes": 6584,
@@ -4056,9 +4056,9 @@
       "bytes": 3786,
       "sha256": "d1d8825cf3a5f57dc9aae790b08f1590b8205562b75707a211c4911bc628dc7f"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-other-behind-other-fitted-7b0e8ba0151e.webp": {
-      "bytes": 5326,
-      "sha256": "7b0e8ba0151e6ef91eb652bfd2e08a120cba5c0e1b142925159eb4bf6adeac96"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-other-behind-other-fitted-50390c33aa24.webp": {
+      "bytes": 5302,
+      "sha256": "50390c33aa247bcbac1aee852e9e8408fe906388580f1bfacbf6829f9f06fb27"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-other-belt-91f6132907c0.webp": {
       "bytes": 5930,
@@ -4104,9 +4104,9 @@
       "bytes": 4980,
       "sha256": "c92e859f0813bda1eb9b66af0d56ead5d5f3e32e8175a15ad0155d505092e6cb"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-lead-behind-lead-fitted-0feda5567c4f.webp": {
-      "bytes": 6820,
-      "sha256": "0feda5567c4f1110f3386c13ec7a6bf5d001bd821344c0213c39cfeb6fa795ad"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-lead-behind-lead-fitted-43535cd3ff9e.webp": {
+      "bytes": 6778,
+      "sha256": "43535cd3ff9e44469593787a0ba230317f15cd1a37d5067653fbb9908e5c9189"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-lead-behind-other-000bf38713d3.webp": {
       "bytes": 1184,
@@ -4152,9 +4152,9 @@
       "bytes": 3866,
       "sha256": "d7c4573cfe38117b67763c76c6d9a900519791aac38fbb7bf0f04332928f321c"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-other-behind-other-fitted-53d362f73790.webp": {
-      "bytes": 5550,
-      "sha256": "53d362f73790fd1ef4aa6f596d08833faa97a5ac30b2c35ae4cd2440d7d17b68"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-other-behind-other-fitted-ebefb893b11f.webp": {
+      "bytes": 5556,
+      "sha256": "ebefb893b11f5e8d681bbdc067374cd7fb44093bb8822166e1b514fc22aecc47"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-other-belt-7f1d77275def.webp": {
       "bytes": 5222,
@@ -4200,9 +4200,9 @@
       "bytes": 4804,
       "sha256": "cf728a4b198131d2264929dff9fa4ea071c6cf64841f1614bea16a45475883d4"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-lead-behind-lead-fitted-22e7920610a5.webp": {
-      "bytes": 6204,
-      "sha256": "22e7920610a52346966ba411f985a486c46d440651ac25b944d364c1cf00336d"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-lead-behind-lead-fitted-b5f6d15292b4.webp": {
+      "bytes": 6202,
+      "sha256": "b5f6d15292b402531f3b74713c1ec00e18b24af884b00149ff89bef616918fe3"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-lead-behind-other-364330352450.webp": {
       "bytes": 1268,
@@ -4248,9 +4248,9 @@
       "bytes": 3864,
       "sha256": "35fbf2d404363d4a116a1fa5b8f55f815c656ba3a8b70535618ccda38da7939d"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-other-behind-other-fitted-36bd32308efe.webp": {
-      "bytes": 5602,
-      "sha256": "36bd32308efed20ee3eef3e29560ed8ce7dd50971b7057244480ee4b08e52eac"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-other-behind-other-fitted-7dc90c3fc610.webp": {
+      "bytes": 5582,
+      "sha256": "7dc90c3fc610d0312d62aaeef238d98ca6fda844d1d6f26a7e4d9e535b4dc262"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-other-belt-c9d4f191b250.webp": {
       "bytes": 5992,
@@ -4340,9 +4340,9 @@
       "bytes": 3846,
       "sha256": "727aa4a3ec58a1dc66ccb5b3e89a886d34c2faf43b9278a1b087df42fb86fe1b"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-other-behind-other-fitted-8c19ea783a82.webp": {
-      "bytes": 5468,
-      "sha256": "8c19ea783a8208bf0c919a20476a03a6a58e54f91bac8a5ac0b03dcdda93a6a2"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-other-behind-other-fitted-e53b8cc921bd.webp": {
+      "bytes": 5440,
+      "sha256": "e53b8cc921bd268071b95771541c5ed1115c103368c54a4fcb2e311404d766a5"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-other-belt-b9275044190a.webp": {
       "bytes": 6620,
@@ -4504,9 +4504,9 @@
       "bytes": 2008,
       "sha256": "8a17ce381d6facfbaef885db40d9faf8258abeead93a2e4208c150a752858dcc"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-lead-behind-lead-fitted-a34a83a34541.webp": {
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-lead-behind-lead-fitted-a57c323ecdd3.webp": {
       "bytes": 3276,
-      "sha256": "a34a83a345415ddf0536a3891b75f2c6631cfc4fed16f07a9f551d0d06963151"
+      "sha256": "a57c323ecdd3d742fa9d2d319299fed9723e0d836e47f3086c41014f95f756d6"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-lead-behind-other-86be52bdb754.webp": {
       "bytes": 34,
@@ -4524,9 +4524,9 @@
       "bytes": 2008,
       "sha256": "8a17ce381d6facfbaef885db40d9faf8258abeead93a2e4208c150a752858dcc"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-lead-hair-over-collar-fitted-a34a83a34541.webp": {
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-lead-hair-over-collar-fitted-a57c323ecdd3.webp": {
       "bytes": 3276,
-      "sha256": "a34a83a345415ddf0536a3891b75f2c6631cfc4fed16f07a9f551d0d06963151"
+      "sha256": "a57c323ecdd3d742fa9d2d319299fed9723e0d836e47f3086c41014f95f756d6"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-lead-jacket-e1dd56cf495c.webp": {
       "bytes": 20238,
@@ -4548,9 +4548,9 @@
       "bytes": 3382,
       "sha256": "c6a70b94a7d11ebb93edd2c912705437309d772581cbb6227907aa1320e55827"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-other-behind-other-fitted-72bca13bdf9f.webp": {
-      "bytes": 5974,
-      "sha256": "72bca13bdf9f72c0e1b259e2e9688a6a773f81ddede7511aa0c215e3a1123f9a"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-other-behind-other-fitted-8f8d7f761131.webp": {
+      "bytes": 5998,
+      "sha256": "8f8d7f761131cd4c4fa1f4de1fe4bc6f2b79a9c2e31bc2849b39f5802a44f327"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-other-belt-3b3fa02ab63d.webp": {
       "bytes": 7214,
@@ -4592,9 +4592,9 @@
       "bytes": 2154,
       "sha256": "5db98b5122064bd914aaa234fef9d4a613f2a65813b2c053b3e3d6482ed673ff"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-lead-behind-lead-fitted-7ac89e7891e9.webp": {
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-lead-behind-lead-fitted-79a10f1d949e.webp": {
       "bytes": 3392,
-      "sha256": "7ac89e7891e9cbde65df8b9f364dea090cc98481fef38fc58835f8a0e6bed9f6"
+      "sha256": "79a10f1d949ebc84ce37c5ca77cac607af3e9f5c84d5879bc80f3d2b5ceb4c78"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-lead-behind-other-2b07168a9dbb.webp": {
       "bytes": 44,
@@ -4612,9 +4612,9 @@
       "bytes": 2154,
       "sha256": "5db98b5122064bd914aaa234fef9d4a613f2a65813b2c053b3e3d6482ed673ff"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-lead-hair-over-collar-fitted-7ac89e7891e9.webp": {
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-lead-hair-over-collar-fitted-79a10f1d949e.webp": {
       "bytes": 3392,
-      "sha256": "7ac89e7891e9cbde65df8b9f364dea090cc98481fef38fc58835f8a0e6bed9f6"
+      "sha256": "79a10f1d949ebc84ce37c5ca77cac607af3e9f5c84d5879bc80f3d2b5ceb4c78"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-lead-jacket-e96da14b5f5e.webp": {
       "bytes": 19556,
@@ -4636,9 +4636,9 @@
       "bytes": 3422,
       "sha256": "b806056822b5b3cbc31ec0d64556e36ec37f1b2fd127bda9ed7f505534505a76"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-other-behind-other-fitted-625a5d4b15d0.webp": {
-      "bytes": 6010,
-      "sha256": "625a5d4b15d08013a0f9630b89a3134379d864268d9faaeccfc64c1117a80278"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-other-behind-other-fitted-0c387b74fc55.webp": {
+      "bytes": 6046,
+      "sha256": "0c387b74fc55e1e74915d147c991b6b47cedee25a2ae2607a5782386379f297b"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-other-belt-223c74af0df7.webp": {
       "bytes": 7600,
@@ -4680,9 +4680,9 @@
       "bytes": 2350,
       "sha256": "451b72acab8c39014ceaaf8a47e4a996c39bcc522468840ae9c523adb809f3e4"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-lead-behind-lead-fitted-fef20f3aade9.webp": {
-      "bytes": 3708,
-      "sha256": "fef20f3aade9fdc0452757d3356ff3a45ad75ccd4b9eca3361b61732c1328f54"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-lead-behind-lead-fitted-743137b25b27.webp": {
+      "bytes": 3706,
+      "sha256": "743137b25b275c43343078f750f18ce8eca918a5be5203c5521f8c2c9b947249"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-lead-behind-other-29881256185f.webp": {
       "bytes": 44,
@@ -4700,9 +4700,9 @@
       "bytes": 2350,
       "sha256": "451b72acab8c39014ceaaf8a47e4a996c39bcc522468840ae9c523adb809f3e4"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-lead-hair-over-collar-fitted-fef20f3aade9.webp": {
-      "bytes": 3708,
-      "sha256": "fef20f3aade9fdc0452757d3356ff3a45ad75ccd4b9eca3361b61732c1328f54"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-lead-hair-over-collar-fitted-743137b25b27.webp": {
+      "bytes": 3706,
+      "sha256": "743137b25b275c43343078f750f18ce8eca918a5be5203c5521f8c2c9b947249"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-lead-jacket-330be0f592bb.webp": {
       "bytes": 21368,
@@ -4724,9 +4724,9 @@
       "bytes": 3404,
       "sha256": "c7390198e5e82e5afa523d2ee3e29dfe49fd01608d106f34576afbf73a3236a8"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-other-behind-other-fitted-d2365bc90fee.webp": {
-      "bytes": 5982,
-      "sha256": "d2365bc90feeea6b5747748ec8e01bd3276b539dfa70166f3cd1dd7ef0c74818"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-other-behind-other-fitted-5600b58ec306.webp": {
+      "bytes": 5990,
+      "sha256": "5600b58ec306c758be4a707bdc4ccd5b2afe45345d640de0510ace8cab1c898d"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-other-belt-3a6581a55254.webp": {
       "bytes": 7224,
@@ -4764,9 +4764,9 @@
       "bytes": 2164,
       "sha256": "c8eecf867e0ac6ef0627e3ca7afc1881bdc4923e5d962b21a668c5ea9840a25d"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-lead-behind-lead-fitted-52e07e8f088d.webp": {
-      "bytes": 3338,
-      "sha256": "52e07e8f088d4870ce2a20075e75fea0dd0c1b92033c0c2cc6ce91daea1aaadc"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-lead-behind-lead-fitted-dc4f1f9d1a13.webp": {
+      "bytes": 3336,
+      "sha256": "dc4f1f9d1a1309a66e87b4a70b169ca854b99e1a982d4363dda38218db06c455"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-lead-behind-other-39cab69c0ae3.webp": {
       "bytes": 38,
@@ -4784,9 +4784,9 @@
       "bytes": 2164,
       "sha256": "c8eecf867e0ac6ef0627e3ca7afc1881bdc4923e5d962b21a668c5ea9840a25d"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-lead-hair-over-collar-fitted-52e07e8f088d.webp": {
-      "bytes": 3338,
-      "sha256": "52e07e8f088d4870ce2a20075e75fea0dd0c1b92033c0c2cc6ce91daea1aaadc"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-lead-hair-over-collar-fitted-dc4f1f9d1a13.webp": {
+      "bytes": 3336,
+      "sha256": "dc4f1f9d1a1309a66e87b4a70b169ca854b99e1a982d4363dda38218db06c455"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-lead-jacket-f3d6a341c416.webp": {
       "bytes": 19674,
@@ -4808,9 +4808,9 @@
       "bytes": 3372,
       "sha256": "88157572b6c3cc1f79bc3cae86f91335029cf16ba1118937e4c6604cac9b213e"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-other-behind-other-fitted-44b04fb6bb71.webp": {
-      "bytes": 6022,
-      "sha256": "44b04fb6bb71a6ffd0902b41d9e6cb07258f447adf1e5c60bbbd0e3f28a562dd"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-other-behind-other-fitted-e6ad316b29a8.webp": {
+      "bytes": 6054,
+      "sha256": "e6ad316b29a8a99c824d422ccb0b3a50d32143daddc074bab5563813e90dd915"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-other-belt-c14005a440da.webp": {
       "bytes": 7608,
@@ -4880,9 +4880,9 @@
       "bytes": 3860,
       "sha256": "0b3d852484dec1c7a8b9208ddbdc73b742f2adf087a1ff1feb1be77cb52bdc47"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-lead-behind-lead-fitted-8a6faf53fe63.webp": {
-      "bytes": 5806,
-      "sha256": "8a6faf53fe636752d2a3aec140a1ada700ae56f9a10e4a1215b4d77ec675c3d0"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-lead-behind-lead-fitted-95e9246dd72c.webp": {
+      "bytes": 5796,
+      "sha256": "95e9246dd72c4904f780dbd781920c8b91f5c531ea3f68d4298bb0098631a999"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-lead-behind-other-86be52bdb754.webp": {
       "bytes": 34,
@@ -4928,9 +4928,9 @@
       "bytes": 3650,
       "sha256": "acf495d3eb9084faa12e1cf21dd89ae64df61b7b91969113bcaecdbbe68a16be"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-other-behind-other-fitted-f25ada017836.webp": {
-      "bytes": 4998,
-      "sha256": "f25ada017836d76ea465d45614500e140bd70fa9a0f3129e33a01e35765eaa11"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-other-behind-other-fitted-349fc90e0c66.webp": {
+      "bytes": 4976,
+      "sha256": "349fc90e0c66e0dad8f241cf3c3a4f729c3af4a77c61f4a5f454d0c416569025"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-other-belt-b86ace77af81.webp": {
       "bytes": 6620,
@@ -4976,9 +4976,9 @@
       "bytes": 4580,
       "sha256": "021f8112a49479c68bd17b2467df0615fab502384ce9540be03795662333159c"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-lead-behind-lead-fitted-594e6675f2a7.webp": {
-      "bytes": 6582,
-      "sha256": "594e6675f2a7aba02c6010d5d322b7449a6d996095719499b5448d93acc2c177"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-lead-behind-lead-fitted-b7e003514c4a.webp": {
+      "bytes": 6578,
+      "sha256": "b7e003514c4a62b7f1e635219935767f06c3ec560f71e9989199667e5b9f2bdc"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-lead-behind-other-8fe9ae5989fb.webp": {
       "bytes": 112,
@@ -5024,9 +5024,9 @@
       "bytes": 3764,
       "sha256": "de5342f0e0dc5adde653dff52c54c186842fa82d5fa7c40fec9c8a75ac39dbab"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-other-behind-other-fitted-4d8e1dcb5507.webp": {
-      "bytes": 5046,
-      "sha256": "4d8e1dcb550718fdf050fae86f0f2338c21b09eac0461f9ba8e24aa3ffcb7302"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-other-behind-other-fitted-3ed5bc0e442c.webp": {
+      "bytes": 5020,
+      "sha256": "3ed5bc0e442ce04ddde28900ef4750567fc5640af4c4b8252d6d42da37fba861"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-other-belt-9387797b43cb.webp": {
       "bytes": 6792,
@@ -5072,9 +5072,9 @@
       "bytes": 3822,
       "sha256": "fceb3d0705653aabe00d91be11653784fed90bc5ca24d848a8c2678c406098ce"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-lead-behind-lead-fitted-408e2e64ac60.webp": {
-      "bytes": 5666,
-      "sha256": "408e2e64ac606708336de725a58ba492434c78d93b35ccb2b62e4d953f71fac3"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-lead-behind-lead-fitted-f37155057e6d.webp": {
+      "bytes": 5648,
+      "sha256": "f37155057e6d86624a0645668a39b73e3f3d880bb2f2f0c006e3364ece4f4720"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-lead-behind-other-a020ed529b97.webp": {
       "bytes": 48,
@@ -5120,9 +5120,9 @@
       "bytes": 3790,
       "sha256": "20ceb8730280f922ec9391bde940d4612d49d345e0c8fb0f3674ba65dc4b393e"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-other-behind-other-fitted-9fbfa18f12b4.webp": {
-      "bytes": 4998,
-      "sha256": "9fbfa18f12b4ea58d02bb70cabea98bd6868e72dce0c2b70b5ed6232f211645a"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-other-behind-other-fitted-d5bf41e746bc.webp": {
+      "bytes": 4982,
+      "sha256": "d5bf41e746bc92ad8c9682237ecc6c5b18fd638110abe0e1c6c36aa9c4160731"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-other-belt-f0af786f680e.webp": {
       "bytes": 6560,
@@ -5164,9 +5164,9 @@
       "bytes": 4514,
       "sha256": "c155ec5735b879695c8b5210afe1fc31160f8161f72259d984a487d3aa9a3b57"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-lead-behind-lead-fitted-fd921f4f4794.webp": {
-      "bytes": 6114,
-      "sha256": "fd921f4f4794ab6d6304898ea1ca25f7d28a01e8d0f188a0fc55527286b28107"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-lead-behind-lead-fitted-47221295ec0a.webp": {
+      "bytes": 6140,
+      "sha256": "47221295ec0ad375edd856179077f0856be6638d8125ef34b0fdcecb75dcb8f8"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-lead-behind-other-4e656850a5f4.webp": {
       "bytes": 60,
@@ -5212,9 +5212,9 @@
       "bytes": 3794,
       "sha256": "9c8bd093b52456d42b746986c9226c9023b699787cfef63790ca5d904dce1f35"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-other-behind-other-fitted-4e7369a21070.webp": {
-      "bytes": 5016,
-      "sha256": "4e7369a2107030de270ced16a1c8b380e61bf9900aef9eed3b702e44f485d7f2"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-other-behind-other-fitted-ca6e73520612.webp": {
+      "bytes": 4996,
+      "sha256": "ca6e73520612a713c6889afc73492b96b8a9982e6431e84ba8617d67a67ea8ea"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-other-belt-d293e8bb9cb9.webp": {
       "bytes": 6038,
@@ -5284,9 +5284,9 @@
       "bytes": 3164,
       "sha256": "81f7a5f28fd53b06f5df0180dce7368a439614dd8ddea919e239bfd24a5266a7"
     },
-    "/assets/stance-motion/stance-sambo-fighter-front-front-lead-behind-lead-fitted-23fcf3f3be39.webp": {
-      "bytes": 3998,
-      "sha256": "23fcf3f3be3916736ad7c84a3ec935f6424874039d74ee2c1074c4e57987e9ec"
+    "/assets/stance-motion/stance-sambo-fighter-front-front-lead-behind-lead-fitted-b13cad5f20f6.webp": {
+      "bytes": 4036,
+      "sha256": "b13cad5f20f6ab984908f34b6075c934c53e7033ad95bc5d6562a86ba7a1e707"
     },
     "/assets/stance-motion/stance-sambo-fighter-front-front-lead-behind-other-01eed22e731d.webp": {
       "bytes": 152,
@@ -5304,9 +5304,9 @@
       "bytes": 2678,
       "sha256": "382e8ead4dadff8f5a1cafd35d1ce02ac51a6d7a7a87eae9fbedcd04312aa86a"
     },
-    "/assets/stance-motion/stance-sambo-fighter-front-front-lead-hair-over-collar-fitted-170f5da6d9cf.webp": {
-      "bytes": 3330,
-      "sha256": "170f5da6d9cf6d422e89949062714d59143483d7ff1389343411e3b2089a209d"
+    "/assets/stance-motion/stance-sambo-fighter-front-front-lead-hair-over-collar-fitted-7f1a565b67f2.webp": {
+      "bytes": 3316,
+      "sha256": "7f1a565b67f2e266f6f57ec6ead4f9516e2e15bb6dc8594083ca2f8f2d815d76"
     },
     "/assets/stance-motion/stance-sambo-fighter-front-front-lead-jacket-04b07ba257d8.webp": {
       "bytes": 15014,
@@ -5328,9 +5328,9 @@
       "bytes": 4170,
       "sha256": "e0cafeb55c1afb4f73de42c8e48e9da74ee7023f65cb83aae81cd0b25603d028"
     },
-    "/assets/stance-motion/stance-sambo-fighter-front-front-other-behind-other-fitted-9f532bd13298.webp": {
-      "bytes": 6436,
-      "sha256": "9f532bd13298511b582844b84fee14abaede8b40dcea1d9c1db2d6a47ba5ddb8"
+    "/assets/stance-motion/stance-sambo-fighter-front-front-other-behind-other-fitted-0f73480bfe20.webp": {
+      "bytes": 6426,
+      "sha256": "0f73480bfe201b86ff9585516baca4268ec50c4852884b44c5973a29961bb255"
     },
     "/assets/stance-motion/stance-sambo-fighter-front-front-other-belt-b47ee860384d.webp": {
       "bytes": 7280,
@@ -5348,9 +5348,9 @@
       "bytes": 2448,
       "sha256": "03159366193f87e59b442a95a20f6737c2e5ec4353705ef755ba4821e2fbcb82"
     },
-    "/assets/stance-motion/stance-sambo-fighter-front-front-other-hair-over-collar-fitted-0c252aba1be5.webp": {
-      "bytes": 3202,
-      "sha256": "0c252aba1be580b24e53c9bd6f683ad59d99ed1b10c4e76dacf91079b298bc31"
+    "/assets/stance-motion/stance-sambo-fighter-front-front-other-hair-over-collar-fitted-a3463214c225.webp": {
+      "bytes": 3210,
+      "sha256": "a3463214c2253247b3e08e8bd951415f1b502d013afec402796ca2ccbfc1d2e2"
     },
     "/assets/stance-motion/stance-sambo-fighter-front-front-other-jacket-af85c0daa642.webp": {
       "bytes": 13852,
@@ -5384,9 +5384,9 @@
       "bytes": 4202,
       "sha256": "ec27d2e0810c5b2d143935bcc1859fc492690d59e883365aceb1d67748e9e923"
     },
-    "/assets/stance-motion/stance-sambo-fighter-side-side-lead-behind-lead-fitted-6b6848567012.webp": {
-      "bytes": 5636,
-      "sha256": "6b6848567012ea3c0292892ce6c3282cdb8f242be8e0547bfc1a7cfba49a5fc5"
+    "/assets/stance-motion/stance-sambo-fighter-side-side-lead-behind-lead-fitted-6e32b392dafb.webp": {
+      "bytes": 5626,
+      "sha256": "6e32b392dafb887affc36a30c920927564b56ee386b556bf4efbe3252debf4fe"
     },
     "/assets/stance-motion/stance-sambo-fighter-side-side-lead-behind-other-95f712a1f156.webp": {
       "bytes": 506,
@@ -5432,9 +5432,9 @@
       "bytes": 4064,
       "sha256": "74e5053230fa7a0383cef1ca66932320b68a6cc177e6e3dbfac494dc74250c98"
     },
-    "/assets/stance-motion/stance-sambo-fighter-side-side-other-behind-other-fitted-77e94a84c11e.webp": {
-      "bytes": 5554,
-      "sha256": "77e94a84c11e2d1ea1fcb1470963ba0fe6c8cd30219b24e12132fe2c6f60bee0"
+    "/assets/stance-motion/stance-sambo-fighter-side-side-other-behind-other-fitted-a084808ffc12.webp": {
+      "bytes": 5544,
+      "sha256": "a084808ffc126aa9e4f2711f2159f64e320b7f7b0b1d740712db3cc7bc558c30"
     },
     "/assets/stance-motion/stance-sambo-fighter-side-side-other-belt-7d3eac3c0647.webp": {
       "bytes": 5872,
@@ -5536,9 +5536,9 @@
       "bytes": 4392,
       "sha256": "bcddb922f031889fb4bb83189f77c3058e2574ded40b6511f597208c0fe3fb10"
     },
-    "/assets/stance-motion/stance-sambo-opponent-side-side-other-behind-other-fitted-9161d91dad5c.webp": {
-      "bytes": 7704,
-      "sha256": "9161d91dad5c8d4a9d15c295bd336c0f4dac0da8c6443df84d25c46c5874a65b"
+    "/assets/stance-motion/stance-sambo-opponent-side-side-other-behind-other-fitted-d9163c076538.webp": {
+      "bytes": 7618,
+      "sha256": "d9163c076538206d30d32b00ccd2847cf9250bf9a37c7016b5f6c44c14d0fe5c"
     },
     "/assets/stance-motion/stance-sambo-opponent-side-side-other-belt-2a6d0d3c114e.webp": {
       "bytes": 7174,
@@ -5592,9 +5592,9 @@
       "bytes": 2702,
       "sha256": "72222f60a28f877ac56dd25c89eb001781ceedaf6abb154aa0aa6475f339d083"
     },
-    "/assets/stance-motion/stance-sumo-fighter-front-front-lead-behind-lead-fitted-6d78a74ee8cb.webp": {
-      "bytes": 4534,
-      "sha256": "6d78a74ee8cbbf530807fa85d38a6c93f3a8df8cbaa754645f50b4008e6df73a"
+    "/assets/stance-motion/stance-sumo-fighter-front-front-lead-behind-lead-fitted-e42e83dcb6b7.webp": {
+      "bytes": 4530,
+      "sha256": "e42e83dcb6b743e8838d91c3e64befde8028532d47420c6c00b8ca538e55feb8"
     },
     "/assets/stance-motion/stance-sumo-fighter-front-front-lead-behind-other-b9588c88a610.webp": {
       "bytes": 182,
@@ -5612,9 +5612,9 @@
       "bytes": 2114,
       "sha256": "5e1355bbb8e0ae97b319e53019509a6d7904e6f4a315b5e002343b0f6a43e5a1"
     },
-    "/assets/stance-motion/stance-sumo-fighter-front-front-lead-hair-over-collar-fitted-f7dcf1643338.webp": {
+    "/assets/stance-motion/stance-sumo-fighter-front-front-lead-hair-over-collar-fitted-43951344b94a.webp": {
       "bytes": 3236,
-      "sha256": "f7dcf16433386f6c8353cbf499da42b0c3ada7e0dfe77a274bb2a13033f7fa76"
+      "sha256": "43951344b94a7e48f86dab64e5444480b884a2478f51ea51ebbd4b518de53eaf"
     },
     "/assets/stance-motion/stance-sumo-fighter-front-front-lead-jacket-47a463f1bef0.webp": {
       "bytes": 13518,
@@ -5636,9 +5636,9 @@
       "bytes": 2856,
       "sha256": "8a8324942c07cc20868a9082738bbfd03fe16b4c836ca4044ac3d1e1f4160fe6"
     },
-    "/assets/stance-motion/stance-sumo-fighter-front-front-other-behind-other-fitted-10a862be040a.webp": {
-      "bytes": 5206,
-      "sha256": "10a862be040ab6a9535fa0c2cbbf81e755ba59aaa26c2ac8a73c1aea0c0776af"
+    "/assets/stance-motion/stance-sumo-fighter-front-front-other-behind-other-fitted-a65d2d60a5f6.webp": {
+      "bytes": 5228,
+      "sha256": "a65d2d60a5f644e656ef019926d0123159ebe44d19668f45709eef3f37ec27e6"
     },
     "/assets/stance-motion/stance-sumo-fighter-front-front-other-belt-9808a9c98e51.webp": {
       "bytes": 6506,
@@ -5952,9 +5952,9 @@
       "bytes": 3320,
       "sha256": "dc4b18586938fc5d5b48deb65da7ebc041bd34b5a68ce09a42fbf53ea9c27fba"
     },
-    "/assets/stance-motion/standing-stance-opponent-front-front-other-behind-other-fitted-e6299a1d64c6.webp": {
-      "bytes": 6134,
-      "sha256": "e6299a1d64c6b548a633e802fc24375f852db9c8cb9e59531db8672e8b41c446"
+    "/assets/stance-motion/standing-stance-opponent-front-front-other-behind-other-fitted-4db7fdb60ee8.webp": {
+      "bytes": 6012,
+      "sha256": "4db7fdb60ee891bebb4778ac306a1840855232d01a174cf60739f32f94750a59"
     },
     "/assets/stance-motion/standing-stance-opponent-front-front-other-belt-df4b063142bd.webp": {
       "bytes": 7242,
@@ -6048,9 +6048,9 @@
       "bytes": 4772,
       "sha256": "fbde183bb82389589906bba4b07a01563d1e110fa88ff3da785549d6a039f79d"
     },
-    "/assets/stance-motion/standing-stance-opponent-side-side-other-behind-other-fitted-64c0b74c3620.webp": {
-      "bytes": 5590,
-      "sha256": "64c0b74c3620bc2c03bb27fbcd495205640d29201fc9ba84f4191c4a0c267e6f"
+    "/assets/stance-motion/standing-stance-opponent-side-side-other-behind-other-fitted-402f8fe52af0.webp": {
+      "bytes": 5556,
+      "sha256": "402f8fe52af0a545f44bb8e87e42961d1d3edb4943fff22b13f9bc7783b9b676"
     },
     "/assets/stance-motion/standing-stance-opponent-side-side-other-belt-c00690dcf795.webp": {
       "bytes": 6538,
