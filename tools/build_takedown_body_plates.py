@@ -267,6 +267,14 @@ def changed_pixels(rgb, slug, role, locations, cover=None, owners=None):
                 depth = np.zeros(len(colors),np.uint8)
                 depth[nearest[available]] = original_cover[available].astype(np.uint8)
                 fitted_cover[restore] = depth[nearest[restore]]
+        # The sampler also sees fabric between and beside the fingers. Its
+        # folds stay still where neither the original nor fitted hand covers
+        # them, even when they belong to the partner.
+        fixed_fabric = cv2.erode(other & (1-skin), np.ones((5,5),np.uint8)).astype(bool)
+        fixed_fabric &= ~newly_covered
+        fitted[fixed_fabric] = art[fixed_fabric]
+        if cover is not None:
+            fitted_cover[fixed_fabric] = original_cover[fixed_fabric]
     delta = np.max(np.abs(fitted.astype(np.int16)-art),axis=2)
     alpha = (delta>=3).astype(np.uint8)*255
     ys,xs = np.where(alpha)
