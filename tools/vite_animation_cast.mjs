@@ -62,7 +62,7 @@ export default function animationCastModels() {
   return {
     name:'animated-fighter-appearance',
     config() { return {define:{__JQ_ANIMATION_CAST_VERSION__:JSON.stringify(version)}}; },
-    configResolved(config) { dist = config.command === 'build' && config.publicDir ? resolve(config.root,config.build.outDir) : null; },
+    configResolved(config) { dist = config.command === 'build' && config.publicDir && config.build.copyPublicDir ? resolve(config.root,config.build.outDir) : null; },
     configureServer(server) {
       server.middlewares.use((req,res,next)=>{
         const url = new URL(req.url,'http://localhost').pathname;
