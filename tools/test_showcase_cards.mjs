@@ -1,6 +1,5 @@
 // Verifies the five showcase fighter cards on the Overview page of the built
-// site in a real browser: the pinned pictures load, in order, under their
-// names, at the card shape, and the page fits phones.
+// site, and the faceoff above Open Arena on desktop and phone layouts.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -16,7 +15,7 @@ const checks = [], images = [], errors = [], consoleErrors = [], failedResponses
 const runner = runnerNetwork('showcase-cards');
 const browserOptions = { headless: true, args: ['--enable-unsafe-swiftshader'], ...(process.env.JIUQUEST_BROWSER_CHANNEL ? { channel: process.env.JIUQUEST_BROWSER_CHANNEL } : {}), ...(process.env.JIUQUEST_BROWSER_EXECUTABLE ? { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE } : {}) };
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
-const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Still pictures in desktop Chromium, with phone viewport emulation. No physical device.' };
+const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Overview cards and video in desktop Chromium with phone viewport emulation.' };
 let browser, server, page;
 
 async function staticSite() {
@@ -73,7 +72,7 @@ try {
   report.browserVersion = browser.version();
 
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
-    const desktop = await open({ viewport });
+    const desktop = await open({ viewport, reducedMotion: 'no-preference' });
     await page.goto(`${base}/`);
     const cards = await strip();
     assert.deepEqual(cards.map((card) => [card.label, card.src, card.alt]), showcaseCards.map((card) => [card.label, card.src, `${card.label} fighter style`]));
@@ -86,9 +85,16 @@ try {
     layouts.push({ viewport, card: [Math.round(cards[0].width), Math.round(cards[0].height)] });
     const file = resolve(artifacts, `desktop-${viewport.width}.png`);
     images.push({ name: `desktop-${viewport.width}`, path: file, bytes: (await page.screenshot({ path: file })).length });
+    const faceoff = page.locator('.combat-card video');
+    await faceoff.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector('.combat-card video')?.currentTime > 0);
+    assert.ok(await faceoff.evaluate(video => video.loop && video.muted && video.playsInline));
+    await page.getByRole('button', { name: 'Pause faceoff' }).click();
+    assert.ok(await faceoff.evaluate(video => video.paused));
     await desktop.close();
   }
   checks.push('The Overview shows the five showcase cards in order, each the published 900 by 1125 picture with its name on the card.');
+  checks.push('The faceoff plays silently inline on desktop and its pause button stops playback.');
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
     const phone = await open({ viewport, isMobile: true, hasTouch: true });
@@ -103,9 +109,15 @@ try {
     layouts.push({ viewport, card: [Math.round(cards[0].width), Math.round(cards[0].height)] });
     const file = resolve(artifacts, `phone-${viewport.width}.png`);
     images.push({ name: `phone-${viewport.width}`, path: file, bytes: (await page.screenshot({ path: file })).length });
+    const faceoff = page.locator('.combat-card video');
+    assert.ok(await faceoff.evaluate(video => video.paused && video.currentTime === 0 && Boolean(video.poster)));
+    assert.equal(await faceoff.evaluate(video => getComputedStyle(video).objectFit), 'contain');
+    await page.getByRole('button', { name: 'Play faceoff' }).click();
+    await page.waitForFunction(() => document.querySelector('.combat-card video')?.currentTime > 0);
     await phone.close();
   }
   checks.push('At 390 and 320 pixels all five cards are on screen and nothing scrolls sideways.');
+  checks.push('The phone layout keeps the full faceoff frame and waits for Play when reduced motion is requested.');
 
   assert.deepEqual(errors, []);
   assert.deepEqual(consoleErrors, [], 'Unexpected browser console errors');

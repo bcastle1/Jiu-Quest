@@ -62,6 +62,7 @@ import {
   getStorageStatus,
 } from "./storage";
 import GrapplingSnapshotStage from "./components/GrapplingSnapshotStage";
+import ArenaFaceoff from "./components/ArenaFaceoff.jsx";
 import GrapplingStage from "./components/GrapplingStage.jsx";
 import UnityCombatPreview from "./components/UnityCombatPreview.jsx";
 import UnrealCharacterPreview, { UnrealPreviewCard } from "./components/UnrealCharacterPreview.jsx";
@@ -1401,9 +1402,7 @@ function Dashboard({
 
         <div className="panel combat-card">
           <h2>Scenario Readiness</h2>
-          <div className="arena-preview">
-            <GrapplingSnapshotStage state={createArenaState(fighter.startPose)} fighter={fighter} opponent={npcs[0]} fighterBelt={beltStatus} compact />
-          </div>
+          <ArenaFaceoff />
           <button
             className="danger-button full"
             onClick={() => {
