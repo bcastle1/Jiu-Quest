@@ -18,7 +18,7 @@ The Arena's side and front wrestling loops use the paired Unreal camera renders.
 
 With customized Unreal athletes, **Your fighters** shows their selected faces, hairstyles and gi colors. Its upper-body plates use the side portrait camera's neutral, white-gi and white-belt passes. The saved heads and groom overlays follow the head motion measured in that camera. The ends of the shoulder-length style follow the revised shoulder contour. Each fighter has a small independent weight shift, which eases out at the hips. Reduced-motion and Training views hold the pose still. Selecting a named stance opens **Stance animation** and plays its published video. **Your fighters** returns to the saved actors.
 
-To regenerate the fitted artwork, run `python tools/build_standing_fit.py <prior-fc_pair-capture> <revised-fc_pair-capture> <native-groom-mattes>` with NumPy, Pillow and OpenCV installed. The builder checks the native capture and groom hashes, then records the five source hashes and the digest of the published assets in `src/unreal/standingFit.pins.json`.
+To regenerate the fitted artwork, run `python tools/build_standing_fit.py <prior-fc_pair-capture> <revised-fc_pair-capture> <native-groom-mattes>` with NumPy, Pillow and OpenCV installed. The six presets with fitted bodies use the same camera landmarks as their torso, gi, pants and belt. The builder checks the native capture and groom hashes, then records the five source hashes and the digest of the published assets in `src/unreal/standingFit.pins.json`.
 
 `stanceLoop(fighterStance, opponentStance)` picks the loop:
 
@@ -94,13 +94,16 @@ The loop's guard is higher than the picture's (the lead fist between the eyes an
 
 How it was made and checked, and what the render's notes say of it, is in [The Muay Thai guard's loop (motion capture)](unreal-integration.md#the-muay-thai-guards-loop-motion-capture). In short: Claude rendered both views of each loop in Unreal Engine 5.8.4 in the dojo set, the encoder proved the seam, and every frame of both views of each loop was looked at, by the operator who rendered them and by two reviewers, who passed both views each time; the reviewers of the polished loop set every frame beside the first loop's. No review by the owner is recorded.
 
-## The stances that keep their loops
+## The illustrated starting poses
 
-Capoeira, karate, sumo and sambo keep the loops published before, each a pose held nearly still:
+The white-gi athlete in each named loop follows the corresponding picker illustration. The Sumo and Sambo loops also include a separate take with the navy-gi athlete in the named pose.
 
-- Capoeira: the purchased ginga travels 180 to 187 cm along the line between the athletes, and the shared scene leaves about 110 cm there. Every shortened version stopped reading as a ginga.
-- Karate: none of the kickboxing idles reads as a karate stance.
-- Sumo and sambo: no motion capture that fits them has been bought.
+- **Sambo Crouch** raises the hips and brings the hands in front of the chest. The trailing leg extends as the athlete shifts weight between the feet.
+- **Karate Stance** shows a wider base, a bent lead knee and a straighter rear leg. The two arms hold different positions as the torso and lead hand move.
+- **Sumo Base** opens the knees over turned-out feet. The hands hang inside the thighs as the hips rock gently from side to side.
+- **Capoeira Rhythm** uses an authored 3.2-second ginga. The athlete alternates diagonal steps and swings the opposite arm, carrying the motion through both halves of the loop.
+
+The [native authoring entry point](../tools/standing_rig/named/author_sequence.py) applies these poses and timings to the paired camera sequences.
 
 ## The pictures
 
