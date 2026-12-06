@@ -24,6 +24,7 @@ import hairSprites from './athleteHairSprites.json' with { type: 'json' };
 import hairFit from './athleteHairFit.json' with { type: 'json' };
 import scalps from './athleteScalps.json' with { type: 'json' };
 import { standingHairSprite } from './standingHairstyles.js';
+import { standingMediaUrl } from './standingMedia.js';
 
 export const ATHLETE_HEADS = data;
 const PUBLISHED_FACE = ATHLETE_FACES[0].id;
@@ -39,7 +40,12 @@ function presetFrontLayers(face, styled) {
   if (hasFeminineBody(face.id)) {
     const root = '/assets/unreal-athlete/feminine';
     const prefix = `${root}/${face.id}/${styled ? 'styled' : 'native'}`;
-    return { base: `${prefix}-base.webp`, jacket: `${prefix}-jacket.webp`, pants: `${root}/pants.webp`, belt: `${root}/belt.webp` };
+    return {
+      base: standingMediaUrl(`${prefix}-base.webp`),
+      jacket: standingMediaUrl(`${prefix}-jacket.webp`),
+      pants: standingMediaUrl(`${root}/pants.webp`),
+      belt: standingMediaUrl(`${root}/belt.webp`),
+    };
   }
   if (!styled) return face.front;
   const prefix = `/assets/unreal-athlete/hair-bases/${face.id}`;

@@ -1,6 +1,6 @@
 {
   "assetTotals": {
-    "bytes": 31875074,
+    "bytes": 31875718,
     "files": 1570
   },
   "assets": {
@@ -20,9 +20,9 @@
       "bytes": 2904,
       "sha256": "cbf608d492d1b4fa68a5a541f2d09fb38ba3db31bc6b94d32a8bb5bef68f1049"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f11-lead-behind-lead-fitted-b5fc460d549d.webp": {
-      "bytes": 3766,
-      "sha256": "b5fc460d549db1d1fba6278377a978179780a37e11984800da70a310f6ee05c9"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f11-lead-behind-lead-fitted-3297bf30892f.webp": {
+      "bytes": 3786,
+      "sha256": "3297bf30892f722c05f67c8dd7a046138a4397114d2722507e6fa2952243b16c"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f11-lead-behind-other-aaf05a1b1b60.webp": {
       "bytes": 246,
@@ -40,9 +40,9 @@
       "bytes": 2904,
       "sha256": "cbf608d492d1b4fa68a5a541f2d09fb38ba3db31bc6b94d32a8bb5bef68f1049"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f11-lead-hair-over-collar-fitted-b5fc460d549d.webp": {
-      "bytes": 3766,
-      "sha256": "b5fc460d549db1d1fba6278377a978179780a37e11984800da70a310f6ee05c9"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f11-lead-hair-over-collar-fitted-3297bf30892f.webp": {
+      "bytes": 3786,
+      "sha256": "3297bf30892f722c05f67c8dd7a046138a4397114d2722507e6fa2952243b16c"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f11-lead-jacket-6404755ef9e4.webp": {
       "bytes": 15466,
@@ -68,9 +68,9 @@
       "bytes": 2546,
       "sha256": "fbf2053d8616df18730893c3908f1470776e85dfb7fd4c74fbd3035ab3390b1f"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f11-other-behind-other-fitted-f647c51e8617.webp": {
-      "bytes": 3044,
-      "sha256": "f647c51e861781b7b3f22c9566f10ced26bef4f6ababf6fff7bc95092792b497"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f11-other-behind-other-fitted-29f952d0277d.webp": {
+      "bytes": 3062,
+      "sha256": "29f952d0277d7d7bb66f7f2f94cb428a0061dc6aa6ee9196fd14fe4b4bb112ac"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f11-other-belt-1903605e6c5e.webp": {
       "bytes": 6422,
@@ -84,9 +84,9 @@
       "bytes": 2546,
       "sha256": "fbf2053d8616df18730893c3908f1470776e85dfb7fd4c74fbd3035ab3390b1f"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f11-other-hair-over-collar-fitted-f647c51e8617.webp": {
-      "bytes": 3044,
-      "sha256": "f647c51e861781b7b3f22c9566f10ced26bef4f6ababf6fff7bc95092792b497"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f11-other-hair-over-collar-fitted-29f952d0277d.webp": {
+      "bytes": 3062,
+      "sha256": "29f952d0277d7d7bb66f7f2f94cb428a0061dc6aa6ee9196fd14fe4b4bb112ac"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f11-other-jacket-fa9c2b4e1a74.webp": {
       "bytes": 14124,
@@ -116,9 +116,9 @@
       "bytes": 2430,
       "sha256": "0e76d133778edd303513d180f805cbd56634d88d8991eb094e2946513a8cc5ff"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f14-lead-behind-lead-fitted-294fe03d52f2.webp": {
-      "bytes": 2904,
-      "sha256": "294fe03d52f2d72046218f14f6443eaf3ea13df6ef272aa0870af6570b813235"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f14-lead-behind-lead-fitted-f6068a8a26ca.webp": {
+      "bytes": 2970,
+      "sha256": "f6068a8a26cad239710082e2a571eac6217c22f369cf438a49e5e776f91c70fe"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f14-lead-behind-other-1687168b7d80.webp": {
       "bytes": 406,
@@ -136,9 +136,9 @@
       "bytes": 2430,
       "sha256": "0e76d133778edd303513d180f805cbd56634d88d8991eb094e2946513a8cc5ff"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f14-lead-hair-over-collar-fitted-294fe03d52f2.webp": {
-      "bytes": 2904,
-      "sha256": "294fe03d52f2d72046218f14f6443eaf3ea13df6ef272aa0870af6570b813235"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f14-lead-hair-over-collar-fitted-f6068a8a26ca.webp": {
+      "bytes": 2970,
+      "sha256": "f6068a8a26cad239710082e2a571eac6217c22f369cf438a49e5e776f91c70fe"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f14-lead-jacket-b489ca4d2aca.webp": {
       "bytes": 15884,
@@ -164,9 +164,9 @@
       "bytes": 2442,
       "sha256": "c8c7dd400ad52cc9085f80ff20d4f9c5118cf33c56bf95db386af4772cfe6ddb"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f14-other-behind-other-fitted-9c26ae70a19a.webp": {
-      "bytes": 3358,
-      "sha256": "9c26ae70a19a172e59bce5362ac8d417667ef45da844e540b6ce7a113026289d"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f14-other-behind-other-fitted-364de4a9d453.webp": {
+      "bytes": 3362,
+      "sha256": "364de4a9d453cd43c13389a41cb1defb0871466a6737ab44be5adca842a57d4e"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f14-other-belt-0bbbdbd5c7c4.webp": {
       "bytes": 6202,
@@ -180,9 +180,9 @@
       "bytes": 2442,
       "sha256": "c8c7dd400ad52cc9085f80ff20d4f9c5118cf33c56bf95db386af4772cfe6ddb"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f14-other-hair-over-collar-fitted-9c26ae70a19a.webp": {
-      "bytes": 3358,
-      "sha256": "9c26ae70a19a172e59bce5362ac8d417667ef45da844e540b6ce7a113026289d"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f14-other-hair-over-collar-fitted-364de4a9d453.webp": {
+      "bytes": 3362,
+      "sha256": "364de4a9d453cd43c13389a41cb1defb0871466a6737ab44be5adca842a57d4e"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f14-other-jacket-27085e3d1ca8.webp": {
       "bytes": 14438,
@@ -212,9 +212,9 @@
       "bytes": 2280,
       "sha256": "f7933a3235d809c83f324343b5faa9b1a6771f81c6fc43b1facb6f763d0a6bfc"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f16-lead-behind-lead-fitted-5546b5e3696d.webp": {
-      "bytes": 2874,
-      "sha256": "5546b5e3696d54041c274b18b2b2e82743f6a192b18dd5c44da3a9484df4a50d"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f16-lead-behind-lead-fitted-391a9e3eef4c.webp": {
+      "bytes": 2896,
+      "sha256": "391a9e3eef4cffa834a38e000e430de896b45977dc19757aeaa4eab623a8fb0c"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f16-lead-behind-other-0740845581ef.webp": {
       "bytes": 462,
@@ -232,9 +232,9 @@
       "bytes": 2280,
       "sha256": "f7933a3235d809c83f324343b5faa9b1a6771f81c6fc43b1facb6f763d0a6bfc"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f16-lead-hair-over-collar-fitted-5546b5e3696d.webp": {
-      "bytes": 2874,
-      "sha256": "5546b5e3696d54041c274b18b2b2e82743f6a192b18dd5c44da3a9484df4a50d"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f16-lead-hair-over-collar-fitted-391a9e3eef4c.webp": {
+      "bytes": 2896,
+      "sha256": "391a9e3eef4cffa834a38e000e430de896b45977dc19757aeaa4eab623a8fb0c"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f16-lead-jacket-d1627bda1ac7.webp": {
       "bytes": 15960,
@@ -260,9 +260,9 @@
       "bytes": 2528,
       "sha256": "ffc4c6c8fff30b169057e0a35dc64866b6d197e67f23b81744cffd4d8a9f9243"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f16-other-behind-other-fitted-5d1e469be224.webp": {
-      "bytes": 3262,
-      "sha256": "5d1e469be22479cbb60c164d2d2ed8e44cfa943c1dab9fce69a2c345a352a4b9"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f16-other-behind-other-fitted-0db518ef023c.webp": {
+      "bytes": 3228,
+      "sha256": "0db518ef023c4a1157458b0f750a0110c06873c8dcfe30e50f56b8c45349fc6e"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f16-other-belt-cc025101320b.webp": {
       "bytes": 6738,
@@ -276,9 +276,9 @@
       "bytes": 2528,
       "sha256": "ffc4c6c8fff30b169057e0a35dc64866b6d197e67f23b81744cffd4d8a9f9243"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f16-other-hair-over-collar-fitted-5d1e469be224.webp": {
-      "bytes": 3262,
-      "sha256": "5d1e469be22479cbb60c164d2d2ed8e44cfa943c1dab9fce69a2c345a352a4b9"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f16-other-hair-over-collar-fitted-0db518ef023c.webp": {
+      "bytes": 3228,
+      "sha256": "0db518ef023c4a1157458b0f750a0110c06873c8dcfe30e50f56b8c45349fc6e"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f16-other-jacket-1e6b58a01529.webp": {
       "bytes": 15222,
@@ -308,9 +308,9 @@
       "bytes": 2208,
       "sha256": "26ae7c05f5fd6b4b147208706ed68f8d961e70fdc4c139d71121f32904c07c15"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f20-lead-behind-lead-fitted-48d221615af8.webp": {
-      "bytes": 2868,
-      "sha256": "48d221615af8fb730ccf28e38fc221313ab85afc737c8cb59f32b50e1410bee4"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f20-lead-behind-lead-fitted-193b32713270.webp": {
+      "bytes": 2876,
+      "sha256": "193b32713270886e2e01ae8ddd22941b1466eadd594cda6b6f1d5208977bfc09"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f20-lead-behind-other-9d3e3e01cbc2.webp": {
       "bytes": 568,
@@ -328,9 +328,9 @@
       "bytes": 2208,
       "sha256": "26ae7c05f5fd6b4b147208706ed68f8d961e70fdc4c139d71121f32904c07c15"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f20-lead-hair-over-collar-fitted-48d221615af8.webp": {
-      "bytes": 2868,
-      "sha256": "48d221615af8fb730ccf28e38fc221313ab85afc737c8cb59f32b50e1410bee4"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f20-lead-hair-over-collar-fitted-193b32713270.webp": {
+      "bytes": 2876,
+      "sha256": "193b32713270886e2e01ae8ddd22941b1466eadd594cda6b6f1d5208977bfc09"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f20-lead-jacket-90446fdf7880.webp": {
       "bytes": 15946,
@@ -356,9 +356,9 @@
       "bytes": 2674,
       "sha256": "e948235cbe2a2b6624ffa304f5abab460751087265c315d96f6e2acb46664de4"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f20-other-behind-other-fitted-8b0209a53ec5.webp": {
-      "bytes": 3320,
-      "sha256": "8b0209a53ec531da0084a05433ca1b531640225f9556829dc435bd58ae3235ed"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f20-other-behind-other-fitted-24052d42e036.webp": {
+      "bytes": 3292,
+      "sha256": "24052d42e03685c4bd3cbe91a027fb96d7d7562cfb0e0f63194d237df2924bfb"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f20-other-belt-1d731036ec38.webp": {
       "bytes": 7426,
@@ -372,9 +372,9 @@
       "bytes": 2674,
       "sha256": "e948235cbe2a2b6624ffa304f5abab460751087265c315d96f6e2acb46664de4"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f20-other-hair-over-collar-fitted-8b0209a53ec5.webp": {
-      "bytes": 3320,
-      "sha256": "8b0209a53ec531da0084a05433ca1b531640225f9556829dc435bd58ae3235ed"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f20-other-hair-over-collar-fitted-24052d42e036.webp": {
+      "bytes": 3292,
+      "sha256": "24052d42e03685c4bd3cbe91a027fb96d7d7562cfb0e0f63194d237df2924bfb"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f20-other-jacket-67819d08afc7.webp": {
       "bytes": 15514,
@@ -404,9 +404,9 @@
       "bytes": 3716,
       "sha256": "25dd56ca04b9419a053b562a51dd0e87658541d04a8a3b7b7023fee31f5fa04a"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f26-lead-behind-lead-fitted-7fba7ce46224.webp": {
-      "bytes": 4542,
-      "sha256": "7fba7ce4622448ddf726a9a19bd3449052ea975b86b387427d43ce673b9583e8"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f26-lead-behind-lead-fitted-3d5ddb2ac5d3.webp": {
+      "bytes": 4558,
+      "sha256": "3d5ddb2ac5d37037102b2fb8aa7dd98f87f90bcde2d9d881574b90cffebc28a6"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f26-lead-behind-other-7aa9e877fdf6.webp": {
       "bytes": 898,
@@ -424,9 +424,9 @@
       "bytes": 2328,
       "sha256": "dacd456dbfca0bfe478167dd82533493187fd31166092a5e1051f65d47acddda"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f26-lead-hair-over-collar-fitted-8dd2153037a1.webp": {
-      "bytes": 2920,
-      "sha256": "8dd2153037a1f3e3b1d5fac149e97b241c57ecc3924bd30d7d328541920d7c8e"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f26-lead-hair-over-collar-fitted-dc294b6ebaa9.webp": {
+      "bytes": 2914,
+      "sha256": "dc294b6ebaa9f5826e8472c88ac869492e1d9777a1445e185e7fd9aefb18c6e8"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f26-lead-jacket-3cb9f6261dde.webp": {
       "bytes": 16980,
@@ -452,9 +452,9 @@
       "bytes": 2724,
       "sha256": "ffd8b9c97560907fa481e314cd8d7a8b5451dfe18efc73c465bd7a1eb4cfebe2"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f26-other-behind-other-fitted-f6e6d5329a65.webp": {
-      "bytes": 3458,
-      "sha256": "f6e6d5329a6550b53b2d8990b963fbedcc5e948b90d2735e5be5def0e6395945"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f26-other-behind-other-fitted-22e77df656fd.webp": {
+      "bytes": 3466,
+      "sha256": "22e77df656fde0a2c7a0841c46a47356ab5c43c28d8dd953abfd332366f68a3c"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f26-other-belt-e6b6dd08ac8f.webp": {
       "bytes": 8064,
@@ -468,9 +468,9 @@
       "bytes": 2724,
       "sha256": "ffd8b9c97560907fa481e314cd8d7a8b5451dfe18efc73c465bd7a1eb4cfebe2"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f26-other-hair-over-collar-fitted-f6e6d5329a65.webp": {
-      "bytes": 3458,
-      "sha256": "f6e6d5329a6550b53b2d8990b963fbedcc5e948b90d2735e5be5def0e6395945"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f26-other-hair-over-collar-fitted-22e77df656fd.webp": {
+      "bytes": 3466,
+      "sha256": "22e77df656fde0a2c7a0841c46a47356ab5c43c28d8dd953abfd332366f68a3c"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f26-other-jacket-b96613707892.webp": {
       "bytes": 14958,
@@ -500,9 +500,9 @@
       "bytes": 3606,
       "sha256": "2c8e3cf75bfbe5bfb4bf41522189ba73ce0b16e3a4775463da4ef8cd405257b2"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f32-lead-behind-lead-fitted-20f8cd7c0ab6.webp": {
-      "bytes": 4326,
-      "sha256": "20f8cd7c0ab6cf9d2aca4ba27ba819cfdd2aaf7db2a4edf71c04b216e57d71a8"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f32-lead-behind-lead-fitted-dea399249adc.webp": {
+      "bytes": 4338,
+      "sha256": "dea399249adc6029f441ab4163ee6ed5a34876191bcfd3f250a7d5df9ba83e26"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f32-lead-behind-other-c690a57e40a2.webp": {
       "bytes": 566,
@@ -520,9 +520,9 @@
       "bytes": 2406,
       "sha256": "be3c0898b7823b06ada1d349d0b671591397f33a246bea346c340cd822f78b99"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f32-lead-hair-over-collar-fitted-718c10c6b9bc.webp": {
-      "bytes": 3122,
-      "sha256": "718c10c6b9bc512573b7957a90b58500a63e2914fc743127c86fb8a6e89168cd"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f32-lead-hair-over-collar-fitted-e87a24e0a00c.webp": {
+      "bytes": 3146,
+      "sha256": "e87a24e0a00cf3b612d663ada9614f7e5b9d15d91366361274a76c58e4713442"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f32-lead-jacket-2b91e8627d0c.webp": {
       "bytes": 16788,
@@ -548,9 +548,9 @@
       "bytes": 4732,
       "sha256": "9f0126b0e097f3b0efccdb3d0ed75c7a9cd12c5bae7ccb53aa0734ccb389c88b"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f32-other-behind-other-fitted-868e6d809391.webp": {
-      "bytes": 5586,
-      "sha256": "868e6d809391ee940651c5d218335fd8baf5f26068efa4422519cf02e31664fa"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f32-other-behind-other-fitted-400386ee81d5.webp": {
+      "bytes": 5630,
+      "sha256": "400386ee81d5bae2c7fad630768fd30a6ab6516ca65bd223f035340275f2e28f"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f32-other-belt-2b3228f56223.webp": {
       "bytes": 7646,
@@ -564,9 +564,9 @@
       "bytes": 3084,
       "sha256": "e149899490b4005488777133101ca92390b878631e97ccc4ada2ef1cef0b5b94"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f32-other-hair-over-collar-fitted-5c7d3db46c9d.webp": {
-      "bytes": 3938,
-      "sha256": "5c7d3db46c9dae8a627cb78a678e34d92055a750bd91b629c3c7f4861ec20380"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f32-other-hair-over-collar-fitted-3c461df554ba.webp": {
+      "bytes": 3920,
+      "sha256": "3c461df554ba466dc994eccf90d232c3fe638d8df09ce3e04028c232efa075f7"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f32-other-jacket-df2f8e7e1502.webp": {
       "bytes": 15772,
@@ -596,9 +596,9 @@
       "bytes": 2670,
       "sha256": "17e325c5c6be56edcfca5f8336810d3d1f8e883512dd00b8b122e97e12b08d38"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f35-lead-behind-lead-fitted-219fa0b65917.webp": {
-      "bytes": 3366,
-      "sha256": "219fa0b65917771db85a1eda805ca193c1624b9b3797f57593f6b5362fadd86e"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f35-lead-behind-lead-fitted-ed5cf9cb9606.webp": {
+      "bytes": 3362,
+      "sha256": "ed5cf9cb960643deca91b0133264ea474f46089b8c33d3e604144dfd09f68a45"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f35-lead-behind-other-5a23fc558b6a.webp": {
       "bytes": 60,
@@ -616,9 +616,9 @@
       "bytes": 2670,
       "sha256": "17e325c5c6be56edcfca5f8336810d3d1f8e883512dd00b8b122e97e12b08d38"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f35-lead-hair-over-collar-fitted-219fa0b65917.webp": {
-      "bytes": 3366,
-      "sha256": "219fa0b65917771db85a1eda805ca193c1624b9b3797f57593f6b5362fadd86e"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f35-lead-hair-over-collar-fitted-ed5cf9cb9606.webp": {
+      "bytes": 3362,
+      "sha256": "ed5cf9cb960643deca91b0133264ea474f46089b8c33d3e604144dfd09f68a45"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f35-lead-jacket-de71e4158ec3.webp": {
       "bytes": 17160,
@@ -644,9 +644,9 @@
       "bytes": 3346,
       "sha256": "a5f82d343566ddbf2cfac2ca1d87b308408fce5d7d6642d2f134cff78ca46cbb"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f35-other-behind-other-fitted-efa0f433aa82.webp": {
-      "bytes": 4096,
-      "sha256": "efa0f433aa829f4809b538219df26e9d83732b468aaa1de5a94ee26684cc1da9"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f35-other-behind-other-fitted-40f09c90cd37.webp": {
+      "bytes": 4112,
+      "sha256": "40f09c90cd3717844cc645ac25b139cef4e6ae337c8bda27c6ac85245a8f7e10"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f35-other-belt-76baa20ff2a2.webp": {
       "bytes": 6760,
@@ -660,9 +660,9 @@
       "bytes": 3346,
       "sha256": "a5f82d343566ddbf2cfac2ca1d87b308408fce5d7d6642d2f134cff78ca46cbb"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f35-other-hair-over-collar-fitted-efa0f433aa82.webp": {
-      "bytes": 4096,
-      "sha256": "efa0f433aa829f4809b538219df26e9d83732b468aaa1de5a94ee26684cc1da9"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f35-other-hair-over-collar-fitted-40f09c90cd37.webp": {
+      "bytes": 4112,
+      "sha256": "40f09c90cd3717844cc645ac25b139cef4e6ae337c8bda27c6ac85245a8f7e10"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f35-other-jacket-9f2567f81796.webp": {
       "bytes": 16270,
@@ -692,9 +692,9 @@
       "bytes": 4058,
       "sha256": "803e6d0c3e318e16b5b0616801bd9e22f40252bcf43ac2012abaca5e2c4f7cde"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f45-lead-behind-lead-fitted-f452d5eca12d.webp": {
-      "bytes": 4842,
-      "sha256": "f452d5eca12dc56b67c62b067219963e866e95e93d0d0d586a9a6f30cca203c8"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f45-lead-behind-lead-fitted-d9104a4e87fe.webp": {
+      "bytes": 4836,
+      "sha256": "d9104a4e87fe33cde59967694bd7544046342805ddfa8666297c0f720c9b5a0d"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f45-lead-behind-other-1dfd9b7acf53.webp": {
       "bytes": 564,
@@ -712,9 +712,9 @@
       "bytes": 3030,
       "sha256": "4dd0ba37d8773d32885c904fcdbe4287b1516c141884d30269c5ae2ae4b52750"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f45-lead-hair-over-collar-fitted-2585b9fd9a1a.webp": {
-      "bytes": 3386,
-      "sha256": "2585b9fd9a1a44ae5595dece3382ef8fa192ea10b058fafc377d52189952bd2a"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f45-lead-hair-over-collar-fitted-4a53cf800c81.webp": {
+      "bytes": 3402,
+      "sha256": "4a53cf800c81c73c445714571a17407be057e3bbb65c23bccb95152889ba28ba"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f45-lead-jacket-9937bc70d8d6.webp": {
       "bytes": 16956,
@@ -740,9 +740,9 @@
       "bytes": 3102,
       "sha256": "96c12dc6f1c2e21603834e5bcb084cb238bc616a8f8c81427343dfb88efe6c9b"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f45-other-behind-other-fitted-5716d6918b19.webp": {
-      "bytes": 3876,
-      "sha256": "5716d6918b1977d610869db177e3ecf9ef16fdd589ed8834eba023beae98eebc"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f45-other-behind-other-fitted-d42bf455c76c.webp": {
+      "bytes": 3886,
+      "sha256": "d42bf455c76ce92a8028241da3dbe87f75b685dd75b63b67d3bb6cf1760e7569"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f45-other-belt-2a052a5b13bd.webp": {
       "bytes": 6864,
@@ -756,9 +756,9 @@
       "bytes": 3102,
       "sha256": "96c12dc6f1c2e21603834e5bcb084cb238bc616a8f8c81427343dfb88efe6c9b"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f45-other-hair-over-collar-fitted-5716d6918b19.webp": {
-      "bytes": 3876,
-      "sha256": "5716d6918b1977d610869db177e3ecf9ef16fdd589ed8834eba023beae98eebc"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f45-other-hair-over-collar-fitted-d42bf455c76c.webp": {
+      "bytes": 3886,
+      "sha256": "d42bf455c76ce92a8028241da3dbe87f75b685dd75b63b67d3bb6cf1760e7569"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f45-other-jacket-f0915e38319e.webp": {
       "bytes": 15532,
@@ -788,9 +788,9 @@
       "bytes": 3142,
       "sha256": "1cf38c3b012cffe3e1e7d6cc3a5568559b11e08ad9fca32e96779bf58bc18879"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f50-lead-behind-lead-fitted-2d3daa223485.webp": {
-      "bytes": 3522,
-      "sha256": "2d3daa2234851487e4084b3e345ab6647a9385b607bfa697dd32f4a2370d3fcc"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f50-lead-behind-lead-fitted-cb091d1b3f5d.webp": {
+      "bytes": 3496,
+      "sha256": "cb091d1b3f5dd776fc48cff724c33e68b2b0603f53012530b6a0a22aa693aee5"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f50-lead-behind-other-a6c078642726.webp": {
       "bytes": 196,
@@ -808,9 +808,9 @@
       "bytes": 3142,
       "sha256": "1cf38c3b012cffe3e1e7d6cc3a5568559b11e08ad9fca32e96779bf58bc18879"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f50-lead-hair-over-collar-fitted-2d3daa223485.webp": {
-      "bytes": 3522,
-      "sha256": "2d3daa2234851487e4084b3e345ab6647a9385b607bfa697dd32f4a2370d3fcc"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f50-lead-hair-over-collar-fitted-cb091d1b3f5d.webp": {
+      "bytes": 3496,
+      "sha256": "cb091d1b3f5dd776fc48cff724c33e68b2b0603f53012530b6a0a22aa693aee5"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f50-lead-jacket-008ac0c1dbd4.webp": {
       "bytes": 16446,
@@ -836,9 +836,9 @@
       "bytes": 3242,
       "sha256": "fa52886270682af2520baf8910617607cc4c5a72a8386c020528d19fd133d257"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f50-other-behind-other-fitted-bdfc88e3bdb7.webp": {
-      "bytes": 3956,
-      "sha256": "bdfc88e3bdb7796f801ca5b1a16d9d2444da68fad5f15882a2cd3d6179703a41"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f50-other-behind-other-fitted-b57bd02b6006.webp": {
+      "bytes": 3972,
+      "sha256": "b57bd02b60062d25d47fd6ea2b8fa7cc5e4be422c7eb666770969d76f57338db"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f50-other-belt-f706a3f329ca.webp": {
       "bytes": 6854,
@@ -852,9 +852,9 @@
       "bytes": 3242,
       "sha256": "fa52886270682af2520baf8910617607cc4c5a72a8386c020528d19fd133d257"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f50-other-hair-over-collar-fitted-bdfc88e3bdb7.webp": {
-      "bytes": 3956,
-      "sha256": "bdfc88e3bdb7796f801ca5b1a16d9d2444da68fad5f15882a2cd3d6179703a41"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f50-other-hair-over-collar-fitted-b57bd02b6006.webp": {
+      "bytes": 3972,
+      "sha256": "b57bd02b60062d25d47fd6ea2b8fa7cc5e4be422c7eb666770969d76f57338db"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f50-other-jacket-96f78fa635db.webp": {
       "bytes": 15548,
@@ -884,9 +884,9 @@
       "bytes": 2908,
       "sha256": "0652fb5f2c54b88b6e3712f032d2c22ac91329d23270d4bab0fa6600b70da48b"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f54-lead-behind-lead-fitted-ac58103eaf81.webp": {
-      "bytes": 3514,
-      "sha256": "ac58103eaf8194de58c88d48c908817173aee5f1dbe3bfcbb002ca30b0ea2150"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f54-lead-behind-lead-fitted-6140738cf428.webp": {
+      "bytes": 3246,
+      "sha256": "6140738cf428b4468fe2bf55e945055be13077bdc5becf74a075ba5c0d070382"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f54-lead-behind-other-e70a5f039dff.webp": {
       "bytes": 198,
@@ -904,9 +904,9 @@
       "bytes": 2908,
       "sha256": "0652fb5f2c54b88b6e3712f032d2c22ac91329d23270d4bab0fa6600b70da48b"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f54-lead-hair-over-collar-fitted-ac58103eaf81.webp": {
-      "bytes": 3514,
-      "sha256": "ac58103eaf8194de58c88d48c908817173aee5f1dbe3bfcbb002ca30b0ea2150"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f54-lead-hair-over-collar-fitted-6140738cf428.webp": {
+      "bytes": 3246,
+      "sha256": "6140738cf428b4468fe2bf55e945055be13077bdc5becf74a075ba5c0d070382"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f54-lead-jacket-d6e61697d507.webp": {
       "bytes": 16378,
@@ -932,9 +932,9 @@
       "bytes": 3020,
       "sha256": "18c0d1e6ff60aa1174bc09f470f0e5678b5d0b21853a1f4abad1aa9a75f9307a"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f54-other-behind-other-fitted-f1f2fdedf91a.webp": {
-      "bytes": 3770,
-      "sha256": "f1f2fdedf91a10927ff224d564c76c949b58e8637a5100d4d63b62265a464798"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f54-other-behind-other-fitted-9a26131a9294.webp": {
+      "bytes": 3748,
+      "sha256": "9a26131a9294abe90430a312b2de136e47eea0f50a0b0fffe9ec45e99e43954e"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f54-other-belt-3bb3cff0a30a.webp": {
       "bytes": 6810,
@@ -948,9 +948,9 @@
       "bytes": 3020,
       "sha256": "18c0d1e6ff60aa1174bc09f470f0e5678b5d0b21853a1f4abad1aa9a75f9307a"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f54-other-hair-over-collar-fitted-f1f2fdedf91a.webp": {
-      "bytes": 3770,
-      "sha256": "f1f2fdedf91a10927ff224d564c76c949b58e8637a5100d4d63b62265a464798"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f54-other-hair-over-collar-fitted-9a26131a9294.webp": {
+      "bytes": 3748,
+      "sha256": "9a26131a9294abe90430a312b2de136e47eea0f50a0b0fffe9ec45e99e43954e"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f54-other-jacket-64119b8ab26f.webp": {
       "bytes": 15488,
@@ -980,9 +980,9 @@
       "bytes": 2564,
       "sha256": "0af0cb10fad353f0f12a1ffaecc2c9a3e9e6a9e9510ccc4646da9c3ee66edf09"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f57-lead-behind-lead-fitted-a724056a3528.webp": {
-      "bytes": 3126,
-      "sha256": "a724056a3528ac75c97cefa272e0a9205ef2af92558ac0de92b1a6af1412f9b6"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f57-lead-behind-lead-fitted-00d02e3f331d.webp": {
+      "bytes": 3116,
+      "sha256": "00d02e3f331db8a03e8c1e2efb8f281ff2d28499b521c84b004174c091cf0fe7"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f57-lead-behind-other-7b8baa567486.webp": {
       "bytes": 194,
@@ -1000,9 +1000,9 @@
       "bytes": 2564,
       "sha256": "0af0cb10fad353f0f12a1ffaecc2c9a3e9e6a9e9510ccc4646da9c3ee66edf09"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f57-lead-hair-over-collar-fitted-a724056a3528.webp": {
-      "bytes": 3126,
-      "sha256": "a724056a3528ac75c97cefa272e0a9205ef2af92558ac0de92b1a6af1412f9b6"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f57-lead-hair-over-collar-fitted-00d02e3f331d.webp": {
+      "bytes": 3116,
+      "sha256": "00d02e3f331db8a03e8c1e2efb8f281ff2d28499b521c84b004174c091cf0fe7"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f57-lead-jacket-283800dcab4a.webp": {
       "bytes": 15710,
@@ -1028,9 +1028,9 @@
       "bytes": 2934,
       "sha256": "900b7f7244b9b2cfdf743a43c42a1043077e0ca94ece5b611b87eb7d429eb881"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f57-other-behind-other-fitted-e265fd29208a.webp": {
-      "bytes": 3598,
-      "sha256": "e265fd29208a1aa97cc67ac90dc9c207c828656aa0b035230dc68a16185e4c85"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f57-other-behind-other-fitted-fe405962be78.webp": {
+      "bytes": 3566,
+      "sha256": "fe405962be7843f8dac44a4838ca6dab309f418f9fa6591574ac247bd2710b2e"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f57-other-belt-496b38ce8037.webp": {
       "bytes": 8082,
@@ -1044,9 +1044,9 @@
       "bytes": 2934,
       "sha256": "900b7f7244b9b2cfdf743a43c42a1043077e0ca94ece5b611b87eb7d429eb881"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f57-other-hair-over-collar-fitted-e265fd29208a.webp": {
-      "bytes": 3598,
-      "sha256": "e265fd29208a1aa97cc67ac90dc9c207c828656aa0b035230dc68a16185e4c85"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f57-other-hair-over-collar-fitted-fe405962be78.webp": {
+      "bytes": 3566,
+      "sha256": "fe405962be7843f8dac44a4838ca6dab309f418f9fa6591574ac247bd2710b2e"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f57-other-jacket-70d2cb800b1e.webp": {
       "bytes": 14542,
@@ -1076,9 +1076,9 @@
       "bytes": 2342,
       "sha256": "efa0e9c1612951fc3dd2b96b14a68f19a3bf414488c3dd216c61be6d3c8f9a60"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f60-lead-behind-lead-fitted-873339398cd6.webp": {
-      "bytes": 2816,
-      "sha256": "873339398cd6d5eec166c61807ea8e465a7e8860494bb7942392da2724314045"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f60-lead-behind-lead-fitted-1976a31640f4.webp": {
+      "bytes": 2834,
+      "sha256": "1976a31640f4d22dfda57eaedca23ca0be20ee78b7f50b75a564afe7ded49339"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f60-lead-behind-other-d32136507fa2.webp": {
       "bytes": 144,
@@ -1096,9 +1096,9 @@
       "bytes": 2342,
       "sha256": "efa0e9c1612951fc3dd2b96b14a68f19a3bf414488c3dd216c61be6d3c8f9a60"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f60-lead-hair-over-collar-fitted-873339398cd6.webp": {
-      "bytes": 2816,
-      "sha256": "873339398cd6d5eec166c61807ea8e465a7e8860494bb7942392da2724314045"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f60-lead-hair-over-collar-fitted-1976a31640f4.webp": {
+      "bytes": 2834,
+      "sha256": "1976a31640f4d22dfda57eaedca23ca0be20ee78b7f50b75a564afe7ded49339"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f60-lead-jacket-9b43cf02b161.webp": {
       "bytes": 14812,
@@ -1124,9 +1124,9 @@
       "bytes": 2676,
       "sha256": "c2fd6846e7405afca3cc79ebf531d0ed2211253f333ad385e0d8d3082ff81ec0"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f60-other-behind-other-fitted-a732b4f363aa.webp": {
-      "bytes": 3672,
-      "sha256": "a732b4f363aa823bfaff40d9dae427b775a0b541e8ecf09ee6f82117114d61ca"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f60-other-behind-other-fitted-55bef62dd257.webp": {
+      "bytes": 3358,
+      "sha256": "55bef62dd257702c2f1f96bf94aa803368a79a45e597284b1b3e438c8f33c73b"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f60-other-belt-76b14ff29cc9.webp": {
       "bytes": 8226,
@@ -1140,9 +1140,9 @@
       "bytes": 2676,
       "sha256": "c2fd6846e7405afca3cc79ebf531d0ed2211253f333ad385e0d8d3082ff81ec0"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f60-other-hair-over-collar-fitted-a732b4f363aa.webp": {
-      "bytes": 3672,
-      "sha256": "a732b4f363aa823bfaff40d9dae427b775a0b541e8ecf09ee6f82117114d61ca"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f60-other-hair-over-collar-fitted-55bef62dd257.webp": {
+      "bytes": 3358,
+      "sha256": "55bef62dd257702c2f1f96bf94aa803368a79a45e597284b1b3e438c8f33c73b"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f60-other-jacket-b434bbdebd04.webp": {
       "bytes": 13408,
@@ -1172,9 +1172,9 @@
       "bytes": 2324,
       "sha256": "21476a8397c5dece29bb8994a2f6e2c261908ed928b45cd155210f3ed25b27a9"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f61-lead-behind-lead-fitted-f4496d33deed.webp": {
-      "bytes": 2826,
-      "sha256": "f4496d33deed444dba61839333f584629531f2465bf5b85c0f8096f9f18b2fdd"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f61-lead-behind-lead-fitted-e4f39567c416.webp": {
+      "bytes": 2838,
+      "sha256": "e4f39567c416ab457f128f8fd47dcf380ee3f028306ae6395e008c29e7ef5644"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f61-lead-behind-other-f7cb7c22f43a.webp": {
       "bytes": 116,
@@ -1192,9 +1192,9 @@
       "bytes": 2324,
       "sha256": "21476a8397c5dece29bb8994a2f6e2c261908ed928b45cd155210f3ed25b27a9"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f61-lead-hair-over-collar-fitted-f4496d33deed.webp": {
-      "bytes": 2826,
-      "sha256": "f4496d33deed444dba61839333f584629531f2465bf5b85c0f8096f9f18b2fdd"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f61-lead-hair-over-collar-fitted-e4f39567c416.webp": {
+      "bytes": 2838,
+      "sha256": "e4f39567c416ab457f128f8fd47dcf380ee3f028306ae6395e008c29e7ef5644"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f61-lead-jacket-ddcbe22c3912.webp": {
       "bytes": 14482,
@@ -1220,9 +1220,9 @@
       "bytes": 2506,
       "sha256": "14cde3c499d4fa50efd68555e4746465ee9e1fb0f0ab3a2c2c13370f083a5b48"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f61-other-behind-other-fitted-9814a8163061.webp": {
-      "bytes": 3118,
-      "sha256": "9814a8163061efda4a00b694f978c7b20e66668a45327a32f12cc3222bae9237"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f61-other-behind-other-fitted-02bdae79598e.webp": {
+      "bytes": 3132,
+      "sha256": "02bdae79598e772a15c3f04a95498e752ccbf9942214ebbc071a884ae283a789"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f61-other-belt-385b549cf45b.webp": {
       "bytes": 7742,
@@ -1236,9 +1236,9 @@
       "bytes": 2506,
       "sha256": "14cde3c499d4fa50efd68555e4746465ee9e1fb0f0ab3a2c2c13370f083a5b48"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f61-other-hair-over-collar-fitted-9814a8163061.webp": {
-      "bytes": 3118,
-      "sha256": "9814a8163061efda4a00b694f978c7b20e66668a45327a32f12cc3222bae9237"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f61-other-hair-over-collar-fitted-02bdae79598e.webp": {
+      "bytes": 3132,
+      "sha256": "02bdae79598e772a15c3f04a95498e752ccbf9942214ebbc071a884ae283a789"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f61-other-jacket-2f4469fd351d.webp": {
       "bytes": 13226,
@@ -1268,9 +1268,9 @@
       "bytes": 2268,
       "sha256": "508760c2223a5aea2c7841572b5a29069c8abd264ede813ffc17343ad5c306e5"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f62-lead-behind-lead-fitted-f906360c0b04.webp": {
-      "bytes": 2914,
-      "sha256": "f906360c0b04a4f3fcaf1620a60e3b76666896460e723af51e6e76ac154e4d66"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f62-lead-behind-lead-fitted-fe5b424e0381.webp": {
+      "bytes": 2920,
+      "sha256": "fe5b424e0381846de2f0dade556bc92535d5a3ca344f2343ad90678c3d9b9890"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f62-lead-behind-other-c033cfafe76b.webp": {
       "bytes": 120,
@@ -1288,9 +1288,9 @@
       "bytes": 2268,
       "sha256": "508760c2223a5aea2c7841572b5a29069c8abd264ede813ffc17343ad5c306e5"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f62-lead-hair-over-collar-fitted-f906360c0b04.webp": {
-      "bytes": 2914,
-      "sha256": "f906360c0b04a4f3fcaf1620a60e3b76666896460e723af51e6e76ac154e4d66"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f62-lead-hair-over-collar-fitted-fe5b424e0381.webp": {
+      "bytes": 2920,
+      "sha256": "fe5b424e0381846de2f0dade556bc92535d5a3ca344f2343ad90678c3d9b9890"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f62-lead-jacket-fa040b20039a.webp": {
       "bytes": 14350,
@@ -1316,9 +1316,9 @@
       "bytes": 2544,
       "sha256": "e370de4ddff699c171a1c1c07332f67be749d7180e4e1c443a829cbb9dd2a9c9"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f62-other-behind-other-fitted-fa3cf2586d47.webp": {
-      "bytes": 3250,
-      "sha256": "fa3cf2586d477dc66b16162987fda6d3a22cf028976c8c622b7e167ccb38df43"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f62-other-behind-other-fitted-ba6205b02b8c.webp": {
+      "bytes": 3230,
+      "sha256": "ba6205b02b8cecd4bb3ca4395bdc99e8b51967eeb17cdcee0bd5a621c8911ca7"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f62-other-belt-e881d790095a.webp": {
       "bytes": 6860,
@@ -1332,9 +1332,9 @@
       "bytes": 2544,
       "sha256": "e370de4ddff699c171a1c1c07332f67be749d7180e4e1c443a829cbb9dd2a9c9"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f62-other-hair-over-collar-fitted-fa3cf2586d47.webp": {
-      "bytes": 3250,
-      "sha256": "fa3cf2586d477dc66b16162987fda6d3a22cf028976c8c622b7e167ccb38df43"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f62-other-hair-over-collar-fitted-ba6205b02b8c.webp": {
+      "bytes": 3230,
+      "sha256": "ba6205b02b8cecd4bb3ca4395bdc99e8b51967eeb17cdcee0bd5a621c8911ca7"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f62-other-jacket-7be9bc2df094.webp": {
       "bytes": 13328,
@@ -1364,9 +1364,9 @@
       "bytes": 2398,
       "sha256": "cab83ade1274f9971e519902ef86752d07ffd3b38fa6fdf1f7f88f599d37eb27"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f64-lead-behind-lead-fitted-250e32954727.webp": {
-      "bytes": 2954,
-      "sha256": "250e32954727848e372acfd639bd32c1a187c09d67fd1e3da892f6bd83abf741"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f64-lead-behind-lead-fitted-0f589471fee9.webp": {
+      "bytes": 2978,
+      "sha256": "0f589471fee95560c8e7835f65df658c8aac19847b0c69c7eec2d9270860f599"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f64-lead-behind-other-86be52bdb754.webp": {
       "bytes": 34,
@@ -1384,9 +1384,9 @@
       "bytes": 2398,
       "sha256": "cab83ade1274f9971e519902ef86752d07ffd3b38fa6fdf1f7f88f599d37eb27"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f64-lead-hair-over-collar-fitted-250e32954727.webp": {
-      "bytes": 2954,
-      "sha256": "250e32954727848e372acfd639bd32c1a187c09d67fd1e3da892f6bd83abf741"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f64-lead-hair-over-collar-fitted-0f589471fee9.webp": {
+      "bytes": 2978,
+      "sha256": "0f589471fee95560c8e7835f65df658c8aac19847b0c69c7eec2d9270860f599"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f64-lead-jacket-8cde9c8a26c8.webp": {
       "bytes": 13378,
@@ -1412,9 +1412,9 @@
       "bytes": 2470,
       "sha256": "cb85016d8b7af303a0a99cfba40a2e8618aaf0eb10933dba2be029c5caff0e0b"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f64-other-behind-other-fitted-218ba8a974e4.webp": {
-      "bytes": 3100,
-      "sha256": "218ba8a974e43273676aae97f4a10402c70b6ad719600f6de03a59a7f6bf627b"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f64-other-behind-other-fitted-c9111b7ad8d3.webp": {
+      "bytes": 3116,
+      "sha256": "c9111b7ad8d34b63f170ed0edec5547faf8ad35d667ea8cd88fda989428ea23d"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f64-other-belt-2de9fcb14cd9.webp": {
       "bytes": 6434,
@@ -1428,9 +1428,9 @@
       "bytes": 2470,
       "sha256": "cb85016d8b7af303a0a99cfba40a2e8618aaf0eb10933dba2be029c5caff0e0b"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f64-other-hair-over-collar-fitted-218ba8a974e4.webp": {
-      "bytes": 3100,
-      "sha256": "218ba8a974e43273676aae97f4a10402c70b6ad719600f6de03a59a7f6bf627b"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f64-other-hair-over-collar-fitted-c9111b7ad8d3.webp": {
+      "bytes": 3116,
+      "sha256": "c9111b7ad8d34b63f170ed0edec5547faf8ad35d667ea8cd88fda989428ea23d"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f64-other-jacket-02d1aeca4b3c.webp": {
       "bytes": 12840,
@@ -1460,9 +1460,9 @@
       "bytes": 2346,
       "sha256": "cd42d2d98cc8d2d88b43d2e98e8d0865bcce503085c9a7317a156365d1e47cf0"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f67-lead-behind-lead-fitted-841a88109dda.webp": {
-      "bytes": 3038,
-      "sha256": "841a88109dda90fe89f56a9dab25f73007d1556a37e61156cc51f2a493401aab"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f67-lead-behind-lead-fitted-a5b126c925b8.webp": {
+      "bytes": 3028,
+      "sha256": "a5b126c925b8f7472b592f581f45b3575118acb5d94df35fc1e8a72eb14e1b59"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f67-lead-behind-other-86be52bdb754.webp": {
       "bytes": 34,
@@ -1480,9 +1480,9 @@
       "bytes": 2346,
       "sha256": "cd42d2d98cc8d2d88b43d2e98e8d0865bcce503085c9a7317a156365d1e47cf0"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f67-lead-hair-over-collar-fitted-841a88109dda.webp": {
-      "bytes": 3038,
-      "sha256": "841a88109dda90fe89f56a9dab25f73007d1556a37e61156cc51f2a493401aab"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f67-lead-hair-over-collar-fitted-a5b126c925b8.webp": {
+      "bytes": 3028,
+      "sha256": "a5b126c925b8f7472b592f581f45b3575118acb5d94df35fc1e8a72eb14e1b59"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f67-lead-jacket-2849315958ac.webp": {
       "bytes": 14160,
@@ -1508,9 +1508,9 @@
       "bytes": 2234,
       "sha256": "e57c63e5028232bcf1ca02b49d9a81c3ed02d60a0abb4a408035981d02f80cc3"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f67-other-behind-other-fitted-bc5ed4feb6ef.webp": {
-      "bytes": 3226,
-      "sha256": "bc5ed4feb6ef7245da8435d7d5858e78dbf8717ff98ed16aff4de14d28789df1"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f67-other-behind-other-fitted-7ea2ea0a6d4a.webp": {
+      "bytes": 3224,
+      "sha256": "7ea2ea0a6d4a776f0225ced957b6d726c1f17648574a600e3973561aeaac7cbe"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f67-other-belt-6d8ff6926bbc.webp": {
       "bytes": 5956,
@@ -1524,9 +1524,9 @@
       "bytes": 2234,
       "sha256": "e57c63e5028232bcf1ca02b49d9a81c3ed02d60a0abb4a408035981d02f80cc3"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f67-other-hair-over-collar-fitted-bc5ed4feb6ef.webp": {
-      "bytes": 3226,
-      "sha256": "bc5ed4feb6ef7245da8435d7d5858e78dbf8717ff98ed16aff4de14d28789df1"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f67-other-hair-over-collar-fitted-7ea2ea0a6d4a.webp": {
+      "bytes": 3224,
+      "sha256": "7ea2ea0a6d4a776f0225ced957b6d726c1f17648574a600e3973561aeaac7cbe"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f67-other-jacket-5a47b454c5c2.webp": {
       "bytes": 12410,
@@ -1556,9 +1556,9 @@
       "bytes": 2288,
       "sha256": "29d3cccdefa9fbcf2415aee9256141847799f95e8fcb7620e76241e129da50bd"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f69-lead-behind-lead-fitted-f6543cb64484.webp": {
-      "bytes": 2916,
-      "sha256": "f6543cb64484d0e5cacf769ad8957e9724d99af75c24154a3657ca247a3b6d4d"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f69-lead-behind-lead-fitted-11b3b6224e1d.webp": {
+      "bytes": 2958,
+      "sha256": "11b3b6224e1d993b09fe038a74432848c715bb04f97f12574ceae0803007ca0b"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f69-lead-behind-other-86be52bdb754.webp": {
       "bytes": 34,
@@ -1576,9 +1576,9 @@
       "bytes": 2288,
       "sha256": "29d3cccdefa9fbcf2415aee9256141847799f95e8fcb7620e76241e129da50bd"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f69-lead-hair-over-collar-fitted-f6543cb64484.webp": {
-      "bytes": 2916,
-      "sha256": "f6543cb64484d0e5cacf769ad8957e9724d99af75c24154a3657ca247a3b6d4d"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f69-lead-hair-over-collar-fitted-11b3b6224e1d.webp": {
+      "bytes": 2958,
+      "sha256": "11b3b6224e1d993b09fe038a74432848c715bb04f97f12574ceae0803007ca0b"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f69-lead-jacket-1c1646d3891e.webp": {
       "bytes": 14384,
@@ -1604,9 +1604,9 @@
       "bytes": 1996,
       "sha256": "235eb016a6eb96d5cd55ee00ef5d57c61130c86e3b2cb70fec1587d0594308e9"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f69-other-behind-other-fitted-8df6bcb40bcf.webp": {
-      "bytes": 2950,
-      "sha256": "8df6bcb40bcf566700069b58b17d5bbb1f266236860c007b8a4564cebab9275f"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f69-other-behind-other-fitted-a792e916b04b.webp": {
+      "bytes": 2980,
+      "sha256": "a792e916b04b23eaf36b459c6f50f8b04bd657125f1934e1c6d3ab78595e2522"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f69-other-belt-f061374f3e8c.webp": {
       "bytes": 7138,
@@ -1620,9 +1620,9 @@
       "bytes": 1996,
       "sha256": "235eb016a6eb96d5cd55ee00ef5d57c61130c86e3b2cb70fec1587d0594308e9"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f69-other-hair-over-collar-fitted-8df6bcb40bcf.webp": {
-      "bytes": 2950,
-      "sha256": "8df6bcb40bcf566700069b58b17d5bbb1f266236860c007b8a4564cebab9275f"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f69-other-hair-over-collar-fitted-a792e916b04b.webp": {
+      "bytes": 2980,
+      "sha256": "a792e916b04b23eaf36b459c6f50f8b04bd657125f1934e1c6d3ab78595e2522"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f69-other-jacket-6bfafef60ed7.webp": {
       "bytes": 12682,
@@ -1652,9 +1652,9 @@
       "bytes": 3764,
       "sha256": "761bc060d3f11f4b366b37482e56981f35debf739488787259031ddf362f54c4"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f7-lead-behind-lead-fitted-d4403f58292f.webp": {
-      "bytes": 4476,
-      "sha256": "d4403f58292f219e41eeb5330ae5b595711a0c94580fb0fda25f3a3ef07a7979"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f7-lead-behind-lead-fitted-d8c22b23baed.webp": {
+      "bytes": 4512,
+      "sha256": "d8c22b23baedfed43df788dc238c21de7e43082fdea949004401845d11af70e8"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f7-lead-behind-other-b6db9569fb6a.webp": {
       "bytes": 794,
@@ -1672,9 +1672,9 @@
       "bytes": 3416,
       "sha256": "b44a5f8f9c1b9d2b8f99d7d4e3cff1d9c9db60347d92f4e457ec04bf8d0d141d"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f7-lead-hair-over-collar-fitted-6d1033ab8eec.webp": {
-      "bytes": 3988,
-      "sha256": "6d1033ab8eecaf2a78281894c926b1a8051880e68f4b3f8bb98c59f56c680aa7"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f7-lead-hair-over-collar-fitted-62a5cc4bbe73.webp": {
+      "bytes": 4030,
+      "sha256": "62a5cc4bbe732216946ba8694cec65cdaad9212dabe56ceec5d3ec9d72bfe927"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f7-lead-jacket-5c7a22cbe99a.webp": {
       "bytes": 16134,
@@ -1700,9 +1700,9 @@
       "bytes": 2758,
       "sha256": "61f7bc31f531022d4645312375921a149c23ad1cb998e269e923217e2b880d0c"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f7-other-behind-other-fitted-08a79bc245bd.webp": {
-      "bytes": 3422,
-      "sha256": "08a79bc245bd918df43e7b8deafd3d9b24e0e22ccfd093f34814417d4c98dbaa"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f7-other-behind-other-fitted-2d703b7f476f.webp": {
+      "bytes": 3382,
+      "sha256": "2d703b7f476f009124363f828e09752236f22ffb953b8f4e312b992cfd80ddcb"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f7-other-belt-06db284dcf4e.webp": {
       "bytes": 5530,
@@ -1716,9 +1716,9 @@
       "bytes": 2758,
       "sha256": "61f7bc31f531022d4645312375921a149c23ad1cb998e269e923217e2b880d0c"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f7-other-hair-over-collar-fitted-08a79bc245bd.webp": {
-      "bytes": 3422,
-      "sha256": "08a79bc245bd918df43e7b8deafd3d9b24e0e22ccfd093f34814417d4c98dbaa"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f7-other-hair-over-collar-fitted-2d703b7f476f.webp": {
+      "bytes": 3382,
+      "sha256": "2d703b7f476f009124363f828e09752236f22ffb953b8f4e312b992cfd80ddcb"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f7-other-jacket-f8f67f359679.webp": {
       "bytes": 13724,
@@ -1748,9 +1748,9 @@
       "bytes": 2180,
       "sha256": "abf36d6159b3e9d04c6382671d5a5edfc995478fbc454c2423e73603d1cc8204"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f71-lead-behind-lead-fitted-c3b344d46d73.webp": {
-      "bytes": 2976,
-      "sha256": "c3b344d46d73ffe083ea07f0d7908079fc05104aa44f14a1d4245600cee792f9"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f71-lead-behind-lead-fitted-7612f3c59bfb.webp": {
+      "bytes": 3060,
+      "sha256": "7612f3c59bfb314aabe00ecac04e6c6001e2a305dbc248664c5d5ee29eb4ba8f"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f71-lead-behind-other-86be52bdb754.webp": {
       "bytes": 34,
@@ -1768,9 +1768,9 @@
       "bytes": 2180,
       "sha256": "abf36d6159b3e9d04c6382671d5a5edfc995478fbc454c2423e73603d1cc8204"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f71-lead-hair-over-collar-fitted-c3b344d46d73.webp": {
-      "bytes": 2976,
-      "sha256": "c3b344d46d73ffe083ea07f0d7908079fc05104aa44f14a1d4245600cee792f9"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f71-lead-hair-over-collar-fitted-7612f3c59bfb.webp": {
+      "bytes": 3060,
+      "sha256": "7612f3c59bfb314aabe00ecac04e6c6001e2a305dbc248664c5d5ee29eb4ba8f"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f71-lead-jacket-d25bac36e834.webp": {
       "bytes": 14232,
@@ -1796,9 +1796,9 @@
       "bytes": 2006,
       "sha256": "d517cf8a4ebb93fe3e02dec7e829f9ff68ab1c6c3eee50215e843ea0083f3fa3"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f71-other-behind-other-fitted-0c742b02af4f.webp": {
-      "bytes": 2970,
-      "sha256": "0c742b02af4fead5768bc64909b76a1318f6c31cba100a7c8bc61608e3eb55b7"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f71-other-behind-other-fitted-b82e17e93468.webp": {
+      "bytes": 2986,
+      "sha256": "b82e17e93468e8445844e2b09a9fbbbbb7cc28b700e0aef772c1455abf138e52"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f71-other-belt-6a4c6c069635.webp": {
       "bytes": 7604,
@@ -1812,9 +1812,9 @@
       "bytes": 2006,
       "sha256": "d517cf8a4ebb93fe3e02dec7e829f9ff68ab1c6c3eee50215e843ea0083f3fa3"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f71-other-hair-over-collar-fitted-0c742b02af4f.webp": {
-      "bytes": 2970,
-      "sha256": "0c742b02af4fead5768bc64909b76a1318f6c31cba100a7c8bc61608e3eb55b7"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f71-other-hair-over-collar-fitted-b82e17e93468.webp": {
+      "bytes": 2986,
+      "sha256": "b82e17e93468e8445844e2b09a9fbbbbb7cc28b700e0aef772c1455abf138e52"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f71-other-jacket-7f9b58e3d845.webp": {
       "bytes": 13836,
@@ -1844,9 +1844,9 @@
       "bytes": 2336,
       "sha256": "b44f9afb1e88ff5862c5eb2fc7e48a5b823b1e7146a518595e818aa7865688c8"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f74-lead-behind-lead-fitted-6a0a0e16544b.webp": {
-      "bytes": 3248,
-      "sha256": "6a0a0e16544b40779ae814099886c21142cf3779daf1ed69a0a7731b343267cd"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f74-lead-behind-lead-fitted-5be3b1353baf.webp": {
+      "bytes": 3246,
+      "sha256": "5be3b1353baf0221adf6ad5b383b36887808851c1c35bce70181ede11bcaa872"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f74-lead-behind-other-dc0b78490146.webp": {
       "bytes": 90,
@@ -1864,9 +1864,9 @@
       "bytes": 2298,
       "sha256": "297db418c32cd7b6041fd4cf77a6536578e049d8d833a60e8e04d7ece43160a1"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f74-lead-hair-over-collar-fitted-bbb8110321ab.webp": {
-      "bytes": 3242,
-      "sha256": "bbb8110321abc3972f797fdb914006f529489b5c6234d406506f92f6681cf22f"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f74-lead-hair-over-collar-fitted-884bd7507028.webp": {
+      "bytes": 3260,
+      "sha256": "884bd7507028eb23132ba6bc745523a289df28e75f9e031ec8434922a3c71bd9"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f74-lead-jacket-352656a9b467.webp": {
       "bytes": 15670,
@@ -1892,9 +1892,9 @@
       "bytes": 2172,
       "sha256": "b372461defbd16296adb70e993f7fbd59b2b0208ea099044e7016d3711b8836d"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f74-other-behind-other-fitted-21558cd5f6f7.webp": {
-      "bytes": 3074,
-      "sha256": "21558cd5f6f7257a65f281685d409631dee7f2e5d87bfc90e94c13bfda827352"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f74-other-behind-other-fitted-854e40f04c85.webp": {
+      "bytes": 3122,
+      "sha256": "854e40f04c8543f826ee2f2ed8f3551bd8a838c3a49ca20dc0cf0aa7c900e47b"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f74-other-belt-6782d51eefec.webp": {
       "bytes": 7178,
@@ -1908,9 +1908,9 @@
       "bytes": 2172,
       "sha256": "b372461defbd16296adb70e993f7fbd59b2b0208ea099044e7016d3711b8836d"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f74-other-hair-over-collar-fitted-21558cd5f6f7.webp": {
-      "bytes": 3074,
-      "sha256": "21558cd5f6f7257a65f281685d409631dee7f2e5d87bfc90e94c13bfda827352"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f74-other-hair-over-collar-fitted-854e40f04c85.webp": {
+      "bytes": 3122,
+      "sha256": "854e40f04c8543f826ee2f2ed8f3551bd8a838c3a49ca20dc0cf0aa7c900e47b"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f74-other-jacket-2e10e388e44d.webp": {
       "bytes": 14980,
@@ -1940,9 +1940,9 @@
       "bytes": 2466,
       "sha256": "646972efa904efb23fbc52d5ffae1d68513873b056f0632ad3bae85c6e61c130"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f80-lead-behind-lead-fitted-91fc48633e58.webp": {
-      "bytes": 3444,
-      "sha256": "91fc48633e58128923f53a60dd7b346937dcb57c518d0b2101d1818d7899a895"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f80-lead-behind-lead-fitted-cb6e9396810d.webp": {
+      "bytes": 3426,
+      "sha256": "cb6e9396810de4342f8fb257a7d9b3f7ff551d6034d36f8dfa2da07031b1a653"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f80-lead-behind-other-f2c899b873af.webp": {
       "bytes": 444,
@@ -1960,9 +1960,9 @@
       "bytes": 2160,
       "sha256": "1b12521c250de43f44e34034e5e5b012c6f8e5d2201da1083dc04b0db5bbded5"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f80-lead-hair-over-collar-fitted-2b864631987c.webp": {
-      "bytes": 3374,
-      "sha256": "2b864631987c07cc01d6ed01ca7670158b3e7ffa4714d0ea5adf40df93dffef2"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f80-lead-hair-over-collar-fitted-dbff2ee12d74.webp": {
+      "bytes": 3364,
+      "sha256": "dbff2ee12d74c33ac96e7c10adadde12ece35350d9700520866b9a7a43ea2f8f"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f80-lead-jacket-4c5d8590d340.webp": {
       "bytes": 15678,
@@ -1988,9 +1988,9 @@
       "bytes": 2244,
       "sha256": "008739693edf6df05ee07a3d8db5f01155914cabd5dabacbe418d2056e2b1d8d"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f80-other-behind-other-fitted-3e684dfeaea8.webp": {
-      "bytes": 3402,
-      "sha256": "3e684dfeaea8798ddf510952b20436d06ade691e062571d3d050d09be80481a2"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f80-other-behind-other-fitted-07eeed40fbd2.webp": {
+      "bytes": 3418,
+      "sha256": "07eeed40fbd2df95723215e8ecf55da4e079b983174a953fbaddf41f2cc290dd"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f80-other-belt-c75a4ed2ebe4.webp": {
       "bytes": 6426,
@@ -2004,9 +2004,9 @@
       "bytes": 2244,
       "sha256": "008739693edf6df05ee07a3d8db5f01155914cabd5dabacbe418d2056e2b1d8d"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f80-other-hair-over-collar-fitted-3e684dfeaea8.webp": {
-      "bytes": 3402,
-      "sha256": "3e684dfeaea8798ddf510952b20436d06ade691e062571d3d050d09be80481a2"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f80-other-hair-over-collar-fitted-07eeed40fbd2.webp": {
+      "bytes": 3418,
+      "sha256": "07eeed40fbd2df95723215e8ecf55da4e079b983174a953fbaddf41f2cc290dd"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f80-other-jacket-bdcfdda97153.webp": {
       "bytes": 14692,
@@ -2036,9 +2036,9 @@
       "bytes": 3458,
       "sha256": "bf6246b65a73e9518992f56328b1ef59c4c1e8e4ba2f0864aee3e9a91d4d0e49"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f86-lead-behind-lead-fitted-3b58097d6cce.webp": {
-      "bytes": 4444,
-      "sha256": "3b58097d6cced147c07514148fbba8d57cdf02cd13774a4ec8e0603aeca5c9b8"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f86-lead-behind-lead-fitted-47d963943076.webp": {
+      "bytes": 4468,
+      "sha256": "47d963943076d1e0c39e66150b74e31942a6b5de77258abfff97e53e11fb42e9"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f86-lead-behind-other-21f7d4ccc42b.webp": {
       "bytes": 672,
@@ -2056,9 +2056,9 @@
       "bytes": 3320,
       "sha256": "9c60e2349058c110d4889b6fb971d39a0218b8789b9d449b4f3838fe70020675"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f86-lead-hair-over-collar-fitted-1829b507d7fe.webp": {
-      "bytes": 3976,
-      "sha256": "1829b507d7fec747553ca4d0d91e680c54a81ed120b59bd41f36dd4c6bab7eac"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f86-lead-hair-over-collar-fitted-6860f5e5a066.webp": {
+      "bytes": 4012,
+      "sha256": "6860f5e5a0668b29b32d2c72313cfff3f6b49d74c933a0c52a3600ec90709e3a"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f86-lead-jacket-8e64faa5d126.webp": {
       "bytes": 16122,
@@ -2084,9 +2084,9 @@
       "bytes": 2718,
       "sha256": "b05d632cf7ad85361cbd018063afe497b566452f924beec27498d0a4de94891c"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f86-other-behind-other-fitted-33da0fbe744a.webp": {
-      "bytes": 3510,
-      "sha256": "33da0fbe744a679ab93f330ba3cefcb265972dcabde3fcc68ce3d5ff4753a5b9"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f86-other-behind-other-fitted-3b3d3a1b37d5.webp": {
+      "bytes": 3518,
+      "sha256": "3b3d3a1b37d510e5a6cbe36a03fd5c274392bfd7929f006d46162ad65fc48a7e"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f86-other-belt-2cf191229535.webp": {
       "bytes": 6788,
@@ -2100,9 +2100,9 @@
       "bytes": 2718,
       "sha256": "b05d632cf7ad85361cbd018063afe497b566452f924beec27498d0a4de94891c"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f86-other-hair-over-collar-fitted-33da0fbe744a.webp": {
-      "bytes": 3510,
-      "sha256": "33da0fbe744a679ab93f330ba3cefcb265972dcabde3fcc68ce3d5ff4753a5b9"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f86-other-hair-over-collar-fitted-3b3d3a1b37d5.webp": {
+      "bytes": 3518,
+      "sha256": "3b3d3a1b37d510e5a6cbe36a03fd5c274392bfd7929f006d46162ad65fc48a7e"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f86-other-jacket-fc20891ccc1e.webp": {
       "bytes": 13782,
@@ -2132,9 +2132,9 @@
       "bytes": 3306,
       "sha256": "79b360eadb5376f7806788192b72030d5e9a37020abdb8d818c82fc23081e8dc"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f9-lead-behind-lead-fitted-4164cc9c903e.webp": {
-      "bytes": 4194,
-      "sha256": "4164cc9c903e4929e765837b38674f40f743e2579f6f2dd202dd2a71196d1457"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f9-lead-behind-lead-fitted-48cbdbc2c031.webp": {
+      "bytes": 4204,
+      "sha256": "48cbdbc2c0311e562cd0b8c8fef09445b661bd823275f33c6826c866315d57d6"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f9-lead-behind-other-76ac09928a11.webp": {
       "bytes": 442,
@@ -2152,9 +2152,9 @@
       "bytes": 3232,
       "sha256": "1404c98b80324b73d8072486063c5840288c123cd2ef81fe4b6692e0e01ccf9e"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f9-lead-hair-over-collar-fitted-e4e06dbc689e.webp": {
-      "bytes": 4014,
-      "sha256": "e4e06dbc689e1944e3db7baa7ea3bec541669f9c14ee077a7a9c28c33a412ae5"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f9-lead-hair-over-collar-fitted-97b7c8b81dfa.webp": {
+      "bytes": 4018,
+      "sha256": "97b7c8b81dfacfb4daab1433e4a445e82b63bed6744af93159459c82e4f213f4"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f9-lead-jacket-03b225bca7c1.webp": {
       "bytes": 15350,
@@ -2180,9 +2180,9 @@
       "bytes": 2666,
       "sha256": "2067e37cfd9d8ddeff6bbff8b1f339bb871a96b6914811ea4deeffeb861dc35e"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f9-other-behind-other-fitted-b6dd6c9c5a99.webp": {
-      "bytes": 3466,
-      "sha256": "b6dd6c9c5a991759e4f402aef3844164460251cc09a5d3e07768ec8eed1d71af"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f9-other-behind-other-fitted-82807330a32d.webp": {
+      "bytes": 3168,
+      "sha256": "82807330a32d5f0db3818dcba4bdc87a2004fc7e1daefe8895df16e984b7a1f9"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f9-other-belt-79b735ae24ff.webp": {
       "bytes": 5902,
@@ -2196,9 +2196,9 @@
       "bytes": 2666,
       "sha256": "2067e37cfd9d8ddeff6bbff8b1f339bb871a96b6914811ea4deeffeb861dc35e"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f9-other-hair-over-collar-fitted-b6dd6c9c5a99.webp": {
-      "bytes": 3466,
-      "sha256": "b6dd6c9c5a991759e4f402aef3844164460251cc09a5d3e07768ec8eed1d71af"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f9-other-hair-over-collar-fitted-82807330a32d.webp": {
+      "bytes": 3168,
+      "sha256": "82807330a32d5f0db3818dcba4bdc87a2004fc7e1daefe8895df16e984b7a1f9"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f9-other-jacket-00fa4ebcc781.webp": {
       "bytes": 14046,
@@ -2228,9 +2228,9 @@
       "bytes": 4036,
       "sha256": "fd8b0f8588ddda55ebfd6d19c772e74efb93786871496f19ad5747e446855194"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f92-lead-behind-lead-fitted-b1ad7e8af4d9.webp": {
-      "bytes": 4944,
-      "sha256": "b1ad7e8af4d96972b9d6f4c4158089c41497ed504110e5f832ab511050b86d88"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f92-lead-behind-lead-fitted-d12dd1b3a7fe.webp": {
+      "bytes": 5188,
+      "sha256": "d12dd1b3a7fe4e996e70b57363bbf10664b229f7980007b442ec72e146427fdb"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f92-lead-behind-other-656bba313dc4.webp": {
       "bytes": 886,
@@ -2248,9 +2248,9 @@
       "bytes": 3564,
       "sha256": "f25001f782c6b22855dd35ed96099a56cc9650e138961e8c7ce9bbd0485d0eb8"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f92-lead-hair-over-collar-fitted-e593874e70c8.webp": {
-      "bytes": 4364,
-      "sha256": "e593874e70c80c8133ba998c6be3882b0c3128f5756092c4e8c06d7571bd1af4"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f92-lead-hair-over-collar-fitted-4f1fe58eb6dd.webp": {
+      "bytes": 4402,
+      "sha256": "4f1fe58eb6dd0d8f192a5c6be76d99e2c29f4b44585366f4aa049dcc97140404"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f92-lead-jacket-4d9b2581d8f1.webp": {
       "bytes": 15760,
@@ -2276,9 +2276,9 @@
       "bytes": 2702,
       "sha256": "bd11e7aedd24c7e176978e66d8f3220f2c91f62bad9e3668972e5133ffa9cc4e"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f92-other-behind-other-fitted-74ef91797212.webp": {
-      "bytes": 3364,
-      "sha256": "74ef91797212eb1c885834127a42f83dcc52ae0e58e1cc2e18069a02811b8bee"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f92-other-behind-other-fitted-4aa67e4e82d8.webp": {
+      "bytes": 3384,
+      "sha256": "4aa67e4e82d89e1f94d4b98cbc41729fb91bd67a294628c0c6aaaea9ab98be9f"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f92-other-belt-f6ff94f5ac19.webp": {
       "bytes": 6508,
@@ -2292,9 +2292,9 @@
       "bytes": 2702,
       "sha256": "bd11e7aedd24c7e176978e66d8f3220f2c91f62bad9e3668972e5133ffa9cc4e"
     },
-    "/assets/stance-motion/match-greeting-fighter-side-side-f92-other-hair-over-collar-fitted-74ef91797212.webp": {
-      "bytes": 3364,
-      "sha256": "74ef91797212eb1c885834127a42f83dcc52ae0e58e1cc2e18069a02811b8bee"
+    "/assets/stance-motion/match-greeting-fighter-side-side-f92-other-hair-over-collar-fitted-4aa67e4e82d8.webp": {
+      "bytes": 3384,
+      "sha256": "4aa67e4e82d89e1f94d4b98cbc41729fb91bd67a294628c0c6aaaea9ab98be9f"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f92-other-jacket-cf845f566618.webp": {
       "bytes": 13374,
@@ -2452,9 +2452,9 @@
       "bytes": 1828,
       "sha256": "865b83cfbea841529603f640706f323394349ba37993d824d8742e1a4a7ac78a"
     },
-    "/assets/stance-motion/stance-boxing-fighter-front-front-lead-behind-lead-fitted-f1fe406b28d7.webp": {
-      "bytes": 2914,
-      "sha256": "f1fe406b28d75e17d019d0295e5720fb76d1e7f9519e73c0577ca385bd5310f3"
+    "/assets/stance-motion/stance-boxing-fighter-front-front-lead-behind-lead-fitted-ca05f6c1d614.webp": {
+      "bytes": 2940,
+      "sha256": "ca05f6c1d6148a7f51a45d4b462171e8feec64a88cb3b6db016b1293565eb696"
     },
     "/assets/stance-motion/stance-boxing-fighter-front-front-lead-behind-other-86be52bdb754.webp": {
       "bytes": 34,
@@ -2472,9 +2472,9 @@
       "bytes": 1828,
       "sha256": "865b83cfbea841529603f640706f323394349ba37993d824d8742e1a4a7ac78a"
     },
-    "/assets/stance-motion/stance-boxing-fighter-front-front-lead-hair-over-collar-fitted-f1fe406b28d7.webp": {
-      "bytes": 2914,
-      "sha256": "f1fe406b28d75e17d019d0295e5720fb76d1e7f9519e73c0577ca385bd5310f3"
+    "/assets/stance-motion/stance-boxing-fighter-front-front-lead-hair-over-collar-fitted-ca05f6c1d614.webp": {
+      "bytes": 2940,
+      "sha256": "ca05f6c1d6148a7f51a45d4b462171e8feec64a88cb3b6db016b1293565eb696"
     },
     "/assets/stance-motion/stance-boxing-fighter-front-front-lead-jacket-867512cca401.webp": {
       "bytes": 18624,
@@ -2496,9 +2496,9 @@
       "bytes": 3346,
       "sha256": "ce0fcd95f879720030949c28ebc6a1cfe4d61fa009e91bdd9cc63f6d6533cea8"
     },
-    "/assets/stance-motion/stance-boxing-fighter-front-front-other-behind-other-fitted-7f071905cd06.webp": {
+    "/assets/stance-motion/stance-boxing-fighter-front-front-other-behind-other-fitted-f0766d27b3f7.webp": {
       "bytes": 6024,
-      "sha256": "7f071905cd06f8f82e5bf0793c695f9fddc5628967561a884de7d9d7f0929a3a"
+      "sha256": "f0766d27b3f765de06495145400de914db60d44b603421fbbf15d911f122f5fa"
     },
     "/assets/stance-motion/stance-boxing-fighter-front-front-other-belt-54ce3039329a.webp": {
       "bytes": 6390,
@@ -2512,9 +2512,9 @@
       "bytes": 1788,
       "sha256": "ea6ef04d1e5cf4095b6babc7c40dc744c2ee450edc2d01ded40b8f0d8e8c3b2c"
     },
-    "/assets/stance-motion/stance-boxing-fighter-front-front-other-hair-over-collar-fitted-5d3dc73e0645.webp": {
-      "bytes": 3022,
-      "sha256": "5d3dc73e0645c5c51b3f46fd562b6e0c4d4dc3c895c2ba7fe4817ff396391553"
+    "/assets/stance-motion/stance-boxing-fighter-front-front-other-hair-over-collar-fitted-8496423d7387.webp": {
+      "bytes": 3044,
+      "sha256": "8496423d738715c07305ef6e20170125f311ea28bd35c7762e8a580b7f67525c"
     },
     "/assets/stance-motion/stance-boxing-fighter-front-front-other-jacket-ada20f1e8ab8.webp": {
       "bytes": 16716,
@@ -2552,9 +2552,9 @@
       "bytes": 5062,
       "sha256": "1c923226dded4a1c21d59f6c142266c92f8ae70f01d23e881c99d6157e8c55cd"
     },
-    "/assets/stance-motion/stance-boxing-fighter-side-side-lead-behind-lead-fitted-45748acabbed.webp": {
-      "bytes": 8106,
-      "sha256": "45748acabbed5bf17495e0bd6ccb0081c221c02a2bd1191bbf46ea7b433e4df8"
+    "/assets/stance-motion/stance-boxing-fighter-side-side-lead-behind-lead-fitted-1388a1f15289.webp": {
+      "bytes": 8168,
+      "sha256": "1388a1f152897763b1561de95e88413f2773da7e4a2dd43df7b32beb49b54c18"
     },
     "/assets/stance-motion/stance-boxing-fighter-side-side-lead-behind-other-437d8fe69543.webp": {
       "bytes": 504,
@@ -2572,9 +2572,9 @@
       "bytes": 2374,
       "sha256": "b1543cbe5b5da7f8f23a35421283fe7c6331827a7d7e6ab22dbf21b56dffec42"
     },
-    "/assets/stance-motion/stance-boxing-fighter-side-side-lead-hair-over-collar-fitted-82c9cc0d4db8.webp": {
-      "bytes": 3086,
-      "sha256": "82c9cc0d4db8e06c805833def384af3c1f316474b6829934012e91f3c58f275d"
+    "/assets/stance-motion/stance-boxing-fighter-side-side-lead-hair-over-collar-fitted-74a5e24cca36.webp": {
+      "bytes": 3080,
+      "sha256": "74a5e24cca36c8364de51e04d2a1ea2dc25544d0134484c1fd32518cc479ca81"
     },
     "/assets/stance-motion/stance-boxing-fighter-side-side-lead-jacket-bd8feb8f5894.webp": {
       "bytes": 15946,
@@ -2600,9 +2600,9 @@
       "bytes": 3614,
       "sha256": "0e5e488c7b83283a35a51366b1085f1d7175771321a8c1a7aac9929947138c56"
     },
-    "/assets/stance-motion/stance-boxing-fighter-side-side-other-behind-other-fitted-a7068f77eadb.webp": {
-      "bytes": 4866,
-      "sha256": "a7068f77eadbec0f9ab02138c8f7cca7db958bce5d9ef95a847ba42321f3544e"
+    "/assets/stance-motion/stance-boxing-fighter-side-side-other-behind-other-fitted-a12cfda12e90.webp": {
+      "bytes": 4880,
+      "sha256": "a12cfda12e90c38cc8131ffb16d4197afded6104157facfdc4f433aab074dd1b"
     },
     "/assets/stance-motion/stance-boxing-fighter-side-side-other-belt-507f3a4f07a9.webp": {
       "bytes": 6648,
@@ -2616,9 +2616,9 @@
       "bytes": 1916,
       "sha256": "4f6428615b97bfac1103f8bf11c37d88c2914cacb9d8236753dc5a162cdf0e4e"
     },
-    "/assets/stance-motion/stance-boxing-fighter-side-side-other-hair-over-collar-fitted-a33c75a4c92a.webp": {
-      "bytes": 2932,
-      "sha256": "a33c75a4c92a623ce51aba6bc0d85c4e1a9d96018f6aa4252c9cbf96650c70c0"
+    "/assets/stance-motion/stance-boxing-fighter-side-side-other-hair-over-collar-fitted-b493a348f459.webp": {
+      "bytes": 2986,
+      "sha256": "b493a348f459d66653c80ec97ce9443e88329679b864817bb13a15417bef6022"
     },
     "/assets/stance-motion/stance-boxing-fighter-side-side-other-jacket-4028753e137f.webp": {
       "bytes": 14388,
@@ -2664,9 +2664,9 @@
       "bytes": 4826,
       "sha256": "ca776fedc5cf1055588a97063fda540c4799299eb1672c0e89736832770bbdeb"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-lead-behind-lead-fitted-5e2b8d2d7262.webp": {
-      "bytes": 6810,
-      "sha256": "5e2b8d2d7262be5cba93274f624703e116cb4b01f892ed1876377b869d3c365e"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-lead-behind-lead-fitted-8e309a251256.webp": {
+      "bytes": 6770,
+      "sha256": "8e309a251256cf1a94a0c7126298fb8e6604790297f7c2b1f74cbabfde9fb213"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-lead-behind-other-1510ef992236.webp": {
       "bytes": 1058,
@@ -2684,9 +2684,9 @@
       "bytes": 2288,
       "sha256": "2fbf5ae02970a024efa7531ffb7b518ef1ab756ed3bca38a19fb14acfb1713e6"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-lead-hair-over-collar-fitted-6199aa0ed871.webp": {
-      "bytes": 3314,
-      "sha256": "6199aa0ed871b053c9167aed55ccd8ae843ddc338d29fbf17541a35fe47fb302"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-lead-hair-over-collar-fitted-723de2a3653c.webp": {
+      "bytes": 3336,
+      "sha256": "723de2a3653ccb5041167e824cd7389065cdb837bb4e27b9e56abc89c29bd37e"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-lead-jacket-ab89278e8ab2.webp": {
       "bytes": 14800,
@@ -2712,9 +2712,9 @@
       "bytes": 3772,
       "sha256": "232de23d103f65c60bd4eda92144825c6a58578083684d28025bf4bdd868fec8"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-other-behind-other-fitted-03efd5558af3.webp": {
-      "bytes": 5244,
-      "sha256": "03efd5558af378429bfab79270b5ba2fec94af41428176846bfb26bee93896ad"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-other-behind-other-fitted-120b3c3153a8.webp": {
+      "bytes": 5240,
+      "sha256": "120b3c3153a88ddc5c307026cfe303ef4fc1d009dbc26dd265c16cb40f0946e4"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-other-belt-c47fff645e30.webp": {
       "bytes": 6602,
@@ -2728,9 +2728,9 @@
       "bytes": 2284,
       "sha256": "bdf13f4e67343cc91a89463f7537595660a4bc88912361ca22f41b51ad990c9a"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-other-hair-over-collar-fitted-2b84c68380a4.webp": {
-      "bytes": 3248,
-      "sha256": "2b84c68380a485b3d01f2aafd54625481aa2d2038120c7b67170f492a33f4a0e"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-other-hair-over-collar-fitted-8071fff784d3.webp": {
+      "bytes": 3268,
+      "sha256": "8071fff784d30ce2a6c91f690b56bf711e90f68f5f1c596dda554476b9091f6e"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f18-other-jacket-76a2e1b10bdc.webp": {
       "bytes": 13586,
@@ -2760,9 +2760,9 @@
       "bytes": 3616,
       "sha256": "62b22e75c77ccb8f3eb7983376f84127db8ae98343954fec1dc43e40898636dc"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-lead-behind-lead-fitted-04ba1b884ab6.webp": {
-      "bytes": 5614,
-      "sha256": "04ba1b884ab6376b0798c6367da719371801e47da53203a094bcd6902ae26995"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-lead-behind-lead-fitted-67c7acd3f464.webp": {
+      "bytes": 5610,
+      "sha256": "67c7acd3f464e64bcedae58e1a2be1a9c9568534888d8cce9bdf980e2d0dd354"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-lead-behind-other-1b0c3aa884cb.webp": {
       "bytes": 884,
@@ -2780,9 +2780,9 @@
       "bytes": 2184,
       "sha256": "3dfb4b6985708585dab688e45eba13931600932f8f1332412bab72c6f05172b1"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-lead-hair-over-collar-fitted-9d12044c3d7f.webp": {
-      "bytes": 2976,
-      "sha256": "9d12044c3d7ff72a516d4e8c0bac7f61b03cf5be379169bae9a9a95e0213cbda"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-lead-hair-over-collar-fitted-c0db7cf64e97.webp": {
+      "bytes": 2980,
+      "sha256": "c0db7cf64e977efcbcee2b2bce3eaf9f3df08090300be36db24b4015cf093572"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-lead-jacket-8b3ab899e436.webp": {
       "bytes": 15334,
@@ -2808,9 +2808,9 @@
       "bytes": 3824,
       "sha256": "4051286e56621b27be9b1196f5e19f92dbbdd79841edf9fceb58e333f9dc5f64"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-other-behind-other-fitted-c6ac67df6a27.webp": {
-      "bytes": 5208,
-      "sha256": "c6ac67df6a2743f1a84939c24f7c90ad9c2084f19f061a0835140997c81bf399"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-other-behind-other-fitted-1c24cad23838.webp": {
+      "bytes": 5268,
+      "sha256": "1c24cad238386d5686acf9ca2c481d58ea780b58a1cfa9fa6193404b6a77a735"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-other-belt-95882e2f5b03.webp": {
       "bytes": 6046,
@@ -2824,9 +2824,9 @@
       "bytes": 2356,
       "sha256": "c761610142dd7153adac097ad9e85f6f15464b9539e4d9eb181a57640063f68c"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-other-hair-over-collar-fitted-277390600678.webp": {
-      "bytes": 3228,
-      "sha256": "2773906006780f62c3d01d176c6233c7015868bac559648346aec9373ecb5b94"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-other-hair-over-collar-fitted-31773b59dee9.webp": {
+      "bytes": 3248,
+      "sha256": "31773b59dee9c427ccbd11459ba689789bcadcb71f781281cfbd6b8c4f2e9190"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f22-other-jacket-86d0af03ad78.webp": {
       "bytes": 13768,
@@ -2856,9 +2856,9 @@
       "bytes": 4016,
       "sha256": "1a8604483849e9548d816b179c4a5c06a14846e23167a4e3d234c51c2986963d"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-lead-behind-lead-fitted-34eed6a48cf5.webp": {
-      "bytes": 5908,
-      "sha256": "34eed6a48cf5c96893f61f5e3f5e7dd9003107518509a8247e6390da74eed404"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-lead-behind-lead-fitted-8ad7ae072698.webp": {
+      "bytes": 5924,
+      "sha256": "8ad7ae07269829b9e371784081f67f2887e75d4af806e9f4d88d654a8d89afaf"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-lead-behind-other-bf85a4418741.webp": {
       "bytes": 862,
@@ -2876,9 +2876,9 @@
       "bytes": 2452,
       "sha256": "5d4f925bf5911d063136ebc03c6e8beb8a0bb5dbee96cf7c21eb2728d29c8cbd"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-lead-hair-over-collar-fitted-32f481336e54.webp": {
-      "bytes": 3444,
-      "sha256": "32f481336e54e72eed5e9ae9317cc9f703c8bc809257652554192e2ba3c535e7"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-lead-hair-over-collar-fitted-7975feff43dc.webp": {
+      "bytes": 3472,
+      "sha256": "7975feff43dcf8d8a547875d3e5fb16b441840700b1609c14421d4aad4636852"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-lead-jacket-232ca1ff028f.webp": {
       "bytes": 15680,
@@ -2904,9 +2904,9 @@
       "bytes": 3818,
       "sha256": "d41882ef573de249ee41941c04debea8759765e2c31acaec2f3b5e5ad1ea72ed"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-other-behind-other-fitted-fc387d63b39a.webp": {
-      "bytes": 5224,
-      "sha256": "fc387d63b39aace72dba0ceaa71cfddca1bd064f93296e6cd763704c07bba7d6"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-other-behind-other-fitted-b14fc31046d8.webp": {
+      "bytes": 5218,
+      "sha256": "b14fc31046d8419e672e66a258a6acba71df0a350fe462775af553663336fe0b"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-other-belt-056290acdbd0.webp": {
       "bytes": 6138,
@@ -2920,9 +2920,9 @@
       "bytes": 2342,
       "sha256": "d799cf020dce0a031fed65ba6995c4188dc128a84f2f9809950d09a9684a55c0"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-other-hair-over-collar-fitted-01667dfed1b1.webp": {
-      "bytes": 3226,
-      "sha256": "01667dfed1b1afccdc8d0a35eab4ee1524cf2c1c92bede2362d7f844711abfb8"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-other-hair-over-collar-fitted-98f8e719cb74.webp": {
+      "bytes": 3238,
+      "sha256": "98f8e719cb74ff086350722445f94199fbde085e4707d4d28e0c15d21113c191"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f24-other-jacket-9a18f8afba06.webp": {
       "bytes": 13632,
@@ -2952,9 +2952,9 @@
       "bytes": 4292,
       "sha256": "95180fc6bfcd25af4b96bee068cf14f7973e13f78f5025c07d68b89bbcfb6c51"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-lead-behind-lead-fitted-a46dc59c8321.webp": {
-      "bytes": 6602,
-      "sha256": "a46dc59c8321c31cd6e6a482b5f29a195f37ff60ef3d37efb43b856d54e4ac45"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-lead-behind-lead-fitted-6318cbc59a7b.webp": {
+      "bytes": 6614,
+      "sha256": "6318cbc59a7b51ad0d85751f846ad6d5c3c44490b4490ae64cccfc749fc563e5"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-lead-behind-other-3a3ecdc318d1.webp": {
       "bytes": 510,
@@ -2972,9 +2972,9 @@
       "bytes": 2408,
       "sha256": "68dce4a9b4985a941c65d428647001429e0d172d4c605fdecf626602fbe6b295"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-lead-hair-over-collar-fitted-01aa079f6b52.webp": {
-      "bytes": 3346,
-      "sha256": "01aa079f6b52221a5b9c6bc7520b730e7e4be7589df93ce6762061d2ab0b5bfc"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-lead-hair-over-collar-fitted-54fc69c40697.webp": {
+      "bytes": 3360,
+      "sha256": "54fc69c40697ca379d9db8c177542a082564ae87b6621b610c2a446c03de7c72"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-lead-jacket-f8dc578e3ad7.webp": {
       "bytes": 15642,
@@ -3000,9 +3000,9 @@
       "bytes": 4006,
       "sha256": "58eb963c63fd342ada1bf82736ef23f675365ea96b06f173f893f5ce29163bc5"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-other-behind-other-fitted-ceb309c30ada.webp": {
-      "bytes": 5468,
-      "sha256": "ceb309c30adaae33df7096d38fd615a5f378925b20a989798dce1c7b93555078"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-other-behind-other-fitted-baace59c1301.webp": {
+      "bytes": 5436,
+      "sha256": "baace59c13015e0d6cc76c51d72568a0d623966c2f4d5abdbeb95ecd78401d69"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-other-belt-b78d883d4095.webp": {
       "bytes": 6740,
@@ -3016,9 +3016,9 @@
       "bytes": 2414,
       "sha256": "6f5cdf2b0b6a05151469e0ac75af4173fbd5272e56f4e06fb02200b2f8cd4670"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-other-hair-over-collar-fitted-c4a1bac0f004.webp": {
-      "bytes": 3314,
-      "sha256": "c4a1bac0f0045c13519e4532f58978fef2195cea8bdd22a0d3388cb2f1b7aee9"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-other-hair-over-collar-fitted-fd3add925641.webp": {
+      "bytes": 3340,
+      "sha256": "fd3add925641368402b97ab0d97cc81661d1074f3f5322a7e1b12b4966529577"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f26-other-jacket-319d3db7aec1.webp": {
       "bytes": 13406,
@@ -3048,9 +3048,9 @@
       "bytes": 2608,
       "sha256": "7430beeba6c6e9a02054eb35997ed8bb6f6fd7a75fe78abe7d8e00ec9ba1eee9"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-lead-behind-lead-fitted-122ec09ade8e.webp": {
-      "bytes": 3458,
-      "sha256": "122ec09ade8eb10b030dc3f8c8b4c073d726e9a59f0171cc2e6a93a5017fae70"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-lead-behind-lead-fitted-6e16e65a3064.webp": {
+      "bytes": 3462,
+      "sha256": "6e16e65a3064b074f8cd45c6c04390f6dde172a57390fde1a5da541e9d9c4bcb"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-lead-behind-other-80c6a0023939.webp": {
       "bytes": 504,
@@ -3068,9 +3068,9 @@
       "bytes": 2484,
       "sha256": "2eafcae357187c37b4272c8065a744d3eabcabb140cd1a144f0504ce946e4b0a"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-lead-hair-over-collar-fitted-c30ef159a5d6.webp": {
-      "bytes": 3388,
-      "sha256": "c30ef159a5d6367f46b8b1328bee943606e275e105c30b9859894bfd3e5c3894"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-lead-hair-over-collar-fitted-0179d089fcbe.webp": {
+      "bytes": 3416,
+      "sha256": "0179d089fcbe501764f66dd480000483f57376d7b4b1aebe9c6f5e5ec49bb80e"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-lead-jacket-3e7154289e0f.webp": {
       "bytes": 16626,
@@ -3096,9 +3096,9 @@
       "bytes": 3914,
       "sha256": "dcb05bcd27a97246e180db57be2033c05def1c99af7b9fd04a7db6ba2af4e3e6"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-other-behind-other-fitted-4f58e10fab14.webp": {
-      "bytes": 5382,
-      "sha256": "4f58e10fab1488369baed63b0f1d23fb3e3e8bbe76b480e961feccdb751b2b5e"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-other-behind-other-fitted-7abd36339be1.webp": {
+      "bytes": 5344,
+      "sha256": "7abd36339be188ea91e0acc8a699d6882353cfd4d5272d1969d5efa6524b8675"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-other-belt-696148ba74ee.webp": {
       "bytes": 6764,
@@ -3112,9 +3112,9 @@
       "bytes": 2342,
       "sha256": "ba9d47456e93a3412436b78649669632bc141ba087beb5eca0b6b281c102f1a6"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-other-hair-over-collar-fitted-90d467014d31.webp": {
-      "bytes": 3208,
-      "sha256": "90d467014d3149393ccdd565545415032deea3fcc6e87b768e0ff5f1460a0fc9"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-other-hair-over-collar-fitted-1994dd748a92.webp": {
+      "bytes": 3210,
+      "sha256": "1994dd748a92e10bce8368de930904068d95eacee4d973604a0012498276a2ea"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f29-other-jacket-bfa0285bd626.webp": {
       "bytes": 13952,
@@ -3144,9 +3144,9 @@
       "bytes": 2606,
       "sha256": "714fde9f687ea01b6002e2713ba0500710f40280effb03bf140de27818bb2255"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-lead-behind-lead-fitted-a2a21248ab1d.webp": {
-      "bytes": 3468,
-      "sha256": "a2a21248ab1d9464c2fc8d58ec0a98bc1439c65263e71ecb6a6de7277bf02494"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-lead-behind-lead-fitted-1ca1b9bf32c1.webp": {
+      "bytes": 3504,
+      "sha256": "1ca1b9bf32c1c9290ab8c1d530a9512c26b794853b56bb9688a7a030a70fd3fa"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-lead-behind-other-49f732dbb66a.webp": {
       "bytes": 432,
@@ -3164,9 +3164,9 @@
       "bytes": 2518,
       "sha256": "f19b686f6da7efc75b1df6a5794f1acbf203293a863fa9d493679a12763889c9"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-lead-hair-over-collar-fitted-8b557e730a67.webp": {
-      "bytes": 3504,
-      "sha256": "8b557e730a67e0fe07834d9a13985684849d585687bea29fcdacbb3ece5e20fe"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-lead-hair-over-collar-fitted-320f454d03ba.webp": {
+      "bytes": 3512,
+      "sha256": "320f454d03ba2a4a68668a71fd93234f338e2582466477dff2cec33c6e545ffb"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-lead-jacket-6b6cadaabbb5.webp": {
       "bytes": 16036,
@@ -3192,9 +3192,9 @@
       "bytes": 3948,
       "sha256": "c197b9576272871713de32a1e7351d9daec2c8220cf1fbc1091dee5132d60635"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-other-behind-other-fitted-df2c0df93248.webp": {
-      "bytes": 5372,
-      "sha256": "df2c0df93248e91759b04083ccc60d7e8084fe55eabbd25e39baf91a179517fc"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-other-behind-other-fitted-51e009643fcd.webp": {
+      "bytes": 5366,
+      "sha256": "51e009643fcd4cbfd86e01ac8f833e125236a3af086b3146881685ab597fc66c"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-other-belt-1c4d67113815.webp": {
       "bytes": 6310,
@@ -3208,9 +3208,9 @@
       "bytes": 2364,
       "sha256": "4cea102dca4e17bf1b67ae747d1d88d1bf1e958c70ec53d7ed98b3d4740d1601"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-other-hair-over-collar-fitted-4ee276df4e5d.webp": {
-      "bytes": 3242,
-      "sha256": "4ee276df4e5df9ec2847b49fd689645932cadc7e9d9400295ca351536163963b"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-other-hair-over-collar-fitted-48fd017149f0.webp": {
+      "bytes": 3268,
+      "sha256": "48fd017149f0f0bebd8dcf3d06725c53e5566451c07cd4587c24fd5df1a72424"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f34-other-jacket-2f5a0d587dac.webp": {
       "bytes": 13858,
@@ -3240,9 +3240,9 @@
       "bytes": 2642,
       "sha256": "d5073a297c144e0849337f54168462818a2797991a24099513ed19c72e3e23b5"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-lead-behind-lead-fitted-866ad4501f88.webp": {
-      "bytes": 3622,
-      "sha256": "866ad4501f88083928099f06bdbbd4d41e4827040cb53591bdecb4d4ce5840a9"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-lead-behind-lead-fitted-240152f75f23.webp": {
+      "bytes": 3646,
+      "sha256": "240152f75f23a935033a4b23b8a8c8c212af7ce480868e04400b55da74d36ee9"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-lead-behind-other-163ea1c18906.webp": {
       "bytes": 446,
@@ -3260,9 +3260,9 @@
       "bytes": 2470,
       "sha256": "74b6240387868dbc8cce7a6a16e3589476b481f971c19e4198cf34dbbbc5e8f9"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-lead-hair-over-collar-fitted-f3c45e0cf568.webp": {
-      "bytes": 3520,
-      "sha256": "f3c45e0cf568746c0af5f4e5505220de35c5405b3fa512e5cd45eecb20b0c9cf"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-lead-hair-over-collar-fitted-a162cd06bc0f.webp": {
+      "bytes": 3534,
+      "sha256": "a162cd06bc0f01ae8bd4ca54a31b7c95eb342e124a482c2a7f392bf65591a51a"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-lead-jacket-e52f6c6e6504.webp": {
       "bytes": 16188,
@@ -3288,9 +3288,9 @@
       "bytes": 3938,
       "sha256": "3ffd284bc8702835ab33bb921de6da39ad7c8e5c9cea41aa65dae929fe26871c"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-other-behind-other-fitted-76617d1e319b.webp": {
-      "bytes": 5432,
-      "sha256": "76617d1e319b4880a7acbde1141312bbcafa18589237f77e418d0f474bbb0c51"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-other-behind-other-fitted-e51d70d01755.webp": {
+      "bytes": 5414,
+      "sha256": "e51d70d01755a8e867feade5ba0fb0d46f79cddc36618a238b3072cc810aef4b"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-other-belt-6ceb53e08300.webp": {
       "bytes": 6818,
@@ -3304,9 +3304,9 @@
       "bytes": 2350,
       "sha256": "2fec2252fd17642b1c86343f5f65348904ea4b1e0e86808491bd6bbadc759497"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-other-hair-over-collar-fitted-835422edb6e7.webp": {
-      "bytes": 3254,
-      "sha256": "835422edb6e7a21e43137a78cd9d23c1f506f14e71a7377480cee3f94a7bbffa"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-other-hair-over-collar-fitted-4d64a9c572e2.webp": {
+      "bytes": 3262,
+      "sha256": "4d64a9c572e2302fbc0ae8e6b00f9a3e7de3adb59a373acd2380540726c370b1"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f40-other-jacket-250b794cd913.webp": {
       "bytes": 14130,
@@ -3336,9 +3336,9 @@
       "bytes": 2660,
       "sha256": "4dcaa497365b8d6fe90aca834ed0d5e39f5cd449959490f4427df75d021449a5"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-lead-behind-lead-fitted-ac666b30beea.webp": {
-      "bytes": 3630,
-      "sha256": "ac666b30beea895b1c3236f268f9acc6cfb529853692c02c4a3c09601c0d22ad"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-lead-behind-lead-fitted-11858b59234d.webp": {
+      "bytes": 3598,
+      "sha256": "11858b59234d5a29526a986c46638dad63c14f32711309fcd2fe41e59ec3d72c"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-lead-behind-other-bfda2ec32777.webp": {
       "bytes": 404,
@@ -3356,9 +3356,9 @@
       "bytes": 2468,
       "sha256": "5c12d1ef725a01b346d780abb54bc3874721659ff5175b71c1a147f3ad95e01e"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-lead-hair-over-collar-fitted-4e81c673e7ce.webp": {
-      "bytes": 3532,
-      "sha256": "4e81c673e7ce4b0483a4270d9a99ed09c3d33893a39f4bc4b461cff6a5074f89"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-lead-hair-over-collar-fitted-202d6824225e.webp": {
+      "bytes": 3550,
+      "sha256": "202d6824225e781f50bd48e2baba829f0111f1e44d4de4cd34455d29cfb7bac8"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-lead-jacket-4cc942f3edd0.webp": {
       "bytes": 16064,
@@ -3384,9 +3384,9 @@
       "bytes": 4308,
       "sha256": "538916099ca5b73eded6c4acd3001a1be16d291167560c7d239e73b402ec6a45"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-other-behind-other-fitted-f826c630fedd.webp": {
-      "bytes": 5540,
-      "sha256": "f826c630fedd2a26745dc7ef3bcd1cc2d711fa61f5c3dbf529beea026064eda6"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-other-behind-other-fitted-974c3903d4cc.webp": {
+      "bytes": 5522,
+      "sha256": "974c3903d4cc771d310ab0cf74771a65873a4c029a7790c1ed24430bd803c995"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-other-belt-f47ce9b1a37f.webp": {
       "bytes": 6610,
@@ -3400,9 +3400,9 @@
       "bytes": 2350,
       "sha256": "7771f3e40afafb2d2df15e026435ab6e2e1d6fac68edc85617a017783e3b72a2"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-other-hair-over-collar-fitted-af3efee73eef.webp": {
-      "bytes": 3260,
-      "sha256": "af3efee73eef4e17217247f1f4909a3584b40ad4e5587f0a716892d26388541f"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-other-hair-over-collar-fitted-5274e59094dc.webp": {
+      "bytes": 3268,
+      "sha256": "5274e59094dcbd913bee0caaf96d78d9564460b835077562502e8226aacf9d34"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f48-other-jacket-363cef87e230.webp": {
       "bytes": 14072,
@@ -3432,9 +3432,9 @@
       "bytes": 2606,
       "sha256": "d9b9c2c0e0952dbdf5196b9357feb5eda46e45cf7bdf1c47a8aa79273a1393f8"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-lead-behind-lead-fitted-e831c48faf6e.webp": {
-      "bytes": 3558,
-      "sha256": "e831c48faf6e2e083b8bd26fe8c945b42b4f90f494ac0f5633194ef86135a891"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-lead-behind-lead-fitted-d381f108a06a.webp": {
+      "bytes": 3592,
+      "sha256": "d381f108a06abf7603baf46c009f845a3fba17fa6ffbf3d6a86e416e1182a132"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-lead-behind-other-d155d9268361.webp": {
       "bytes": 414,
@@ -3452,9 +3452,9 @@
       "bytes": 2594,
       "sha256": "87340718ac77c5d2d1eb2e7fffaa073df892939ef441979c6a71f11d92b11a0f"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-lead-hair-over-collar-fitted-d3445366ff78.webp": {
-      "bytes": 3582,
-      "sha256": "d3445366ff789262fb5082661bb991f609c3b416289fbdb9d3ef8ee1bcfbc86b"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-lead-hair-over-collar-fitted-4a729e7f33eb.webp": {
+      "bytes": 3594,
+      "sha256": "4a729e7f33eba330a03acdf56f3298ab16c7354b57bea3ac32e9be1bb6df7bf2"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-lead-jacket-6d987c1d45a4.webp": {
       "bytes": 16060,
@@ -3480,9 +3480,9 @@
       "bytes": 4134,
       "sha256": "dbd5b7ca6b2eb1ee94a16f0fbc080d2c28ef714c71038cfe6219401b58691065"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-other-behind-other-fitted-bf8969f4bbf1.webp": {
-      "bytes": 5920,
-      "sha256": "bf8969f4bbf11a21e3af8e4ac033502dfb0abae7e2584336297caf6c60a6ad00"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-other-behind-other-fitted-a07c434f1682.webp": {
+      "bytes": 5892,
+      "sha256": "a07c434f1682026c90739871e7027887f028ddbd43acc1b5b6be8c5d82b6c369"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-other-belt-b4abccf20fbc.webp": {
       "bytes": 6360,
@@ -3496,9 +3496,9 @@
       "bytes": 2394,
       "sha256": "e55f8f983716e66107dd07eb8c286c0e9cf2827b7e766528fd3e0dd69ed59ef7"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-other-hair-over-collar-fitted-8b9ba25ebecf.webp": {
-      "bytes": 3418,
-      "sha256": "8b9ba25ebecff2c9b188dad7015037b729bc2719e6019ef0bd9636d82d4cb942"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-other-hair-over-collar-fitted-1a0f9f242d48.webp": {
+      "bytes": 3436,
+      "sha256": "1a0f9f242d48cfd3eda61ea19c95e67646e85990ebf975b65412b1df1b4eedec"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f60-other-jacket-924550338cd0.webp": {
       "bytes": 13752,
@@ -3528,9 +3528,9 @@
       "bytes": 2662,
       "sha256": "91bfd6a2c161d359c27ee27906b8b8c6b7aaeaa3aaa8daeed298c33e8e40c152"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-lead-behind-lead-fitted-ef31aeb6c6af.webp": {
-      "bytes": 3464,
-      "sha256": "ef31aeb6c6af765183566a906f4f9c5db0342d65a4e00412b5a1dc45dc5b1147"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-lead-behind-lead-fitted-f64ff5264fcb.webp": {
+      "bytes": 3504,
+      "sha256": "f64ff5264fcb289da005d66cff6d50bbd865cd2dc6a8e01a8dfb7970b6b176e8"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-lead-behind-other-74cf29e65a93.webp": {
       "bytes": 468,
@@ -3548,9 +3548,9 @@
       "bytes": 2530,
       "sha256": "7d2fc4b2078c5af7bd3ddc7726635dcb7b3fb0a2fbc2d2ca9fe120088c149aa0"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-lead-hair-over-collar-fitted-58f744dd769e.webp": {
-      "bytes": 3450,
-      "sha256": "58f744dd769e3893978ca47d011cb87b7e0d6c0e78832c750615870b7795e24e"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-lead-hair-over-collar-fitted-2b58a76eb15f.webp": {
+      "bytes": 3488,
+      "sha256": "2b58a76eb15f0fd6172e519e2f80ba813c4da55c5152f69505d57b21fa710b92"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-lead-jacket-867a9f7897c1.webp": {
       "bytes": 15294,
@@ -3576,9 +3576,9 @@
       "bytes": 4178,
       "sha256": "49a5720f747e6082c451f8eebbc474572075a50edb9bac66764b1d5d5f1587d6"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-other-behind-other-fitted-8ff4fffa81d8.webp": {
-      "bytes": 6018,
-      "sha256": "8ff4fffa81d8db33f5bb47ca34b5552bf0fa7266627f8494dca8f13c8ad555de"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-other-behind-other-fitted-40c9df8e359d.webp": {
+      "bytes": 6008,
+      "sha256": "40c9df8e359d0c6df782593843af4eea34accf564a4793479bf056b5dace1d8e"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-other-belt-fdb4e9e2f657.webp": {
       "bytes": 6334,
@@ -3592,9 +3592,9 @@
       "bytes": 2406,
       "sha256": "c7d9b6230b7019911c7dbedcf73ba3d42e5e48448b5ebb99bc52d719b4764a52"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-other-hair-over-collar-fitted-dcf37e6955de.webp": {
-      "bytes": 3470,
-      "sha256": "dcf37e6955de5ca16c7123d54b9f18e02ea12bef883caab768186027f269f329"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-other-hair-over-collar-fitted-c61bc007466c.webp": {
+      "bytes": 3482,
+      "sha256": "c61bc007466cf7158e43900754f7a2d57b2a269462aa1eb5084918aec5271acb"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f65-other-jacket-899dc0ab29bc.webp": {
       "bytes": 13882,
@@ -3624,9 +3624,9 @@
       "bytes": 2552,
       "sha256": "03e859215fb90ad4bfe2d960b59ee9194b4e19a586bb371cac33c4a148979b9d"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-lead-behind-lead-fitted-08a15a9ab4b7.webp": {
-      "bytes": 3476,
-      "sha256": "08a15a9ab4b7ce811ca1e119b4a6009a474d1bbe70fe2a81cc4c9534b7054cd1"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-lead-behind-lead-fitted-2a98b416dd98.webp": {
+      "bytes": 3504,
+      "sha256": "2a98b416dd98b3dd207bb5de3a4d0cb6f8245f371e65807533dce947a5dee5ce"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-lead-behind-other-bdb32469fa61.webp": {
       "bytes": 476,
@@ -3644,9 +3644,9 @@
       "bytes": 2478,
       "sha256": "902d41b87628f6684d11926b4f5127744cae1adcb12230a5f3b7e757729fd6d0"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-lead-hair-over-collar-fitted-a4b879358382.webp": {
-      "bytes": 3378,
-      "sha256": "a4b879358382f8a646f1627c43125e19b0081f7341bde8e01bbf7a6b731e7ee5"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-lead-hair-over-collar-fitted-e8e751bf1ad6.webp": {
+      "bytes": 3402,
+      "sha256": "e8e751bf1ad6c3dee8c037c2a3dc57dcf022fbd58741cf9e44177f1c3d53fb76"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-lead-jacket-3ebbf55719c4.webp": {
       "bytes": 15396,
@@ -3672,9 +3672,9 @@
       "bytes": 4164,
       "sha256": "4f808076d895a44d3e88c02638608ce0a4083894e120d2830932a1cd7447abe2"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-other-behind-other-fitted-b30e86d150d7.webp": {
-      "bytes": 5966,
-      "sha256": "b30e86d150d70d19c23fc0e3d71d8cbfc76e7761cf403a62772560352a3b38dd"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-other-behind-other-fitted-6f5a0869b52b.webp": {
+      "bytes": 5932,
+      "sha256": "6f5a0869b52b017332cd1f64e6e7a7f6dcc90034c2c4aa7fd5b820f3ae3ba28a"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-other-belt-b41d9673a14a.webp": {
       "bytes": 6350,
@@ -3688,9 +3688,9 @@
       "bytes": 2390,
       "sha256": "88d10ce0cd660b83119a49725f506946a860ae7c7538c7e31838909856a11cac"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-other-hair-over-collar-fitted-656f2d90cb41.webp": {
-      "bytes": 3436,
-      "sha256": "656f2d90cb41dfecac08ebff9465e97d3d3f27ff019b59b0c9695328d5463870"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-other-hair-over-collar-fitted-d7ac124eaf26.webp": {
+      "bytes": 3458,
+      "sha256": "d7ac124eaf264391c23a184547a1303a3c0251624dd66be125a091eb09ab77d7"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f68-other-jacket-94bba31b342f.webp": {
       "bytes": 13682,
@@ -3720,9 +3720,9 @@
       "bytes": 2606,
       "sha256": "37bcdaa4e510fa7dfe08951f4e9f998fdcc7d98cf32b4a7bd7c2b6cd5fdfa1be"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-lead-behind-lead-fitted-9d0a2ce35569.webp": {
-      "bytes": 3440,
-      "sha256": "9d0a2ce35569dc24172aedd0b6e8962071bd43db8226034d55eb3ca88f2e4921"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-lead-behind-lead-fitted-c8ebb88d46d5.webp": {
+      "bytes": 3450,
+      "sha256": "c8ebb88d46d5d13a0ecc568e3fa9137e1ed455b6b1895e0f118fc0fbb7645c59"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-lead-behind-other-dade36ef6b62.webp": {
       "bytes": 510,
@@ -3740,9 +3740,9 @@
       "bytes": 2414,
       "sha256": "486d2243e97d64adaaf5019f915e29e00fa9010534bded30960c06d1cdaa131f"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-lead-hair-over-collar-fitted-3fce155bf03d.webp": {
-      "bytes": 3330,
-      "sha256": "3fce155bf03d8f5a43ec80443edfe622d497b59a57425bce3bdebfa3f98d54f7"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-lead-hair-over-collar-fitted-3453951ca091.webp": {
+      "bytes": 3364,
+      "sha256": "3453951ca09147c05858a80852e00b576c25fabff487553615223a85cfb84861"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-lead-jacket-e1198870920a.webp": {
       "bytes": 16068,
@@ -3768,9 +3768,9 @@
       "bytes": 4190,
       "sha256": "42f557479def3d6cae4cafcc2b032d568d31978bccb2d791ea5841fd6c67eb9d"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-other-behind-other-fitted-4d9d6e94c970.webp": {
-      "bytes": 5904,
-      "sha256": "4d9d6e94c9704f727417b05d95245a69a887beffb553c23879e86849622c462a"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-other-behind-other-fitted-796bab353aa5.webp": {
+      "bytes": 5902,
+      "sha256": "796bab353aa580fe65bedabb802b93d74da4111dd4c6ae5783a7acd0068da135"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-other-belt-d917be15361a.webp": {
       "bytes": 6580,
@@ -3784,9 +3784,9 @@
       "bytes": 2364,
       "sha256": "9897a886b5f27d3926d81d4a540ea8a94168429f384baaeda1157fef192c8d4c"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-other-hair-over-collar-fitted-4a72873359ad.webp": {
-      "bytes": 3378,
-      "sha256": "4a72873359ad3b6296370e7fdf746d5663730d0dc37c307efc040ca33bdc7696"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-other-hair-over-collar-fitted-a17642cae83c.webp": {
+      "bytes": 3418,
+      "sha256": "a17642cae83c6d83991f41846e2cbdab6098d06d0cb36786119a6459979842d0"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f72-other-jacket-181c2b935e0e.webp": {
       "bytes": 13780,
@@ -3816,9 +3816,9 @@
       "bytes": 3892,
       "sha256": "a9b1abc7a2dbf5e7933ddb9699a8256aee7538c2c28022f3f3b3e80a5cd9476b"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-lead-behind-lead-fitted-19934d37e2b0.webp": {
-      "bytes": 5414,
-      "sha256": "19934d37e2b029dc3401fb330a4b2fefacb403c3ae8f23b5cead8d0ab2fa4cfb"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-lead-behind-lead-fitted-29ed7828a925.webp": {
+      "bytes": 5388,
+      "sha256": "29ed7828a925f956946ebd131917a147e0a89839a19f1e3a65ee1e1832f088e1"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-lead-behind-other-398000cabcdb.webp": {
       "bytes": 568,
@@ -3836,9 +3836,9 @@
       "bytes": 2624,
       "sha256": "2ff4cb0f69726fd9d58409a070cced2bd3a455bce97d28c198efcb364fe6a619"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-lead-hair-over-collar-fitted-285ac902b0c1.webp": {
-      "bytes": 3650,
-      "sha256": "285ac902b0c1cbd010dc96ed6a7634c11baa45dd080ce42f284b45a88abbf53f"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-lead-hair-over-collar-fitted-7ed473985796.webp": {
+      "bytes": 3666,
+      "sha256": "7ed4739857968f15872e3d134357ff0794020bd9c4826c5bc0a236edca865e39"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-lead-jacket-8f6a78fc635c.webp": {
       "bytes": 15696,
@@ -3864,9 +3864,9 @@
       "bytes": 4080,
       "sha256": "a4270d09d8e60c5d1efd372c3ace12cba95d7baae323ea7f77b4f65f02e3f1eb"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-other-behind-other-fitted-55de5a62d796.webp": {
-      "bytes": 5796,
-      "sha256": "55de5a62d796fe7bbf18409a5612d96b5df1e05e57cc40f6a44620f0aa371815"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-other-behind-other-fitted-9b77934610ef.webp": {
+      "bytes": 5780,
+      "sha256": "9b77934610efc774e58d8f152852247557039cd80c0ba171fea892eb4832718e"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-other-belt-d2679e4bea5b.webp": {
       "bytes": 6338,
@@ -3880,9 +3880,9 @@
       "bytes": 2346,
       "sha256": "2935a0647e64a01b70f5834cc31eda79db473fafe3b9bd360f9a21a2d077651c"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-other-hair-over-collar-fitted-2f8f44e515c5.webp": {
-      "bytes": 3368,
-      "sha256": "2f8f44e515c5afb928c28f3fe44ef2f7c688ce3d617ad15b614a4c3f41b1493e"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-other-hair-over-collar-fitted-a9629f72f59a.webp": {
+      "bytes": 3376,
+      "sha256": "a9629f72f59a686ad4844eef8e714b99a1442e7c2bfa6ec6368d72bd545f16f4"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f75-other-jacket-e7e749f0db03.webp": {
       "bytes": 13960,
@@ -3912,9 +3912,9 @@
       "bytes": 3518,
       "sha256": "02c8da43a5473eab9bfb78940a6bda714aa369d51feaf17ac17e74436442249f"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-lead-behind-lead-fitted-b3baf55781c8.webp": {
-      "bytes": 5154,
-      "sha256": "b3baf55781c86027d794ecd7d54589a990cff0779300ad6938c442367d7697ae"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-lead-behind-lead-fitted-1bd44f5cdd75.webp": {
+      "bytes": 5156,
+      "sha256": "1bd44f5cdd75a0c94a598eb41c12e48998116a3c3f2f28e1c696d46c23c64a53"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-lead-behind-other-c0e6d3a85f71.webp": {
       "bytes": 570,
@@ -3932,9 +3932,9 @@
       "bytes": 2570,
       "sha256": "606974596fc8b25ae72663e6c7c4d6cbf1e105d118b562395f77539980ccd6b2"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-lead-hair-over-collar-fitted-b9781d6bf61b.webp": {
-      "bytes": 3502,
-      "sha256": "b9781d6bf61b67bcf4992c881732440fef1d065d623c24afede547f42f7ef299"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-lead-hair-over-collar-fitted-4cd7cb38cc89.webp": {
+      "bytes": 3514,
+      "sha256": "4cd7cb38cc89643c9fec1c654060b8739b2b15f3f0f608e74a84de7f39e601de"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-lead-jacket-7a063a9695a0.webp": {
       "bytes": 15038,
@@ -3960,9 +3960,9 @@
       "bytes": 4086,
       "sha256": "fc00e20e6ac1295d22286221fe3a734bead0a6cf35076ba4a0acaf1182a79f27"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-other-behind-other-fitted-1213beb7e5b1.webp": {
-      "bytes": 5796,
-      "sha256": "1213beb7e5b1432366d63a70408ce8f78a198c82e00a671f337e775abd129c53"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-other-behind-other-fitted-5b60b8bbe233.webp": {
+      "bytes": 5746,
+      "sha256": "5b60b8bbe233de67624eaa8a0f32f542d1a8d34f60f2a1cc396ce311bf47672a"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-other-belt-dcefc8e937ff.webp": {
       "bytes": 6584,
@@ -3976,9 +3976,9 @@
       "bytes": 2346,
       "sha256": "08c55ee697c29040479c63a8c20a92c9cd0dea5efe98c550c0119317bb05a3a7"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-other-hair-over-collar-fitted-9cc0bda8b2fd.webp": {
-      "bytes": 3346,
-      "sha256": "9cc0bda8b2fd0e4372f86db23349c0517fcf8bbaefbc7dfdf5164a8177e7acd5"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-other-hair-over-collar-fitted-d007ddcacf55.webp": {
+      "bytes": 3388,
+      "sha256": "d007ddcacf556589daf38b9d9cfabffce89d49f27321fb8c7a1c5e2826e8e2cf"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f76-other-jacket-51bc254596d1.webp": {
       "bytes": 13994,
@@ -4008,9 +4008,9 @@
       "bytes": 4618,
       "sha256": "ba031908b9699980dfa0c7297313933a50ac430635771889f71a4bf5d438b601"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-lead-behind-lead-fitted-cd4d1d83dbad.webp": {
-      "bytes": 6144,
-      "sha256": "cd4d1d83dbad4bc7397addc2e5fbfc45f82e32f0273dcfddb580187b4f709f46"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-lead-behind-lead-fitted-b6e1f8cdc047.webp": {
+      "bytes": 6142,
+      "sha256": "b6e1f8cdc0477f03f27d3e5df3450ebc97d1ea21c8cd5090a264c0c092b638a3"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-lead-behind-other-d82659a77ac6.webp": {
       "bytes": 1264,
@@ -4028,9 +4028,9 @@
       "bytes": 2488,
       "sha256": "8512a4f157234d351f95629fe74485a09caa589a7ffd2f21bc5e5d9da10630f0"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-lead-hair-over-collar-fitted-9ba3966919d8.webp": {
-      "bytes": 3434,
-      "sha256": "9ba3966919d84479c49fc07f37068604b91da0e6ffd11d2f7044b6dba954ec32"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-lead-hair-over-collar-fitted-ddd24ba21a79.webp": {
+      "bytes": 3452,
+      "sha256": "ddd24ba21a7904133e13b0a937b23313a16f562e75f1676f2586600f381992d2"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-lead-jacket-a1e9e027449e.webp": {
       "bytes": 15604,
@@ -4056,9 +4056,9 @@
       "bytes": 3786,
       "sha256": "d1d8825cf3a5f57dc9aae790b08f1590b8205562b75707a211c4911bc628dc7f"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-other-behind-other-fitted-497c509aa3de.webp": {
-      "bytes": 5316,
-      "sha256": "497c509aa3de40c9ad5903ec314d59f277a766248992c44997bb1b35d67d9cba"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-other-behind-other-fitted-7b0e8ba0151e.webp": {
+      "bytes": 5326,
+      "sha256": "7b0e8ba0151e6ef91eb652bfd2e08a120cba5c0e1b142925159eb4bf6adeac96"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-other-belt-91f6132907c0.webp": {
       "bytes": 5930,
@@ -4072,9 +4072,9 @@
       "bytes": 2352,
       "sha256": "d5cfee9b96b1337d6aa0dd81d3d8b0282eac4bc134a78d1a7fb656e71caff207"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-other-hair-over-collar-fitted-40d46256c178.webp": {
-      "bytes": 3264,
-      "sha256": "40d46256c1785320d82965e0451d3506ece8ff9cc72f9f05f609cc5ba91ccd89"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-other-hair-over-collar-fitted-3c802f3f38a3.webp": {
+      "bytes": 3278,
+      "sha256": "3c802f3f38a3afbb701e884d36d4bd5130c10a7021405b5aafe637c1186ea463"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f8-other-jacket-0e84f6c8280c.webp": {
       "bytes": 13928,
@@ -4104,9 +4104,9 @@
       "bytes": 4980,
       "sha256": "c92e859f0813bda1eb9b66af0d56ead5d5f3e32e8175a15ad0155d505092e6cb"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-lead-behind-lead-fitted-4d06edf54f1f.webp": {
-      "bytes": 6840,
-      "sha256": "4d06edf54f1fac69aa731d81c58cbb0060164a5aadd821aeae0d44890ae0daf6"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-lead-behind-lead-fitted-0feda5567c4f.webp": {
+      "bytes": 6820,
+      "sha256": "0feda5567c4f1110f3386c13ec7a6bf5d001bd821344c0213c39cfeb6fa795ad"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-lead-behind-other-000bf38713d3.webp": {
       "bytes": 1184,
@@ -4124,9 +4124,9 @@
       "bytes": 2676,
       "sha256": "1317d2ae1f790b996b9c19e02f4fa1e8ecd7e55c50c498cff93986b0602f0beb"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-lead-hair-over-collar-fitted-5bd62ed7a37e.webp": {
-      "bytes": 3486,
-      "sha256": "5bd62ed7a37e25c888434871947dadee21357a99b76fc04e5ed9b1e9eb7b13c6"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-lead-hair-over-collar-fitted-3b34beca785b.webp": {
+      "bytes": 3488,
+      "sha256": "3b34beca785b9261b6a6a3e4500acef82c7221d7725fcedf991490564e5f6286"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-lead-jacket-235c4a62130e.webp": {
       "bytes": 14422,
@@ -4152,9 +4152,9 @@
       "bytes": 3866,
       "sha256": "d7c4573cfe38117b67763c76c6d9a900519791aac38fbb7bf0f04332928f321c"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-other-behind-other-fitted-fd0334f53451.webp": {
-      "bytes": 5564,
-      "sha256": "fd0334f5345175456ba01a5866a12e6299070b7cb45f1b271b3a0f612b1f2517"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-other-behind-other-fitted-53d362f73790.webp": {
+      "bytes": 5550,
+      "sha256": "53d362f73790fd1ef4aa6f596d08833faa97a5ac30b2c35ae4cd2440d7d17b68"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-other-belt-7f1d77275def.webp": {
       "bytes": 5222,
@@ -4168,9 +4168,9 @@
       "bytes": 2354,
       "sha256": "af95f01ec9a563cd3e27082c117efda591a2e084ce06f33fd112f488fe125e2f"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-other-hair-over-collar-fitted-112f1f466b5e.webp": {
-      "bytes": 3260,
-      "sha256": "112f1f466b5e65231df568d4867cee29dea7d0e4ab6f21f45cc88bce02288e19"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-other-hair-over-collar-fitted-047da85b40c7.webp": {
+      "bytes": 3278,
+      "sha256": "047da85b40c7d3a6701a64978190104b865ab3aa6a9b7f4a706c71e7348e90eb"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f81-other-jacket-71a73cd9e34a.webp": {
       "bytes": 13668,
@@ -4200,9 +4200,9 @@
       "bytes": 4804,
       "sha256": "cf728a4b198131d2264929dff9fa4ea071c6cf64841f1614bea16a45475883d4"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-lead-behind-lead-fitted-953e5b7f2ea9.webp": {
-      "bytes": 6246,
-      "sha256": "953e5b7f2ea9132fb4bdec605fec95cfc2eea4f35ac2185e55f24986711cf309"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-lead-behind-lead-fitted-22e7920610a5.webp": {
+      "bytes": 6204,
+      "sha256": "22e7920610a52346966ba411f985a486c46d440651ac25b944d364c1cf00336d"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-lead-behind-other-364330352450.webp": {
       "bytes": 1268,
@@ -4220,9 +4220,9 @@
       "bytes": 2432,
       "sha256": "5e22f4df74ac58b51ef41ecc1ddfa99240ef86d73b2281bb76d6f7c7c7e11c49"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-lead-hair-over-collar-fitted-f2fb00d9c085.webp": {
-      "bytes": 3412,
-      "sha256": "f2fb00d9c085f0c305cca7b34597b0db7e0dbda1e361ab464b63f35bfbc919c5"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-lead-hair-over-collar-fitted-213570ffb0bc.webp": {
+      "bytes": 3424,
+      "sha256": "213570ffb0bcd0459eae8be1bdc0ba66652fba4e9f8be58f342acba332a20a89"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-lead-jacket-74a988d716c5.webp": {
       "bytes": 13156,
@@ -4248,9 +4248,9 @@
       "bytes": 3864,
       "sha256": "35fbf2d404363d4a116a1fa5b8f55f815c656ba3a8b70535618ccda38da7939d"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-other-behind-other-fitted-391222ec3cf6.webp": {
-      "bytes": 5608,
-      "sha256": "391222ec3cf6b79d8da307b7e5e48ce4a18f167d17f2c38d8739ab881c08afc5"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-other-behind-other-fitted-36bd32308efe.webp": {
+      "bytes": 5602,
+      "sha256": "36bd32308efed20ee3eef3e29560ed8ce7dd50971b7057244480ee4b08e52eac"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-other-belt-c9d4f191b250.webp": {
       "bytes": 5992,
@@ -4264,9 +4264,9 @@
       "bytes": 2344,
       "sha256": "e46496b85e24f9d276bab19209c59c3b60ab8b6fd016ef7028c4adfd76a85eba"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-other-hair-over-collar-fitted-7f4cd330e9a9.webp": {
-      "bytes": 3294,
-      "sha256": "7f4cd330e9a9344ccac49114e85f53578cede1bb5216b1c3e7b6b2f0129d3001"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-other-hair-over-collar-fitted-e4264e26165b.webp": {
+      "bytes": 3298,
+      "sha256": "e4264e26165b3c426eecd63c9ec2b1661dd56a681f70a6a7906b85ef3fa82492"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-f84-other-jacket-af19e09012ed.webp": {
       "bytes": 13956,
@@ -4292,9 +4292,9 @@
       "bytes": 4810,
       "sha256": "f9aa4d3aa29b47aa82383f7deb381efeef63d2aacada652814aec7bb478e4ae7"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-lead-behind-lead-fitted-0a0d012d13eb.webp": {
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-lead-behind-lead-fitted-c7876304221b.webp": {
       "bytes": 6060,
-      "sha256": "0a0d012d13ebefd638e0cd97bd101b75286a077576d90ed73151a11b19d5ebfd"
+      "sha256": "c7876304221bb0880ef57bb830ac844f22d8b5bb2c778cb5e0bbcd7196490b5d"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-lead-behind-other-8b973fc15323.webp": {
       "bytes": 1278,
@@ -4312,9 +4312,9 @@
       "bytes": 2456,
       "sha256": "0f26713c4b0f7253ab1919021d1a4b5397722e6a75903cb1f8571490a2c8d64c"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-lead-hair-over-collar-fitted-8cd555136433.webp": {
-      "bytes": 3466,
-      "sha256": "8cd5551364332fec4e5899d4c64a5ad86c3c946dc6602be82bb99a55fe81849f"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-lead-hair-over-collar-fitted-a55a11037197.webp": {
+      "bytes": 3476,
+      "sha256": "a55a11037197a34f65d7ddb5039c8316007b0a03e19947f507618eaf42f6865a"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-lead-jacket-9a6dfdf8e3ca.webp": {
       "bytes": 14858,
@@ -4340,9 +4340,9 @@
       "bytes": 3846,
       "sha256": "727aa4a3ec58a1dc66ccb5b3e89a886d34c2faf43b9278a1b087df42fb86fe1b"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-other-behind-other-fitted-70e2907e1bc6.webp": {
-      "bytes": 5454,
-      "sha256": "70e2907e1bc61003a1ae7252c54019b5f084886dd90369c54ba8feadf13102a5"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-other-behind-other-fitted-8c19ea783a82.webp": {
+      "bytes": 5468,
+      "sha256": "8c19ea783a8208bf0c919a20476a03a6a58e54f91bac8a5ac0b03dcdda93a6a2"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-other-belt-b9275044190a.webp": {
       "bytes": 6620,
@@ -4356,9 +4356,9 @@
       "bytes": 2352,
       "sha256": "c2ad316f200ec9e930a92065f75bd08c6b605e683ad4b1b210d88a4d0ab07ec9"
     },
-    "/assets/stance-motion/stance-capoeira-fighter-side-side-other-hair-over-collar-fitted-d887c8ae2768.webp": {
-      "bytes": 3262,
-      "sha256": "d887c8ae2768749edfb0c48d1b7932a4a39cf59105ef656a275b19938b50128e"
+    "/assets/stance-motion/stance-capoeira-fighter-side-side-other-hair-over-collar-fitted-50bbd2db92aa.webp": {
+      "bytes": 3274,
+      "sha256": "50bbd2db92aa23a43dc63380bdb8169897eb2e4ea70230d211bef31a5dc3f7e4"
     },
     "/assets/stance-motion/stance-capoeira-fighter-side-side-other-jacket-c844251f6854.webp": {
       "bytes": 13680,
@@ -4396,9 +4396,9 @@
       "bytes": 2124,
       "sha256": "85e589d470f43a91b3af6583ac768ec08c2a9ad6485e89b64f9e86303574c2ec"
     },
-    "/assets/stance-motion/stance-karate-fighter-side-side-lead-behind-lead-fitted-13721cc14973.webp": {
-      "bytes": 3062,
-      "sha256": "13721cc149732766c4a856741c9ef8669eb634b5b48c2883f88ff0962f7c14d7"
+    "/assets/stance-motion/stance-karate-fighter-side-side-lead-behind-lead-fitted-7a0d065548e9.webp": {
+      "bytes": 3074,
+      "sha256": "7a0d065548e99fab9d3983d1719a5356236149e3cc4a79ef97a2a435722e7468"
     },
     "/assets/stance-motion/stance-karate-fighter-side-side-lead-behind-other-9d848c344d54.webp": {
       "bytes": 164,
@@ -4416,9 +4416,9 @@
       "bytes": 2124,
       "sha256": "85e589d470f43a91b3af6583ac768ec08c2a9ad6485e89b64f9e86303574c2ec"
     },
-    "/assets/stance-motion/stance-karate-fighter-side-side-lead-hair-over-collar-fitted-13721cc14973.webp": {
-      "bytes": 3062,
-      "sha256": "13721cc149732766c4a856741c9ef8669eb634b5b48c2883f88ff0962f7c14d7"
+    "/assets/stance-motion/stance-karate-fighter-side-side-lead-hair-over-collar-fitted-7a0d065548e9.webp": {
+      "bytes": 3074,
+      "sha256": "7a0d065548e99fab9d3983d1719a5356236149e3cc4a79ef97a2a435722e7468"
     },
     "/assets/stance-motion/stance-karate-fighter-side-side-lead-jacket-2f42447e4f95.webp": {
       "bytes": 18738,
@@ -4444,9 +4444,9 @@
       "bytes": 4110,
       "sha256": "752ef10ba117975a1f5a95ef063dc937a98d1455ace51698803629a65dcf1281"
     },
-    "/assets/stance-motion/stance-karate-fighter-side-side-other-behind-other-fitted-7b2615dd6dc4.webp": {
-      "bytes": 5162,
-      "sha256": "7b2615dd6dc4d5a81f134f0feca6e09ea20da79436ff98bada8ddb71bfdb9e6a"
+    "/assets/stance-motion/stance-karate-fighter-side-side-other-behind-other-fitted-f4a5a0327a94.webp": {
+      "bytes": 5138,
+      "sha256": "f4a5a0327a9413e8a51984448691c15631b70128b58c60738ca61ae90526a35a"
     },
     "/assets/stance-motion/stance-karate-fighter-side-side-other-belt-674669bf0174.webp": {
       "bytes": 6564,
@@ -4460,9 +4460,9 @@
       "bytes": 2466,
       "sha256": "384b0fcd19dd73f73971500fb784e5e829ff7a9d77787c272bc0bc34e48fbd64"
     },
-    "/assets/stance-motion/stance-karate-fighter-side-side-other-hair-over-collar-fitted-8de7acd2c80a.webp": {
-      "bytes": 3366,
-      "sha256": "8de7acd2c80a38369c0dd3d9d191130abda74b1e6d4913d773894cc5628c70d6"
+    "/assets/stance-motion/stance-karate-fighter-side-side-other-hair-over-collar-fitted-282e3ccb9fba.webp": {
+      "bytes": 3354,
+      "sha256": "282e3ccb9fbae95f2d92d778bee5cfc6a03b7f2b738668e2d8d959117a73defe"
     },
     "/assets/stance-motion/stance-karate-fighter-side-side-other-jacket-80c58f28fd82.webp": {
       "bytes": 14318,
@@ -4504,9 +4504,9 @@
       "bytes": 2008,
       "sha256": "8a17ce381d6facfbaef885db40d9faf8258abeead93a2e4208c150a752858dcc"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-lead-behind-lead-fitted-3394342e0cb4.webp": {
-      "bytes": 3186,
-      "sha256": "3394342e0cb42874d5b69994a6096b9bc0a7eb8da846053cd900f393c3ca610d"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-lead-behind-lead-fitted-a34a83a34541.webp": {
+      "bytes": 3276,
+      "sha256": "a34a83a345415ddf0536a3891b75f2c6631cfc4fed16f07a9f551d0d06963151"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-lead-behind-other-86be52bdb754.webp": {
       "bytes": 34,
@@ -4524,9 +4524,9 @@
       "bytes": 2008,
       "sha256": "8a17ce381d6facfbaef885db40d9faf8258abeead93a2e4208c150a752858dcc"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-lead-hair-over-collar-fitted-3394342e0cb4.webp": {
-      "bytes": 3186,
-      "sha256": "3394342e0cb42874d5b69994a6096b9bc0a7eb8da846053cd900f393c3ca610d"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-lead-hair-over-collar-fitted-a34a83a34541.webp": {
+      "bytes": 3276,
+      "sha256": "a34a83a345415ddf0536a3891b75f2c6631cfc4fed16f07a9f551d0d06963151"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-lead-jacket-e1dd56cf495c.webp": {
       "bytes": 20238,
@@ -4548,9 +4548,9 @@
       "bytes": 3382,
       "sha256": "c6a70b94a7d11ebb93edd2c912705437309d772581cbb6227907aa1320e55827"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-other-behind-other-fitted-e6ebe0ef770d.webp": {
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-other-behind-other-fitted-72bca13bdf9f.webp": {
       "bytes": 5974,
-      "sha256": "e6ebe0ef770d39d57c502f61f5193cd86aca6154eb423876d088fd1c7496cc33"
+      "sha256": "72bca13bdf9f72c0e1b259e2e9688a6a773f81ddede7511aa0c215e3a1123f9a"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-other-belt-3b3fa02ab63d.webp": {
       "bytes": 7214,
@@ -4564,9 +4564,9 @@
       "bytes": 1842,
       "sha256": "1257cf67ec5bbd312bf417d950a81848de7a246c5225652dbac2f32bfa9e9260"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-other-hair-over-collar-fitted-1ad7b1037c8b.webp": {
-      "bytes": 3066,
-      "sha256": "1ad7b1037c8b96d81f81c5e48dc80f07d917f257f340ac096486e3d1a718a326"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-other-hair-over-collar-fitted-dbdad257bf6f.webp": {
+      "bytes": 3080,
+      "sha256": "dbdad257bf6ff091b015480edde773effd12fe7ecace72b8c7bb82a4b8ea3aae"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f31-other-jacket-f1af079c1a1a.webp": {
       "bytes": 16490,
@@ -4592,9 +4592,9 @@
       "bytes": 2154,
       "sha256": "5db98b5122064bd914aaa234fef9d4a613f2a65813b2c053b3e3d6482ed673ff"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-lead-behind-lead-fitted-d8b968fca792.webp": {
-      "bytes": 3338,
-      "sha256": "d8b968fca7920765d7389b001a07f43d0a69aa9598dd648516c4b49180da02c8"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-lead-behind-lead-fitted-7ac89e7891e9.webp": {
+      "bytes": 3392,
+      "sha256": "7ac89e7891e9cbde65df8b9f364dea090cc98481fef38fc58835f8a0e6bed9f6"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-lead-behind-other-2b07168a9dbb.webp": {
       "bytes": 44,
@@ -4612,9 +4612,9 @@
       "bytes": 2154,
       "sha256": "5db98b5122064bd914aaa234fef9d4a613f2a65813b2c053b3e3d6482ed673ff"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-lead-hair-over-collar-fitted-d8b968fca792.webp": {
-      "bytes": 3338,
-      "sha256": "d8b968fca7920765d7389b001a07f43d0a69aa9598dd648516c4b49180da02c8"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-lead-hair-over-collar-fitted-7ac89e7891e9.webp": {
+      "bytes": 3392,
+      "sha256": "7ac89e7891e9cbde65df8b9f364dea090cc98481fef38fc58835f8a0e6bed9f6"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-lead-jacket-e96da14b5f5e.webp": {
       "bytes": 19556,
@@ -4636,9 +4636,9 @@
       "bytes": 3422,
       "sha256": "b806056822b5b3cbc31ec0d64556e36ec37f1b2fd127bda9ed7f505534505a76"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-other-behind-other-fitted-e32357641148.webp": {
-      "bytes": 6008,
-      "sha256": "e323576411482795a64a4424fd578965684465473084b680f93c4d941e767734"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-other-behind-other-fitted-625a5d4b15d0.webp": {
+      "bytes": 6010,
+      "sha256": "625a5d4b15d08013a0f9630b89a3134379d864268d9faaeccfc64c1117a80278"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-other-belt-223c74af0df7.webp": {
       "bytes": 7600,
@@ -4652,9 +4652,9 @@
       "bytes": 1838,
       "sha256": "30d4f8a8aa716ded16be898f446b1df8ba9ea8369480fa5cc8a5d57a1932a12f"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-other-hair-over-collar-fitted-9b7ccd56ee68.webp": {
-      "bytes": 3036,
-      "sha256": "9b7ccd56ee688beedd7dcdf106415589b3ed47a6df26f475bb0dbef726543eb8"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-other-hair-over-collar-fitted-446670a3a44f.webp": {
+      "bytes": 3040,
+      "sha256": "446670a3a44f0cb22eb0239aecc0408e9408d02f5d20d72610ed8160acec9425"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f43-other-jacket-fdf1f664d5fb.webp": {
       "bytes": 16350,
@@ -4680,9 +4680,9 @@
       "bytes": 2350,
       "sha256": "451b72acab8c39014ceaaf8a47e4a996c39bcc522468840ae9c523adb809f3e4"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-lead-behind-lead-fitted-303d4c642a61.webp": {
-      "bytes": 3888,
-      "sha256": "303d4c642a61e6d2e1bd0e9c0a480f568a16e23f3fc576e7210a870dcea802d6"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-lead-behind-lead-fitted-fef20f3aade9.webp": {
+      "bytes": 3708,
+      "sha256": "fef20f3aade9fdc0452757d3356ff3a45ad75ccd4b9eca3361b61732c1328f54"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-lead-behind-other-29881256185f.webp": {
       "bytes": 44,
@@ -4700,9 +4700,9 @@
       "bytes": 2350,
       "sha256": "451b72acab8c39014ceaaf8a47e4a996c39bcc522468840ae9c523adb809f3e4"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-lead-hair-over-collar-fitted-303d4c642a61.webp": {
-      "bytes": 3888,
-      "sha256": "303d4c642a61e6d2e1bd0e9c0a480f568a16e23f3fc576e7210a870dcea802d6"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-lead-hair-over-collar-fitted-fef20f3aade9.webp": {
+      "bytes": 3708,
+      "sha256": "fef20f3aade9fdc0452757d3356ff3a45ad75ccd4b9eca3361b61732c1328f54"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-lead-jacket-330be0f592bb.webp": {
       "bytes": 21368,
@@ -4724,9 +4724,9 @@
       "bytes": 3404,
       "sha256": "c7390198e5e82e5afa523d2ee3e29dfe49fd01608d106f34576afbf73a3236a8"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-other-behind-other-fitted-3e6cb3891ccb.webp": {
-      "bytes": 5962,
-      "sha256": "3e6cb3891ccb13c749dcb7a6095be7aaa04bf1e943edc021dd32343d13d12161"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-other-behind-other-fitted-d2365bc90fee.webp": {
+      "bytes": 5982,
+      "sha256": "d2365bc90feeea6b5747748ec8e01bd3276b539dfa70166f3cd1dd7ef0c74818"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-other-belt-3a6581a55254.webp": {
       "bytes": 7224,
@@ -4740,9 +4740,9 @@
       "bytes": 1858,
       "sha256": "f401545e1cbee858a4d78203798f4bea005a27dea8901ac908bf9e9d8d48fbb1"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-other-hair-over-collar-fitted-20822536f390.webp": {
-      "bytes": 3002,
-      "sha256": "20822536f39001b4504308b67913db8f4816da1245a4c8402bcb893cc84e1ec8"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-other-hair-over-collar-fitted-969ef13c40d0.webp": {
+      "bytes": 3014,
+      "sha256": "969ef13c40d06bbb9dafdf3254fbf4b39c7266b679b60b5b2930826aebeb0f32"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-f60-other-jacket-a46367e85630.webp": {
       "bytes": 16392,
@@ -4764,9 +4764,9 @@
       "bytes": 2164,
       "sha256": "c8eecf867e0ac6ef0627e3ca7afc1881bdc4923e5d962b21a668c5ea9840a25d"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-lead-behind-lead-fitted-b513536b0d4d.webp": {
-      "bytes": 3208,
-      "sha256": "b513536b0d4d6d9fe1d1b48343a6d77d96cce0b3502f3e60a3f27ad39a55cbfe"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-lead-behind-lead-fitted-52e07e8f088d.webp": {
+      "bytes": 3338,
+      "sha256": "52e07e8f088d4870ce2a20075e75fea0dd0c1b92033c0c2cc6ce91daea1aaadc"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-lead-behind-other-39cab69c0ae3.webp": {
       "bytes": 38,
@@ -4784,9 +4784,9 @@
       "bytes": 2164,
       "sha256": "c8eecf867e0ac6ef0627e3ca7afc1881bdc4923e5d962b21a668c5ea9840a25d"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-lead-hair-over-collar-fitted-b513536b0d4d.webp": {
-      "bytes": 3208,
-      "sha256": "b513536b0d4d6d9fe1d1b48343a6d77d96cce0b3502f3e60a3f27ad39a55cbfe"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-lead-hair-over-collar-fitted-52e07e8f088d.webp": {
+      "bytes": 3338,
+      "sha256": "52e07e8f088d4870ce2a20075e75fea0dd0c1b92033c0c2cc6ce91daea1aaadc"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-lead-jacket-f3d6a341c416.webp": {
       "bytes": 19674,
@@ -4808,9 +4808,9 @@
       "bytes": 3372,
       "sha256": "88157572b6c3cc1f79bc3cae86f91335029cf16ba1118937e4c6604cac9b213e"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-other-behind-other-fitted-d1ec133ac213.webp": {
-      "bytes": 6030,
-      "sha256": "d1ec133ac213ece3f056f727cf1b66530610e349ec93014bba45aa033ce2b1c8"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-other-behind-other-fitted-44b04fb6bb71.webp": {
+      "bytes": 6022,
+      "sha256": "44b04fb6bb71a6ffd0902b41d9e6cb07258f447adf1e5c60bbbd0e3f28a562dd"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-other-belt-c14005a440da.webp": {
       "bytes": 7608,
@@ -4824,9 +4824,9 @@
       "bytes": 1798,
       "sha256": "565cb8cc71089d8451e79403f2775d841b50ac2549297623bd8cdfd9941c04b7"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-front-front-other-hair-over-collar-fitted-e305b8409bb1.webp": {
-      "bytes": 3036,
-      "sha256": "e305b8409bb11a51d7e5771a739f0176b60adb268e3d0310dce10c338971f457"
+    "/assets/stance-motion/stance-muay-thai-fighter-front-front-other-hair-over-collar-fitted-09953416f5f2.webp": {
+      "bytes": 3058,
+      "sha256": "09953416f5f2e4b36c4079d74a72c9d440dc06eacd92f095ee408b150a768b89"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-front-front-other-jacket-f85fd592acd5.webp": {
       "bytes": 16660,
@@ -4880,9 +4880,9 @@
       "bytes": 3860,
       "sha256": "0b3d852484dec1c7a8b9208ddbdc73b742f2adf087a1ff1feb1be77cb52bdc47"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-lead-behind-lead-fitted-2b8353b0aea4.webp": {
-      "bytes": 5822,
-      "sha256": "2b8353b0aea4cfbb6f32628b3bdbffd95e4f979392f250fa88a72900a39ed7c2"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-lead-behind-lead-fitted-8a6faf53fe63.webp": {
+      "bytes": 5806,
+      "sha256": "8a6faf53fe636752d2a3aec140a1ada700ae56f9a10e4a1215b4d77ec675c3d0"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-lead-behind-other-86be52bdb754.webp": {
       "bytes": 34,
@@ -4900,9 +4900,9 @@
       "bytes": 2756,
       "sha256": "7b969dfe6ed5f0128bfdf42e07d3d7bf79a385863367dee0af25a6d89263b3dc"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-lead-hair-over-collar-fitted-9a8de0fec422.webp": {
-      "bytes": 3446,
-      "sha256": "9a8de0fec42219f2ab3a279e66f6071127b5adf4c363eb503ab59ad698e810f8"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-lead-hair-over-collar-fitted-da09a6033c3e.webp": {
+      "bytes": 3450,
+      "sha256": "da09a6033c3e076e71b1b0a35d238447e1f4a4c1b52d007f83e164ec5b0d5d7b"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-lead-jacket-82528d5222fe.webp": {
       "bytes": 17796,
@@ -4928,9 +4928,9 @@
       "bytes": 3650,
       "sha256": "acf495d3eb9084faa12e1cf21dd89ae64df61b7b91969113bcaecdbbe68a16be"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-other-behind-other-fitted-7469b0b536d1.webp": {
-      "bytes": 5012,
-      "sha256": "7469b0b536d10ea26bda8580bcdf01df94aef0518ecd8b913186ef7b86aa2a26"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-other-behind-other-fitted-f25ada017836.webp": {
+      "bytes": 4998,
+      "sha256": "f25ada017836d76ea465d45614500e140bd70fa9a0f3129e33a01e35765eaa11"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-other-belt-b86ace77af81.webp": {
       "bytes": 6620,
@@ -4944,9 +4944,9 @@
       "bytes": 2014,
       "sha256": "b91b93a52998b449658412eb9a85b486accb15a8138de071e96d04ea56ce4664"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-other-hair-over-collar-fitted-3cff43b6a7cc.webp": {
-      "bytes": 2974,
-      "sha256": "3cff43b6a7cc05286a9400de77ce815b0e8f7493bf0ca87ad1bdc6505551bc89"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-other-hair-over-collar-fitted-19ff6e275199.webp": {
+      "bytes": 2994,
+      "sha256": "19ff6e275199809cb038d3ef206fab9345f41d13ddda2e4f46bf0662e925b083"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f31-other-jacket-ae1d5b79f808.webp": {
       "bytes": 14240,
@@ -4976,9 +4976,9 @@
       "bytes": 4580,
       "sha256": "021f8112a49479c68bd17b2467df0615fab502384ce9540be03795662333159c"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-lead-behind-lead-fitted-d0c031f88224.webp": {
-      "bytes": 6562,
-      "sha256": "d0c031f88224bd6fdbc46cb43c1fd15d825443367ca86356c7370d83399019b9"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-lead-behind-lead-fitted-594e6675f2a7.webp": {
+      "bytes": 6582,
+      "sha256": "594e6675f2a7aba02c6010d5d322b7449a6d996095719499b5448d93acc2c177"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-lead-behind-other-8fe9ae5989fb.webp": {
       "bytes": 112,
@@ -4996,9 +4996,9 @@
       "bytes": 2620,
       "sha256": "a92e9d8df930098bf9b263b47b61b631a834b2bb72ad1f763a133f5e3946f047"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-lead-hair-over-collar-fitted-653b76869f51.webp": {
-      "bytes": 3358,
-      "sha256": "653b76869f519e6722749c335a104340b56dd85f8852bee5b1f93dae5098544a"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-lead-hair-over-collar-fitted-e1ab6c5a1f4c.webp": {
+      "bytes": 3384,
+      "sha256": "e1ab6c5a1f4ca90a40ffa7a240b976b8731cad8b017e9382ec59a67dd3a9f04e"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-lead-jacket-d7737c12312f.webp": {
       "bytes": 18032,
@@ -5024,9 +5024,9 @@
       "bytes": 3764,
       "sha256": "de5342f0e0dc5adde653dff52c54c186842fa82d5fa7c40fec9c8a75ac39dbab"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-other-behind-other-fitted-f7853c052b80.webp": {
-      "bytes": 5034,
-      "sha256": "f7853c052b80478c248f5dca22c0e12efc22abc1160b2fe192e2d3c169389ac4"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-other-behind-other-fitted-4d8e1dcb5507.webp": {
+      "bytes": 5046,
+      "sha256": "4d8e1dcb550718fdf050fae86f0f2338c21b09eac0461f9ba8e24aa3ffcb7302"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-other-belt-9387797b43cb.webp": {
       "bytes": 6792,
@@ -5040,9 +5040,9 @@
       "bytes": 1910,
       "sha256": "6b4555b4597edcd4c9af169d89c2787c6093e159b0ecf808971d9990256dd305"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-other-hair-over-collar-fitted-9d683ab210ca.webp": {
-      "bytes": 2926,
-      "sha256": "9d683ab210ca95615656886b468e2c6e53ebc831b48ec9004137d0598711253d"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-other-hair-over-collar-fitted-4a7e35a62b49.webp": {
+      "bytes": 2962,
+      "sha256": "4a7e35a62b495c81e8941d4fb8b351ecd350e275228521ec46cea42d6e5eccdd"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f43-other-jacket-72cfcc454ec4.webp": {
       "bytes": 14448,
@@ -5072,9 +5072,9 @@
       "bytes": 3822,
       "sha256": "fceb3d0705653aabe00d91be11653784fed90bc5ca24d848a8c2678c406098ce"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-lead-behind-lead-fitted-047f3a40ac1c.webp": {
-      "bytes": 5650,
-      "sha256": "047f3a40ac1c437b6848417d92231b21400e4d3664b342588c0a8d45c704de80"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-lead-behind-lead-fitted-408e2e64ac60.webp": {
+      "bytes": 5666,
+      "sha256": "408e2e64ac606708336de725a58ba492434c78d93b35ccb2b62e4d953f71fac3"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-lead-behind-other-a020ed529b97.webp": {
       "bytes": 48,
@@ -5092,9 +5092,9 @@
       "bytes": 2872,
       "sha256": "b41b1e1df4365cb4efbefec6a3ead3f6dcc25e657cfaeb5f6fa77f10ca25eed9"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-lead-hair-over-collar-fitted-c3de280020ee.webp": {
-      "bytes": 3492,
-      "sha256": "c3de280020ee2a7fea4ca29c734bf20db3dde3d19d47715a8f33f15d49972825"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-lead-hair-over-collar-fitted-ab2d349145f5.webp": {
+      "bytes": 3486,
+      "sha256": "ab2d349145f5849e0b97c514ec8fa5c1062382d596d60cc8fac84eee777643d4"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-lead-jacket-bb363574339b.webp": {
       "bytes": 18328,
@@ -5120,9 +5120,9 @@
       "bytes": 3790,
       "sha256": "20ceb8730280f922ec9391bde940d4612d49d345e0c8fb0f3674ba65dc4b393e"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-other-behind-other-fitted-e3b51596a3c0.webp": {
-      "bytes": 5014,
-      "sha256": "e3b51596a3c0460615c602ad0c508699c785b4ae7cce65455f6aa4287edce0a7"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-other-behind-other-fitted-9fbfa18f12b4.webp": {
+      "bytes": 4998,
+      "sha256": "9fbfa18f12b4ea58d02bb70cabea98bd6868e72dce0c2b70b5ed6232f211645a"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-other-belt-f0af786f680e.webp": {
       "bytes": 6560,
@@ -5136,9 +5136,9 @@
       "bytes": 2032,
       "sha256": "3806d10203f09ef3feb030f30aae0c7f28679f99baf64bb1b46b7e9dbdff3b64"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-other-hair-over-collar-fitted-23dad817d906.webp": {
-      "bytes": 2914,
-      "sha256": "23dad817d906dde888565caab5c37d7374cc856e14080a9ce3ad8eb619c26014"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-other-hair-over-collar-fitted-e8f8027174a6.webp": {
+      "bytes": 2952,
+      "sha256": "e8f8027174a615b407493b16a363f6b9de3ecfa1200ac26917b6cba182547b8d"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-f60-other-jacket-69c7123c08dd.webp": {
       "bytes": 14340,
@@ -5164,9 +5164,9 @@
       "bytes": 4514,
       "sha256": "c155ec5735b879695c8b5210afe1fc31160f8161f72259d984a487d3aa9a3b57"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-lead-behind-lead-fitted-6a6f49518da0.webp": {
-      "bytes": 6138,
-      "sha256": "6a6f49518da06d48f4655be49227e7a030bde40958864f228697f55f4f249f2b"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-lead-behind-lead-fitted-fd921f4f4794.webp": {
+      "bytes": 6114,
+      "sha256": "fd921f4f4794ab6d6304898ea1ca25f7d28a01e8d0f188a0fc55527286b28107"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-lead-behind-other-4e656850a5f4.webp": {
       "bytes": 60,
@@ -5184,9 +5184,9 @@
       "bytes": 2714,
       "sha256": "ea774c2abcbb4bbecee9df1f52497efa4e716aef9b525a13464df2ec5aecc739"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-lead-hair-over-collar-fitted-966821499c23.webp": {
-      "bytes": 3282,
-      "sha256": "966821499c2333669b322aa3f8c0925dfb88a6810d0570578d0b490825e80f44"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-lead-hair-over-collar-fitted-c507c8cbc0e7.webp": {
+      "bytes": 3296,
+      "sha256": "c507c8cbc0e78ba0dccb6dcd269885382a45c542e4b5cec55f38d0f11e877709"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-lead-jacket-332a4413b60b.webp": {
       "bytes": 18022,
@@ -5212,9 +5212,9 @@
       "bytes": 3794,
       "sha256": "9c8bd093b52456d42b746986c9226c9023b699787cfef63790ca5d904dce1f35"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-other-behind-other-fitted-a2fe00469bd1.webp": {
-      "bytes": 5014,
-      "sha256": "a2fe00469bd1d837bce659bb87ac905354129888a091f3ee52567c12c1454d52"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-other-behind-other-fitted-4e7369a21070.webp": {
+      "bytes": 5016,
+      "sha256": "4e7369a2107030de270ced16a1c8b380e61bf9900aef9eed3b702e44f485d7f2"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-other-belt-d293e8bb9cb9.webp": {
       "bytes": 6038,
@@ -5228,9 +5228,9 @@
       "bytes": 1994,
       "sha256": "d89ff8cc68641ce9b9cc37dec7b6ca17f6ff2b4e99b58168dc21412c0542f338"
     },
-    "/assets/stance-motion/stance-muay-thai-fighter-side-side-other-hair-over-collar-fitted-8fb4fbd130e9.webp": {
-      "bytes": 2950,
-      "sha256": "8fb4fbd130e9eb2f312718ac0ee1e69e1629c78bde4c391b0f6fa3f2b11834f6"
+    "/assets/stance-motion/stance-muay-thai-fighter-side-side-other-hair-over-collar-fitted-929c9e82c17f.webp": {
+      "bytes": 2992,
+      "sha256": "929c9e82c17fc6f081b85779dc0216bc9de1441f16a5c659a2c3f87ef7826c81"
     },
     "/assets/stance-motion/stance-muay-thai-fighter-side-side-other-jacket-eab827535a19.webp": {
       "bytes": 14216,
@@ -5284,9 +5284,9 @@
       "bytes": 3164,
       "sha256": "81f7a5f28fd53b06f5df0180dce7368a439614dd8ddea919e239bfd24a5266a7"
     },
-    "/assets/stance-motion/stance-sambo-fighter-front-front-lead-behind-lead-fitted-5478fa333c9a.webp": {
-      "bytes": 4028,
-      "sha256": "5478fa333c9a50636a5bd66088c8ee019a8de21455d75812014f87b06a5c2b91"
+    "/assets/stance-motion/stance-sambo-fighter-front-front-lead-behind-lead-fitted-23fcf3f3be39.webp": {
+      "bytes": 3998,
+      "sha256": "23fcf3f3be3916736ad7c84a3ec935f6424874039d74ee2c1074c4e57987e9ec"
     },
     "/assets/stance-motion/stance-sambo-fighter-front-front-lead-behind-other-01eed22e731d.webp": {
       "bytes": 152,
@@ -5304,9 +5304,9 @@
       "bytes": 2678,
       "sha256": "382e8ead4dadff8f5a1cafd35d1ce02ac51a6d7a7a87eae9fbedcd04312aa86a"
     },
-    "/assets/stance-motion/stance-sambo-fighter-front-front-lead-hair-over-collar-fitted-9e5279c5f800.webp": {
-      "bytes": 3352,
-      "sha256": "9e5279c5f8005c549129ffb0863649788db98dce81691944289c127b26d5f32d"
+    "/assets/stance-motion/stance-sambo-fighter-front-front-lead-hair-over-collar-fitted-170f5da6d9cf.webp": {
+      "bytes": 3330,
+      "sha256": "170f5da6d9cf6d422e89949062714d59143483d7ff1389343411e3b2089a209d"
     },
     "/assets/stance-motion/stance-sambo-fighter-front-front-lead-jacket-04b07ba257d8.webp": {
       "bytes": 15014,
@@ -5328,9 +5328,9 @@
       "bytes": 4170,
       "sha256": "e0cafeb55c1afb4f73de42c8e48e9da74ee7023f65cb83aae81cd0b25603d028"
     },
-    "/assets/stance-motion/stance-sambo-fighter-front-front-other-behind-other-fitted-3ee77d7570fe.webp": {
-      "bytes": 6496,
-      "sha256": "3ee77d7570fe9686c4ef91a49073eaf9008d761e245e9a0d88bb723e7d5c3bca"
+    "/assets/stance-motion/stance-sambo-fighter-front-front-other-behind-other-fitted-9f532bd13298.webp": {
+      "bytes": 6436,
+      "sha256": "9f532bd13298511b582844b84fee14abaede8b40dcea1d9c1db2d6a47ba5ddb8"
     },
     "/assets/stance-motion/stance-sambo-fighter-front-front-other-belt-b47ee860384d.webp": {
       "bytes": 7280,
@@ -5348,9 +5348,9 @@
       "bytes": 2448,
       "sha256": "03159366193f87e59b442a95a20f6737c2e5ec4353705ef755ba4821e2fbcb82"
     },
-    "/assets/stance-motion/stance-sambo-fighter-front-front-other-hair-over-collar-fitted-619e0177853f.webp": {
-      "bytes": 3184,
-      "sha256": "619e0177853f57934392a15b565c9b6ca77eb39c21e8a07228ef0e622b01df5b"
+    "/assets/stance-motion/stance-sambo-fighter-front-front-other-hair-over-collar-fitted-0c252aba1be5.webp": {
+      "bytes": 3202,
+      "sha256": "0c252aba1be580b24e53c9bd6f683ad59d99ed1b10c4e76dacf91079b298bc31"
     },
     "/assets/stance-motion/stance-sambo-fighter-front-front-other-jacket-af85c0daa642.webp": {
       "bytes": 13852,
@@ -5384,9 +5384,9 @@
       "bytes": 4202,
       "sha256": "ec27d2e0810c5b2d143935bcc1859fc492690d59e883365aceb1d67748e9e923"
     },
-    "/assets/stance-motion/stance-sambo-fighter-side-side-lead-behind-lead-fitted-1634e9a3ea00.webp": {
-      "bytes": 5650,
-      "sha256": "1634e9a3ea00c64dfaa219a364aea3bf02226a198282c5f83a8ed3032225ac09"
+    "/assets/stance-motion/stance-sambo-fighter-side-side-lead-behind-lead-fitted-6b6848567012.webp": {
+      "bytes": 5636,
+      "sha256": "6b6848567012ea3c0292892ce6c3282cdb8f242be8e0547bfc1a7cfba49a5fc5"
     },
     "/assets/stance-motion/stance-sambo-fighter-side-side-lead-behind-other-95f712a1f156.webp": {
       "bytes": 506,
@@ -5404,9 +5404,9 @@
       "bytes": 2366,
       "sha256": "325bdefd9e606a7649aeee37d8876067e8345caa1f5406be9f35da9bbd9d12cd"
     },
-    "/assets/stance-motion/stance-sambo-fighter-side-side-lead-hair-over-collar-fitted-b612b220277e.webp": {
-      "bytes": 3492,
-      "sha256": "b612b220277ec4add234d2417c345a9fa3cb46c7ea3e13ea4783c289c062c10a"
+    "/assets/stance-motion/stance-sambo-fighter-side-side-lead-hair-over-collar-fitted-b484d8981373.webp": {
+      "bytes": 3512,
+      "sha256": "b484d89813738659f759840e31749661529cc02d259d6ce405c1cb871ed8d18d"
     },
     "/assets/stance-motion/stance-sambo-fighter-side-side-lead-jacket-8a144fe732c0.webp": {
       "bytes": 14818,
@@ -5432,9 +5432,9 @@
       "bytes": 4064,
       "sha256": "74e5053230fa7a0383cef1ca66932320b68a6cc177e6e3dbfac494dc74250c98"
     },
-    "/assets/stance-motion/stance-sambo-fighter-side-side-other-behind-other-fitted-36e445bc819f.webp": {
-      "bytes": 5552,
-      "sha256": "36e445bc819f78768a6b2aeea0b2ee721a803875d2bba67518d1e8df8624eab7"
+    "/assets/stance-motion/stance-sambo-fighter-side-side-other-behind-other-fitted-77e94a84c11e.webp": {
+      "bytes": 5554,
+      "sha256": "77e94a84c11e2d1ea1fcb1470963ba0fe6c8cd30219b24e12132fe2c6f60bee0"
     },
     "/assets/stance-motion/stance-sambo-fighter-side-side-other-belt-7d3eac3c0647.webp": {
       "bytes": 5872,
@@ -5448,9 +5448,9 @@
       "bytes": 2352,
       "sha256": "4b2338e2ed368d47c2616fb4560f8782c2d94ec7ea1c0f13717c505bd618404b"
     },
-    "/assets/stance-motion/stance-sambo-fighter-side-side-other-hair-over-collar-fitted-df5e5b4398fe.webp": {
-      "bytes": 3254,
-      "sha256": "df5e5b4398fe90ad5290bbc3f4be1992e8f09ed52d6a2e5aaaeb10318525a9da"
+    "/assets/stance-motion/stance-sambo-fighter-side-side-other-hair-over-collar-fitted-b281907a2413.webp": {
+      "bytes": 3264,
+      "sha256": "b281907a24136ae39c909c4aa76edb5ec62a5a5ce099782ebe9233612cc9ca95"
     },
     "/assets/stance-motion/stance-sambo-fighter-side-side-other-jacket-83a2a7610b44.webp": {
       "bytes": 14280,
@@ -5488,9 +5488,9 @@
       "bytes": 2554,
       "sha256": "fe80908d3bdd251f83b55c910f4513020b582394253cda1855923be0852de06b"
     },
-    "/assets/stance-motion/stance-sambo-opponent-side-side-lead-behind-lead-fitted-8484ba588b4a.webp": {
-      "bytes": 3470,
-      "sha256": "8484ba588b4a4096097a5e69a48ede9cda082279bcebef41d1f79bb57669432c"
+    "/assets/stance-motion/stance-sambo-opponent-side-side-lead-behind-lead-fitted-4975d593223c.webp": {
+      "bytes": 3480,
+      "sha256": "4975d593223c8b43996acc4c9f0957a5b1544979975b595cb32cd1fca2fd9e83"
     },
     "/assets/stance-motion/stance-sambo-opponent-side-side-lead-behind-other-b3581d99bbe3.webp": {
       "bytes": 156,
@@ -5508,9 +5508,9 @@
       "bytes": 2454,
       "sha256": "128992e6398ce160fca7b9189b1fc0ee9033855bbb8b68c391353e8a7d76f7d6"
     },
-    "/assets/stance-motion/stance-sambo-opponent-side-side-lead-hair-over-collar-fitted-b5ef2079bc56.webp": {
-      "bytes": 3522,
-      "sha256": "b5ef2079bc562e3c7e363e9417371b9827e7e40f4b4954ff844dfa369c7882a9"
+    "/assets/stance-motion/stance-sambo-opponent-side-side-lead-hair-over-collar-fitted-1870b6aaf759.webp": {
+      "bytes": 3510,
+      "sha256": "1870b6aaf759530eafd2342d51766657fe93a1cdbc37ca331a495effd4226637"
     },
     "/assets/stance-motion/stance-sambo-opponent-side-side-lead-jacket-9d58f2c0f4b8.webp": {
       "bytes": 15296,
@@ -5536,9 +5536,9 @@
       "bytes": 4392,
       "sha256": "bcddb922f031889fb4bb83189f77c3058e2574ded40b6511f597208c0fe3fb10"
     },
-    "/assets/stance-motion/stance-sambo-opponent-side-side-other-behind-other-fitted-59cffb7d5650.webp": {
-      "bytes": 7532,
-      "sha256": "59cffb7d56508d5dbf324f3aa02832ce9d71dab1f61c07cb3d93d25a0ce1b0ce"
+    "/assets/stance-motion/stance-sambo-opponent-side-side-other-behind-other-fitted-9161d91dad5c.webp": {
+      "bytes": 7704,
+      "sha256": "9161d91dad5c8d4a9d15c295bd336c0f4dac0da8c6443df84d25c46c5874a65b"
     },
     "/assets/stance-motion/stance-sambo-opponent-side-side-other-belt-2a6d0d3c114e.webp": {
       "bytes": 7174,
@@ -5552,9 +5552,9 @@
       "bytes": 2618,
       "sha256": "23117eec306d0e23acdb55bc3f27e786b00173fa829321cf5ccc87041067eca6"
     },
-    "/assets/stance-motion/stance-sambo-opponent-side-side-other-hair-over-collar-fitted-a0e61cda76ea.webp": {
-      "bytes": 3484,
-      "sha256": "a0e61cda76ea4944cd1b33b06352c00bd887cbdfa22e40dc3dd521368e1c9688"
+    "/assets/stance-motion/stance-sambo-opponent-side-side-other-hair-over-collar-fitted-eba86ffac7f0.webp": {
+      "bytes": 3518,
+      "sha256": "eba86ffac7f0b2d6528aafbce60395b5d64c4970b9ea39a1f0bc7aafca2cd915"
     },
     "/assets/stance-motion/stance-sambo-opponent-side-side-other-jacket-ca8bb1bdf0cf.webp": {
       "bytes": 14310,
@@ -5592,9 +5592,9 @@
       "bytes": 2702,
       "sha256": "72222f60a28f877ac56dd25c89eb001781ceedaf6abb154aa0aa6475f339d083"
     },
-    "/assets/stance-motion/stance-sumo-fighter-front-front-lead-behind-lead-fitted-eea98e78563f.webp": {
-      "bytes": 4502,
-      "sha256": "eea98e78563f4b37bb3abbf15124433208dc49be3a434df1eb76586f5439fab3"
+    "/assets/stance-motion/stance-sumo-fighter-front-front-lead-behind-lead-fitted-6d78a74ee8cb.webp": {
+      "bytes": 4534,
+      "sha256": "6d78a74ee8cbbf530807fa85d38a6c93f3a8df8cbaa754645f50b4008e6df73a"
     },
     "/assets/stance-motion/stance-sumo-fighter-front-front-lead-behind-other-b9588c88a610.webp": {
       "bytes": 182,
@@ -5612,9 +5612,9 @@
       "bytes": 2114,
       "sha256": "5e1355bbb8e0ae97b319e53019509a6d7904e6f4a315b5e002343b0f6a43e5a1"
     },
-    "/assets/stance-motion/stance-sumo-fighter-front-front-lead-hair-over-collar-fitted-7ae234d46acb.webp": {
-      "bytes": 3202,
-      "sha256": "7ae234d46acb9b2f37c7fd68cf44fc428e3b792b73abeb1aadcac7cad667fa46"
+    "/assets/stance-motion/stance-sumo-fighter-front-front-lead-hair-over-collar-fitted-f7dcf1643338.webp": {
+      "bytes": 3236,
+      "sha256": "f7dcf16433386f6c8353cbf499da42b0c3ada7e0dfe77a274bb2a13033f7fa76"
     },
     "/assets/stance-motion/stance-sumo-fighter-front-front-lead-jacket-47a463f1bef0.webp": {
       "bytes": 13518,
@@ -5636,9 +5636,9 @@
       "bytes": 2856,
       "sha256": "8a8324942c07cc20868a9082738bbfd03fe16b4c836ca4044ac3d1e1f4160fe6"
     },
-    "/assets/stance-motion/stance-sumo-fighter-front-front-other-behind-other-fitted-d2af7069be85.webp": {
-      "bytes": 5220,
-      "sha256": "d2af7069be854f5336c29450e0a05a114bdf09e793ee964bc8a82786ca2f4623"
+    "/assets/stance-motion/stance-sumo-fighter-front-front-other-behind-other-fitted-10a862be040a.webp": {
+      "bytes": 5206,
+      "sha256": "10a862be040ab6a9535fa0c2cbbf81e755ba59aaa26c2ac8a73c1aea0c0776af"
     },
     "/assets/stance-motion/stance-sumo-fighter-front-front-other-belt-9808a9c98e51.webp": {
       "bytes": 6506,
@@ -5652,9 +5652,9 @@
       "bytes": 1406,
       "sha256": "fad0968b811dd084aadeb8ad9a80389a75f53754ae6e377d1b46f093153a859c"
     },
-    "/assets/stance-motion/stance-sumo-fighter-front-front-other-hair-over-collar-fitted-3098da9067cc.webp": {
-      "bytes": 2306,
-      "sha256": "3098da9067ccc676d9d6f660a295f569df50e2b573358505e23af069b2979056"
+    "/assets/stance-motion/stance-sumo-fighter-front-front-other-hair-over-collar-fitted-40dfb742638e.webp": {
+      "bytes": 2334,
+      "sha256": "40dfb742638e888d61f20cc5f4045441faacae8567e182842cbe04166b3a58a3"
     },
     "/assets/stance-motion/stance-sumo-fighter-front-front-other-jacket-4f9967654d54.webp": {
       "bytes": 14250,
@@ -5688,9 +5688,9 @@
       "bytes": 2230,
       "sha256": "1a066d16b461e65308b3cccc8821e1d10d00cfab4d1c49ab7b8675210429b426"
     },
-    "/assets/stance-motion/stance-sumo-fighter-side-side-lead-behind-lead-fitted-e37a7cc0524a.webp": {
-      "bytes": 2754,
-      "sha256": "e37a7cc0524a1b7d49bb866964949aa4f17b453129888f3bb35865adbb34de8b"
+    "/assets/stance-motion/stance-sumo-fighter-side-side-lead-behind-lead-fitted-190f8defd1f6.webp": {
+      "bytes": 2756,
+      "sha256": "190f8defd1f62a9c9f18581b712cbf3874c8ff5bb7c59ce86288aad829d673f3"
     },
     "/assets/stance-motion/stance-sumo-fighter-side-side-lead-behind-other-4fac2375b164.webp": {
       "bytes": 960,
@@ -5708,9 +5708,9 @@
       "bytes": 1964,
       "sha256": "ede4e557cd783a25058d5ed91b2c75960ce891cd95a408e2cf2df35137a94b3c"
     },
-    "/assets/stance-motion/stance-sumo-fighter-side-side-lead-hair-over-collar-fitted-4b41c1f69c20.webp": {
-      "bytes": 2634,
-      "sha256": "4b41c1f69c20d9cd96da263ceb6c462e4488f3b3fa9d74013d6f25a5919fdbde"
+    "/assets/stance-motion/stance-sumo-fighter-side-side-lead-hair-over-collar-fitted-3b44d91a5cee.webp": {
+      "bytes": 2632,
+      "sha256": "3b44d91a5cee278f153b181f372c0481320e8826611f386a1e30e3b14a43128a"
     },
     "/assets/stance-motion/stance-sumo-fighter-side-side-lead-jacket-e79444f3a9e8.webp": {
       "bytes": 16872,
@@ -5736,9 +5736,9 @@
       "bytes": 4090,
       "sha256": "41d868f940eacca54881fa9c4bc56039c39547d98ce211f8c35c8898c5cd5581"
     },
-    "/assets/stance-motion/stance-sumo-fighter-side-side-other-behind-other-fitted-a819d4276318.webp": {
-      "bytes": 5108,
-      "sha256": "a819d4276318fbd390c74b09c841b56b0dbc6dc4884634c00aaa7700ee302b1e"
+    "/assets/stance-motion/stance-sumo-fighter-side-side-other-behind-other-fitted-44eccb8057f7.webp": {
+      "bytes": 5130,
+      "sha256": "44eccb8057f70e1b3bb95367ca9c3953ac1d2c487f4fb028e87b260792de031e"
     },
     "/assets/stance-motion/stance-sumo-fighter-side-side-other-belt-300a747ff262.webp": {
       "bytes": 6640,
@@ -5752,9 +5752,9 @@
       "bytes": 2450,
       "sha256": "2d142dfcd2c7ed401ccc387199872adb91dd98733b3fafe5e9c76bfbe5c7808d"
     },
-    "/assets/stance-motion/stance-sumo-fighter-side-side-other-hair-over-collar-fitted-c5b247eb0ab6.webp": {
-      "bytes": 3368,
-      "sha256": "c5b247eb0ab6f062afe0b7821000114a45085180a097e4309c07c39edec6bcbd"
+    "/assets/stance-motion/stance-sumo-fighter-side-side-other-hair-over-collar-fitted-c98ddc5db32e.webp": {
+      "bytes": 3386,
+      "sha256": "c98ddc5db32e79a4ced56ee5163ff82fd5add3db77db4e5b5dd44ebe890ab11a"
     },
     "/assets/stance-motion/stance-sumo-fighter-side-side-other-jacket-8741a68e1189.webp": {
       "bytes": 14052,
@@ -5792,9 +5792,9 @@
       "bytes": 2584,
       "sha256": "c781eb0396ddadb3e59eee5c9329db1740ae622caf841c2c01ba5c2200d948db"
     },
-    "/assets/stance-motion/stance-sumo-opponent-side-side-lead-behind-lead-fitted-f3b7b0db103c.webp": {
-      "bytes": 3394,
-      "sha256": "f3b7b0db103c4deb160cd6c751c81e977a4c3b47aa77e93bc21d516c041be551"
+    "/assets/stance-motion/stance-sumo-opponent-side-side-lead-behind-lead-fitted-40e6bbd8800d.webp": {
+      "bytes": 3402,
+      "sha256": "40e6bbd8800d3b860e50e44ecd016efce73f2aa1a937c6932baea9063176cbe2"
     },
     "/assets/stance-motion/stance-sumo-opponent-side-side-lead-behind-other-815ba462adf5.webp": {
       "bytes": 38,
@@ -5812,9 +5812,9 @@
       "bytes": 2392,
       "sha256": "ea273e50ae0d0e026c55e5663ff96051dfb23f1f2eba314bdf2e23bd07a8d9ce"
     },
-    "/assets/stance-motion/stance-sumo-opponent-side-side-lead-hair-over-collar-fitted-4e59c7fbd167.webp": {
-      "bytes": 3444,
-      "sha256": "4e59c7fbd167ccdd14d978a52b515a2f50bcccfd7c5cf0c8d6f6ac3630c7e73a"
+    "/assets/stance-motion/stance-sumo-opponent-side-side-lead-hair-over-collar-fitted-ec9ed0ff0faa.webp": {
+      "bytes": 3446,
+      "sha256": "ec9ed0ff0faa8a82a4b9ec31ec86ab31b4117a20240a9e173c57a8006e1c0312"
     },
     "/assets/stance-motion/stance-sumo-opponent-side-side-lead-jacket-c0177c31ba49.webp": {
       "bytes": 15726,
@@ -5840,9 +5840,9 @@
       "bytes": 1964,
       "sha256": "3eabb2a0399005b3fe6cc725e2d2368ca3406f4618b2993d799b25cf9223e928"
     },
-    "/assets/stance-motion/stance-sumo-opponent-side-side-other-behind-other-fitted-5221edf04f9c.webp": {
-      "bytes": 2512,
-      "sha256": "5221edf04f9c3892b85c4a0f96b7426780e7a35301369c6d7b031dc952042de2"
+    "/assets/stance-motion/stance-sumo-opponent-side-side-other-behind-other-fitted-c423ba5e1c74.webp": {
+      "bytes": 2536,
+      "sha256": "c423ba5e1c74da58b4f71bbf1c8658ce9a54015d7f9c4fac51d5017fdd914e27"
     },
     "/assets/stance-motion/stance-sumo-opponent-side-side-other-belt-2404abd9a309.webp": {
       "bytes": 7266,
@@ -5856,9 +5856,9 @@
       "bytes": 1964,
       "sha256": "3eabb2a0399005b3fe6cc725e2d2368ca3406f4618b2993d799b25cf9223e928"
     },
-    "/assets/stance-motion/stance-sumo-opponent-side-side-other-hair-over-collar-fitted-5221edf04f9c.webp": {
-      "bytes": 2512,
-      "sha256": "5221edf04f9c3892b85c4a0f96b7426780e7a35301369c6d7b031dc952042de2"
+    "/assets/stance-motion/stance-sumo-opponent-side-side-other-hair-over-collar-fitted-c423ba5e1c74.webp": {
+      "bytes": 2536,
+      "sha256": "c423ba5e1c74da58b4f71bbf1c8658ce9a54015d7f9c4fac51d5017fdd914e27"
     },
     "/assets/stance-motion/stance-sumo-opponent-side-side-other-jacket-ad6838592069.webp": {
       "bytes": 14812,
@@ -5908,9 +5908,9 @@
       "bytes": 2454,
       "sha256": "6c45cb96ac63c05610c44699efcc1718657ecf929f5b3847e7a054d8ce70b49b"
     },
-    "/assets/stance-motion/standing-stance-opponent-front-front-lead-behind-lead-fitted-18e35dfe03d4.webp": {
-      "bytes": 2810,
-      "sha256": "18e35dfe03d47c7464c1c79ed1e4c95675daa54bd5e62ff5563292b0dcffae08"
+    "/assets/stance-motion/standing-stance-opponent-front-front-lead-behind-lead-fitted-cc07b34a546a.webp": {
+      "bytes": 2722,
+      "sha256": "cc07b34a546a4a7a53d0d2ee37b02272681890cac5fa6f00f95db6cef5800641"
     },
     "/assets/stance-motion/standing-stance-opponent-front-front-lead-behind-other-22e5a4c8c3a7.webp": {
       "bytes": 172,
@@ -5928,9 +5928,9 @@
       "bytes": 1494,
       "sha256": "c7ef02e2e0b9bebcbc8e784cd60a73f40b9f50e0cd359b319b51bdb4e80c4c63"
     },
-    "/assets/stance-motion/standing-stance-opponent-front-front-lead-hair-over-collar-fitted-33a2fe4e13c9.webp": {
-      "bytes": 1786,
-      "sha256": "33a2fe4e13c9fb1a969f37e38f7d69ea1924b949b73ceefa4bd7cb1ce66f01ba"
+    "/assets/stance-motion/standing-stance-opponent-front-front-lead-hair-over-collar-fitted-838cfa549f70.webp": {
+      "bytes": 1762,
+      "sha256": "838cfa549f70f9cae39d8fe612647749cc0b4f866165a3d820c8435059d0c352"
     },
     "/assets/stance-motion/standing-stance-opponent-front-front-lead-jacket-6b315d25107d.webp": {
       "bytes": 19158,
@@ -5952,9 +5952,9 @@
       "bytes": 3320,
       "sha256": "dc4b18586938fc5d5b48deb65da7ebc041bd34b5a68ce09a42fbf53ea9c27fba"
     },
-    "/assets/stance-motion/standing-stance-opponent-front-front-other-behind-other-fitted-3db98a6687f4.webp": {
-      "bytes": 6186,
-      "sha256": "3db98a6687f4bddc49b3f21f68a2848183762d1a292c1b72fc1c97c94f899572"
+    "/assets/stance-motion/standing-stance-opponent-front-front-other-behind-other-fitted-e6299a1d64c6.webp": {
+      "bytes": 6134,
+      "sha256": "e6299a1d64c6b548a633e802fc24375f852db9c8cb9e59531db8672e8b41c446"
     },
     "/assets/stance-motion/standing-stance-opponent-front-front-other-belt-df4b063142bd.webp": {
       "bytes": 7242,
@@ -5968,9 +5968,9 @@
       "bytes": 1414,
       "sha256": "89a869339bcfc2d3cc86b1d41223228543cc9fdd368566d29c5d6c1defcb2bb3"
     },
-    "/assets/stance-motion/standing-stance-opponent-front-front-other-hair-over-collar-fitted-5e875a5a2118.webp": {
-      "bytes": 2150,
-      "sha256": "5e875a5a21181a125d40865b1215de72d7f1ccfa625b7a6edd33b7a20798a333"
+    "/assets/stance-motion/standing-stance-opponent-front-front-other-hair-over-collar-fitted-efbd1360d34e.webp": {
+      "bytes": 2182,
+      "sha256": "efbd1360d34e875e6c5df3cf07ce02b2b49eec042dad5b134478712cfb068f76"
     },
     "/assets/stance-motion/standing-stance-opponent-front-front-other-jacket-c98c41dc2b66.webp": {
       "bytes": 15822,
@@ -6000,9 +6000,9 @@
       "bytes": 2832,
       "sha256": "4a83325f921812c60d2027502683e03ddaec6badfd8a031fc132d2fb4bbe9b65"
     },
-    "/assets/stance-motion/standing-stance-opponent-side-side-lead-behind-lead-fitted-4833437d63e5.webp": {
-      "bytes": 3426,
-      "sha256": "4833437d63e5700f35127bf5c1a4fb0016e13be14f4ec30f1bb1069740a51504"
+    "/assets/stance-motion/standing-stance-opponent-side-side-lead-behind-lead-fitted-0515ca313599.webp": {
+      "bytes": 3440,
+      "sha256": "0515ca313599f929cb5d2beab178e79a97c7c0b002f27e2213dfcc2c8b116991"
     },
     "/assets/stance-motion/standing-stance-opponent-side-side-lead-behind-other-c14f5adb9b5e.webp": {
       "bytes": 528,
@@ -6020,9 +6020,9 @@
       "bytes": 2612,
       "sha256": "9969a1f4f1eb128c9c9565248a58cf9adf2a7628da5f4f9294096047f93cade0"
     },
-    "/assets/stance-motion/standing-stance-opponent-side-side-lead-hair-over-collar-fitted-7fa90b956cee.webp": {
-      "bytes": 3144,
-      "sha256": "7fa90b956ceeefd60e285a1c64f48f76351a0c9ce7749e88469a8a02ef2c4ca3"
+    "/assets/stance-motion/standing-stance-opponent-side-side-lead-hair-over-collar-fitted-08d1fc18f1c6.webp": {
+      "bytes": 3164,
+      "sha256": "08d1fc18f1c67ba91d67cc6465d8454cfa04f2a0de64e62b3bbb50862cd3dab5"
     },
     "/assets/stance-motion/standing-stance-opponent-side-side-lead-jacket-11b86a558344.webp": {
       "bytes": 14468,
@@ -6048,9 +6048,9 @@
       "bytes": 4772,
       "sha256": "fbde183bb82389589906bba4b07a01563d1e110fa88ff3da785549d6a039f79d"
     },
-    "/assets/stance-motion/standing-stance-opponent-side-side-other-behind-other-fitted-5445fdc91704.webp": {
-      "bytes": 5618,
-      "sha256": "5445fdc917047da83940568c5157a9defe44f3aefbabf2db14d415570cd9a9c7"
+    "/assets/stance-motion/standing-stance-opponent-side-side-other-behind-other-fitted-64c0b74c3620.webp": {
+      "bytes": 5590,
+      "sha256": "64c0b74c3620bc2c03bb27fbcd495205640d29201fc9ba84f4191c4a0c267e6f"
     },
     "/assets/stance-motion/standing-stance-opponent-side-side-other-belt-c00690dcf795.webp": {
       "bytes": 6538,
@@ -6064,9 +6064,9 @@
       "bytes": 3188,
       "sha256": "e1e25cec98aee4d6bc8beb436861be64bd972b60329ffdbb1542d5bf0ac4ea05"
     },
-    "/assets/stance-motion/standing-stance-opponent-side-side-other-hair-over-collar-fitted-397e79ccd862.webp": {
-      "bytes": 3648,
-      "sha256": "397e79ccd862cc66faed0ae08c6dce9f7d4061ff75deefdbc98c51357aff4bcc"
+    "/assets/stance-motion/standing-stance-opponent-side-side-other-hair-over-collar-fitted-c14248505cad.webp": {
+      "bytes": 3678,
+      "sha256": "c14248505cad78f61e7ff9947f8c4346419590f4cf61f8c7cf133b0a4b2d6feb"
     },
     "/assets/stance-motion/standing-stance-opponent-side-side-other-jacket-aee4bfba803e.webp": {
       "bytes": 13034,

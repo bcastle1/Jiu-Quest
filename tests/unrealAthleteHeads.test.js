@@ -141,7 +141,7 @@ test('all selected MetaHuman identities save independently and display their own
   assert.equal(bodies.size, presetFronts.length);
 });
 
-test('the six fitted jackets and their belt narrow the shoulder and waist silhouettes in the front view', async () => {
+test('the six front-view jackets drape over the chest and taper at the belt', async () => {
   const sharp = loadSharp();
   async function garmentWidth(url, y) {
     const row = await sharp(repoFile(`public${url}`))
@@ -151,16 +151,27 @@ test('the six fitted jackets and their belt narrow the shoulder and waist silhou
     assert.ok(first >= 0 && last > first, `visible cloth in ${url} at y=${y}`);
     return last - first + 1;
   }
+  async function meanClothLight(url, x, y) {
+    const patch = await sharp(repoFile(`public${url}`))
+      .extract({ left: x - 6, top: y - 6, width: 13, height: 13 }).greyscale().raw().toBuffer();
+    return patch.reduce((sum, pixel) => sum + pixel, 0) / patch.length;
+  }
   for (const face of PRESET_FACES.filter(({ id }) => feminineFaces.has(id))) {
     const source = await garmentWidth(face.front.jacket, 400);
     for (const variant of ['native', 'styled']) {
-      const fitted = await garmentWidth(`${feminineFolder}/${face.id}/${variant}-jacket.webp`, 400);
+      const jacket = `${feminineFolder}/${face.id}/${variant}-jacket.webp`;
+      const fitted = await garmentWidth(jacket, 400);
       assert.ok(source - fitted >= 20, `${face.id} ${variant}: narrower shoulders (${fitted} vs ${source} px)`);
+      // The nearer panel catches light above its underfold. Average fabric
+      // patches away from the lapel seam so small texture changes are tolerated.
+      const contrast = await meanClothLight(jacket, 499, 424) - await meanClothLight(jacket, 504, 510);
+      assert.ok(contrast >= 48 && contrast <= 70, `${face.id} ${variant}: chest fold contrast ${contrast.toFixed(1)}`);
     }
   }
   const waist = await garmentWidth(UNREAL_ATHLETE.layers.belt, 750);
   const fittedWaist = await garmentWidth(`${feminineFolder}/belt.webp`, 750);
-  assert.ok(waist - fittedWaist >= 30, `the belt follows the fitted waist (${fittedWaist} vs ${waist} px)`);
+  const widthRatio = fittedWaist / waist;
+  assert.ok(widthRatio >= 0.70 && widthRatio <= 0.75, `the belt follows the fitted waist (${fittedWaist} vs ${waist} px)`);
 });
 
 test('every selected standing face resolves to its verified base and collar in either role', () => {

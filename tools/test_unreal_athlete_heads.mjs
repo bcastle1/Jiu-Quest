@@ -128,6 +128,7 @@ async function athleteShows(figure, key) {
     const place = (image) => { const r = image.getBoundingClientRect(); return [(r.x - box.x) / box.width, (r.y - box.y) / box.height, r.width / box.width, r.height / box.height]; };
     return {
       base: [new URL(base.currentSrc).pathname, base.naturalWidth, base.naturalHeight],
+      bodyVersions: [base.currentSrc, ...layerFiles].map(url => new URL(url).searchParams.get('v')),
       groom: groom ? new URL(groom.currentSrc).pathname : null,
       head: head ? { src: new URL(head.currentSrc).pathname, natural: [head.naturalWidth, head.naturalHeight], place: place(head), opacity: getComputedStyle(head).opacity, blend: getComputedStyle(head).mixBlendMode } : null,
       // the head lies over the base and under every gi layer
@@ -136,6 +137,10 @@ async function athleteShows(figure, key) {
     };
   });
   const feminine = hasFeminineBody(face);
+  if (feminine) {
+    assert.match(state.bodyVersions[0], /^[a-f0-9]{16}$/);
+    assert.equal(new Set(state.bodyVersions).size, 1, 'the fitted body and gi use the same release');
+  }
   const styledFolder = feminine ? `${feminineFront}/${face}/styled-` : `/assets/unreal-athlete/hair-bases/${face}/`;
   const base = styledPreset ? `${styledFolder}base.webp` : athleteBaseUrl(face);
   const jacket = styledPreset ? `${styledFolder}jacket.webp` : athleteJacketUrl(face);
@@ -369,7 +374,7 @@ try {
   for (const face of PRESET_FACES) {
     await faceChoice(face.id).click();
     const shown = athleteBaseUrl(face.id) ?? face.portrait;
-    await stageFigure().locator(`img[src="${shown}"]`).evaluate((image) => image.decode());
+    await stageFigure().locator(`img[src^="${shown}"]`).evaluate((image) => image.decode());
     assert.deepEqual(await pressed('Face'), [face.id]);
     assert.deepEqual(await pressed('Hair'), [face.nativeHair]);
     if (face.front) {
@@ -401,15 +406,15 @@ try {
   const chosenPreset = PRESET_FACES.at(-1);
   assert.match(await page.locator('.fighter-look-note').innerText(), chosenPreset.standing ? /standing animations in Training and the Arena/i : /demonstration athletes/i);
   const presetSrc = athleteBaseUrl(chosenPreset.id) ?? chosenPreset.portrait;
-  await page.locator(`.fighter-select .mini-portrait img[src="${presetSrc}"]`).evaluate((image) => image.decode());
+  await page.locator(`.fighter-select .mini-portrait img[src^="${presetSrc}"]`).evaluate((image) => image.decode());
   await nav('Training');
-  await page.locator(`.belt-mini .mini-fighter img[src="${presetSrc}"]`).evaluate((image) => image.decode());
+  await page.locator(`.belt-mini .mini-fighter img[src^="${presetSrc}"]`).evaluate((image) => image.decode());
   await technique('Guillotine choke');
   await selectStandingStill(page);
   assert.match(await page.locator('main .snapshot-position small').innerText(),
     chosenPreset.standing ? /your face, hair, gi and belt colors/i : /demonstration athletes/i);
   await nav('Arena');
-  await page.locator(`.arena-top .fighter-card.has-portrait .mini-portrait img[src="${presetSrc}"]`).evaluate((image) => image.decode());
+  await page.locator(`.arena-top .fighter-card.has-portrait .mini-portrait img[src^="${presetSrc}"]`).evaluate((image) => image.decode());
   await nav('Profile');
   await faceChoice('original').click();
   await athleteShows(stageFigure(), PUBLISHED_KEY);
@@ -748,7 +753,7 @@ try {
     assert.doesNotMatch(await portrait.getAttribute('alt'), sourceNames);
     assert.equal(await stageFigure().getAttribute('data-head'), fitted.id);
     await page.unroute(isBlockedAsset);
-    await stageFigure().locator(`img[src="${athleteBaseUrl(fitted.id)}"]`).evaluate((image) => image.decode());
+    await stageFigure().locator(`img[src^="${athleteBaseUrl(fitted.id)}"]`).evaluate((image) => image.decode());
     await athleteShows(stageFigure(), fitted.id);
     await missingJacket.close();
     blocked = null;
