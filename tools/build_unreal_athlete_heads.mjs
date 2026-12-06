@@ -60,19 +60,22 @@
 // browser (see src/unreal/athlete.js), so a base must show the black gi exactly
 // where the published base does. A head made for a bigger body keeps a little
 // shoulder skin above the cloth. Legacy batches use a reference blend there.
-// The verified Athletic V2 batch uses Dean's unaltered native pair in all three views.
+// The verified Athletic V2 batch uses Dean's native pair, with a fitted front
+// gi collar baked into the final body, jacket light and intersecting head patches.
 //
 // sharp is not a dependency of this project: the tool loads the copy pnpm keeps
 // in node_modules for the build tools, or a sharp that Node can resolve.
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ATHLETE_BEARDS, CUSTOMIZABLE_FACES as ATHLETE_FACES, RENDERED_HAIRS as ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, DEFAULT_ATHLETE_HEAD, athleteFace, athleteHeadKey, athleteHeadKeys,
 } from '../src/unreal/athleteHeadOptions.js';
 import { blur, counts, difference, headPicture, over } from './unreal_athlete_head_picture.mjs';
+import { fitDeanFrontCollar } from './fit_dean_front_collar.mjs';
+import { fitDeanStandingCollar } from './fit_dean_standing_collar.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -515,6 +518,26 @@ const frontData = { headBox: front.headBox, bases: {}, jackets: {}, heads: {}, t
   }
 }
 
+// Replace the native layers in the staging folder and pin the fitted output.
+function publishCollarEdits(folder, edits, groups) {
+  for (const group of groups) {
+    for (const file of Object.values(group)) {
+      const name = basename(file.url);
+      const bytes = edits.get(name);
+      if (!bytes) continue;
+      writeFileSync(join(folder, name), bytes);
+      file.bytes = bytes.length;
+      file.sha256 = sha256(bytes);
+    }
+  }
+}
+const collarPatch = isAthleticV2 && readFileSync(join(ROOT, 'tools/assets/dean-gi-collar.png'));
+if (collarPatch) {
+  const folder = join(publicDir, building(front.folder));
+  const edits = await fitDeanFrontCollar(sharp, front, collarPatch, readdirSync(folder), name => readFileSync(join(folder, name)));
+  publishCollarEdits(folder, edits, [frontData.bases, frontData.jackets, frontData.heads, frontData.thumbs]);
+}
+
 // ---- the standing position still ----
 const standing = SCENES.standing;
 const standingData = { lead: { headBox: standing.headBoxes.lead, bases: {}, jackets: {}, heads: {} }, other: { headBox: standing.headBoxes.other, bases: {}, jackets: {}, heads: {} } };
@@ -568,6 +591,17 @@ const standingData = { lead: { headBox: standing.headBoxes.lead, bases: {}, jack
   }
 }
 
+if (isAthleticV2) {
+  const folder = join(publicDir, building(standing.folder));
+  for (const role of ['lead', 'other']) {
+    const edits = await fitDeanStandingCollar(sharp, role, readdirSync(folder),
+      name => readFileSync(join(folder, name)),
+      name => publishedLayer(`/assets/unreal-positions/standing/${name}`));
+    const layers = standingData[role];
+    publishCollarEdits(folder, edits, [layers.bases, layers.jackets, layers.heads]);
+  }
+}
+
 // ---- the data module ----
 const sources = {};
 for (const sceneName of ['front', 'standing']) {
@@ -579,6 +613,7 @@ for (const sceneName of ['front', 'standing']) {
   for (const key of KEYS) rows[key] = (sceneName === 'front' ? frontVariants : standingVariants).get(key).sha256;
   sources[sceneName] = rows;
 }
+if (collarPatch) sources.front['collar/dean'] = sha256(collarPatch);
 const literal = (value, indent = '') => {
   if (Array.isArray(value)) return `Object.freeze([${value.map((item) => literal(item, indent)).join(', ')}])`;
   if (value && typeof value === 'object') {

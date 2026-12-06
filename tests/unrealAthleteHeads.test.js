@@ -13,6 +13,8 @@ import {
   standingBaseUrl, standingHeadPictures, standingHeadUrl, standingJacketUrl,
 } from '../src/unreal/athleteHeads.js';
 import pins from '../src/unreal/athleteHeads.pins.js';
+import { loadSharp } from '../tools/build_unreal_athlete_heads.mjs';
+import { DEAN_COLLAR } from '../tools/fit_dean_front_collar.mjs';
 import presetFronts from '../src/unreal/athletePresetFronts.json' with { type: 'json' };
 import presetStanding from '../src/unreal/athletePresetStanding.json' with { type: 'json' };
 import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
@@ -280,6 +282,50 @@ test('every choice has its published picture, pinned by size and SHA-256, and no
     assert.equal(new Set(KEYS.map((key) => pins.sources[scene][key])).size, KEYS.length, `${scene}: every choice has a render of its own`);
   }
   assert.throws(() => { pins.files[files[0].url].sha256 = 'changed'; }, TypeError);
+});
+
+test('Dean’s collar stays in front of the neck and its white fabric is supplied by the tintable jacket', async () => {
+  const sharp = loadSharp();
+  const patch = repoFile('tools/assets/dean-gi-collar.png');
+  assert.equal(createHash('sha256').update(patch).digest('hex'), pins.sources.front['collar/dean']);
+  const folder = `public${athlete.folder}/`;
+  const read = name => sharp(repoFile(folder + name)).raw().toBuffer();
+  const [cloth, base, jacket, head] = await Promise.all([
+    sharp(patch).ensureAlpha().raw().toBuffer(), read('base-dean.webp'), read('jacket-dean.webp'), read('dean-shaved-black-none.webp'),
+  ]);
+  const [headX, headY, headWidth, headHeight] = athlete.headBox;
+  let overlap = 0;
+  for (let i = 0; i < cloth.length; i += 4) {
+    if (cloth[i + 3] !== 255) continue;
+    const x = DEAN_COLLAR.left + (i / 4) % DEAN_COLLAR.width;
+    const y = DEAN_COLLAR.top + Math.floor(i / 4 / DEAN_COLLAR.width);
+    const pixel = (y * athlete.width + x) * 3;
+    for (let c = 0; c < 3; c++) {
+      assert.equal(base[pixel + c] + jacket[pixel + c], cloth[i + c]);
+      assert.ok(base[pixel + c] <= cloth[i + c] * 0.15 + 1, 'a dark jacket can darken the collar');
+    }
+    if (x >= headX && x < headX + headWidth && y >= headY && y < headY + headHeight) {
+      assert.equal(head[((y - headY) * headWidth + x - headX) * 4 + 3], 0, 'skin must not occlude solid cloth');
+      overlap++;
+    }
+  }
+  assert.ok(overlap > 100, 'the authored collar intersects the head overlay');
+});
+
+test('Dean’s nape remains behind the recolorable collar in both standing roles', async () => {
+  const sharp = loadSharp();
+  const pixel = (file, left, top) => sharp(repoFile(`public${standing.folder}/${file}.webp`))
+    .extract({ left, top, width: 1, height: 1 }).raw().toBuffer();
+  for (const [role, x, y] of [['lead', 51, 183], ['other', 172, 183]]) {
+    const [left, top] = standing[role].headBox;
+    const [base, jacket, head] = await Promise.all([
+      pixel(`${role}-base-dean`, left + x, top + y),
+      pixel(`${role}-jacket-dean`, left + x, top + y),
+      pixel(`${role}-dean-shaved-black-none`, x, y),
+    ]);
+    assert.ok(Math.max(...base) < 60 && Math.min(...jacket) > 160, `${role}: nape covered by tintable cloth`);
+    assert.equal(head[3], 0, `${role}: the shaved head cannot repaint the collar edge`);
+  }
 });
 
 test('the head pictures belong to the published layers they were built on', () => {
