@@ -2,6 +2,11 @@
 export const STANDING_MEDIA_DIRECTORIES = [
   '/assets/unreal-positions/standing/',
   '/assets/unreal-clips/standing_stance/',
+  '/assets/unreal-clips/stance_boxing/',
+  '/assets/unreal-clips/stance_capoeira/',
+  '/assets/unreal-clips/stance_karate/',
+  '/assets/unreal-clips/stance_sambo/',
+  '/assets/unreal-clips/stance_sumo/',
   '/assets/unreal-clips/match_greeting/',
   '/assets/arena/dojo/standing_stance/',
   '/assets/arena/dojo/match_greeting/',

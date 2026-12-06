@@ -21,7 +21,7 @@ function AthleteKey({ athlete, role, player }) {
   </div>;
 }
 
-export default function GrapplingSnapshotStage({ state, fighter, opponent, fighterBelt, opponentBelt, result, onReplay, compact = false, unrealStills = true }) {
+export default function GrapplingSnapshotStage({ state, fighter, opponent, fighterBelt, opponentBelt, result, onReplay, compact = false, unrealStills = true, standingIdle = false }) {
   const canvasRef = useRef(null);
   const [renderStatus, setRenderStatus] = useState({ key: null, status: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -98,7 +98,7 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   return <figure className={`grappling-snapshot-stage ${compact ? 'compact' : ''}`} data-position={snapshot.key} data-top-side={snapshot.topSide ?? 'neutral'} data-control-side={snapshot.controlSide ?? 'neutral'} data-ready={status} data-picture={showStill ? 'unreal' : 'classic'}>
     <div className="snapshot-image-wrap" key={`${sceneKey}-${replay}`}>
       {showStill
-        ? <UnrealPositionStill still={unreal.still} ready={status === 'ready'} lead={lead} other={other} leadBelt={leadBelt} otherBelt={otherBelt} label={description} />
+        ? <UnrealPositionStill still={unreal.still} ready={status === 'ready'} lead={lead} other={other} leadBelt={leadBelt} otherBelt={otherBelt} label={description} standingIdle={standingIdle} />
         : <canvas ref={canvasRef} className={`snapshot-canvas ${status === 'ready' ? 'is-ready' : ''}`} role="img" aria-label={description} />}
       {status !== 'ready' && <div className="snapshot-loading" role="status" aria-live="polite">
         {status === 'error' ? <><ImageOff size={24} /><span>{result ? 'The position image could not load. Your match result is shown below.' : 'The position image could not load. Try loading it again.'}</span><button onClick={() => setAttempt((value) => value + 1)}><RotateCcw size={15} />Retry image</button></> : <><LoaderCircle size={22} className="snapshot-spinner" /><span>Preparing your arena…</span></>}

@@ -19,6 +19,8 @@ import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import { ATHLETE_BEARDS, ATHLETE_FACES, PRESET_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, athleteFace, athleteHeadKey } from '../src/unreal/athleteHeadOptions.js';
 import { ATHLETE_HEADS, athleteBaseUrl, athleteHairThumb, athleteHeadThumb, athleteHeadPicture, athleteHeadUrl, athleteJacketUrl, standingBaseUrl, standingHeadPictures, standingHeadUrl, standingJacketUrl } from '../src/unreal/athleteHeads.js';
 import { findUnrealPositionStill } from '../src/unreal/positionStills.js';
+import fit from '../src/unreal/standingFit.json' with { type: 'json' };
+import { loadSharp } from './build_unreal_athlete_heads.mjs';
 import { runnerNetwork } from './runner_network.mjs';
 
 const root = resolve('dist');
@@ -198,7 +200,7 @@ async function stillShows(scope, key, playerPants, playerJacket) {
     return {
       base: [new URL(base.currentSrc).pathname, base.naturalWidth, base.naturalHeight],
       heads: heads.map((head) => { const r = head.getBoundingClientRect(); return { role: head.dataset.head, src: new URL(head.currentSrc).pathname, natural: [head.naturalWidth, head.naturalHeight], place: [(r.x - box.x) / box.width, (r.y - box.y) / box.height, r.width / box.width, r.height / box.height] }; }),
-      order: [...element.children].map((child) => (child.tagName === 'IMG' ? (child.classList.contains('unreal-position-head') ? 'head' : 'base') : 'layer')),
+      order: [...element.children].map((child) => (child.tagName === 'IMG' ? (child.classList.contains('unreal-position-head') ? 'head' : 'base') : child.classList.contains('unreal-standing-shoulder') ? 'fit' : 'layer')),
       layers: Object.fromEntries([...element.querySelectorAll('.unreal-position-layer')].map((layer) => [layer.dataset.layer, new URL(getComputedStyle(layer).backgroundImage.replace(/^url\(["']?|["']?\)$/g, '')).pathname])),
       colors: Object.fromEntries([...element.querySelectorAll('.unreal-position-layer')].map((layer) => [layer.dataset.layer, getComputedStyle(layer).backgroundColor])),
     };
@@ -233,9 +235,13 @@ async function stillShows(scope, key, playerPants, playerJacket) {
     assert.equal(state.heads.length, 1, 'only the player has a chosen head');
     const [left, top, width, height] = STANDING[role].headBox;
     assert.deepEqual([state.heads[0].src, state.heads[0].natural], [standingHeadUrl(role, key), [width, height]]);
-    const want = [left / STANDING.width, top / STANDING.height, width / STANDING.width, height / STANDING.height];
+    const [a, b, tx, c, d, ty] = fit[role].transform;
+    const corners = [[left,top], [left+width,top], [left,top+height], [left+width,top+height]];
+    const xs = corners.map(([x,y]) => (a*x + b*y + tx) / STANDING.width);
+    const ys = corners.map(([x,y]) => (c*x + d*y + ty) / STANDING.height);
+    const want = [Math.min(...xs), Math.min(...ys), Math.max(...xs)-Math.min(...xs), Math.max(...ys)-Math.min(...ys)];
     assert.ok(state.heads[0].place.every((value, index) => Math.abs(value - want[index]) < 0.004), `${key}: the head lies on the ${role} athlete's head`);
-    assert.deepEqual(state.order.slice(0, 3), ['base', 'head', 'layer'], 'the head lies under the gi layers');
+    assert.deepEqual(state.order.slice(0, 6), ['base', 'fit', 'fit', 'head', 'fit', 'layer'], 'the head and eye sit over the dark plates, under the gi layers');
   }
   return role;
 }
@@ -266,6 +272,7 @@ async function checkStandingHair(scope, role, fighter, partner) {
   const dismiss = page.getByRole('button', { name: 'Dismiss notification', exact: true });
   if (await dismiss.isVisible()) await dismiss.click();
   await figure.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.locator('.standing-idle-filter').evaluateAll(filters => filters.forEach(svg => svg.pauseAnimations()));
   for (const sprite of expected.hairs) {
     const groom = figure.locator(`.unreal-position-hair[data-hair="${sprite.role}"][src^="${sprite.url}?v="]`);
     await groom.evaluate((image) => image.decode());
@@ -275,6 +282,36 @@ async function checkStandingHair(scope, role, fighter, partner) {
   }
   assert.equal(await figure.locator(`.unreal-position-hair[data-hair="${role}"]`).count(), fighter.athleteHair === 'shaved' ? 0 : 1);
   assert.equal(await figure.locator(`.unreal-position-hair[data-hair="${opposite}"]`).count(), partner ? 1 : 0);
+  await page.locator('.standing-idle-filter').evaluateAll(filters => filters.forEach(svg => svg.unpauseAnimations()));
+}
+
+async function checkPersonalizedIdle(moving) {
+  const figure = page.locator('.mat-window .unreal-position-still.is-ready');
+  const filter = page.locator('.mat-window .standing-idle-filter');
+  const sharp = loadSharp();
+  await figure.scrollIntoViewIfNeeded();
+  await figure.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
+  const frames = [];
+  for (const time of [0, .825]) {
+    await filter.evaluate((svg, seconds) => {
+      svg.pauseAnimations();
+      svg.setCurrentTime(seconds);
+    }, time);
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    frames.push(await sharp(await figure.screenshot()).removeAlpha().raw().toBuffer({resolveWithObject:true}));
+  }
+  await filter.evaluate(svg => svg.unpauseAnimations());
+  const [first, second] = frames;
+  const {width, height, channels} = first.info;
+  const differences = [0, 0, 0];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const index = (y*width+x)*channels;
+      const region = y >= Math.ceil(height*.61) ? 2 : Number(x >= width/2);
+      if (!first.data.subarray(index, index+3).equals(second.data.subarray(index, index+3))) differences[region]++;
+    }
+  }
+  assert.deepEqual(differences.map(count => count > 0), [moving, moving, false], 'both fighters breathe independently above their stationary legs and mat');
 }
 
 // Exercise the real protected editor in a loopback-only component fixture.
@@ -581,6 +618,7 @@ try {
   const fightersView = standingView.getByRole('button', { name: 'Your fighters', exact: true });
   const animationView = standingView.getByRole('button', { name: 'Stance animation', exact: true });
   assert.equal(await fightersView.getAttribute('aria-pressed'), 'true');
+  await checkPersonalizedIdle(false);
   await animationView.click();
   assert.equal(await animationView.getAttribute('aria-pressed'), 'true');
   const legend = page.locator('.unreal-clip-legend').first();
@@ -621,7 +659,19 @@ try {
   await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption('second-athlete');
   await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
   await checkStandingHair('.mat-window', 'lead', styledJelena, mobileRival);
+  await checkPersonalizedIdle(true);
   assert.deepEqual(greetingFiles, [], 'starting in Your fighters preserves both saved looks throughout the opening');
+  const capoeira = page.getByRole('radio', { name: 'Capoeira Rhythm', exact: true });
+  const capoeiraCard = page.locator('label').filter({ has: capoeira });
+  for (const action of ['select', 'reselect']) {
+    await capoeiraCard.tap();
+    const clip = page.locator('.mat-window video[src*="/stance_capoeira/"]');
+    await clip.waitFor();
+    await page.waitForFunction(() => document.querySelector('.mat-window video[src*="/stance_capoeira/"]')?.currentTime > .1);
+    assert.equal(await page.getByRole('button', { name: 'Stance animation', exact: true }).getAttribute('aria-pressed'), 'true', action);
+    await page.getByRole('button', { name: 'Your fighters', exact: true }).tap();
+    await checkStandingHair('.mat-window', 'lead', styledJelena, mobileRival);
+  }
   await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption(roster.selectedFighterId);
   await page.getByLabel('Your starting position', { exact: true }).selectOption('standing-headlock');
   await page.getByRole('button', { name: 'Position Start', exact: true }).click();

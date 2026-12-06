@@ -80,12 +80,12 @@ const notReady = (stance) => `The ${findStance(stance).label} animation is not r
 // row includes the shaded toes on the mat. Pin each measurement to the video it came from.
 // The wide stage must show at least 10 rows above the head and 6 below the feet.
 const MEASURED_ROWS = Object.freeze({
-  'standing_stance/fighter-side': { sha256: 'a32ef1110b4b59ededd2aa9a701986b6fabfe98046186bd5d58128e013948b13', head: 179, foot: 627 },
-  'standing_stance/fighter-front': { sha256: '35f8014e0259ba23ffdc40c87ad2d23bb287eb8e5b7fa69d4c7ec30d915582e7', head: 164, foot: 683 },
-  'stance_sumo/fighter-side': { sha256: '5039da8f4e78126763a454921ff15089dfef8783924eeb202554087d5354f981', head: 150, foot: 637 },
-  'stance_sumo/fighter-front': { sha256: '2eb554febd57ca8632e88fd74c696156b0488ec96f65b38561b78315b6e7fc94', head: 164, foot: 657 },
-  'stance_boxing/fighter-side': { sha256: '72dae874fb75e2e4dec621ef48fdf122a1211a893ade053e9a5c091f9131d7ee', head: 139, foot: 627 },
-  'stance_boxing/fighter-front': { sha256: '962a4cd9fa4efc1ad7e90a73e1093aee053d9286419887f0ae974a9f0b7eef6c', head: 108, foot: 710 },
+  'standing_stance/fighter-side': { sha256: '25598fc125a3524cfae8c98827e9866b8f43b4ac62890a4a3c16b939d40b851c', head: 176, foot: 628 },
+  'standing_stance/fighter-front': { sha256: '9737fa71cefc39c397e2ed4883ee5d90c8c78d3dc7aa7c2cfc4f9eaf74922864', head: 162, foot: 683 },
+  'stance_sumo/fighter-side': { sha256: '7e58e50dc3454cd133b33ade355a57a3b8d920e54e8b1ba3a36b084797f01f9f', head: 174, foot: 637 },
+  'stance_sumo/fighter-front': { sha256: 'e7cd4ba5eb82177d99a25fd38e4d25bbdf72c0e8d3b5219c1ceb442aa3c927ff', head: 182, foot: 687 },
+  'stance_boxing/fighter-side': { sha256: 'e7375a1f1b312efea5d0b25486979bedd32237b6f9fdcbfe45a218d4aba2fac0', head: 137, foot: 629 },
+  'stance_boxing/fighter-front': { sha256: '0ec46c4ff940d90b042ecaa7f898ad24a2791b7d273f669301ccd36db0e65a1d', head: 106, foot: 711 },
   'stance_muay_thai/fighter-side': { sha256: '75013ee4ed2dd14aa8098f34762018380104f21c1b470369b3a15f1d1558fced', head: 133, foot: 627 },
   'stance_muay_thai/fighter-front': { sha256: '38d452fd16ca4deab3fd2a6bb61e81bbb7f547d60dedfca60e72b1b27f51cd85', head: 100, foot: 711 },
   'stance_sambo/fighter-side': { sha256: 'fb148d35fe0d9802a9ec1774405351de032ed0d6c24cb8113b3f2a99c0225b23', head: 150, foot: 627 },

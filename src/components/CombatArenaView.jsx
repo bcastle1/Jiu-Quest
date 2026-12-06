@@ -11,7 +11,7 @@ import { resolveArenaUnityPlayback } from "../unity/bridge.js";
 import { usesUnrealAthlete } from "../unreal/athlete.js";
 import { athleteHeadOf, isDefaultAthleteHead } from "../unreal/athleteHeadOptions.js";
 import { MATCH_GREETING, findMatchMoment, matchResultMoment, prefersReducedMotion } from "../unreal/matchMoments.js";
-import { findStance, stanceLoop } from "../unreal/stances.js";
+import { DEFAULT_STANCE, findStance, stanceLoop } from "../unreal/stances.js";
 import { resolveArenaClipPlayback } from "../unreal/techniqueIds.js";
 
 function startsFrom(move, position) {
@@ -109,6 +109,9 @@ export default function CombatArenaView({
   );
   const pair = JSON.stringify([fighter.id, opponent.id]);
   const showFighters = standingChoice && stanceDemoPair !== pair;
+  const showNamedStance = stance => {
+    if (standingChoice && stance !== DEFAULT_STANCE) setStanceDemoPair(pair);
+  };
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
   const greeting = combat.greeting === true && idleStanding;
@@ -362,7 +365,7 @@ export default function CombatArenaView({
               fighterBelt={beltStatus}
               opponent={opponent}
               unavailableReason={!combat.result ? 'The settled position is shown until a supported exchange succeeds.' : 'This exchange has no matching successful Unity animation yet.'}
-              fallback={<GrapplingSnapshotStage state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
+              fallback={<GrapplingSnapshotStage state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={combat.result} standingIdle={showFighters} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
             />
           </div>
 
@@ -370,7 +373,9 @@ export default function CombatArenaView({
             <StancePicker
               value={fighter.stance}
               note={stanceNoteFor(fighter.stance)}
+              onReselect={showNamedStance}
               onChange={(stance) => {
+                showNamedStance(stance);
                 onStanceChange(stance);
                 // The new stance is what the player asked to see: a greeting
                 // that is still playing gives way to it.

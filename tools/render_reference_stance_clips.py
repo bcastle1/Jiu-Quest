@@ -14,13 +14,20 @@ import sys
 
 import unreal
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "standing_rig"))
+from animate_reference_idle import moving_sequence
+from fit_reference_stance import fitted_jacket, sequence_for as fit_sequence
+from prepare_reference_gi_collar import prepare as prepare_collar
+
 ROOT = Path(os.environ["JIUQUEST_NATIVE_ROOT"])
 SEQUENCE = os.environ["JIUQUEST_STANDING_SEQUENCE"]
 config = Path(os.environ["JIUQUEST_STANDING_OFFSETS"]).read_bytes()
 recipe = json.loads(config)
 offsets = recipe.get("roles", recipe)
 folder = SEQUENCE.rsplit("/", 1)[0]
-destination = folder + "/Arena_" + hashlib.sha256(config).hexdigest()[:10]
+source_digest = hashlib.sha256(config).hexdigest()[:10]
+destination = folder + "/Arena_" + source_digest
+motion_folder = "/Game/StandingReferenceMotionV1/Source_" + source_digest
 job = "reference_stance_clip"
 assets = unreal.EditorAssetLibrary
 sys.path.insert(0, str(ROOT / "athletic-motion-20261118/baseline-lib"))
@@ -131,8 +138,29 @@ def shot():
         spec["sequence"] = sequence_for(spec["sequence"], greeting)
     if spec.get("probeSequence"):
         spec["probeSequence"] = sequence_for(spec["probeSequence"], False) if "opponent" in view else SEQUENCE
+    def final_sequence(source, is_greeting=False):
+        fitted = fit_sequence(source, motion_folder + "/FittedNapeV1", is_greeting)
+        return moving_sequence(fitted, motion_folder + "/MovingIdleV1", is_greeting)
+
     if greeting:
-        spec["frames"] = [frame for frame in spec["frames"] if frame < 20 or frame >= 79]
+        final_sequence(SEQUENCE)
+    spec["sequence"] = final_sequence(spec["sequence"], greeting)
+    if spec.get("probeSequence"):
+        spec["probeSequence"] = final_sequence(spec["probeSequence"])
+    outfits = set(spec["outfitMeshes"].values())
+    accepted = "/Game/AthleticFit_20261117/MotionNapeV1/SK_standing_gi_AthleticNapeV1"
+    if outfits != {accepted + "." + accepted.rsplit("/", 1)[1]}:
+        raise ValueError("Expected the motion capture's athletic standing gi on both actors")
+    output = Path(os.environ["CLAUDELOOK_OUT"])
+    package = "/Game/AthleticFit_20261117/StandingReferenceCollarV1/SK_MovingStandingGi"
+    patch = output / "standing-gi-collar.json"
+    if not assets.does_asset_exist(package):
+        prepare_collar(ROOT / "out/athletic-20261117-inspect-v1/standing-gi.json",
+                       ROOT / "out/athletic-motion-20261118-author-nape-v1/standing-gi-readback.json", patch)
+    jacket = fitted_jacket(patch, package, output / "standing-gi-collar-native.json")
+    spec["outfitMeshes"] = {role: jacket for role in spec["outfitMeshes"]}
+    if greeting:
+        spec["frames"] = list(range(99))
     spec.update(job=job, stem="pose-{frame:04d}", spatialSamples=32, renderWarmUp=32,
                 engineWarmUp=32, timeoutSeconds=2600)
     return spec

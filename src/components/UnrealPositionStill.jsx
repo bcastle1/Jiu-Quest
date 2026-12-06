@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import StandingIdleFilter from './StandingIdleFilter.jsx';
 import { beltColors } from '../data/curriculum.js';
 import { standingMediaUrl } from '../unreal/standingMedia.js';
+import { fittedStandingEyes, fittedStandingJackets, fittedStandingKit, fittedStandingSprite } from '../unreal/standingPoseFit.js';
 import { standingHeadPictures } from '../unreal/athleteHeads.js';
 import { unrealPositionTints } from '../unreal/positionStills.js';
 import './UnrealPositionStill.css';
@@ -10,8 +12,10 @@ import './UnrealPositionStill.css';
 // face has its own jacket layer fitted at the collar.
 function filesOf(still, heads) {
   const layers = Object.entries(still.layers).filter(([name]) => name !== 'base').map(([name, url]) => heads.layers[name] ?? url);
-  const overlays = [...heads.heads, ...heads.hairs].map((part) => part.url);
-  return [heads.base, heads.otherBase, ...overlays, ...layers].filter(Boolean);
+  const eyes = fittedStandingEyes(still, heads.heads);
+  const overlays = [...heads.heads, ...heads.hairs, ...eyes].map((part) => part.url);
+  const fit = fittedStandingJackets(still, heads.layers);
+  return [heads.base, heads.otherBase, ...overlays, ...layers, ...fit.flatMap(patch => [patch.url, patch.waistUrl])].filter(Boolean);
 }
 
 // One load per picture, shared by every stage on the page. A still is only
@@ -57,25 +61,40 @@ export function useUnrealPositionStill(still, lead, other) {
 
 const beltColor = (athlete, status) => beltColors[status?.belt ?? athlete?.belt] ?? beltColors.white;
 
+function PosePatch({ patch }) {
+  return patch && <span className="unreal-standing-shoulder" style={{ ...patch.style, backgroundImage: `url(${standingMediaUrl(patch.url)})` }} />;
+}
+
 // Two Unreal athletes in a settled position, each with their own head and in
 // their own gi and belt colors. The browser adds the gi layers; see
 // src/unreal/positionStills.js, and src/unreal/athleteHeads.js for the heads.
-export default function UnrealPositionStill({ still, ready, lead, other, leadBelt, otherBelt, label }) {
+export default function UnrealPositionStill({ still, ready, lead, other, leadBelt, otherBelt, label, standingIdle = false }) {
+  const filterId = useId();
+  const idle = standingIdle && still.position === 'standing';
   const tints = unrealPositionTints(still, { lead, other, leadBeltColor: beltColor(lead, leadBelt), otherBeltColor: beltColor(other, otherBelt) });
   const heads = standingHeadPictures(still, { lead, other });
+  const fit = fittedStandingJackets(still, heads.layers);
   return (
-    <span className={`unreal-position-still ${ready ? 'is-ready' : ''}`.trim()} role="img" aria-label={label} data-position={still.position}>
+    <>
+    {idle && <StandingIdleFilter id={filterId} />}
+    <span className={`unreal-position-still ${ready ? 'is-ready' : ''}`.trim()} role="img" aria-label={label} data-position={still.position}
+      style={idle ? { '--standing-idle': `url("#${filterId}")` } : undefined}>
       <img src={standingMediaUrl(heads.base)} alt="" width={still.width} height={still.height} draggable={false} />
       {heads.otherBase && <img className="unreal-position-other-base" src={standingMediaUrl(heads.otherBase)} alt="" width={still.width} height={still.height} draggable={false} />}
+      {fit.map(patch => <PosePatch key={patch.layer} patch={patch} />)}
       {heads.heads.map((head) => (
-        <img key={head.role} className="unreal-position-head" data-head={head.role} src={standingMediaUrl(head.url)} alt="" style={head.style} draggable={false} />
+        <img key={head.role} className="unreal-position-head" data-head={head.role} src={standingMediaUrl(head.url)} alt="" style={fittedStandingSprite(head, still)} draggable={false} />
       ))}
+      {fittedStandingEyes(still, heads.heads).map(eye => <PosePatch key={eye.role} patch={eye} />)}
       {tints.map((tint) => (
-        <span key={tint.name} className="unreal-position-layer" data-layer={tint.name} style={{ backgroundImage: `url(${standingMediaUrl(heads.layers[tint.name] ?? tint.url)})`, backgroundColor: tint.color }} />
+        <span key={tint.name} className="unreal-position-layer" data-layer={tint.name} style={{ backgroundImage: `url(${standingMediaUrl(heads.layers[tint.name] ?? tint.url)})`, backgroundColor: tint.color }}>
+          <PosePatch patch={fittedStandingKit(fit, tint.name)} />
+        </span>
       ))}
       {heads.hairs.map((hair) => (
-        <img key={hair.role} className="unreal-position-hair" data-hair={hair.role} src={standingMediaUrl(hair.url)} alt="" style={hair.style} draggable={false} />
+        <img key={hair.role} className="unreal-position-hair" data-hair={hair.role} src={standingMediaUrl(hair.url)} alt="" style={fittedStandingSprite(hair, still)} draggable={false} />
       ))}
     </span>
+    </>
   );
 }

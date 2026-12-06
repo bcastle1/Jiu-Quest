@@ -14,7 +14,11 @@ Unreal renders each stance to a video file and the page plays the file. `src/unr
 
 The ids are `wrestling`, `sumo`, `boxing`, `karate`, `muay_thai`, `sambo` and `capoeira`. The wrestling stance has no clips of its own: its loop is `standing_stance` and it needs no entry.
 
-The Arena's side and front views of the standard wrestling stance use new Unreal renders of both athletes with a straighter upper back. The six named stances use an upper-body adjustment to their existing camera renders, retaining the individual stance motions. The indoor-dojo version of the opening greeting settles into the revised side view. The original greeting and its acceptance record remain in the Unreal clip catalog.
+The Arena's side and front wrestling loops use the paired Unreal camera renders. Both athletes have a closer-fitting gi across the back of the shoulders. Their heads tip slightly and their eyes meet. The indoor-dojo greeting settles into the side view. The Unreal catalog keeps the original accepted greeting as its source.
+
+With customized Unreal athletes, **Your fighters** shows their selected faces, hairstyles and gi colors. Its upper-body plates use the side portrait camera's neutral, white-gi and white-belt passes. The saved heads and groom overlays follow the head motion measured in that camera. The ends of the shoulder-length style follow the revised shoulder contour. Each fighter has a small independent weight shift, which eases out at the hips. Reduced-motion and Training views hold the pose still. Selecting a named stance opens **Stance animation** and plays its published video. **Your fighters** returns to the saved actors.
+
+To regenerate the fitted artwork, run `python tools/build_standing_fit.py <prior-fc_pair-capture> <revised-fc_pair-capture> <native-groom-mattes>` with NumPy, Pillow and OpenCV installed. The builder checks the native capture and groom hashes, then records the five source hashes and the digest of the published assets in `src/unreal/standingFit.pins.json`.
 
 `stanceLoop(fighterStance, opponentStance)` picks the loop:
 
@@ -24,13 +28,21 @@ The Arena's side and front views of the standard wrestling stance use new Unreal
 
 Published so far: `standing_stance` (both athletes, side and front views). For the player, all six named stances: `stance_sumo`, `stance_sambo`, `stance_boxing` and `stance_muay_thai` in side and front views, and `stance_karate` and `stance_capoeira` in the side view only, so the stage shows no camera buttons for those two. For a rival, `stance_sumo` and `stance_sambo` in the side view; a rival who holds any other stance is shown in the wrestling stance. No entry clip is published.
 
-Every loop is 1280 by 720 at 30 frames a second. Two are motion capture, in which the athlete's guard is alive: the boxer shell's, 96 frames (3.2 seconds), with both feet planted, and the Muay Thai guard's, 87 frames (2.9 seconds), with the rear foot planted and the lead knee lifted twice (see The boxer shell's loop and The Muay Thai guard's loop below). Every other loop is 54 frames (1.8 seconds) of a pose held nearly still. In `standing_stance` and in the boxer shell's and the Muay Thai guard's loops the athlete in the wrestling stance has the ready hands Codex refined on November 16, 2026. The other named stances' loops (the player's sumo, sambo, karate and capoeira, and the rival's sumo and sambo) were rendered from Codex's loops of before that day, so the athlete in the wrestling stance there has the earlier hands.
+Every loop is 1280 by 720 at 30 frames a second. Wrestling, Sumo, Sambo and Karate run for 54 frames (1.8 seconds). The Boxer Shell and Capoeira Rhythm run for 96 frames (3.2 seconds). The filmed Boxer Shell keeps its captured rhythm with an additional upper-body shift in each camera. The Muay Thai Guard runs for 87 frames (2.9 seconds).
 
 It also reports `exact`: whether the clip shows the player in the stance they chose. When it does not, the Arena says so in one line under the picker and keeps the choice. Nothing is substituted silently.
 
 `stanceEntry(fighterStance, camera)` returns the entry clip for a stance when one is published. Nothing calls it yet, and no entry clip is published. No technique clip is accepted either. The one technique clip on the site that starts on the feet is the owner-published double-leg draft (see [Owner-published double-leg draft](unreal-integration.md#owner-published-double-leg-draft-2026-11-16)): after the player's own double leg from a standing start, the stage cuts from the stance loop to that clip in the same picture box, with no entry clip and no dissolve. An accepted technique clip will follow the loop the same way once it is published for every performer it needs; an entry clip between them is still to be built.
 
+## Rebuilding the neutral wrestling pose
+
+In the licensed Unreal project, build the paired portrait with `tools/unreal_standing_portrait.py` and its adjacent JSON recipe from PR #47. Run `tools/render_reference_stance_clips.py` through the native Movie Render Queue runner with `JIUQUEST_NATIVE_ROOT`, `JIUQUEST_STANDING_SEQUENCE`, `JIUQUEST_STANDING_OFFSETS` and `JIUQUEST_STANDING_VIEW`. Use the portrait Level Sequence and JSON for the middle two values. The runner supplies `CLAUDELOOK_OUT`. The render entry builds the fitted shoulder, neck and eye tracks under `FittedNapeV1`, then adds the 54-frame weight shift under `MovingIdleV1`. Each version gets separate animation and Level Sequence packages. The greeting renders all 99 frames and blends the idle motion into its two endpoints.
+
+The render entry uses `tools/standing_rig/prepare_reference_gi_collar.py` to build the moving gi from the original mesh inspection and the MotionNapeV1 readback. For the five stationary wardrobe passes, call the same helper with each role’s original mesh JSON and its matching `athletic-20261117-author-v1` readback. Use `standing-tail-gi` for the lead and `standing-gi` for the other athlete. Pass each generated JSON file to `fit_reference_stance.fitted_jacket` with a separate new AthleticFit package. Render frame zero of the fitted side sequence at 2560 × 1440 with the portrait plan’s 45° camera and original five wardrobe passes.
+
 ## The boxer shell's loop
+
+The current 96-frame loop amplifies the captured head and wrist movement and adds a slow weight shift. The two athletes shift at different times. The side and front views project the same motion from the native capture reports. The adjustment falls off through the hips and reaches zero above the feet. The rebuild script is [animate_boxer_idle.py](../tools/animate_boxer_idle.py).
 
 Since November 18, 2026 the boxer shell plays a motion-captured loop, `stance_boxing`, in two views: the side view, which replaced the boxing loop published before, and a front view, the first for this stance, so the stage shows the Side and Front buttons for it. The loop it replaced was a crouched pose held nearly still, like the other named stances' loops.
 
