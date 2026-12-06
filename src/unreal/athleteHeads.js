@@ -26,6 +26,7 @@ import { ATHLETE_FACES, ATHLETE_HAIRS, athleteFace, athleteHeadKey, athleteHeadO
 import hairSprites from './athleteHairSprites.json' with { type: 'json' };
 import hairFit from './athleteHairFit.json' with { type: 'json' };
 import scalps from './athleteScalps.json' with { type: 'json' };
+import { standingHairSprite } from './standingHairstyles.js';
 
 export const ATHLETE_HEADS = data;
 const PUBLISHED_FACE = ATHLETE_FACES[0].id;
@@ -115,6 +116,10 @@ function placed(url, box, width, height) {
 // The athlete as published before a player could choose a head.
 export const PUBLISHED_ATHLETE_PICTURE = Object.freeze({ key: null, baseKey: null, base: UNREAL_ATHLETE.layers.base, jacket: UNREAL_ATHLETE.layers.jacket, head: null });
 
+function usesOriginalPresetRender(fighter, face, head) {
+  return usesPresetHair(fighter) || (head.hair === face.nativeHair && head.hairColor === 'groom');
+}
+
 // The front-view athlete of one fighter: the base picture, the jacket layer that
 // fits its neck and, when the head is not the one that base shows, the picture
 // laid over it. `key` names the choice; `baseKey` names the choice the base
@@ -124,8 +129,7 @@ export function athleteHeadPicture(fighter) {
   const face = athleteFace(head.face);
   if (face.front) {
     const fallbackPortrait = { key: face.id, portrait: face.portrait, label: face.label };
-    const originalGroom = head.hair === face.nativeHair && head.hairColor === 'groom';
-    if (!usesPresetHair(fighter) && !originalGroom) {
+    if (!usesOriginalPresetRender(fighter, face, head)) {
       const prefix = `/assets/unreal-athlete/hair-bases/${face.id}`;
       const key = head.hair === 'shaved' ? `${face.id}/shaved` : `${face.id}/${head.hair}/${head.hairColor}`;
       return { key, baseKey: `${face.id}/shaved`, base: `${prefix}/base.webp`, jacket: `${prefix}/jacket.webp`,
@@ -158,42 +162,49 @@ export function athleteHeadPicture(fighter) {
   };
 }
 
-// The standing still of two athletes. `lead` and `other` are the fighters in
-// those places; an opponent has no head choices and is the published athlete.
-// Returns the base picture, the layers that replace published ones (the jacket
-// layer of an athlete with another face) and the pictures laid over each chosen
-// head.
-//
-// One athlete at a time can have another face: a base exists for another face on
-// the lead or on the other athlete, not on both. With two such faces the lead's
-// is shown and the other athlete keeps the published one.
-export function standingHeadPictures(still, { lead, other }) {
-  const heads = { lead: athleteHeadOf(lead), other: athleteHeadOf(other) };
-  let base = still.layers.base;
-  const layers = {};
-  const faces = { lead: PUBLISHED_FACE, other: PUBLISHED_FACE };
-  for (const role of ['lead', 'other']) {
-    const face = heads[role].face;
-    if (face === PUBLISHED_FACE) continue;
-    const roleBase = standingBaseUrl(still, role, face);
-    if (!roleBase) continue;
-    base = roleBase;
-    layers[JACKET_LAYER[role]] = standingJacketUrl(still, role, face);
-    faces[role] = face;
-    break;
+// Each body pass was captured beside the original reference athlete. Select
+// the face, collar and haircut for each role independently before combining them.
+function standingRole(still, role, fighter) {
+  if (fighter?.look === 'classic') return {};
+  const head = athleteHeadOf(fighter);
+  const face = athleteFace(head.face);
+  const picture = {};
+  if (face.id !== PUBLISHED_FACE) {
+    picture.base = standingBaseUrl(still, role, face.id);
+    if (!picture.base) return {};
+    picture.jacket = standingJacketUrl(still, role, face.id);
   }
-  const pictures = [];
-  for (const role of ['lead', 'other']) {
-    // An athlete whose face the base does not show keeps the base's head as it is.
-    const face = athleteFace(faces[role]);
-    if (face.id !== heads[role].face || face.portrait) continue;
-    // Additional grooms are registered to the front portrait camera. Use the
-    // face's native haircut for this separate three-quarter camera.
-    if (!hasRenderedHair(heads[role].hair)) {
-      heads[role] = { ...heads[role], hair: face.base.hair };
+  if (face.portrait) {
+    if (usesOriginalPresetRender(fighter, face, head)) return picture;
+    const prefix = '/assets/unreal-positions/standing/hair-bases/' + face.id + '/' + role;
+    picture.base = prefix + '-base.webp';
+    picture.jacket = prefix + '-jacket.webp';
+  } else {
+    // The five original cuts have complete, role-specific Unreal head renders.
+    // A transferred cut starts from the shaved render of this face and beard.
+    const rendered = hasRenderedHair(head.hair);
+    const underlay = rendered ? head : { ...head, hair: 'shaved' };
+    if (!isBaseAthleteHead(underlay)) {
+      const url = standingHeadUrl(role, athleteHeadKey(underlay));
+      picture.head = { role, ...placed(url, standing[role].headBox, still.width, still.height) };
     }
-    if (isBaseAthleteHead(heads[role])) continue;
-    pictures.push({ role, ...placed(standingHeadUrl(role, athleteHeadKey(heads[role])), standing[role].headBox, standing.width, standing.height) });
+    if (rendered) return picture;
   }
-  return { key: [base, ...pictures.map((picture) => picture.url)].join('|'), base, layers, heads: pictures };
+  const sprite = standingHairSprite(role, face.id, head.hair, head.hairColor);
+  if (sprite) picture.hair = { role, ...placed(sprite.url, sprite.box, still.width, still.height) };
+  return picture;
+}
+
+export function standingHeadPictures(still, { lead, other }) {
+  const left = standingRole(still, 'lead', lead);
+  const right = standingRole(still, 'other', other);
+  const base = left.base || right.base || still.layers.base;
+  const otherBase = left.base && right.base ? right.base : null;
+  const layers = {};
+  if (left.jacket) layers.leadJacket = left.jacket;
+  if (right.jacket) layers.otherJacket = right.jacket;
+  const heads = [left.head, right.head].filter(Boolean);
+  const hairs = [left.hair, right.hair].filter(Boolean);
+  const key = [base, otherBase, ...heads.map(part => part.url), ...hairs.map(part => part.url)].filter(Boolean).join('|');
+  return { key, base, otherBase, layers, heads, hairs };
 }

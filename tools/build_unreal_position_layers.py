@@ -377,6 +377,7 @@ def main():
             "height": settings["size"][1],
             "camera": first["camera"],
             "sourceClip": first.get("sourceClip"),
+            **({"sourceSequence": first["sourceSequence"]} if first.get("sourceSequence") else {}),
             "sourceFrame": first.get("sourceFrame"),
             "poseReviewed": all(entry.get("poseReviewed") is True for entry in entries.values()),
             "layers": urls,

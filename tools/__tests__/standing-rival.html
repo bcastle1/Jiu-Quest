@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rival editor test</title></head>
+<body><main id="root" class="app-shell jq-game"></main>
+<script type="module">
+  import { createElement, useEffect, useState } from 'react';
+  import { createRoot } from 'react-dom/client';
+  import { AdminPanel } from '/src/App.jsx?standing-editor-test';
+  import { loadState, saveState } from '/src/storage.js';
+  import '/src/styles.css';
+  import '/src/premium.css';
+  import '/src/game/index.css';
+
+  function EditorFixture() {
+    const [store, setStore] = useState(loadState);
+    useEffect(() => { saveState(store); }, [store]);
+    return createElement(AdminPanel, { store, setStore, setView() {} });
+  }
+  createRoot(document.getElementById('root')).render(createElement(EditorFixture));
+</script>
+</body></html>

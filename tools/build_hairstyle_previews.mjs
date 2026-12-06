@@ -9,6 +9,7 @@ import { loadSharp } from './build_unreal_athlete_heads.mjs';
 import { ATHLETE_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, hasRenderedHair } from '../src/unreal/athleteHeadOptions.js';
 import { ATHLETE_HEADS, athleteHairThumb, athleteHeadPicture, fittedHairBox, hairColorUrl } from '../src/unreal/athleteHeads.js';
 import hairFit from '../src/unreal/athleteHairFit.json' with { type: 'json' };
+import tones from './athlete_hair_tones.json' with { type: 'json' };
 
 const sharp = loadSharp();
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
@@ -26,13 +27,6 @@ const faces = selected(ATHLETE_FACES, values.face);
 const hairs = selected(ATHLETE_HAIRS, values.hair);
 // Representative shadow, midtone and highlight for each color. Transfer the
 // donor's strand luminance into this range, preserving its alpha and texture.
-const tones = {
-  black: [[7, 6, 7], [29, 25, 24], [75, 68, 65]],
-  brown: [[15, 8, 5], [65, 40, 27], [126, 89, 64]],
-  blond: [[48, 34, 22], [152, 124, 82], [228, 205, 154]],
-  grey: [[34, 33, 34], [114, 112, 111], [200, 199, 196]],
-};
-
 async function tintGroom(id, face) {
   const stem = face ? `fitted/${face}/${id}` : id;
   const { data, info } = await sharp(disk(`${folder}/${stem}.webp`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });

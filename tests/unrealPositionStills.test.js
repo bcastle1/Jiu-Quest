@@ -52,8 +52,8 @@ test('stills name real Arena pictures, with no repeats and no stray files', () =
   const published = [];
   for (const position of readdirSync(repoPath('public/assets/unreal-positions'))) {
     for (const file of readdirSync(repoPath(`public/assets/unreal-positions/${position}`))) {
-      // The face catalog tests verify the head overlays and each preset's role layers.
-      if (file === 'heads' || (position === 'standing' && file === 'presets')) continue;
+      // The face catalog tests open the body, collar and groom assets for both roles.
+      if (file === 'heads' || (position === 'standing' && ['presets', 'hair-bases', 'hairstyles'].includes(file))) continue;
       published.push(`/assets/unreal-positions/${position}/${file}`);
     }
   }
@@ -143,7 +143,8 @@ test('the snapshot stage asks the selection rule for Unreal-look players and kee
   // The heads the two athletes chose are part of the picture: the stage waits for their files with the layers,
   // and a head that cannot load is an error like a missing layer (the classic picture stands in).
   assert.match(stage, /const stillStatus = useUnrealPositionStill\(unreal\?\.still \?\? null, lead, other\);/);
-  assert.match(component, /return \[heads\.base, \.\.\.heads\.heads\.map\(\(head\) => head\.url\), \.\.\.layers\];/);
+  assert.match(component, /const overlays = \[\.\.\.heads\.heads, \.\.\.heads\.hairs\]\.map\(\(part\) => part\.url\);/);
+  assert.match(component, /return \[heads\.base, heads\.otherBase, \.\.\.overlays, \.\.\.layers\]\.filter\(Boolean\);/);
   // an athlete with another face has a jacket layer of its own: loaded and painted in the published one's place
   assert.match(component, /\.map\(\(\[name, url\]\) => heads\.layers\[name\] \?\? url\);/);
   assert.match(component, /backgroundImage: `url\(\$\{heads\.layers\[tint\.name\] \?\? tint\.url\}\)`/);

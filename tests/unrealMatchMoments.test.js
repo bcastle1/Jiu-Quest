@@ -318,7 +318,7 @@ test('a finished match offers its match moment and the final exchange, starting 
   // when the player leaves the Arena (the last test in this file runs the Arena through such a visit).
   assert.match(arena, /const keepResultView = \(view, opening = false\) => setCombat\(\(current\) => \(\r?\n {4}current\.result\?\.animationSignal === resultSignal && !\(opening && current\.resultView\?\.signal === resultSignal\)\r?\n {6}\? \{ \.\.\.current, resultView: \{ signal: resultSignal, view \} \}\r?\n {6}: current\r?\n {2}\)\);/);
   assert.match(arena, /useEffect\(\(\) => \{\r?\n {4}if \(resultSignal !== null\) keepResultView\(openingView, true\);\r?\n {2}\}, \[resultSignal\]\);/);
-  assert.equal(arena.match(/\buseState\(/g).length, 2, 'the announcement and the position start, and nothing about the finished match\'s picture');
+  assert.doesNotMatch(arena, /\[(resultView|resultChoice|resultMoment),\s*\w+\]\s*=\s*useState\(/, 'the finished match picture belongs to the match');
   // The toggle: two buttons in one named group, each saying whether it is the one pressed.
   assert.match(arena, /\{resultChoice && \(\r?\n\s+<header className="mat-window-header">\r?\n\s+<div className="segmented mat-view-toggle" role="group" aria-label="Match picture">/);
   assert.match(arena, /\{\[\["result", "Match result"\], \["exchange", "Final exchange"\]\]\.map\(\(\[view, label\]\) => \(\r?\n\s+<button key=\{view\} type="button" className=\{resultView === view \? "active" : undefined\} aria-pressed=\{resultView === view\} onClick=\{\(\) => showResultView\(view\)\}>\{label\}<\/button>/);
@@ -1578,6 +1578,7 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
   './UnrealAthlete.jsx': standInComponent('UnrealAthlete'),
   '../unity/bridge.js': repoModule('src/unity/bridge.js'),
   '../unreal/athlete.js': repoModule('src/unreal/athlete.js'),
+  '../unreal/athleteHeadOptions.js': repoModule('src/unreal/athleteHeadOptions.js'),
   '../unreal/matchMoments.js': momentsInThatList,
   '../unreal/stances.js': repoModule('src/unreal/stances.js'),
   '../unreal/techniqueIds.js': repoModule('src/unreal/techniqueIds.js'),

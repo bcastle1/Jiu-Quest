@@ -149,6 +149,13 @@ test('every selected standing face resolves to its verified base and collar in e
       const fighters = { [role]: { athleteFace: face.id }, [opposite]: reference };
       const selected = standingHeadPictures(still, fighters);
       assert.deepEqual(selected.heads, []);
+      assert.deepEqual(selected.hairs, []);
+      const older = { athleteFace: face.id, athleteHair: 'fringe', athleteHairColor: 'blond' };
+      assert.deepEqual(standingHeadPictures(still, { ...fighters, [role]: older }), selected,
+        'the original groom survives a legacy save containing unrelated hair fields');
+      const restored = { ...older, athleteHair: face.nativeHair, athleteHairColor: 'groom', athleteHairStyled: true };
+      assert.deepEqual(standingHeadPictures(still, { ...fighters, [role]: restored }), selected,
+        'restoring the original groom uses the published native face');
       if (!presetStanding.includes(face.id)) {
         assert.equal(standingBaseUrl(still, role, face.id), null);
         assert.equal(selected.base, still.layers.base);
@@ -171,6 +178,86 @@ test('every selected standing face resolves to its verified base and collar in e
     }
   }
   assert.equal(baseHashes.size, 2 * presetStanding.length, 'each verified face and role has its own image');
+});
+
+test('every standing fighter can wear every hairstyle and color in either position', () => {
+  const images = new Map();
+  // Compare the actual artwork, independently of the runtime cache keys or option labels.
+  function fingerprint(url) {
+    if (!images.has(url)) {
+      assert.ok(url.startsWith('/assets/unreal-positions/standing/'), `standing camera artwork: ${url}`);
+      const bytes = repoFile(`public${url}`);
+      webp(bytes);
+      images.set(url, createHash('sha256').update(bytes).digest('hex'));
+    }
+    return images.get(url);
+  }
+  for (const role of ['lead', 'other']) {
+    const shavedFaces = new Set();
+    for (const face of ATHLETE_FACES) {
+      const stylePictures = new Set();
+      for (const { id: hair } of ATHLETE_HAIRS) {
+        const colorPictures = new Set();
+        for (const color of [...ATHLETE_HAIR_COLORS.map((option) => option.id), 'groom']) {
+          const fighter = { ...withHead({ face: face.id, hair, hairColor: color, beard: 'none' }), athleteHairStyled: true };
+          const picture = standingHeadPictures(still, { [role]: fighter });
+          const hairs = picture.hairs;
+          const nativeGroom = face.nativeHair === hair && color === 'groom';
+          const nativeHead = !face.portrait && RENDERED_HAIRS.some((option) => option.id === hair);
+          assert.equal(hairs.length, hair === 'shaved' || nativeGroom || nativeHead ? 0 : 1, `${role} ${face.id} ${hair}/${color}`);
+          if (face.portrait && !nativeGroom) {
+            const stem = `/assets/unreal-positions/standing/hair-bases/${face.id}/${role}`;
+            assert.equal(picture.base, `${stem}-base.webp`);
+            assert.equal(picture.layers[`${role}Jacket`], `${stem}-jacket.webp`);
+          }
+          for (const sprite of hairs) {
+            assert.equal(sprite.role, role);
+            assert.ok(sprite.url.includes(`/hairstyles/${role}/`) && sprite.url.endsWith(`/${hair}-${color}.webp`), sprite.url);
+            const [left, top, width, height] = ['left', 'top', 'width', 'height'].map((name) => parseFloat(sprite.style[name]));
+            const [x, y, w, h] = standing[role].headBox;
+            const cx = (left + width / 2) * still.width / 100;
+            const cy = (top + height / 2) * still.height / 100;
+            assert.ok(width > 0 && height > 0 && cx >= x && cx <= x + w && cy >= y && cy <= y + h,
+              `${role} ${face.id} ${hair}: the groom lies on the head`);
+          }
+          const files = [picture.base, ...Object.values(picture.layers), ...picture.heads.map((head) => head.url), ...hairs.map((sprite) => sprite.url)];
+          const signature = JSON.stringify([files.map(fingerprint), hairs.map((sprite) => sprite.style)]);
+          if (hair === 'shaved' && color === 'black') shavedFaces.add(signature);
+          if (color === 'black') stylePictures.add(signature);
+          if (color !== 'groom') colorPictures.add(signature);
+        }
+        assert.equal(colorPictures.size, hair === 'shaved' ? 1 : ATHLETE_HAIR_COLORS.length, `${role} ${face.id} ${hair}: swatches change the rendered hair`);
+      }
+      assert.equal(stylePictures.size, ATHLETE_HAIRS.length, `${role} ${face.id}: every hairstyle changes the standing picture`);
+    }
+    assert.equal(shavedFaces.size, ATHLETE_FACES.length, `${role}: removing all hair retains each actor’s own face`);
+  }
+});
+
+test('two standing fighters retain independent faces, hair colors and mirrored camera roles', () => {
+  const lead = createFighter({ athleteFace: 'aoi', athleteHair: '360-waves', athleteHairColor: 'grey', athleteHairStyled: true });
+  const other = createFighter({ athleteFace: 'bruce', athleteHair: 'braided-updo', athleteHairColor: 'blond', athleteHairStyled: true });
+  for (const [first, second] of [[lead, other], [other, lead]]) {
+    const together = standingHeadPictures(still, { lead: first, other: second });
+    const left = standingHeadPictures(still, { lead: first });
+    const right = standingHeadPictures(still, { other: second });
+    assert.equal(together.base, left.base);
+    assert.equal(together.otherBase, right.base);
+    assert.deepEqual(together.layers, { ...left.layers, ...right.layers });
+    assert.deepEqual(together.hairs, [...left.hairs, ...right.hairs]);
+    const recolored = standingHeadPictures(still, { lead: first, other: { ...second, athleteHairColor: 'brown' } });
+    assert.notEqual(recolored.key, together.key, 'a change to the second athlete invalidates the picture cache');
+    assert.deepEqual(recolored.hairs[0], together.hairs[0]);
+    assert.notDeepEqual(recolored.hairs[1], together.hairs[1]);
+  }
+  onDevice([lead, other], () => {
+    const [a, b] = loadState().fighters;
+    assert.deepEqual(standingHeadPictures(still, { lead: a, other: b }), standingHeadPictures(still, { lead, other }));
+  });
+  const classic = { ...lead, look: 'classic' };
+  assert.deepEqual(standingHeadPictures(still, { lead: classic, other }), standingHeadPictures(still, { other }),
+    'a dormant Unreal haircut on a Classic fighter stays out of their opponent’s standing picture');
+  assert.deepEqual(standingHeadPictures(still, { lead: other, other: classic }), standingHeadPictures(still, { lead: other }));
 });
 
 test('every fighter keeps their face with every roster hairstyle, color and thumbnail', () => {
@@ -360,7 +447,7 @@ test('the athlete of a fighter is the base of the chosen face with the chosen he
 test('the standing still shows the player\'s head in the player\'s place and the published athlete in the other', () => {
   const opponent = { name: 'Ryu Tanaka', giTop: '#112a58', giPants: '#f8fbff', hairStyle: 'shadow spikes' };
   const plain = standingHeadPictures(still, { lead: withHead(DEFAULT_ATHLETE_HEAD), other: opponent });
-  assert.deepEqual(plain, { key: still.layers.base, base: still.layers.base, layers: {}, heads: [] });
+  assert.deepEqual(plain, { key: still.layers.base, base: still.layers.base, otherBase: null, layers: {}, heads: [], hairs: [] });
   const player = withHead({ face: 'original', hair: 'coily-fade', hairColor: 'brown', beard: 'none' });
   const asLead = standingHeadPictures(still, { lead: player, other: opponent });
   assert.deepEqual([asLead.base, asLead.layers], [still.layers.base, {}]);
@@ -377,11 +464,12 @@ test('the standing still shows the player\'s head in the player\'s place and the
   assert.deepEqual(deanLead.heads.map((head) => head.url), ['/assets/unreal-positions/standing/heads/lead-dean-fringe-grey-stubble.webp']);
   const deanOther = standingHeadPictures(still, { lead: opponent, other: withHead({ face: 'dean', ...ATHLETE_FACES[1].base }) });
   assert.deepEqual(deanOther, { key: '/assets/unreal-positions/standing/heads/other-base-dean.webp', base: '/assets/unreal-positions/standing/heads/other-base-dean.webp',
-    layers: { otherJacket: '/assets/unreal-positions/standing/heads/other-jacket-dean.webp' }, heads: [] });
-  // two athletes with another face: the lead's face is shown, the other keeps the published head (never a wrong skin)
+    otherBase: null, layers: { otherJacket: '/assets/unreal-positions/standing/heads/other-jacket-dean.webp' }, heads: [], hairs: [] });
+  // The other fighter has their own face, collar and head even when both athletes use the same face.
   const both = standingHeadPictures(still, { lead: dean, other: dean });
-  assert.deepEqual([both.base, both.layers], [deanLead.base, deanLead.layers]);
-  assert.deepEqual(both.heads.map((head) => head.role), ['lead']);
+  assert.deepEqual([both.base, both.otherBase], [deanLead.base, deanOther.base]);
+  assert.deepEqual(both.layers, { ...deanLead.layers, ...deanOther.layers });
+  assert.deepEqual(both.heads.map((head) => head.role), ['lead', 'other']);
   assert.notEqual(asLead.key, asOther.key);
   // every file a still can ask for is pinned
   for (const role of ['lead', 'other']) {
@@ -473,8 +561,11 @@ test('the classic pictures and the Unity scene take the nearest classic look fro
   assert.deepEqual([unity.skinTone, unity.hairStyle, unity.hairColor], ['#a86b4d', 'bald', '#6b6f86']);
   // the stages that draw the classic picture and the Unity scene ask for it
   assert.match(repoFile('src/components/GrapplingSnapshotStage.jsx').toString('utf8'), /const player = useMemo\(\(\) => classicStandIn\(fighter\), \[fighter\]\);/);
+  assert.match(repoFile('src/components/GrapplingSnapshotStage.jsx').toString('utf8'), /const rival = useMemo\(\(\) => classicStandIn\(opponent\), \[opponent\]\);/);
   for (const stage of ['UnityGrapplingStage', 'UnrealGrapplingStage']) {
-    assert.match(repoFile(`src/components/${stage}.jsx`).toString('utf8'), /fighter: toUnityAthlete\(classicStandIn\(fighter\), fighterBelt\)/, stage);
+    const source = repoFile(`src/components/${stage}.jsx`).toString('utf8');
+    assert.match(source, /fighter: toUnityAthlete\(classicStandIn\(fighter\), fighterBelt\)/, stage);
+    assert.match(source, /opponent: toUnityAthlete\(classicStandIn\(opponent\), opponentBelt\)/, stage);
   }
 });
 

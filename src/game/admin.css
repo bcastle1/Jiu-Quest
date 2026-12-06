@@ -53,6 +53,15 @@
   background: #06090d;
 }
 
+.npc-preview-card > .unreal-athlete {
+  width: min(100%, 7rem);
+}
+
+.npc-head-picker {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
 /* Reference tracks sit side by side, so they are cards (3.3). */
 .app-shell.jq-game .admin-grid .source-reference-list div {
   border-color: #222e3a;

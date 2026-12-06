@@ -3,8 +3,7 @@ import { ImageOff, LoaderCircle, RotateCcw } from 'lucide-react';
 import { getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
 import { getArenaAppearanceKey, renderArenaAppearance } from '../arena/appearance.js';
 import { usesUnrealAthlete } from '../unreal/athlete.js';
-import { athleteFace, hasRenderedHair } from '../unreal/athleteHeadOptions.js';
-import { standingBaseUrl, standingHeadPictures } from '../unreal/athleteHeads.js';
+import { athleteFace } from '../unreal/athleteHeadOptions.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import { classicStandIn } from '../unreal/athleteStandIn.js';
 import { chooseUnrealPositionStill } from '../unreal/positionStills.js';
@@ -33,8 +32,9 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   // the Fighter Creator (src/unreal/athleteStandIn.js). The stand-in keeps the
   // head fields and the gi colors, so the Unreal still reads it the same way.
   const player = useMemo(() => classicStandIn(fighter), [fighter]);
-  const lead = snapshot.leadSide === 'opponent' ? opponent : player;
-  const other = snapshot.leadSide === 'opponent' ? player : opponent;
+  const rival = useMemo(() => classicStandIn(opponent), [opponent]);
+  const lead = snapshot.leadSide === 'opponent' ? rival : player;
+  const other = snapshot.leadSide === 'opponent' ? player : rival;
   const leadBelt = snapshot.leadSide === 'opponent' ? opponentBelt : fighterBelt;
   const otherBelt = snapshot.leadSide === 'opponent' ? fighterBelt : opponentBelt;
   const appearanceKey = getArenaAppearanceKey(snapshot.key, lead, other, leadBelt, otherBelt);
@@ -42,8 +42,8 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   const renderKey = `${sceneKey}-${attempt}-${replay}`;
   // A player who chose the Unreal athlete sees the Unreal still for this
   // position when one exists and is not held back
-  // (HELD_UNREAL_POSITION_STILLS), with the head chosen in the Fighter Creator
-  // on the player's athlete. The classic picture stays as the fallback if any
+  // (HELD_UNREAL_POSITION_STILLS), with each saved look on its own athlete.
+  // The classic picture stays as the fallback if any
   // of its files cannot load, and for every position Unreal has not rendered.
   // A caller whose words describe the classic picture turns the stills off.
   const unreal = unrealStills && usesUnrealAthlete(fighter) ? chooseUnrealPositionStill(snapshot) : null;
@@ -79,17 +79,12 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   // the stand-in look, and says so.
   let worn = 'Each athlete wears their selected gi colors, hair, skin tone, belt, emblem and aura.';
   let caption = 'Position snapshot · your appearance';
-  if (preset?.standing && showStill &&
-      standingHeadPictures(unreal.still, { lead, other }).base === standingBaseUrl(unreal.still, snapshot.leadSide === 'opponent' ? 'other' : 'lead', preset.id)) {
-    worn = `The athlete wearing your gi and belt colors has your selected ${preset.label} face.`;
-    if (fighter.athleteHairStyled) worn += ' The standing view shows this face’s original haircut.';
-    caption = `Unreal Engine · ${preset.label} · your gi and belt colors`;
+  if (preset?.standing && showStill) {
+    worn = `The athlete wearing your gi and belt colors has your selected ${preset.label} face, hairstyle and hair color.`;
+    caption = `Unreal Engine · ${preset.label} · your hair, gi and belt colors`;
   } else if (preset?.portrait && (showStill || !fighter.athleteHairStyled)) {
     worn = 'Demonstration athletes wear the selected gi and belt colors.';
     caption = 'Demonstration athletes · your gi and belt colors';
-  } else if (showStill && fighter.athleteHair && !hasRenderedHair(fighter.athleteHair)) {
-    worn = 'Your athlete wears the selected gi colors and this face’s original haircut.';
-    caption = 'Unreal Engine · your face and gi colors';
   } else if (showStill) {
     worn = 'Rendered in Unreal Engine. Each athlete wears their own gi and belt colors. Your athlete has the face, hair and beard you chose.';
     caption = 'Unreal Engine · your face, hair, gi and belt colors';

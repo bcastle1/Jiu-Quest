@@ -78,8 +78,7 @@ export function standInAppearance(fighter) {
 }
 
 // The fighter as the classic pictures and the Unity scene should draw it. A
-// fighter with the Classic look, an opponent and anything else without the
-// Unreal athlete comes back as it is (the same object).
+// fighter or rival with the Classic look comes back as it is (the same object).
 export function classicStandIn(fighter) {
   return usesUnrealAthlete(fighter) ? { ...fighter, ...standInAppearance(fighter) } : fighter;
 }

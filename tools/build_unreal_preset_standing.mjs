@@ -3,6 +3,7 @@
 // Each run directory contains the renderer's original PNGs, report.json, and job-result.json.
 // --out receives four WebPs per verified face. --qa receives the source hashes,
 // reconstructed gi comparisons, and cropped previews for both athlete roles.
+// Add --hairless for scalp-hair-off pairs captured with render_unreal_standing_hair_bases.py.
 // --repo changes the source checkout. --reference-check checks the historical Dean pair in a native output root.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -18,6 +19,8 @@ function option(name, fallback) {
   return args.splice(i, 2)[1];
 }
 const repo = resolve(option('--repo', fileURLToPath(new URL('..', import.meta.url))));
+const hairless = args.includes('--hairless');
+if (hairless) args.splice(args.indexOf('--hairless'), 1);
 const root = option('--out');
 const qa = option('--qa');
 const calibration = option('--reference-check');
@@ -49,7 +52,9 @@ for (const name of ['base', 'leadJacket', 'leadPants', 'otherJacket', 'otherPant
 await Promise.all([mkdir(root, { recursive: true }), mkdir(qa, { recursive: true })]);
 
 async function loadPass(folder, result, report, id, role, color) {
-  const stem = id + '__' + role + '-' + color;
+  const cleanStem = id + '__' + role + '-bald-' + color;
+  const combined = hairless && report.spec.passes.some((entry) => entry.pass === cleanStem);
+  const stem = combined ? cleanStem : id + '__' + role + '-' + color;
   const file = stem + '.0000.png';
   const entry = result.outputs.find((row) => row.file === file);
   const capture = report.outputs.find((row) => row.stem === stem);
@@ -81,8 +86,16 @@ async function loadPass(folder, result, report, id, role, color) {
   const applied = joints.roles[actor];
   assert.equal(applied.head, id);
   assert.equal(state.roles[actor].meshes.face, donor.faceMesh, 'Different face mesh captured for ' + stem);
-  for (const name of ['Hair', 'Eyebrows']) {
-    assert.equal(applied.grooms[name], true, 'Groom hidden for ' + stem + ' ' + name);
+  assert.equal(shot.heads[actor].hair, !hairless, 'Wrong scalp hair setting for ' + stem);
+  const grooms = hairless
+    ? Object.keys(donor.grooms).filter((name) => donor.grooms[name].groom)
+    : ['Hair', 'Eyebrows'];
+  if (hairless) {
+    assert.equal(shot.heads[actor].skin, true, 'Preset skin must be retained for ' + stem);
+    assert.equal(shot.heads[actor].beard, true, 'Preset facial hair must be retained for ' + stem);
+  }
+  for (const name of grooms) {
+    assert.equal(applied.grooms[name], name !== 'Hair' || !hairless, 'Wrong groom visibility for ' + stem + ' ' + name);
     assert.equal(
       applied.groomSimulation.find((g) => g.name === name)?.groom,
       donor.grooms[name].groom,
@@ -312,7 +325,7 @@ for (const folder of args.map((arg) => resolve(arg))) {
   assert.deepEqual(report.spec.frames, [0]);
   assert.deepEqual(report.spec.cameras.side.position, [560, 24, 115]);
   assert.deepEqual(report.spec.cameras.side.aim, [0, 24, 90]);
-  assert.equal(report.spec.sequence, '/Game/CodexHands_20261115_v1/LS_WrestlingLoop_fighter_side');
+  assert.equal(report.spec.sequence, still.sourceSequence ?? '/Game/CodexHands_20261115_v1/LS_WrestlingLoop_fighter_side');
   for (const [actor, mesh] of [
     ['Attacker', 'SK_standing_tail_gi_AthleticV1'],
     ['Defender', 'SK_standing_gi_AthleticV1']
@@ -332,6 +345,11 @@ for (const folder of args.map((arg) => resolve(arg))) {
         donor.faceMaterials.length > 0,
       'Missing preset styling: ' + id
     );
+    if (hairless) {
+      const slots = Object.values(report.underHairSkin?.[id]?.hairAttributeAfter ?? {});
+      assert.ok(slots.length && slots.every((path) => path?.endsWith('/T_BakedGroomDefault.T_BakedGroomDefault')),
+        'The native baked scalp hair map must be cleared for ' + id);
+    }
     const destination = join(root, id);
     const staged = await mkdtemp(join(root, '.' + id + '-'));
     const record = { face: id, preset: donor.nativePreset, run: basename(folder), roles: {} };

@@ -13,7 +13,7 @@ export default function UnrealGrapplingStage({ moveId, moveLabel, performerSide 
   const [speed, setSpeed] = useState(1), [camera, setCamera] = useState('side'), [fullScreen, setFullScreen] = useState(false), [message, setMessage] = useState('');
   const [reducedMotion, setReducedMotion] = useState(() => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
   const compactRef = useRef(window.innerWidth < 640);
-  const scene = { moveId, performerSide, fighter: toUnityAthlete(classicStandIn(fighter), fighterBelt), opponent: toUnityAthlete(opponent, opponentBelt) };
+  const scene = { moveId, performerSide, fighter: toUnityAthlete(classicStandIn(fighter), fighterBelt), opponent: toUnityAthlete(classicStandIn(opponent), opponentBelt) };
   const sceneKey = JSON.stringify(scene);
   sceneRef.current = { ...scene, speed, camera, compactViewport: compactRef.current };
   const hasMove = Boolean(moveId), unsupported = status.receiverReady && !status.controlsEnabled;
