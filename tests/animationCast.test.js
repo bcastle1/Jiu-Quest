@@ -21,6 +21,18 @@ test('saved Unreal faces follow the player in each role and Classic uses its ori
   assert.equal(animationCastPath('unpublished', 'fighter'), null);
 });
 
+test('the rival fit follows the opposite athlete for either player role', () => {
+  for (const [side, role] of [['fighter', 'lead'], ['opponent', 'other']]) {
+    for (const rival of ['tuya', 'vivian', 'aera', 'celeste', 'etta', 'jelena']) {
+      assert.ok(animationCastPath('tuya', side, rival).endsWith('/tuya/' + role + '-fitted-rival'));
+      assert.ok(animationCastPath(null, side, rival).endsWith('/classic/' + role + '-fitted-rival'));
+    }
+    const classic = selectedAnimationFace({ look: 'classic', athleteFace: 'tuya' });
+    assert.equal(animationCastPath(null, side, classic), null);
+    assert.equal(animationCastPath('tuya', side, 'omari'), animationCastPath('tuya', side));
+  }
+});
+
 const cases = [
   { path: 'animations/bjj/rear_naked_choke.glb', bodies: ['JQ_Attacker_Body', 'JQ_Defender_Body'], orbit: false },
   { path: 'assets/orbit/straight-arm-lock-opening.glb', bodies: ['UpperBody', 'LowerBody'], orbit: true },

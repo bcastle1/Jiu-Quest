@@ -1,12 +1,17 @@
 import { loadAngledClipHead, drawAngledClipHead } from './angledClipHead.js';
+import { paintClipBody } from './clipBody.js';
 import { animationMediaUrl } from './animationCast.js';
 export { selectedAnimationFace } from './animationCast.js';
 
+function registered(frames, fps, name) {
+  return { frames, fps, load:() => import(`./clipFaceTracks/${name}.json`),
+    loadBody:() => import(`./clipFaceTracks/body-${name}.json`) };
+}
 const tracks = new Map([
-  ['7f382d14aba50babfa33d7476d02962adcb1794b2464792c25952d0c368c464a', { frames:126, fps:30, load:() => import('./clipFaceTracks/double-leg.json') }],
-  ['0cc24f30fffc1d684ca1e5f589836470a87cbf42351e9df9dcea81d9ef474330', { frames:99, fps:30, load:() => import('./clipFaceTracks/leg-hook.json') }],
-  ['5e304e32efcb6233328bcfc32bbdd979bc3ed6574d83a72cbde38b347263e733', { frames:321, fps:24, load:() => import('./clipFaceTracks/film-fighter.json') }],
-  ['74dcd4121fb6c7fe9e800d302cbf5c68748d8c6ed11c30a9babca598de1f9ed0', { frames:321, fps:24, load:() => import('./clipFaceTracks/film-opponent.json') }],
+  ['7f382d14aba50babfa33d7476d02962adcb1794b2464792c25952d0c368c464a', registered(126, 30, 'double-leg')],
+  ['0cc24f30fffc1d684ca1e5f589836470a87cbf42351e9df9dcea81d9ef474330', registered(99, 30, 'leg-hook')],
+  ['5e304e32efcb6233328bcfc32bbdd979bc3ed6574d83a72cbde38b347263e733', registered(321, 24, 'film-fighter')],
+  ['74dcd4121fb6c7fe9e800d302cbf5c68748d8c6ed11c30a9babca598de1f9ed0', registered(321, 24, 'film-opponent')],
 ]);
 const radians = degrees => degrees * Math.PI / 180;
 
@@ -77,6 +82,36 @@ function drawPlate(ctx, plate, frame) {
   ctx.drawImage(plate.image, (frame % columns) * w, Math.floor(frame / columns) * h, w, h, origin[0], origin[1], w, h);
 }
 
+// Preserve foreground outside the fitted bodies and restore the registered
+// foreground that moved with them across the selected head.
+function drawFaceForeground(ctx, art, plate, frame, patches) {
+  if (!plate || !patches.length) { drawPlate(ctx, plate, frame); return; }
+  const native = plate.cells ? plate.cells[frame] : [
+    0,0,plate.tileWidth,plate.tileHeight,...(plate.origins[frame] || [0,0])];
+  const covers = patches.map(p => p.foreground).filter(Boolean);
+  const areas = [native, ...covers.map(p => p.cell)].filter(cell => cell?.[2] && cell[3]);
+  if (!areas.length) return;
+  const left = Math.min(...areas.map(cell => cell[4])), top = Math.min(...areas.map(cell => cell[5]));
+  const right = Math.max(...areas.map(cell => cell[4]+cell[2])), bottom = Math.max(...areas.map(cell => cell[5]+cell[3]));
+  const changed = patches.filter(({cell:[,,w,h,x,y]}) => x < right && x+w > left && y < bottom && y+h > top);
+  if (!changed.length) { drawPlate(ctx,plate,frame); return; }
+  const w = right-left, h = bottom-top;
+  const buffer = art.faceLayer ??= document.createElement('canvas');
+  if (buffer.width < w) buffer.width = w;
+  if (buffer.height < h) buffer.height = h;
+  const layer = buffer.getContext('2d');
+  layer.clearRect(0,0,w,h);
+  layer.save();
+  layer.translate(-left,-top);
+  drawPlate(layer,plate,frame);
+  layer.globalCompositeOperation = 'destination-out';
+  paintClipBody(layer,changed);
+  layer.globalCompositeOperation = 'source-over';
+  paintClipBody(layer,covers);
+  layer.restore();
+  ctx.drawImage(buffer,0,0,w,h,left,top,w,h);
+}
+
 // During steep head tilts the eyes and chin move down inside the projected skull.
 // Keep the crown and overlap at the collar registered to the source plate.
 function drawHead(ctx, view, eyes, chin) {
@@ -95,10 +130,12 @@ function drawHead(ctx, view, eyes, chin) {
   }
 }
 
-export function paintClipFace(ctx, art, frame) {
+export function paintClipFace(ctx, art, frame, patches = []) {
   const {track} = art;
   const [cx, cy, width, height, roll, yaw, opacity] = track.poses[frame];
   if (!opacity || width <= 0 || height <= 0) return;
+  // The clean plate supplies the collar and mat behind the replacement head,
+  // including where a smaller fingertip reveals more of that background.
   drawPlate(ctx, art.cleanup, frame);
   function drawFlat(target) {
     const score = candidate => angleDistance(candidate.yaw,yaw) + (candidate.flip ? 8 : 0);
@@ -115,5 +152,5 @@ export function paintClipFace(ctx, art, frame) {
   if (!drawAngledClipHead(ctx, art.angled, track.poses[frame], track.pitch?.[frame], track.brightness?.[frame] ?? 1, drawFlat)) {
     drawFlat(ctx);
   }
-  drawPlate(ctx, art.occlusion, frame);
+  drawFaceForeground(ctx, art, art.occlusion, frame, patches);
 }

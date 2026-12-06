@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { loadSharp } from '../tools/build_unreal_athlete_heads.mjs';
 import { readFile } from 'node:fs/promises';
 import doubleLeg from '../src/unreal/clipFaceTracks/double-leg.json' with { type: 'json' };
 import legHook from '../src/unreal/clipFaceTracks/leg-hook.json' with { type: 'json' };
@@ -46,4 +47,28 @@ test('video occlusion and head turn follow the original white-gi athlete', () =>
   }
   assert.ok(legHook.poses[0][5] > 0 && legHook.poses[0][5] < 40);
   assert.ok(legHook.poses[87][5] > 130, 'the white athlete turns away during the descent');
+});
+
+test('the navy fingertips in the receiving film retract cleanly into the photographed dark jacket', async () => {
+  const track = JSON.parse(await readFile(new URL('../src/unreal/clipFaceTracks/body-film-opponent.json', import.meta.url)));
+  const frame = 20;
+  const sheet = track.blue.sheets.findLast(candidate => candidate.firstFrame <= frame);
+  const [x, y, width, height, left, top] = sheet.cells[frame - sheet.firstFrame];
+  const bytes = await readFile(new URL('../public' + sheet.src, import.meta.url));
+  const data = await loadSharp()(bytes)
+    .extract({ left: x, top: y, width, height }).ensureAlpha().raw().toBuffer();
+  const pixel = (u, v) => {
+    const i = 4 * ((v - top) * width + u - left);
+    return data.subarray(i, i + 4);
+  };
+  // These pixels on the index fingertip's old edge held photographed skin.
+  // In the fitted frame the contiguous finger ends on its near side, and
+  // uninterrupted navy fabric is visible through the newly exposed strip.
+  const [red, green, , alpha] = pixel(514, 280);
+  assert.ok(alpha === 255 && red - green > 25);
+  const oldEdge = [[521, 278], [522, 278], [522, 279], [523, 279], [523, 280], [523, 281]];
+  for (const [u, v] of oldEdge) {
+    const [r, g, b, a] = pixel(u, v);
+    assert.ok(a === 255 && Math.max(r, g, b) < 40, `original fingertip remains at ${u},${v}`);
+  }
 });

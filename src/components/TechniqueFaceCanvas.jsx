@@ -1,28 +1,34 @@
 import { useEffect, useRef } from 'react';
 import { clipFrameAt } from '../unreal/clipPlayback.js';
+import { loadClipBody, paintClipBody } from '../unreal/clipBody.js';
 import { loadClipFace, paintClipFace } from '../unreal/clipFace.js';
 
-// Composite the photographed head onto the exact decoded source frame.
+// Composite the selected head and fitted bodies onto the exact decoded source frame.
 // The HTML video continues to own timing, sound, playback controls and seeking.
-export default function TechniqueFaceCanvas({ face, track, clip, videoRef, castKey, onSettled }) {
+export default function TechniqueFaceCanvas({ face, whiteFit, blueFit, track, clip, videoRef, castKey, onSettled }) {
   const canvasRef = useRef(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
     const ctx = canvas?.getContext('2d', { alpha: false });
     if (!ctx || !video) { onSettled(castKey); return; }
-    let active = true, frameRequest = 0, animationRequest = 0, art, poster;
+    let active = true, frameRequest = 0, animationRequest = 0, art, body, poster, loaded = false, settled = false, lastPresented;
     let usePoster = video.paused && video.currentTime === 0 && !video.ended;
 
     function draw(presentedFrame) {
-      if (!active || !art) return;
+      if (!active || !loaded) return;
       const source = usePoster && poster ? poster : video;
       if (source === video && (video.readyState < 2 || video.seeking)) return;
-      const index = source === poster ? (art.track.posterFrame ?? clip.posterFrame ?? 0) : (presentedFrame ?? clipFrameAt(clip, video.currentTime));
+      const index = source === poster ? (body?.posterFrame ?? art?.track.posterFrame ?? clip.posterFrame ?? 0) : (presentedFrame ?? clipFrameAt(clip, video.currentTime));
+      lastPresented = index;
+      const patches = body ? body(index, source === poster) : [];
+      if (!patches) return;
       ctx.drawImage(source, 0, 0, clip.width, clip.height);
-      paintClipFace(ctx, art, index);
+      paintClipBody(ctx, patches);
+      if (art) paintClipFace(ctx, art, index, patches);
       canvas.dataset.frame = String(index);
       canvas.hidden = false;
+      if (!settled) { settled = true; onSettled(castKey); }
     }
     function presented(_, meta) {
       if (!active) return;
@@ -52,15 +58,22 @@ export default function TechniqueFaceCanvas({ face, track, clip, videoRef, castK
     else if (!video.paused) play();
     const still = new Image();
     still.src = video.poster;
-    Promise.all([loadClipFace(face, track), still.decode().then(() => still).catch(() => null)]).then(([loaded, image]) => {
+    const roles = [...(whiteFit ? ['white'] : []), ...(blueFit ? ['blue'] : [])];
+    Promise.all([
+      face ? loadClipFace(face, track).catch(() => null) : null,
+      loadClipBody(track, roles, () => { if (video.paused) draw(lastPresented); }).catch(() => null),
+      still.decode().then(() => still).catch(() => null),
+    ]).then(([head, fitted, image]) => {
       if (!active) return;
-      art = loaded;
+      if (!head && !fitted) { onSettled(castKey); return; }
+      art = head;
+      body = fitted;
+      loaded = true;
       poster = image;
       draw();
-      onSettled(castKey);
       // The registered flat face is already playable. Upgrade a paused frame
       // immediately, or use the optional atlas on the next presented frame.
-      art.angledReady.then(angled => {
+      art?.angledReady.then(angled => {
         if (!active || !angled || art.angled === angled) return;
         art.angled = angled;
         if (video.paused) draw();
@@ -73,6 +86,6 @@ export default function TechniqueFaceCanvas({ face, track, clip, videoRef, castK
       cancelAnimationFrame(animationRequest);
       for (const [type, handler] of Object.entries(events)) video.removeEventListener(type, handler);
     };
-  }, [face, track, clip, videoRef, castKey, onSettled]);
+  }, [face, whiteFit, blueFit, track, clip, videoRef, castKey, onSettled]);
   return <canvas ref={canvasRef} className="technique-face-canvas" data-face={face} width={clip.width} height={clip.height} hidden aria-hidden="true" />;
 }

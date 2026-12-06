@@ -3,6 +3,8 @@ import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from 
 import { dirname, resolve, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ATHLETE_FACES } from '../src/unreal/athleteHeadOptions.js';
+import { hasFeminineBody } from '../src/unreal/athleteBody.js';
+import { animationCastVariant } from '../src/unreal/animationCast.js';
 import { fitFace, prepareCast, unpackGlb } from './animation_cast_models.mjs';
 
 const root = fileURLToPath(new URL('../public/', import.meta.url));
@@ -32,15 +34,30 @@ export default function animationCastModels() {
   for (const path of ['assets/unreal-athlete/animated-heads','assets/unreal-athlete/face-angles',
     'assets/unreal-athlete/film-head-angles','assets/clip-face-tracks','assets/orbit']) addTree(resolve(root,path));
   fingerprint.update(readFileSync(new URL('./animation_cast_models.mjs',import.meta.url)));
+  fingerprint.update(readFileSync(new URL('../src/unreal/feminineBodyFaces.json',import.meta.url)));
   fingerprint.update(readFileSync(new URL('../releases/unity/release.json',import.meta.url)));
   const version = fingerprint.digest('hex').slice(0,16);
   const folder = dir+version+'/';
-  function make(role, name) {
-    const key = role+'/'+name;
+  const variants = new Map();
+  for (const face of [...faceIds, null]) {
+    for (const role of ['lead', 'other']) {
+      for (const fitRival of [false, true]) {
+        const variant = animationCastVariant(face, role, fitRival);
+        if (!variant) continue;
+        const fittedRoles = [];
+        if (hasFeminineBody(face)) fittedRoles.push(role);
+        if (fitRival) fittedRoles.push(role === 'lead' ? 'other' : 'lead');
+        variants.set(variant, { face, headRole: face ? role : null, fittedRoles });
+      }
+    }
+  }
+  function make({ headRole, fittedRoles }, name) {
+    const key = [name, headRole, ...fittedRoles].join('/');
     if (!prepared.has(key)) {
       const original = models.get(name);
-      const stem = folder+'person/'+role+'/Bjj/';
-      const cast = prepareCast(unpackGlb(read(original)), posix.relative(stem,original), role, name==='opening.glb');
+      // Every variant has the same nesting depth under the shared asset directory.
+      const stem = folder+'person/role/Bjj/';
+      const cast = prepareCast(unpackGlb(read(original)), posix.relative(stem,original), headRole, name==='opening.glb', fittedRoles);
       cast.collarUrl = folder+'collars/'+digest(cast.collar)+'.bin';
       collars.set(cast.collarUrl, cast.collar);
       prepared.set(key, cast);
@@ -53,10 +70,13 @@ export default function animationCastModels() {
   }
   function wrapper(url) {
     if (!url.startsWith(folder)) return;
-    const [id, role, part, name] = url.slice(folder.length).split('/');
-    if (!faceIds.has(id) || !['lead','other'].includes(role) || part !== 'Bjj' || !models.has(name)) return;
-    const model = make(role,name), base = posix.dirname(url);
-    return fitFace(model,getFace(id),posix.relative(base,headUrl(id))+'?v='+version,posix.relative(base,model.collarUrl));
+    const [id, role, part, name, extra] = url.slice(folder.length).split('/');
+    const variant = variants.get(id+'/'+role);
+    if (!variant || part !== 'Bjj' || !models.has(name) || extra !== undefined) return;
+    const model = make(variant,name), base = posix.dirname(url);
+    const face = variant.face;
+    return fitFace(model, face ? getFace(face) : null,
+      face ? posix.relative(base,headUrl(face))+'?v='+version : null, posix.relative(base,model.collarUrl));
   }
   let dist;
   return {
@@ -84,11 +104,12 @@ export default function animationCastModels() {
         const file = resolve(dist,'.'+url);
         mkdirSync(dirname(file),{recursive:true}); writeFileSync(file,bytes);
       }
-      for (const name of models.keys()) for (const role of ['lead','other']) {
-        for (const id of faceIds) {
-          const url = folder+id+'/'+role+'/Bjj/'+name;
+      for (const name of models.keys()) {
+        for (const variant of variants.keys()) {
+          const url = folder+variant+'/Bjj/'+name;
           write(url,wrapper(url));
         }
+        prepared.clear();
       }
       for (const [url,bytes] of collars) write(url,bytes);
     },

@@ -63,7 +63,7 @@ function dressPlayers(model, performerSide, face) {
   });
 }
 
-export function createOpeningScene(canvas, performerSide, onPlayback, onFailure, face) {
+export function createOpeningScene(canvas, performerSide, onPlayback, onFailure, face, rivalFace) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true;
@@ -172,7 +172,7 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
   reducedMotion.addEventListener('change', motionChanged);
 
   async function load() {
-    const cast = animationCastPath(face, performerSide);
+    const cast = animationCastPath(face, performerSide, rivalFace);
     const url = new URL(cast ? cast + '/Bjj/opening.glb' : openingUrl, window.location.href);
     const response = await fetch(url, { signal: request.signal });
     if (!response.ok) throw new Error('3D opening could not be loaded');

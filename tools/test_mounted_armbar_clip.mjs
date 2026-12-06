@@ -411,7 +411,7 @@ async function checkArenaPlayerFace(side) {
   const frame = side === 'fighter' ? 24 : 100;
   const center = side === 'fighter' ? [572, 118] : [632, 465];
   await seekPausedFrame(stage, frame, FILM.fps);
-  await assertPlayerPixels(stage, { face: 'aera', frame, center, radius: 145 });
+  await assertPlayerPixels(stage, { face: 'aera', bodyTrack: 'film-' + side, frame, center, radius: 145 });
 }
 
 async function verifyFailureFallback(base) {
