@@ -341,14 +341,6 @@ export default function CombatArenaView({
                 </div>
               </header>
             )}
-            {idleStanding && (
-              <header className="mat-window-header">
-                <div className="segmented mat-view-toggle" role="group" aria-label="Standing view">
-                  <button type="button" className={showFighters ? 'active' : undefined} aria-pressed={showFighters} onClick={() => setStandingStillPair(pair)}>Your fighters</button>
-                  <button type="button" className={showFighters ? undefined : 'active'} aria-pressed={!showFighters} onClick={() => setStandingStillPair(null)}>Stance animation</button>
-                </div>
-              </header>
-            )}
             <GrapplingStage
               idleStanding={idleStanding}
               showStandingFighters={showFighters}
@@ -366,6 +358,14 @@ export default function CombatArenaView({
               unavailableReason={!combat.result ? 'The settled position is shown until a supported exchange succeeds.' : 'This exchange has no matching successful Unity animation yet.'}
               fallback={<GrapplingSnapshotStage standingCast={idleStanding} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
             />
+            {idleStanding && (
+              <header className="mat-window-header">
+                <div className="segmented mat-view-toggle" role="group" aria-label="Standing view">
+                  <button type="button" className={showFighters ? 'active' : undefined} aria-pressed={showFighters} onClick={() => setStandingStillPair(pair)}>Your fighters</button>
+                  <button type="button" className={showFighters ? undefined : 'active'} aria-pressed={!showFighters} onClick={() => setStandingStillPair(null)}>Stance animation</button>
+                </div>
+              </header>
+            )}
           </div>
 
           {idleStanding && onStanceChange && (

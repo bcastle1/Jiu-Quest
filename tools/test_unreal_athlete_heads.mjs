@@ -565,12 +565,15 @@ try {
   // The Arena: the player's portrait in the scoreboard, the standing position picture, and an honest note on the clip.
   await nav('Arena');
   const scoreboard = page.locator('.arena-top');
-  await athleteShows(scoreboard.locator('.fighter-card.has-portrait .mini-portrait .unreal-athlete'), chosen);
+  await athleteShows(scoreboard.locator('.fighter-card.has-portrait:not(.reverse) .mini-portrait .unreal-athlete'), chosen);
   const portrait = await scoreboard.locator('.mini-portrait').evaluateAll((portraits) => portraits.map((element) => { const box = element.getBoundingClientRect(); return { width: box.width, height: box.height, radius: getComputedStyle(element).borderRadius, hidden: element.getAttribute('aria-hidden'), reverse: element.closest('.fighter-card').classList.contains('reverse') }; }));
-  assert.equal(portrait.length, 1, 'the player has a portrait; the rival keeps the gi swatches');
-  assert.ok(portrait[0].width >= 40 && Math.abs(portrait[0].width - portrait[0].height) < 0.5 && portrait[0].radius === '50%' && !portrait[0].reverse, `a round portrait on the player's side (${JSON.stringify(portrait[0])})`);
-  assert.equal(portrait[0].hidden, 'true', 'the name beside it says who it is');
-  assert.deepEqual(await scoreboard.locator('.fighter-card').evaluateAll((cards) => cards.map((card) => card.querySelectorAll('.snapshot-kit').length)), [0, 1]);
+  await athleteShows(scoreboard.locator('.fighter-card.reverse .mini-portrait .unreal-athlete'), PUBLISHED_KEY);
+  assert.deepEqual(portrait.map(item => item.reverse), [false, true], 'each saved Unreal athlete has a portrait on their own side');
+  for (const item of portrait) {
+    assert.ok(item.width >= 40 && Math.abs(item.width - item.height) < 0.5 && item.radius === '50%', `a round portrait on each side (${JSON.stringify(item)})`);
+    assert.equal(item.hidden, 'true', 'the adjacent name identifies the athlete');
+  }
+  assert.equal(await scoreboard.locator('.snapshot-kit').count(), 0);
   await scoreboard.scrollIntoViewIfNeeded();
   await capture('desktop-arena-scoreboard', { fullPage: false });
   await page.getByLabel('Your starting position', { exact: true }).selectOption('standing-headlock');
@@ -931,7 +934,7 @@ try {
     assert.equal(await fits(), true, `${viewport.width}-pixel Training must not scroll sideways`);
     // The Arena scoreboard: the portrait stands above the name, and both names end on the same line.
     await nav('Arena');
-    await athleteShows(page.locator('.arena-top .fighter-card.has-portrait .mini-portrait .unreal-athlete'), 'dean/coil-buzz/blond/stubble');
+    await athleteShows(page.locator('.arena-top .fighter-card.has-portrait:not(.reverse) .mini-portrait .unreal-athlete'), 'dean/coil-buzz/blond/stubble');
     const cards = await page.locator('.arena-top .fighter-card').evaluateAll((all) => all.map((card) => {
       const name = card.querySelector('strong'), belt = card.querySelector('small'), picture = card.querySelector('.mini-portrait');
       const lineHeight = parseFloat(getComputedStyle(name).lineHeight);
@@ -960,7 +963,7 @@ try {
     const beardLines = await group('Beard').locator('button strong').evaluateAll((all) => all.map((label) => Math.round(label.getBoundingClientRect().height / parseFloat(getComputedStyle(label).lineHeight))));
     assert.deepEqual(beardLines, [1, 1], 'each beard name is on one line');
     await nav('Arena');
-    await athleteShows(page.locator('.arena-top .fighter-card.has-portrait .mini-portrait .unreal-athlete'), 'dean/skin-fade/brown/stubble');
+    await athleteShows(page.locator('.arena-top .fighter-card.has-portrait:not(.reverse) .mini-portrait .unreal-athlete'), 'dean/skin-fade/brown/stubble');
     const names = await page.locator('.arena-top .fighter-card strong').evaluateAll((all) => all.map((name) => ({ text: name.textContent.trim(), lines: Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)) })));
     // a name may take one line per word; more lines than words means a word broke inside
     for (const name of names) assert.ok(name.lines <= name.text.split(/\s+/).length, `at ${width} pixels "${name.text}" breaks between words, not inside one (${name.lines} lines)`);

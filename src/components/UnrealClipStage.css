@@ -167,6 +167,16 @@
   font-size: 0.78rem;
 }
 
+/* Anchor each Arena picture at the same point during a cut. On narrow
+   stages, longer technique and draft headings can wrap beneath the picture. */
+.mat-window :is(.unreal-clip-stage, .unreal-clip-frame) {
+  display: flex;
+  flex-direction: column;
+}
+@container unreal-clip (max-width: 619.99px) {
+  .mat-window .unreal-clip-viewport { order: -1; }
+}
+
 /* Wide enough for the athletes to stand clear of the corners: the picture is
    trimmed a little above and below, and the heading, controls and legend sit
    on its dark margins, so the stage is no taller than the picture. */
