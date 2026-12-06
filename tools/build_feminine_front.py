@@ -34,6 +34,14 @@ def profile(y, controls):
 class FrontFit:
     def __init__(self):
         y, x = np.mgrid[TOP:BOTTOM, :900].astype(np.float32)
+        # Scale each open hand about its own wrist. The inner edge of the far
+        # hand is close to the trousers, so the falloff follows that gap.
+        far_gap = np.interp(y, [835, 878, 920, 945, 960, BOTTOM], [268, 269, 256, 248, 239, 232])
+        far_hand = smoothstep((far_gap - x) / 9) * smoothstep((y - 819) / 32)
+        near_hand = smoothstep((x - 639) / 12) * smoothstep((y - 824) / 32)
+        # Map back to the source once for all fabric and skin passes.
+        x += ((x - 218) * far_hand + (x - 708) * near_hand) * (1 / 0.90 - 1)
+        y += ((y - 835) * far_hand + (y - 840) * near_hand) * (1 / 0.92 - 1)
         # The native camera sees the nearer shoulder on screen right. Follow its
         # projected centerline down to the knot instead of scaling the entire frame.
         center = np.interp(y, [TOP, 400, 735, 865, BOTTOM], [431, 444, 444, 436, 434])

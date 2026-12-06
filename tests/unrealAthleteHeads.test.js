@@ -180,6 +180,40 @@ test('the six front-view jackets drape over the chest, belt and trouser hips', a
   }
 });
 
+test('each fitted front view keeps both open hands in proportion to the wrist', async () => {
+  const sharp = loadSharp();
+  async function handSize(url, crop) {
+    const { data, info } = await sharp(repoFile(`public${url}`)).extract(crop).raw().toBuffer({ resolveWithObject: true });
+    let left = crop.width, right = -1, tip = -1;
+    for (let y = 0; y < crop.height; y++) {
+      for (let x = 0; x < crop.width; x++) {
+        const i = (y * crop.width + x) * info.channels;
+        // Warm skin on the neutral base plate excludes reflected cloth light.
+        if (data[i] <= 18 || data[i] - data[i + 2] <= 10) continue;
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        tip = y;
+      }
+    }
+    assert.ok(right > left && tip > 0, `visible hand in ${url}`);
+    return { width: right - left + 1, length: tip + 1 };
+  }
+  const hands = [
+    { left: 150, top: 835, width: 105, height: 185 },
+    { left: 644, top: 840, width: 136, height: 180 },
+  ];
+  for (const id of feminineFaces) {
+    for (const [variant, folder] of [['native', 'presets'], ['styled', 'hair-bases']]) {
+      for (const crop of hands) {
+        const source = await handSize(`/assets/unreal-athlete/${folder}/${id}/base.webp`, crop);
+        const fitted = await handSize(`${feminineFolder}/${id}/${variant}-base.webp`, crop);
+        assert.ok(fitted.width / source.width >= 0.87 && fitted.width / source.width <= 0.95, `${id} ${variant} palm`);
+        assert.ok(fitted.length / source.length >= 0.90 && fitted.length / source.length <= 0.95, `${id} ${variant} fingers`);
+      }
+    }
+  }
+});
+
 test('every selected standing face resolves to its verified base and collar in either role', () => {
   assert.equal(new Set(presetStanding).size, presetStanding.length);
   assert.ok(presetStanding.every((id) => PRESET_FACES.some((face) => face.id === id)));

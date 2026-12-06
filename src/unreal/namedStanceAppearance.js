@@ -1,7 +1,7 @@
 import { drawStandingNeck } from './standingNeck.js';
 import { classicStandingGroom, standingSourceFighter } from './classicStanceLook.js';
 import { hasFeminineBody } from './athleteBody.js';
-import { fitStandingRole } from './standingBodyFit.js';
+import { drawStandingHandContact, fitStandingRole, standingFitRegions } from './standingBodyFit.js';
 import { standingGroomCut, standingHeadCut } from './standingAnimationAppearance.js';
 
 // A chosen standing pair can supply several registered poses in one loop.
@@ -80,7 +80,7 @@ async function transferHead(ctx, actor, helpers, castRoles, moveId) {
   paint.drawImage(source.picture, source.x, source.y);
   paint.resetTransform();
   if (slot.neck) {
-    const fallback = sampleSkin(await actor.neutral,slot.skin.sample);
+    const fallback = sampleSkin(await actor.skinNeutral,slot.skin.sample);
     const shavedDean = actor.fighter?.look === 'unreal' && actor.fighter.athleteFace === 'dean'
       && actor.fighter.athleteHair === 'shaved' && moveId === 'match_greeting';
     await drawStandingNeck(ctx,target,source,slot,left,top,helpers,fallback,shavedDean);
@@ -211,7 +211,10 @@ export function prepareNamedStance(shot, cast, {loadImage,neutralFrame}) {
     const head = wardrobe.headSlots[role];
     const sourceRole = head.role ?? role;
     const camera = head.camera ?? shot.camera;
-    return { role, fighter, fit, head, camera, sourceRole, neutral: neutralFrame(camera, sourceRole !== role) };
+    const reversed = sourceRole !== role;
+    const neutral = neutralFrame(camera, reversed);
+    const skinNeutral = fit?.hands?.length ? neutralFrame(camera, reversed, true) : neutral;
+    return { role, fighter, fit, head, camera, sourceRole, neutral, skinNeutral };
   });
   // These registered photographs are independent. Decode one selected pose
   // together, so its collar, sleeves and exposed skin can paint without a
@@ -231,7 +234,7 @@ export function prepareNamedStance(shot, cast, {loadImage,neutralFrame}) {
       if (part) inputs.push(((actor.fit && part.fitted) || part).url);
     }
   }
-  const photos = Promise.all([...inputs.filter(Boolean).map(loadImage), ...roles.map(actor => actor.neutral)]);
+  const photos = Promise.all([...inputs.filter(Boolean).map(loadImage), ...roles.flatMap(actor => [actor.neutral, actor.skinNeutral])]);
   return { roles, photos };
 }
 
@@ -244,22 +247,30 @@ export async function composeNamedStance(shot, cast, helpers, prepared) {
   const ctx = surface.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(base,0,0,shot.width,shot.height);
   await tintGarments(ctx,{width:shot.width,height:shot.height,layers:wardrobe.layers},wardrobe,cast);
-  for (const { head, neutral } of roles) {
-    if (head.skin) await tintSkin(ctx,await neutral,head.skin,loadImage);
+  for (const { head, skinNeutral } of roles) {
+    if (head.skin) await tintSkin(ctx,await skinNeutral,head.skin,loadImage);
   }
   let bodies;
   if (roles.some(actor => actor.fit)) {
     bodies = makeCanvas(shot.width, shot.height);
     const stage = bodies.getContext('2d', {willReadFrequently:true});
     if (!wardrobe.subjectMatte) stage.drawImage(await loadImage(wardrobe.bodyBackdrop), 0, 0);
-    for (const {role, fit} of roles) {
+    const isolated = new Map();
+    for (const {role} of roles) {
       const single=makeCanvas(shot.width,shot.height);
       const person=single.getContext('2d', {willReadFrequently:true});
       const mask=wardrobe.bodyRoles[role];
       person.drawImage(await loadImage(mask.url),...mask.box);
       person.globalCompositeOperation='source-in';
       person.drawImage(surface,0,0);
-      stage.drawImage(fitStandingRole(single,fit),0,0);
+      isolated.set(role,single);
+    }
+    for (const {role,fit} of roles) {
+      const opponent=role==='lead'?'other':'lead';
+      drawStandingHandContact(stage,fit?.hands,isolated.get(role),isolated.get(opponent));
+    }
+    for (const {role,fit} of roles) {
+      stage.drawImage(fitStandingRole(isolated.get(role),fit),0,0);
     }
   }
   if (wardrobe.subjectMatte) {
@@ -269,11 +280,13 @@ export async function composeNamedStance(shot, cast, helpers, prepared) {
   }
   if (bodies) {
     // The original floor pixels include contact shadows at both soles.
-    // Replace only the torso regions where the fitted silhouettes can differ.
+    // Fitted torso and hand silhouettes can expose the background.
     for (const {fit} of roles) {
       if (!fit) continue;
-      ctx.clearRect(...fit.box);
-      ctx.drawImage(bodies,...fit.box,...fit.box);
+      for (const box of standingFitRegions(fit)) {
+        ctx.clearRect(...box);
+        ctx.drawImage(bodies,...box,...box);
+      }
     }
   }
   for (const actor of roles) await transferHead(ctx, actor, helpers, roles, shot.moveId);

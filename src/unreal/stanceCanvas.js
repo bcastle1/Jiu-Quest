@@ -124,14 +124,17 @@ function poseImages() {
 
 export function createStanceWardrobe(cast) {
   const neutral = new Map();
-  const neutralFrame = (camera, swapRoles = false) => {
-    const key = camera + (swapRoles ? '-reversed' : '');
+  const neutralFrame = (camera, swapRoles = false, nativeSkin = false) => {
+    const key = camera + (swapRoles ? '-reversed' : '') + (nativeSkin ? '-native-skin' : '');
     if (!neutral.has(key)) {
       const actors = swapRoles ? {
         fighter: cast.opponent, opponent: cast.fighter,
         fighterBelt: cast.opponentBelt, opponentBelt: cast.fighterBelt,
       } : cast;
-      neutral.set(key, drawNeutral(camera, actors, poseImages()));
+      const images = poseImages();
+      // Native skin sample coordinates are registered to the unscaled fingers.
+      const source = nativeSkin ? url => images(url.replace('/feminine/', '/')) : images;
+      neutral.set(key, drawNeutral(camera, actors, source));
     }
     return neutral.get(key);
   };

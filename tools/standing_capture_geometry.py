@@ -136,7 +136,8 @@ def calibrate_pose(reference, sequence, prefix, view, sources, recipe_file=None)
         for role in ACTORS:
             _, _, state = source_shot(directory, result, report, view, f"{face}__{role}-bald-black")
             record(role, face, state)
-    hips = {role: {name:site_coords(world,view) for name,world in base["roles"][actor]["worldJoints"].items()}
+    hips = {role: {name:site_coords(world,view) for name,world in {**base["roles"][actor]["worldJoints"],
+                                         **base["roles"][actor].get("handLandmarksWorldCm", {})}.items()}
             for role,actor in ACTORS.items()}
     fits = {role:body_fit(role,view,joints) for role,joints in hips.items()}
     head_boxes = {role:[x+65,max(0,y+25),270,280] for role,(x,y) in origins.items()}
