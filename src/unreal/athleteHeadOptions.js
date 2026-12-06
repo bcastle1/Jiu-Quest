@@ -8,11 +8,9 @@ import presetStanding from './athletePresetStanding.json' with { type: 'json' };
 // Additional front-view combinations use the same camera and the roster's grooms.
 
 // `base` is the combination a face's base picture shows; every other
-// combination of that face is a small picture laid over its head. `detail` is
-// a line under the name on the button: the first face is the one every clip
-// shows, whatever a player chose.
+// combination of that face is a small picture laid over its head.
 export const CUSTOMIZABLE_FACES = Object.freeze([
-  Object.freeze({ id: 'original', label: 'Standard', detail: 'As in the clips', base: Object.freeze({ hair: 'fringe', hairColor: 'black', beard: 'none' }) }),
+  Object.freeze({ id: 'original', label: 'Standard', base: Object.freeze({ hair: 'fringe', hairColor: 'black', beard: 'none' }) }),
   Object.freeze({ id: 'dean', label: 'Dean', base: Object.freeze({ hair: 'coil-buzz', hairColor: 'black', beard: 'stubble' }) }),
 ]);
 

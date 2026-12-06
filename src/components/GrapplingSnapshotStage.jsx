@@ -81,9 +81,9 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   let caption = 'Position snapshot · your appearance';
   if (preset?.standing && showStill &&
       standingHeadPictures(unreal.still, { lead, other }).base === standingBaseUrl(unreal.still, snapshot.leadSide === 'opponent' ? 'other' : 'lead', preset.id)) {
-    worn = `The athlete wearing your gi and belt colors has your selected ${preset.label} face.`;
+    worn = 'The athlete wearing your gi and belt colors has your selected face.';
     if (fighter.athleteHairStyled) worn += ' The standing view shows this face’s original haircut.';
-    caption = `Unreal Engine · ${preset.label} · your gi and belt colors`;
+    caption = 'Unreal Engine · your selected face, gi and belt colors';
   } else if (preset?.portrait && (showStill || !fighter.athleteHairStyled)) {
     worn = 'Demonstration athletes wear the selected gi and belt colors.';
     caption = 'Demonstration athletes · your gi and belt colors';
