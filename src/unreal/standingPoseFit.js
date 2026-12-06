@@ -16,11 +16,12 @@ export function fittedStandingJackets(still, layers) {
   return Object.entries(fit).map(([role, { box }]) => {
     const layer = role + 'Jacket';
     const jacket = layers[layer] ?? still.layers[layer];
+    const pants = layers[role + 'Pants'] ?? still.layers[role + 'Pants'];
     return {
       role,
       layer,
       url: jacket.replace('/standing/', '/standing/shoulders/'),
-      waistUrl: `/assets/unreal-positions/standing/shoulders/${role}-waist.webp`,
+      waistUrl: pants.replace('/standing/', '/standing/shoulders/').replace('-pants.webp', '-waist.webp'),
       style: place(box, still),
     };
   });

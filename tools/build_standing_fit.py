@@ -164,6 +164,85 @@ def draped_sprites(role, record, output):
         Image.fromarray(np.clip(np.rint(bent), 0, 255).astype(np.uint8)).save(destination/file.name, lossless=True)
 
 
+def feminine_lookup(pose, x, y):
+    # The same fit as build_feminine_standing.mjs, in the full 1620px crop.
+    # Displacements and lighting were drawn on a 1080px reference.
+    u, v = x/1.5, y/1.5
+    left, top, right, bottom = [int(np.floor(n*1.5+.5)) for n in pose['area']]
+    area = (x >= left) & (y >= top) & (x < right) & (y < bottom)
+    def influence(point):
+        cx, cy, rx, ry = point[:4]
+        return np.maximum(1 - ((u-cx)/rx)**2 - ((v-cy)/ry)**2, 0)**2 * area
+    dx, dy = np.zeros_like(x), np.zeros_like(y)
+    for point in pose['points']:
+        weight = influence(point)
+        dx += point[4]*weight
+        dy += point[5]*weight
+    gain = sum(influence(light)*light[4] for light in pose['light']) + 1
+    return x-dx*1.5, y-dy*1.5, gain[..., None]
+
+
+def bilinear(pixels, x, y):
+    height, width = pixels.shape[:2]
+    x, y = np.clip(x, 0, width-1), np.clip(y, 0, height-1)
+    ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
+    fx, fy = (x-ix)[..., None], (y-iy)[..., None]
+    right, below = np.minimum(ix+1, width-1), np.minimum(iy+1, height-1)
+    top = pixels[iy, ix]*(1-fx) + pixels[iy, right]*fx
+    bottom = pixels[below, ix]*(1-fx) + pixels[below, right]*fx
+    return (1-fy)*top + fy*bottom
+
+
+def feminine_plates(role, record, output):
+    poses = json.loads((ROOT / 'tools/feminine_standing_landmarks.json').read_text())
+    faces = json.loads((ROOT / 'src/unreal/feminineBodyFaces.json').read_text())
+    x, y, w, h = record['box']
+    yy, xx = np.mgrid[:h, :w].astype(np.float64)
+    sx, sy, gain = feminine_lookup(poses[role], xx+x, yy+y)
+    def fit_atlas(atlas, layers):
+        source = np.array(Image.open(output/atlas).convert('RGB'))
+        fitted = []
+        for i, file in enumerate(layers):
+            full = np.array(Image.open(STANDING/file).convert('RGB'))
+            full[y:y+h, x:x+w] = source[i*h:(i+1)*h]
+            plate = bilinear(full, sx, sy)
+            if 'jacket' in file.name:
+                plate *= gain
+            fitted.append(np.clip(np.floor(plate+.5), 0, 255).astype(np.uint8))
+        target = output / 'feminine' / atlas
+        target.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(np.concatenate(fitted)).save(target, lossless=True, method=4)
+    fit_atlas(Path(f'{role}-waist.webp'), [Path(f'{role}-pants.webp'), Path(f'{role}-belt.webp')])
+    for face in faces:
+        for kind in ('presets', 'hair-bases'):
+            folder = Path(kind)/face
+            jacket = folder/f'{role}-jacket.webp'
+            fit_atlas(jacket, [folder/f'{role}-base.webp', jacket])
+            # This preset uses its fitted body in every saved look.
+            (output/jacket).unlink()
+
+    # The face and scalp are fixed by the body fit. Sample the same displacement
+    # on the ends of the transferable long groom that reach the fitted shoulder.
+    sprites = json.loads((ROOT / 'src/unreal/standingHairstyles.json').read_text())
+    left, top, width, height = sprites['boxes'][role]['celeste']['straight-bangs']
+    matrix = np.array(record['transform']).reshape(2, 3)
+    inverse = cv2.invertAffineTransform(matrix)
+    for file in (output/'hairstyles'/role).glob('straight-bangs-*.webp'):
+        pixels = np.asarray(Image.open(file).convert('RGBA'), dtype=np.float64)
+        sh, sw = pixels.shape[:2]
+        yy, xx = np.mgrid[:sh, :sw].astype(np.float64)
+        x, y = left + xx*width/sw, top + yy*height/sh
+        px, py, _ = feminine_lookup(poses[role], matrix[0,0]*x+matrix[0,1]*y+matrix[0,2], matrix[1,0]*x+matrix[1,1]*y+matrix[1,2])
+        sx = (inverse[0,0]*px + inverse[0,1]*py + inverse[0,2]-left)*sw/width
+        sy = (inverse[1,0]*px + inverse[1,1]*py + inverse[1,2]-top)*sh/height
+        pixels[:,:,:3] *= pixels[:,:,3:]/255
+        fit = bilinear(pixels, sx, sy)
+        fit[:,:,:3] *= 255/np.maximum(fit[:,:,3:], 1)
+        target = output/'feminine'/'hairstyles'/role/file.name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(np.clip(np.floor(fit+.5), 0, 255).astype(np.uint8)).save(target, lossless=True)
+
+
 def legacy_eyes(role, record, eyes, warp, output):
     box = record['box']
     x, y, w, h = box
@@ -273,6 +352,7 @@ def build(before, after, matte_root, output, eye_index, proof_path):
             Image.fromarray(np.concatenate(result, axis=0)).save(destination, lossless=True, method=4)
         atlases[role] = legacy_eyes(role, record, eyes, warp, output)
         draped_sprites(role, record, output)
+        feminine_plates(role, record, output)
     eye_index.write_text(json.dumps(atlases, indent=2) + '\n', encoding='utf-8')
     # Pins the complete release to the camera frames, including the small
     # legacy eye atlases. File names are relative to the standing patch folder.

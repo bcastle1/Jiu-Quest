@@ -88,8 +88,8 @@ const MEASURED_ROWS = Object.freeze({
   'stance_boxing/fighter-front': { sha256: '0ec46c4ff940d90b042ecaa7f898ad24a2791b7d273f669301ccd36db0e65a1d', head: 106, foot: 711 },
   'stance_muay_thai/fighter-side': { sha256: '75013ee4ed2dd14aa8098f34762018380104f21c1b470369b3a15f1d1558fced', head: 133, foot: 627 },
   'stance_muay_thai/fighter-front': { sha256: '38d452fd16ca4deab3fd2a6bb61e81bbb7f547d60dedfca60e72b1b27f51cd85', head: 100, foot: 711 },
-  'stance_sambo/fighter-side': { sha256: 'fb148d35fe0d9802a9ec1774405351de032ed0d6c24cb8113b3f2a99c0225b23', head: 150, foot: 627 },
-  'stance_sambo/fighter-front': { sha256: 'd29dc425663d0c6c0034d4ade99fa2e45859f38be781da52c6829c736853631d', head: 165, foot: 635 },
+  'stance_sambo/fighter-side': { sha256: '428bd1cf2eac3b624b42320d4579dc8011f91b083af9065c05d10336acb3de78', head: 170, foot: 627 },
+  'stance_sambo/fighter-front': { sha256: 'a45b457c96deed70f272e6d4cbec1238a70b8e5bb5907bbeba485720ff2c5f69', head: 179, foot: 629 },
 });
 // On a wide stage the usual trim shows rows 56 to 696; a view whose feet need more is trimmed from
 // the top instead and shows rows 80 to 720.

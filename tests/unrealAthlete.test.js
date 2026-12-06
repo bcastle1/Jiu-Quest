@@ -164,7 +164,7 @@ test('the athlete is still images only: it imports no renderer, stream or storag
   assert.deepEqual(imports('src/unreal/athleteHeadOptions.js'), []);
   assert.deepEqual(imports('src/unreal/athleteHeads.js'), ['./athleteHeads.data.js', './athleteBody.js', './athlete.js', './athleteHeadOptions.js', './standingHairstyles.js']);
   assert.deepEqual(imports('src/unreal/athleteBody.js'), []);
-  assert.deepEqual(imports('src/unreal/standingHairstyles.js'), []);
+  assert.deepEqual(imports('src/unreal/standingHairstyles.js'), ['./athleteBody.js']);
   // A fighter's look is not an input to renderer selection.
   assert.equal(resolveCombatRenderer.length, 1);
   assert.equal(resolveCombatRenderer('https://jiuquest.com/?look=unreal'), resolveCombatRenderer('https://jiuquest.com/'));
