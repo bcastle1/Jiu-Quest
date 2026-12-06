@@ -14,6 +14,10 @@ The workflow runs the arena/persistence regression tests before publishing and w
 
 For a scoped release while other merged changes await publication, branch from the live `release.json` commit and merge the reviewed PR with a merge commit. A `Pages-Source: <full PR head SHA>` trailer in that merge commit selects its second parent for the production build. The workflow tests and builds that checkout, and the existing `github-pages` environment publishes from `main`. The live receipt identifies the deployed source in `commit` and the Actions revision in `workflowCommit`. Without the trailer the workflow builds the triggering revision as usual.
 
+## Device-local admin code
+
+GitHub Pages builds read the `ADMIN_CODE_VERIFIER` Actions secret. To rotate the code, generate a random 16-byte salt as lowercase hex. Derive 32 bytes with PBKDF2-HMAC-SHA256 using 600,000 iterations, the trimmed code as the password and the UTF-8 salt text as the salt. Store `salt:hex_digest` in the secret and deploy. Local builds can set `VITE_ADMIN_CODE_VERIFIER` to the same format. The browser checks this verifier to open settings saved on the device.
+
 ## Arena artwork
 
 The arena uses original generated anime position illustrations, with reviewed body proportions, as settled outcome snapshots. They are not continuous motion capture or a frame-by-frame demonstration of every technique. `src/arena/outcome.js` owns physical top/control roles independently of the player's perspective.

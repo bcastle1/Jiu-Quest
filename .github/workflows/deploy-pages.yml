@@ -107,7 +107,15 @@ jobs:
           node tools/check_licensed_music.mjs
 
       - name: Build release candidate
-        run: pnpm release:build
+        env:
+          VITE_ADMIN_CODE_VERIFIER: ${{ secrets.ADMIN_CODE_VERIFIER }}
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REPOSITORY" = "bcastle1/Jiu-Quest" && "$GITHUB_REF" = "refs/heads/main" && ! "$VITE_ADMIN_CODE_VERIFIER" =~ ^[a-f0-9]{32}:[a-f0-9]{64}$ ]]; then
+            echo "::error::Configure ADMIN_CODE_VERIFIER before publishing."
+            exit 1
+          fi
+          pnpm release:build
 
       - name: Install isolated browser
         run: pnpm exec playwright install --with-deps chromium
