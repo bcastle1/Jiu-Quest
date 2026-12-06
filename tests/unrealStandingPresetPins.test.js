@@ -54,6 +54,37 @@ test('the raised standing collar accepts gi tint with each clean preset and stay
   }
 });
 
+test('the selected standing fit changes chest, waist and hip contours and preserves the other athlete and floor', async () => {
+  const sharp = loadSharp();
+  const root = new URL('../public/assets/unreal-positions/standing/', import.meta.url);
+  const crops = { lead: { left: 810, top: 0, width: 810, height: 1080 }, other: { left: 0, top: 0, width: 810, height: 1080 } };
+  for (const [role, opposite] of Object.entries(crops)) {
+    const file = 'presets/tuya/' + role;
+    const read = (fit, layer) => sharp(readFileSync(new URL((fit ? 'feminine/' : '') + file + '-' + layer + '.webp', root)));
+    for (const area of [opposite, { left: 0, top: 730, width: 1620, height: 350 }]) {
+      const pair = await Promise.all([false, true].map(fit => read(fit, 'base').extract(area).raw().toBuffer()));
+      assert.ok(pair[0].equals(pair[1]), role + ' keeps the opposite fighter and floor pixel-identical');
+    }
+    const jackets = await Promise.all([false, true].map(fit => read(fit, 'jacket').extractChannel('green').raw().toBuffer()));
+    // Horizontal slices on the 1080 × 720 reference. Sample the side of the
+    // jacket facing the camera at the chest, small of the back, and hip.
+    function edge(pixels, y, from, to, step) {
+      for (let x = from; x !== to; x += step) {
+        const index = Math.round(y * 1.5) * 1620 + Math.round(x * 1.5);
+        if (pixels[index] > 68) return x;
+      }
+      assert.fail(role + ' jacket is missing at ' + y);
+    }
+    const left = role === 'lead';
+    for (const [y, forward, sign] of [[240, true, 1], [285, false, 1], [345, false, -1]]) {
+      const fromRight = left === forward;
+      const low = left ? 120 : 610, high = left ? 415 : 940;
+      const [before, after] = jackets.map(jacket => edge(jacket, y, fromRight ? high : low, fromRight ? low : high, fromRight ? -1 : 1));
+      assert.ok((after - before) * sign * (left ? 1 : -1) >= 5, role + ' changes the garment contour at ' + y);
+    }
+  }
+});
+
 test('a replacement standing image or movie changes the shared release fingerprint', (t) => {
   const folder = mkdtempSync(join(tmpdir(), 'standing-media-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));

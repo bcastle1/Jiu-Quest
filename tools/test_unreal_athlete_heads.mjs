@@ -15,6 +15,7 @@ import { chromium } from 'playwright';
 import { createServer as createViteServer } from 'vite';
 import { beltColors } from '../src/data/curriculum.js';
 import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
+import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import { ATHLETE_BEARDS, ATHLETE_FACES, PRESET_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, athleteFace, athleteHeadKey } from '../src/unreal/athleteHeadOptions.js';
 import { ATHLETE_HEADS, athleteBaseUrl, athleteHairThumb, athleteHeadThumb, athleteHeadPicture, athleteHeadUrl, athleteJacketUrl, standingBaseUrl, standingHeadPictures, standingHeadUrl, standingJacketUrl } from '../src/unreal/athleteHeads.js';
 import { findUnrealPositionStill } from '../src/unreal/positionStills.js';
@@ -33,6 +34,8 @@ const NAVY = '#112a58', BLACK = '#151922';
 const STILL = findUnrealPositionStill('standing');
 const { athlete: FRONT, standing: STANDING } = ATHLETE_HEADS;
 const PUBLISHED_KEY = 'original/fringe/black/none';
+const feminineFront = '/assets/unreal-athlete/feminine';
+const feminineStanding = '/assets/unreal-positions/standing/feminine';
 // Places on the front-view figure, as fractions of its width and height.
 // `face` is beside the nose, where the two faces have another shape; `hand` is on the back of a hand.
 const POINTS = { crown: [0.472, 0.03], cheek: [0.44, 0.085], face: [0.515, 0.07], chest: [0.48, 0.25], belt: [0.58, 0.43], thigh: [0.33, 0.63], hand: [0.78, 0.49] };
@@ -104,10 +107,13 @@ async function capture(name, { element, ...options } = {}) {
 async function athleteShows(figure, key) {
   await figure.and(page.locator(`.is-ready[data-head="${key}"]`)).waitFor({ timeout: 30000 });
   const [face, hair, hairColor, beard] = key.split('/');
+  const styledPreset = Boolean(athleteFace(face).portrait && hair);
   const isBase = key === athleteHeadKey({ face, ...athleteFace(face).base });
   const state = await figure.evaluate(async (element) => {
-    const [base, head] = [element.querySelector(':scope > img:not(.unreal-athlete-head)'), element.querySelector(':scope > img.unreal-athlete-head')];
-    await Promise.all([base, head].filter(Boolean).map((image) => image.decode()));
+    const base = element.querySelector(':scope > img:first-child');
+    const head = element.querySelector(':scope > img.unreal-athlete-head');
+    const groom = element.querySelector(':scope > img.unreal-athlete-hair');
+    await Promise.all([base, head, groom].filter(Boolean).map((image) => image.decode()));
     // The gi layers are backgrounds: wait until each of their files can be painted too, then for a frame.
     const layerFiles = [...element.querySelectorAll('.unreal-athlete-layer')].map((layer) => getComputedStyle(layer).backgroundImage.replace(/^url\(["']?|["']?\)$/g, ''));
     await Promise.all(layerFiles.map((url) => { const image = new Image(); image.src = url; return image.decode(); }));
@@ -118,16 +124,27 @@ async function athleteShows(figure, key) {
     const place = (image) => { const r = image.getBoundingClientRect(); return [(r.x - box.x) / box.width, (r.y - box.y) / box.height, r.width / box.width, r.height / box.height]; };
     return {
       base: [new URL(base.currentSrc).pathname, base.naturalWidth, base.naturalHeight],
+      groom: groom ? new URL(groom.currentSrc).pathname : null,
       head: head ? { src: new URL(head.currentSrc).pathname, natural: [head.naturalWidth, head.naturalHeight], place: place(head), opacity: getComputedStyle(head).opacity, blend: getComputedStyle(head).mixBlendMode } : null,
       // the head lies over the base and under every gi layer
-      order: [...element.children].map((child) => (child.tagName === 'IMG' ? (child.classList.contains('unreal-athlete-head') ? 'head' : 'base') : child.dataset.layer)),
+      order: [...element.children].map((child) => child === base ? 'base' : child === head ? 'head' : child === groom ? 'hair' : child.dataset.layer),
       layers: Object.fromEntries([...element.querySelectorAll('.unreal-athlete-layer')].map((layer) => [layer.dataset.layer, new URL(getComputedStyle(layer).backgroundImage.replace(/^url\(["']?|["']?\)$/g, '')).pathname])),
     };
   });
-  assert.deepEqual(state.base, [athleteBaseUrl(face), FRONT.width, FRONT.height], `${key}: base picture`);
-  // the jacket layer fits the neck of the face in the base; pants and belt are the published layers
-  assert.deepEqual(state.layers, { jacket: athleteJacketUrl(face), pants: UNREAL_ATHLETE.layers.pants, belt: UNREAL_ATHLETE.layers.belt }, `${key}: gi layers`);
-  if (isBase) {
+  const feminine = hasFeminineBody(face);
+  const styledFolder = feminine ? `${feminineFront}/${face}/styled-` : `/assets/unreal-athlete/hair-bases/${face}/`;
+  const base = styledPreset ? `${styledFolder}base.webp` : athleteBaseUrl(face);
+  const jacket = styledPreset ? `${styledFolder}jacket.webp` : athleteJacketUrl(face);
+  const pants = feminine ? `${feminineFront}/pants.webp` : UNREAL_ATHLETE.layers.pants;
+  const belt = feminine ? `${feminineFront}/belt.webp` : UNREAL_ATHLETE.layers.belt;
+  assert.deepEqual(state.base, [base, FRONT.width, FRONT.height], `${key}: base picture`);
+  assert.deepEqual(state.layers, { jacket, pants, belt }, `${key}: gi layers`);
+  if (styledPreset) {
+    const expectedHair = athleteHeadPicture({ ...fields(face, hair, hairColor, beard), athleteHairStyled: true }).hair;
+    assert.equal(state.groom, expectedHair?.url ?? null);
+    assert.equal(state.head, null);
+    assert.deepEqual(state.order, ['base', 'jacket', 'pants', 'belt', ...(expectedHair ? ['hair'] : [])]);
+  } else if (isBase) {
     assert.equal(state.head, null, `${key} is what its base shows: nothing is laid over it`);
     assert.deepEqual(state.order, ['base', 'jacket', 'pants', 'belt']);
   } else {
@@ -188,7 +205,9 @@ async function stillShows(scope, key, playerPants, playerJacket) {
   });
   // The player's place is where a head is laid, or, for a face with a base of its own, which base is shown.
   const roles = ['lead', 'other'];
-  const baseOf = (role) => standingBaseUrl(STILL, role, face);
+  const baseOf = (role) => hasFeminineBody(face)
+    ? `${feminineStanding}/presets/${face}/${role}-base.webp`
+    : standingBaseUrl(STILL, role, face);
   const role = isBase ? roles.find((candidate) => state.base[0] === baseOf(candidate)) : state.heads[0]?.role;
   assert.ok(roles.includes(role), `${key}: the player's athlete was found in the still (${JSON.stringify(state)})`);
   // The chosen head is on the player's athlete, not on the rival's.
@@ -200,9 +219,14 @@ async function stillShows(scope, key, playerPants, playerJacket) {
     assert.ok(state.colors[`${role}Belt`]);
   }
   assert.deepEqual(state.base, [baseOf(role), STANDING.width, STANDING.height], `${key}: base of the still`);
-  // six gi layers: the published ones, except the jacket of an athlete with another face
+  // Each athlete keeps the clothes that fit their own silhouette.
   const jacketLayer = role === 'lead' ? 'leadJacket' : 'otherJacket';
   const wantLayers = Object.fromEntries(Object.entries(STILL.layers).filter(([name]) => name !== 'base').map(([name, url]) => [name, name === jacketLayer ? standingJacketUrl(STILL, role, face) : url]));
+  if (hasFeminineBody(face)) {
+    wantLayers[jacketLayer] = `${feminineStanding}/presets/${face}/${role}-jacket.webp`;
+    wantLayers[`${role}Pants`] = `${feminineStanding}/${role}-pants.webp`;
+    wantLayers[`${role}Belt`] = `${feminineStanding}/${role}-belt.webp`;
+  }
   assert.deepEqual(state.layers, wantLayers, `${key}: gi layers of the still`);
   if (isBase) assert.deepEqual(state.heads, []);
   else {
@@ -223,6 +247,15 @@ async function checkStandingHair(scope, role, fighter, partner) {
   await figure.locator(`:scope > img[src^="${expected.base}?v="]`).evaluate((image) => image.decode());
   if (expected.otherBase) {
     await figure.locator(`img.unreal-position-other-base[src^="${expected.otherBase}?v="]`).evaluate((image) => image.decode());
+  }
+  for (const [place, athlete] of [[role, fighter], [opposite, partner]]) {
+    if (!hasFeminineBody(athlete?.athleteFace)) continue;
+    const prefix = `${feminineStanding}/hair-bases/${athlete.athleteFace}/${place}`;
+    await figure.locator(`:scope > img[src^="${prefix}-base.webp?v="]`).evaluate((image) => image.decode());
+    for (const [layer, url] of [['Jacket', `${prefix}-jacket.webp`], ['Pants', `${feminineStanding}/${place}-pants.webp`], ['Belt', `${feminineStanding}/${place}-belt.webp`]]) {
+      const background = await figure.locator(`[data-layer="${place}${layer}"]`).evaluate((part) => part.style.backgroundImage);
+      assert.ok(background.includes(`${url}?v=`), `${athlete.athleteFace} wears its fitted ${layer} in the ${place} role`);
+    }
   }
   const versions = await figure.evaluate((element) => Array.from(element.children, (part) => {
     const url = part.tagName === 'IMG' ? part.src : getComputedStyle(part).backgroundImage.match(/url\("([^"]+)"\)/)?.[1];
@@ -330,7 +363,7 @@ try {
   assert.ok(thumbs.every(([, width, height]) => width === height && width >= 128));
   for (const face of PRESET_FACES) {
     await faceChoice(face.id).click();
-    const shown = face.front?.base ?? face.portrait;
+    const shown = athleteBaseUrl(face.id) ?? face.portrait;
     await stageFigure().locator(`img[src="${shown}"]`).evaluate((image) => image.decode());
     assert.deepEqual(await pressed('Face'), [face.id]);
     assert.deepEqual(await pressed('Hair'), [face.nativeHair]);
@@ -339,7 +372,7 @@ try {
       const layers = await stageFigure().locator('.unreal-athlete-layer').evaluateAll((elements) =>
         elements.map((layer) => [layer.dataset.layer, layer.style.backgroundImage]));
       assert.deepEqual(layers.map(([name]) => name), ['jacket', 'pants', 'belt']);
-      assert.ok(layers[0][1].includes(face.front.jacket));
+      assert.ok(layers[0][1].includes(athleteJacketUrl(face.id)));
     }
   }
   const fittedFaces = PRESET_FACES.filter((face) => face.front);
@@ -362,7 +395,7 @@ try {
   assert.deepEqual(await pressed('Face'), [PRESET_FACES.at(-1).id]);
   assert.match(await page.locator('.fighter-look-note').innerText(), /demonstration athletes/i);
   const chosenPreset = PRESET_FACES.at(-1);
-  const presetSrc = chosenPreset.front?.base ?? chosenPreset.portrait;
+  const presetSrc = athleteBaseUrl(chosenPreset.id) ?? chosenPreset.portrait;
   await page.locator(`.fighter-select .mini-portrait img[src="${presetSrc}"]`).evaluate((image) => image.decode());
   await nav('Training');
   await page.locator(`.belt-mini .mini-fighter img[src="${presetSrc}"]`).evaluate((image) => image.decode());
@@ -377,6 +410,18 @@ try {
   const start = await painted(stageFigure(), 'published athlete');
   assert.ok(start.crown.every((value) => value < 90), `the first athlete has dark hair on the crown (${start.crown})`);
   checks.push('All 19 faces are selectable. Each preset shows its own portrait, survives reload, and offers only its supported controls.');
+
+  for (const face of fittedFaces.filter(({ id }) => hasFeminineBody(id))) {
+    await faceChoice(face.id).click();
+    await choice('Hair', 'Twisted braids').click();
+    await athleteShows(stageFigure(), `${face.id}/twisted-braids/groom`);
+    await faceChoice('mateo').click();
+    await athleteShows(stageFigure(), 'mateo/twisted-braids/groom');
+    await faceChoice(face.id).click();
+    await page.getByRole('button', { name: 'Restore original hairstyle', exact: true }).click();
+    await athleteShows(stageFigure(), face.id);
+  }
+  checks.push('The six selected faces wear their fitted gi with native and custom hair. Switching to Mateo while keeping the same hairstyle restores his own body and clothing.');
 
   // Reuse two very different grooms across face types. Inspect the loaded
   // image on the fighter and the saved selection after a real page reload.
@@ -393,7 +438,7 @@ try {
   await colorChoice('Grey').click();
   await page.reload();
   await nav('Profile');
-  await stageFigure().and(page.locator('[data-head="jelena/360-waves/grey"]')).locator('.unreal-athlete-hair').evaluate(image => image.decode());
+  await athleteShows(stageFigure(), 'jelena/360-waves/grey');
   await nav('Training');
   await technique('Guillotine choke');
   const styledJelena = { ...fields('jelena', '360-waves', 'grey', 'none'), athleteHairStyled: true };
@@ -660,7 +705,7 @@ try {
   if (standingFaces.length) checks.push(`All ${standingFaces.length} fitted standing faces display on the player in desktop Training and mobile Arena with independent gi and rank belt layers.`);
 
   if (fitted) {
-    blocked = fitted.front.jacket;
+    blocked = athleteJacketUrl(fitted.id);
     const missingJacket = await open({ viewport: { width: 390, height: 844 } }, savedFighter({ athleteFace: fitted.id }));
     await page.goto(`${base}/?engine=snapshot`);
     await nav('Profile');
@@ -669,7 +714,7 @@ try {
     assert.doesNotMatch(await portrait.getAttribute('alt'), sourceNames);
     assert.equal(await stageFigure().getAttribute('data-head'), fitted.id);
     await page.unroute(isBlockedAsset);
-    await stageFigure().locator(`img[src="${fitted.front.base}"]`).evaluate((image) => image.decode());
+    await stageFigure().locator(`img[src="${athleteBaseUrl(fitted.id)}"]`).evaluate((image) => image.decode());
     await athleteShows(stageFigure(), fitted.id);
     await missingJacket.close();
     blocked = null;

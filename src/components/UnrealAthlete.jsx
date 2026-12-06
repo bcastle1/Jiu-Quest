@@ -26,9 +26,6 @@ function loadFile(url) {
   return loads.get(url);
 }
 
-// The pants and belt layers are the same for every head.
-const SHARED_LAYERS = [UNREAL_ATHLETE.layers.pants, UNREAL_ATHLETE.layers.belt];
-
 // After a picture failed to load it is tried again after these delays, in
 // milliseconds; then the stand-in stays until the choice changes.
 const RETRY_DELAYS = [4000, 15000];
@@ -40,10 +37,9 @@ const RETRY_DELAYS = [4000, 15000];
 // before stays (`changing` says one is on its way).
 //
 // A head is never painted in part. If only the picture laid over the head
-// cannot load, the chosen face shows as its base picture has it. If the face's
-// own base or jacket layer cannot load (the jacket layer belongs to that base),
-// the published athlete stands in. A layer of the published athlete that fails
-// to load does not hold the others back. Whatever failed, the files are tried
+// cannot load, the chosen face shows as its base picture has it. If a fitted
+// body layer fails, the preset portrait or published athlete stands in. If a
+// shared garment fails, the other layers can still show. Failed files are tried
 // again; `attempt` counts the tries, so the page can load its own copies again
 // (an element that failed keeps its broken picture while its address stays the
 // same).
@@ -53,14 +49,16 @@ function useAthletePicture(wanted) {
   const headUrl = wanted.head?.url ?? null;
   const hairUrl = wanted.hair?.url ?? null;
   // A picture is named by its files; `wanted` is a new object on every render.
-  const id = [wanted.base, wanted.jacket, headUrl, hairUrl].join('|');
+  const id = [wanted.base, wanted.jacket, wanted.pants, wanted.belt, headUrl, hairUrl].join('|');
   const tries = retry.id === id ? retry.count : 0;
   useEffect(() => {
     let mounted = true;
     let timer = null;
-    const body = wanted.jacket === PUBLISHED_PICTURE.jacket ? [wanted.base] : [wanted.base, wanted.jacket];
+    const body = [wanted.base, wanted.pants, wanted.belt].filter(Boolean);
+    if (wanted.jacket !== PUBLISHED_PICTURE.jacket) body.push(wanted.jacket);
     const headFiles = [headUrl, hairUrl].filter(Boolean);
-    const files = [...body, ...headFiles, PUBLISHED_PICTURE.jacket, ...SHARED_LAYERS];
+    const shared = wanted.pants ? [] : [PUBLISHED_PICTURE.jacket, UNREAL_ATHLETE.layers.pants, UNREAL_ATHLETE.layers.belt];
+    const files = [...body, ...headFiles, ...shared];
     Promise.all(files.map(loadFile)).then((arrived) => {
       if (!mounted) return;
       const hasBody = arrived.slice(0, body.length).every(Boolean);
@@ -124,8 +122,7 @@ function LayeredAthlete({ fighter, belt, className, label, wanted }) {
   if (picture.portrait) {
     return <PresetPortrait picture={picture} name={label || fighter?.name} className={className} />;
   }
-  // The jacket layer is the one that fits the neck of the face in the base.
-  const layerUrl = (name) => (name === 'jacket' ? picture.jacket : UNREAL_ATHLETE.layers[name]);
+  const layerUrl = (name) => picture[name] ?? UNREAL_ATHLETE.layers[name];
   // After a try that followed a failure, every picture is a new element: one
   // that failed would keep its broken picture, since its address is unchanged.
   const layer = (name) => (

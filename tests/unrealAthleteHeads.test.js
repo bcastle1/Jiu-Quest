@@ -17,6 +17,7 @@ import { loadSharp } from '../tools/build_unreal_athlete_heads.mjs';
 import { DEAN_COLLAR } from '../tools/fit_dean_front_collar.mjs';
 import presetFronts from '../src/unreal/athletePresetFronts.json' with { type: 'json' };
 import presetStanding from '../src/unreal/athletePresetStanding.json' with { type: 'json' };
+import fittedStandingFaces from '../src/unreal/feminineBodyFaces.json' with { type: 'json' };
 import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
 import { findUnrealPositionStill } from '../src/unreal/positionStills.js';
 import { ATHLETE_STAND_IN, classicStandIn, standInAppearance } from '../src/unreal/athleteStandIn.js';
@@ -31,6 +32,8 @@ const KEYS = athleteHeadKeys();
 const BASE_KEYS = CUSTOMIZABLE_FACES.map(baseKey);
 const LAID = KEYS.filter((key) => !BASE_KEYS.includes(key));
 const OTHER_FACES = CUSTOMIZABLE_FACES.slice(1).map((face) => face.id);
+const feminineFaces = new Set(['tuya', 'vivian', 'aera', 'celeste', 'etta', 'jelena']);
+const feminineFolder = '/assets/unreal-athlete/feminine';
 const still = findUnrealPositionStill('standing');
 const { athlete, standing } = ATHLETE_HEADS;
 const withHead = (head) => ({ name: 'Tester', giTop: '#f8fbff', giPants: '#f8fbff', ...Object.fromEntries(Object.entries(head).map(([part, id]) => [ATHLETE_HEAD_FIELDS[part], id])) });
@@ -104,15 +107,19 @@ test('all selected MetaHuman identities save independently and display their own
     assert.equal(athleteHeadThumb(id, 'fringe'), portrait);
     const picture = athleteHeadPicture(fighter);
     const identity = { key: id, label, portrait };
-    assert.equal(athleteBaseUrl(id), front?.base ?? null);
-    assert.equal(athleteJacketUrl(id), front?.jacket ?? null);
+    const feminine = feminineFaces.has(id);
+    const base = feminine ? `${feminineFolder}/${id}/native-base.webp` : front?.base ?? null;
+    const jacket = feminine ? `${feminineFolder}/${id}/native-jacket.webp` : front?.jacket ?? null;
+    assert.equal(athleteBaseUrl(id), base);
+    assert.equal(athleteJacketUrl(id), jacket);
     if (front) {
-      assert.deepEqual(picture, { key: id, baseKey: id, ...front, head: null, fallbackPortrait: identity });
-      for (const file of [front.base, front.jacket]) {
+      const wardrobe = feminine ? { pants: `${feminineFolder}/pants.webp`, belt: `${feminineFolder}/belt.webp` } : {};
+      assert.deepEqual(picture, { key: id, baseKey: id, base, jacket, ...wardrobe, head: null, fallbackPortrait: identity });
+      for (const file of [base, jacket, ...Object.values(wardrobe)]) {
         const pixels = repoFile(`public${file}`);
         const { width, height } = webp(pixels);
         assert.deepEqual([width, height], [athlete.width, athlete.height], file);
-        if (file === front.base) bodies.add(createHash('sha256').update(pixels).digest('hex'));
+        if (file === base) bodies.add(createHash('sha256').update(pixels).digest('hex'));
       }
     } else {
       assert.deepEqual(picture, identity);
@@ -122,7 +129,8 @@ test('all selected MetaHuman identities save independently and display their own
       athleteHairColor: 'groom', athleteHairStyled: true });
     assert.deepEqual(athleteHeadPicture(pinnedOriginal), picture, `${id} keeps its own native groom material`);
     assert.equal(classicStandIn(fighter).skinTone, fighter.skinTone);
-    assert.equal(classicStandIn(fighter).gender, fighter.gender);
+    assert.equal(classicStandIn(fighter).gender, feminine ? 'girl' : fighter.gender);
+    assert.equal(classicStandIn({ ...fighter, look: 'classic' }).gender, fighter.gender);
     assert.deepEqual(standingHeadPictures(still, { lead: fighter }).heads, []);
     const bytes = repoFile(`public${portrait}`);
     const { width, height } = webp(bytes);
@@ -131,6 +139,28 @@ test('all selected MetaHuman identities save independently and display their own
   }
   assert.equal(portraits.size, labels.length);
   assert.equal(bodies.size, presetFronts.length);
+});
+
+test('the six fitted jackets and their belt narrow the shoulder and waist silhouettes in the front view', async () => {
+  const sharp = loadSharp();
+  async function garmentWidth(url, y) {
+    const row = await sharp(repoFile(`public${url}`))
+      .extract({ left: 0, top: y, width: athlete.width, height: 1 }).greyscale().raw().toBuffer();
+    const first = row.findIndex(value => value > 30);
+    const last = row.findLastIndex(value => value > 30);
+    assert.ok(first >= 0 && last > first, `visible cloth in ${url} at y=${y}`);
+    return last - first + 1;
+  }
+  for (const face of PRESET_FACES.filter(({ id }) => feminineFaces.has(id))) {
+    const source = await garmentWidth(face.front.jacket, 400);
+    for (const variant of ['native', 'styled']) {
+      const fitted = await garmentWidth(`${feminineFolder}/${face.id}/${variant}-jacket.webp`, 400);
+      assert.ok(source - fitted >= 20, `${face.id} ${variant}: narrower shoulders (${fitted} vs ${source} px)`);
+    }
+  }
+  const waist = await garmentWidth(UNREAL_ATHLETE.layers.belt, 750);
+  const fittedWaist = await garmentWidth(`${feminineFolder}/belt.webp`, 750);
+  assert.ok(waist - fittedWaist >= 30, `the belt follows the fitted waist (${fittedWaist} vs ${waist} px)`);
 });
 
 test('every selected standing face resolves to its verified base and collar in either role', () => {
@@ -164,13 +194,20 @@ test('every selected standing face resolves to its verified base and collar in e
         assert.deepEqual(selected.layers, {});
         continue;
       }
-      const directory = `/assets/unreal-positions/standing/presets/${face.id}`;
+      const fitted = fittedStandingFaces.includes(face.id);
+      const folder = '/assets/unreal-positions/standing' + (fitted ? '/feminine' : '');
+      const directory = `${folder}/presets/${face.id}`;
       const base = `${directory}/${role}-base.webp`;
       const jacket = `${directory}/${role}-jacket.webp`;
       assert.equal(selected.base, base);
       assert.equal(selected.key, base);
-      assert.deepEqual(selected.layers, { [`${role}Jacket`]: jacket });
-      for (const url of [base, jacket]) {
+      const clothing = { [`${role}Jacket`]: jacket };
+      if (fitted) {
+        clothing[role + 'Pants'] = `${folder}/${role}-pants.webp`;
+        clothing[role + 'Belt'] = `${folder}/${role}-belt.webp`;
+      }
+      assert.deepEqual(selected.layers, clothing);
+      for (const url of [base, ...Object.values(clothing)]) {
         const pixels = repoFile(`public${url}`);
         const { width, height } = webp(pixels);
         assert.deepEqual([width, height], [still.width, still.height]);
@@ -208,7 +245,8 @@ test('every standing fighter can wear every hairstyle and color in either positi
           const nativeHead = !face.portrait && RENDERED_HAIRS.some((option) => option.id === hair);
           assert.equal(hairs.length, hair === 'shaved' || nativeGroom || nativeHead ? 0 : 1, `${role} ${face.id} ${hair}/${color}`);
           if (face.portrait && !nativeGroom) {
-            const stem = `/assets/unreal-positions/standing/hair-bases/${face.id}/${role}`;
+            const folder = '/assets/unreal-positions/standing' + (fittedStandingFaces.includes(face.id) ? '/feminine' : '');
+            const stem = `${folder}/hair-bases/${face.id}/${role}`;
             assert.equal(picture.base, `${stem}-base.webp`);
             assert.equal(picture.layers[`${role}Jacket`], `${stem}-jacket.webp`);
           }
@@ -276,13 +314,21 @@ test('every fighter keeps their face with every roster hairstyle, color and thum
       const picture = athleteHeadPicture(fighter);
       if (face.nativeHair === hair.id && color.id === 'groom') {
         assert.equal(picture.key, face.id);
-        assert.equal(picture.base, face.front.base);
-        assert.equal(picture.jacket, face.front.jacket);
+        assert.equal(picture.base, athleteBaseUrl(face.id));
+        assert.equal(picture.jacket, athleteJacketUrl(face.id));
         continue;
       }
       assert.ok(picture.key.startsWith(`${face.id}/`));
-      assert.equal(picture.base, face.nativeHair ? `/assets/unreal-athlete/hair-bases/${face.id}/base.webp` : athleteBaseUrl(face.id));
-      assert.equal(picture.jacket, face.nativeHair ? `/assets/unreal-athlete/hair-bases/${face.id}/jacket.webp` : athleteJacketUrl(face.id));
+      if (feminineFaces.has(face.id)) {
+        assert.equal(picture.base, `${feminineFolder}/${face.id}/styled-base.webp`);
+        assert.equal(picture.jacket, `${feminineFolder}/${face.id}/styled-jacket.webp`);
+        assert.equal(picture.pants, `${feminineFolder}/pants.webp`);
+        assert.equal(picture.belt, `${feminineFolder}/belt.webp`);
+        assert.equal(classicStandIn({ ...fighter, look: 'unreal', gender: 'boy' }).gender, 'girl');
+      } else {
+        assert.equal(picture.base, face.nativeHair ? `/assets/unreal-athlete/hair-bases/${face.id}/base.webp` : athleteBaseUrl(face.id));
+        assert.equal(picture.jacket, face.nativeHair ? `/assets/unreal-athlete/hair-bases/${face.id}/jacket.webp` : athleteJacketUrl(face.id));
+      }
       assert.equal(imageAt(picture.base).height, athlete.height);
       assert.equal(imageAt(picture.jacket).width, athlete.width);
       if (picture.head) assert.ok(imageAt(picture.head.url).alpha);

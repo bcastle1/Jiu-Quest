@@ -10,17 +10,14 @@
 //
 //   base    the published base for the first face; for any other face a base
 //           picture of its own (another skin also shows on hands, feet and chest)
-//   jacket  the published jacket layer for the first face; for any other face a
-//           jacket layer of its own, which differs beside the neck only (another
-//           neck uncovers and covers other parts of the collar)
+//   jacket  the gi fitted to the selected body and the neckline of the face
 //   head    a small picture laid over the head, when the choice is not the one
 //           the face's base shows
 //   hair    the fitted groom over the finished gi for interchangeable cuts
 //
-// The pants and belt layers are the published ones, and all layers are added on
-// top as before, so gi colours work the same for every head. Nothing here starts
-// a stream or selects the combat renderer.
+// The pants and belt are shared within each body shape.
 import data from './athleteHeads.data.js';
+import { hasFeminineBody } from './athleteBody.js';
 import { UNREAL_ATHLETE } from './athlete.js';
 import { ATHLETE_FACES, ATHLETE_HAIRS, athleteFace, athleteHeadKey, athleteHeadOf, hasRenderedHair, isBaseAthleteHead, usesPresetHair } from './athleteHeadOptions.js';
 import hairSprites from './athleteHairSprites.json' with { type: 'json' };
@@ -38,18 +35,36 @@ const hasBase = (face) => face === PUBLISHED_FACE || data.baseFaces.includes(fac
 const JACKET_LAYER = Object.freeze({ lead: 'leadJacket', other: 'otherJacket' });
 
 // Where each picture is published. A head is named by its key, face/hair/colour/beard.
+function presetFrontLayers(face, styled) {
+  if (hasFeminineBody(face.id)) {
+    const root = '/assets/unreal-athlete/feminine';
+    const prefix = `${root}/${face.id}/${styled ? 'styled' : 'native'}`;
+    return { base: `${prefix}-base.webp`, jacket: `${prefix}-jacket.webp`, pants: `${root}/pants.webp`, belt: `${root}/belt.webp` };
+  }
+  if (!styled) return face.front;
+  const prefix = `/assets/unreal-athlete/hair-bases/${face.id}`;
+  return { base: `${prefix}/base.webp`, jacket: `${prefix}/jacket.webp` };
+}
+
 function frontLayerUrl(id, layer) {
   const face = athleteFace(id);
-  if (face.portrait) return face.front?.[layer] ?? null;
+  if (face.portrait) return presetFrontLayers(face, false)?.[layer] ?? null;
   return face.id === PUBLISHED_FACE ? UNREAL_ATHLETE.layers[layer] : `${athlete.folder}/${layer}-${face.id}.webp`;
 }
 export const athleteBaseUrl = (face) => frontLayerUrl(face, 'base');
 export const athleteJacketUrl = (face) => frontLayerUrl(face, 'jacket');
 export const athleteHeadUrl = (key) => `${athlete.folder}/${fileKey(key)}.webp`;
+
+function standingBodyFolder(faceId) {
+  return '/assets/unreal-positions/standing' + (hasFeminineBody(faceId) ? '/feminine' : '');
+}
+
 function standingLayerUrl(still, role, id, layer) {
   const face = athleteFace(id);
   if (face.portrait) {
-    return still.position === 'standing' && face.standing ? `${face.standing}/${role}-${layer}.webp` : null;
+    if (still.position !== 'standing' || !face.standing) return null;
+    const folder = hasFeminineBody(face.id) ? `${standingBodyFolder(face.id)}/presets/${face.id}` : face.standing;
+    return `${folder}/${role}-${layer}.webp`;
   }
   if (face.id === PUBLISHED_FACE) return still.layers[layer === 'jacket' ? JACKET_LAYER[role] : 'base'];
   return `${standing.folder}/${role}-${layer}-${face.id}.webp`;
@@ -130,13 +145,12 @@ export function athleteHeadPicture(fighter) {
   if (face.front) {
     const fallbackPortrait = { key: face.id, portrait: face.portrait, label: face.label };
     if (!usesOriginalPresetRender(fighter, face, head)) {
-      const prefix = `/assets/unreal-athlete/hair-bases/${face.id}`;
       const key = head.hair === 'shaved' ? `${face.id}/shaved` : `${face.id}/${head.hair}/${head.hairColor}`;
-      return { key, baseKey: `${face.id}/shaved`, base: `${prefix}/base.webp`, jacket: `${prefix}/jacket.webp`,
+      return { key, baseKey: `${face.id}/shaved`, ...presetFrontLayers(face, true),
         head: null, hair: fittedHair(head), fallbackPortrait };
     }
     return {
-      key: face.id, baseKey: face.id, ...face.front, head: null,
+      key: face.id, baseKey: face.id, ...presetFrontLayers(face, false), head: null,
       fallbackPortrait,
     };
   }
@@ -175,8 +189,13 @@ function standingRole(still, role, fighter) {
     picture.jacket = standingJacketUrl(still, role, face.id);
   }
   if (face.portrait) {
+    const folder = standingBodyFolder(face.id);
+    if (hasFeminineBody(face.id)) {
+      picture.pants = folder + '/' + role + '-pants.webp';
+      picture.belt = folder + '/' + role + '-belt.webp';
+    }
     if (usesOriginalPresetRender(fighter, face, head)) return picture;
-    const prefix = '/assets/unreal-positions/standing/hair-bases/' + face.id + '/' + role;
+    const prefix = folder + '/hair-bases/' + face.id + '/' + role;
     picture.base = prefix + '-base.webp';
     picture.jacket = prefix + '-jacket.webp';
   } else {
@@ -201,8 +220,11 @@ export function standingHeadPictures(still, { lead, other }) {
   const base = left.base || right.base || still.layers.base;
   const otherBase = left.base && right.base ? right.base : null;
   const layers = {};
-  if (left.jacket) layers.leadJacket = left.jacket;
-  if (right.jacket) layers.otherJacket = right.jacket;
+  for (const [role, picture] of [['lead', left], ['other', right]]) {
+    if (picture.jacket) layers[role + 'Jacket'] = picture.jacket;
+    if (picture.pants) layers[role + 'Pants'] = picture.pants;
+    if (picture.belt) layers[role + 'Belt'] = picture.belt;
+  }
   const heads = [left.head, right.head].filter(Boolean);
   const hairs = [left.hair, right.hair].filter(Boolean);
   const key = [base, otherBase, ...heads.map(part => part.url), ...hairs.map(part => part.url)].filter(Boolean).join('|');
