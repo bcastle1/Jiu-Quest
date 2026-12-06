@@ -50,6 +50,48 @@ export function addStandingHands(hands, add) {
   }
 }
 
+// The two native role masks partition visible pixels. Shrinking a hand can
+// uncover a strip of the other fighter that neither original mask contains.
+// Extend the photographed, tinted opponent edge underneath the fitted hands.
+export function drawStandingHandContact(ctx, hands, subject, opponent) {
+  if (!hands?.length) return;
+  const [left,top,width,height] = standingFitBounds({box:hands[0].box,hands});
+  const coverage = subject.getContext('2d').getImageData(left,top,width,height).data;
+  const behind = opponent.getContext('2d').getImageData(left,top,width,height).data;
+  const fill = ctx.createImageData(width,height);
+  let painted = false;
+  addStandingHands(hands, (x,y,dx,dy) => {
+    const u=x-left, v=y-top, dst=(v*width+u)*4;
+    const oldAlpha=coverage[dst+3];
+    if (!oldAlpha) return;
+    const sx=u-dx, sy=v-dy, ix=Math.floor(sx), iy=Math.floor(sy);
+    if (ix<0 || iy<0 || ix+1>=width || iy+1>=height) return;
+    const fx=sx-ix, fy=sy-iy, a=(iy*width+ix)*4, c=a+width*4;
+    const sites=[a,a+4,c,c+4], weights=[(1-fx)*(1-fy),fx*(1-fy),(1-fx)*fy,fx*fy];
+    let nextAlpha=0, otherAlpha=0;
+    const rgb=[0,0,0];
+    for (let n=0; n<4; n++) {
+      const index=sites[n], weight=weights[n];
+      nextAlpha+=weight*coverage[index+3];
+      const visible=weight*behind[index+3];
+      otherAlpha+=visible;
+      for (let channel=0; channel<3; channel++) rgb[channel]+=visible*behind[index+channel];
+    }
+    if (nextAlpha>=oldAlpha || otherAlpha<1) return;
+    for (let channel=0; channel<3; channel++) fill.data[dst+channel]=rgb[channel]/otherAlpha;
+    // The complementary native alpha distinguishes an opponent from open air.
+    fill.data[dst+3]=oldAlpha*Math.min(1,otherAlpha/(255-nextAlpha));
+    painted=true;
+  });
+  if (painted) {
+    const plate=opponent.ownerDocument.createElement('canvas');
+    plate.width=width;
+    plate.height=height;
+    plate.getContext('2d').putImageData(fill,0,0);
+    ctx.drawImage(plate,left,top);
+  }
+}
+
 // Fit the isolated body, including its silhouette, in this Unreal camera.
 // Control points use the same compact falloff as the standing wardrobe builder.
 function displacement(fit, left, top, width, height) {

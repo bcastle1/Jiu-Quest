@@ -1,7 +1,7 @@
 import { drawStandingNeck } from './standingNeck.js';
 import { classicStandingGroom, standingSourceFighter } from './classicStanceLook.js';
 import { hasFeminineBody } from './athleteBody.js';
-import { fitStandingRole, standingFitRegions } from './standingBodyFit.js';
+import { drawStandingHandContact, fitStandingRole, standingFitRegions } from './standingBodyFit.js';
 import { standingGroomCut, standingHeadCut } from './standingAnimationAppearance.js';
 
 // A chosen standing pair can supply several registered poses in one loop.
@@ -255,14 +255,22 @@ export async function composeNamedStance(shot, cast, helpers, prepared) {
     bodies = makeCanvas(shot.width, shot.height);
     const stage = bodies.getContext('2d', {willReadFrequently:true});
     if (!wardrobe.subjectMatte) stage.drawImage(await loadImage(wardrobe.bodyBackdrop), 0, 0);
-    for (const {role, fit} of roles) {
+    const isolated = new Map();
+    for (const {role} of roles) {
       const single=makeCanvas(shot.width,shot.height);
       const person=single.getContext('2d', {willReadFrequently:true});
       const mask=wardrobe.bodyRoles[role];
       person.drawImage(await loadImage(mask.url),...mask.box);
       person.globalCompositeOperation='source-in';
       person.drawImage(surface,0,0);
-      stage.drawImage(fitStandingRole(single,fit),0,0);
+      isolated.set(role,single);
+    }
+    for (const {role,fit} of roles) {
+      const opponent=role==='lead'?'other':'lead';
+      drawStandingHandContact(stage,fit?.hands,isolated.get(role),isolated.get(opponent));
+    }
+    for (const {role,fit} of roles) {
+      stage.drawImage(fitStandingRole(isolated.get(role),fit),0,0);
     }
   }
   if (wardrobe.subjectMatte) {

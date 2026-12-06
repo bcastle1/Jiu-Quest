@@ -11,7 +11,7 @@ import { PRESET_FACES } from '../src/unreal/athleteHeadOptions.js';
 import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import { standingHeadPictures } from '../src/unreal/athleteHeads.js';
 import { standingGroomCut, standingHeadCut } from '../src/unreal/standingAnimationAppearance.js';
-import { addStandingHands } from '../src/unreal/standingBodyFit.js';
+import { addStandingHands, drawStandingHandContact } from '../src/unreal/standingBodyFit.js';
 import sidePose from '../tools/standing_hairstyle_pose.json' with { type: 'json' };
 import frontPose from '../tools/standing_front_hairstyle_pose.json' with { type: 'json' };
 import stills from '../src/unreal/positionStills.data.js';
@@ -228,6 +228,41 @@ test('the braid around Jelena’s bun stays visible when her hair moves or chang
 });
 
 const standingCameras = { standing: sidePose, 'standing-front': frontPose };
+
+test('a retracting hand reveals the opponent’s chosen gi at contact and leaves the open-air edge clear', () => {
+  const w = 32, h = 18;
+  const hand = {box:[10,20,w,h], wrist:[13,28], center:[25,28], axis:[1,0], half:[16,9], feather:2};
+  const image = () => ({data:new Uint8ClampedArray(w*h*4)});
+  const layer = pixels => ({getContext:() => ({getImageData:(...bounds) => {
+    assert.deepEqual(bounds, hand.box);
+    return pixels;
+  }})});
+  for (const tint of [[17,42,88,255], [182,31,43,255]]) {
+    const skin = image(), gi = image();
+    for (let y = 1; y < h-1; y++) {
+      for (let x = 2; x < w-1; x++) {
+        const pixel = 4*(y*w+x);
+        if (x < 20) skin.data[pixel+3] = 255;
+        else if (y < 9) gi.data.set(tint, pixel);
+      }
+    }
+    const opponent = layer(gi);
+    let painted;
+    const plate = {getContext:() => ({putImageData:result => { plate.pixels = result.data; }})};
+    opponent.ownerDocument = {createElement:() => plate};
+    const ctx = {createImageData:image, drawImage:(source,x,y) => {
+      assert.equal(source, plate);
+      assert.deepEqual([x,y,source.width,source.height], hand.box);
+      painted = source.pixels;
+    }};
+    drawStandingHandContact(ctx, [hand], layer(skin), opponent);
+    const pixel = (x,y) => Array.from(painted.subarray(4*(y*w+x), 4*(y*w+x+1)));
+    assert.deepEqual(pixel(19,5), tint, 'the newly uncovered edge matches the neighboring gi');
+    assert.deepEqual(pixel(19,12), [0,0,0,0], 'the same edge over open air remains transparent');
+    assert.deepEqual(pixel(11,5), [0,0,0,0], 'the interior of the opaque hand needs no fill');
+    assert.deepEqual(pixel(21,5), [0,0,0,0], 'the existing opponent surface needs no fill');
+  }
+});
 
 test('both standing cameras shorten the visible fingers around their registered wrist pivots', async () => {
   const sharp = loadSharp();
