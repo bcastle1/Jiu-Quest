@@ -12,7 +12,7 @@
 // Nothing is saved: the fighter keeps its own classic fields, and gets them
 // back by choosing the Classic look again.
 import { usesUnrealAthlete } from './athlete.js';
-import { athleteHeadOf } from './athleteHeadOptions.js';
+import { athleteHeadOf, hasRenderedHair } from './athleteHeadOptions.js';
 
 // Both faces are men; the skin tones are the nearest swatches of the classic palette.
 const FACE = Object.freeze({
@@ -30,10 +30,37 @@ const HAIR_STYLE = Object.freeze({
   'coily-fade': 'short fade',
   'coil-buzz': 'crew cut',
   shaved: 'bald',
+  'curly-fade': 'short fade',
+  'swept-up': 'slicked back',
+  'afro-fade': 'curly guard',
+  'curly-bob': 'curly guard',
+  'brush-cut': 'crew cut',
+  'layered-bob': 'long hair',
+  'messy-bob': 'long hair',
+  'updo-buns': 'storm tail',
+  'twisted-braids': 'braided top',
+  'short-casual': 'wave cut',
+  'straight-bangs': 'long hair',
+  '360-waves': 'wave cut',
+  'braided-updo': 'braided top',
 });
 
 // The same four colors in the classic hair palette.
 const HAIR_COLOR = Object.freeze({ black: '#11131c', brown: '#3b251b', blond: '#d7c09a', grey: '#6b6f86' });
+
+// Nearest classic swatches for the original color of the donor artwork.
+const GROOM_COLOR = Object.freeze({
+  'swept-up': HAIR_COLOR.blond, 'brush-cut': '#8a5b2d', 'braided-updo': '#8a5b2d',
+  'layered-bob': HAIR_COLOR.brown, 'straight-bangs': HAIR_COLOR.brown, 'twisted-braids': HAIR_COLOR.brown,
+  'coil-buzz': HAIR_COLOR.brown, 'curly-bob': HAIR_COLOR.brown, 'updo-buns': HAIR_COLOR.brown,
+});
+
+function originalGroomColor(head) {
+  if (FACE[head.face] && hasRenderedHair(head.hair)) return HAIR_COLOR.black;
+  if (head.face === 'walter' && head.hair === 'layered-bob') return HAIR_COLOR.grey;
+  if (head.face === 'omari' && head.hair === 'curly-fade') return HAIR_COLOR.brown;
+  return GROOM_COLOR[head.hair] ?? HAIR_COLOR.black;
+}
 
 // The Unreal athlete's gi has no patch, and the Fighter Creator offers none for it.
 const EMBLEM = 'none';
@@ -43,10 +70,11 @@ export const ATHLETE_STAND_IN = Object.freeze({ face: FACE, hairStyle: HAIR_STYL
 // The classic appearance that stands for the head of one fighter.
 export function standInAppearance(fighter) {
   const head = athleteHeadOf(fighter);
-  // For presets with a fixed portrait the reference scenes use the fighter's
-  // saved classic appearance. The portrait has no authored classic equivalent.
-  if (!FACE[head.face]) return { emblem: EMBLEM };
-  return { ...FACE[head.face], hairStyle: HAIR_STYLE[head.hair], hairColor: HAIR_COLOR[head.hairColor], emblem: EMBLEM };
+  // Presets keep their saved classic skin tone and gender. An explicitly
+  // selected cut can still use its nearest equivalent in the classic artwork.
+  if (!FACE[head.face] && fighter?.athleteHairStyled !== true) return { emblem: EMBLEM };
+  const hairColor = HAIR_COLOR[head.hairColor] ?? originalGroomColor(head);
+  return { ...FACE[head.face], hairStyle: HAIR_STYLE[head.hair], hairColor, emblem: EMBLEM };
 }
 
 // The fighter as the classic pictures and the Unity scene should draw it. A

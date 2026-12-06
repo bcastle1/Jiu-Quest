@@ -5,11 +5,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  ATHLETE_BEARDS, ATHLETE_FACES, CUSTOMIZABLE_FACES, PRESET_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, ATHLETE_HEAD_FIELDS, DEFAULT_ATHLETE_HEAD,
+  ATHLETE_BEARDS, ATHLETE_FACES, CUSTOMIZABLE_FACES, PRESET_FACES, RENDERED_HAIRS, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, ATHLETE_HEAD_FIELDS, DEFAULT_ATHLETE_HEAD,
   athleteHeadFields, athleteHeadKey, athleteHeadKeys, athleteHeadOf, isBaseAthleteHead, isDefaultAthleteHead,
 } from '../src/unreal/athleteHeadOptions.js';
 import {
-  ATHLETE_HEADS, PUBLISHED_ATHLETE_PICTURE, athleteBaseUrl, athleteHeadPicture, athleteHeadThumb, athleteHeadUrl, athleteJacketUrl,
+  ATHLETE_HEADS, PUBLISHED_ATHLETE_PICTURE, athleteBaseUrl, athleteHeadPicture, athleteHeadThumb, athleteHairThumb, athleteHeadUrl, athleteJacketUrl,
   standingBaseUrl, standingHeadPictures, standingHeadUrl, standingJacketUrl,
 } from '../src/unreal/athleteHeads.js';
 import pins from '../src/unreal/athleteHeads.pins.js';
@@ -60,7 +60,7 @@ function expectedFiles() {
   for (const face of OTHER_FACES) files.push({ url: athleteBaseUrl(face), size: [athlete.width, athlete.height], alpha: false, what: `front base ${face}` });
   for (const face of OTHER_FACES) files.push({ url: athleteJacketUrl(face), size: [athlete.width, athlete.height], alpha: false, what: `front jacket ${face}` });
   for (const key of LAID) files.push({ url: athleteHeadUrl(key), size: athlete.headBox.slice(2), alpha: true, what: `front head ${key}` });
-  for (const face of CUSTOMIZABLE_FACES) for (const hair of ATHLETE_HAIRS) files.push({ url: athleteHeadThumb(face.id, hair.id), size: [athlete.thumbSize, athlete.thumbSize], alpha: false, what: `thumb ${face.id} ${hair.id}` });
+  for (const face of CUSTOMIZABLE_FACES) for (const hair of RENDERED_HAIRS) files.push({ url: athleteHeadThumb(face.id, hair.id), size: [athlete.thumbSize, athlete.thumbSize], alpha: false, what: `thumb ${face.id} ${hair.id}` });
   for (const role of ['lead', 'other']) {
     for (const face of OTHER_FACES) files.push({ url: standingBaseUrl(still, role, face), size: [standing.width, standing.height], alpha: false, what: `standing ${role} base ${face}` });
     for (const face of OTHER_FACES) files.push({ url: standingJacketUrl(still, role, face), size: [standing.width, standing.height], alpha: false, what: `standing ${role} jacket ${face}` });
@@ -71,12 +71,15 @@ function expectedFiles() {
 
 test('the two faces with custom renders support five hairstyles, four hair colours and two beards', () => {
   assert.deepEqual(CUSTOMIZABLE_FACES.map((face) => face.id), ['original', 'dean']);
-  assert.deepEqual(ATHLETE_HAIRS.map((hair) => hair.id), ['fringe', 'skin-fade', 'coily-fade', 'coil-buzz', 'shaved']);
+  assert.deepEqual(RENDERED_HAIRS.map((hair) => hair.id), ['fringe', 'skin-fade', 'coily-fade', 'coil-buzz', 'shaved']);
+  assert.equal(new Set(PRESET_FACES.map(face => face.nativeHair)).size, 15);
+  assert.equal(ATHLETE_HAIRS.length, 18);
+  assert.deepEqual(new Set(ATHLETE_HAIRS.map(hair => hair.id)), new Set([...RENDERED_HAIRS.map(hair => hair.id), ...PRESET_FACES.map(face => face.nativeHair)]));
   assert.deepEqual(ATHLETE_HAIR_COLORS.map((color) => color.id), ['black', 'brown', 'blond', 'grey']);
   assert.deepEqual(ATHLETE_BEARDS.map((beard) => beard.id), ['none', 'stubble']);
   for (const list of [ATHLETE_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, ATHLETE_BEARDS]) {
     assert.equal(new Set(list.map((option) => option.id)).size, list.length);
-    for (const option of list) assert.ok(option.label.length > 2 && /^[a-z-]+$/.test(option.id), option.id);
+    for (const option of list) assert.ok(option.label.length > 2 && /^[a-z0-9-]+$/.test(option.id), option.id);
     assert.throws(() => { list[0].label = 'changed'; }, TypeError);
   }
   for (const color of ATHLETE_HAIR_COLORS) assert.match(color.swatch, /^#[0-9a-f]{6}$/);
@@ -93,7 +96,7 @@ test('all selected MetaHuman identities save independently and display their own
   assert.ok(presetFronts.every((id) => PRESET_FACES.some((face) => face.id === id)));
   const portraits = new Set();
   const bodies = new Set();
-  for (const { id, label, portrait, front } of PRESET_FACES) {
+  for (const { id, label, portrait, front, nativeHair } of PRESET_FACES) {
     const fighter = createFighter({ name: id, look: 'unreal', athleteFace: id, athleteHairColor: 'blond' });
     onDevice([fighter], () => assert.equal(loadState().fighters[0].athleteFace, id));
     assert.equal(athleteHeadThumb(id, 'fringe'), portrait);
@@ -113,6 +116,9 @@ test('all selected MetaHuman identities save independently and display their own
       assert.deepEqual(picture, identity);
     }
     assert.equal(athleteHeadKey(athleteHeadOf(fighter)), id);
+    const pinnedOriginal = createFighter({ athleteFace: id, athleteHair: nativeHair,
+      athleteHairColor: 'groom', athleteHairStyled: true });
+    assert.deepEqual(athleteHeadPicture(pinnedOriginal), picture, `${id} keeps its own native groom material`);
     assert.equal(classicStandIn(fighter).skinTone, fighter.skinTone);
     assert.equal(classicStandIn(fighter).gender, fighter.gender);
     assert.deepEqual(standingHeadPictures(still, { lead: fighter }).heads, []);
@@ -167,6 +173,51 @@ test('every selected standing face resolves to its verified base and collar in e
   assert.equal(baseHashes.size, 2 * presetStanding.length, 'each verified face and role has its own image');
 });
 
+test('every fighter keeps their face with every roster hairstyle, color and thumbnail', () => {
+  const dimensions = new Map();
+  function imageAt(url) {
+    if (!dimensions.has(url)) dimensions.set(url, webp(repoFile(`public${url}`)));
+    return dimensions.get(url);
+  }
+  for (const face of ATHLETE_FACES) for (const hair of ATHLETE_HAIRS) {
+    const thumb = imageAt(athleteHairThumb(face.id, hair.id));
+    assert.ok(thumb.width === thumb.height && thumb.width >= 128, `${face.id} ${hair.id}`);
+    for (const color of [...ATHLETE_HAIR_COLORS, { id: 'groom' }]) {
+      const fighter = createFighter({ athleteFace: face.id, athleteHair: hair.id, athleteHairColor: color.id, athleteHairStyled: true });
+      const picture = athleteHeadPicture(fighter);
+      if (face.nativeHair === hair.id && color.id === 'groom') {
+        assert.equal(picture.key, face.id);
+        assert.equal(picture.base, face.front.base);
+        assert.equal(picture.jacket, face.front.jacket);
+        continue;
+      }
+      assert.ok(picture.key.startsWith(`${face.id}/`));
+      assert.equal(picture.base, face.nativeHair ? `/assets/unreal-athlete/hair-bases/${face.id}/base.webp` : athleteBaseUrl(face.id));
+      assert.equal(picture.jacket, face.nativeHair ? `/assets/unreal-athlete/hair-bases/${face.id}/jacket.webp` : athleteJacketUrl(face.id));
+      assert.equal(imageAt(picture.base).height, athlete.height);
+      assert.equal(imageAt(picture.jacket).width, athlete.width);
+      if (picture.head) assert.ok(imageAt(picture.head.url).alpha);
+      if (picture.hair) {
+        assert.ok(imageAt(picture.hair.url).alpha);
+        const { left, top, width, height } = picture.hair.style;
+        const [x, y, w, h] = [left, top, width, height].map(parseFloat);
+        assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 100 && y + h <= 100, picture.key);
+      } else {
+        assert.ok(hair.id === 'shaved' || (!face.portrait && RENDERED_HAIRS.includes(hair)));
+      }
+    }
+  }
+  const fighter = createFighter({ athleteFace: 'celeste', athleteHair: 'twisted-braids', athleteHairColor: 'grey', athleteHairStyled: true });
+  onDevice([fighter], () => {
+    const [saved] = loadState().fighters;
+    assert.equal(athleteHeadPicture(saved).key, 'celeste/twisted-braids/grey');
+    assert.equal(athleteHeadPicture({ ...saved, athleteHairStyled: false }).key, 'celeste');
+    const donorColor = athleteHeadPicture({ ...saved, athleteHairColor: 'groom' });
+    assert.equal(donorColor.hair.url, '/assets/unreal-athlete/hairstyles/twisted-braids.webp');
+    assert.ok(imageAt(donorColor.hair.url).alpha);
+  });
+});
+
 test('a head is named face/hair/colour/beard, and a shaved head without a beard has one picture for every colour', () => {
   assert.equal(athleteHeadKey(DEFAULT_ATHLETE_HEAD), 'original/fringe/black/none');
   assert.equal(athleteHeadKey({ face: 'dean', hair: 'shaved', hairColor: 'grey', beard: 'none' }), 'dean/shaved/black/none');
@@ -207,7 +258,7 @@ test('the page knows where the head pictures are and how large, and every other 
 test('every choice has its published picture, pinned by size and SHA-256, and nothing else is published', () => {
   const files = expectedFiles();
   // per other face a base and a jacket layer, in the front view and in both places of the standing still
-  assert.equal(files.length, 2 * OTHER_FACES.length + LAID.length + CUSTOMIZABLE_FACES.length * ATHLETE_HAIRS.length + 2 * (2 * OTHER_FACES.length + LAID.length));
+  assert.equal(files.length, 2 * OTHER_FACES.length + LAID.length + CUSTOMIZABLE_FACES.length * RENDERED_HAIRS.length + 2 * (2 * OTHER_FACES.length + LAID.length));
   assert.deepEqual(Object.keys(pins.files).sort(), files.map((file) => file.url).sort(), 'the pinned files are exactly the files the choices need');
   for (const file of files) {
     const bytes = repoFile(`public${file.url}`);
@@ -301,7 +352,7 @@ test('the athlete of a fighter is the base of the chosen face with the chosen he
     assert.equal(picture.head === null, BASE_KEYS.includes(key), key);
     if (picture.head) assert.ok(pins.files[picture.head.url], key);
   }
-  for (const face of CUSTOMIZABLE_FACES) for (const hair of ATHLETE_HAIRS) assert.ok(pins.files[athleteHeadThumb(face.id, hair.id)], `${face.id} ${hair.id}`);
+  for (const face of CUSTOMIZABLE_FACES) for (const hair of RENDERED_HAIRS) assert.ok(pins.files[athleteHeadThumb(face.id, hair.id)], `${face.id} ${hair.id}`);
   assert.equal(athleteHeadThumb('nobody', 'fringe'), null);
   assert.equal(athleteHeadThumb('dean', 'mullet'), null);
 });
@@ -411,8 +462,10 @@ test('the classic pictures and the Unity scene take the nearest classic look fro
   for (const color of ATHLETE_HAIR_COLORS) assert.ok(customizationOptions.hairColors.includes(ATHLETE_STAND_IN.hairColor[color.id]), color.id);
   // The classic list has two short cuts for the three here: the two buzz cuts share the crew cut, and the short
   // coily cut is the short fade (the classic curly style is a tall head of curls, not a short cut).
-  assert.deepEqual({ ...ATHLETE_STAND_IN.hairStyle }, { fringe: 'wave cut', 'skin-fade': 'crew cut', 'coily-fade': 'short fade', 'coil-buzz': 'crew cut', shaved: 'bald' });
+  assert.deepEqual(RENDERED_HAIRS.map(hair => ATHLETE_STAND_IN.hairStyle[hair.id]), ['wave cut', 'crew cut', 'short fade', 'crew cut', 'bald']);
   assert.equal(ATHLETE_STAND_IN.emblem, 'none');
+  assert.equal(standInAppearance({ athleteFace: 'dean', athleteHair: 'swept-up', athleteHairColor: 'groom' }).hairColor, '#d7c09a');
+  assert.equal(standInAppearance({ athleteFace: 'walter', athleteHair: 'layered-bob', athleteHairColor: 'groom', athleteHairStyled: true }).hairColor, '#6b6f86');
   assert.ok(customizationOptions.emblems.includes(ATHLETE_STAND_IN.emblem));
   assert.deepEqual(standInAppearance({}), { gender: 'boy', skinTone: '#d99b71', hairStyle: 'wave cut', hairColor: '#11131c', emblem: 'none' }, 'the head of a new fighter');
   // the Unity scene is sent the same look
@@ -445,7 +498,7 @@ test('the Arena scoreboard shows the round portrait of a player with the Unreal 
 test('a head picture that cannot load leaves the chosen face as its base shows it, and a missing base leaves the published athlete', () => {
   const component = repoFile('src/components/UnrealAthlete.jsx').toString('utf8');
   assert.match(component, /const fallback = wanted\.fallbackPortrait \?\? PUBLISHED_PICTURE;/);
-  assert.match(component, /const shown = !hasBody \? fallback : hasHead \? wanted : \{ \.\.\.wanted, key: wanted\.baseKey, head: null \};/);
+  assert.match(component, /const shown = !hasBody \? fallback : hasHead \? wanted : \{ \.\.\.wanted, key: wanted\.baseKey, head: null, hair: null \};/);
   // the files are tried again twice, whichever file failed, and a pending try ends with the athlete
   assert.match(component, /const RETRY_DELAYS = \[4000, 15000\];/);
   assert.match(component, /const waiting = !arrived\.every\(Boolean\) && tries < RETRY_DELAYS\.length;/);
@@ -459,7 +512,8 @@ test('a head picture that cannot load leaves the chosen face as its base shows i
   for (const key of ['key={`base-${attempt}`}', 'key={`head-${attempt}`}', 'key={`${name}-${attempt}`}']) assert.ok(component.includes(key), key);
   assert.match(component, /return \(\) => \{ mounted = false; clearTimeout\(timer\); \};/);
   // the first time an athlete shows, its own images are in the page; after that it stays shown
-  assert.match(component, /const whole = Boolean\(shown\) && inPage\.base === picture\.base && \(!picture\.head \|\| inPage\.head === picture\.head\.url\);\r?\n\s+if \(whole && !revealed\) setRevealed\(true\);/);
+  assert.match(component, /inPage\.head === picture\.head\.url\)/);
+  assert.match(component, /inPage\.hair === picture\.hair\.url\);\r?\n\s+if \(whole && !revealed\) setRevealed\(true\);/);
   assert.match(component, /className=\{`unreal-athlete \$\{revealed \? 'is-ready' : ''\} \$\{changing \? 'is-changing' : ''\} \$\{className\}`/);
 });
 

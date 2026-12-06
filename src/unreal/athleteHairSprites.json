@@ -1,0 +1,155 @@
+{
+  "fringe": {
+    "sourceFace": "mateo",
+    "box": [
+      338,
+      19,
+      191,
+      269
+    ]
+  },
+  "coil-buzz": {
+    "sourceFace": "etta",
+    "box": [
+      351,
+      42,
+      157,
+      121
+    ]
+  },
+  "curly-fade": {
+    "sourceFace": "kelvin",
+    "box": [
+      349,
+      19,
+      159,
+      137
+    ]
+  },
+  "swept-up": {
+    "sourceFace": "orlando",
+    "box": [
+      347,
+      27,
+      168,
+      150
+    ]
+  },
+  "afro-fade": {
+    "sourceFace": "trey",
+    "box": [
+      345,
+      10,
+      165,
+      148
+    ]
+  },
+  "curly-bob": {
+    "sourceFace": "tuya",
+    "box": [
+      331,
+      32,
+      208,
+      271
+    ]
+  },
+  "brush-cut": {
+    "sourceFace": "victor",
+    "box": [
+      350,
+      38,
+      158,
+      125
+    ]
+  },
+  "layered-bob": {
+    "sourceFace": "vivian",
+    "box": [
+      338,
+      30,
+      191,
+      231
+    ]
+  },
+  "messy-bob": {
+    "sourceFace": "aera",
+    "box": [
+      331,
+      33,
+      207,
+      252
+    ]
+  },
+  "updo-buns": {
+    "sourceFace": "aoi",
+    "box": [
+      341,
+      2,
+      181,
+      200
+    ]
+  },
+  "twisted-braids": {
+    "sourceFace": "cameron",
+    "box": [
+      348,
+      43,
+      161,
+      206
+    ]
+  },
+  "short-casual": {
+    "sourceFace": "bruce",
+    "box": [
+      350,
+      24,
+      160,
+      148
+    ]
+  },
+  "straight-bangs": {
+    "sourceFace": "celeste",
+    "box": [
+      332,
+      32,
+      198,
+      274
+    ]
+  },
+  "360-waves": {
+    "sourceFace": "isaiah",
+    "box": [
+      352,
+      41,
+      152,
+      110
+    ]
+  },
+  "braided-updo": {
+    "sourceFace": "jelena",
+    "box": [
+      346,
+      42,
+      167,
+      163
+    ]
+  },
+  "skin-fade": {
+    "sourceFace": "original",
+    "box": [
+      348,
+      42,
+      159,
+      86
+    ]
+  },
+  "coily-fade": {
+    "sourceFace": "original",
+    "box": [
+      348,
+      46,
+      156,
+      74
+    ]
+  }
+}

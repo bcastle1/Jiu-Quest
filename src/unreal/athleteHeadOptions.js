@@ -4,14 +4,8 @@ import presetStanding from './athletePresetStanding.json' with { type: 'json' };
 // The head choices of the Unreal athlete: face, hairstyle, hair colour and beard.
 // The site, the tests and the native layer builder all read the same list.
 //
-// Every combination is a picture rendered in Unreal Engine: the published
-// athlete with another head on the same body, in the same pose, light and camera.
-// The faces are the athlete of the first renders ("Standard") and the MetaHuman
-// preset "Dean" from Fab, built on the athlete's body. The hairstyles are the
-// two purchased grooms (buzz cut with a skin fade, short coily buzz cut with a
-// low shadow fade), Dean's own coil buzz cut and the first athlete's side-swept
-// fringe, both from the MetaHuman library, and a shaved head. The beard is the
-// stubble beard and moustache Dean comes with.
+// Standard and Dean have complete native renders for the original five cuts.
+// Additional front-view combinations use the same camera and the roster's grooms.
 
 // `base` is the combination a face's base picture shows; every other
 // combination of that face is a small picture laid over its head. `detail` is
@@ -25,27 +19,49 @@ export const CUSTOMIZABLE_FACES = Object.freeze([
 // The installed MetaHuman presets use their authored hair and facial hair. The separate list
 // keeps the native hair/gi layer builder limited to the renders it actually has.
 export const PRESET_FACES = Object.freeze([
-  'Mateo', 'Omari', 'Orlando', 'Trey', 'Tuya', 'Victor', 'Vivian', 'Walter', 'Aera',
-  'Aoi', 'Cameron', 'Bruce', 'Celeste', 'Etta', 'Isaiah', 'Jelena', 'Kelvin',
-].map((label) => {
+  ['Mateo', 'fringe'], ['Omari', 'curly-fade'], ['Orlando', 'swept-up'], ['Trey', 'afro-fade'],
+  ['Tuya', 'curly-bob'], ['Victor', 'brush-cut'], ['Vivian', 'layered-bob'], ['Walter', 'layered-bob'],
+  ['Aera', 'messy-bob'], ['Aoi', 'updo-buns'], ['Cameron', 'twisted-braids'], ['Bruce', 'short-casual'],
+  ['Celeste', 'straight-bangs'], ['Etta', 'coil-buzz'], ['Isaiah', '360-waves'],
+  ['Jelena', 'braided-updo'], ['Kelvin', 'curly-fade'],
+].map(([label, nativeHair]) => {
   const id = label.toLowerCase();
   const prefix = `/assets/unreal-athlete/presets/${id}`;
   const front = presetFronts.includes(id)
     ? Object.freeze({ base: `${prefix}/base.webp`, jacket: `${prefix}/jacket.webp` })
     : null;
   const standing = presetStanding.includes(id) ? `/assets/unreal-positions/standing/presets/${id}` : null;
-  return Object.freeze({ id, label, portrait: `${prefix}.webp`, front, standing });
+  return Object.freeze({ id, label, nativeHair, portrait: `${prefix}.webp`, front, standing });
 }));
 
 export const ATHLETE_FACES = Object.freeze([...CUSTOMIZABLE_FACES, ...PRESET_FACES]);
 
-export const ATHLETE_HAIRS = Object.freeze([
+export const RENDERED_HAIRS = Object.freeze([
   Object.freeze({ id: 'fringe', label: 'Side-swept fringe' }),
   Object.freeze({ id: 'skin-fade', label: 'Buzz cut, skin fade' }),
   Object.freeze({ id: 'coily-fade', label: 'Short coily, low fade' }),
   Object.freeze({ id: 'coil-buzz', label: 'Coil buzz cut' }),
   Object.freeze({ id: 'shaved', label: 'Shaved' }),
 ]);
+
+export const ATHLETE_HAIRS = Object.freeze([
+  ...RENDERED_HAIRS,
+  ...[
+    ['curly-fade', 'Curly fade'], ['swept-up', 'Swept up'], ['afro-fade', 'Afro fade'],
+    ['curly-bob', 'Curly bob'], ['brush-cut', 'Brush cut'], ['layered-bob', 'Layered bob'],
+    ['messy-bob', 'Messy bob'], ['updo-buns', 'Double buns'], ['twisted-braids', 'Twisted braids'],
+    ['short-casual', 'Short casual cut'], ['straight-bangs', 'Long straight bangs'],
+    ['360-waves', '360 waves'], ['braided-updo', 'Braided updo'],
+  ].map(([id, label]) => Object.freeze({ id, label })),
+]);
+
+export const hasRenderedHair = (id) => RENDERED_HAIRS.some((hair) => hair.id === id);
+
+// Before hairstyles were interchangeable, presets carried unrelated Standard/Dean
+// preferences in the same save. Keep their authored look until a player styles it.
+export function usesPresetHair(fighter) {
+  return Boolean(athleteFace(fighter?.athleteFace).nativeHair) && fighter?.athleteHairStyled !== true;
+}
 
 // `swatch` is the colour of the button, not a value the renderer used.
 export const ATHLETE_HAIR_COLORS = Object.freeze([
@@ -68,7 +84,7 @@ export const DEFAULT_ATHLETE_HEAD = Object.freeze({ face: 'original', hair: 'fri
 export const ATHLETE_HEAD_FIELDS = Object.freeze({ face: 'athleteFace', hair: 'athleteHair', hairColor: 'athleteHairColor', beard: 'athleteBeard' });
 
 const LISTS = Object.freeze({ face: ATHLETE_FACES, hair: ATHLETE_HAIRS, hairColor: ATHLETE_HAIR_COLORS, beard: ATHLETE_BEARDS });
-const known = (part, id) => typeof id === 'string' && LISTS[part].some((option) => option.id === id);
+const known = (part, id) => (part === 'hairColor' && id === 'groom') || LISTS[part].some((option) => option.id === id);
 
 // The head of a fighter (or of anything with the four fields): known ids only,
 // each unknown or missing one replaced by the default.
@@ -90,7 +106,8 @@ export function athleteHeadFields(fighter) {
 // same picture, filed under black.
 export function athleteHeadKey(head) {
   if (athleteFace(head.face).portrait) return head.face;
-  const hairColor = head.hair === 'shaved' && head.beard === 'none' ? 'black' : head.hairColor;
+  const nativeBlack = head.hairColor === 'groom' && hasRenderedHair(head.hair);
+  const hairColor = nativeBlack || (head.hair === 'shaved' && head.beard === 'none') ? 'black' : head.hairColor;
   return `${head.face}/${head.hair}/${hairColor}/${head.beard}`;
 }
 
@@ -107,7 +124,7 @@ export function isBaseAthleteHead(head) {
 export function athleteHeadKeys() {
   const keys = [];
   for (const face of CUSTOMIZABLE_FACES) {
-    for (const hair of ATHLETE_HAIRS) {
+    for (const hair of RENDERED_HAIRS) {
       for (const color of ATHLETE_HAIR_COLORS) {
         for (const beard of ATHLETE_BEARDS) {
           const key = athleteHeadKey({ face: face.id, hair: hair.id, hairColor: color.id, beard: beard.id });

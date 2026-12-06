@@ -4,8 +4,9 @@
 // athleteHeads.data.js (where they are and how large) and athleteHeads.pins.js
 // (the size and SHA-256 of every file, read by the tests and never by the page).
 //
-// Every choice is an Unreal render of the published athlete with another head.
-// The page shows it as the picture it already shows, with these changes:
+// The original five cuts on Standard and Dean use complete Unreal renders.
+// Additional cuts fit the donor groom over a bald render of the selected face.
+// The front view combines these layers:
 //
 //   base    the published base for the first face; for any other face a base
 //           picture of its own (another skin also shows on hands, feet and chest)
@@ -14,13 +15,17 @@
 //           neck uncovers and covers other parts of the collar)
 //   head    a small picture laid over the head, when the choice is not the one
 //           the face's base shows
+//   hair    the fitted groom over the finished gi for interchangeable cuts
 //
 // The pants and belt layers are the published ones, and all layers are added on
 // top as before, so gi colours work the same for every head. Nothing here starts
 // a stream or selects the combat renderer.
 import data from './athleteHeads.data.js';
 import { UNREAL_ATHLETE } from './athlete.js';
-import { ATHLETE_FACES, ATHLETE_HAIRS, athleteFace, athleteHeadKey, athleteHeadOf, isBaseAthleteHead } from './athleteHeadOptions.js';
+import { ATHLETE_FACES, ATHLETE_HAIRS, athleteFace, athleteHeadKey, athleteHeadOf, hasRenderedHair, isBaseAthleteHead, usesPresetHair } from './athleteHeadOptions.js';
+import hairSprites from './athleteHairSprites.json' with { type: 'json' };
+import hairFit from './athleteHairFit.json' with { type: 'json' };
+import scalps from './athleteScalps.json' with { type: 'json' };
 
 export const ATHLETE_HEADS = data;
 const PUBLISHED_FACE = ATHLETE_FACES[0].id;
@@ -54,10 +59,43 @@ export const standingHeadUrl = (role, key) => `${standing.folder}/${role}-${file
 
 // The small picture of a face with a hairstyle, for the Fighter Creator's buttons.
 export function athleteHeadThumb(face, hair) {
-  const portrait = athleteFace(face).portrait;
-  if (portrait) return portrait;
-  const known = ATHLETE_FACES.some((option) => option.id === face) && ATHLETE_HAIRS.some((option) => option.id === hair);
-  return known ? `${athlete.folder}/thumb-${face}-${hair}.webp` : null;
+  const option = ATHLETE_FACES.find((entry) => entry.id === face);
+  if (!option || !ATHLETE_HAIRS.some((entry) => entry.id === hair)) return null;
+  if (option.portrait) return option.portrait;
+  return athleteHairThumb(face, hair);
+}
+
+export function athleteHairThumb(face, hair) {
+  if (!athleteFace(face).portrait && hasRenderedHair(hair)) return `${athlete.folder}/thumb-${face}-${hair}.webp`;
+  return `/assets/unreal-athlete/hairstyles/thumbs/${face}/${hair}.webp`;
+}
+
+// The registered camera is shared by the bald heads and the donor grooms.
+// Fit each sprite between the crown and temples of the selected fighter.
+export function fittedHairBox(face, hair) {
+  if (hairFit.styles.includes(hair)) return hairFit.box;
+  const { sourceFace, box: [x, y, w, h] } = hairSprites[hair];
+  const source = scalps[sourceFace], target = scalps[face];
+  const sx = target.width / source.width, sy = target.height / source.height;
+  const top = target.top + (y - source.top) * sy;
+  // A high bun can extend beyond the original camera on a taller skull.
+  // Keep its lower hairline anchored while fitting the crown inside the frame.
+  return [target.cx + (x - source.cx) * sx, Math.max(0, top), w * sx, h * sy + Math.min(0, top)];
+}
+
+export function hairColorUrl(face, hair, color) {
+  if (color === 'groom') {
+    const stem = hairFit.styles.includes(hair) ? `fitted/${face}/${hair}` : hair;
+    return `/assets/unreal-athlete/hairstyles/${stem}.webp`;
+  }
+  const file = hairFit.styles.includes(hair) ? `${face}/${hair}` : hair;
+  return `/assets/unreal-athlete/hairstyles/colors/${file}-${color}.webp`;
+}
+
+function fittedHair(head) {
+  if (head.hair === 'shaved') return null;
+  const url = hairColorUrl(head.face, head.hair, head.hairColor);
+  return placed(url, fittedHairBox(head.face, head.hair), athlete.width, athlete.height);
 }
 
 // A box in picture pixels as CSS percentages of the picture.
@@ -85,15 +123,32 @@ export function athleteHeadPicture(fighter) {
   const head = athleteHeadOf(fighter);
   const face = athleteFace(head.face);
   if (face.front) {
+    const fallbackPortrait = { key: face.id, portrait: face.portrait, label: face.label };
+    const originalGroom = head.hair === face.nativeHair && head.hairColor === 'groom';
+    if (!usesPresetHair(fighter) && !originalGroom) {
+      const prefix = `/assets/unreal-athlete/hair-bases/${face.id}`;
+      const key = head.hair === 'shaved' ? `${face.id}/shaved` : `${face.id}/${head.hair}/${head.hairColor}`;
+      return { key, baseKey: `${face.id}/shaved`, base: `${prefix}/base.webp`, jacket: `${prefix}/jacket.webp`,
+        head: null, hair: fittedHair(head), fallbackPortrait };
+    }
     return {
       key: face.id, baseKey: face.id, ...face.front, head: null,
-      fallbackPortrait: { key: face.id, portrait: face.portrait, label: face.label },
+      fallbackPortrait,
     };
   }
   if (face.portrait) return { key: face.id, portrait: face.portrait, label: face.label };
   // A face without a published base shows the published athlete, never a wrong head.
   if (!hasBase(head.face)) return PUBLISHED_ATHLETE_PICTURE;
   const key = athleteHeadKey(head);
+  if (!hasRenderedHair(head.hair)) {
+    const bald = athleteHeadKey({ ...head, hair: 'shaved' });
+    return {
+      key, baseKey: athleteHeadKey({ face: head.face, ...face.base }),
+      base: athleteBaseUrl(head.face), jacket: athleteJacketUrl(head.face),
+      head: placed(athleteHeadUrl(bald), athlete.headBox, athlete.width, athlete.height),
+      hair: fittedHair(head),
+    };
+  }
   return {
     key,
     baseKey: athleteHeadKey({ face: head.face, ...athleteFace(head.face).base }),
@@ -130,7 +185,14 @@ export function standingHeadPictures(still, { lead, other }) {
   const pictures = [];
   for (const role of ['lead', 'other']) {
     // An athlete whose face the base does not show keeps the base's head as it is.
-    if (faces[role] !== heads[role].face || isBaseAthleteHead(heads[role])) continue;
+    const face = athleteFace(faces[role]);
+    if (face.id !== heads[role].face || face.portrait) continue;
+    // Additional grooms are registered to the front portrait camera. Use the
+    // face's native haircut for this separate three-quarter camera.
+    if (!hasRenderedHair(heads[role].hair)) {
+      heads[role] = { ...heads[role], hair: face.base.hair };
+    }
+    if (isBaseAthleteHead(heads[role])) continue;
     pictures.push({ role, ...placed(standingHeadUrl(role, athleteHeadKey(heads[role])), standing[role].headBox, standing.width, standing.height) });
   }
   return { key: [base, ...pictures.map((picture) => picture.url)].join('|'), base, layers, heads: pictures };

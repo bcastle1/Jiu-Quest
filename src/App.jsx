@@ -76,7 +76,7 @@ import { techniqueMoves } from './unreal/techniquePicture.js';
 import { unrealClipMoveId } from './unreal/techniqueIds.js';
 import { resolvePreviewPage } from './unreal/characterPreview.js';
 import { usesUnrealAthlete } from './unreal/athlete.js';
-import { athleteFace } from './unreal/athleteHeadOptions.js';
+import { athleteFace, hasRenderedHair } from './unreal/athleteHeadOptions.js';
 import showcaseFighters from './showcaseCards.data.js';
 import unrealStancePictures from './unreal/stancePictures.data.js';
 import { stanceCopy } from './unreal/stances.js';
@@ -1426,10 +1426,16 @@ function Dashboard({
   );
 }
 
-function athleteLookNote(face) {
+function athleteLookNote(face, fighter) {
+  if (face.front && fighter.athleteHairStyled) {
+    return face.standing
+      ? `Your profile and fighter portraits show your selected hairstyle. The Unreal standing view shows ${face.label} with the original haircut. Clips and stance pictures use demonstration athletes.`
+      : 'Your profile and fighter portraits show your selected hairstyle. Grappling scenes use demonstration athletes.';
+  }
   if (face.standing) return 'Your chosen face appears in your portraits and the Unreal standing view. Clips and stance pictures use demonstration athletes.';
   if (face.front) return 'Your fighter wears your selected gi colors and rank belt. Grappling scenes use demonstration athletes.';
   if (face.portrait) return 'Your chosen face appears in your profile and fighter portraits. Grappling scenes use demonstration athletes. You can set your gi colors below.';
+  if (fighter.athleteHair && !hasRenderedHair(fighter.athleteHair)) return 'Your profile and fighter portraits show your selected hairstyle. Standing pictures use this face’s original haircut.';
   return 'Choose this athlete’s face, hair and beard. Your portrait and the Unreal standing picture show this look in Training and the Arena. Clips and stance pictures use demonstration athletes.';
 }
 
@@ -1468,7 +1474,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
 
         <FighterLookPicker value={fighter.look} onChange={(look) => updateFighter({ look })} />
         {unrealLook && (
-          <p className="fighter-look-note">{athleteLookNote(face)}</p>
+          <p className="fighter-look-note">{athleteLookNote(face, fighter)}</p>
         )}
         {unrealLook && <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} />}
 

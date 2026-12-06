@@ -51,20 +51,22 @@ function useAthletePicture(wanted) {
   const [decided, setDecided] = useState({ id: null, shown: null, waiting: false, attempt: 0 });
   const [retry, setRetry] = useState({ id: null, count: 0 });
   const headUrl = wanted.head?.url ?? null;
+  const hairUrl = wanted.hair?.url ?? null;
   // A picture is named by its files; `wanted` is a new object on every render.
-  const id = [wanted.base, wanted.jacket, headUrl ?? ''].join('|');
+  const id = [wanted.base, wanted.jacket, headUrl, hairUrl].join('|');
   const tries = retry.id === id ? retry.count : 0;
   useEffect(() => {
     let mounted = true;
     let timer = null;
     const body = wanted.jacket === PUBLISHED_PICTURE.jacket ? [wanted.base] : [wanted.base, wanted.jacket];
-    const files = [...body, ...(headUrl ? [headUrl] : []), PUBLISHED_PICTURE.jacket, ...SHARED_LAYERS];
+    const headFiles = [headUrl, hairUrl].filter(Boolean);
+    const files = [...body, ...headFiles, PUBLISHED_PICTURE.jacket, ...SHARED_LAYERS];
     Promise.all(files.map(loadFile)).then((arrived) => {
       if (!mounted) return;
       const hasBody = arrived.slice(0, body.length).every(Boolean);
-      const hasHead = !headUrl || arrived[body.length];
+      const hasHead = arrived.slice(body.length, body.length + headFiles.length).every(Boolean);
       const fallback = wanted.fallbackPortrait ?? PUBLISHED_PICTURE;
-      const shown = !hasBody ? fallback : hasHead ? wanted : { ...wanted, key: wanted.baseKey, head: null };
+      const shown = !hasBody ? fallback : hasHead ? wanted : { ...wanted, key: wanted.baseKey, head: null, hair: null };
       // `attempt` only ever grows, and only after a try that followed a failure: a new choice never changes it.
       // `waiting` says another try is on its way.
       const waiting = !arrived.every(Boolean) && tries < RETRY_DELAYS.length;
@@ -108,9 +110,11 @@ function LayeredAthlete({ fighter, belt, className, label, wanted }) {
   // in the browser's cache: a cache that has to ask the server again would let
   // the gi show a moment before the person. Once shown it stays shown; a later
   // choice swaps to files that are already loaded.
-  const [inPage, setInPage] = useState({ base: null, head: null });
+  const [inPage, setInPage] = useState({ base: null, head: null, hair: null });
   const [revealed, setRevealed] = useState(false);
-  const whole = Boolean(shown) && inPage.base === picture.base && (!picture.head || inPage.head === picture.head.url);
+  const whole = Boolean(shown) && inPage.base === picture.base
+    && (!picture.head || inPage.head === picture.head.url)
+    && (!picture.hair || inPage.hair === picture.hair.url);
   if (whole && !revealed) setRevealed(true);
   const settle = (part) => (event) => {
     const file = event.currentTarget.getAttribute('src');
@@ -145,6 +149,7 @@ function LayeredAthlete({ fighter, belt, className, label, wanted }) {
       {layer('jacket')}
       {layer('pants')}
       {layer('belt')}
+      {picture.hair && <img key={`hair-${attempt}`} className="unreal-athlete-hair" src={picture.hair.url} alt="" style={picture.hair.style} draggable={false} onLoad={settle('hair')} onError={settle('hair')} />}
     </span>
   );
 }
