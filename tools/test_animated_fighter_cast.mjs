@@ -52,11 +52,13 @@ try {
     assert.ok(await stage.getByRole('slider', { name: 'Review movement' }).isEnabled());
   }
   const requested = (requests, suffix) => requests.some(url => url.endsWith(suffix));
-  function assertLoaded(requests, id, role, move) {
-    assert.ok(requested(requests, '/' + id + '/' + role + '/Bjj/' + move + '.glb'), 'The real player loads the ' + id + ' ' + role + ' model');
-    assert.ok(requested(requests, '/animated-heads/' + id + '.glb'), 'The selected native head buffer is loaded');
+  function assertLoaded(requests, id, role, move, fitRival = false) {
+    const suffix = fitRival ? '-fitted-rival' : '';
+    assert.ok(requested(requests, '/' + id + '/' + role + suffix + '/Bjj/' + move + '.glb'), 'The real player loads the ' + id + ' ' + role + ' model');
+    if (id === 'classic') assert.ok(requests.every(path => !path.includes('/animated-heads/')), 'Classic keeps the native head');
+    else assert.ok(requested(requests, '/animated-heads/' + id + '.glb'), 'The selected native head buffer is loaded');
     const opposite = role === 'lead' ? 'other' : 'lead';
-    assert.ok(!requested(requests, '/' + id + '/' + opposite + '/Bjj/' + move + '.glb'), 'The other role is not fitted with the player head');
+    assert.ok(!requested(requests, '/' + id + '/' + opposite + suffix + '/Bjj/' + move + '.glb'), 'The other role is not fitted with the player head');
   }
   async function picture(stage, tag) {
     await stage.getByRole('button', { name: 'Side', exact: true }).click();
@@ -101,22 +103,34 @@ try {
   }
   assert.ok(savedFrames[0].some((v,i) => Math.abs(v - savedFrames[1][i]) > 10), 'Two selected faces produce distinguishable pixels at the same pose');
 
+  // Reopen a saved roster with a fitted opponent, keeping the Classic player.
+  await page.evaluate(() => {
+    const roster = JSON.parse(localStorage.getItem('jiuquest:v1'));
+    for (const npc of roster.npcs) Object.assign(npc, { look: 'unreal', athleteFace: 'vivian' });
+    localStorage.setItem('jiuquest:v1', JSON.stringify(roster));
+  });
+  await page.reload();
+  const classicMark = paths.length;
+  await page.getByRole('button', { name: 'Training', exact: true }).click();
+  await ready(page.locator('.training-animation-card .unity-stage'), 'classic');
+  assertLoaded(paths.slice(classicMark), 'classic', 'lead', 'rear_naked_choke', true);
+
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption('omari');
+  await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption('tuya');
   const mark = paths.length;
   await playArena(page, {
     base, moveId: 'double_leg', unity: watchUnity(page), want: seen => seen.opponent >= 1, playerTries: () => false,
     onWin: async win => {
       if (win.performer !== 'opponent') return;
       const stage = page.locator(MAT + ' .unity-stage');
-      await ready(stage, 'omari');
-      assertLoaded(paths.slice(mark), 'omari', 'other', 'double_leg');
-      await picture(stage, 'omari-receiving');
+      await ready(stage, 'tuya');
+      assertLoaded(paths.slice(mark), 'tuya', 'other', 'double_leg', true);
+      await picture(stage, 'fitted-pair-receiving');
     },
   });
   assert.deepEqual(errors, []);
   assert.deepEqual(badAssets, []);
-  console.log('Unity rendered two saved faces, the unchanged Classic path, and the white player receiving in a real Arena exchange.');
+  console.log('Unity rendered two saved faces, a Classic player with both opponent fits, and two fitted fighters in a reversed Arena exchange.');
 } finally {
   await browser.close();
   await server?.close();

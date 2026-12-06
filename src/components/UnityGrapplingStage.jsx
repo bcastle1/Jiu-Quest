@@ -31,7 +31,7 @@ export default function UnityGrapplingStage({ moveId, moveLabel, performerSide =
   const [stageMessage, setStageMessage] = useState('');
   const [reducedMotion, setReducedMotion] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const face = selectedAnimationFace(fighter);
-  const cast = animationCastPath(face, performerSide);
+  const cast = animationCastPath(face, performerSide, selectedAnimationFace(opponent));
   const scene = {
     moveId, performerSide,
     fighter: toUnityAthlete(face ? { ...classicStandIn(fighter), skinTone:animationSkinTone(face) } : fighter, fighterBelt),

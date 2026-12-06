@@ -134,7 +134,7 @@ test('filmed techniques and personalized stances have separate player modules', 
   assert.deepEqual(imports('src/unreal/techniqueClips.js'), ['./techniqueClips.data.js']);
   assert.deepEqual(imports('src/unreal/techniqueClips.data.js'), []);
   assert.deepEqual(imports('src/arena/playbackClip.js'), []);
-  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/standingMedia.js', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', './PersonalizedStance.jsx', './TechniqueFaceCanvas.jsx', '../unreal/clipFace.js', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
+  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/standingMedia.js', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', './PersonalizedStance.jsx', './TechniqueFaceCanvas.jsx', '../unreal/athleteBody.js', '../unreal/clipFace.js', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
   // Having a clip is not an input to renderer selection.
   assert.equal(resolveCombatRenderer('https://jiuquest.com/?clip=standing_stance'), resolveCombatRenderer('https://jiuquest.com/'));
 });

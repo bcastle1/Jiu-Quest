@@ -1,6 +1,7 @@
 import tones from './animationSkinColors.json' with { type: 'json' };
 import { athleteFace } from './athleteHeadOptions.js';
 import { usesUnrealAthlete } from './athlete.js';
+import { hasFeminineBody } from './athleteBody.js';
 
 export function selectedAnimationFace(fighter) {
   return usesUnrealAthlete(fighter) ? athleteFace(fighter.athleteFace).id : null;
@@ -16,8 +17,15 @@ export function animationSkinTone(face) {
   return Object.hasOwn(tones,face) ? tones[face] : null;
 }
 
-// The player's place in the paired model follows the game role, including when receiving.
-export function animationCastPath(face, performerSide) {
-  if (!face || athleteFace(face).id !== face) return null;
-  return '/assets/animation-cast/' + (version ? version + '/' : '') + face + '/' + (performerSide === 'opponent' ? 'other' : 'lead');
+// The same directory names are used by the static builder and both 3D players.
+export function animationCastVariant(face, playerRole, fitRival) {
+  if (!face && !fitRival) return null;
+  if (face && athleteFace(face).id !== face) return null;
+  return (face || 'classic') + '/' + playerRole + (fitRival ? '-fitted-rival' : '');
+}
+
+export function animationCastPath(face, performerSide, rivalFace) {
+  const role = performerSide === 'opponent' ? 'other' : 'lead';
+  const variant = animationCastVariant(face, role, hasFeminineBody(rivalFace));
+  return variant && '/assets/animation-cast/' + (version ? version + '/' : '') + variant;
 }

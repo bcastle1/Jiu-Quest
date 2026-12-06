@@ -11,6 +11,8 @@ Unity 6.3 LTS/URP presents paired animation inside the existing React app. React
 
 For an Unreal athlete, the release builds a small glTF scene description for each face and player role. The scene attaches the selected MetaHuman head to the existing animated head joint. Its geometry, eyes and groom come from the Fighter Creator preset. The paired body and animation buffers are shared by every face. The same model works in the rotatable film opening.
 
+The six female presets use the fuller waist, smoother hip transition and smaller hands from Fighter Creator. Each athlete’s preset selects its own fit, including when the player receives the move. The jacket, belt and trousers use the same lower-torso fit, and the fingers follow the animated wrist. These proportions apply to the paired Unity models and the rotatable Straight Arm Lock opening.
+
 Sixteen paired clips are available in the reviewer. Exact curriculum mappings are deliberately limited to:
 
 | Curriculum move | Paired animation |
