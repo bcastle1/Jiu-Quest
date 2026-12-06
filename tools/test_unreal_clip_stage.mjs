@@ -96,7 +96,7 @@ async function open(options, { abortClips = false } = {}) {
     if (runner.take(entry)) return;
     const url = entry.location.url;
     const count = abortedRequests.get(url) ?? 0;
-    if (count && entry.text === 'Failed to load resource: net::ERR_BLOCKED_BY_CLIENT') {
+    if (count && /^Failed to load resource: net::ERR_BLOCKED_BY_CLIENT(?:\.Inspector)?$/.test(entry.text)) {
       abortedRequests.set(url, count - 1);
       expectedConsoleErrors.push(entry);
       return;
