@@ -403,15 +403,33 @@ test('Dean’s nape remains behind the recolorable collar in both standing roles
   const sharp = loadSharp();
   const pixel = (file, left, top) => sharp(repoFile(`public${standing.folder}/${file}.webp`))
     .extract({ left, top, width: 1, height: 1 }).raw().toBuffer();
-  for (const [role, x, y] of [['lead', 51, 183], ['other', 172, 183]]) {
+  for (const [role, sceneX, sceneY] of [['lead', 540, 247], ['other', 1057, 229]]) {
     const [left, top] = standing[role].headBox;
-    const [base, jacket, head] = await Promise.all([
+    const x = sceneX - left, y = sceneY - top;
+    const overlays = LAID.filter(key => key.startsWith('dean/'));
+    const [base, jacket, heads] = await Promise.all([
       pixel(`${role}-base-dean`, left + x, top + y),
       pixel(`${role}-jacket-dean`, left + x, top + y),
-      pixel(`${role}-dean-shaved-black-none`, x, y),
+      Promise.all(overlays.map(key => pixel(`${role}-${key.replaceAll('/', '-')}`, x, y))),
     ]);
     assert.ok(Math.max(...base) < 60 && Math.min(...jacket) > 160, `${role}: nape covered by tintable cloth`);
-    assert.equal(head[3], 0, `${role}: the shaved head cannot repaint the collar edge`);
+    for (const [index, head] of heads.entries()) {
+      assert.equal(head[3], 0, `${role}: ${overlays[index]} leaves the collar visible`);
+    }
+    const swapped = standingHeadPictures(still, { [role]: withHead({ face: 'dean', hair: '360-waves', hairColor: 'blond', beard: 'none' }) });
+    assert.equal(swapped.layers[`${role}Jacket`], `${standing.folder}/${role}-jacket-dean.webp`);
+    assert.equal(swapped.heads[0].url, `${standing.folder}/${role}-dean-shaved-black-none.webp`);
+    const [groom] = swapped.hairs;
+    assert.ok(groom, `${role}: the transferred waves have a standing sprite`);
+    const sprite = sharp(repoFile(`public${groom.url}`)).ensureAlpha();
+    const { width, height } = await sprite.metadata();
+    const fraction = name => parseFloat(groom.style[name]) / 100;
+    const gx = Math.floor((sceneX / still.width - fraction('left')) / fraction('width') * width);
+    const gy = Math.floor((sceneY / still.height - fraction('top')) / fraction('height') * height);
+    if (gx >= 0 && gx < width && gy >= 0 && gy < height) {
+      const rgba = await sprite.extract({ left: gx, top: gy, width: 1, height: 1 }).raw().toBuffer();
+      assert.equal(rgba[3], 0, `${role}: the transferred short style leaves the collar visible`);
+    }
   }
 });
 
