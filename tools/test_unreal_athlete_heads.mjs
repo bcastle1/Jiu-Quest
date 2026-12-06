@@ -319,7 +319,7 @@ try {
   await nav('Overview');
   await athleteShows(page.locator('.hero-stage.has-athlete .hero-athlete .unreal-athlete'), chosen);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await stillShows('main', chosen, BLACK);
+  assert.equal(await page.locator('.combat-card video').getAttribute('src'), '/assets/home/faceoff.mp4', 'the fixed Overview faceoff remains available after changing the player’s head');
   await nav('Training');
   await athleteShows(page.locator('.belt-mini .unreal-athlete.mini-fighter'), chosen);
   await technique('Guillotine choke');
@@ -331,7 +331,7 @@ try {
   await capture('desktop-training-standing', { fullPage: false });
   await nav('Insights');
   await athleteShows(page.locator('.progress-profile-art .unreal-athlete'), chosen);
-  checks.push('The top bar portrait, the Overview hero and scenario teaser, the Training figure and standing position picture, and the Insights rank path all show the chosen head.');
+  checks.push('The top bar portrait, Overview hero, Training figure and standing picture, and Insights rank path show the chosen head. Scenario Readiness keeps the faceoff video.');
 
   // The Arena: the player's portrait in the scoreboard, the standing position picture, and an honest note on the clip.
   await nav('Arena');

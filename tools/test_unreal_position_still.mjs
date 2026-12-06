@@ -1,5 +1,5 @@
 // Verifies the Unreal position still in the built site in a real browser: where
-// it appears (Training, Arena, Overview), where the classic picture stays, that
+// it appears (Training and Arena), where the classic picture stays, that
 // each athlete is painted in their own gi and belt colors exactly as the layer
 // arithmetic says, that a missing layer falls back to the classic picture, and
 // that the page fits phones. It checks still images composited by the browser.
@@ -99,6 +99,12 @@ async function capture(name) {
   const file = resolve(artifacts, `${name}.png`);
   const data = await page.screenshot({ path: file });
   images.push({ name, path: file, bytes: data.length });
+}
+
+async function overviewFaceoff() {
+  const video = page.locator('.combat-card video');
+  assert.equal(await video.getAttribute('src'), '/assets/home/faceoff.mp4');
+  assert.equal(await video.getAttribute('poster'), '/assets/home/faceoff-poster.webp');
 }
 
 // The stage inside `scope` has settled on one picture and painted it.
@@ -244,11 +250,10 @@ async function stillShown(base) {
 
   // ---- Overview teaser and the Lab ----
   await nav('Overview');
-  stage = await settled('main', 'unreal');
-  await inspect(stage);
+  await overviewFaceoff();
   await nav('Lab');
   stage = await settled('main', 'classic');
-  checks.push('The Overview teaser shows the still; the Lab, whose text describes a grip exchange, keeps the classic picture.');
+  checks.push('Scenario Readiness shows the faceoff video and the Lab keeps its classic grip exchange picture.');
 
   // ---- Arena, with position pictures instead of the Unity player ----
   await page.goto(`${base}/?engine=snapshot`);
@@ -286,6 +291,7 @@ async function stillShown(base) {
   stillRequests.length = 0;
   const designed = await open({ viewport: { width: 1440, height: 900 } }, DESIGNED);
   await page.goto(`${base}/`);
+  await overviewFaceoff();
   await nav('Training');
   await technique('Guillotine choke');
   stage = await settled('main', 'classic');
@@ -298,6 +304,9 @@ async function stillShown(base) {
   blockedLayer = STILL.layers.otherPants;
   const broken = await open({ viewport: { width: 1440, height: 900 } }, PLAYER);
   await page.goto(`${base}/`);
+  await overviewFaceoff();
+  await page.getByRole('button', { name: 'Play faceoff' }).click();
+  await page.waitForFunction(() => document.querySelector('.combat-card video')?.currentTime > 0);
   await nav('Training');
   await technique('Guillotine choke');
   stage = await settled('main', 'classic');
@@ -343,10 +352,10 @@ async function stillHeldBack(base) {
   stage = await settled('main', 'classic');
   assert.match(await stage.locator('.snapshot-position').innerText(), /General reference · exact setup not pictured$/);
   await nav('Overview');
-  await settled('main', 'classic');
+  await overviewFaceoff();
   await nav('Lab');
   await settled('main', 'classic');
-  checks.push('With the standing still held back, a player with the Unreal look sees the classic picture in Training (a standing technique and a rear clinch), in the Overview teaser and in the Lab.');
+  checks.push('With the standing still held back, Training and the Lab show the classic picture, and Scenario Readiness still offers the faceoff video.');
 
   // ---- Arena, with position pictures instead of the Unity player ----
   await page.goto(`${base}/?engine=snapshot`);
