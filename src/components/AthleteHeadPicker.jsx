@@ -7,18 +7,13 @@ import { athleteHairThumb, athleteHeadThumb } from '../unreal/athleteHeads.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import './AthleteHeadPicker.css';
 
-const hairOptions = ATHLETE_HAIRS.map((hair) => {
-  const wearers = ATHLETE_FACES.filter(face => (face.nativeHair ?? face.base?.hair) === hair.id).map(face => face.label);
-  return { ...hair, detail: wearers.join(' and ') };
-});
-
 // A row of buttons with a small picture each: the faces, or the hairstyles.
 function PictureChoice({ label, part, options, value, thumb, onChoose }) {
   return (
     <div className="athlete-head-group" role="group" aria-label={label} data-part={part}>
       <span className="athlete-head-label">{label}</span>
       <div className="athlete-head-options">
-        {options.map((option) => {
+        {options.map((option, index) => {
           const picture = thumb(option.id);
           return (
             <button
@@ -26,14 +21,12 @@ function PictureChoice({ label, part, options, value, thumb, onChoose }) {
               type="button"
               className={value === option.id ? 'active' : ''}
               aria-pressed={value === option.id}
-              aria-label={part === 'hair' ? option.label : undefined}
-              aria-description={part === 'hair' && option.detail ? `Worn by ${option.detail}` : undefined}
+              aria-label={part === 'face' ? `Face ${index + 1}` : undefined}
               data-option={option.id}
               onClick={() => onChoose(part, option.id)}
             >
               {picture && <img src={picture} alt="" width="128" height="128" loading="lazy" draggable={false} />}
-              <strong>{option.label}</strong>
-              {option.detail && <small>{option.detail}</small>}
+              {part === 'hair' && <strong>{option.label}</strong>}
             </button>
           );
         })}
@@ -77,10 +70,10 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
   return (
     <div className="athlete-head-picker">
       {facePicker}
-      <PictureChoice label="Hair" part="hair" options={hairOptions} value={hair} onChoose={choose} thumb={(id) => athleteHairThumb(head.face, id)} />
+      <PictureChoice label="Hair" part="hair" options={ATHLETE_HAIRS} value={hair} onChoose={choose} thumb={(id) => athleteHairThumb(head.face, id)} />
       {face.nativeHair && !authored && (
         <button type="button" className="secondary-button native-hair-reset" onClick={() => onChange({ athleteHairStyled: false })}>
-          Restore {face.label}’s original hair
+          Restore original hairstyle
         </button>
       )}
       <div className="athlete-head-row">

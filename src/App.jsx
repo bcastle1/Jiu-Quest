@@ -1426,8 +1426,9 @@ function Dashboard({
   );
 }
 
-function athleteLookNote(face) {
+function athleteLookNote(face, fighter) {
   if (face.standing) return 'Your portraits and the standing view in Training and the Arena show your chosen face, hairstyle and hair color. Stance animations use demonstration athletes.';
+  if (face.front && fighter.athleteHairStyled) return 'Your profile and fighter portraits show your selected hairstyle. Grappling scenes use demonstration athletes.';
   if (face.front) return 'Your fighter wears your selected gi colors and rank belt. Grappling scenes use demonstration athletes.';
   if (face.portrait) return 'Your chosen face appears in your profile and fighter portraits. Grappling scenes use demonstration athletes. You can set your gi colors below.';
   return 'Choose this athlete’s face, hair and beard. Your portrait and the Unreal standing picture show this look in Training and the Arena. Clips and stance pictures use demonstration athletes.';

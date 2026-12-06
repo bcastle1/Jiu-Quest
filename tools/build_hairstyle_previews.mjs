@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadSharp } from './build_unreal_athlete_heads.mjs';
+import { FACE_THUMB_CROP } from './fit_dean_front_collar.mjs';
 import { ATHLETE_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, hasRenderedHair } from '../src/unreal/athleteHeadOptions.js';
 import { ATHLETE_HEADS, athleteHairThumb, athleteHeadPicture, fittedHairBox, hairColorUrl } from '../src/unreal/athleteHeads.js';
 import hairFit from '../src/unreal/athleteHairFit.json' with { type: 'json' };
@@ -15,7 +16,9 @@ const sharp = loadSharp();
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const disk = (url) => join(publicDir, url);
 const folder = '/assets/unreal-athlete/hairstyles';
-const { values } = parseArgs({ options: { face: { type: 'string', multiple: true }, hair: { type: 'string', multiple: true } } });
+const { values } = parseArgs({ options: {
+  face: { type: 'string', multiple: true }, hair: { type: 'string', multiple: true }, 'thumbnails-only': { type: 'boolean' },
+} });
 function selected(options, ids = options.map(option => option.id)) {
   return ids.map(id => {
     const option = options.find(item => item.id === id);
@@ -75,13 +78,13 @@ async function thumbnails(face) {
     const composed = id === face.nativeHair ? authored : await sharp(front).composite(layers).png().toBuffer();
     const destination = disk(athleteHairThumb(face.id, id));
     await mkdir(dirname(destination), { recursive: true });
-    await sharp(composed).extract({ left: 267, top: 0, width: 324, height: 324 }).resize(144, 144)
+    await sharp(composed).extract(FACE_THUMB_CROP).resize(144, 144)
       .webp({ quality: 90 }).toFile(destination);
   }
 }
 
 await mkdir(disk(`${folder}/colors`), { recursive: true });
-for (const { id } of hairs) {
+for (const { id } of (values['thumbnails-only'] ? [] : hairs)) {
   if (id === 'shaved') continue;
   if (hairFit.styles.includes(id)) {
     for (const face of faces) {
