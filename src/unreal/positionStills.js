@@ -11,11 +11,9 @@
 // athlete on the left, which is the player. The still is a picture of a
 // settled position, never an animation of a technique.
 //
-// The standing layers published now are built from Claude's renders of
-// November 17, 2026 in the dojo set (a straw tatami floor under four
-// rectangular lights) of Codex's five ready-hand passes of November 16: the
-// same frame, camera, pose and colors, another floor and light. See "The dojo
-// set" and "Unreal position stills" in docs/unreal-integration.md.
+// The standing scene uses the first frame of the paired reference sequence.
+// The body, fitted collars and hairstyles for each role share the same camera.
+// The source sequence and the five native capture hashes are in the manifest.
 import stills from './positionStills.data.js';
 import { safeHexColor } from './athlete.js';
 

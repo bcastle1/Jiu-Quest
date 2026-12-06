@@ -55,7 +55,7 @@ for (const pass of ['base', 'lead-gi-white', 'other-gi-white', 'lead-belt-white'
   const file = 'standing/' + pass + '.png';
   await writeFile(join(pack, file), image);
   entries.push({ position: 'standing', pass, file, bytes: entry.bytes, sha256, width: 2560, height: 1440,
-    camera: 'side', sourceClip: null, sourceFrame: 0, sourceSequence: sequence, poseReviewed: false });
+    camera: 'side', sourceClip: 'standing_stance/fighter-side.mp4', sourceFrame: 0, sourceSequence: sequence, poseReviewed: false });
 }
 await writeFile(join(pack, 'positions.json'), JSON.stringify(entries, null, 2));
 const moduleFile = join(review, 'positionStills.data.mjs');

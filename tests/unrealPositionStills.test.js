@@ -88,7 +88,7 @@ test('a still replaces the classic picture only where it is at least as exact', 
 });
 
 test('the crouched standing still is shown with the dojo renders of the ready-hand passes', () => {
-  // These five Athletic V2 reference passes preserve the recorded ready-hand pose and dojo camera.
+  // The five wardrobe passes pin both athletes to the same frame of the reviewed Unreal sequence.
   // To hold a still back again, list it in HELD_UNREAL_POSITION_STILLS and change this test with it.
   assert.deepEqual(HELD_UNREAL_POSITION_STILLS, []);
   assert.throws(() => { HELD_UNREAL_POSITION_STILLS.push('standing'); }, TypeError);
@@ -100,14 +100,16 @@ test('the crouched standing still is shown with the dojo renders of the ready-ha
   assert.equal(chooseUnrealPositionStill(null), null);
   // Holding a still back still works.
   assert.equal(chooseUnrealPositionStill(snapshotOf('standing'), ['standing']), null);
-  // The still is frame 0 of the crouched standing_stance clip, built from the dojo renders of the ready-hand passes.
-  assert.deepEqual([standing.sourceClip, standing.sourceFrame], ['standing_stance/fighter-side.mp4', 0]);
+  // The same native sequence supplies the personalized still and the side-view stance loop.
+  assert.deepEqual([standing.sourceClip, standing.sourceFrame, standing.sourceSequence], [
+    'standing_stance/fighter-side.mp4', 0, '/Game/StandingPortrait_20261205_v3final/LS_StandingReference',
+  ]);
   assert.deepEqual({ ...standing.sources }, {
-    'base.png': '0126176670b6afa8e7b84fb85ff3664ed5723ecb1eaa62bc5560580c4ec5d0ca',
-    'lead-gi-white.png': '5a70156bbaf5234a3b8873e4a1d2b5a2f1a51b857b8d68080550a2974461b912',
-    'other-gi-white.png': '687cefcc81fca89f8103666d6e874f7dff281c9c4e13f0d09eeb34fbe937197e',
-    'lead-belt-white.png': '126fd047db7dce4de44d3ee90d376a2b8dff66dd8443bf8d9806c0a0e80ad7d8',
-    'other-belt-white.png': 'adbcb21447d26638ff8dc002a171d1faf5e90a12ac054bb87c5b62f59a90776c',
+    'base.png': 'e5995cb6b7a7b4e256ba2fa42e1b0b56c76fcd26a3ce5ce90f6178a7e5ec3cf5',
+    'lead-gi-white.png': '180d376c9e8b8b5e221b344ad6664471968afd6321629883e1aae45e82117b54',
+    'other-gi-white.png': '240c9cfa493f7040af674ded8ceda861c83e3de45b72ede7f324229119a961bc',
+    'lead-belt-white.png': '84f612f14c450bafb804d07ce6d4f10e850ccecd80d5859c62c0a6e34cad3e0f',
+    'other-belt-white.png': '69b0882cd52a0f162862b24c6dc0a53d03b9a85563237c19bad3992144d2671c',
   });
 });
 

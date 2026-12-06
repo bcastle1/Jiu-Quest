@@ -80,8 +80,8 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   let worn = 'Each athlete wears their selected gi colors, hair, skin tone, belt, emblem and aura.';
   let caption = 'Position snapshot · your appearance';
   if (preset?.standing && showStill) {
-    worn = `The athlete wearing your gi and belt colors has your selected ${preset.label} face, hairstyle and hair color.`;
-    caption = `Unreal Engine · ${preset.label} · your hair, gi and belt colors`;
+    worn = 'The athlete wearing your gi and belt colors has your selected face, hairstyle and hair color.';
+    caption = 'Unreal Engine · your face, hair, gi and belt colors';
   } else if (preset?.portrait && (showStill || !fighter.athleteHairStyled)) {
     worn = 'Demonstration athletes wear the selected gi and belt colors.';
     caption = 'Demonstration athletes · your gi and belt colors';

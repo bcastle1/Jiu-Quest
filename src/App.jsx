@@ -1469,7 +1469,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
 
         <FighterLookPicker value={fighter.look} onChange={(look) => updateFighter({ look })} />
         {unrealLook && (
-          <p className="fighter-look-note">{athleteLookNote(face)}</p>
+          <p className="fighter-look-note">{athleteLookNote(face, fighter)}</p>
         )}
         {unrealLook && <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} />}
 
