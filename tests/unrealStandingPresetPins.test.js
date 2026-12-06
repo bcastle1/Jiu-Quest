@@ -11,6 +11,9 @@ import { PRESET_FACES } from '../src/unreal/athleteHeadOptions.js';
 import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import { standingHeadPictures } from '../src/unreal/athleteHeads.js';
 import { standingGroomCut, standingHeadCut } from '../src/unreal/standingAnimationAppearance.js';
+import { addStandingHands } from '../src/unreal/standingBodyFit.js';
+import sidePose from '../tools/standing_hairstyle_pose.json' with { type: 'json' };
+import frontPose from '../tools/standing_front_hairstyle_pose.json' with { type: 'json' };
 import stills from '../src/unreal/positionStills.data.js';
 import { fittedStandingEyes, fittedStandingJackets, fittedStandingSprite } from '../src/unreal/standingPoseFit.js';
 import fit from '../src/unreal/standingFit.json' with { type: 'json' };
@@ -224,28 +227,75 @@ test('the braid around Jelena’s bun stays visible when her hair moves or chang
   }
 });
 
-test('the chosen body fit changes the chest, waist and hips inside the native torso for both standing cameras', async () => {
+const standingCameras = { standing: sidePose, 'standing-front': frontPose };
+
+test('both standing cameras shorten the visible fingers around their registered wrist pivots', async () => {
   const sharp = loadSharp();
-  // The four boxes come from the native frame-zero shoulder and pelvis projections.
+  // Wrist pixels from the native skeleton and visible fingertip edges from the unfitted Celeste frame.
+  const probes = {
+    standing: {lead:[[611,409,708,401], [546,468,637,487]], other:[[1024,459,928,475], [962,417,870,413]]},
+    'standing-front': {lead:[[677,464,750,496], [705,528,768,516]], other:[[991,484,949,520], [883,449,833,452]]},
+  };
+  for (const [camera, roles] of Object.entries(probes)) {
+    for (const [role, samples] of Object.entries(roles)) {
+      const {hands} = standingCameras[camera].bodyFits[role];
+      assert.deepEqual(hands.map(hand => hand.wrist.map(Math.round)), samples.map(row => row.slice(0, 2)));
+      const offsets = new Map();
+      addStandingHands(hands, (x, y, dx, dy) => {
+        if (samples.some(([wx, wy]) => x === wx && y === wy)) offsets.set(x+','+y, Math.hypot(dx, dy));
+      });
+      const frames = await Promise.all(['', 'feminine/'].map(prefix => sharp(readFileSync(new URL(
+        `../public/assets/unreal-positions/${camera}/${prefix}hair-bases/celeste/${role}-base.webp`, import.meta.url
+      ))).raw().toBuffer()));
+      for (const [wx, wy, tipX, tipY] of samples) {
+        const name = `${camera} ${role} wrist ${wx},${wy}`;
+        assert.ok(offsets.get(wx+','+wy) < 0.1, name+' stays at its native joint');
+        const wristPixel = 3*(wy*1620+wx);
+        for (let i = wristPixel; i < wristPixel+3; i++) {
+          assert.ok(Math.abs(frames[0][i]-frames[1][i]) <= 5, name+' preserves the photographed wrist');
+        }
+        const spans = frames.map(pixels => {
+          let farthest = 0;
+          for (let y = tipY-6; y <= tipY+6; y++) {
+            for (let x = tipX-7; x <= tipX+7; x++) {
+              const i = 3*(y*1620+x);
+              const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+              if (r > 60 && r > 1.15*g && g >= .9*b) farthest = Math.max(farthest, Math.hypot(x-wx, y-wy));
+            }
+          }
+          return farthest;
+        });
+        // A finger partly obscured by the near sleeve has a shorter visible edge change.
+        assert.ok(spans[1] > spans[0]*.85 && spans[0]-spans[1] >= 2, name+' has a shorter visible fingertip span ' + spans);
+      }
+    }
+  }
+});
+
+test('the chosen body fit changes the chest, waist and hips while preserving the scene outside torso and hands', async () => {
+  const sharp = loadSharp();
+  // The torso bounds were measured from the frame-zero shoulder and pelvis projections.
   const torsos = {
     standing: { lead:[221,263,371,377], other:[991,238,394,391] },
     'standing-front': { lead:[377,337,358,397], other:[878,306,298,309] },
   };
-  for (const [camera,roles] of Object.entries(torsos)) {
+  for (const [camera, {bodyFits}] of Object.entries(standingCameras)) {
     const folder = new URL('../public/assets/unreal-positions/'+camera+'/',import.meta.url);
-    for (const [role,[left,top,width,height]] of Object.entries(roles)) {
+    for (const [role, {box, hands}] of Object.entries(bodyFits)) {
+      assert.deepEqual(box, torsos[camera][role]);
+      const [left,top,width,height] = box;
       const name=camera+' '+role;
       const material=(fit,layer) => sharp(readFileSync(new URL(
         (fit?'feminine/':'')+'hair-bases/celeste/'+role+'-'+layer+'.webp',folder)));
       const [normal,fitted]=await Promise.all([false,true].map(fit=>material(fit,'base').raw().toBuffer()));
-      // Compare the entire scene outside the selected role's calibrated torso,
-      // including its unchanged head, the other fighter and the floor.
-      for(let y=0;y<1080;y++) {
-        const start=y*1620*3, end=start+1620*3;
-        const same=(a,b)=>normal.subarray(a,b).equals(fitted.subarray(a,b));
-        if(y<top || y>=top+height) assert.ok(same(start,end),name+' changed outside its torso at row '+y);
-        else assert.ok(same(start,start+left*3) && same(start+(left+width)*3,end),name+' changed another role at row '+y);
+      const outside = Buffer.from(fitted);
+      for (const [x,y,w,h] of [box, ...hands.map(hand => hand.box)]) {
+        for (let row = y; row < y+h; row++) {
+          const start = 3*(row*1620+x);
+          normal.copy(outside, start, start, start+3*w);
+        }
       }
+      assert.ok(outside.equals(normal), name+' changed outside its registered torso and hands');
       const jackets=await Promise.all([false,true].map(fit=>material(fit,'jacket').extractChannel('green').raw().toBuffer()));
       const [before,after]=jackets;
       for(const [region,low,high] of [['chest',.14,.38],['waist',.38,.72],['hip',.72,.95]]) {

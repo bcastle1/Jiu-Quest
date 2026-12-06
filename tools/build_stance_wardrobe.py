@@ -76,16 +76,43 @@ def trim(image,threshold=0):
 
 def fit_alpha(alpha, fit):
     """Use the same inverse bilinear sample as the browser's fitted body."""
-    left,top,width,height = fit["box"]
+    torso_x,torso_y,torso_w,torso_h = fit["box"]
+    boxes = [fit["box"], *(hand["box"] for hand in fit.get("hands", []))]
+    left,top = np.min([box[:2] for box in boxes],axis=0)
+    right,bottom = np.max([[x+w,y+h] for x,y,w,h in boxes],axis=0)
+    width,height = right-left,bottom-top
     if width<=0 or height<=0:
         return alpha
-    y,x = np.mgrid[top:top+height,left:left+width]
+    y,x = np.mgrid[top:bottom,left:right]
     dx = np.zeros_like(x,dtype=float)
     dy = np.zeros_like(y,dtype=float)
+    torso = (x>=torso_x)&(x<torso_x+torso_w)&(y>=torso_y)&(y<torso_y+torso_h)
     for cx,cy,rx,ry,ox,oy in fit["points"]:
-        influence = np.maximum(0,1-((x-cx)/rx)**2-((y-cy)/ry)**2)**2
+        influence = np.maximum(0,1-((x-cx)/rx)**2-((y-cy)/ry)**2)**2 * torso
         dx += influence*ox
         dy += influence*oy
+    # Identical to addStandingHands in the canvas and neutral plate builder.
+    total = np.zeros_like(dx)
+    hand_dx,hand_dy = np.zeros_like(dx),np.zeros_like(dy)
+    hands=fit.get("hands", [])
+    for index,hand in enumerate(hands):
+        cx,cy=hand["center"]
+        ax,ay=hand["axis"]
+        half_x,half_y=hand["half"]
+        u,v=x-cx,y-cy
+        distance=np.maximum(abs(ax*u+ay*v)-half_x,abs(ax*v-ay*u)-half_y)
+        t=np.clip(1-distance/hand["feather"],0,1)
+        weight=t*t*(3-2*t)
+        if len(hands)==2:
+            other=hands[1-index]
+            radius=max(4., min(other["half"])*.55)
+            away=np.clip(np.hypot(x-other["wrist"][0],y-other["wrist"][1])/radius,0,1)
+            weight*=away*away*(3-2*away)
+        hand_dx+=(hand["wrist"][0]-x)*weight
+        hand_dy+=(hand["wrist"][1]-y)*weight
+        total+=weight
+    dx+=hand_dx*(1/.92-1)/np.maximum(1,total)
+    dy+=hand_dy*(1/.92-1)/np.maximum(1,total)
     sx = np.clip(x-dx,0,alpha.shape[1]-1)
     sy = np.clip(y-dy,0,alpha.shape[0]-1)
     ix,iy = sx.astype(int),sy.astype(int)
@@ -317,7 +344,7 @@ def registered(state,camera,fov,crop):
         head=np.asarray(row['worldJoints']['head'])
         face={key:point for key,point in row['faceLandmarksWorldCm'].items()
               if np.linalg.norm(np.asarray(point)-head)<30}
-        values={**row['worldJoints'],**face}
+        values={**row['worldJoints'],**row.get('handLandmarksWorldCm',{}),**face}
         screen,depth=project(list(values.values()),camera,fov,crop,SIZE)
         projected[role]={k:[*screen[i],depth[i]] for i,k in enumerate(values)}
     return projected

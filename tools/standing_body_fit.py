@@ -20,6 +20,42 @@ def axes(joints):
     return pelvis, np.column_stack((right,up)), height
 
 
+def hand_fits(joints, height):
+    """Project a soft-edged rectangle around each posed palm and its fingertips."""
+    hands = []
+    digits = ("index", "middle", "ring", "pinky", "thumb")
+    for side in ("l", "r"):
+        # Archived captures can omit the finger chains for one or both hands.
+        if any(f"{digit}_0{n}_{side}" not in joints for digit in digits for n in (1, 2, 3)):
+            continue
+        wrist = np.asarray(joints["hand_" + side][:2])
+        fingers = []
+        for digit in digits:
+            bones = [np.asarray(joints[f"{digit}_0{n}_{side}"][:2]) for n in (1, 2, 3)]
+            # The native distal joint is at the base of the fingertip.
+            fingers.extend([*bones, bones[2] + .85 * (bones[2] - bones[1])])
+        axis = np.mean(fingers, axis=0) - wrist
+        length = np.linalg.norm(axis)
+        axis = axis / length if length > 1 else np.array([1., 0.])
+        basis = np.stack((axis, [-axis[1], axis[0]]))
+        local = (np.array([wrist, *fingers]) - wrist) @ basis.T
+        pad = max(3., height * .032)
+        low, high = local.min(axis=0) - pad, local.max(axis=0) + pad
+        center = wrist + ((low + high) / 2) @ basis
+        half = (high - low) / 2
+        feather = max(4., height * .048)
+        extent = (half + feather) @ np.abs(basis)
+        start = np.maximum([0, 0], np.floor(center - extent)).astype(int)
+        end = np.minimum([1620, 1080], np.ceil(center + extent)).astype(int)
+        if np.all(end > start):
+            rounded = lambda point: [round(float(n), 4) for n in point]
+            hands.append({"box": [*start.tolist(), *(end-start).tolist()],
+                          "wrist": rounded(wrist), "center": rounded(center),
+                          "axis": rounded(axis), "half": rounded(half),
+                          "feather": round(feather, 4)})
+    return hands
+
+
 def body_fit(role, camera, site_joints, facing=None, frontness=None, back=None):
     """Return site-space {box,points,light}; dx,dy are destination minus source.
 
@@ -89,6 +125,10 @@ def body_fit(role, camera, site_joints, facing=None, frontness=None, back=None):
                               for x in (left,right) for y in (top,bottom)])
         lower = np.maximum(lower,np.rint(corners.min(axis=0)).astype(int))
         upper = np.minimum(upper,np.rint(corners.max(axis=0)).astype(int))
-    return {"box": [int(lower[0]),int(lower[1]),int(upper[0]-lower[0]),int(upper[1]-lower[1])],
+    fit = {"box": [int(lower[0]),int(lower[1]),int(upper[0]-lower[0]),int(upper[1]-lower[1])],
             "points":[[round(float(n),3) for n in row] for row in points],
             "light":[[round(float(n),4) for n in row] for row in lights]}
+    hands = hand_fits(site_joints, height)
+    if hands:
+        fit["hands"] = hands
+    return fit
