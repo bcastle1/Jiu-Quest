@@ -1,4 +1,4 @@
-"""Render the two neutral stance views and their greeting from the accepted standing pose.
+"""Render the native neutral stance camera views and greeting from the accepted pose.
 
 Run with the native Movie Render Queue job runner. Supply the capture root,
 accepted side Level Sequence, local bone-offset JSON and view via the
@@ -17,7 +17,8 @@ import unreal
 ROOT = Path(os.environ["JIUQUEST_NATIVE_ROOT"])
 SEQUENCE = os.environ["JIUQUEST_STANDING_SEQUENCE"]
 config = Path(os.environ["JIUQUEST_STANDING_OFFSETS"]).read_bytes()
-offsets = json.loads(config)
+recipe = json.loads(config)
+offsets = recipe.get("roles", recipe)
 folder = SEQUENCE.rsplit("/", 1)[0]
 destination = folder + "/Arena_" + hashlib.sha256(config).hexdigest()[:10]
 job = "reference_stance_clip"
@@ -101,6 +102,8 @@ def sequence_for(source, greeting):
             for section in track.get_sections():
                 params = section.get_editor_property("params")
                 original = params.animation
+                if original is None:
+                    continue
                 role = original.get_name().rsplit("_", 1)[-1]
                 assert role in offsets, "Unexpected skeletal animation " + original.get_name()
                 if greeting:
@@ -117,7 +120,8 @@ def sequence_for(source, greeting):
 
 def shot():
     view = os.environ["JIUQUEST_STANDING_VIEW"]
-    assert view in {"standing-stance-fighter-side", "standing-stance-fighter-front", "match-greeting-fighter-side"}
+    assert view in {"standing-stance-fighter-side", "standing-stance-fighter-front",
+                    "standing-stance-opponent-side", "standing-stance-opponent-front", "match-greeting-fighter-side"}
     path = ROOT / "out" / ("athletic-motion-20261118-final-nape-v1-" + view) / "report.json"
     spec = json.loads(path.read_text(encoding="utf-8-sig"))["spec"]
     greeting = view.startswith("match-greeting")
@@ -126,7 +130,7 @@ def shot():
     else:
         spec["sequence"] = sequence_for(spec["sequence"], greeting)
     if spec.get("probeSequence"):
-        spec["probeSequence"] = SEQUENCE
+        spec["probeSequence"] = sequence_for(spec["probeSequence"], False) if "opponent" in view else SEQUENCE
     if greeting:
         spec["frames"] = [frame for frame in spec["frames"] if frame < 20 or frame >= 79]
     spec.update(job=job, stem="pose-{frame:04d}", spatialSamples=32, renderWarmUp=32,
