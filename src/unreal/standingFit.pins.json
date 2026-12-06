@@ -1,0 +1,17 @@
+{
+  "before": {
+    "ref__base": "e5995cb6b7a7b4e256ba2fa42e1b0b56c76fcd26a3ce5ce90f6178a7e5ec3cf5",
+    "ref__lead-gi-white": "180d376c9e8b8b5e221b344ad6664471968afd6321629883e1aae45e82117b54",
+    "ref__other-gi-white": "240c9cfa493f7040af674ded8ceda861c83e3de45b72ede7f324229119a961bc",
+    "ref__lead-belt-white": "84f612f14c450bafb804d07ce6d4f10e850ccecd80d5859c62c0a6e34cad3e0f",
+    "ref__other-belt-white": "69b0882cd52a0f162862b24c6dc0a53d03b9a85563237c19bad3992144d2671c"
+  },
+  "after": {
+    "ref__base": "7a2e3a6a4b0dec6000b7a433e7c067fc483ce24a50ad4161cb2b91b4fbd0008d",
+    "ref__lead-gi-white": "ad0e2674e265817d7b42c506079569aeff96d3036974398dfc165521b12152bc",
+    "ref__other-gi-white": "f10f85db8b632c047b5b248738151b5b5512110eefc81247fecc2771b167dee6",
+    "ref__lead-belt-white": "181c94b7bfecc50eb7da0ac931678bd745e95272458cf3c46fd7604de2207a6b",
+    "ref__other-belt-white": "d03fd1baa2077bc8c6ad17771c5ea29e66430c4c5154d18e8b4db04faa5b22b9"
+  },
+  "patchSetSha256": "9b95ab63590a7b1333c0fecca86e02750d218bae4e23c18e0bc140a647164320"
+}

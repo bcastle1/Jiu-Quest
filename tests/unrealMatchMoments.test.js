@@ -285,7 +285,7 @@ test('the Arena asks the stage for the greeting only at the idle standing start,
   // Focus elsewhere in the mat window, such as the stance loop's controls when no greeting could show, is left alone.
   assert.match(arena, /const greetingStage = matRef\.current\?\.querySelector\('\.unreal-clip-stage\[data-kind="moment"\]'\);\r?\n\s+if \(greetingStage\?\.contains\(document\.activeElement\)\) chooseRef\.current\?\.focus\(\{ preventScroll: true \}\);\r?\n\s+endGreeting\(\);/);
   assert.doesNotMatch(arena, /matRef\.current\?\.contains\(/);
-  assert.match(arena, /onChange=\{\(stance\) => \{\r?\n\s+onStanceChange\(stance\);\r?\n(?:\s+\/\/[^\n]*\r?\n)+\s+endGreeting\(\);/);
+  assert.match(arena, /onChange=\{\(stance\) => \{\s*showNamedStance\(stance\);\s*onStanceChange\(stance\);\s*(?:\/\/[^\n]*\n\s*)*endGreeting\(\);/);
   assert.equal(arena.match(/\bendGreeting\(\)/g).length, 2, 'when the greeting is over, and when the stance changes');
   // A new opponent resets the match without it.
   const reset = /const changeOpponent = \(event\) => \{(?<body>[\s\S]*?)\n {2}\};/.exec(arena)?.groups.body;

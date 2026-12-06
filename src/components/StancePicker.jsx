@@ -7,7 +7,7 @@ import './StancePicker.css';
 // what the picture above is showing when it cannot show the chosen stance yet.
 // The note is plain text: whoever changes the stance announces the change, so
 // a screen reader hears it once.
-export default function StancePicker({ value, onChange, note = null }) {
+export default function StancePicker({ value, onChange, onReselect, note = null }) {
   const name = useId();
   const current = findStance(value);
   return (
@@ -26,6 +26,7 @@ export default function StancePicker({ value, onChange, note = null }) {
               value={option.stance}
               aria-label={option.label}
               checked={option.stance === current.stance}
+              onClick={option.stance === current.stance ? () => onReselect?.(option.stance) : undefined}
               onChange={() => onChange(option.stance)}
             />
             <img src={option.picture} alt="" width={option.width} height={option.height} loading="lazy" decoding="async" />

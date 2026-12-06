@@ -9,11 +9,40 @@
   isolation: isolate;
 }
 
+.standing-idle-filter {
+  position: absolute;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .unreal-position-still.is-ready {
+    filter: var(--standing-idle, none);
+  }
+}
+
 .unreal-position-still > img {
   display: block;
   /* Stretched to the box exactly like the layers, so they stay aligned. */
   width: 100%;
   height: 100%;
+}
+
+.unreal-standing-shoulder {
+  position: absolute;
+  background-size: 100% 200%;
+  background-repeat: no-repeat;
+  background-position: top;
+  pointer-events: none;
+}
+
+.unreal-position-layer > .unreal-standing-shoulder {
+  background-position: bottom;
+  background-color: inherit;
+  background-blend-mode: multiply;
+}
+
+.unreal-position-still:not(.is-ready) > .unreal-standing-shoulder {
+  visibility: hidden;
 }
 
 /* The head a player chose: a small picture laid over that athlete's head in the

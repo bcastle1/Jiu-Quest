@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { STANDING_MEDIA_DIRECTORIES } from '../src/unreal/standingMedia.js';
@@ -9,7 +9,122 @@ import test from 'node:test';
 import { loadSharp } from '../tools/build_unreal_athlete_heads.mjs';
 import proofs from '../src/unreal/athletePresetStanding.pins.json' with { type: 'json' };
 import { PRESET_FACES } from '../src/unreal/athleteHeadOptions.js';
+import { hasFeminineBody } from '../src/unreal/athleteBody.js';
+import { standingHeadPictures } from '../src/unreal/athleteHeads.js';
 import stills from '../src/unreal/positionStills.data.js';
+import { fittedStandingEyes, fittedStandingJackets, fittedStandingSprite } from '../src/unreal/standingPoseFit.js';
+import fit from '../src/unreal/standingFit.json' with { type: 'json' };
+import eyeTiles from '../src/unreal/standingEyeTiles.json' with { type: 'json' };
+import fitProof from '../src/unreal/standingFit.pins.json' with { type: 'json' };
+
+test('the fitted artwork is pinned to the five revised wardrobe captures', () => {
+  const passes = ['ref__base', 'ref__lead-belt-white', 'ref__lead-gi-white', 'ref__other-belt-white', 'ref__other-gi-white'];
+  assert.deepEqual(Object.keys(fitProof.after).sort(), passes);
+  assert.deepEqual(Object.keys(fitProof.before).sort(), passes);
+  for (const pass of passes) {
+    assert.match(fitProof.after[pass], /^[a-f0-9]{64}$/);
+    assert.notEqual(fitProof.after[pass], fitProof.before[pass], pass);
+  }
+  const folder = new URL('../public/assets/unreal-positions/standing/shoulders/', import.meta.url);
+  const names = readdirSync(folder, {recursive:true}).map(name => name.replaceAll('\\', '/')).filter(name => name.endsWith('.webp')).sort();
+  const hash = createHash('sha256');
+  for (const name of names) {
+    const bytes = readFileSync(new URL(name, folder));
+    hash.update(name + ' ' + createHash('sha256').update(bytes).digest('hex') + '\n');
+  }
+  assert.equal(names.length, 100);
+  assert.equal(hash.digest('hex'), fitProof.patchSetSha256);
+});
+
+test('each rendered head uses its own iris tile in the same crop and hairstyle', async () => {
+  const sharp = loadSharp();
+  const still = stills.find(entry => entry.position === 'standing');
+  for (const [role, faces] of Object.entries(eyeTiles)) {
+    for (const { box, names } of Object.values(faces)) {
+      assert.equal(names.length, 36);
+      const patches = names.map(name => {
+        const url = '/assets/unreal-positions/standing/heads/' + name + '.webp';
+        const [eye] = fittedStandingEyes(still, [{ role, url }]);
+        return eye;
+      });
+      assert.equal(new Set(patches.map(patch => patch.style.backgroundPosition)).size, names.length);
+      assert.equal(new Set(patches.map(patch => patch.url)).size, 1);
+      const { width, height, hasAlpha } = await sharp(readFileSync(new URL('../public' + patches[0].url, import.meta.url))).metadata();
+      assert.deepEqual([width, height, hasAlpha], [box[2] * names.length, box[3], true]);
+    }
+  }
+});
+
+test('every saved neutral outfit has a matching dark and tintable patch in each role', async () => {
+  const still = stills.find(entry => entry.position === 'standing');
+  const sharp = loadSharp();
+  for (const role of ['lead', 'other']) {
+    const layer = role + 'Jacket';
+    const sources = [{ [layer]: still.layers[layer] }, { [layer]: '/assets/unreal-positions/standing/heads/' + role + '-jacket-dean.webp' }];
+    for (const { id } of PRESET_FACES) {
+      for (const styled of [false, true]) {
+        const fighter = { athleteFace: id, athleteHair: 'shaved', athleteHairStyled: styled };
+        const { layers } = standingHeadPictures(still, { [role]: fighter });
+        const patch = fittedStandingJackets(still, layers).find(candidate => candidate.layer === layer);
+        assert.equal(patch.url.includes('/feminine/'), hasFeminineBody(id), id);
+        assert.equal(patch.waistUrl.includes('/feminine/'), hasFeminineBody(id), id);
+        sources.push(layers);
+      }
+    }
+    for (const layers of sources) {
+      const patch = fittedStandingJackets(still, layers).find(candidate => candidate.layer === layer);
+      for (const url of [patch.url, patch.waistUrl]) {
+        const meta = await sharp(readFileSync(new URL('../public' + url, import.meta.url))).metadata();
+        const [, , width, height] = fit[role].box;
+        assert.deepEqual([meta.width, meta.height], [width, height * 2], url);
+      }
+    }
+    const point = fittedStandingSprite({ role, style: { left:'32%', top:'5%', width:'12%', height:'15%' } }, still);
+    assert.ok(point.transform.includes('matrix(') && !point.transform.includes('NaN'));
+  }
+});
+
+test('standing head and hair registration follows the native eye and nose landmarks', () => {
+  // Measured independently on the paired camera before and after the head pitch,
+  // in the native frame. The web artwork crops 510 px at the left and 255 at the top.
+  const points = {
+    lead: [[1155.853,462.9343,1155.8163,463.1554], [1170.9122,485.6202,1168.6748,486.9655]],
+    other: [[1459.377,449.1386,1459.4492,449.3534], [1447.9814,474.4596,1450.384,475.4064]],
+  };
+  for (const [role, landmarks] of Object.entries(points)) {
+    const [a, b, tx, c, d, ty] = fit[role].transform;
+    for (const [x0, y0, x1, y1] of landmarks) {
+      const x = x0 - 510, y = y0 - 255;
+      assert.ok(Math.hypot(a*x+b*y+tx - (x1-510), c*x+d*y+ty - (y1-255)) < 1, role);
+    }
+  }
+});
+
+test('the revised camera plates preserve the selected body at the chest and waist in both roles', async () => {
+  const sharp = loadSharp();
+  const root = new URL('../public/assets/unreal-positions/standing/shoulders/', import.meta.url);
+  for (const [role, { box: [left, top, width, height] }] of Object.entries(fit)) {
+    const jacket = async path => sharp(readFileSync(new URL(path, root)))
+      .extract({left: 0, top: height, width, height}).extractChannel('green').raw().toBuffer();
+    const baseline = await jacket(`hair-bases/aoi/${role}-jacket.webp`);
+    function edge(pixels, row, fromRight) {
+      const [lo, hi] = role === 'lead' ? [120, 415] : [610, 940];
+      for (let x = fromRight ? hi : lo; x >= lo && x <= hi; x += fromRight ? -1 : 1) {
+        const local = Math.round(x*1.5) - left;
+        if (local >= 0 && local < width && pixels[(Math.round(row*1.5)-top)*width+local] > 68) return x;
+      }
+      assert.fail('Missing jacket edge at ' + role + ' ' + row);
+    }
+    for (const { id } of PRESET_FACES.filter(face => hasFeminineBody(face.id))) {
+      const fitted = await jacket(`feminine/hair-bases/${id}/${role}-jacket.webp`);
+      for (const [row, front, minimum] of [[240, true, 3], [285, false, 12]]) {
+        const fromRight = (role === 'lead') === front;
+        const travel = edge(fitted, row, fromRight) - edge(baseline, row, fromRight);
+        assert.ok(travel*(role === 'lead' ? 1 : -1) >= minimum, `${id} ${role} at row ${row}`);
+      }
+    }
+  }
+});
 
 test('both standing roles publish the verified natural and hairless assets for every preset', () => {
   const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
