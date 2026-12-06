@@ -86,3 +86,35 @@ test('each Leg Hook fighter keeps their blue belt when only the partner is fitte
     assert.ok(sampled > 100, 'the source patch contains visible blue belt material');
   }
 });
+
+test('retracted takedown fingertips expose the original studio or mat without a skin-colored rim', async () => {
+  const sharp = loadSharp();
+  // Native 1280px film coordinates. Each point lay on a filmed finger edge,
+  // immediately outside the fitted silhouette. Only its owner can uncover it.
+  for (const [name, frame, owner, points] of [
+    ['double-leg', 20, 'white', [[659, 311], [628, 364], [629, 364]]],
+    ['double-leg', 20, 'blue', [[662, 276], [677, 276], [660, 352]]],
+    ['leg-hook', 55, 'blue', [[768, 222], [768, 223], [764, 226]]],
+  ]) {
+    const body = await json('body-' + name);
+    for (const role of ['white', 'blue']) {
+      const sheet = body[role].sheets.find(s => s.firstFrame <= frame && frame < s.firstFrame + s.cells.length);
+      const [sx, sy, width, height, left, top] = sheet.cells[frame - sheet.firstFrame];
+      const pixels = await sharp(await readFile(new URL('.' + sheet.src, assets)))
+        .extract({ left: sx, top: sy, width, height }).ensureAlpha().raw().toBuffer();
+      for (const [x, y] of points) {
+        const within = x >= left && x < left + width && y >= top && y < top + height;
+        const i = 4 * ((y - top) * width + x - left);
+        const [r, g, b, a] = within ? pixels.subarray(i, i + 4) : [0, 0, 0, 0];
+        const label = `${name} ${role} at ${x},${y}`;
+        if (role !== owner) {
+          assert.equal(a, 0, label);
+          continue;
+        }
+        assert.equal(a, 255, label);
+        if (name === 'double-leg') assert.ok(Math.max(r, g, b) < 16, 'black studio behind ' + label);
+        else assert.ok(r > 140 && g > r && b >= r, 'gray-green mat behind ' + label);
+      }
+    }
+  }
+});

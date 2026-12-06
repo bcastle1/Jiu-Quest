@@ -82,15 +82,13 @@ function drawPlate(ctx, plate, frame) {
   ctx.drawImage(plate.image, (frame % columns) * w, Math.floor(frame / columns) * h, w, h, origin[0], origin[1], w, h);
 }
 
-// Remove source-sized sleeves and hands from the head overlays wherever a
-// chosen body moved those pixels. Only its newly fitted foreground covers
-// the selected face. The same cutout keeps the native head-cleanup pass from
-// restoring an unfitted garment below the face.
-function drawFaceLayer(ctx, art, plate, frame, patches, foreground = false) {
+// Preserve foreground outside the fitted bodies and restore the registered
+// foreground that moved with them across the selected head.
+function drawFaceForeground(ctx, art, plate, frame, patches) {
   if (!plate || !patches.length) { drawPlate(ctx, plate, frame); return; }
   const native = plate.cells ? plate.cells[frame] : [
     0,0,plate.tileWidth,plate.tileHeight,...(plate.origins[frame] || [0,0])];
-  const covers = foreground ? patches.map(p => p.foreground).filter(Boolean) : [];
+  const covers = patches.map(p => p.foreground).filter(Boolean);
   const areas = [native, ...covers.map(p => p.cell)].filter(cell => cell?.[2] && cell[3]);
   if (!areas.length) return;
   const left = Math.min(...areas.map(cell => cell[4])), top = Math.min(...areas.map(cell => cell[5]));
@@ -136,7 +134,9 @@ export function paintClipFace(ctx, art, frame, patches = []) {
   const {track} = art;
   const [cx, cy, width, height, roll, yaw, opacity] = track.poses[frame];
   if (!opacity || width <= 0 || height <= 0) return;
-  drawFaceLayer(ctx, art, art.cleanup, frame, patches);
+  // The clean plate supplies the collar and mat behind the replacement head,
+  // including where a smaller fingertip reveals more of that background.
+  drawPlate(ctx, art.cleanup, frame);
   function drawFlat(target) {
     const score = candidate => angleDistance(candidate.yaw,yaw) + (candidate.flip ? 8 : 0);
     const {view,flip} = art.views.reduce((best, candidate) => score(candidate) < score(best) ? candidate : best);
@@ -152,5 +152,5 @@ export function paintClipFace(ctx, art, frame, patches = []) {
   if (!drawAngledClipHead(ctx, art.angled, track.poses[frame], track.pitch?.[frame], track.brightness?.[frame] ?? 1, drawFlat)) {
     drawFlat(ctx);
   }
-  drawFaceLayer(ctx, art, art.occlusion, frame, patches, true);
+  drawFaceForeground(ctx, art, art.occlusion, frame, patches);
 }

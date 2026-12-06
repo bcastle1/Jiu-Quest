@@ -80,7 +80,48 @@ def cloth_masks(rgb, slug, white_waist):
     return {"white":white.astype(np.uint8), "blue":navy.astype(np.uint8)}, ambiguous
 
 
-def changed_pixels(rgb, slug, role, locations, cover=None):
+def hand_owners(rgb, locations):
+    """Identify visible skin islands before either actor's hand pass is drawn."""
+    hands = [(role,pose) for role in ("white","blue") for pose,_ in locations[role][2]]
+    owners = np.zeros(rgb.shape[:2],np.uint8)
+    if not hands:
+        return owners
+    centers = np.array([pose[:2] for _,pose in hands])
+    margin = int(max(np.hypot(p[2],p[3]) for _,p in hands)*2.4)+12
+    left,top = np.maximum(0,np.floor(centers.min(axis=0)-margin).astype(int))
+    right,bottom = np.minimum([rgb.shape[1],rgb.shape[0]],np.ceil(centers.max(axis=0)+margin).astype(int))
+    r,g,b = rgb[top:bottom,left:right].astype(np.int16).transpose(2,0,1)
+    skin = (r-g>5)&(r-b>12)&(r>37)&(b<g*1.08)
+    core = cv2.erode(skin.astype(np.uint8),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(5,5)))!=0
+    if not core.any():
+        return owners
+    # The nearest connected skin island owns both its matted edge and the
+    # backing pixels it exposes. Two neighboring hands can be a pixel apart
+    # while still having separate native silhouettes.
+    dist,labels = cv2.distanceTransformWithLabels((~core).astype(np.uint8),cv2.DIST_L2,5,
+                                                labelType=cv2.DIST_LABEL_CCOMP)
+    yy,xx = np.indices(skin.shape,dtype=np.float32)
+    scores = np.full((2,*skin.shape),999.,np.float32)
+    for role,(cx,cy,vx,vy,width) in hands:
+        i = 0 if role=="white" else 1
+        length = np.hypot(vx,vy)
+        dx,dy = xx+left-cx,yy+top-cy
+        score = np.hypot((dx*vx+dy*vy)/(length*length*1.6),
+                         (-dx*vy+dy*vx)/(length*width*1.7))
+        scores[i] = np.minimum(scores[i],score)
+    closest = np.full((2,int(labels.max())+1),999.,np.float32)
+    for i in range(2):
+        np.minimum.at(closest[i],labels[core],scores[i][core])
+    best = np.argmin(closest,axis=0).astype(np.uint8)+1
+    # For actual hand-to-hand contact, divide that shared island only where
+    # its two observed palm centers both lie against it.
+    touching = (closest[0]<.34)&(closest[1]<.34)
+    assigned = np.where(touching[labels],np.argmin(scores,axis=0)+1,best[labels])
+    owners[top:bottom,left:right] = np.where((dist<=15)&(np.min(closest,axis=0)[labels]<1.30),assigned,0)
+    return owners
+
+
+def changed_pixels(rgb, slug, role, locations, cover=None, owners=None):
     shoulder, hip, hands = locations[role]
     axis = hip-shoulder
     height = np.linalg.norm(axis)
@@ -143,7 +184,15 @@ def changed_pixels(rgb, slug, role, locations, cover=None):
         warped_cover = cv2.remap(original_cover, xx+move_x, yy+move_y, cv2.INTER_LINEAR,
                                  borderMode=cv2.BORDER_REPLICATE)
         fitted_cover = original_cover + cloth_weight*(warped_cover-original_cover)
-    skin = cv2.GaussianBlur(skin.astype(np.float32),(0,0),.55)
+    # Move the original antialiased hand and its local backing together. A
+    # mask of the old skin color would leave a detached rim at every fingertip.
+    hand_support = cv2.dilate(skin,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(9,9)))
+    newly_covered = np.zeros(skin.shape,bool)
+    hand_region = np.zeros(skin.shape,bool)
+    rival_guard = None
+    if owners is not None and hands:
+        foreign = owners[top:bottom,left:right] == (2 if role=="white" else 1)
+        rival_guard = cv2.distanceTransform((~foreign).astype(np.uint8),cv2.DIST_L2,5)
     for (cx,cy,vx,vy,half_width), visibility in hands:
         length = np.hypot(vx,vy)
         tx,ty = vx/length, vy/length
@@ -153,17 +202,35 @@ def changed_pixels(rgb, slug, role, locations, cover=None):
         # Anchor the wrist as the palm and glove-free fingers contract. Feather
         # the recessed edge so the newly visible backdrop meets the old cuff.
         reach = np.sqrt((longitudinal/(length*1.70))**2+(lateral/(half_width*1.80))**2)
-        weight = (1-smoothstep((reach-.82)/.38))*skin*visibility
         local = .095*smoothstep((longitudinal/length+1.3)/.80)
+        local *= (1-smoothstep((reach-.82)/.38))*visibility
+        if rival_guard is not None:
+            local *= smoothstep((rival_guard-5)/12)
+        # Color cannot distinguish the two grapplers' fingers at contact. Ease
+        # this hand's displacement out around the rival's observed palm.
+        for rival_pose, rival_visibility in locations["blue" if role=="white" else "white"][2]:
+            rx,ry,rvx,rvy,rwidth = rival_pose
+            rlength = np.hypot(rvx,rvy)
+            rdx,rdy = xx+left-rx,yy+top-ry
+            rlong = (rdx*rvx+rdy*rvy)/rlength
+            rside = (-rdx*rvy+rdy*rvx)/rlength
+            rival_reach = np.hypot(rlong/(rlength*1.25),rside/(rwidth*1.5))
+            local *= 1-rival_visibility*(1-smoothstep((rival_reach-.78)/.53))
         hdx = (hx + .75*vx)*local
         hdy = (hy + .75*vy)*local
-        hand = cv2.remap(art, xx+hdx.astype(np.float32), yy+hdy.astype(np.float32),
-                         cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        fitted += weight[...,None]*(hand.astype(np.float32)-fitted)
+        map_x,map_y=xx+hdx.astype(np.float32),yy+hdy.astype(np.float32)
+        hand = cv2.remap(art,map_x,map_y,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+        warped_support = cv2.remap(hand_support,map_x,map_y,cv2.INTER_NEAREST)
+        moved = (local > .0001) & ((hand_support != 0) | (warped_support != 0))
+        if owners is not None:
+            moved &= owners[top:bottom,left:right] == (1 if role=="white" else 2)
+        fitted[moved] = hand[moved]
+        hand_region |= moved
+        newly_covered |= moved & (cv2.remap(skin,map_x,map_y,cv2.INTER_LINEAR) != 0)
         if cover is not None:
-            hand_cover = cv2.remap(original_cover, xx+hdx.astype(np.float32), yy+hdy.astype(np.float32),
-                                   cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-            fitted_cover += weight*(hand_cover-fitted_cover)
+            hand_cover = cv2.remap(original_cover,map_x,map_y,cv2.INTER_LINEAR,
+                                   borderMode=cv2.BORDER_REPLICATE)
+            fitted_cover[moved] = hand_cover[moved]
     fitted = np.rint(np.clip(fitted,0,255)).astype(np.uint8)
     # Preserve the uniform floor and sky in the original. Antialiased outlines
     # still belong to the athlete; protect uninterrupted backdrop interiors.
@@ -172,8 +239,34 @@ def changed_pixels(rgb, slug, role, locations, cover=None):
     else:
         background = (r == g) & (g == b) & (r < 57)
     empty = cv2.erode(background.astype(np.uint8), np.ones((7,7),np.uint8)).astype(bool)
-    fitted[empty] = art[empty]
+    fitted[empty & ~newly_covered] = art[empty & ~newly_covered]
     fitted[ambiguous] = art[ambiguous]
+    if hand_region.any():
+        # A nearly touching hand can split a couple of old fingertip pixels
+        # from their original island. Replace just those disconnected remnants
+        # with the closest clear backing (the same photographed mat or gi).
+        def warm(image):
+            rr,gg,bb = image.astype(np.int16).transpose(2,0,1)
+            return ((rr-gg>3)&(rr-bb>7)&(rr>19)&(bb<gg*1.12)).astype(np.uint8)
+        old_skin,new_skin = warm(art),warm(fitted)
+        _,old_labels,old_stats,_ = cv2.connectedComponentsWithStats(old_skin,8)
+        _,new_labels,new_stats,_ = cv2.connectedComponentsWithStats(new_skin,8)
+        old_size = old_stats[:,cv2.CC_STAT_AREA][old_labels]
+        new_size = new_stats[:,cv2.CC_STAT_AREA][new_labels]
+        stray = hand_region & (new_skin!=0) & (old_skin!=0) & (old_size>120) & (new_size<40)
+        if stray.any():
+            restore = cv2.dilate(stray.astype(np.uint8),np.ones((3,3),np.uint8)).astype(bool)
+            restore &= (new_skin==0)|(new_size<40)
+            backing = cv2.dilate(new_skin | old_skin,np.ones((3,3),np.uint8))
+            _,nearest = cv2.distanceTransformWithLabels(backing,cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)
+            available = backing==0
+            colors = np.zeros((int(nearest.max())+1,3),np.uint8)
+            colors[nearest[available]] = art[available]
+            fitted[restore] = colors[nearest[restore]]
+            if cover is not None:
+                depth = np.zeros(len(colors),np.uint8)
+                depth[nearest[available]] = original_cover[available].astype(np.uint8)
+                fitted_cover[restore] = depth[nearest[restore]]
     delta = np.max(np.abs(fitted.astype(np.int16)-art),axis=2)
     alpha = (delta>=3).astype(np.uint8)*255
     ys,xs = np.where(alpha)
@@ -192,7 +285,8 @@ def changed_pixels(rgb, slug, role, locations, cover=None):
 
 def paired_patches(rgb, slug, poses, cover=None):
     roles = ("white","blue")
-    patches = {role:changed_pixels(rgb,slug,role,poses,cover) for role in roles}
+    owners = hand_owners(rgb,poses)
+    patches = {role:changed_pixels(rgb,slug,role,poses,cover,owners) for role in roles}
     if any(p is None for p in patches.values()):
         return patches
     # Touching skin, specular highlights, and antialiased fabric edges can
@@ -206,7 +300,8 @@ def paired_patches(rgb, slug, poses, cover=None):
     if common.any():
         for role,(left,top,patch) in patches.items():
             rgba = np.array(patch)
-            rgba[common[top:top+patch.height,left:left+patch.width]] = 0
+            unresolved = common & (owners != (1 if role=="white" else 2))
+            rgba[unresolved[top:top+patch.height,left:left+patch.width]] = 0
             patches[role] = (left,top,Image.fromarray(rgba))
     return patches
 

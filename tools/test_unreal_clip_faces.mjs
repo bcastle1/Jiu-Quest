@@ -5,6 +5,8 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { defaultNpcs } from '../src/storage.js';
+import mountedFilm from '../src/unreal/clipFaceTracks/film-fighter.json' with { type: 'json' };
 import { assertPlayerPixels } from './clip_face_browser_checks.mjs';
 import { CARD, curriculumMove, openTrainingTechnique, techniqueStage } from './unreal_technique_checks.mjs';
 
@@ -52,10 +54,18 @@ try {
     page.on('pageerror', err => errors.push(err.message));
     const nav = label => page.getByRole('button', { name: label, exact: true }).click();
     const stage = techniqueStage(page, CARD);
-    async function choose(face) {
+    async function choose(face, rivalFace) {
       await nav('Profile');
       await page.getByRole('group', { name: 'Face', exact: true }).locator(`button[data-option="${face}"]`).click();
       await page.waitForFunction(value => JSON.parse(localStorage.getItem('jiuquest:v1'))?.fighters?.[0]?.athleteFace === value, face);
+      if (rivalFace) {
+        await page.evaluate(({ rival, face }) => {
+          const saved = JSON.parse(localStorage.getItem('jiuquest:v1'));
+          saved.npcs = [{ ...rival, look: 'unreal', athleteFace: face }];
+          saved.selectedOpponentId = rival.id;
+          localStorage.setItem('jiuquest:v1', JSON.stringify(saved));
+        }, { rival: defaultNpcs[0], face: rivalFace });
+      }
       await page.reload();
       await nav('Training');
     }
@@ -110,6 +120,24 @@ try {
       return canvas.dataset.frame === '150' && now.some((value, i) => Math.abs(value - before[i]) > 8);
     }, flat);
     assert.ok(await stage.locator('video').evaluate(video => video.paused), 'Late angle art upgrades the paused frame without restarting the film');
+    await choose('tuya', 'jelena');
+    await openTrainingTechnique(page, curriculumMove('straight_armlock_mount'));
+    await scrub(134);
+    const collarError = await stage.locator('.technique-face-canvas').evaluate(async (shown, plate) => {
+      // The smaller navy hand uncovers a short run of white collar beneath
+      // the selected chin. The original face must remain removed here.
+      const image = new Image();
+      image.src = plate.src;
+      await image.decode();
+      const [x, y, , , left, top] = plate.cell;
+      const col = 494, row = 235, width = 10, height = 6;
+      const reference = new OffscreenCanvas(width, height).getContext('2d');
+      reference.drawImage(image, x + col - left, y + row - top, width, height, 0, 0, width, height);
+      const expected = reference.getImageData(0, 0, width, height).data;
+      const actual = shown.getContext('2d').getImageData(col, row, width, height).data;
+      return Math.max(...actual.map((value, i) => Math.abs(value - expected[i])));
+    }, { src: mountedFilm.cleanup.src, cell: mountedFilm.cleanup.cells[134] });
+    assert.ok(collarError <= 2, `The fitted hand reveals the original clean collar (error ${collarError})`);
     assert.deepEqual(errors, []);
     await context.close();
   }
