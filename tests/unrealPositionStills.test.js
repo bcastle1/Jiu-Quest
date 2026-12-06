@@ -53,7 +53,7 @@ test('stills name real Arena pictures, with no repeats and no stray files', () =
   for (const position of readdirSync(repoPath('public/assets/unreal-positions'))) {
     for (const file of readdirSync(repoPath(`public/assets/unreal-positions/${position}`))) {
       // The face catalog tests open the body, collar and groom assets for both roles.
-      if (file === 'heads' || (position === 'standing' && ['presets', 'hair-bases', 'hairstyles'].includes(file))) continue;
+      if (file === 'heads' || (position === 'standing' && ['presets', 'hair-bases', 'hairstyles', 'feminine'].includes(file))) continue;
       published.push(`/assets/unreal-positions/${position}/${file}`);
     }
   }

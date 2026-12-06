@@ -12,6 +12,7 @@
 // Nothing is saved: the fighter keeps its own classic fields, and gets them
 // back by choosing the Classic look again.
 import { usesUnrealAthlete } from './athlete.js';
+import { hasFeminineBody } from './athleteBody.js';
 import { athleteHeadOf, hasRenderedHair } from './athleteHeadOptions.js';
 
 // Both faces are men; the skin tones are the nearest swatches of the classic palette.
@@ -70,11 +71,10 @@ export const ATHLETE_STAND_IN = Object.freeze({ face: FACE, hairStyle: HAIR_STYL
 // The classic appearance that stands for the head of one fighter.
 export function standInAppearance(fighter) {
   const head = athleteHeadOf(fighter);
-  // Presets keep their saved classic skin tone and gender. An explicitly
-  // selected cut can still use its nearest equivalent in the classic artwork.
-  if (!FACE[head.face] && fighter?.athleteHairStyled !== true) return { emblem: EMBLEM };
+  const face = FACE[head.face] ?? (hasFeminineBody(head.face) ? { gender: 'girl' } : {});
+  if (!FACE[head.face] && fighter?.athleteHairStyled !== true) return { ...face, emblem: EMBLEM };
   const hairColor = HAIR_COLOR[head.hairColor] ?? originalGroomColor(head);
-  return { ...FACE[head.face], hairStyle: HAIR_STYLE[head.hair], hairColor, emblem: EMBLEM };
+  return { ...face, hairStyle: HAIR_STYLE[head.hair], hairColor, emblem: EMBLEM };
 }
 
 // The fighter as the classic pictures and the Unity scene should draw it. A
