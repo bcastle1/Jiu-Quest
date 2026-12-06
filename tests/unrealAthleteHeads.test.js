@@ -666,7 +666,7 @@ test('the pictures tool and the page read the same choices and the same boxes', 
 
 // ---- Where the Unreal athlete cannot be shown (src/unreal/athleteStandIn.js) ----
 
-test('the classic pictures and the Unity scene take the nearest classic look from the chosen head, and nothing is saved', () => {
+test('classic pictures use the stand-in and Unity matches the selected face’s skin tone without changing the save', () => {
   const classicFields = ['gender', 'skinTone', 'hairStyle', 'hairColor', 'emblem'];
   const player = createFighter({ name: 'Stand-in', look: 'unreal', gender: 'girl', skinTone: '#120805', hairColor: '#f8f4ea', hairStyle: 'long hair', emblem: 'lion', ...withHead({ face: 'dean', hair: 'shaved', hairColor: 'grey', beard: 'stubble' }) });
   const drawn = classicStandIn(player);
@@ -698,7 +698,7 @@ test('the classic pictures and the Unity scene take the nearest classic look fro
   assert.equal(standInAppearance({ athleteFace: 'walter', athleteHair: 'layered-bob', athleteHairColor: 'groom', athleteHairStyled: true }).hairColor, '#6b6f86');
   assert.ok(customizationOptions.emblems.includes(ATHLETE_STAND_IN.emblem));
   assert.deepEqual(standInAppearance({}), { gender: 'boy', skinTone: '#d99b71', hairStyle: 'wave cut', hairColor: '#11131c', emblem: 'none' }, 'the head of a new fighter');
-  // the Unity scene is sent the same look
+  // The Unity bridge also accepts the original classic look.
   const unity = toUnityAthlete(drawn, 'white');
   assert.deepEqual([unity.skinTone, unity.hairStyle, unity.hairColor], ['#a86b4d', 'bald', '#6b6f86']);
   // the stages that draw the classic picture and the Unity scene ask for it
@@ -706,7 +706,10 @@ test('the classic pictures and the Unity scene take the nearest classic look fro
   assert.match(repoFile('src/components/GrapplingSnapshotStage.jsx').toString('utf8'), /const rival = useMemo\(\(\) => classicStandIn\(opponent\), \[opponent\]\);/);
   for (const stage of ['UnityGrapplingStage', 'UnrealGrapplingStage']) {
     const source = repoFile(`src/components/${stage}.jsx`).toString('utf8');
-    assert.match(source, /fighter: toUnityAthlete\(classicStandIn\(fighter\), fighterBelt\)/, stage);
+    const player = stage === 'UnityGrapplingStage'
+      ? /fighter: toUnityAthlete\(face \? \{ \.\.\.classicStandIn\(fighter\), skinTone:\s*animationSkinTone\(face\) \} : fighter, fighterBelt\)/
+      : /fighter: toUnityAthlete\(classicStandIn\(fighter\), fighterBelt\)/;
+    assert.match(source, player, stage);
     assert.match(source, /opponent: toUnityAthlete\(classicStandIn\(opponent\), opponentBelt\)/, stage);
   }
 });

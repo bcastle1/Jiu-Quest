@@ -3,6 +3,7 @@ import { AlertCircle, Camera, LoaderCircle, Maximize2, Minimize2, Pause, Play, R
 import { createUnityBridge, snapshotFallbackUrl, toUnityAthlete, UNITY_CAMERAS, UNITY_DEFAULT_CAMERA, UNITY_EVENT, UNITY_SPEEDS } from '../unity/bridge.js';
 import { createUnityCanvas, createUnityPlayer } from '../unity/loader.js';
 import { createUnityLoadState } from '../unity/loadState.js';
+import { animationCastPath, animationSkinTone, selectedAnimationFace } from '../unreal/animationCast.js';
 import { classicStandIn } from '../unreal/athleteStandIn.js';
 import './UnityGrapplingStage.css';
 
@@ -29,11 +30,11 @@ export default function UnityGrapplingStage({ moveId, moveLabel, performerSide =
   const [fullScreen, setFullScreen] = useState(false);
   const [stageMessage, setStageMessage] = useState('');
   const [reducedMotion, setReducedMotion] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-  // A player with the Unreal athlete is drawn here with the nearest classic skin
-  // tone, hairstyle and hair color to the head chosen in the Fighter Creator.
+  const face = selectedAnimationFace(fighter);
+  const cast = animationCastPath(face, performerSide);
   const scene = {
     moveId, performerSide,
-    fighter: toUnityAthlete(classicStandIn(fighter), fighterBelt),
+    fighter: toUnityAthlete(face ? { ...classicStandIn(fighter), skinTone:animationSkinTone(face) } : fighter, fighterBelt),
     opponent: toUnityAthlete(classicStandIn(opponent), opponentBelt),
   };
   const sceneKey = JSON.stringify(scene);
@@ -91,6 +92,7 @@ export default function UnityGrapplingStage({ moveId, moveLabel, performerSide =
     setPlayback({ playing: false, progress: 0 });
     bridge.setScene(sceneRef.current, !document.hidden && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     createUnityPlayer(canvas, {
+      cast,
       signal: controller.signal,
       onProgress: loadState.progress,
       onError: loadState.fail,
@@ -114,7 +116,7 @@ export default function UnityGrapplingStage({ moveId, moveLabel, performerSide =
       if (bridgeRef.current === bridge) bridgeRef.current = null;
       player?.dispose().catch(() => {});
     };
-  }, [supported, attempt]);
+  }, [supported, attempt, cast]);
 
   useEffect(() => { canvasRef.current?.setAttribute('aria-label', canvasLabel); }, [canvasLabel, supported]);
 
@@ -173,7 +175,7 @@ export default function UnityGrapplingStage({ moveId, moveLabel, performerSide =
     {fallback}
   </section>;
 
-  return <section ref={stageRef} className={`unity-stage ${compact ? 'compact' : ''}`} data-engine="unity" data-unity-status={status.phase} aria-labelledby={`${id}-title`}>
+  return <section ref={stageRef} className={`unity-stage ${compact ? 'compact' : ''}`} data-engine="unity" data-face={face || undefined} data-unity-status={status.phase} aria-labelledby={`${id}-title`}>
     <div className="unity-stage-heading"><div><span className="unity-eyebrow">MOVEMENT STUDY</span><h3 id={`${id}-title`}>{name}</h3></div><div className="unity-stage-heading-actions"><span className="unity-draft">Draft choreography</span>{fullScreenAvailable && <button type="button" className="unity-fullscreen" onClick={toggleFullScreen} aria-label={fullScreen ? 'Exit full screen' : 'Enter full screen'} title={fullScreen ? 'Exit full screen' : 'Enter full screen'}>{fullScreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>}</div></div>
     <div ref={viewportRef} className={`unity-viewport ${ready ? 'is-ready' : ''} ${camera === 'orbit' ? 'is-orbit' : ''}`}>
       <div ref={canvasHostRef} className="unity-canvas-host" />

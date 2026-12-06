@@ -3,7 +3,7 @@ import { Pause, Play, RotateCcw, Scan } from 'lucide-react';
 import { createOpeningScene } from '../animation/openingOrbitScene.js';
 import './OpeningOrbitView.css';
 
-export default function OpeningOrbitView({ performerSide = 'fighter', onUnavailable }) {
+export default function OpeningOrbitView({ performerSide = 'fighter', face, onUnavailable }) {
   const canvasRef = useRef(null);
   const scene = useRef(null);
   const failure = useRef(onUnavailable);
@@ -18,7 +18,7 @@ export default function OpeningOrbitView({ performerSide = 'fighter', onUnavaila
       failure.current?.();
     }
     try {
-      scene.current = createOpeningScene(canvasRef.current, performerSide, setPlayback, unavailable);
+      scene.current = createOpeningScene(canvasRef.current, performerSide, setPlayback, unavailable, face);
     } catch {
       unavailable();
     }
@@ -26,7 +26,7 @@ export default function OpeningOrbitView({ performerSide = 'fighter', onUnavaila
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [performerSide]);
+  }, [performerSide, face]);
 
   const loading = playback === 'loading';
   const unavailable = playback === 'error';
@@ -36,7 +36,7 @@ export default function OpeningOrbitView({ performerSide = 'fighter', onUnavaila
   const actionText = playing ? 'Pause opening' : ended ? 'Replay opening' : 'Play opening';
 
   return (
-    <div className="opening-orbit" data-performer={performerSide} data-playback={playback}>
+    <div className="opening-orbit" data-performer={performerSide} data-face={face || undefined} data-playback={playback}>
       <div className="opening-orbit-viewport">
         <canvas
           ref={canvasRef} tabIndex={0} role="application" aria-label="Rotate the 3D opening view"

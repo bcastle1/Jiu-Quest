@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 
-export default function OpeningOrbitDialog({ performerSide, triggerRef, onDismiss }) {
+export default function OpeningOrbitDialog({ performerSide, face, triggerRef, onDismiss }) {
   const dialogRef = useRef(null);
   const titleId = useId();
   const [Viewer, setViewer] = useState(null);
@@ -32,7 +32,7 @@ export default function OpeningOrbitDialog({ performerSide, triggerRef, onDismis
         <button type="button" autoFocus onClick={onDismiss}><ArrowLeft size={16} aria-hidden="true" />Back to film</button>
       </header>
       {failed ? <p role="status">The 3D view couldn’t load. Return to the film to continue watching.</p>
-        : Viewer ? <Viewer performerSide={performerSide} onUnavailable={unavailable} />
+        : Viewer ? <Viewer face={face} performerSide={performerSide} onUnavailable={unavailable} />
           : <p role="status">Loading the 3D opening…</p>}
     </dialog>
   );

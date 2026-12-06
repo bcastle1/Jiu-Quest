@@ -54,7 +54,7 @@ export function createUnityCanvas(host, label) {
 
 // Serialize create/Quit across StrictMode mounts and route changes. Unity owns a
 // WebGL context and must finish disposing before a replacement is initialized.
-export async function createUnityPlayer(canvas, { signal, onProgress, onError } = {}) {
+export async function createUnityPlayer(canvas, { signal, onProgress, onError, cast } = {}) {
   const previous = runtimeTail;
   let release;
   const released = new Promise((resolve) => { release = resolve; });
@@ -111,6 +111,7 @@ export async function createUnityPlayer(canvas, { signal, onProgress, onError } 
     factoryStarted = true;
     instance = await createInstance(canvas, {
       ...playerConfig,
+      streamingAssetsUrl: cast ? new URL(cast, window.location.origin).href : playerConfig.streamingAssetsUrl,
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
       showBanner: (message, type) => { if (type === 'error' && !signal?.aborted) onError?.(String(message)); },
     }, (progress) => { if (!signal?.aborted) onProgress?.(Math.max(0, Math.min(1, progress))); });
