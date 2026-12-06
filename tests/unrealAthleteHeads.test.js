@@ -14,6 +14,7 @@ import {
 } from '../src/unreal/athleteHeads.js';
 import pins from '../src/unreal/athleteHeads.pins.js';
 import presetFronts from '../src/unreal/athletePresetFronts.json' with { type: 'json' };
+import presetStanding from '../src/unreal/athletePresetStanding.json' with { type: 'json' };
 import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
 import { findUnrealPositionStill } from '../src/unreal/positionStills.js';
 import { ATHLETE_STAND_IN, classicStandIn, standInAppearance } from '../src/unreal/athleteStandIn.js';
@@ -122,6 +123,48 @@ test('all selected MetaHuman identities save independently and display their own
   }
   assert.equal(portraits.size, labels.length);
   assert.equal(bodies.size, presetFronts.length);
+});
+
+test('every selected standing face resolves to its verified base and collar in either role', () => {
+  assert.equal(new Set(presetStanding).size, presetStanding.length);
+  assert.ok(presetStanding.every((id) => PRESET_FACES.some((face) => face.id === id)));
+  if (presetStanding.length) {
+    const folder = new URL('../public/assets/unreal-positions/standing/presets/', import.meta.url);
+    assert.deepEqual(readdirSync(folder).sort(), [...presetStanding].sort());
+    for (const id of presetStanding) {
+      assert.deepEqual(readdirSync(new URL(id, folder)).sort(), ['lead-base.webp', 'lead-jacket.webp', 'other-base.webp', 'other-jacket.webp']);
+    }
+  }
+  const reference = { name: 'Reference athlete' };
+  const baseHashes = new Set();
+  for (const face of PRESET_FACES) {
+    for (const role of ['lead', 'other']) {
+      const opposite = role === 'lead' ? 'other' : 'lead';
+      const fighters = { [role]: { athleteFace: face.id }, [opposite]: reference };
+      const selected = standingHeadPictures(still, fighters);
+      assert.deepEqual(selected.heads, []);
+      if (!presetStanding.includes(face.id)) {
+        assert.equal(standingBaseUrl(still, role, face.id), null);
+        assert.equal(selected.base, still.layers.base);
+        assert.deepEqual(selected.layers, {});
+        continue;
+      }
+      const directory = `/assets/unreal-positions/standing/presets/${face.id}`;
+      const base = `${directory}/${role}-base.webp`;
+      const jacket = `${directory}/${role}-jacket.webp`;
+      assert.equal(selected.base, base);
+      assert.equal(selected.key, base);
+      assert.deepEqual(selected.layers, { [`${role}Jacket`]: jacket });
+      for (const url of [base, jacket]) {
+        const pixels = repoFile(`public${url}`);
+        const { width, height } = webp(pixels);
+        assert.deepEqual([width, height], [still.width, still.height]);
+        if (url === base) baseHashes.add(createHash('sha256').update(pixels).digest('hex'));
+      }
+      assert.equal(standingBaseUrl({ ...still, position: 'mount' }, role, face.id), null);
+    }
+  }
+  assert.equal(baseHashes.size, 2 * presetStanding.length, 'each verified face and role has its own image');
 });
 
 test('a head is named face/hair/colour/beard, and a shaved head without a beard has one picture for every colour', () => {

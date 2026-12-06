@@ -52,8 +52,8 @@ test('stills name real Arena pictures, with no repeats and no stray files', () =
   const published = [];
   for (const position of readdirSync(repoPath('public/assets/unreal-positions'))) {
     for (const file of readdirSync(repoPath(`public/assets/unreal-positions/${position}`))) {
-      // The heads a player can choose are in a folder of their own: tests/unrealAthleteHeads.test.js pins every file in it.
-      if (file === 'heads') continue;
+      // The face catalog tests verify the head overlays and each preset's role layers.
+      if (file === 'heads' || (position === 'standing' && file === 'presets')) continue;
       published.push(`/assets/unreal-positions/${position}/${file}`);
     }
   }

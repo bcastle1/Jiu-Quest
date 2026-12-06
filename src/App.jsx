@@ -1426,6 +1426,13 @@ function Dashboard({
   );
 }
 
+function athleteLookNote(face) {
+  if (face.standing) return 'Your chosen face appears in your portraits and the Unreal standing view. Clips and stance pictures use demonstration athletes.';
+  if (face.front) return 'Your fighter wears your selected gi colors and rank belt. Grappling scenes use demonstration athletes.';
+  if (face.portrait) return 'Your chosen face appears in your profile and fighter portraits. Grappling scenes use demonstration athletes. You can set your gi colors below.';
+  return 'Choose this athlete’s face, hair and beard. Your portrait and the Unreal standing picture show this look in Training and the Arena. Clips and stance pictures use demonstration athletes.';
+}
+
 function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, canCreate, resetProgress, saveStatus }) {
   const unrealLook = usesUnrealAthlete(fighter);
   const face = athleteFace(fighter.athleteFace);
@@ -1461,11 +1468,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
 
         <FighterLookPicker value={fighter.look} onChange={(look) => updateFighter({ look })} />
         {unrealLook && (
-          <p className="fighter-look-note">{portrait
-            ? face.front
-              ? 'Your fighter wears your selected gi colors and rank belt. Grappling scenes use demonstration athletes.'
-              : 'Your chosen face appears in your profile and fighter portraits. Grappling scenes use demonstration athletes. You can set your gi colors below.'
-            : 'Choose this athlete’s face, hair and beard. Your portrait and the Unreal standing picture show this look in Training and the Arena. Clips and stance pictures use demonstration athletes.'}</p>
+          <p className="fighter-look-note">{athleteLookNote(face)}</p>
         )}
         {unrealLook && <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} />}
 

@@ -88,9 +88,9 @@ const pressed = async (name) => group(name).locator('button[aria-pressed="true"]
 const near = (a, b, tolerance) => a.every((value, index) => Math.abs(value - b[index]) <= tolerance);
 const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
 
-async function capture(name, options = {}) {
+async function capture(name, { element, ...options } = {}) {
   const file = resolve(artifacts, `${name}.png`);
-  const data = await page.screenshot({ path: file, fullPage: true, ...options });
+  const data = element ? await element.screenshot({ path: file }) : await page.screenshot({ path: file, fullPage: true, ...options });
   images.push({ name, path: file, bytes: data.length });
 }
 
@@ -160,7 +160,7 @@ async function painted(figure, label) {
 // The standing still shows the player's head in the player's place: on the
 // athlete that wears the player's pants color (`playerPants`, which the rival
 // does not wear).
-async function stillShows(scope, key, playerPants) {
+async function stillShows(scope, key, playerPants, playerJacket) {
   await page.waitForFunction((selector) => {
     const element = document.querySelector(selector);
     return element?.dataset.ready === 'ready' && element.dataset.picture === 'unreal';
@@ -188,6 +188,11 @@ async function stillShows(scope, key, playerPants) {
   // The chosen head is on the player's athlete, not on the rival's.
   const wearsPlayerPants = roles.filter((candidate) => state.colors[`${candidate}Pants`] === rgb(playerPants));
   assert.deepEqual(wearsPlayerPants, [role], `${key}: the head is on the athlete in the player's gi (${JSON.stringify(state.colors)})`);
+  if (playerJacket) {
+    assert.equal(state.colors[`${role}Jacket`], rgb(playerJacket));
+    assert.notEqual(state.colors[`${role}Jacket`], state.colors[`${role}Pants`]);
+    assert.ok(state.colors[`${role}Belt`]);
+  }
   assert.deepEqual(state.base, [baseOf(role), STANDING.width, STANDING.height], `${key}: base of the still`);
   // six gi layers: the published ones, except the jacket of an athlete with another face
   const jacketLayer = role === 'lead' ? 'leadJacket' : 'otherJacket';
@@ -273,7 +278,8 @@ try {
   await nav('Training');
   await page.locator(`.belt-mini .mini-fighter img[src="${presetSrc}"]`).evaluate((image) => image.decode());
   await technique('Guillotine choke');
-  assert.match(await page.locator('main .snapshot-position small').innerText(), /demonstration athletes/i);
+  assert.match(await page.locator('main .snapshot-position small').innerText(),
+    chosenPreset.standing ? new RegExp(chosenPreset.label) : /demonstration athletes/i);
   await nav('Arena');
   await page.locator(`.arena-top .fighter-card.has-portrait .mini-portrait img[src="${presetSrc}"]`).evaluate((image) => image.decode());
   await nav('Profile');
@@ -405,6 +411,39 @@ try {
   assert.match(await legend.innerText(), /Athletes and colors are fixed in this clip\./);
   checks.push('In the Arena the scoreboard shows the player as a round portrait with the chosen head, the standing position picture shows that head on the player\'s athlete, and the moving stance clip says that its athletes and colors are fixed.');
   await desktop.close();
+
+  const standingFaces = PRESET_FACES.filter((face) => face.standing);
+  report.standingPresets = [];
+  for (const face of standingFaces) {
+    const leadProfile = await open({ viewport: { width: 1440, height: 1000 } },
+      savedFighter({ athleteFace: face.id }, { giTop: NAVY, giPants: BLACK }));
+    await page.goto(`${base}/?engine=snapshot`);
+    await nav('Training');
+    await technique('Guillotine choke');
+    assert.equal(await stillShows('main', face.id, BLACK, NAVY), 'lead');
+    assert.match(await page.locator('main .snapshot-position small').innerText(), new RegExp(face.label));
+    if (face === standingFaces[0]) {
+      await capture(`desktop-standing-${face.id}-lead`, { element: page.locator('main .grappling-snapshot-stage') });
+    }
+    await leadProfile.close();
+
+    const otherProfile = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+      savedFighter({ athleteFace: face.id }, { giTop: NAVY, giPants: BLACK }));
+    await page.goto(`${base}/?engine=snapshot`);
+    await nav('Arena');
+    await page.getByLabel('Your starting position', { exact: true }).selectOption('standing-headlock');
+    await page.getByRole('button', { name: 'Position Start', exact: true }).click();
+    assert.equal(await stillShows('.mat-window', face.id, BLACK, NAVY), 'other');
+    assert.ok(await fits());
+    if (face === standingFaces.at(-1)) {
+      const dismiss = page.getByRole('button', { name: 'Dismiss notification', exact: true });
+      if (await dismiss.isVisible()) await dismiss.click();
+      await capture(`phone-standing-${face.id}-other`, { element: page.locator('.mat-window .grappling-snapshot-stage') });
+    }
+    await otherProfile.close();
+    report.standingPresets.push(face.id);
+  }
+  if (standingFaces.length) checks.push(`All ${standingFaces.length} fitted standing faces display on the player in desktop Training and mobile Arena with independent gi and rank belt layers.`);
 
   if (fitted) {
     blocked = fitted.front.jacket;

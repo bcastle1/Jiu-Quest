@@ -40,8 +40,16 @@ function frontLayerUrl(id, layer) {
 export const athleteBaseUrl = (face) => frontLayerUrl(face, 'base');
 export const athleteJacketUrl = (face) => frontLayerUrl(face, 'jacket');
 export const athleteHeadUrl = (key) => `${athlete.folder}/${fileKey(key)}.webp`;
-export const standingBaseUrl = (still, role, face) => (face === PUBLISHED_FACE ? still.layers.base : `${standing.folder}/${role}-base-${face}.webp`);
-export const standingJacketUrl = (still, role, face) => (face === PUBLISHED_FACE ? still.layers[JACKET_LAYER[role]] : `${standing.folder}/${role}-jacket-${face}.webp`);
+function standingLayerUrl(still, role, id, layer) {
+  const face = athleteFace(id);
+  if (face.portrait) {
+    return still.position === 'standing' && face.standing ? `${face.standing}/${role}-${layer}.webp` : null;
+  }
+  if (face.id === PUBLISHED_FACE) return still.layers[layer === 'jacket' ? JACKET_LAYER[role] : 'base'];
+  return `${standing.folder}/${role}-${layer}-${face.id}.webp`;
+}
+export const standingBaseUrl = (still, role, face) => standingLayerUrl(still, role, face, 'base');
+export const standingJacketUrl = (still, role, face) => standingLayerUrl(still, role, face, 'jacket');
 export const standingHeadUrl = (role, key) => `${standing.folder}/${role}-${fileKey(key)}.webp`;
 
 // The small picture of a face with a hairstyle, for the Fighter Creator's buttons.
@@ -111,8 +119,10 @@ export function standingHeadPictures(still, { lead, other }) {
   const faces = { lead: PUBLISHED_FACE, other: PUBLISHED_FACE };
   for (const role of ['lead', 'other']) {
     const face = heads[role].face;
-    if (face === PUBLISHED_FACE || !hasBase(face)) continue;
-    base = standingBaseUrl(still, role, face);
+    if (face === PUBLISHED_FACE) continue;
+    const roleBase = standingBaseUrl(still, role, face);
+    if (!roleBase) continue;
+    base = roleBase;
     layers[JACKET_LAYER[role]] = standingJacketUrl(still, role, face);
     faces[role] = face;
     break;

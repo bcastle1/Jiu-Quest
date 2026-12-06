@@ -1,4 +1,5 @@
 import presetFronts from './athletePresetFronts.json' with { type: 'json' };
+import presetStanding from './athletePresetStanding.json' with { type: 'json' };
 
 // The head choices of the Unreal athlete: face, hairstyle, hair colour and beard.
 // The site, the tests and the native layer builder all read the same list.
@@ -32,7 +33,8 @@ export const PRESET_FACES = Object.freeze([
   const front = presetFronts.includes(id)
     ? Object.freeze({ base: `${prefix}/base.webp`, jacket: `${prefix}/jacket.webp` })
     : null;
-  return Object.freeze({ id, label, portrait: `${prefix}.webp`, front });
+  const standing = presetStanding.includes(id) ? `/assets/unreal-positions/standing/presets/${id}` : null;
+  return Object.freeze({ id, label, portrait: `${prefix}.webp`, front, standing });
 }));
 
 export const ATHLETE_FACES = Object.freeze([...CUSTOMIZABLE_FACES, ...PRESET_FACES]);
