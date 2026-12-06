@@ -1,0 +1,96 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve, posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ATHLETE_FACES } from '../src/unreal/athleteHeadOptions.js';
+import { fitFace, prepareCast, unpackGlb } from './animation_cast_models.mjs';
+
+const root = fileURLToPath(new URL('../public/', import.meta.url));
+const dir = '/assets/animation-cast/';
+const headUrl = id => '/assets/unreal-athlete/animated-heads/' + id + '.glb';
+const faceIds = new Set(ATHLETE_FACES.map(f => f.id));
+const models = new Map(readdirSync(resolve(root,'animations/bjj')).filter(n=>n.endsWith('.glb'))
+  .map(name=>[name,'/animations/bjj/'+name]));
+models.set('opening.glb','/assets/orbit/straight-arm-lock-opening.glb');
+
+const digest = bytes => createHash('sha256').update(bytes).digest('hex').slice(0,16);
+
+export default function animationCastModels() {
+  const prepared = new Map(), faces = new Map(), collars = new Map();
+  let sourceDir = root;
+  const read = url => readFileSync(resolve(sourceDir,'.'+url));
+  const fingerprint = createHash('sha256');
+  function addTree(path) {
+    if (!existsSync(path)) return;
+    for (const entry of readdirSync(path,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name,'en'))) {
+      const full = resolve(path,entry.name);
+      fingerprint.update(entry.name).update('\0');
+      if (entry.isDirectory()) addTree(full);
+      else fingerprint.update(readFileSync(full));
+    }
+  }
+  for (const path of ['assets/unreal-athlete/animated-heads','assets/unreal-athlete/face-angles',
+    'assets/unreal-athlete/film-head-angles','assets/clip-face-tracks','assets/orbit']) addTree(resolve(root,path));
+  fingerprint.update(readFileSync(new URL('./animation_cast_models.mjs',import.meta.url)));
+  fingerprint.update(readFileSync(new URL('../releases/unity/release.json',import.meta.url)));
+  const version = fingerprint.digest('hex').slice(0,16);
+  const folder = dir+version+'/';
+  function make(role, name) {
+    const key = role+'/'+name;
+    if (!prepared.has(key)) {
+      const original = models.get(name);
+      const stem = folder+'person/'+role+'/Bjj/';
+      const cast = prepareCast(unpackGlb(read(original)), posix.relative(stem,original), role, name==='opening.glb');
+      cast.collarUrl = folder+'collars/'+digest(cast.collar)+'.bin';
+      collars.set(cast.collarUrl, cast.collar);
+      prepared.set(key, cast);
+    }
+    return prepared.get(key);
+  }
+  function getFace(id) {
+    if (sourceDir === root || !faces.has(id)) faces.set(id, unpackGlb(read(headUrl(id))));
+    return faces.get(id);
+  }
+  function wrapper(url) {
+    if (!url.startsWith(folder)) return;
+    const [id, role, part, name] = url.slice(folder.length).split('/');
+    if (!faceIds.has(id) || !['lead','other'].includes(role) || part !== 'Bjj' || !models.has(name)) return;
+    const model = make(role,name), base = posix.dirname(url);
+    return fitFace(model,getFace(id),posix.relative(base,headUrl(id))+'?v='+version,posix.relative(base,model.collarUrl));
+  }
+  let dist;
+  return {
+    name:'animated-fighter-appearance',
+    config() { return {define:{__JQ_ANIMATION_CAST_VERSION__:JSON.stringify(version)}}; },
+    configResolved(config) { dist = config.command === 'build' && config.publicDir ? resolve(config.root,config.build.outDir) : null; },
+    configureServer(server) {
+      server.middlewares.use((req,res,next)=>{
+        const url = new URL(req.url,'http://localhost').pathname;
+        if (!url.startsWith(dir)) return next();
+        try {
+          const bytes = collars.get(url) || wrapper(url);
+          if (!bytes) return next();
+          res.setHeader('Cache-Control','no-store');
+          res.setHeader('Content-Type',url.endsWith('.glb')?'model/gltf-binary':'application/octet-stream');
+          res.end(bytes);
+        } catch (error) { next(error); }
+      });
+    },
+    closeBundle() {
+      if (!dist) return;
+      // Offsets must describe the exact bytes Vite copied into this release.
+      sourceDir = dist; prepared.clear(); faces.clear(); collars.clear();
+      function write(url, bytes) {
+        const file = resolve(dist,'.'+url);
+        mkdirSync(dirname(file),{recursive:true}); writeFileSync(file,bytes);
+      }
+      for (const name of models.keys()) for (const role of ['lead','other']) {
+        for (const id of faceIds) {
+          const url = folder+id+'/'+role+'/Bjj/'+name;
+          write(url,wrapper(url));
+        }
+      }
+      for (const [url,bytes] of collars) write(url,bytes);
+    },
+  };
+}

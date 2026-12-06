@@ -19,6 +19,7 @@ import {
   clipState, curriculumMove, fits, legendLines, openTrainingTechnique, playArena, techniqueStage, watchUnity,
 } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
+import { assertPlayerPixels, seekPausedFrame } from './clip_face_browser_checks.mjs';
 
 const MOVE = 'straight_armlock_mount';
 const HEADING = 'Full technique';
@@ -117,7 +118,7 @@ async function open(options = {}, arena = false) {
         value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
         return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
       };
-    }, { saved: JSON.stringify({ selectedFighterId: 'armbar-review', fighters: [{ id: 'armbar-review', name: 'Armbar Review', matches: 1000, progress: { [move.id]: 50 } }] }) });
+    }, { saved: JSON.stringify({ selectedFighterId: 'armbar-review', fighters: [{ id: 'armbar-review', name: 'Armbar Review', look: 'unreal', athleteFace: 'aera', matches: 1000, progress: { [move.id]: 50 } }] }) });
   }
   page = await context.newPage();
   modelRequests = 0;
@@ -127,6 +128,9 @@ async function open(options = {}, arena = false) {
     if (message.type() !== 'error') return;
     const entry = { text: message.text(), location: message.location() };
     if (expectedMissingPath && entry.location?.url && new URL(entry.location.url).pathname === expectedMissingPath) return;
+    // The personalized opening reads the original body's embedded textures from
+    // this same file. Three reports each unavailable texture during our injected 404.
+    if (expectedMissingPath === OPENING_MODEL && entry.text === "THREE.GLTFLoader: Couldn't load texture Promise") return;
     if (!runner.take(entry)) consoleErrors.push(entry);
   });
   page.on('response', (response) => {
@@ -317,14 +321,25 @@ async function checkOrbitCamera(label, touch = false) {
 }
 
 async function checkOpeningRecovery() {
+  const stage = techniqueStage(page, CARD);
   expectedMissingPath = OPENING_MODEL;
   await page.route('**' + OPENING_MODEL, (route) => route.fulfill({ status: 404, body: '' }), { times: 1 });
-  await techniqueStage(page, CARD).getByRole('button', { name: '3D opening view' }).click();
+  await stage.getByRole('button', { name: '3D opening view' }).click();
   const dialog = page.getByRole('dialog', { name: '3D opening view' });
   await dialog.getByText(/3D view couldn.t load/).waitFor();
-  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Back to film' }).click();
   await dialog.waitFor({ state: 'detached' });
   expectedMissingPath = null;
+  const video = stage.locator('video');
+  assert.equal(await video.evaluate(el => el.error?.code ?? null), null);
+  const start = stage.getByRole('button', { name: /^(Play|Replay)$/ });
+  if (await start.isVisible()) await start.click();
+  const resumedAt = await video.evaluate(el => el.currentTime);
+  await page.waitForFunction(({ scope, time }) => {
+    const el = document.querySelector(scope + ' video');
+    return el && el.currentTime > time;
+  }, { scope: CARD, time: resumedAt });
+  await stage.getByRole('button', { name: 'Pause', exact: true }).click();
   await inspectOpening(CARD, 'fighter', async (view, model) => {
     assert.equal(await model.getAttribute('data-playback'), 'paused', 'Reduced motion starts paused');
     const first = await canvasSample(model.locator('canvas'), 'reduced-opening-still');
@@ -378,6 +393,7 @@ async function opponentArena(base, unity, layout) {
     await checkWinner('opponent', 'Ryu Tanaka', headline);
     await capture(`${layout}-arena-opponent-mounted-armbar`);
     if (layout === 'desktop') await checkArenaOpening('opponent');
+    await checkArenaPlayerFace('opponent');
     return { attempts: attempt, start, headline };
   }
   assert.fail(`The real opponent did not win the Straight Arm Lock in 150 bottom-mount exchanges: ${JSON.stringify(headlines)}`);
@@ -388,6 +404,14 @@ async function checkWinner(side, name, headline) {
   assert.ok(headline.includes(name), 'The result names the winning athlete');
   assert.ok((await stage.locator(`.unreal-clip-legend [data-side="${side}"]`).innerText()).includes(name), 'The film legend identifies the same athlete in the winning role');
   assert.ok((await stage.locator('video').getAttribute('aria-label')).includes(name), 'The video identifies the winning athlete to screen readers');
+}
+
+async function checkArenaPlayerFace(side) {
+  const stage = techniqueStage(page, MAT);
+  const frame = side === 'fighter' ? 24 : 100;
+  const center = side === 'fighter' ? [572, 118] : [632, 465];
+  await seekPausedFrame(stage, frame, FILM.fps);
+  await assertPlayerPixels(stage, { face: 'aera', frame, center, radius: 145 });
 }
 
 async function verifyFailureFallback(base) {
@@ -455,6 +479,7 @@ try {
         if (layout === 'desktop' && win.performer === 'fighter' && win.count === 1) {
           await checkArenaOpening('fighter');
         }
+        if (win.performer === 'fighter' && win.count === 1) await checkArenaPlayerFace('fighter');
       },
     });
     await context.close();

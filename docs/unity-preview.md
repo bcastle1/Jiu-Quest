@@ -9,6 +9,8 @@ Unity 6.3 LTS/URP presents paired animation inside the existing React app. React
 - `/?engine=snapshot` explicitly uses the existing position snapshots, and turns technique clips off. The Arena's standing stance loop still plays, and so does the match greeting, the one match moment published so far; the win and the loss will too once they are published (see `docs/unreal-integration.md`, Match moments).
 - A release build enables Unity by default with `VITE_COMBAT_ENGINE=unity`. Ordinary `pnpm build`/development remains opt-in unless that flag is supplied.
 
+For an Unreal athlete, the release builds a small glTF scene description for each face and player role. The scene attaches the selected MetaHuman head to the existing animated head joint. Its geometry, eyes and groom come from the Fighter Creator preset. The paired body and animation buffers are shared by every face. The same model works in the rotatable film opening.
+
 Sixteen paired clips are available in the reviewer. Exact curriculum mappings are deliberately limited to:
 
 | Curriculum move | Paired animation |

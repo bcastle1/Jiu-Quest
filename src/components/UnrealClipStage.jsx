@@ -6,6 +6,8 @@ import { UNREAL_CLIP_LOOK, unrealClipViews } from '../unreal/techniqueClips.js';
 import { gameplayClipViews, STRAIGHT_ARM_LOCK_CLIP_ID } from '../unreal/gameplayClips.js';
 import OpeningOrbitDialog from './OpeningOrbitDialog.jsx';
 import PersonalizedStance from './PersonalizedStance.jsx';
+import TechniqueFaceCanvas from './TechniqueFaceCanvas.jsx';
+import { clipFaceTrack, selectedAnimationFace } from '../unreal/clipFace.js';
 import { CLIP_SPEEDS, PASSING_MOMENT_PATIENCE, clipFrameAt, clipFrameTime, initialPlayback, keepsMoment, nextViewAfterFailure, playbackReducer, scrubberText, shouldPlay, speedLabel, techniqueNote, transportFace } from '../unreal/clipPlayback.js';
 import './UnrealClipStage.css';
 
@@ -69,7 +71,12 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   // shot, so it names no camera, and its note says how it was made.
   const film = clip?.kind === 'film';
   const rate = CLIP_SPEEDS.includes(chosenRate) ? chosenRate : state.rate;
-  const playing = shouldPlay(state) && !orbitOpen;
+  const chosenFace = selectedAnimationFace(fighter);
+  const headTrack = chosenFace && clipFaceTrack(clip);
+  const castKey = headTrack ? clip.video + chosenFace : null;
+  const [settledFace, setSettledFace] = useState(null);
+  const waitingForFace = Boolean(castKey && settledFace !== castKey);
+  const playing = shouldPlay(state) && !orbitOpen && !waitingForFace;
 
   useEffect(() => {
     const query = reducedMotionQuery();
@@ -231,6 +238,8 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             onEnded={() => dispatch({ type: 'ended', lastFrame })}
             onError={failedView}
           />
+          {headTrack && <TechniqueFaceCanvas key={castKey} face={chosenFace} track={headTrack} clip={clip} videoRef={videoRef} castKey={castKey} onSettled={setSettledFace} />}
+          {waitingForFace && <div className="technique-face-loading" role="status">Loading your fighter…</div>}
         </div>
         <div className="unreal-clip-controls">
           <button type="button" className="unreal-clip-play" onClick={press}>
@@ -275,11 +284,11 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
         <div className="unreal-clip-legend">
           <span data-side="fighter"><i style={{ background: UNREAL_CLIP_LOOK.fighter.swatch }} aria-hidden="true" />{fighterName} (you): {UNREAL_CLIP_LOOK.fighter.gi} gi{performs('fighter')}</span>
           <span data-side="opponent"><i style={{ background: UNREAL_CLIP_LOOK.opponent.swatch }} aria-hidden="true" />{opponentName}: {UNREAL_CLIP_LOOK.opponent.gi} gi{performs('opponent')}</span>
-          <small>Athletes and colors are fixed in this clip.</small>
+          <small>{headTrack ? 'Gi colors are fixed in this clip.' : 'Athletes and colors are fixed in this clip.'}</small>
         </div>
       </div>
       <p className="unreal-clip-note" id={noteId}>{clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : ''}{techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion: state.reducedMotion, film })}</p>
-      {orbitOpen && <OpeningOrbitDialog performerSide={performerSide} triggerRef={orbitTrigger} onDismiss={() => setOrbitOpen(false)} />}
+      {orbitOpen && <OpeningOrbitDialog face={chosenFace} performerSide={performerSide} triggerRef={orbitTrigger} onDismiss={() => setOrbitOpen(false)} />}
     </section>
   );
 }

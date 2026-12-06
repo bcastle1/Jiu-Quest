@@ -3,6 +3,7 @@ import {
   LoopOnce, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera,
   PlaneGeometry, Scene, Vector3, WebGLRenderer,
 } from 'three';
+import { animationCastPath, animationSkinTone } from '../unreal/animationCast.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -29,7 +30,7 @@ function releaseObjects(root) {
   }
 }
 
-function dressPlayers(model, performerSide) {
+function dressPlayers(model, performerSide, face) {
   const reversed = performerSide === 'opponent';
   const materials = new Map();
   model.traverse((node) => {
@@ -37,6 +38,14 @@ function dressPlayers(model, performerSide) {
       if (material) materials.set(material.name, material);
     }
   });
+  // The white uniform belongs to the player in either take. Its skin
+  // material moves with it, keeping the exposed neck and hands in the same palette.
+  const skin = materials.get('UpperSkin');
+  if (face && skin) {
+    const tint = new Color(animationSkinTone(face));
+    const reference = new Color(animationSkinTone('original'));
+    skin.color.multiply(new Color(tint.r/reference.r,tint.g/reference.g,tint.b/reference.b));
+  }
   function matchUniform(material) {
     const slot = material.name.match(/^(Upper|Lower)(.+)$/);
     if (!slot) return material;
@@ -54,7 +63,7 @@ function dressPlayers(model, performerSide) {
   });
 }
 
-export function createOpeningScene(canvas, performerSide, onPlayback, onFailure) {
+export function createOpeningScene(canvas, performerSide, onPlayback, onFailure, face) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true;
@@ -163,11 +172,13 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure)
   reducedMotion.addEventListener('change', motionChanged);
 
   async function load() {
-    const response = await fetch(openingUrl, { signal: request.signal });
+    const cast = animationCastPath(face, performerSide);
+    const url = new URL(cast ? cast + '/Bjj/opening.glb' : openingUrl, window.location.href);
+    const response = await fetch(url, { signal: request.signal });
     if (!response.ok) throw new Error('3D opening could not be loaded');
     const bytes = await response.arrayBuffer();
     if (disposed) return;
-    const gltf = await new GLTFLoader().parseAsync(bytes, '');
+    const gltf = await new GLTFLoader().parseAsync(bytes, new URL('.', url).href);
     if (disposed) {
       releaseObjects(gltf.scene);
       return;
@@ -175,7 +186,7 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure)
     model = gltf.scene;
     scene.add(model);
     if (!gltf.animations[0]?.duration) throw new Error('3D opening has no animation');
-    dressPlayers(model, performerSide);
+    dressPlayers(model, performerSide, face);
     mixer = new AnimationMixer(model);
     action = mixer.clipAction(gltf.animations[0]);
     action.setLoop(LoopOnce, 1);
