@@ -2,7 +2,7 @@
 
 import math
 import unreal
-from rig_math import add, align, axis_angle, dot, inv, mul, norm, quat, scale, sub, turn, unit, vec
+from rig_math import add, align, axis_angle, cross, dot, inv, mul, norm, quat, scale, sub, turn, unit, vec
 from sambo_rig import chain
 
 
@@ -69,7 +69,13 @@ def full_pose(loc, w, base, fd, up, donor, t):
         # Track both knees toward the current foot heading as the planted leg changes.
         changed.update(
             chain(
-                None, w, loc, (thigh, calf, foot), add(vec(w[thigh].translation), rise), ankle, frot,
+                None,
+                w,
+                loc,
+                (thigh, calf, foot),
+                add(vec(w[thigh].translation), rise),
+                ankle,
+                frot,
                 pole=add(fd, scale(lat, 0.35 * sign)),
             )
         )
@@ -92,17 +98,34 @@ def full_pose(loc, w, base, fd, up, donor, t):
         h = "hand_" + side
         pos = add(
             add(
-                add(add(hip, rise), scale(fd, 30.0 + 32.0 * lead)),
-                scale(lat, sign * (19.0 + 5 * lead)),
+                add(add(hip, rise), scale(fd, 4.0 + 56.0 * lead)),
+                scale(lat, sign * (23.0 + 3 * lead)),
             ),
-            scale(up, 32.0 + 4 * lead + 3 * math.sin(ph) * sign),
+            scale(up, 8.0 + 34.0 * lead + 4.0 * math.sin(ph) * sign),
         )
         # Roll the wrists with each counter-swing while retaining the natural finger curl.
         rot = mul(
             axis_angle(fd, sign * (8.0 + 9.0 * lead)),
             quat(DB.get_bone_pose(donor, h, SPACE.WORLD).rotation),
         )
-        changed.update(arms(loc, moved, side, fd, up, (0, 0, 0), rot, "neutral", ph, target=pos))
+        rot = mul(axis_angle(cross(fd, up), -32.0 * (1.0 - lead)), rot)
+        arm = arms(loc, moved, side, fd, up, (0, 0, 0), rot, "neutral", ph, target=pos)
+        clav, upper, lower = ("clavicle_" + side, "upperarm_" + side, "lowerarm_" + side)
+        parent = mul(quat(moved[clav].rotation), inv(quat(loc[clav].rotation)))
+        forearm_rotation = mul(mul(mul(parent, arm[clav][1]), arm[upper][1]), arm[lower][1])
+        forearm = unit(turn(forearm_rotation, vec(loc[h].translation)))
+        donor_hand = DB.get_bone_pose(donor, h, SPACE.WORLD)
+        knuckle = DB.get_bone_pose(donor, "middle_01_" + side, SPACE.WORLD)
+        palm_local = turn(
+            inv(quat(donor_hand.rotation)), sub(vec(knuckle.translation), vec(donor_hand.translation))
+        )
+        palm = unit(turn(rot, palm_local))
+        bend = math.degrees(math.acos(max(-1.0, min(1.0, dot(palm, forearm)))))
+        # Follow the rotating forearm while retaining the original open-palm roll.
+        if bend > 40.0:
+            rot = mul(axis_angle(cross(palm, forearm), bend - 40.0), rot)
+        arm[h] = (arm[h][0], mul(inv(forearm_rotation), rot))
+        changed.update(arm)
     neck = "neck_01"
     parent = mul(quat(w[neck].rotation), inv(quat(loc[neck].rotation)))
     counter = mul(inv(mul(twist, parent)), quat(w[neck].rotation))

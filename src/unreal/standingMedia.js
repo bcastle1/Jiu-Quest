@@ -1,4 +1,4 @@
-// Standing plates, groom overlays and their matching filmed pose share a release fingerprint.
+// The revised stance loops, their posters and the personalized standing artwork share a release fingerprint.
 export const STANDING_MEDIA_DIRECTORIES = [
   '/assets/unreal-positions/standing/',
   '/assets/unreal-clips/standing_stance/',

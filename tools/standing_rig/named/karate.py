@@ -220,4 +220,3 @@ def pose_karate(source, destination, actor_transform, *, role="Attacker"):
     if not assets.save_loaded_asset(clip, False):
         raise RuntimeError(f"Could not save {destination}")
     return clip
-

@@ -207,4 +207,3 @@ def bake(source, destination, actor_state, *, selected, opponent_take, ready_han
             unreal.AnimationLibrary.add_float_curve_keys(out, curve, [f / 30 for f in range(frames)], [amount] * frames)
     assert assets.save_loaded_asset(out, False)
     return out
-
