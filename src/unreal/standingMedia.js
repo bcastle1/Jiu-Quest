@@ -1,5 +1,6 @@
-// The revised stance loops, their posters and the personalized standing artwork share a release fingerprint.
+// The fitted Creator artwork and personalized standing media share a release fingerprint.
 export const STANDING_MEDIA_DIRECTORIES = [
+  '/assets/unreal-athlete/feminine/',
   '/assets/unreal-positions/standing/',
   '/assets/unreal-positions/standing-front/',
   '/assets/stance-motion/',

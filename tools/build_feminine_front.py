@@ -41,19 +41,22 @@ class FrontFit:
         radius = np.abs(dx)
         upper = profile(y, [(TOP, 0), (300, 5), (369, 24), (421, 26), (493, 17),
                             (574, 9), (720, 6), (839, 4), (915, 1), (BOTTOM, 0)])
-        waist = profile(y, [(TOP, 0), (445, 0), (505, 3), (575, 15), (658, 32),
-                            (745, 35), (777, 28), (858, -9), (917, -13), (BOTTOM, 0)])
+        # Let the panels stand slightly proud over the chest, then draw them
+        # back toward the belt. The sleeve, lapel and knot keep the same axis.
+        torso_fit = profile(y, [(TOP, 0), (361, 0), (422, -4), (467, -8), (515, 1),
+                               (575, 21), (658, 43), (745, 46), (777, 37),
+                               (858, -9), (917, -13), (BOTTOM, 0)])
         side = np.where(dx < 0, 140, 156)
         torso = smoothstep(radius / 142) * (1 - smoothstep((radius - side) / 82))
-        offset = np.sign(dx) * (upper * smoothstep((radius - 46) / 158) + waist * torso)
+        offset = np.sign(dx) * (upper * smoothstep((radius - 46) / 158) + torso_fit * torso)
 
         # Shape the overlapping lapels over the chest. A gentle asymmetric drape
         # follows the turned stance and blends back into the jacket at the ribs.
         left = np.exp(-((x - 364) / 64) ** 2 - ((y - 464) / 68) ** 2)
         right = np.exp(-((x - 504) / 78) ** 2 - ((y - 446) / 75) ** 2)
         envelope = smoothstep((y - TOP) / 65) * smoothstep((BOTTOM - y) / 40)
-        src_x = np.clip(x + offset + (8 * left - 7 * right) * envelope, 0, 899)
-        src_y = np.clip(y + (13 * left + 17 * right) * envelope, TOP, BOTTOM - 1)
+        src_x = np.clip(x + offset + (11 * left - 10 * right) * envelope, 0, 899)
+        src_y = np.clip(y + (18 * left + 23 * right) * envelope, TOP, BOTTOM - 1)
 
         self.x = src_x.astype(np.int32)
         self.y = src_y.astype(np.int32)
@@ -77,10 +80,10 @@ class FrontFit:
         lapel = np.exp(-((x - lapel_x) / 18) ** 2)
         under_left = soft_area(352, left_fall, 48, 42) * (1 - 0.62 * lapel)
         under_right = soft_area(507, right_fall, 64, 50)
-        shading = (0.079 * soft_area(352, 423, 60, 56)
-                   + 0.101 * soft_area(499, 424, 72, 63)
-                   - 0.101 * under_left - 0.134 * under_right
-                   - 0.035 * soft_area(432, 453, 34, 72)
+        shading = (0.112 * soft_area(352, 423, 60, 56)
+                   + 0.143 * soft_area(499, 424, 72, 63)
+                   - 0.153 * under_left - 0.197 * under_right
+                   - 0.047 * soft_area(432, 453, 34, 72)
                    - 0.064 * soft_area(320, 635, 33, 86)
                    - 0.072 * soft_area(568, 624, 39, 88))
         self.light = (1 + envelope * shading)[..., None].astype(np.float32)

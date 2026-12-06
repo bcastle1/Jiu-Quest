@@ -296,5 +296,8 @@ test('a replacement standing image or movie changes the shared release fingerpri
   const second = standingMediaVersion(folder);
   assert.notEqual(second, first);
   writeFileSync(movie, 'second stance movie');
-  assert.notEqual(standingMediaVersion(folder), second);
+  const third = standingMediaVersion(folder);
+  assert.notEqual(third, second);
+  writeFileSync(join(folder, 'assets/unreal-athlete/feminine/belt.webp'), 'new waist fit');
+  assert.notEqual(standingMediaVersion(folder), third);
 });

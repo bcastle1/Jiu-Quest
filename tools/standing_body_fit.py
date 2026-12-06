@@ -67,15 +67,15 @@ def body_fit(role, camera, site_joints, facing=None, frontness=None, back=None):
         width = float(np.clip(width*1.18,height*.51,height*.94))
         for direction in (-1,1):
             for level,across,rx,ry,inward,down in (
-                (.99,.52,.27,.24,.043,.043), (.81,.54,.30,.26,.033,.01),
-                (.55,.52,.28,.31,.042,0), (.27,.48,.32,.30,.060,0),
+                (.99,.52,.27,.24,.043,.043), (.81,.54,.30,.26,.024,.01),
+                (.55,.52,.28,.31,.057,0), (.27,.48,.32,.30,.084,0),
                 (-.04,.50,.32,.22,-.035,0), (-.27,.52,.37,.27,-.040,-.006)):
                 center = origin + basis@np.array([direction*width*across,level*height])
                 offset = basis@np.array([-direction*width*inward,-height*down])*frontness
                 radii = np.sqrt((basis**2)@np.array([width*rx,height*ry])**2)
                 points.append([*center,*radii,*offset])
             if not back:
-                for level,gain in ((.77,.047),(.63,-.062)):
+                for level,gain in ((.77,.066),(.63,-.090)):
                     center = origin+basis@np.array([direction*width*.225,level*height])
                     lights.append([*center,width*.21,height*.105,gain*frontness])
     if not all(np.isfinite(row).all() for row in [*points,*lights]):
