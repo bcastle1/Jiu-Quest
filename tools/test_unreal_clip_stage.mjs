@@ -43,7 +43,8 @@ const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': '
 const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Pre-rendered video files (stance loops, and any published technique clips) played in desktop Chromium, with phone viewport emulation. No Unreal runtime, stream or physical device.' };
 const SIDE = arenaPlaybackClip(findUnrealClip('standing_stance', 'fighter', 'side'));
 const FRONT = arenaPlaybackClip(findUnrealClip('standing_stance', 'fighter', 'front'));
-let browser, server, page, blockClips = false, quietUnity = false;
+const isClipMedia = url => url.pathname.startsWith('/assets/') && (url.pathname.endsWith('.mp4') || url.pathname.includes('/stance-motion/'));
+let browser, server, page, quietUnity = false;
 
 async function staticSite() {
   await stat(resolve(root, 'index.html'));
@@ -74,11 +75,16 @@ async function staticSite() {
   return `http://127.0.0.1:${server.address().port}`;
 }
 
-async function open(options) {
+async function open(options, { abortClips = false } = {}) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
   page = await context.newPage();
-  // One context below cuts the clips off on purpose; its load errors are expected.
-  if (blockClips) await page.route(url => url.pathname.startsWith('/assets/') && (url.pathname.endsWith('.mp4') || url.pathname.includes('/stance-motion/')), route => blockClips ? route.abort() : route.continue());
+  // Chromium can deliver an aborted request's console message after Retry is enabled.
+  const abortedRequests = new Map();
+  if (abortClips) await page.route(isClipMedia, route => {
+    const url = route.request().url();
+    abortedRequests.set(url, (abortedRequests.get(url) ?? 0) + 1);
+    return route.abort('blockedbyclient');
+  });
   // The technique steps below look at which stage shows, not at Unity itself,
   // so Unity's build manifest answers 404 there and WebGL never starts.
   const unityOff = quietUnity;
@@ -88,7 +94,14 @@ async function open(options) {
     if (message.type() !== 'error') return;
     const entry = { text: message.text(), location: message.location() };
     if (runner.take(entry)) return;
-    (blockClips || (unityOff && /unity|build-manifest/i.test(`${entry.text} ${entry.location?.url ?? ''}`)) ? expectedConsoleErrors : consoleErrors).push(entry);
+    const url = entry.location.url;
+    const count = abortedRequests.get(url) ?? 0;
+    if (count && /^Failed to load resource: net::ERR_BLOCKED_BY_CLIENT(?:\.Inspector)?$/.test(entry.text)) {
+      abortedRequests.set(url, count - 1);
+      expectedConsoleErrors.push(entry);
+      return;
+    }
+    (unityOff && /unity|build-manifest/i.test(`${entry.text} ${url}`) ? expectedConsoleErrors : consoleErrors).push(entry);
   });
   page.on('response', (response) => {
     if (response.status() < 400 || (unityOff && new URL(response.url()).pathname === '/unity/build-manifest.json')) return;
@@ -252,8 +265,7 @@ try {
   await calm.close();
 
   // ---- A clip that cannot load ----
-  blockClips = true;
-  const broken = await open({ viewport: { width: 1440, height: 900 } });
+  const broken = await open({ viewport: { width: 1440, height: 900 } }, { abortClips: true });
   await page.goto(`${base}/?engine=snapshot`);
   await nav('Arena');
   await page.locator('.mat-window .grappling-snapshot-stage').waitFor();
@@ -263,7 +275,7 @@ try {
   assert.equal(await page.locator('.combat-moves .combat-group button:not([disabled])').count() > 0, true, 'the match still starts');
   const retry = page.getByRole('button',{name:'Retry stance animation',exact:true});
   await retry.waitFor();
-  blockClips = false;
+  await page.unroute(isClipMedia);
   await retry.click();
   await waitForMovingStance(page,SIDE);
   checks.push('A failed animation leaves the match playable. Retry restores the chosen pair after its media is available.');
