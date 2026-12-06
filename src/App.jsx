@@ -1684,7 +1684,7 @@ function Training({
               </span>
             )}
           </div>
-          <GrapplingStage onRendererChange={setRenderer} moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact fallback={<TrainingPositionReference state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />} />
+          <GrapplingStage onRendererChange={setRenderer} fallbackLabel="Position reference" moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact fallback={<TrainingPositionReference state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />} />
         </div>
         {selectedMove.scenario && <div className="scenario-box">
           <h3>Starting scenario</h3>

@@ -8,7 +8,8 @@ export default function TrainingPositionReference(props) {
   const [still, setStill] = useState(false);
   const reference = <GrapplingSnapshotStage {...props} standingCast />;
   const snapshot = getArenaSnapshot(props.state);
-  if (snapshot.key !== 'standing' || snapshot.family !== 'standing') return reference;
+  const snapshotsOnly = new URLSearchParams(window.location.search).get('engine') === 'snapshot';
+  if (snapshotsOnly || snapshot.key !== 'standing' || snapshot.family !== 'standing') return reference;
   const stance = stanceLoop(props.fighter?.stance, props.opponent?.stance);
   return <>
     <div className="segmented mat-view-toggle" role="group" aria-label="Standing view">

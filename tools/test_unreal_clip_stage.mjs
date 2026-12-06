@@ -101,8 +101,8 @@ async function open(options) {
 // four techniques Unity animates, with the matches behind them that it takes
 // to win with a white-belt starter now and then. Math.random is seeded so the
 // run repeats.
-async function seededFight(move) {
-  const fight = await open({ viewport: { width: 1440, height: 900 } });
+async function seededFight(move, options = { viewport: { width: 1440, height: 900 } }) {
+  const fight = await open(options);
   await fight.addInitScript(({ key, value }) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem(key, value); } }, { key: 'jiuquest:v1', value: JSON.stringify({ selectedFighterId: 'clipper', fighters: [{ id: 'clipper', name: 'Clipper', matches: 1000, progress: { 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50, 'trap-roll-escape': 50, [move.id]: 50 } }] }) });
   await fight.addInitScript(() => {
     let state = 20261113;
@@ -400,6 +400,19 @@ try {
       },
     });
     await fight.close();
+    if (arenaStart(move)?.position === 'standing') {
+      const phone = await seededFight(move, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const mobileUnity = watchUnity(page);
+      try {
+        await playArena(page, { base, moveId, unity: mobileUnity, want: counts => counts.fighter >= 1,
+          onWin: async win => {
+            if (win.performer !== 'fighter') return;
+            assert.ok(win.stanceBox, 'the standing match has a picture immediately before the exchange');
+            await checkArenaWin(page, { win, moveId, views, unity: mobileUnity, title: move.name });
+          },
+        });
+      } finally { await phone.close(); }
+    }
     checks.push(`${move.name}: exact owner-approved draft plays in Training/player Arena with its flaw note and no Front view; rival win selects the prior Unity stage (${seen.headlines.join('; ')}). Unity is withheld in this routing suite, so this does not certify rival WebGL playback.`);
   }
 
