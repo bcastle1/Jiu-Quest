@@ -286,7 +286,7 @@ try {
   await athleteReady(stageFigure());
   assert.deepEqual(await formLabels(), { fields: ['Name', 'Country', 'Start Position', 'Fighting Stance', 'Aura'], swatches: ['Hair Color', 'Gi Jacket', 'Gi Pants'] });
   // The athlete's own head choices (tools/test_unreal_athlete_heads.mjs checks them) stand in for the classic ones.
-  assert.match(await page.locator('.fighter-look-note').innerText(), /face, hair and beard, then the gi colors below/);
+  assert.match(await page.locator('.fighter-look-note').innerText(), /face, hair and beard/);
   assert.equal(await page.locator('.athlete-head-picker').count(), 1);
   const desktopLayout = await insideStage();
   assert.ok(desktopLayout.figure.height >= 480, 'the athlete is shown large beside the Fighter Creator');

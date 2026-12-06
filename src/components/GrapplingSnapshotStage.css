@@ -20,3 +20,8 @@
 @keyframes position-arrive{from{opacity:.2;transform:scale(1.015)}to{opacity:1;transform:scale(1)}}@keyframes position-spin{to{transform:rotate(360deg)}}
 @media(max-width:760px){.snapshot-caption{flex-wrap:wrap;gap:10px;padding:11px}.snapshot-position{flex:1}.snapshot-identities{order:3;width:100%;justify-content:space-between;gap:8px}.snapshot-round{top:8px;left:8px;font-size:10px;padding:4px 7px}.app-feedback{bottom:82px;right:16px}.snapshot-image-wrap{aspect-ratio:3/2}.snapshot-athlete{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.snapshot-canvas.is-ready,.snapshot-spinner{animation:none}}
+.snapshot-preset-portrait {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+}

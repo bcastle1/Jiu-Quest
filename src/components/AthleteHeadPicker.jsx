@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import {
-  ATHLETE_BEARDS, ATHLETE_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, ATHLETE_HEAD_FIELDS, athleteHeadOf,
+  ATHLETE_BEARDS, ATHLETE_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, ATHLETE_HEAD_FIELDS, athleteFace, athleteHeadOf,
 } from '../unreal/athleteHeadOptions.js';
 import { athleteHeadThumb } from '../unreal/athleteHeads.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
@@ -44,14 +44,17 @@ function PictureChoice({ label, part, options, value, thumb, onChoose }) {
 // color nor the beard, so a copy of the athlete's head sits beside those two.
 export default function AthleteHeadPicker({ fighter, belt = 'white', onChange }) {
   const head = athleteHeadOf(fighter);
+  const face = athleteFace(head.face);
   const noteId = useId();
   const choose = (part, id) => onChange({ [ATHLETE_HEAD_FIELDS[part]]: id });
+  const facePicker = <PictureChoice label="Face" part="face" options={ATHLETE_FACES} value={head.face} onChoose={choose} thumb={(id) => athleteHeadThumb(id, head.hair)} />;
+  if (face.portrait) return <div className="athlete-head-picker">{facePicker}</div>;
   // A shaved head without a beard has no hair to color. The color can still be
   // chosen: it is kept and shows as soon as there is hair or a beard.
   const colorUsed = head.hair !== 'shaved' || head.beard !== 'none';
   return (
     <div className="athlete-head-picker">
-      <PictureChoice label="Face" part="face" options={ATHLETE_FACES} value={head.face} onChoose={choose} thumb={(face) => athleteHeadThumb(face, head.hair)} />
+      {facePicker}
       <PictureChoice label="Hair" part="hair" options={ATHLETE_HAIRS} value={head.hair} onChoose={choose} thumb={(hair) => athleteHeadThumb(head.face, hair)} />
       <div className="athlete-head-row">
         <span className="athlete-head-preview" aria-hidden="true">

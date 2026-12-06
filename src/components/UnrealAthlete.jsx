@@ -6,7 +6,7 @@ import { PUBLISHED_ATHLETE_PICTURE as PUBLISHED_PICTURE, athleteHeadPicture } fr
 import './UnrealAthlete.css';
 
 const lookCopy = {
-  unreal: { label: 'Unreal athlete', detail: 'Rendered in Unreal Engine. Face, hair, beard and gi colors.', isNew: true },
+  unreal: { label: 'Unreal athlete', detail: 'MetaHuman faces and gi colors.', isNew: true },
   classic: { label: 'Classic', detail: 'Original art. Skin tone, hairstyle, emblem and gi colors.', isNew: false },
 };
 
@@ -63,7 +63,8 @@ function useAthletePicture(wanted) {
       if (!mounted) return;
       const hasBody = arrived.slice(0, body.length).every(Boolean);
       const hasHead = !headUrl || arrived[body.length];
-      const shown = !hasBody ? PUBLISHED_PICTURE : hasHead ? wanted : { ...wanted, key: wanted.baseKey, head: null };
+      const fallback = wanted.fallbackPortrait ?? PUBLISHED_PICTURE;
+      const shown = !hasBody ? fallback : hasHead ? wanted : { ...wanted, key: wanted.baseKey, head: null };
       // `attempt` only ever grows, and only after a try that followed a failure: a new choice never changes it.
       // `waiting` says another try is on its way.
       const waiting = !arrived.every(Boolean) && tries < RETRY_DELAYS.length;
@@ -84,6 +85,21 @@ function useAthletePicture(wanted) {
 // the head.
 export default function UnrealAthlete({ fighter, belt = 'white', className = '', label }) {
   const wanted = athleteHeadPicture(fighter);
+  if (wanted.portrait) {
+    return <PresetPortrait picture={wanted} name={label || fighter?.name} className={className} />;
+  }
+  return <LayeredAthlete fighter={fighter} belt={belt} className={className} label={label} wanted={wanted} />;
+}
+
+function PresetPortrait({ picture, name, className }) {
+  return (
+    <span className={`unreal-athlete unreal-preset-portrait is-ready ${className}`.trim()} data-head={picture.key}>
+      <img key={picture.key} src={picture.portrait} alt={`${name || 'Fighter'} · ${picture.label}`} draggable={false} />
+    </span>
+  );
+}
+
+function LayeredAthlete({ fighter, belt, className, label, wanted }) {
   const { shown, changing, attempt } = useAthletePicture(wanted);
   // Until the first picture is decided, the wanted one loads in place, unseen.
   const picture = shown ?? wanted;
@@ -101,6 +117,9 @@ export default function UnrealAthlete({ fighter, belt = 'white', className = '',
     setInPage((current) => (current[part] === file ? current : { ...current, [part]: file }));
   };
   const colors = unrealAthleteColors(fighter, beltColors[belt]);
+  if (picture.portrait) {
+    return <PresetPortrait picture={picture} name={label || fighter?.name} className={className} />;
+  }
   // The jacket layer is the one that fits the neck of the face in the base.
   const layerUrl = (name) => (name === 'jacket' ? picture.jacket : UNREAL_ATHLETE.layers[name]);
   // After a try that followed a failure, every picture is a new element: one
@@ -142,6 +161,13 @@ export function UnrealAthleteStage({ fighter, beltStatus, className = '', auraCo
     setInPage((current) => (current[part] === loaded ? current : { ...current, [part]: loaded }));
   };
   const onMat = inPage.picture && inPage.silhouette;
+  if (athleteHeadPicture(fighter).portrait) {
+    return (
+      <div className={`profile-art unreal-athlete-stage preset-stage ${className}`.trim()}>
+        <UnrealAthlete fighter={fighter} className="unreal-athlete-stage-figure" />
+      </div>
+    );
+  }
   return (
     <div className={`profile-art unreal-athlete-stage ${onMat ? 'has-floor' : ''} ${className}`.replace(/\s+/g, ' ').trim()} style={{ '--athlete-aura': auraColor }}>
       <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="unreal-athlete-stage-figure" />

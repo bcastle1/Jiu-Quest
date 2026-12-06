@@ -3,13 +3,16 @@ import { ImageOff, LoaderCircle, RotateCcw } from 'lucide-react';
 import { getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
 import { getArenaAppearanceKey, renderArenaAppearance } from '../arena/appearance.js';
 import { usesUnrealAthlete } from '../unreal/athlete.js';
+import { athleteFace } from '../unreal/athleteHeadOptions.js';
 import { classicStandIn } from '../unreal/athleteStandIn.js';
 import { chooseUnrealPositionStill } from '../unreal/positionStills.js';
 import UnrealPositionStill, { useUnrealPositionStill } from './UnrealPositionStill.jsx';
 import './GrapplingSnapshotStage.css';
 
 function AthleteKey({ athlete, role, player }) {
+  const portrait = usesUnrealAthlete(athlete) && athleteFace(athlete.athleteFace).portrait;
   return <div className="snapshot-athlete">
+    {portrait && <img className="snapshot-preset-portrait" src={portrait} alt="" />}
     <span className="snapshot-kit" aria-hidden="true"><i style={{ background: athlete.giTop }} /><i style={{ background: athlete.giPants }} /></span>
     <span><span>{player ? 'You' : athlete.name}</span><small>{role}</small></span>
   </div>;
@@ -66,14 +69,22 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
 
   const label = getArenaPositionLabel(state);
   const exact = showStill ? unreal.exact : snapshot.exactPositionAvailable;
+  const preset = usesUnrealAthlete(fighter) && athleteFace(fighter.athleteFace).portrait;
   // What the picture shows of each athlete. A player with the Unreal athlete
   // chose no classic hairstyle, skin tone or emblem: the classic picture draws
   // the stand-in look, and says so.
-  const worn = showStill
-    ? 'Rendered in Unreal Engine. Each athlete wears their own gi and belt colors. Your athlete has the face, hair and beard you chose.'
-    : usesUnrealAthlete(fighter)
-      ? 'Classic art. Each athlete wears their own gi and belt colors. Your athlete has your hair color and a similar haircut.'
-      : 'Each athlete wears their selected gi colors, hair, skin tone, belt, emblem and aura.';
+  let worn = 'Each athlete wears their selected gi colors, hair, skin tone, belt, emblem and aura.';
+  let caption = 'Position snapshot · your appearance';
+  if (preset) {
+    worn = 'Demonstration athletes wear the selected gi and belt colors.';
+    caption = 'Demonstration athletes · your gi and belt colors';
+  } else if (showStill) {
+    worn = 'Rendered in Unreal Engine. Each athlete wears their own gi and belt colors. Your athlete has the face, hair and beard you chose.';
+    caption = 'Unreal Engine · your face, hair, gi and belt colors';
+  } else if (usesUnrealAthlete(fighter)) {
+    worn = 'Classic art. Each athlete wears their own gi and belt colors. Your athlete has your hair color and a similar haircut.';
+    caption = 'Classic art · your gi colors, hair color and a similar haircut';
+  }
   const description = exact
     ? `${label}. ${snapshot.topSide ? `${snapshot.topSide === 'fighter' ? fighter.name : opponent.name} is on top.` : snapshot.controlSide ? `${snapshot.controlSide === 'fighter' ? fighter.name : opponent.name} holds control.` : 'Both athletes are in a neutral position.'} ${worn}`
     : `General grappling reference. The exact ${label.toLowerCase()} setup is not pictured. Follow the technique steps and position labels.`;
@@ -88,7 +99,7 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
       {status === 'ready' && result && <span className="snapshot-round">Exchange {result.round} settled</span>}
     </div>
     <figcaption className="snapshot-caption">
-      <div className="snapshot-position"><span>{label}</span><small>{!exact ? 'General reference · exact setup not pictured' : showStill ? 'Unreal Engine · your face, hair, gi and belt colors' : usesUnrealAthlete(fighter) ? 'Classic art · your gi colors, hair color and a similar haircut' : 'Position snapshot · your appearance'}</small></div>
+      <div className="snapshot-position"><span>{label}</span><small>{exact ? caption : 'General reference · exact setup not pictured'}</small></div>
       <div className="snapshot-identities"><AthleteKey athlete={fighter} player role={getArenaPositionLabel(state, 'fighter')} /><AthleteKey athlete={opponent} role={getArenaPositionLabel(state, 'opponent')} /></div>
       {result && <button className="snapshot-replay" aria-label="Review the settled position" disabled={status !== 'ready'} onClick={() => { setReplay((value) => value + 1); onReplay?.(); }}><RotateCcw size={16} /><span>Review</span></button>}
     </figcaption>

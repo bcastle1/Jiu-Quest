@@ -1,6 +1,7 @@
+import presetFronts from './athletePresetFronts.json' with { type: 'json' };
+
 // The head choices of the Unreal athlete: face, hairstyle, hair colour and beard.
-// Plain data and small pure functions, with no imports, so that the site, the
-// tests and tools/build_unreal_athlete_heads.mjs all read the same list.
+// The site, the tests and the native layer builder all read the same list.
 //
 // Every combination is a picture rendered in Unreal Engine: the published
 // athlete with another head on the same body, in the same pose, light and camera.
@@ -15,10 +16,26 @@
 // combination of that face is a small picture laid over its head. `detail` is
 // a line under the name on the button: the first face is the one every clip
 // shows, whatever a player chose.
-export const ATHLETE_FACES = Object.freeze([
+export const CUSTOMIZABLE_FACES = Object.freeze([
   Object.freeze({ id: 'original', label: 'Standard', detail: 'As in the clips', base: Object.freeze({ hair: 'fringe', hairColor: 'black', beard: 'none' }) }),
   Object.freeze({ id: 'dean', label: 'Dean', base: Object.freeze({ hair: 'coil-buzz', hairColor: 'black', beard: 'stubble' }) }),
 ]);
+
+// The installed MetaHuman presets use their authored hair and facial hair. The separate list
+// keeps the native hair/gi layer builder limited to the renders it actually has.
+export const PRESET_FACES = Object.freeze([
+  'Mateo', 'Omari', 'Orlando', 'Trey', 'Tuya', 'Victor', 'Vivian', 'Walter', 'Aera',
+  'Aoi', 'Cameron', 'Bruce', 'Celeste', 'Etta', 'Isaiah', 'Jelena', 'Kelvin',
+].map((label) => {
+  const id = label.toLowerCase();
+  const prefix = `/assets/unreal-athlete/presets/${id}`;
+  const front = presetFronts.includes(id)
+    ? Object.freeze({ base: `${prefix}/base.webp`, jacket: `${prefix}/jacket.webp` })
+    : null;
+  return Object.freeze({ id, label, portrait: `${prefix}.webp`, front });
+}));
+
+export const ATHLETE_FACES = Object.freeze([...CUSTOMIZABLE_FACES, ...PRESET_FACES]);
 
 export const ATHLETE_HAIRS = Object.freeze([
   Object.freeze({ id: 'fringe', label: 'Side-swept fringe' }),
@@ -70,6 +87,7 @@ export function athleteHeadFields(fighter) {
 // A shaved head without a beard has no hair to colour: every hair colour is the
 // same picture, filed under black.
 export function athleteHeadKey(head) {
+  if (athleteFace(head.face).portrait) return head.face;
   const hairColor = head.hair === 'shaved' && head.beard === 'none' ? 'black' : head.hairColor;
   return `${head.face}/${head.hair}/${hairColor}/${head.beard}`;
 }
@@ -86,7 +104,7 @@ export function isBaseAthleteHead(head) {
 // Every picture key, in a fixed order: per face, per hairstyle, per colour, per beard.
 export function athleteHeadKeys() {
   const keys = [];
-  for (const face of ATHLETE_FACES) {
+  for (const face of CUSTOMIZABLE_FACES) {
     for (const hair of ATHLETE_HAIRS) {
       for (const color of ATHLETE_HAIR_COLORS) {
         for (const beard of ATHLETE_BEARDS) {

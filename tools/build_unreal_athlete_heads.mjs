@@ -70,7 +70,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  ATHLETE_BEARDS, ATHLETE_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, DEFAULT_ATHLETE_HEAD, athleteFace, athleteHeadKey, athleteHeadKeys,
+  ATHLETE_BEARDS, CUSTOMIZABLE_FACES as ATHLETE_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, DEFAULT_ATHLETE_HEAD, athleteFace, athleteHeadKey, athleteHeadKeys,
 } from '../src/unreal/athleteHeadOptions.js';
 import { blur, counts, difference, headPicture, over } from './unreal_athlete_head_picture.mjs';
 
@@ -80,7 +80,7 @@ const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 let discardUnfinished = () => {};
 const fail = (message) => { console.error(`build_unreal_athlete_heads: ${message}`); discardUnfinished(); process.exit(1); };
 
-function loadSharp() {
+export function loadSharp() {
   try { return require('sharp'); } catch { /* not resolvable by name: use pnpm's copy */ }
   const store = join(ROOT, 'node_modules', '.pnpm');
   const folder = existsSync(store) ? readdirSync(store).filter((name) => /^sharp@\d/.test(name)).sort().pop() : null;
@@ -251,6 +251,31 @@ export function faceBodyPasses(isAthleticV2, faceId, black, white, referenceBlac
 }
 
 // Importing the checked layer reader does not load sharp or start a build.
+// The gi of the reference athlete: where every channel brightens clearly when the gi turns white.
+function giMask(white, black) {
+  const width = white.width, height = white.height;
+  const raw = new Uint8Array(width * height);
+  for (let i = 0, p = 0; i < raw.length; i += 1, p += 3) {
+    const delta = Math.min(white.data[p] - black.data[p], white.data[p + 1] - black.data[p + 1], white.data[p + 2] - black.data[p + 2]);
+    raw[i] = delta > SETTINGS.giThreshold ? 1 : 0;
+  }
+  // a majority vote over 7 x 7 removes specks, then the region grows by two pixels
+  const voted = Uint8Array.from(counts(raw, width, height, 3), (count) => (count > 24 ? 1 : 0));
+  return over(counts(voted, width, height, 2), 0);
+}
+
+// The light a white gi adds to a black one, inside the gi only (the jacket layer of the page, see src/unreal/athlete.js).
+export function giLight(white, black) {
+  const width = white.width, height = white.height;
+  const soft = blur(giMask(white, black), width, height, 2);
+  const data = Buffer.alloc(white.data.length);
+  for (let i = 0, p = 0; i < soft.length; i += 1, p += 3) {
+    const m = Math.min(1, soft[i] * 1.15);
+    for (let c = 0; c < 3; c += 1) data[p + c] = Math.round(Math.max(0, white.data[p + c] - black.data[p + c]) * m);
+  }
+  return { width, height, data };
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 // ---- arguments ----
 const args = process.argv.slice(2);
@@ -327,33 +352,10 @@ const renderBox = (scene, [left, top, width, height]) => {
 
 // ---- masks ----
 // (difference, counts, over and blur come from tools/unreal_athlete_head_picture.mjs, with the head picture itself.)
-// The gi of the reference athlete: where every channel brightens clearly when the gi turns white.
-function giMask(white, black) {
-  const width = white.width, height = white.height;
-  const raw = new Uint8Array(width * height);
-  for (let i = 0, p = 0; i < raw.length; i += 1, p += 3) {
-    const delta = Math.min(white.data[p] - black.data[p], white.data[p + 1] - black.data[p + 1], white.data[p + 2] - black.data[p + 2]);
-    raw[i] = delta > SETTINGS.giThreshold ? 1 : 0;
-  }
-  // a majority vote over 7 x 7 removes specks, then the region grows by two pixels
-  const voted = Uint8Array.from(counts(raw, width, height, 3), (count) => (count > 24 ? 1 : 0));
-  return over(counts(voted, width, height, 2), 0);
-}
 // The part of an image inside a box given in the image's own pixels.
 function cut(image, [left, top, width, height]) {
   const data = Buffer.alloc(width * height * 3);
   for (let y = 0; y < height; y += 1) image.data.copy(data, y * width * 3, ((top + y) * image.width + left) * 3, ((top + y) * image.width + left + width) * 3);
-  return { width, height, data };
-}
-// The light a white gi adds to a black one, inside the gi only (the jacket layer of the page, see src/unreal/athlete.js).
-function giLight(white, black) {
-  const width = white.width, height = white.height;
-  const soft = blur(giMask(white, black), width, height, 2);
-  const data = Buffer.alloc(white.data.length);
-  for (let i = 0, p = 0; i < soft.length; i += 1, p += 3) {
-    const m = Math.min(1, soft[i] * 1.15);
-    for (let c = 0; c < 3; c += 1) data[p + c] = Math.round(Math.max(0, white.data[p + c] - black.data[p + c]) * m);
-  }
   return { width, height, data };
 }
 // A published jacket layer with the head box replaced by another face's own gi light: beside another neck the collar
