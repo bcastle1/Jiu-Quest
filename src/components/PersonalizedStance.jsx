@@ -10,7 +10,7 @@ import { MATCH_GREETING, prefersReducedMotion } from '../unreal/matchMoments.js'
 const surfaces = new Map();
 let previousNeutralFrame;
 function surfaceFor(shot, castKey, compose) {
-  const key = JSON.stringify([shot.wardrobe ? [shot.moveId, shot.sourceFrame ?? 0] : 'neutral', shot.performerSide, shot.camera, shot.singleRole, castKey]);
+  const key = JSON.stringify([shot.moveId, shot.wardrobe ? shot.sourceFrame ?? 0 : 'neutral', shot.performerSide, shot.camera, shot.singleRole, castKey]);
   if (!surfaces.has(key)) {
     const request = compose(shot);
     surfaces.set(key, request);

@@ -1,12 +1,12 @@
 {
   "assetTotals": {
-    "bytes": 31890568,
+    "bytes": 31897622,
     "files": 1571
   },
   "assets": {
-    "/assets/stance-motion/match-greeting-fighter-side-dee81b938e8f.png": {
-      "bytes": 817511,
-      "sha256": "dee81b938e8f3cadd3e18de2c6882726ad4a121376af2384b2fa5fa024a0ce7f"
+    "/assets/stance-motion/match-greeting-fighter-side-ef42024354ff.png": {
+      "bytes": 824565,
+      "sha256": "ef42024354ff738f4800d6514d80a94c1766bdef3a5b04109f720adf00084e8f"
     },
     "/assets/stance-motion/match-greeting-fighter-side-side-f11-body-a7f2c07c2e07.webp": {
       "bytes": 70608,
@@ -6297,7 +6297,7 @@
   "schema": 1,
   "shots": {
     "match_greeting/fighter-side": {
-      "atlasSha256": "dee81b938e8f3cadd3e18de2c6882726ad4a121376af2384b2fa5fa024a0ce7f",
+      "atlasSha256": "ef42024354ff738f4800d6514d80a94c1766bdef3a5b04109f720adf00084e8f",
       "cornerOffset": 0.0,
       "frameErrors": [
         {
@@ -6422,6 +6422,7 @@
       "maxOffsetPixels": 89.345,
       "nativeFrameHashesSha256": "8cb16b3e6a78a9b0cd97ee43bbe14cd07f775bd0c8cbfbaf26589649933b9e8b",
       "nativeFrames": 99,
+      "nativeMotionAtlasSha256": "dee81b938e8f3cadd3e18de2c6882726ad4a121376af2384b2fa5fa024a0ce7f",
       "presentationSha256": null,
       "rawMovieMargins": [
         224.53,

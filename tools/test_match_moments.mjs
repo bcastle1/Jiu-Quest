@@ -510,8 +510,13 @@ async function playToTheEnd({ techniqueName, rival = null, expectToggle }) {
 
 // What the mat window shows under its header, with nothing that differs from
 // one page load to the next.
-const matPicture = () => page.locator(MAT).evaluate((mat) => [...mat.children].filter((child) => !child.matches('.mat-window-header')).map((child) => child.outerHTML
-  .replace(/\s(id|for|aria-labelledby|aria-describedby)="[^"]*"/g, ' $1="…"')).join('\n'));
+const matPicture = () => page.locator(MAT).evaluate((mat) => {
+  let html = [...mat.children].filter(child => !child.matches('.mat-window-header')).map(child => child.outerHTML).join('\n');
+  for (const filter of mat.querySelectorAll('filter[id]')) {
+    html = html.replaceAll(`url(&quot;#${filter.id}&quot;)`, 'url(#…)');
+  }
+  return html.replace(/\s(id|for|aria-labelledby|aria-describedby)="[^"]*"/g, ' $1="…"');
+});
 const pictureReady = () => page.waitForFunction((selector) => {
   const stage = document.querySelector(`${selector} .grappling-snapshot-stage`);
   return Boolean(stage) && ['ready', 'error'].includes(stage.dataset.ready);

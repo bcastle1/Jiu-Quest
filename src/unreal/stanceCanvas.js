@@ -169,7 +169,9 @@ export function createStanceWardrobe(cast) {
     }
     ctx.globalCompositeOperation = 'source-in';
     ctx.drawImage(studio, 0, 0);
-    return shot.camera === 'side' ? applyPresentation(surface, referenceNeckFit, { makeCanvas, loadImage }) : surface;
+    // The greeting's motion field eases the reference fit into the moving bow.
+    return shot.camera === 'side' && shot.moveId === 'standing_stance'
+      ? applyPresentation(surface, referenceNeckFit, { makeCanvas, loadImage }) : surface;
   };
   // The following pose can decode while the current one paints. Reuse the
   // same promises for composition. A future failure belongs to its own pose.
