@@ -91,8 +91,10 @@ python3 -m tools.local_media --config /private/jiuquest/config.json work
 ```
 
 On Windows use the installed Python executable, for example `py -3.12`, in place
-of `python3`. Supervision/service installation is not included. A process lock
-prevents two workers consuming this queue, including after a crash.
+of `python3`. The optional [Windows private host supervisor](windows-media-host.md)
+runs ComfyUI, this API and one worker with private logs, validated installation
+receipts and bounded Task Scheduler recovery. A process lock prevents two
+workers consuming this queue, including after a crash.
 
 ## Capacity admission
 
