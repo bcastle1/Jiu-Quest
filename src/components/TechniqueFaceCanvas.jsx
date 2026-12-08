@@ -23,13 +23,18 @@ export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialH
       if (source === video && (video.readyState < 2 || video.seeking)) return;
       const index = source === poster ? (body?.posterFrame ?? art?.track.posterFrame ?? clip.posterFrame ?? 0) : (presentedFrame ?? clipFrameAt(clip, video.currentTime));
       lastPresented = index;
-      const patches = body ? body(index, source === poster) : [];
-      if (!patches) return;
+      const fitted = body?.(index, source === poster);
+      // The first poster can wait for its complete fit. Playback and seeking
+      // must show the current video, head and available role patches while a
+      // new sheet decodes, including when the user pauses on that frame.
+      if (fitted && !fitted.ready && (!settled || source === poster)) return;
+      const patches = fitted?.patches ?? [];
       ctx.drawImage(source, 0, 0, clip.width, clip.height);
       paintClipBody(ctx, patches);
       skin?.(ctx, index);
       if (art) paintClipFace(ctx, art, index, patches,skin);
       canvas.dataset.frame = String(index);
+      canvas.dataset.bodyFit = fitted && !fitted.ready ? 'pending' : 'ready';
       canvas.hidden = false;
       if (!settled) { settled = true; onSettled(castKey); }
     }

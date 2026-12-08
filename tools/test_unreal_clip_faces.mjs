@@ -79,6 +79,13 @@ try {
     const hashes = [];
     for (const face of ['aera', 'mateo']) {
       await choose(face);
+      const delayBody = width === 1440 && face === 'aera';
+      const bodyUrl = '**/body-leg-hook-white-084.webp*';
+      let releaseBody, bodyRequested = false;
+      if (delayBody) {
+        const held = new Promise(resolve => { releaseBody = resolve; });
+        await page.route(bodyUrl, async route => { bodyRequested = true; await held; await route.continue(); }, { times: 1 });
+      }
       await openTrainingTechnique(page, curriculumMove('leg_hook_takedown'));
       await stage.getByRole('button', { name: 'Play', exact: true }).waitFor();
       const bodyTrack = face === 'aera' ? 'leg-hook' : undefined;
@@ -90,6 +97,26 @@ try {
       await scrub(48);
       await assertPlayerPixels(stage, { face, bodyTrack, frame: 48, center: [819, 145], radius: 98 });
       await page.screenshot({ path: resolve(artifacts, `leg-hook-${width}-${face}.png`) });
+      if (delayBody) {
+        const target = { face, frame: 90, center: [813, 285], radius: 98 };
+        // Keep this sheet unavailable across two separate seeks. The picture
+        // and registered face must follow the transport throughout the delay.
+        const request = bodyRequested ? Promise.resolve() : page.waitForRequest(bodyUrl);
+        await Promise.all([request, scrub(87)]);
+        await scrub(target.frame);
+        await assertPlayerPixels(stage, target);
+        const bodyChanged = previous => {
+          const canvas = document.querySelector('.training-animation-card .technique-face-canvas');
+          const data = canvas.getContext('2d').getImageData(670, 350, 260, 90).data;
+          let hash = 2166136261;
+          for (let i = 0; i < data.length; i += 4) hash = Math.imul(hash ^ data[i], 16777619);
+          return previous === null ? hash : hash !== previous;
+        };
+        const initial = await page.evaluate(bodyChanged, null);
+        releaseBody();
+        await page.waitForFunction(bodyChanged, initial);
+        await assertPlayerPixels(stage, { ...target, bodyTrack });
+      }
     }
     assert.notEqual(hashes[0], hashes[1], 'Saved faces produce distinct player-head pixels on the identical poster');
     await openTrainingTechnique(page, curriculumMove('double_leg'));
