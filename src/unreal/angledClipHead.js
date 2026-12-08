@@ -1,3 +1,4 @@
+import { tintClipHead } from './clipSkin.js';
 import { animationMediaUrl } from './animationCast.js';
 
 const cache = new Map();
@@ -11,23 +12,36 @@ function availablePitch(pitch) {
   return t*t*(3-2*t);
 }
 
-export async function loadAngledClipHead(face, track) {
+export async function loadAngledClipHead(face, track, facialHair, tone, curve) {
   if (!track?.pitch || !/^[a-z0-9-]+$/.test(face)) return null;
-  if (!cache.has(face)) {
+  const key = face + '/' + (facialHair || 'authored') + '/' + (tone || 'native');
+  if (!cache.has(key)) {
     const folder = '/assets/unreal-athlete/film-head-angles/';
     const image = new Image();
     image.src = animationMediaUrl(folder + face + '.webp');
+    const patch = facialHair && new Image();
+    if (patch) patch.src = animationMediaUrl('/assets/unreal-athlete/facial-hair-angles/'+face+'/'+facialHair+'.webp');
     const request = Promise.all([
       fetch(animationMediaUrl(folder + face + '.json')).then(response => response.ok ? response.json() : null),
       image.decode(),
+      patch && patch.decode().catch(() => null),
     ]).then(([layout]) => {
       if (!layout?.views?.length || image.width !== layout.columns * layout.tile) return null;
-      return { ...layout, image, surface:document.createElement('canvas') };
+      let art = tintClipHead(image,curve);
+      if (patch && patch.naturalWidth === image.naturalWidth && patch.naturalHeight === image.naturalHeight) {
+        const skin = art;
+        art = document.createElement('canvas');
+        art.width = image.width; art.height = image.height;
+        const ink = art.getContext('2d');
+        ink.drawImage(skin,0,0);
+        ink.drawImage(patch,0,0);
+      }
+      return { ...layout, image:art, surface:document.createElement('canvas') };
     }).catch(() => null);
     if (cache.size >= 4) cache.delete(cache.keys().next().value);
-    cache.set(face,request);
+    cache.set(key,request);
   }
-  return cache.get(face);
+  return cache.get(key);
 }
 
 function neighboringViews(art,yaw,pitch) {

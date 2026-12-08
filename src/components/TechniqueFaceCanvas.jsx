@@ -1,18 +1,20 @@
 import { useEffect, useRef } from 'react';
+import { loadClipSkin } from '../unreal/clipSkin.js';
+import { skinToneTransform } from '../unreal/athleteSkin.js';
 import { clipFrameAt } from '../unreal/clipPlayback.js';
 import { loadClipBody, paintClipBody } from '../unreal/clipBody.js';
 import { loadClipFace, paintClipFace } from '../unreal/clipFace.js';
 
 // Composite the selected head and fitted bodies onto the exact decoded source frame.
 // The HTML video continues to own timing, sound, playback controls and seeking.
-export default function TechniqueFaceCanvas({ face, whiteFit, blueFit, track, clip, videoRef, castKey, onSettled }) {
+export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialHair, whiteFit, blueFit, track, clip, videoRef, castKey, onSettled }) {
   const canvasRef = useRef(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
-    const ctx = canvas?.getContext('2d', { alpha: false });
+    const ctx = canvas?.getContext('2d', { alpha: false, willReadFrequently: Boolean(whiteTone || blueTone) });
     if (!ctx || !video) { onSettled(castKey); return; }
-    let active = true, frameRequest = 0, animationRequest = 0, art, body, poster, loaded = false, settled = false, lastPresented;
+    let active = true, frameRequest = 0, animationRequest = 0, art, body, skin, poster, loaded = false, settled = false, lastPresented;
     let usePoster = video.paused && video.currentTime === 0 && !video.ended;
 
     function draw(presentedFrame) {
@@ -25,7 +27,8 @@ export default function TechniqueFaceCanvas({ face, whiteFit, blueFit, track, cl
       if (!patches) return;
       ctx.drawImage(source, 0, 0, clip.width, clip.height);
       paintClipBody(ctx, patches);
-      if (art) paintClipFace(ctx, art, index, patches);
+      skin?.(ctx, index);
+      if (art) paintClipFace(ctx, art, index, patches,skin);
       canvas.dataset.frame = String(index);
       canvas.hidden = false;
       if (!settled) { settled = true; onSettled(castKey); }
@@ -60,14 +63,20 @@ export default function TechniqueFaceCanvas({ face, whiteFit, blueFit, track, cl
     still.src = video.poster;
     const roles = [...(whiteFit ? ['white'] : []), ...(blueFit ? ['blue'] : [])];
     Promise.all([
-      face ? loadClipFace(face, track).catch(() => null) : null,
+      face ? loadClipFace(face, track, facialHair, whiteTone).catch(() => null) : null,
       loadClipBody(track, roles, () => { if (video.paused) draw(lastPresented); }).catch(() => null),
+      loadClipSkin(track, clip, [
+        skinToneTransform({ athleteSkinTone: whiteTone }),
+        skinToneTransform({ athleteSkinTone: blueTone }),
+        skinToneTransform({ athleteSkinTone: whiteTone }),
+      ]).catch(() => null),
       still.decode().then(() => still).catch(() => null),
-    ]).then(([head, fitted, image]) => {
+    ]).then(([head, fitted, pigment, image]) => {
       if (!active) return;
-      if (!head && !fitted) { onSettled(castKey); return; }
+      if (!head && !fitted && !pigment) { onSettled(castKey); return; }
       art = head;
       body = fitted;
+      skin = pigment;
       loaded = true;
       poster = image;
       draw();
@@ -86,6 +95,6 @@ export default function TechniqueFaceCanvas({ face, whiteFit, blueFit, track, cl
       cancelAnimationFrame(animationRequest);
       for (const [type, handler] of Object.entries(events)) video.removeEventListener(type, handler);
     };
-  }, [face, whiteFit, blueFit, track, clip, videoRef, castKey, onSettled]);
+  }, [face, whiteTone, blueTone, facialHair, whiteFit, blueFit, track, clip, videoRef, castKey, onSettled]);
   return <canvas ref={canvasRef} className="technique-face-canvas" data-face={face} width={clip.width} height={clip.height} hidden aria-hidden="true" />;
 }

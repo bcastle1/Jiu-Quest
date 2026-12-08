@@ -8,6 +8,8 @@ import OpeningOrbitDialog from './OpeningOrbitDialog.jsx';
 import PersonalizedStance from './PersonalizedStance.jsx';
 import TechniqueFaceCanvas from './TechniqueFaceCanvas.jsx';
 import { hasFeminineBody } from '../unreal/athleteBody.js';
+import { renderedAthleteSkinTone, selectedAthleteSkinTone } from '../unreal/athleteSkin.js';
+import { classicFacialHair, selectedFacialHair } from '../unreal/facialHair.js';
 import { clipFaceTrack, selectedAnimationFace } from '../unreal/clipFace.js';
 import { CLIP_SPEEDS, PASSING_MOMENT_PATIENCE, clipFrameAt, clipFrameTime, initialPlayback, keepsMoment, nextViewAfterFailure, playbackReducer, scrubberText, shouldPlay, speedLabel, techniqueNote, transportFace } from '../unreal/clipPlayback.js';
 import './UnrealClipStage.css';
@@ -75,8 +77,12 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   const chosenFace = selectedAnimationFace(fighter);
   const whiteFit = hasFeminineBody(chosenFace);
   const blueFit = hasFeminineBody(selectedAnimationFace(opponent));
-  const appearanceTrack = (chosenFace || blueFit) && clipFaceTrack(clip);
-  const castKey = appearanceTrack ? [clip.video, chosenFace, whiteFit, blueFit].join('|') : null;
+  const rivalFace = selectedAnimationFace(opponent);
+  const whiteTone = chosenFace && selectedAthleteSkinTone(fighter);
+  const blueTone = rivalFace && selectedAthleteSkinTone(opponent);
+  const facialHair = chosenFace && selectedFacialHair(fighter);
+  const appearanceTrack = (chosenFace || blueFit || blueTone) && clipFaceTrack(clip);
+  const castKey = appearanceTrack ? [clip.video, chosenFace, whiteFit, blueFit, whiteTone, blueTone, facialHair].join('|') : null;
   const [settledFace, setSettledFace] = useState(null);
   const waitingForFace = Boolean(castKey && settledFace !== castKey);
   const playing = shouldPlay(state) && !orbitOpen && !waitingForFace;
@@ -241,7 +247,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             onEnded={() => dispatch({ type: 'ended', lastFrame })}
             onError={failedView}
           />
-          {appearanceTrack && <TechniqueFaceCanvas key={castKey} face={chosenFace} whiteFit={whiteFit} blueFit={blueFit} track={appearanceTrack} clip={clip} videoRef={videoRef} castKey={castKey} onSettled={setSettledFace} />}
+          {appearanceTrack && <TechniqueFaceCanvas key={castKey} face={chosenFace} whiteTone={whiteTone} blueTone={blueTone} facialHair={facialHair} whiteFit={whiteFit} blueFit={blueFit} track={appearanceTrack} clip={clip} videoRef={videoRef} castKey={castKey} onSettled={setSettledFace} />}
           {waitingForFace && <div className="technique-face-loading" role="status">Loading your fighter…</div>}
         </div>
         <div className="unreal-clip-controls">
@@ -291,7 +297,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
         </div>
       </div>
       <p className="unreal-clip-note" id={noteId}>{clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : ''}{techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion: state.reducedMotion, film })}</p>
-      {orbitOpen && <OpeningOrbitDialog face={chosenFace} rivalFace={selectedAnimationFace(opponent)} performerSide={performerSide} triggerRef={orbitTrigger} onDismiss={() => setOrbitOpen(false)} />}
+      {orbitOpen && <OpeningOrbitDialog face={chosenFace} rivalFace={rivalFace} whiteTone={chosenFace ? renderedAthleteSkinTone(fighter) : fighter?.skinTone} blueTone={rivalFace ? renderedAthleteSkinTone(opponent) : opponent?.skinTone} facialHair={classicFacialHair(fighter)} rivalFacialHair={classicFacialHair(opponent)} performerSide={performerSide} triggerRef={orbitTrigger} onDismiss={() => setOrbitOpen(false)} />}
     </section>
   );
 }

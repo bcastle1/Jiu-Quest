@@ -2,13 +2,14 @@ import { standingHeadPictures, usesOriginalPresetRender } from './athleteHeads.j
 import { findUnrealPositionStill } from './positionStills.js';
 import { athleteFace, athleteHeadOf, hasRenderedHair } from './athleteHeadOptions.js';
 import { standingHairSprite } from './standingHairstyles.js';
+import { needsStandingFacialHair, standingFacialHair } from './standingFacialHair.js';
 import art from './standingAnimationArt.json' with { type: 'json' };
 
 export function standingAnimationAppearance(camera, fighter, opponent) {
   const view = art[camera];
   const still = camera === 'side' ? findUnrealPositionStill('standing') : view?.still;
   if (!still) return null;
-  return { still, picture: standingHeadPictures(still, { lead: fighter, other: opponent }, view) };
+  return { still, otherMask: view.otherMask, picture: standingHeadPictures(still, { lead: fighter, other: opponent }, view) };
 }
 
 // Alpha masks for transferring this role's selected face, neck, facial hair and
@@ -49,4 +50,24 @@ export function standingGroomCut(camera, role, fighter) {
   }
   const sprite = standingHairSprite(role, face.id, head.hair, head.hairColor, view);
   return sprite ? [sprite] : [];
+}
+
+export function standingBeardErase(camera, role, fighter) {
+  return fighter?.look === 'unreal' && needsStandingFacialHair(fighter) && standingFacialHair(fighter, camera, role)?.erase;
+}
+
+// A clean jaw may expose the gi or mat below a previously long beard. Cut
+// that area out of the head matte while retaining any overlapping hairstyle.
+export async function eraseStandingBeard(context, plate, grooms, helpers, offsetX = 0, offsetY = 0) {
+  const [x,y,w,h] = plate.box;
+  const cut = helpers.makeCanvas(w,h).getContext('2d');
+  cut.drawImage(await helpers.loadImage(plate.url), 0, 0);
+  cut.globalCompositeOperation = 'destination-out';
+  for (const groom of grooms) {
+    cut.drawImage(await helpers.loadImage(groom.url), groom.box[0]-x, groom.box[1]-y, groom.box[2], groom.box[3]);
+  }
+  context.save();
+  context.globalCompositeOperation = 'destination-out';
+  context.drawImage(cut.canvas, x-offsetX, y-offsetY);
+  context.restore();
 }

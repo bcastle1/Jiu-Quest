@@ -19,7 +19,7 @@
 import data from './athleteHeads.data.js';
 import { hasFeminineBody } from './athleteBody.js';
 import { UNREAL_ATHLETE } from './athlete.js';
-import { ATHLETE_FACES, ATHLETE_HAIRS, athleteFace, athleteHeadKey, athleteHeadOf, hasRenderedHair, isBaseAthleteHead, usesPresetHair } from './athleteHeadOptions.js';
+import { ATHLETE_FACES, athleteFace, athleteHeadKey, athleteHeadOf, hasRenderedHair, isBaseAthleteHead, usesPresetHair } from './athleteHeadOptions.js';
 import hairSprites from './athleteHairSprites.json' with { type: 'json' };
 import hairFit from './athleteHairFit.json' with { type: 'json' };
 import scalps from './athleteScalps.json' with { type: 'json' };
@@ -81,12 +81,11 @@ export const standingBaseUrl = (still, role, face) => standingLayerUrl(still, ro
 export const standingJacketUrl = (still, role, face) => standingLayerUrl(still, role, face, 'jacket');
 export const standingHeadUrl = (role, key) => `${standing.folder}/${role}-${fileKey(key)}.webp`;
 
-// The small picture of a face with a hairstyle, for the Fighter Creator's buttons.
-export function athleteHeadThumb(face, hair) {
+// Face choices use a consistent front-camera portrait for each fighter.
+export function athleteHeadThumb(face) {
   const option = ATHLETE_FACES.find((entry) => entry.id === face);
-  if (!option || !ATHLETE_HAIRS.some((entry) => entry.id === hair)) return null;
-  if (option.portrait) return option.portrait;
-  return athleteHairThumb(face, hair);
+  if (!option) return null;
+  return option.portrait ?? `/assets/unreal-athlete/presets/${face}.webp`;
 }
 
 export function athleteHairThumb(face, hair) {

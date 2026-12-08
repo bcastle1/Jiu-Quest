@@ -775,6 +775,8 @@ test('a technique clip tells its parent once, after it has handed over to its fa
     './PersonalizedStance.jsx': standInComponent('PersonalizedStance'),
     './TechniqueFaceCanvas.jsx': standInComponent('TechniqueFaceCanvas'),
     '../unreal/athleteBody.js': repoModule('src/unreal/athleteBody.js'),
+    '../unreal/athleteSkin.js': repoModule('src/unreal/athleteSkin.js'),
+    '../unreal/facialHair.js': repoModule('src/unreal/facialHair.js'),
     '../unreal/clipFace.js': repoModule('src/unreal/clipFace.js'),
     '../unreal/clipPlayback.js': repoModule('src/unreal/clipPlayback.js'),
     './UnrealClipStage.css': null,

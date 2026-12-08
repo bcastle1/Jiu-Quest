@@ -32,8 +32,11 @@ export default function animationCastModels() {
     }
   }
   for (const path of ['assets/unreal-athlete/animated-heads','assets/unreal-athlete/face-angles',
-    'assets/unreal-athlete/film-head-angles','assets/clip-face-tracks','assets/orbit']) addTree(resolve(root,path));
-  fingerprint.update(readFileSync(new URL('./animation_cast_models.mjs',import.meta.url)));
+    'assets/unreal-athlete/film-head-angles','assets/unreal-athlete/facial-hair-geometry','assets/unreal-athlete/facial-hair','assets/unreal-athlete/facial-hair-angles','assets/clip-face-tracks','assets/orbit']) addTree(resolve(root,path));
+  for (const file of ['./vite_animation_cast.mjs','./animation_cast_models.mjs','../src/unreal/animationCast.js','../src/unreal/animationSkinColors.json']) {
+    fingerprint.update(readFileSync(new URL(file,import.meta.url)));
+  }
+  fingerprint.update(readFileSync(new URL('../public/jiuquest-cast-worker.js',import.meta.url)));
   fingerprint.update(readFileSync(new URL('../src/unreal/feminineBodyFaces.json',import.meta.url)));
   fingerprint.update(readFileSync(new URL('../releases/unity/release.json',import.meta.url)));
   const version = fingerprint.digest('hex').slice(0,16);
@@ -42,12 +45,12 @@ export default function animationCastModels() {
   for (const face of [...faceIds, null]) {
     for (const role of ['lead', 'other']) {
       for (const fitRival of [false, true]) {
-        const variant = animationCastVariant(face, role, fitRival);
+        const variant = animationCastVariant(face, role, fitRival,true);
         if (!variant) continue;
         const fittedRoles = [];
         if (hasFeminineBody(face)) fittedRoles.push(role);
         if (fitRival) fittedRoles.push(role === 'lead' ? 'other' : 'lead');
-        variants.set(variant, { face, headRole: face ? role : null, fittedRoles });
+        variants.set(variant, { face, playerRole:role, headRole: face ? role : null, fittedRoles });
       }
     }
   }
@@ -75,8 +78,18 @@ export default function animationCastModels() {
     if (!variant || part !== 'Bjj' || !models.has(name) || extra !== undefined) return;
     const model = make(variant,name), base = posix.dirname(url);
     const face = variant.face;
+    function layer(id) {
+      if (hasFeminineBody(id)) return null;
+      const classic = !id;
+      const url = '/assets/unreal-athlete/facial-hair-geometry/'+(id || 'classic')+'.glb';
+      if (!faces.has(url)) faces.set(url,unpackGlb(read(url)));
+      const folder = classic ? '/assets/unreal-athlete/facial-hair-geometry' : '/assets/unreal-athlete/facial-hair-geometry/'+id;
+      return {model:faces.get(url),url:posix.relative(base,url)+'?v='+version,classic,
+        texture:posix.relative(base,folder)+'/STYLE.png?v='+version};
+    }
+    const appearance = {id:face,playerRole:variant.playerRole,layers:[layer(face),layer(null)]};
     return fitFace(model, face ? getFace(face) : null,
-      face ? posix.relative(base,headUrl(face))+'?v='+version : null, posix.relative(base,model.collarUrl));
+      face ? posix.relative(base,headUrl(face))+'?v='+version : null, posix.relative(base,model.collarUrl),appearance);
   }
   let dist;
   return {

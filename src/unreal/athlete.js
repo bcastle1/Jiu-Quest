@@ -13,8 +13,8 @@ export const FIGHTER_LOOKS = Object.freeze(['unreal', 'classic']);
 // New fighters start as the Unreal athlete.
 export const NEW_FIGHTER_LOOK = 'unreal';
 
-// The Unreal athlete uses its face preset for the body and has its own head
-// options, so the Fighter Creator hides these classic controls for that look.
+// These fields identify a customized Classic fighter in saves that predate
+// the look picker. Unreal stores its own head and skin choices separately.
 export const CLASSIC_ONLY_CHOICES = Object.freeze(['gender', 'skinTone', 'hairColor', 'hairStyle', 'emblem']);
 
 const ASSET_ROOT = '/assets/unreal-athlete/athlete-01';

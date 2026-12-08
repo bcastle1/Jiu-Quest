@@ -18,14 +18,14 @@ export function animationSkinTone(face) {
 }
 
 // The same directory names are used by the static builder and both 3D players.
-export function animationCastVariant(face, playerRole, fitRival) {
-  if (!face && !fitRival) return null;
+export function animationCastVariant(face, playerRole, fitRival, facialHair = false) {
+  if (!face && !fitRival && !facialHair) return null;
   if (face && athleteFace(face).id !== face) return null;
   return (face || 'classic') + '/' + playerRole + (fitRival ? '-fitted-rival' : '');
 }
 
-export function animationCastPath(face, performerSide, rivalFace) {
+export function animationCastPath(face, performerSide, rivalFace, facialHair = false) {
   const role = performerSide === 'opponent' ? 'other' : 'lead';
-  const variant = animationCastVariant(face, role, hasFeminineBody(rivalFace));
+  const variant = animationCastVariant(face, role, hasFeminineBody(rivalFace), facialHair);
   return variant && '/assets/animation-cast/' + (version ? version + '/' : '') + variant;
 }

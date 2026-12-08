@@ -1,17 +1,11 @@
 // The player's athlete where the Unreal athlete cannot be shown.
 //
-// The classic position pictures (src/arena/appearance.js) and the Unity scene
-// (src/unity/bridge.js) draw an athlete from the classic appearance fields:
-// gender, skin tone, hair color, hairstyle and patch emblem. A player who chose
-// the Unreal athlete cannot see or change those fields in the Fighter Creator,
-// so in those pictures they are taken from the head chosen there instead: the
-// nearest classic value for the face, the hairstyle and the hair color, and no
-// patch (the Unreal athlete's gi has none). The beard has no classic
-// counterpart.
-//
-// Nothing is saved: the fighter keeps its own classic fields, and gets them
-// back by choosing the Classic look again.
+// Classic position art and the Unity bridge use a palette and named haircuts.
+// Translate the saved Unreal look for those renderers, including any explicit
+// skin tone. The fighter keeps its Classic settings for switching looks.
 import { usesUnrealAthlete } from './athlete.js';
+import { selectedAthleteSkinTone } from './athleteSkin.js';
+import { selectedFacialHair } from './facialHair.js';
 import { hasFeminineBody } from './athleteBody.js';
 import { athleteHeadOf, hasRenderedHair } from './athleteHeadOptions.js';
 
@@ -71,7 +65,11 @@ export const ATHLETE_STAND_IN = Object.freeze({ face: FACE, hairStyle: HAIR_STYL
 // The classic appearance that stands for the head of one fighter.
 export function standInAppearance(fighter) {
   const head = athleteHeadOf(fighter);
-  const face = FACE[head.face] ?? (hasFeminineBody(head.face) ? { gender: 'girl' } : {});
+  const tone = selectedAthleteSkinTone(fighter);
+  const face = { ...FACE[head.face] };
+  if (hasFeminineBody(head.face)) face.gender = 'girl';
+  else if (fighter?.gender === 'girl' && selectedFacialHair(fighter)) face.gender = 'boy';
+  if (tone) face.skinTone = tone;
   if (!FACE[head.face] && fighter?.athleteHairStyled !== true) return { ...face, emblem: EMBLEM };
   const hairColor = HAIR_COLOR[head.hairColor] ?? originalGroomColor(head);
   return { ...face, hairStyle: HAIR_STYLE[head.hair], hairColor, emblem: EMBLEM };

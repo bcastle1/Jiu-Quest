@@ -980,6 +980,8 @@ main {
   mask-size: contain;
 }
 
+.fighter-art-layer.classic-facial-hair { z-index: 4; }
+
 .fighter-art-patch-cover,
 .fighter-art-emblem {
   position: absolute;
