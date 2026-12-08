@@ -12,7 +12,7 @@ function readPixels(image, width = image.width, height = image.height) {
 // pixel-to-grid registration once per camera and retain the room between frames.
 function softwarePlayback(canvas, shot, surface, room, grid) {
   const { width, height } = canvas;
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const ctx = canvas.getContext('2d', { alpha: Boolean(shot.singleRole) });
   const [left, top, rawWidth, rawHeight] = shot.crop;
   const sx = width / 2560, sy = height / 1440;
   const x0 = Math.max(0, Math.ceil(left*sx - .5));
@@ -47,7 +47,11 @@ function softwarePlayback(canvas, shot, surface, room, grid) {
           const u = Math.min(source.width-1, Math.max(0, Math.round(col.pixel+dx)));
           const v = Math.min(source.height-1, Math.max(0, Math.round(row.pixel+dy)));
           const p = (v*source.width+u)*4, alpha = s[p+3]/255;
-          for (let k=0; k<3; k++) d[dst+k] = s[p+k]*alpha + b[dst+k]*(1-alpha);
+          if (shot.singleRole) {
+            for (let k=0; k<4; k++) d[dst+k] = s[p+k];
+          } else {
+            for (let k=0; k<3; k++) d[dst+k] = s[p+k]*alpha + b[dst+k]*(1-alpha);
+          }
         }
       }
       ctx.putImageData(out,0,0);
@@ -89,7 +93,8 @@ export function installStancePlayer(canvas, shot, sources) {
   if (!hardware) return softwareSequence(canvas, shot, sources);
   canvas.width = target.width;
   canvas.height = target.height;
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const ctx = canvas.getContext('2d', { alpha: Boolean(shot.singleRole) });
+  if (shot.singleRole) ctx.globalCompositeOperation = 'copy';
   let software;
   return {
     draw(frame) {

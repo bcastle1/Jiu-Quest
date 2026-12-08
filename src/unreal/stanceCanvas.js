@@ -3,7 +3,8 @@ import { unrealPositionTints } from './positionStills.js';
 import { standingMediaUrl } from './standingMedia.js';
 import { standingAnimationAppearance, standingHeadCut } from './standingAnimationAppearance.js';
 import { applyClassicStanceLook, classicStandingHeadMask, standingSourceFighter } from './classicStanceLook.js';
-import { bareStandingFighter, composeNamedStance, prepareNamedStance } from './namedStanceAppearance.js';
+import { applyPresentation, bareStandingFighter, composeNamedStance, prepareNamedStance } from './namedStanceAppearance.js';
+import { referenceNeckFit } from './standingPoseFit.js';
 import { hasFeminineBody } from './athleteBody.js';
 import { fitStandingRole } from './standingBodyFit.js';
 
@@ -168,7 +169,7 @@ export function createStanceWardrobe(cast) {
     }
     ctx.globalCompositeOperation = 'source-in';
     ctx.drawImage(studio, 0, 0);
-    return surface;
+    return shot.camera === 'side' ? applyPresentation(surface, referenceNeckFit, { makeCanvas, loadImage }) : surface;
   };
   // The following pose can decode while the current one paints. Reuse the
   // same promises for composition. A future failure belongs to its own pose.

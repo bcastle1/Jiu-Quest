@@ -174,7 +174,7 @@ async function tintSkin(ctx, neutral, skin, loadImage) {
 // Some published clips include a small upper-body posture edit after the
 // native render. Apply its registered frame-zero map to the fully dressed
 // pose once. The running animation can then use the actual movie's motion.
-async function applyPresentation(surface, correction, { makeCanvas, loadImage }) {
+export async function applyPresentation(surface, correction, { makeCanvas, loadImage }) {
   if (!correction) return surface;
   const map = await loadImage(correction.grid);
   const mapCanvas = makeCanvas(map.width, map.height);
@@ -220,7 +220,8 @@ async function applyPresentation(surface, correction, { makeCanvas, loadImage })
 
 export function prepareNamedStance(shot, cast, {loadImage,neutralFrame}) {
   const {wardrobe} = shot;
-  const roles = wardrobe.backToFront.map(role => {
+  const selectedRoles = shot.singleRole ? [shot.singleRole] : wardrobe.backToFront;
+  const roles = selectedRoles.map(role => {
     const fighter = role === 'lead' ? cast.fighter : cast.opponent;
     const fit = fighter?.look === 'unreal' && hasFeminineBody(fighter.athleteFace) ? wardrobe.bodyFits?.[role] : null;
     const head = wardrobe.headSlots[role];
@@ -236,8 +237,8 @@ export function prepareNamedStance(shot, cast, {loadImage,neutralFrame}) {
   // network or decoder round trip between successive canvas operations.
   const garments = wardrobe.garmentAtlas ? [wardrobe.garmentAtlas.url] : Object.values(wardrobe.layers);
   const inputs = [wardrobe.base, ...garments, wardrobe.subjectMatte];
-  if (roles.some(actor => actor.fit)) {
-    if (!wardrobe.subjectMatte) inputs.push(wardrobe.bodyBackdrop);
+  if (shot.singleRole || roles.some(actor => actor.fit)) {
+    if (!shot.singleRole && !wardrobe.subjectMatte) inputs.push(wardrobe.bodyBackdrop);
     for (const actor of roles) inputs.push(wardrobe.bodyRoles[actor.role].url);
   }
   for (const { head, fit, camera, sourceRole, fighter } of roles) {
@@ -266,23 +267,24 @@ export async function composeNamedStance(shot, cast, helpers, prepared) {
     if (head.skin) await tintSkin(ctx,await skinNeutral,head.skin,loadImage);
   }
   let bodies;
-  if (roles.some(actor => actor.fit)) {
+  if (shot.singleRole || roles.some(actor => actor.fit)) {
     bodies = makeCanvas(shot.width, shot.height);
     const stage = bodies.getContext('2d', {willReadFrequently:true});
-    if (!wardrobe.subjectMatte) stage.drawImage(await loadImage(wardrobe.bodyBackdrop), 0, 0);
+    if (!shot.singleRole && !wardrobe.subjectMatte) stage.drawImage(await loadImage(wardrobe.bodyBackdrop), 0, 0);
     const isolated = new Map();
     for (const {role} of roles) {
       const single=makeCanvas(shot.width,shot.height);
       const person=single.getContext('2d', {willReadFrequently:true});
       const mask=wardrobe.bodyRoles[role];
       person.drawImage(await loadImage(mask.url),...mask.box);
+      if (shot.singleRole) isolateStandingBody(person, mask.box);
       person.globalCompositeOperation='source-in';
       person.drawImage(surface,0,0);
       isolated.set(role,single);
     }
     for (const {role,fit} of roles) {
       const opponent=role==='lead'?'other':'lead';
-      drawStandingHandContact(stage,fit?.hands,isolated.get(role),isolated.get(opponent));
+      if (isolated.has(opponent)) drawStandingHandContact(stage,fit?.hands,isolated.get(role),isolated.get(opponent));
     }
     for (const {role,fit} of roles) {
       stage.drawImage(fitStandingRole(isolated.get(role),fit),0,0);
@@ -293,7 +295,10 @@ export async function composeNamedStance(shot, cast, helpers, prepared) {
     ctx.drawImage(await loadImage(wardrobe.subjectMatte),0,0,shot.width,shot.height);
     ctx.globalCompositeOperation='source-over';
   }
-  if (bodies) {
+  if (shot.singleRole) {
+    ctx.clearRect(0, 0, surface.width, surface.height);
+    ctx.drawImage(bodies, 0, 0);
+  } else if (bodies) {
     // The original floor pixels include contact shadows at both soles.
     // Fitted torso and hand silhouettes can expose the background.
     for (const {fit} of roles) {
@@ -306,4 +311,47 @@ export async function composeNamedStance(shot, cast, helpers, prepared) {
   }
   for (const actor of roles) await transferHead(ctx, actor, helpers, roles, shot);
   return applyPresentation(surface, wardrobe.presentation, helpers);
+}
+
+// The native ownership passes partition the two visible bodies, including
+// antialiased edges. On their own, a few detached edge pixels from the other
+// athlete can look like floating fingers. Keep the connected body and its
+// original antialiased boundary when playing one athlete from a paired take.
+function isolateStandingBody(context, box) {
+  const pixels = context.getImageData(...box);
+  const { data, width, height } = pixels;
+  const stride = width + 2;
+  const labels = new Int32Array(stride * (height + 2));
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] > 80) labels[(y + 1) * stride + x + 1] = -1;
+    }
+  }
+  const queue = new Int32Array(width * height);
+  const neighbors = [-stride - 1, -stride, -stride + 1, -1, 1, stride - 1, stride, stride + 1];
+  let label = 0, largest = 0, largestSize = 0;
+  for (let p = stride; p < labels.length - stride; p++) {
+    if (labels[p] !== -1) continue;
+    labels[p] = ++label;
+    queue[0] = p;
+    let end = 1;
+    for (let i = 0; i < end; i++) {
+      for (const offset of neighbors) {
+        const next = queue[i] + offset;
+        if (labels[next] !== -1) continue;
+        labels[next] = label;
+        queue[end++] = next;
+      }
+    }
+    if (end > largestSize) { largest = label; largestSize = end; }
+  }
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const alpha = (y * width + x) * 4 + 3;
+      if (!data[alpha]) continue;
+      const p = (y + 1) * stride + x + 1;
+      if (labels[p] !== largest && !neighbors.some(offset => labels[p + offset] === largest)) data[alpha] = 0;
+    }
+  }
+  context.putImageData(pixels, box[0], box[1]);
 }

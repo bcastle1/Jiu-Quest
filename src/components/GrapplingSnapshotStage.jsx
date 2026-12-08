@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ImageOff, LoaderCircle, RotateCcw } from 'lucide-react';
 import { getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
 import { getArenaAppearanceKey, renderArenaAppearance } from '../arena/appearance.js';
@@ -7,6 +7,7 @@ import { athleteFace } from '../unreal/athleteHeadOptions.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import { classicStandIn } from '../unreal/athleteStandIn.js';
 import { drawNeutral } from '../unreal/stanceCanvas.js';
+import { referenceNeckFit } from '../unreal/standingPoseFit.js';
 import { chooseUnrealPositionStill } from '../unreal/positionStills.js';
 import UnrealPositionStill, { useUnrealPositionStill } from './UnrealPositionStill.jsx';
 import './GrapplingSnapshotStage.css';
@@ -24,6 +25,7 @@ function AthleteKey({ athlete, role, player }) {
 
 export default function GrapplingSnapshotStage({ state, fighter, opponent, fighterBelt, opponentBelt, result, onReplay, compact = false, unrealStills = true, standingCast = false }) {
   const canvasRef = useRef(null);
+  const neckFilter = useId();
   const [renderStatus, setRenderStatus] = useState({ key: null, status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [replay, setReplay] = useState(0);
@@ -53,6 +55,7 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   const unreal = unrealStills && !mixedStanding && usesUnrealAthlete(fighter) ? chooseUnrealPositionStill(snapshot) : null;
   const stillStatus = useUnrealPositionStill(unreal?.still ?? null, lead, other);
   const showStill = Boolean(unreal) && stillStatus !== 'error';
+  const fitNeck = mixedStanding || (showStill && unreal.still.sourceSequence === referenceNeckFit.sequence);
   const status = showStill ? stillStatus : renderStatus.key === renderKey ? renderStatus.status : 'loading';
   useEffect(() => {
     if (showStill) return undefined;
@@ -106,7 +109,14 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
     ? `${label}. ${snapshot.topSide ? `${snapshot.topSide === 'fighter' ? fighter.name : opponent.name} is on top.` : snapshot.controlSide ? `${snapshot.controlSide === 'fighter' ? fighter.name : opponent.name} holds control.` : 'Both athletes are in a neutral position.'} ${worn}`
     : `General grappling reference. The exact ${label.toLowerCase()} setup is not pictured. Follow the technique steps and position labels.`;
   return <figure className={`grappling-snapshot-stage ${compact ? 'compact' : ''}`} data-position={snapshot.key} data-top-side={snapshot.topSide ?? 'neutral'} data-control-side={snapshot.controlSide ?? 'neutral'} data-ready={status} data-picture={showStill || mixedStanding ? 'unreal' : 'classic'}>
-    <div className="snapshot-image-wrap" key={`${sceneKey}-${replay}`}>
+    {fitNeck && <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
+      <filter id={neckFilter} x="0" y="0" width="1" height="1" filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
+        <feImage href={referenceNeckFit.grid} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="neck-field" />
+        <feDisplacementMap in="SourceGraphic" in2="neck-field" x=".26" y="0" width=".24" height=".33" xChannelSelector="R" yChannelSelector="G" scale={referenceNeckFit.fraction} result="fitted" />
+        <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="fitted" /></feMerge>
+      </filter>
+    </svg>}
+    <div className="snapshot-image-wrap" key={`${sceneKey}-${replay}`} style={fitNeck && status === 'ready' ? { filter: `url("#${neckFilter}")` } : undefined}>
       {showStill
         ? <UnrealPositionStill still={unreal.still} ready={status === 'ready'} lead={lead} other={other} leadBelt={leadBelt} otherBelt={otherBelt} label={description} />
         : <canvas ref={canvasRef} className={`snapshot-canvas ${status === 'ready' ? 'is-ready' : ''}`} role="img" aria-label={description} />}

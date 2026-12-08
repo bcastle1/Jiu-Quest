@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { defaultNpcs } from '../src/storage.js';
+import { DEFAULT_STANCE } from '../src/unreal/stances.js';
 
 export const stanceStage = '.unreal-clip-stage[data-kind="stance"]';
+
+// Seed the rival's saved choice once so reloads exercise actual persistence.
+export async function seedRivalStance(context, stance = DEFAULT_STANCE, saved = {}) {
+  const npcs = defaultNpcs.map(npc => npc.id === 'npc-ryu' ? { ...npc, stance } : npc);
+  await context.addInitScript(state => {
+    if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify(state));
+  }, { ...saved, npcs });
+}
 
 export async function selectStandingStill(page) {
   const button = page.getByRole('group', { name: 'Standing view', exact: true })

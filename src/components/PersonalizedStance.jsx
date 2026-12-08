@@ -10,7 +10,7 @@ import { MATCH_GREETING, prefersReducedMotion } from '../unreal/matchMoments.js'
 const surfaces = new Map();
 let previousNeutralFrame;
 function surfaceFor(shot, castKey, compose) {
-  const key = JSON.stringify([shot.wardrobe ? [shot.moveId, shot.sourceFrame ?? 0] : 'neutral', shot.performerSide, shot.camera, castKey]);
+  const key = JSON.stringify([shot.wardrobe ? [shot.moveId, shot.sourceFrame ?? 0] : 'neutral', shot.performerSide, shot.camera, shot.singleRole, castKey]);
   if (!surfaces.has(key)) {
     const request = compose(shot);
     surfaces.set(key, request);
@@ -20,29 +20,59 @@ function surfaceFor(shot, castKey, compose) {
   return surfaces.get(key);
 }
 
+function drawStanceMat(canvas, pose) {
+  const paint = canvas.getContext('2d'), { width, height } = canvas;
+  paint.clearRect(0, 0, width, height);
+  if (pose.mat) {
+    const [x, y, w, h] = pose.crop;
+    const left = x * width / 2560, plateWidth = w * width / 2560;
+    paint.drawImage(pose.mat, left, y * height / 1440, plateWidth, h * height / 1440);
+    // The cropped contact-shadow plate and full camera have slightly different
+    // exposure at their outer boundaries. Feather the empty edges of the mat.
+    const edges = paint.createLinearGradient(left, 0, left + plateWidth, 0);
+    edges.addColorStop(0, 'transparent');
+    edges.addColorStop(.08, 'black');
+    edges.addColorStop(.92, 'black');
+    edges.addColorStop(1, 'transparent');
+    paint.globalCompositeOperation = 'destination-in';
+    paint.fillStyle = edges;
+    paint.fillRect(0, 0, width, height);
+    paint.globalCompositeOperation = 'destination-over';
+  }
+  paint.drawImage(pose.room, 0, 0, width, height);
+  paint.globalCompositeOperation = 'source-over';
+}
+
 export default function PersonalizedStance({
   moveId, performerSide = 'fighter', moveLabel = 'Standing stance', fighter, opponent,
   fighterBelt, opponentBelt, compact = false, fallback, camera: selectedCamera, onCameraChange,
   wantsPlay: selectedPlay, onWantsPlayChange, onDone, onLastFrame, opening,
+  mirrored = false, opponentMoveId, opponentPerformerSide, roleOnly, onLayerReady, onLayerFailure,
 }) {
   const [ownCamera, setCamera] = useState(null);
   const [ownPlay, setPlay] = useState(() => !prefersReducedMotion());
   const [failedKey, setFailed] = useState(null);
   const [readyKey, setReady] = useState(null);
+  const [rivalReadyKey, setRivalReady] = useState(null);
   const canvasRef = useRef(null);
+  const matRef = useRef(null);
   const firstFrame = useRef(opening);
   const [coveredKey, setCovered] = useState(null);
   const controller = useRef(null);
   const callbacks = useRef({});
-  callbacks.current = { onDone, onLastFrame, onWantsPlayChange };
+  callbacks.current = { onDone, onLastFrame, onWantsPlayChange, onLayerReady, onLayerFailure };
   const greeting = moveId === MATCH_GREETING;
   const playing = greeting || (selectedPlay ?? ownPlay);
   const wantsMotion = useRef(playing);
   wantsMotion.current = playing;
-  const castKey = JSON.stringify({fighter, opponent, fighterBelt, opponentBelt});
-  const views = standingMotionViews(moveId, performerSide);
-  const shot = findStandingMotion(moveId, performerSide, selectedCamera ?? ownCamera) ?? views[0];
-  const key = JSON.stringify([moveId, performerSide, shot?.camera, castKey]);
+  const castKey = JSON.stringify(mirrored ? {
+    fighter: opponent, opponent: fighter, fighterBelt: opponentBelt, opponentBelt: fighterBelt,
+  } : {fighter, opponent, fighterBelt, opponentBelt});
+  const singleRole = roleOnly ?? (opponentMoveId ? 'lead' : null);
+  const views = standingMotionViews(moveId, performerSide).filter(view => !singleRole || view.camera === 'side');
+  const source = findStandingMotion(moveId, performerSide, singleRole ? 'side' : selectedCamera ?? ownCamera) ?? views[0];
+  const shot = source && singleRole ? { ...source, singleRole } : source;
+  const key = JSON.stringify([moveId, performerSide, shot?.camera, castKey, singleRole, mirrored, opponentMoveId, opponentPerformerSide]);
   const failed = !shot || failedKey === key;
 
   useEffect(() => {
@@ -60,19 +90,31 @@ export default function PersonalizedStance({
   useEffect(() => {
     if (failed) {
       if (greeting) callbacks.current.onDone?.(moveId);
+      if (!shot && roleOnly) callbacks.current.onLayerFailure?.();
       return;
     }
     const canvas = canvasRef.current;
     let disposed = false, finished = false, requestId = 0, previous = null, elapsed = 0, last = -1, player;
-    let waiting = null;
+    let waiting = null, currentMat = null;
     const active = () => !disposed && !finished && !waiting && player && wantsMotion.current && !document.hidden;
     const draw = frame => {
       if (frame === last) return;
       player.draw(frame);
+      if (matRef.current) {
+        const pose = poses.findLast(item => item.startFrame <= frame);
+        if (currentMat !== pose) {
+          drawStanceMat(matRef.current, pose);
+          currentMat = pose;
+        }
+      }
       canvas.dataset.frame = String(frame);
       last = frame;
     };
-    const fail = () => { if (!disposed) setFailed(key); };
+    const fail = () => {
+      if (disposed) return;
+      setFailed(key);
+      callbacks.current.onLayerFailure?.();
+    };
     let timeout = greeting ? setTimeout(fail, 5000) : null;
     function tick(time) {
       requestId = 0;
@@ -136,6 +178,8 @@ export default function PersonalizedStance({
     firstFrame.current = null;
     const compose = createStanceWardrobe(JSON.parse(castKey));
     const room = loadStanceImage(shot.background);
+    const emptyRoom = singleRole && makeCanvas(1, 1);
+    const matImages = new Map();
     const keys = shot.keys ?? [{ startFrame: 0, sourceFrame: 0, wardrobe: shot.wardrobe }];
     const poses = keys.map(pose => ({ startFrame: pose.startFrame, crop: pose.crop ?? shot.crop, surface: null }));
     let currentPose = 0, nextPose = 1, preparing = false;
@@ -150,7 +194,15 @@ export default function PersonalizedStance({
         if (!greeting) loopSurfaces.set(pose.sourceFrame, request);
       }
       const keyRoom = pose.background && pose.background !== shot.background ? loadStanceImage(pose.background) : room;
-      let [surface, backdrop] = await Promise.all([request, keyRoom]);
+      let shadowPlate;
+      if (singleRole) {
+        const url = (pose.wardrobe ?? shot.wardrobe).bodyBackdrop;
+        if (url) {
+          if (!matImages.has(url)) matImages.set(url, loadStanceImage(url));
+          shadowPlate = matImages.get(url);
+        }
+      }
+      let [surface, backdrop, mat] = await Promise.all([request, keyRoom, shadowPlate]);
       if (disposed || (greeting && index < currentPose)) return;
       if (pose.sourceCrop) {
         const [x,y,w,h] = pose.sourceCrop;
@@ -159,7 +211,9 @@ export default function PersonalizedStance({
         expanded.getContext('2d').drawImage(surface, (x-crop[0])*sx, (y-crop[1])*sy, w*sx, h*sy);
         surface = expanded;
       }
-      entry.background = backdrop;
+      entry.background = emptyRoom || backdrop;
+      entry.room = backdrop;
+      entry.mat = mat;
       entry.surface = surface;
       if (!disposed && waiting === entry) {
         clearTimeout(timeout);
@@ -186,10 +240,11 @@ export default function PersonalizedStance({
     Promise.all([prepare(0), room, loadStanceImage(shot.motion.atlas)])
       .then(([, background, atlas]) => {
         if (disposed) return;
-        player = installStancePlayer(canvas, shot, {surface: poses[0].surface, poses, background, atlas});
+        player = installStancePlayer(canvas, shot, {surface: poses[0].surface, poses, background: emptyRoom || background, atlas});
         draw(0);
         canvas.dataset.ready = 'true';
         setReady(key);
+        callbacks.current.onLayerReady?.();
         clearTimeout(timeout);
         sync();
         warmAhead();
@@ -211,20 +266,34 @@ export default function PersonalizedStance({
 
   useEffect(() => { controller.current?.(); }, [playing]);
   if (failed) {
+    if (roleOnly) return null;
     if (!shot || greeting) return fallback ?? null;
     return <>{fallback}<button type="button" className="secondary-button"
       onClick={() => { setReady(null); setFailed(null); }}>Retry stance animation</button></>;
   }
   const label = moveLabel || 'Standing stance';
   const name = fighter?.name ?? 'Your fighter', rival = opponent?.name ?? 'Opponent';
+  const layer = <>{singleRole && <canvas ref={matRef} width="1280" height="720" aria-hidden="true"
+    className="stance-mat-canvas" data-source-role={singleRole} data-mirrored={mirrored} />}
+    <canvas key={key} ref={canvasRef} width="1280" height="720" data-ready="false" data-move={moveId}
+      data-stance-role={roleOnly ? 'opponent' : singleRole ? 'fighter' : undefined} data-mirrored={mirrored}
+      className="stance-animation-canvas" role="img" aria-label={singleRole
+        ? (roleOnly ? rival : name) + ' in ' + (roleOnly ? opponent?.stance : fighter?.stance) + ', side view.'
+        : name + ' and ' + rival + ' in their selected gear, ' + shot.camera + ' view.'} /></>;
+  if (roleOnly) return layer;
   return <section className={'unreal-clip-stage' + (compact ? ' compact' : '') + (greeting ? ' is-moment' : '')}
     aria-label={label + ', Unreal Engine animation'} data-kind={greeting ? 'moment' : 'stance'}
-    data-camera={shot.camera} data-move={moveId} data-setting={greeting || moveId === 'standing_stance' ? 'indoor-dojo' : 'tatami'}>
+    data-camera={shot.camera} data-move={moveId} data-mirrored={mirrored} data-opponent-move={opponentMoveId}
+    data-setting={greeting || moveId === 'standing_stance' ? 'indoor-dojo' : 'tatami'}>
     <header className="unreal-clip-heading"><span>Unreal Engine</span><strong>{label}</strong></header>
     <div className="unreal-clip-viewport">
-      <canvas key={key} ref={canvasRef} width="1280" height="720" data-ready="false"
-        className="stance-animation-canvas" role="img" aria-label={name + ' and ' + rival + ' in their selected gear, ' + shot.camera + ' view.'} />
-      {readyKey !== key && coveredKey !== key && !opening && <span className="stance-loading" role="status">Preparing your fighters…</span>}
+      {layer}
+      {opponentMoveId && <PersonalizedStance key={key} moveId={opponentMoveId} performerSide={opponentPerformerSide}
+        mirrored={opponentPerformerSide === 'fighter'} roleOnly={opponentPerformerSide === 'fighter' ? 'lead' : 'other'}
+        fighter={fighter} opponent={opponent} fighterBelt={fighterBelt} opponentBelt={opponentBelt} wantsPlay={playing}
+        onLayerReady={() => setRivalReady(key)} onLayerFailure={() => setFailed(key)} />}
+      {((readyKey !== key && coveredKey !== key && !opening) || (opponentMoveId && rivalReadyKey !== key)) &&
+        <span className="stance-loading" role="status">Preparing your fighters…</span>}
     </div>
     <div className="unreal-clip-controls">
       {greeting ? <button type="button" className="unreal-clip-play unreal-clip-skip" onClick={() => callbacks.current.onDone?.(moveId)}>

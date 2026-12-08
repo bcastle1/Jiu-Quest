@@ -335,6 +335,7 @@ const openArena = async () => {
 async function arenaByKeyboard() {
   const context = await open(size.options);
   await openArena();
+  await page.getByLabel('Choose opponent', { exact: true }).selectOption('npc-dante');
   const standing = startButton('Standing Start');
   await standing.focus();
   const atStart = await arenaView();

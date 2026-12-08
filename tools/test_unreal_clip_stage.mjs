@@ -31,7 +31,7 @@ import legHookTakedownTrainingClip from '../src/unreal/legHookTakedownTrainingCl
 import { isOwnerPublishedDraft, techniqueClipReady } from '../src/unreal/techniquePicture.js';
 import { CARD, MAT, TECHNIQUE_IDS, arenaStart, checkArenaWin, checkTraining, curriculumMove, inTraining, openTrainingTechnique, playArena, techniqueStage, watchUnity } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
-import { selectStandingStill, waitForMovingStance, watchStandingLoop } from './standing_animation_browser.mjs';
+import { seedRivalStance, selectStandingStill, waitForMovingStance, watchStandingLoop } from './standing_animation_browser.mjs';
 
 const root = resolve('dist');
 const artifacts = resolve(process.env.JIUQUEST_BROWSER_ARTIFACTS || 'tmp/browser', 'unreal-clip-stage');
@@ -77,6 +77,7 @@ async function staticSite() {
 
 async function open(options, { abortClips = false } = {}) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
+  if (!quietUnity) await seedRivalStance(context);
   page = await context.newPage();
   // Chromium can deliver an aborted request's console message after Retry is enabled.
   const abortedRequests = new Map();

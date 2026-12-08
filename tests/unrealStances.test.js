@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_STANCE, STANDARD_STANCE_MOVE, UNREAL_STANCES, findStance, stanceCopy, stanceEntry, stanceLoop } from '../src/unreal/stances.js';
-import { createFighter, customizationOptions, defaultNpcs } from '../src/storage.js';
+import { createFighter, customizationOptions } from '../src/storage.js';
 import { findUnrealClip, unrealClipViews } from '../src/unreal/techniqueClips.js';
 
 const source = (path) => readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8');
@@ -60,22 +60,36 @@ test('the standing clip follows the player\'s stance once Unreal has rendered it
   assert.deepEqual(stanceLoop('karate stance', 'sumo base', nothing), { moveId: 'standing_stance', performerSide: 'fighter', stance: 'karate stance', exact: false });
   // Rendered: the player's athlete holds it.
   assert.deepEqual(stanceLoop('karate stance', 'wrestling stance', rendered('stance_karate/fighter')), { moveId: 'stance_karate', performerSide: 'fighter', stance: 'karate stance', exact: true });
-  // The player's own stance comes before a rival's.
-  assert.deepEqual(stanceLoop('karate stance', 'sumo base', rendered('stance_karate/fighter', 'stance_sumo/opponent')).moveId, 'stance_karate');
-  // A rival's stance shows only beside a player in the standard one, from the rival's own render.
+  // Both named stances can play, including a rival with a dedicated opponent take.
+  assert.deepEqual(stanceLoop('karate stance', 'sumo base', rendered('stance_karate/fighter', 'stance_sumo/opponent')), {
+    moveId: 'stance_karate', performerSide: 'fighter', stance: 'karate stance', exact: true,
+    opponentMoveId: 'stance_sumo', opponentPerformerSide: 'opponent',
+  });
   assert.deepEqual(stanceLoop('wrestling stance', 'sumo base', rendered('stance_sumo/opponent')), { moveId: 'stance_sumo', performerSide: 'opponent', stance: 'wrestling stance', exact: true });
-  assert.equal(stanceLoop('wrestling stance', 'sumo base', rendered('stance_sumo/fighter')).moveId, 'standing_stance', 'the player\'s render is not borrowed for the rival');
-  assert.deepEqual(stanceLoop('karate stance', 'sumo base', rendered('stance_sumo/opponent')), { moveId: 'standing_stance', performerSide: 'fighter', stance: 'karate stance', exact: false });
+  assert.deepEqual(stanceLoop(DEFAULT_STANCE, 'muay thai guard', rendered('stance_muay_thai/fighter')), {
+    moveId: 'stance_muay_thai', performerSide: 'fighter', stance: DEFAULT_STANCE, exact: true, mirrored: true,
+  });
+  assert.deepEqual(stanceLoop('karate stance', 'sumo base', rendered('stance_sumo/opponent')), { moveId: 'stance_sumo', performerSide: 'opponent', stance: 'karate stance', exact: false });
   // Unknown values never pick a clip of their own.
   assert.equal(stanceLoop('__proto__', undefined, rendered('stance___proto__/fighter')).moveId, 'standing_stance');
 });
 
-test('whatever stance is chosen, the clip it leads to is one that is published', () => {
+test('all 49 saved pairs resolve to published takes for the correct athletes', () => {
   for (const mine of customizationOptions.stances) {
-    for (const theirs of [DEFAULT_STANCE, ...defaultNpcs.map((npc) => npc.stance)]) {
+    for (const theirs of customizationOptions.stances) {
       const choice = stanceLoop(mine, theirs);
       assert.ok(findUnrealClip(choice.moveId, choice.performerSide), `${mine} against ${theirs} leads to ${choice.moveId}/${choice.performerSide}`);
       assert.equal(choice.stance, mine);
+      assert.equal(choice.exact, true);
+      if (mine !== DEFAULT_STANCE) assert.equal(choice.moveId, findStance(mine).loopMoveId);
+      if (theirs !== DEFAULT_STANCE && mine === DEFAULT_STANCE) {
+        assert.equal(choice.moveId, findStance(theirs).loopMoveId);
+        assert.ok(choice.performerSide === 'opponent' || choice.mirrored);
+      }
+      if (mine !== DEFAULT_STANCE && theirs !== DEFAULT_STANCE) {
+        assert.equal(choice.opponentMoveId, findStance(theirs).loopMoveId);
+        assert.ok(findUnrealClip(choice.opponentMoveId, choice.opponentPerformerSide));
+      }
     }
   }
 });

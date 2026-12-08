@@ -24,13 +24,13 @@ void main() {
   vec4 backdrop = texture2D(room, uv);
   vec2 p = (uv - crop.xy) / crop.zw;
   if (p.x < 0. || p.y < 0. || p.x > 1. || p.y > 1.) {
-    gl_FragColor = vec4(backdrop.rgb, 1.);
+    gl_FragColor = backdrop;
     return;
   }
   vec2 at = (tile * grid + vec2(.5) + p * (grid - vec2(1.))) / atlasSize;
   vec2 offset = (texture2D(motion, at).rg * 255. - 128.) * displacementScale;
   vec4 person = texture2D(subject, clamp(p + offset/domain, vec2(0.), vec2(1.)));
-  gl_FragColor = vec4(person.rgb + (1. - person.a) * backdrop.rgb, 1.);
+  gl_FragColor = person + (1. - person.a) * backdrop;
 }`;
 
 function programFor(gl) {
@@ -55,7 +55,7 @@ function programFor(gl) {
 }
 
 export function createStancePlayback(canvas, shot, { surface, poses, background, atlas }) {
-  const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true });
+  const gl = canvas.getContext('webgl', { alpha: Boolean(shot.singleRole), antialias: false, depth: false, preserveDrawingBuffer: true });
   if (!gl) return null;
   const program = programFor(gl);
   gl.useProgram(program);

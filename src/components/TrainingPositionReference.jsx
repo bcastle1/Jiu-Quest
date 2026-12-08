@@ -16,7 +16,7 @@ export default function TrainingPositionReference(props) {
       <button type="button" aria-pressed={still} className={still ? 'active' : undefined} onClick={() => setStill(true)}>Your fighters</button>
       <button type="button" aria-pressed={!still} className={still ? undefined : 'active'} onClick={() => setStill(false)}>Stance animation</button>
     </div>
-    {still ? reference : <PersonalizedStance moveId={stance.moveId} performerSide={stance.performerSide}
+    {still ? reference : <PersonalizedStance moveId={stance.moveId} performerSide={stance.performerSide} mirrored={stance.mirrored} opponentMoveId={stance.opponentMoveId} opponentPerformerSide={stance.opponentPerformerSide}
       fighter={props.fighter} opponent={props.opponent} fighterBelt={props.fighterBelt} compact fallback={reference} />}
   </>;
 }
