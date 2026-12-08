@@ -1,0 +1,63 @@
+{
+  "workflow_sha256": "26eb7bceadb292a0cc78ab71f47b519447eb459137d957aa48ef84f9baf9ff2a",
+  "source_url": "https://comfy.org/hub/workflows/wan-2-1-text-to-video-105559626c80/",
+  "source_api_url": "https://comfy.org/catalog-media/4ac652f2-cfff-4e89-adeb-21522a5e1dbd/2097c222-4dd0-4788-8c75-740a9e5d51f6",
+  "adaptations": [
+    "81 frames instead of 33",
+    "JiuQuest atmosphere prompt and negative prompt",
+    "JiuQuest output prefix",
+    "Removed UI metadata"
+  ],
+  "host_verified": false,
+  "allowed_node_types": [
+    "CLIPLoader",
+    "CLIPTextEncode",
+    "CreateVideo",
+    "EmptyHunyuanLatentVideo",
+    "KSampler",
+    "ModelSamplingSD3",
+    "SaveVideo",
+    "UNETLoader",
+    "VAEDecode",
+    "VAELoader"
+  ],
+  "model_inputs": [
+    {
+      "node": "37",
+      "input": "unet_name",
+      "filename": "wan2.1_t2v_1.3B_fp16.safetensors"
+    },
+    {
+      "node": "38",
+      "input": "clip_name",
+      "filename": "umt5_xxl_fp8_e4m3fn_scaled.safetensors"
+    },
+    {
+      "node": "39",
+      "input": "vae_name",
+      "filename": "wan_2.1_vae.safetensors"
+    }
+  ],
+  "bindings": {
+    "prompt": {
+      "node": "6",
+      "input": "text",
+      "type": "string",
+      "max_length": 2000
+    },
+    "frames": {
+      "node": "40",
+      "input": "length",
+      "type": "integer",
+      "min": 1,
+      "max": 121
+    },
+    "seed": {
+      "node": "3",
+      "input": "seed",
+      "type": "integer",
+      "min": 0,
+      "max": 9223372036854775807
+    }
+  }
+}
