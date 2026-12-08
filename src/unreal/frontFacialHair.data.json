@@ -1,0 +1,727 @@
+{
+  "original": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "nativeHairStyles": [],
+    "landmarks": {
+      "eyes": [
+        427.44,
+        138.44
+      ],
+      "leftEye": [
+        459.17,
+        137.21
+      ],
+      "rightEye": [
+        395.72,
+        139.68
+      ],
+      "nose": [
+        427.92,
+        160.26
+      ],
+      "chin": [
+        429.7,
+        251.72
+      ],
+      "lipUpper": [
+        430.37,
+        197.49
+      ],
+      "lipLower": [
+        429.1,
+        204.48
+      ],
+      "leftEar": [
+        514.96,
+        166.67
+      ],
+      "rightEar": [
+        345.29,
+        174.59
+      ]
+    }
+  },
+  "dean": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "nativeHairStyles": [],
+    "landmarks": {
+      "eyes": [
+        427.49,
+        129.3
+      ],
+      "leftEye": [
+        460.48,
+        128.02
+      ],
+      "rightEye": [
+        394.5,
+        130.58
+      ],
+      "nose": [
+        427.5,
+        149.44
+      ],
+      "chin": [
+        428.94,
+        253.8
+      ],
+      "lipUpper": [
+        429.4,
+        195.02
+      ],
+      "lipLower": [
+        428.38,
+        202.05
+      ],
+      "leftEar": [
+        508.79,
+        162.95
+      ],
+      "rightEar": [
+        348.67,
+        167.35
+      ]
+    }
+  },
+  "mateo": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "nativeHairStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "landmarks": {
+      "eyes": [
+        427.6,
+        138.01
+      ],
+      "leftEye": [
+        458.26,
+        136.39
+      ],
+      "rightEye": [
+        396.93,
+        139.63
+      ],
+      "nose": [
+        428.09,
+        162.48
+      ],
+      "chin": [
+        430.54,
+        251.72
+      ],
+      "lipUpper": [
+        429.83,
+        200.61
+      ],
+      "lipLower": [
+        431.13,
+        209.82
+      ],
+      "leftEar": [
+        501.06,
+        191.16
+      ],
+      "rightEar": [
+        349.76,
+        183.82
+      ]
+    }
+  },
+  "omari": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "nativeHairStyles": [],
+    "landmarks": {
+      "eyes": [
+        428.84,
+        142.13
+      ],
+      "leftEye": [
+        459.86,
+        141.31
+      ],
+      "rightEye": [
+        397.83,
+        142.96
+      ],
+      "nose": [
+        429.12,
+        163.8
+      ],
+      "chin": [
+        429.94,
+        261.4
+      ],
+      "lipUpper": [
+        429.34,
+        202.77
+      ],
+      "lipLower": [
+        430.43,
+        213.67
+      ],
+      "leftEar": [
+        506.32,
+        172.83
+      ],
+      "rightEar": [
+        354.02,
+        178.29
+      ]
+    }
+  },
+  "orlando": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "nativeHairStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "landmarks": {
+      "eyes": [
+        427.99,
+        141.53
+      ],
+      "leftEye": [
+        458.8,
+        140.47
+      ],
+      "rightEye": [
+        397.19,
+        142.6
+      ],
+      "nose": [
+        428.38,
+        164.74
+      ],
+      "chin": [
+        429.37,
+        260.02
+      ],
+      "lipUpper": [
+        429.06,
+        205.74
+      ],
+      "lipLower": [
+        429.15,
+        212.28
+      ],
+      "leftEar": [
+        509.32,
+        177.18
+      ],
+      "rightEar": [
+        350.67,
+        179.06
+      ]
+    }
+  },
+  "trey": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "nativeHairStyles": [],
+    "landmarks": {
+      "eyes": [
+        428.03,
+        139.56
+      ],
+      "leftEye": [
+        460.99,
+        138.26
+      ],
+      "rightEye": [
+        395.07,
+        140.88
+      ],
+      "nose": [
+        428.69,
+        163.64
+      ],
+      "chin": [
+        430.46,
+        260.02
+      ],
+      "lipUpper": [
+        429.35,
+        199.42
+      ],
+      "lipLower": [
+        431.56,
+        209.14
+      ],
+      "leftEar": [
+        503.56,
+        171.51
+      ],
+      "rightEar": [
+        354.69,
+        176.78
+      ]
+    }
+  },
+  "victor": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "nativeHairStyles": [],
+    "landmarks": {
+      "eyes": [
+        427.0,
+        138.13
+      ],
+      "leftEye": [
+        456.76,
+        137.18
+      ],
+      "rightEye": [
+        397.24,
+        139.09
+      ],
+      "nose": [
+        427.87,
+        160.24
+      ],
+      "chin": [
+        430.85,
+        255.18
+      ],
+      "lipUpper": [
+        430.76,
+        200.43
+      ],
+      "lipLower": [
+        431.13,
+        208.74
+      ],
+      "leftEar": [
+        506.63,
+        168.82
+      ],
+      "rightEar": [
+        352.26,
+        170.77
+      ]
+    }
+  },
+  "walter": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "nativeHairStyles": [
+      "stubble"
+    ],
+    "landmarks": {
+      "eyes": [
+        427.76,
+        142.94
+      ],
+      "leftEye": [
+        455.27,
+        141.51
+      ],
+      "rightEye": [
+        400.26,
+        144.37
+      ],
+      "nose": [
+        428.16,
+        166.78
+      ],
+      "chin": [
+        432.92,
+        263.92
+      ],
+      "lipUpper": [
+        432.03,
+        205.18
+      ],
+      "lipLower": [
+        433.99,
+        209.57
+      ],
+      "leftEar": [
+        501.54,
+        195.77
+      ],
+      "rightEar": [
+        361.09,
+        207.65
+      ]
+    }
+  },
+  "aoi": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "nativeHairStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "landmarks": {
+      "eyes": [
+        427.9,
+        131.86
+      ],
+      "leftEye": [
+        459.15,
+        130.62
+      ],
+      "rightEye": [
+        396.65,
+        133.1
+      ],
+      "nose": [
+        428.34,
+        158.24
+      ],
+      "chin": [
+        430.07,
+        257.95
+      ],
+      "lipUpper": [
+        429.2,
+        200.95
+      ],
+      "lipLower": [
+        430.8,
+        206.08
+      ],
+      "leftEar": [
+        507.58,
+        179.81
+      ],
+      "rightEar": [
+        350.06,
+        171.95
+      ]
+    }
+  },
+  "cameron": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [],
+    "nativeHairStyles": [
+      "stubble",
+      "short-beard"
+    ],
+    "landmarks": {
+      "eyes": [
+        428.32,
+        134.98
+      ],
+      "leftEye": [
+        458.87,
+        133.52
+      ],
+      "rightEye": [
+        397.77,
+        136.44
+      ],
+      "nose": [
+        428.1,
+        158.47
+      ],
+      "chin": [
+        429.22,
+        254.49
+      ],
+      "lipUpper": [
+        429.33,
+        195.68
+      ],
+      "lipLower": [
+        429.29,
+        207.11
+      ],
+      "leftEar": [
+        506.49,
+        168.71
+      ],
+      "rightEar": [
+        352.36,
+        172.47
+      ]
+    }
+  },
+  "bruce": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "nativeHairStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "landmarks": {
+      "eyes": [
+        427.14,
+        130.42
+      ],
+      "leftEye": [
+        456.08,
+        128.97
+      ],
+      "rightEye": [
+        398.19,
+        131.86
+      ],
+      "nose": [
+        427.87,
+        151.77
+      ],
+      "chin": [
+        431.48,
+        253.11
+      ],
+      "lipUpper": [
+        430.65,
+        192.77
+      ],
+      "lipLower": [
+        432.33,
+        197.35
+      ],
+      "leftEar": [
+        507.74,
+        160.04
+      ],
+      "rightEar": [
+        350.52,
+        161.21
+      ]
+    }
+  },
+  "isaiah": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "nativeHairStyles": [],
+    "landmarks": {
+      "eyes": [
+        428.3,
+        137.65
+      ],
+      "leftEye": [
+        458.84,
+        136.38
+      ],
+      "rightEye": [
+        397.76,
+        138.93
+      ],
+      "nose": [
+        428.37,
+        160.31
+      ],
+      "chin": [
+        431.59,
+        256.56
+      ],
+      "lipUpper": [
+        431.95,
+        199.21
+      ],
+      "lipLower": [
+        431.19,
+        207.62
+      ],
+      "leftEar": [
+        505.36,
+        164.32
+      ],
+      "rightEar": [
+        354.0,
+        167.41
+      ]
+    }
+  },
+  "kelvin": {
+    "box": [
+      329,
+      130,
+      199,
+      183
+    ],
+    "eraseStyles": [
+      "none",
+      "stubble",
+      "moustache",
+      "goatee",
+      "short-beard"
+    ],
+    "nativeHairStyles": [],
+    "landmarks": {
+      "eyes": [
+        428.37,
+        134.52
+      ],
+      "leftEye": [
+        458.12,
+        133.15
+      ],
+      "rightEye": [
+        398.63,
+        135.9
+      ],
+      "nose": [
+        428.7,
+        159.27
+      ],
+      "chin": [
+        429.6,
+        255.18
+      ],
+      "lipUpper": [
+        429.13,
+        199.18
+      ],
+      "lipLower": [
+        429.95,
+        208.92
+      ],
+      "leftEar": [
+        504.98,
+        164.36
+      ],
+      "rightEar": [
+        352.12,
+        168.44
+      ]
+    }
+  }
+}

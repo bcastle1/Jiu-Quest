@@ -29,14 +29,14 @@ test('a skipped presentation interval keeps the upcoming body and occlusion shee
   await finishDecodes();
   body(4);
   await finishDecodes();
-  assert.ok(body(15), 'the first frame in the browser sample has its decoded patches');
+  assert.ok(body(15).ready, 'the first frame in the browser sample has its decoded patches');
   await finishDecodes();
   // A busy browser may skip intermediate presentation callbacks. At 30 fps,
   // these are the exact source frames in the CI failure (0.5s -> 0.9s).
   const jumped = body(27);
-  assert.ok(jumped, 'frame 27 must use its own fitted body instead of retaining frame 15');
-  assert.equal(jumped[0].image.url, '/body-white-24.webp');
-  assert.equal(jumped[0].foreground.image.url, '/body-front-24.webp');
+  assert.ok(jumped.ready, 'frame 27 must use its own fitted body instead of retaining frame 15');
+  assert.equal(jumped.patches[0].image.url, '/body-white-24.webp');
+  assert.equal(jumped.patches[0].foreground.image.url, '/body-front-24.webp');
   assert.equal(requested.filter(url => url === '/body-white-24.webp').length, 1);
   body(15);
   assert.equal(requested.filter(url => url === '/body-white-12.webp').length, 2,

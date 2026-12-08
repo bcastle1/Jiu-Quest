@@ -3,6 +3,7 @@ import { beltColors } from '../data/curriculum.js';
 import { FIGHTER_LOOKS, UNREAL_ATHLETE, unrealAthleteColors } from '../unreal/athlete.js';
 import { UNREAL_ATHLETE_FLOOR, UNREAL_ATHLETE_FLOOR_STYLE } from '../unreal/athleteFloor.js';
 import { PUBLISHED_ATHLETE_PICTURE as PUBLISHED_PICTURE, athleteHeadPicture } from '../unreal/athleteHeads.js';
+import FrontAppearance from './FrontAppearance.jsx';
 import './UnrealAthlete.css';
 
 const lookCopy = {
@@ -143,6 +144,7 @@ function LayeredAthlete({ fighter, belt, className, label, wanted }) {
       {/* A file that fails here settles too, so nothing can hide the athlete for good. */}
       <img key={`base-${attempt}`} src={picture.base} alt="" width={UNREAL_ATHLETE.width} height={UNREAL_ATHLETE.height} draggable={false} onLoad={settle('base')} onError={settle('base')} />
       {picture.head && <img key={`head-${attempt}`} className="unreal-athlete-head" src={picture.head.url} alt="" style={picture.head.style} draggable={false} onLoad={settle('head')} onError={settle('head')} />}
+      {!changing && <FrontAppearance fighter={fighter} picture={picture} />}
       {layer('jacket')}
       {layer('pants')}
       {layer('belt')}

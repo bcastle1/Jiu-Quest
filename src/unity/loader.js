@@ -1,3 +1,4 @@
+import { unityFacialHairPath } from './castAppearance.js';
 import { UNITY_PROTOCOL_VERSION } from './bridge.js';
 
 const scripts = new Map();
@@ -54,7 +55,7 @@ export function createUnityCanvas(host, label) {
 
 // Serialize create/Quit across StrictMode mounts and route changes. Unity owns a
 // WebGL context and must finish disposing before a replacement is initialized.
-export async function createUnityPlayer(canvas, { signal, onProgress, onError, cast } = {}) {
+export async function createUnityPlayer(canvas, { signal, onProgress, onError, cast, facialHair, initialMove } = {}) {
   const previous = runtimeTail;
   let release;
   const released = new Promise((resolve) => { release = resolve; });
@@ -62,6 +63,7 @@ export async function createUnityPlayer(canvas, { signal, onProgress, onError, c
   let instance;
   let factoryStarted = false;
   let retainedHost;
+  let modelPreload;
   let disposal;
   // A later React mount can reuse useId while an aborted factory is still
   // running. Give every acquisition a different document selector.
@@ -88,6 +90,7 @@ export async function createUnityPlayer(canvas, { signal, onProgress, onError, c
   signal?.addEventListener('abort', retainCanvas, { once: true });
   const dispose = () => disposal ??= (async () => {
     try { await instance?.Quit(); } finally {
+      modelPreload?.remove();
       signal?.removeEventListener('abort', retainCanvas);
       canvas.remove();
       retainedHost?.remove();
@@ -105,13 +108,27 @@ export async function createUnityPlayer(canvas, { signal, onProgress, onError, c
     let raw;
     try { raw = await response.json(); } catch { throw new Error('The Unity preview build manifest is not available.'); }
     const config = validateManifest(raw, manifestUrl.href, window.location.origin);
-    const createInstance = await loadScript(config.loaderUrl);
+    const [createInstance, modelPath] = await Promise.all([loadScript(config.loaderUrl),unityFacialHairPath(cast,facialHair)]);
     checkAbort(signal);
     const { loaderUrl: _loaderUrl, ...playerConfig } = config;
+    const streamingAssetsUrl = modelPath ? new URL(modelPath, window.location.origin).href : playerConfig.streamingAssetsUrl;
+    const metadata = typeof __JQ_UNITY_MODEL_PRELOAD__ === 'undefined' ? null : __JQ_UNITY_MODEL_PRELOAD__;
+    if (metadata?.dataUrl === new URL(config.dataUrl).pathname && raw.supportedMoves?.includes(initialMove)) {
+      // Unity appends the player's build GUID to the first GLB request.
+      // Use the same URL and credentials so its fetch consumes the preload.
+      const url = new URL(streamingAssetsUrl.replace(/\/$/, '') + '/Bjj/' + initialMove + '.glb');
+      url.searchParams.set('build', metadata.buildGuid);
+      modelPreload = document.createElement('link');
+      modelPreload.rel = 'preload';
+      modelPreload.as = 'fetch';
+      modelPreload.crossOrigin = 'anonymous';
+      modelPreload.href = url.href;
+      document.head.appendChild(modelPreload);
+    }
     factoryStarted = true;
     instance = await createInstance(canvas, {
       ...playerConfig,
-      streamingAssetsUrl: cast ? new URL(cast, window.location.origin).href : playerConfig.streamingAssetsUrl,
+      streamingAssetsUrl,
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
       showBanner: (message, type) => { if (type === 'error' && !signal?.aborted) onError?.(String(message)); },
     }, (progress) => { if (!signal?.aborted) onProgress?.(Math.max(0, Math.min(1, progress))); });

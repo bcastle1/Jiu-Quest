@@ -4,6 +4,8 @@ import { getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
 import { getArenaAppearanceKey, renderArenaAppearance } from '../arena/appearance.js';
 import { usesUnrealAthlete } from '../unreal/athlete.js';
 import { athleteFace } from '../unreal/athleteHeadOptions.js';
+import { selectedAthleteSkinTone } from '../unreal/athleteSkin.js';
+import { needsStandingFacialHair } from '../unreal/standingFacialHair.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import { classicStandIn } from '../unreal/athleteStandIn.js';
 import { drawNeutral } from '../unreal/stanceCanvas.js';
@@ -12,10 +14,13 @@ import { chooseUnrealPositionStill } from '../unreal/positionStills.js';
 import UnrealPositionStill, { useUnrealPositionStill } from './UnrealPositionStill.jsx';
 import './GrapplingSnapshotStage.css';
 
+const hasCustomSkinOrBeard = athlete => usesUnrealAthlete(athlete) && Boolean(selectedAthleteSkinTone(athlete) || needsStandingFacialHair(athlete));
+
 function AthleteKey({ athlete, role, player }) {
-  const portrait = usesUnrealAthlete(athlete) && athleteFace(athlete.athleteFace).portrait;
+  const unreal = usesUnrealAthlete(athlete);
+  const portrait = unreal && athleteFace(athlete.athleteFace).portrait;
   return <div className="snapshot-athlete">
-    {portrait && (athlete.athleteHairStyled
+    {unreal && (!portrait || athlete.athleteHairStyled || hasCustomSkinOrBeard(athlete)
       ? <span className="mini-portrait snapshot-preset-portrait" aria-hidden="true"><UnrealAthlete fighter={athlete} /></span>
       : <img className="snapshot-preset-portrait" src={portrait} alt="" />)}
     <span className="snapshot-kit" aria-hidden="true"><i style={{ background: athlete.giTop }} /><i style={{ background: athlete.giPants }} /></span>
@@ -44,8 +49,6 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   const sceneKey = `${snapshot.key}-${snapshot.leadSide}-${appearanceKey}`;
   const mixedStanding = standingCast && unrealStills && snapshot.family === 'standing' &&
     (!usesUnrealAthlete(fighter) || !usesUnrealAthlete(opponent));
-  const castKey = mixedStanding ? JSON.stringify({ fighter, opponent, fighterBelt, opponentBelt }) : '';
-  const renderKey = `${sceneKey}-${attempt}-${replay}-${castKey}`;
   // A player who chose the Unreal athlete sees the Unreal still for this
   // position when one exists and is not held back
   // (HELD_UNREAL_POSITION_STILLS), with each saved look on its own athlete.
@@ -53,9 +56,12 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   // of its files cannot load, and for every position Unreal has not rendered.
   // A caller whose words describe the classic picture turns the stills off.
   const unreal = unrealStills && !mixedStanding && usesUnrealAthlete(fighter) ? chooseUnrealPositionStill(snapshot) : null;
-  const stillStatus = useUnrealPositionStill(unreal?.still ?? null, lead, other);
-  const showStill = Boolean(unreal) && stillStatus !== 'error';
-  const fitNeck = mixedStanding || (showStill && unreal.still.sourceSequence === referenceNeckFit.sequence);
+  const composedStanding = mixedStanding || (Boolean(unreal) && (hasCustomSkinOrBeard(lead) || hasCustomSkinOrBeard(other)));
+  const castKey = composedStanding ? JSON.stringify({ fighter: lead, opponent: other, fighterBelt: leadBelt, opponentBelt: otherBelt }) : '';
+  const renderKey = `${sceneKey}-${attempt}-${replay}-${castKey}`;
+  const stillStatus = useUnrealPositionStill(composedStanding ? null : unreal?.still ?? null, lead, other);
+  const showStill = !composedStanding && Boolean(unreal) && stillStatus !== 'error';
+  const fitNeck = composedStanding || (showStill && unreal.still.sourceSequence === referenceNeckFit.sequence);
   const status = showStill ? stillStatus : renderStatus.key === renderKey ? renderStatus.status : 'loading';
   useEffect(() => {
     if (showStill) return undefined;
@@ -64,7 +70,7 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
     setStatus('loading');
     const buffer = document.createElement('canvas');
     const context = buffer.getContext('2d', { willReadFrequently: true });
-    const render = mixedStanding
+    const render = composedStanding
       ? drawNeutral('side', JSON.parse(castKey))
       : context && renderArenaAppearance(context, { key: snapshot.key, primary: lead, secondary: other, primaryBelt: leadBelt, secondaryBelt: otherBelt }).then(() => buffer);
     Promise.resolve(render).then(image => {
@@ -82,15 +88,15 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   }, [renderKey, showStill]);
 
   const label = getArenaPositionLabel(state);
-  const exact = showStill ? unreal.exact : snapshot.exactPositionAvailable;
+  const exact = unreal && (showStill || composedStanding) ? unreal.exact : snapshot.exactPositionAvailable;
   const preset = usesUnrealAthlete(fighter) && athleteFace(fighter.athleteFace);
   // What the picture shows of each athlete. A player with the Unreal athlete
   // chose no classic hairstyle, skin tone or emblem: the classic picture draws
   // the stand-in look, and says so.
   let worn = 'Each athlete wears their selected gi colors, hair, skin tone, belt, emblem and aura.';
   let caption = 'Position snapshot · your appearance';
-  if (mixedStanding) {
-    worn = 'Both athletes wear their selected faces, hairstyles, gi and belt colors.';
+  if (composedStanding) {
+    worn = 'Both athletes wear their selected faces, hairstyles, skin tones and gi and belt colors.';
     caption = 'Your fighters · standing stance';
   } else if (preset?.standing && showStill) {
     worn = 'The athlete wearing your gi and belt colors has your selected face, hairstyle and hair color.';
@@ -108,7 +114,7 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   const description = exact
     ? `${label}. ${snapshot.topSide ? `${snapshot.topSide === 'fighter' ? fighter.name : opponent.name} is on top.` : snapshot.controlSide ? `${snapshot.controlSide === 'fighter' ? fighter.name : opponent.name} holds control.` : 'Both athletes are in a neutral position.'} ${worn}`
     : `General grappling reference. The exact ${label.toLowerCase()} setup is not pictured. Follow the technique steps and position labels.`;
-  return <figure className={`grappling-snapshot-stage ${compact ? 'compact' : ''}`} data-position={snapshot.key} data-top-side={snapshot.topSide ?? 'neutral'} data-control-side={snapshot.controlSide ?? 'neutral'} data-ready={status} data-picture={showStill || mixedStanding ? 'unreal' : 'classic'}>
+  return <figure className={`grappling-snapshot-stage ${compact ? 'compact' : ''}`} data-position={snapshot.key} data-top-side={snapshot.topSide ?? 'neutral'} data-control-side={snapshot.controlSide ?? 'neutral'} data-ready={status} data-picture={showStill || composedStanding ? 'unreal' : 'classic'}>
     {fitNeck && <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
       <filter id={neckFilter} x="0" y="0" width="1" height="1" filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
         <feImage href={referenceNeckFit.grid} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="neck-field" />

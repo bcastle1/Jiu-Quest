@@ -79,6 +79,13 @@ try {
     const hashes = [];
     for (const face of ['aera', 'mateo']) {
       await choose(face);
+      const delayBody = width === 1440 && face === 'aera';
+      const bodyUrl = '**/body-leg-hook-white-084.webp*';
+      let releaseBody, bodyRequested = false;
+      if (delayBody) {
+        const held = new Promise(resolve => { releaseBody = resolve; });
+        await page.route(bodyUrl, async route => { bodyRequested = true; await held; await route.continue(); }, { times: 1 });
+      }
       await openTrainingTechnique(page, curriculumMove('leg_hook_takedown'));
       await stage.getByRole('button', { name: 'Play', exact: true }).waitFor();
       const bodyTrack = face === 'aera' ? 'leg-hook' : undefined;
@@ -90,6 +97,26 @@ try {
       await scrub(48);
       await assertPlayerPixels(stage, { face, bodyTrack, frame: 48, center: [819, 145], radius: 98 });
       await page.screenshot({ path: resolve(artifacts, `leg-hook-${width}-${face}.png`) });
+      if (delayBody) {
+        const target = { face, frame: 90, center: [813, 285], radius: 98 };
+        // Keep this sheet unavailable across two separate seeks. The picture
+        // and registered face must follow the transport throughout the delay.
+        const request = bodyRequested ? Promise.resolve() : page.waitForRequest(bodyUrl);
+        await Promise.all([request, scrub(87)]);
+        await scrub(target.frame);
+        await assertPlayerPixels(stage, target);
+        const bodyChanged = previous => {
+          const canvas = document.querySelector('.training-animation-card .technique-face-canvas');
+          const data = canvas.getContext('2d').getImageData(670, 350, 260, 90).data;
+          let hash = 2166136261;
+          for (let i = 0; i < data.length; i += 4) hash = Math.imul(hash ^ data[i], 16777619);
+          return previous === null ? hash : hash !== previous;
+        };
+        const initial = await page.evaluate(bodyChanged, null);
+        releaseBody();
+        await page.waitForFunction(bodyChanged, initial);
+        await assertPlayerPixels(stage, { ...target, bodyTrack });
+      }
     }
     assert.notEqual(hashes[0], hashes[1], 'Saved faces produce distinct player-head pixels on the identical poster');
     await openTrainingTechnique(page, curriculumMove('double_leg'));
@@ -138,6 +165,42 @@ try {
       return Math.max(...actual.map((value, i) => Math.abs(value - expected[i])));
     }, { src: mountedFilm.cleanup.src, cell: mountedFilm.cleanup.cells[134] });
     assert.ok(collarError <= 2, `The fitted hand reveals the original clean collar (error ${collarError})`);
+    if (width === 1440) {
+      async function facePixels(tone) {
+        await page.evaluate(tone => {
+          const save = JSON.parse(localStorage.getItem('jiuquest:v1'));
+          const player = save.fighters.find(f=>f.id===save.selectedFighterId) || save.fighters[0];
+          Object.assign(player,{look:'unreal',athleteFace:'original',athleteSkinTone:tone});
+          save.npcs = [{...save.npcs[0],look:'classic'}];
+          localStorage.setItem('jiuquest:v1',JSON.stringify(save));
+        },tone);
+        await page.reload();
+        await nav('Training');
+        await openTrainingTechnique(page,curriculumMove('straight_armlock_mount'));
+        const canvas=stage.locator('canvas.technique-face-canvas:visible[data-frame="0"]');
+        await canvas.waitFor();
+        return canvas.evaluate(el=>{
+          const ctx=el.getContext('2d');
+          return [[649,199,54,49],[642,432,25,19],[400,400,16,16]]
+            .map(([x,y,w,h])=>Array.from(ctx.getImageData(x,y,w,h).data));
+        });
+      }
+      const neutral=await facePixels(null);
+      const fitted=await facePixels('#120805');
+      const patches=neutral.map((bytes,k)=>{
+        let warm=0, changed=0;
+        for(let i=0;i<bytes.length;i+=4) {
+          if(bytes[i]<35 || bytes[i]-bytes[i+1]<8 || bytes[i]-bytes[i+2]<15) continue;
+          warm++;
+          if(bytes[i]-fitted[k][i]>8) changed++;
+        }
+        return {warm,changed};
+      });
+      assert.ok(patches[0].warm>300 && patches[0].changed/patches[0].warm>.83,
+        'The selected midtones cover the entire registered face, including skin over the other take: '+JSON.stringify(patches));
+      assert.ok(patches[1].changed<patches[1].warm*.1+2,'The other head retains its authored skin');
+      assert.deepEqual(neutral[2],fitted[2],'A distant piece of mat stays unchanged');
+    }
     assert.deepEqual(errors, []);
     await context.close();
   }

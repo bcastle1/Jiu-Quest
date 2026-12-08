@@ -3,8 +3,9 @@ import { AlertCircle, Camera, LoaderCircle, Maximize2, Minimize2, Pause, Play, R
 import { createUnityBridge, snapshotFallbackUrl, toUnityAthlete, UNITY_CAMERAS, UNITY_DEFAULT_CAMERA, UNITY_EVENT, UNITY_SPEEDS } from '../unity/bridge.js';
 import { createUnityCanvas, createUnityPlayer } from '../unity/loader.js';
 import { createUnityLoadState } from '../unity/loadState.js';
-import { animationCastPath, animationSkinTone, selectedAnimationFace } from '../unreal/animationCast.js';
-import { classicStandIn } from '../unreal/athleteStandIn.js';
+import { animationCastPath, selectedAnimationFace } from '../unreal/animationCast.js';
+import { classicFacialHair } from '../unreal/facialHair.js';
+import { unityCastAppearance } from '../unreal/animationAppearance.js';
 import './UnityGrapplingStage.css';
 
 let nextInstance = 0;
@@ -31,11 +32,12 @@ export default function UnityGrapplingStage({ moveId, moveLabel, performerSide =
   const [stageMessage, setStageMessage] = useState('');
   const [reducedMotion, setReducedMotion] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   const face = selectedAnimationFace(fighter);
-  const cast = animationCastPath(face, performerSide, selectedAnimationFace(opponent));
+  const whiteHair = classicFacialHair(fighter), blueHair = classicFacialHair(opponent);
+  const cast = animationCastPath(face, performerSide, selectedAnimationFace(opponent), whiteHair || blueHair);
   const scene = {
     moveId, performerSide,
-    fighter: toUnityAthlete(face ? { ...classicStandIn(fighter), skinTone:animationSkinTone(face) } : fighter, fighterBelt),
-    opponent: toUnityAthlete(classicStandIn(opponent), opponentBelt),
+    fighter: toUnityAthlete(unityCastAppearance(fighter,true), fighterBelt),
+    opponent: toUnityAthlete(unityCastAppearance(opponent,false), opponentBelt),
   };
   const sceneKey = JSON.stringify(scene);
   sceneRef.current = { ...scene, speed, camera, compactViewport: compactViewportRef.current };
@@ -92,7 +94,7 @@ export default function UnityGrapplingStage({ moveId, moveLabel, performerSide =
     setPlayback({ playing: false, progress: 0 });
     bridge.setScene(sceneRef.current, !document.hidden && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     createUnityPlayer(canvas, {
-      cast,
+      cast, facialHair:[whiteHair,blueHair], initialMove: sceneRef.current.moveId,
       signal: controller.signal,
       onProgress: loadState.progress,
       onError: loadState.fail,
@@ -116,7 +118,7 @@ export default function UnityGrapplingStage({ moveId, moveLabel, performerSide =
       if (bridgeRef.current === bridge) bridgeRef.current = null;
       player?.dispose().catch(() => {});
     };
-  }, [supported, attempt, cast]);
+  }, [supported, attempt, cast, whiteHair, blueHair]);
 
   useEffect(() => { canvasRef.current?.setAttribute('aria-label', canvasLabel); }, [canvasLabel, supported]);
 

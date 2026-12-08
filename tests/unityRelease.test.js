@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
-import { sourceSnapshot, verifySnapshot, validateBundle, pack, restore, verifySite } from '../tools/unity_release.mjs';
+import { sourceSnapshot, verifySnapshot, validateBundle, pack, restore, verifySite, unityModelPreload } from '../tools/unity_release.mjs';
 
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
 function fixture(t) {
@@ -42,6 +42,36 @@ test('source provenance survives checkout line endings and rejects source change
   assert.doesNotThrow(() => verifySnapshot(snapshot, root));
   put('unity/JiuQuestCombat/Assets/JiuQuest/Runtime.cs', 'class DifferentRuntime {}\n');
   assert.throws(() => verifySnapshot(snapshot, root), /changed after/);
+});
+
+test('model preload identifies only the installed player boot configuration', (t) => {
+  const { root, put } = fixture(t);
+  const name = 'public/unity/Build/def.data.unityweb';
+  assert.equal(unityModelPreload(root), null);
+  const decoy = 'build-guid=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n';
+  const buildGuid = '0123456789abcdef0123456789abcdef';
+  const config = `gfx-threading-mode=4\r\nbuild-guid=${buildGuid}\r\n`;
+  const entries = [['data.unity3d', decoy], ['boot.config', config]];
+  const headerEnd = entries.reduce((size, [filename]) => size + 12 + filename.length, 20);
+  const header = Buffer.alloc(headerEnd);
+  header.write('UnityWebData1.0\0');
+  header.writeUInt32LE(headerEnd, 16);
+  let at = 20;
+  let offset = headerEnd;
+  for (const [filename, content] of entries) {
+    header.writeUInt32LE(offset, at);
+    header.writeUInt32LE(content.length, at + 4);
+    header.writeUInt32LE(filename.length, at + 8);
+    header.write(filename, at + 12);
+    at += 12 + filename.length;
+    offset += content.length;
+  }
+  put(name, zlib.gzipSync(Buffer.concat([header, Buffer.from(decoy + config)])));
+  assert.deepEqual(unityModelPreload(root), { dataUrl: '/unity/Build/def.data.unityweb', buildGuid });
+  put(name, zlib.gzipSync(Buffer.concat([header, Buffer.from(decoy)])));
+  assert.equal(unityModelPreload(root), null);
+  fs.unlinkSync(path.join(root, 'public/unity/build-manifest.json'));
+  assert.equal(unityModelPreload(root), null);
 });
 
 test('release round trip restores exact engine and all separate clips without a Unity license', (t) => {

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { defaultNpcs } from '../src/storage.js';
 import { preview } from 'vite';
 import { MAT, playArena, watchUnity } from './unreal_technique_checks.mjs';
 
@@ -128,6 +129,46 @@ try {
       await picture(stage, 'fitted-pair-receiving');
     },
   });
+  await context.close();
+  // A first-time visitor must get their two independently selected lower-face
+  // styles on the very first Unity model request. Restricted browsers can still
+  // start and operate the original scene when service workers are disabled.
+  for (const serviceWorkers of ['allow','block']) {
+    const fresh = await browser.newContext({serviceWorkers,reducedMotion:'reduce'});
+    try {
+      const player = { ...fighters[0],id:'groomed',look:'unreal',athleteFace:'original',
+        athleteSkinTone:'#120805',athleteFacialHair:'moustache' };
+      const rival = {...defaultNpcs[0],look:'classic',gender:'boy',classicFacialHair:'goatee'};
+      await fresh.addInitScript(saved=>localStorage.setItem('jiuquest:v1',JSON.stringify(saved)),
+        {selectedFighterId:player.id,fighters:[player],selectedOpponentId:rival.id,npcs:[rival]});
+      const first = await fresh.newPage();
+      const assets=[];
+      first.on('response',response=>assets.push({path:new URL(response.url()).pathname,ok:response.ok(),worker:response.fromServiceWorker()}));
+      await first.goto(base);
+      await first.getByRole('button',{name:'Training',exact:true}).click();
+      const stage = first.locator('.training-animation-card .unity-stage');
+      try {
+        await stage.and(first.locator('[data-unity-status="ready"], [data-unity-status="error"]')).waitFor({timeout:110000});
+      } catch (error) {
+        console.error('First Training visit', {
+          serviceWorkers, stage: await stage.allTextContents(),
+          assets: assets.filter(row => /\.glb$|\.unityweb$/.test(row.path)).slice(-12),
+        });
+        throw error;
+      }
+      assert.equal(await stage.getAttribute('data-unity-status'),'ready',await stage.innerText());
+      const selected=assets.filter(row=>row.path.includes('~g1~'));
+      if (serviceWorkers==='allow') {
+        assert.ok(selected.some(row=>row.worker && row.ok && row.path.includes('~g1~moustache~goatee/')));
+        for (const texture of ['/facial-hair-geometry/original/moustache.png','/facial-hair-geometry/goatee.png']) {
+          assert.ok(assets.some(row=>row.ok && row.path.endsWith(texture)),texture);
+        }
+      } else {
+        assert.equal(selected.length,0);
+        assert.ok(assets.some(row=>row.ok && row.path.includes('/original/lead/Bjj/')));
+      }
+    } finally { await fresh.close(); }
+  }
   assert.deepEqual(errors, []);
   assert.deepEqual(badAssets, []);
   console.log('Unity rendered two saved faces, a Classic player with both opponent fits, and two fitted fighters in a reversed Arena exchange.');

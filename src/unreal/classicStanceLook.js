@@ -41,6 +41,29 @@ function surface(width, height) {
   return canvas;
 }
 
+const exposedBodyMasks = new Map();
+
+// The packed native skin pass is also registered to the Unreal athlete's
+// exposed hands, feet and chest in these cameras. Exclude nearer sleeves.
+export function standingExposedBody(camera, role) {
+  const key = camera + '-' + role;
+  if (!exposedBodyMasks.has(key)) {
+    const pending = Promise.all([loadLayout(), loadImage(folder + '/' + key + '.webp')]).then(([layout, image]) => {
+      const box = layout[camera][role].box;
+      const canvas = surface(box[2], box[3]);
+      const paint = canvas.getContext('2d', { willReadFrequently: true });
+      paint.drawImage(image, 0, 0);
+      const pixels = paint.getImageData(0, 0, canvas.width, canvas.height);
+      for (let i = 3; i < pixels.data.length; i += 4) pixels.data[i] = Math.max(0, pixels.data[i]-128) * 255/127;
+      paint.putImageData(pixels, 0, 0);
+      return { canvas, box };
+    });
+    exposedBodyMasks.set(key, pending);
+    pending.catch(() => exposedBodyMasks.delete(key));
+  }
+  return exposedBodyMasks.get(key);
+}
+
 // Map three authored landmarks to their projections from the frozen Unreal camera.
 // Splitting the two bases keeps the true roll, yaw and facing of each head.
 function mapTriangle(context, source, target) {

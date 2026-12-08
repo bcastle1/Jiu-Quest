@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 export async function assertPlayerPixels(stage, { face, frame, center, radius, poster = false, hidden = false, preserved, bodyTrack }) {
-  const canvas = stage.locator(`canvas.technique-face-canvas[data-face="${face}"][data-frame="${frame}"]:visible`);
+  const fit = bodyTrack ? '[data-body-fit="ready"]' : '';
+  const canvas = stage.locator(`canvas.technique-face-canvas[data-face="${face}"][data-frame="${frame}"]${fit}:visible`);
   await canvas.waitFor();
   let bodyPatch;
   if (bodyTrack) {

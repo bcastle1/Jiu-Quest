@@ -2,7 +2,7 @@ import { drawStandingNeck, greetingNape } from './standingNeck.js';
 import { classicStandingGroom, standingSourceFighter } from './classicStanceLook.js';
 import { hasFeminineBody } from './athleteBody.js';
 import { drawStandingHandContact, fitStandingRole, standingFitRegions } from './standingBodyFit.js';
-import { standingGroomCut, standingHeadCut } from './standingAnimationAppearance.js';
+import { eraseStandingBeard, standingBeardErase, standingGroomCut, standingHeadCut } from './standingAnimationAppearance.js';
 
 // A chosen standing pair can supply several registered poses in one loop.
 // Cache the cropped photographed head and its own groom once per neutral view.
@@ -37,6 +37,8 @@ async function prepareHead(neutral, camera, role, fighter, { makeCanvas, loadIma
   const mask = picture.getContext('2d', {willReadFrequently:true});
   await drawParts(mask, cuts);
   if (classic) mask.drawImage(classic.image, classic.box[0]-x, classic.box[1]-y);
+  const shaved = standingBeardErase(camera, role, fighter);
+  if (shaved) await eraseStandingBeard(mask, shaved, hair, { makeCanvas, loadImage }, x, y);
   mask.globalCompositeOperation = 'source-in';
   mask.drawImage(neutral, -x, -y);
   let groom = null;

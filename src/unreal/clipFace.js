@@ -1,10 +1,14 @@
 import { loadAngledClipHead, drawAngledClipHead } from './angledClipHead.js';
 import { paintClipBody } from './clipBody.js';
+import { tintClipHead } from './clipSkin.js';
+import { skinToneTransform } from './athleteSkin.js';
+import { frontFacialHair } from './frontFacialHair.js';
+import { standingFacialHair } from './standingFacialHair.js';
 import { animationMediaUrl } from './animationCast.js';
 export { selectedAnimationFace } from './animationCast.js';
 
 function registered(frames, fps, name) {
-  return { frames, fps, load:() => import(`./clipFaceTracks/${name}.json`),
+  return { name, frames, fps, load:() => import(`./clipFaceTracks/${name}.json`),
     loadBody:() => import(`./clipFaceTracks/body-${name}.json`) };
 }
 const tracks = new Map([
@@ -42,8 +46,9 @@ function upright(view, image) {
   return { image:canvas, left, top, w, h, yaw:view.yaw, eye:turn(view.eyes)[1], chin:turn(view.chin)[1] };
 }
 
-export async function loadClipFace(face, descriptor) {
+export async function loadClipFace(face, descriptor, facialHair, tone) {
   const [{default:angles},{default:track}] = await Promise.all([import('./athleteFaceAngles.json'),descriptor.load()]);
+  const curve = skinToneTransform({athleteFace:face,athleteSkinTone:tone});
   const cache = new Map();
   function image(url) {
     if (!cache.has(url)) {
@@ -56,10 +61,37 @@ export async function loadClipFace(face, descriptor) {
   async function plate(spec) {
     return spec ? { ...spec, image:await image(spec.src) } : null;
   }
+  async function registeredView(view) {
+    const original = await image(view.url);
+    const fighter = {athleteFace:face, athleteFacialHair:facialHair};
+    const {camera, role, box:[cropX,cropY]} = view.source;
+    const front = camera === 'portrait';
+    const patch = front ? frontFacialHair(fighter,{includeNative:true}) : standingFacialHair(fighter,camera,role);
+    if (!patch) return upright(view,tintClipHead(original,curve));
+    const result = document.createElement('canvas');
+    result.width = original.width; result.height = original.height;
+    const ctx = result.getContext('2d');
+    ctx.drawImage(original,0,0);
+    const scale = front ? 512/354 : 1;
+    const offsetX = (front ? -246*scale : 0)-cropX;
+    const offsetY = (front ? 20*scale : 0)-cropY;
+    async function draw(picture) {
+      const [x,y,w,h] = picture.box;
+      ctx.drawImage(await image(picture.url),offsetX+x*scale,offsetY+y*scale,w*scale,h*scale);
+    }
+    ctx.globalCompositeOperation = 'source-atop';
+    await draw(patch);
+    const erase = patch.erase || (patch.eraseUrl && {url:patch.eraseUrl,box:patch.box});
+    if (erase) {
+      ctx.globalCompositeOperation = 'destination-out';
+      await draw(erase);
+    }
+    return upright(view,tintClipHead(result,curve));
+  }
   let angled = null;
-  const angledReady = loadAngledClipHead(face,track).then(result => { angled = result; return result; });
+  const angledReady = loadAngledClipHead(face,track,facialHair,tone,curve).then(result => { angled = result; return result; });
   const [originals, cleanup, occlusion] = await Promise.all([
-    Promise.all(angles.faces[face].views.map(async view => upright(view,await image(view.url)))),
+    Promise.all(angles.faces[face].views.map(registeredView)),
     plate(track.cleanup), plate(track.occlusion),
   ]);
   const views = originals.flatMap(view => [{view,yaw:view.yaw,flip:false}, {view,yaw:-view.yaw,flip:true}]);
@@ -130,13 +162,36 @@ function drawHead(ctx, view, eyes, chin) {
   }
 }
 
-export function paintClipFace(ctx, art, frame, patches = []) {
+// Restore the filmed foreground with its owner's current pigment. Only the
+// registered patch is read back; the new head underneath never enters its mask.
+function paintPlate(ctx, art, plate, frame, extra, skin, draw) {
+  if (!skin || !plate) { draw(ctx); return; }
+  const origin=plate.origins?.[frame];
+  const cell=plate.cells?.[frame] || (origin && [0,0,plate.tileWidth,plate.tileHeight,...origin]);
+  const cells=[cell,...extra.map(p=>p.foreground?.cell)].filter(c=>c?.[2] && c[3]);
+  if (!cells.length) return;
+  const x=Math.min(...cells.map(c=>c[4])), y=Math.min(...cells.map(c=>c[5]));
+  const w=Math.max(...cells.map(c=>c[4]+c[2]))-x, h=Math.max(...cells.map(c=>c[5]+c[3]))-y;
+  const canvas=art.pigmentLayer ??= document.createElement('canvas');
+  if (canvas.width<w) canvas.width=w;
+  if (canvas.height<h) canvas.height=h;
+  const layer=canvas.getContext('2d',{willReadFrequently:true});
+  layer.clearRect(0,0,canvas.width,canvas.height);
+  layer.save();
+  layer.translate(-x,-y);
+  draw(layer);
+  layer.restore();
+  skin(layer,frame,x,y);
+  ctx.drawImage(canvas,0,0,w,h,x,y,w,h);
+}
+
+export function paintClipFace(ctx, art, frame, patches = [], skin) {
   const {track} = art;
   const [cx, cy, width, height, roll, yaw, opacity] = track.poses[frame];
   if (!opacity || width <= 0 || height <= 0) return;
   // The clean plate supplies the collar and mat behind the replacement head,
   // including where a smaller fingertip reveals more of that background.
-  drawPlate(ctx, art.cleanup, frame);
+  paintPlate(ctx,art,art.cleanup,frame,[],skin,target=>drawPlate(target,art.cleanup,frame));
   function drawFlat(target) {
     const score = candidate => angleDistance(candidate.yaw,yaw) + (candidate.flip ? 8 : 0);
     const {view,flip} = art.views.reduce((best, candidate) => score(candidate) < score(best) ? candidate : best);
@@ -152,5 +207,5 @@ export function paintClipFace(ctx, art, frame, patches = []) {
   if (!drawAngledClipHead(ctx, art.angled, track.poses[frame], track.pitch?.[frame], track.brightness?.[frame] ?? 1, drawFlat)) {
     drawFlat(ctx);
   }
-  drawFaceForeground(ctx, art, art.occlusion, frame, patches);
+  paintPlate(ctx,art,art.occlusion,frame,patches,skin,target=>drawFaceForeground(target,art,art.occlusion,frame,patches));
 }

@@ -3,7 +3,7 @@ import { Pause, Play, RotateCcw, Scan } from 'lucide-react';
 import { createOpeningScene } from '../animation/openingOrbitScene.js';
 import './OpeningOrbitView.css';
 
-export default function OpeningOrbitView({ performerSide = 'fighter', face, rivalFace, onUnavailable }) {
+export default function OpeningOrbitView({ performerSide = 'fighter', face, rivalFace, whiteTone, blueTone, facialHair, rivalFacialHair, onUnavailable }) {
   const canvasRef = useRef(null);
   const scene = useRef(null);
   const failure = useRef(onUnavailable);
@@ -18,7 +18,7 @@ export default function OpeningOrbitView({ performerSide = 'fighter', face, riva
       failure.current?.();
     }
     try {
-      scene.current = createOpeningScene(canvasRef.current, performerSide, setPlayback, unavailable, face, rivalFace);
+      scene.current = createOpeningScene(canvasRef.current, performerSide, setPlayback, unavailable, face, rivalFace, whiteTone, blueTone, facialHair, rivalFacialHair);
     } catch {
       unavailable();
     }
@@ -26,7 +26,7 @@ export default function OpeningOrbitView({ performerSide = 'fighter', face, riva
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [performerSide, face, rivalFace]);
+  }, [performerSide, face, rivalFace, whiteTone, blueTone, facialHair, rivalFacialHair]);
 
   const loading = playback === 'loading';
   const unavailable = playback === 'error';

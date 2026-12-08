@@ -571,6 +571,9 @@ try {
   assert.equal(telemetry.startup.error, null);
   assert.equal(telemetry.startup.renderedFrames, 2);
   assert.ok(Number.isFinite(networkMeasurement.readyMs) && networkMeasurement.readyMs < 90000);
+  const modelTransfers = telemetry.resources.filter(entry => entry.name.endsWith('/Bjj/double_leg.glb') && entry.transferSize > 0);
+  assert.equal(modelTransfers.length, 1, 'The cold player downloads its first move once');
+  assert.ok(modelTransfers[0].startTime < telemetry.factoryCreatedMs, 'The model begins loading while Unity starts');
   await ready(); await state(0, { moveId: 'double_leg', playing: false, progress: 0 });
   await capture('mobile-cold-network', true); await closeContext(cold, 'cold-network');
   checks.push('A fresh emulated mobile viewport reaches actual rendered readiness under 4Mbps/150ms network emulation within 90 seconds.');
