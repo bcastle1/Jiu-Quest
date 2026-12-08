@@ -76,6 +76,8 @@ import { techniqueMoves } from './unreal/techniquePicture.js';
 import { unrealClipMoveId } from './unreal/techniqueIds.js';
 import { resolvePreviewPage } from './unreal/characterPreview.js';
 import { usesUnrealAthlete } from './unreal/athlete.js';
+import { selectedAthleteSkinTone } from './unreal/athleteSkin.js';
+import { FACIAL_HAIR_STYLES, classicFacialHair } from './unreal/facialHair.js';
 import { athleteFace } from './unreal/athleteHeadOptions.js';
 import showcaseFighters from './showcaseCards.data.js';
 import unrealStancePictures from './unreal/stancePictures.data.js';
@@ -1494,7 +1496,10 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
         {unrealLook && (
           <p className="fighter-look-note">{athleteLookNote(face, fighter)}</p>
         )}
-        {unrealLook && <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} />}
+        {unrealLook && <>
+          <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} />
+          <AthleteSkinPicker fighter={fighter} onChange={updateFighter} />
+        </>}
 
         <div className={unrealLook ? "form-grid athlete-form" : "form-grid"}>
           <Field label="Name">
@@ -1556,6 +1561,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
 
         {!unrealLook && <Swatches label="Skin Tone" value={fighter.skinTone} options={customizationOptions.skinTones} onChange={(skinTone) => updateFighter({ skinTone })} />}
         {!unrealLook && <Swatches label="Hair Color" value={fighter.hairColor} options={customizationOptions.hairColors} onChange={(hairColor) => updateFighter({ hairColor })} />}
+        {!unrealLook && <ClassicFacialHairPicker fighter={fighter} onChange={updateFighter} />}
         <div className={giPreview ? "gi-colors with-athlete" : "gi-colors"}>
           {giPreview && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="gi-colors-athlete" label="Gi color preview" />}
           <Swatches label="Gi Jacket" value={fighter.giTop} options={customizationOptions.giColors} onChange={(giTop) => updateFighter({ giTop })} />
@@ -2102,6 +2108,7 @@ function AdminPanel({ store, setStore, setView }) {
               {usesUnrealAthlete(npc) ? (
                 <div className="npc-head-picker">
                   <AthleteHeadPicker fighter={npc} belt={npc.belt} onChange={(patch) => updateNpc(npc.id, patch)} />
+                  <AthleteSkinPicker fighter={npc} onChange={(patch) => updateNpc(npc.id, patch)} />
                 </div>
               ) : <>
                 <label className="npc-field">
@@ -2142,6 +2149,7 @@ function AdminPanel({ store, setStore, setView }) {
                   <span>Hair</span>
                   <SwatchInput options={customizationOptions.hairColors} value={npc.hairColor} onChange={(hairColor) => updateNpc(npc.id, { hairColor })} label="NPC hair color" />
                 </div>
+                <ClassicFacialHairPicker fighter={npc} onChange={(patch) => updateNpc(npc.id, patch)} />
               </>}
               <div className="npc-field npc-swatch-field">
                 <span>Gi Jacket</span>
@@ -2465,6 +2473,7 @@ function FighterArt({ fighter, beltStatus, pose = "profile", className = "", fac
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   const bodyMask = poseClass === "profile" ? "body-no-belt" : "body-no-hair-no-belt";
+  const facialHair = classicFacialHair(fighter);
   const artStyle = {
     "--fighter-src": `url("${source.image}")`,
     "--skin-mask": `url("${maskBase}-skin.png")`,
@@ -2497,6 +2506,8 @@ function FighterArt({ fighter, beltStatus, pose = "profile", className = "", fac
       <span className="fighter-art-layer fighter-art-tint fighter-art-pants" />
       <span className="fighter-art-layer fighter-art-tint fighter-art-belt" />
       <span className="fighter-art-layer fighter-art-detail" />
+      {facialHair && facialHair !== 'none' && <span className="fighter-art-layer classic-facial-hair" aria-hidden="true"
+        style={{ backgroundImage: `url(/assets/characters/facial-hair/${source.mask.split('/').pop()}/${facialHair}.webp)` }} />}
       <span className="fighter-art-layer fighter-art-belt-detail" />
       {showPatchCovers ? (
         <>
@@ -2888,9 +2899,24 @@ function ImageSelect({ value, options, onChange, getImage, renderPreview, getLab
   );
 }
 
-function Swatches({ label, value, options, onChange }) {
+function AthleteSkinPicker({ fighter, onChange }) {
+  return <Swatches label="Skin Tone" value={selectedAthleteSkinTone(fighter)} options={customizationOptions.skinTones}
+    onChange={(athleteSkinTone) => onChange({ athleteSkinTone })} originalLabel="Original skin tone" />;
+}
+
+function ClassicFacialHairPicker({ fighter, onChange }) {
+  if (fighter.gender === 'girl') return null;
+  return <label className="npc-field">
+    <span>Facial hair</span>
+    <select value={classicFacialHair(fighter) ?? 'none'} onChange={event => onChange({ classicFacialHair: event.target.value })}>
+      {FACIAL_HAIR_STYLES.map(style => <option key={style.id} value={style.id}>{style.label}</option>)}
+    </select>
+  </label>;
+}
+
+function Swatches({ label, value, options, onChange, originalLabel }) {
   return (
-    <div className="swatch-row">
+    <div className="swatch-row" role="group" aria-label={label}>
       <span>{label}</span>
       <div>
         {options.map((option) => {
@@ -2908,6 +2934,7 @@ function Swatches({ label, value, options, onChange }) {
           );
         })}
       </div>
+      {originalLabel && <button type="button" className="secondary-button original-skin-tone" aria-pressed={value === null} onClick={() => onChange(null)}>{originalLabel}</button>}
     </div>
   );
 }

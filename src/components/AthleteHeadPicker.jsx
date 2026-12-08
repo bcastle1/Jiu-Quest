@@ -1,10 +1,12 @@
 import { useId } from 'react';
 import {
-  ATHLETE_BEARDS, ATHLETE_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, ATHLETE_HEAD_FIELDS,
+  ATHLETE_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, ATHLETE_HEAD_FIELDS,
   athleteFace, athleteHeadOf, hasRenderedHair, usesPresetHair,
 } from '../unreal/athleteHeadOptions.js';
 import { athleteHairThumb, athleteHeadThumb } from '../unreal/athleteHeads.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
+import { hasFeminineBody } from '../unreal/athleteBody.js';
+import { FACIAL_HAIR_STYLES, selectedFacialHair } from '../unreal/facialHair.js';
 import './AthleteHeadPicker.css';
 
 // A row of buttons with a small picture each: the faces, or the hairstyles.
@@ -36,8 +38,8 @@ function PictureChoice({ label, part, options, value, thumb, onChoose }) {
 }
 
 // The head of the Unreal athlete in the Fighter Creator: face, hairstyle, hair
-// color and beard. The thumbnails combine the selected face and native
-// hairstyle artwork. The stage and portraits follow the saved choices.
+// color and beard. The Face row shows each fighter's native portrait. The
+// Hair row previews each cut on the selected face.
 //
 // Where the page is one column the stage has scrolled away by the time these
 // buttons are reached, and the small pictures on them show neither the hair
@@ -50,6 +52,8 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
   const hair = authored ? face.nativeHair : head.hair;
   const canUseGroomColor = hair !== 'shaved' && (Boolean(face.nativeHair) || !hasRenderedHair(hair));
   const chosenColor = authored ? 'groom' : head.hairColor;
+  const facialHair = selectedFacialHair(fighter) ?? (face.nativeHair ? 'original' : head.beard);
+  const beardChoices = face.nativeHair ? [{ id: 'original', label: 'Original' }, ...FACIAL_HAIR_STYLES] : FACIAL_HAIR_STYLES;
   const color = chosenColor === 'groom' && !canUseGroomColor ? 'black' : chosenColor;
   const choose = (part, id) => {
     if (part === 'hair' || part === 'hairColor') {
@@ -62,7 +66,7 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
       onChange({ [ATHLETE_HEAD_FIELDS[part]]: id });
     }
   };
-  const facePicker = <PictureChoice label="Face" part="face" options={ATHLETE_FACES} value={head.face} onChoose={choose} thumb={(id) => athleteHeadThumb(id, head.hair)} />;
+  const facePicker = <PictureChoice label="Face" part="face" options={ATHLETE_FACES} value={head.face} onChoose={choose} thumb={athleteHeadThumb} />;
   if (face.portrait && !face.front) return <div className="athlete-head-picker">{facePicker}</div>;
   // A shaved head without a beard has no hair to color. The color can still be
   // chosen: it is kept and shows as soon as there is hair or a beard.
@@ -106,17 +110,17 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
           )}
           {!colorUsed && <small id={noteId}>{face.nativeHair ? 'Shows once you add hair.' : 'Shows once you add hair or a beard.'}</small>}
         </div>
-        {!face.nativeHair && <div className="athlete-head-group athlete-beards" role="group" aria-label="Beard" data-part="beard">
-          <span className="athlete-head-label">Beard</span>
+        {!hasFeminineBody(face.id) && <div className="athlete-head-group athlete-beards" role="group" aria-label="Facial hair" data-part="beard">
+          <span className="athlete-head-label">Facial hair</span>
           <div className="athlete-head-options text-only">
-            {ATHLETE_BEARDS.map((beard) => (
+            {beardChoices.map((beard) => (
               <button
                 key={beard.id}
                 type="button"
-                className={head.beard === beard.id ? 'active' : ''}
-                aria-pressed={head.beard === beard.id}
+                className={facialHair === beard.id ? 'active' : ''}
+                aria-pressed={facialHair === beard.id}
                 data-option={beard.id}
-                onClick={() => choose('beard', beard.id)}
+                onClick={() => onChange({ athleteFacialHair: beard.id === 'original' ? null : beard.id, athleteBeard: beard.id === 'stubble' ? 'stubble' : 'none' })}
               >
                 <strong>{beard.label}</strong>
               </button>

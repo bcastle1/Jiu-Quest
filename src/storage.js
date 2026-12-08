@@ -1,6 +1,8 @@
 import { allMoves, beltMoveCount, moves } from "./data/curriculum.js";
 import { NEW_FIGHTER_LOOK, normalizeFighterLook, savedFighterLook } from "./unreal/athlete.js";
 import { athleteHeadFields } from "./unreal/athleteHeadOptions.js";
+import { selectedAthleteSkinTone } from "./unreal/athleteSkin.js";
+import { FACIAL_HAIR_STYLES } from "./unreal/facialHair.js";
 
 export const MAX_FIGHTERS = 5;
 const STORAGE_KEY = "jiuquest:v1";
@@ -19,6 +21,17 @@ const fightingStances = ["wrestling stance", "sumo base", "boxer shell", "karate
 const defaultFightingStance = "wrestling stance";
 
 const normalizeStance = (stance) => (fightingStances.includes(stance) ? stance : defaultFightingStance);
+
+function savedAthleteAppearance(fighter) {
+  const facialHair = FACIAL_HAIR_STYLES.find(style => style.id === fighter.athleteFacialHair)?.id ?? null;
+  return {
+    athleteSkinTone: selectedAthleteSkinTone(fighter),
+    athleteFacialHair: facialHair,
+    // Standard and Dean use a native clean or stubble layer beneath the style.
+    ...(facialHair && { athleteBeard: facialHair === 'stubble' ? 'stubble' : 'none' }),
+    classicFacialHair: FACIAL_HAIR_STYLES.some(style => style.id === fighter.classicFacialHair) ? fighter.classicFacialHair : null,
+  };
+}
 
 export const defaultMusicTracks = [
   {
@@ -183,6 +196,7 @@ export function createFighter(overrides = {}) {
     look: normalizeFighterLook(overrides.look, NEW_FIGHTER_LOOK),
     // The head of the Unreal athlete: face, hairstyle, hair color and beard.
     ...athleteHeadFields(overrides),
+    ...savedAthleteAppearance(overrides),
     athleteHairStyled: overrides.athleteHairStyled === true,
     skinTone: overrides.skinTone ?? stockAppearance.skinTone,
     hairColor: overrides.hairColor ?? stockAppearance.hairColor,
@@ -245,6 +259,7 @@ function normalizeState(state) {
     // Saved before the athlete had head choices, or with a choice that no
     // longer exists: the published athlete's head.
     ...athleteHeadFields(fighter),
+    ...savedAthleteAppearance(fighter),
     athleteHairStyled: fighter.athleteHairStyled === true,
     stance: normalizeStance(fighter.stance),
     progress: { ...defaultProgress(), ...(fighter.progress ?? {}) },
@@ -254,6 +269,7 @@ function normalizeState(state) {
   const normalizedNpcs = rawNpcs.map((npc, index) => ({
     ...(fallback.npcs[index % fallback.npcs.length] ?? fallback.npcs[0]),
     ...npc,
+    ...savedAthleteAppearance(npc),
     stance: normalizeStance(npc.stance),
   }));
   const rawMusic = state?.adminSettings?.music ?? {};

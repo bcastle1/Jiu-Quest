@@ -497,6 +497,14 @@
   border-radius: 50%;
 }
 .app-shell.jq-game .swatch-row button { width: 2.3rem; height: 2.3rem; }
+.app-shell.jq-game .swatch-row .original-skin-tone {
+  width: fit-content;
+  height: auto;
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+}
+.app-shell.jq-game .original-skin-tone[aria-pressed="true"] { border-color: #e8c27a; }
 .app-shell.jq-game .swatch-row button.active,
 .app-shell.jq-game .tiny-swatches button.active {
   box-shadow: 0 0 0 2px #0d131a, 0 0 0 4px #e8c27a;

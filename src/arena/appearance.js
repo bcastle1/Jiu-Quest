@@ -2,6 +2,7 @@ import { applyGiPalette, fabricChannel, parseGiColor } from './giPalette.js';
 import atlas from '../../public/assets/arena/hair/atlas-layout.json' with { type: 'json' };
 import frontHairAtlas from '../../public/assets/arena/hair/front-atlas-layout.json' with { type: 'json' };
 import { ARENA_BELT_MASKS } from './beltMasks.js';
+import { classicFacialHair } from '../unreal/facialHair.js';
 
 // Authored against 1536 × 1024 cleanplates. P = source blue/cyan athlete;
 // S = source emerald/lime athlete. These identities are independent of the player.
@@ -91,7 +92,13 @@ const sceneCache = new Map();
 const KEYS = ['skinTone','hairColor','hairStyle','gender','giTop','giPants','emblem','aura','belt','stripes'];
 
 export function getArenaAppearanceKey(key, primary = {}, secondary = {}, primaryBelt = {}, secondaryBelt = {}) {
-  return JSON.stringify([key, ...[primary, secondary].map((athlete) => KEYS.map((field) => athlete[field] ?? null)), ...[primaryBelt,secondaryBelt].map(({belt,stripes})=>[belt ?? null,stripes ?? 0])]);
+  return JSON.stringify([key, ...[primary, secondary].map((athlete) => [...KEYS.map((field) => athlete[field] ?? null), classicFacialHair(athlete)]), ...[primaryBelt,secondaryBelt].map(({belt,stripes})=>[belt ?? null,stripes ?? 0])]);
+}
+
+function classicBeardImage(athlete, frontal) {
+  const style = classicFacialHair(athlete);
+  const view = 'arena-' + (frontal ? 'front' : 'side') + (athlete.gender === 'non-binary' ? '-non-binary' : '');
+  return style && style !== 'none' ? loadImage(`/assets/characters/facial-hair/${view}/${style}.webp`) : null;
 }
 
 function loadImage(src) {
@@ -200,13 +207,22 @@ export async function classicStandingSprites(athlete, view, includeFace = true) 
   const hairName = Object.hasOwn(hairAtlas.styles, athlete.hairStyle) ? athlete.hairStyle : 'shadow spikes';
   const style = athlete.hairStyle === 'bald' ? null : hairAtlas.styles[hairName];
   const rearStyle = rear && style ? atlas.hair.styles[hairName] : null;
-  const [faceImage, hairImage, rearImage] = await Promise.all([
+  const [faceImage, hairImage, rearImage, beard] = await Promise.all([
     rear || !includeFace ? null : loadImage(face.src),
     style ? loadImage(hairAtlas.src) : null,
     rearStyle ? loadImage(atlas.hair.src) : null,
+    includeFace && !rear ? classicBeardImage(athlete, front) : null,
   ]);
+  let faceSprite = faceImage && tintedSprite(faceImage, face, athlete.skinTone, 'face-features');
+  if (faceSprite && beard) {
+    const styled = newCanvas(faceSprite.width, faceSprite.height);
+    const ctx = styled.getContext('2d');
+    ctx.drawImage(faceSprite, 0, 0);
+    ctx.drawImage(beard, 0, 0, styled.width, styled.height);
+    faceSprite = styled;
+  }
   return {
-    face: faceImage && { ...face, image: tintedSprite(faceImage, face, athlete.skinTone, 'face-features') },
+    face: faceSprite && { ...face, image: faceSprite },
     hair: hairImage && { ...style, name:hairName, image: tintedSprite(hairImage, style, athlete.hairColor, front || rear ? 'frontal-hair' : 'hair'),
       rear: rearImage && {...rearStyle,image:tintedSprite(rearImage,rearStyle,athlete.hairColor,'hair')} },
   };
@@ -235,7 +251,7 @@ function headSilhouette(original,width,height,target) {
   return mask;
 }
 
-function drawHeadAndHair(ctx, target, athlete, headImage, hairImage, original, frontFaceImage, frontHairImage) {
+function drawHeadAndHair(ctx, target, athlete, headImage, hairImage, original, frontFaceImage, frontHairImage, beard) {
   const preset=atlas.heads.presets[athlete.gender] ?? atlas.heads.presets.boy;
   const transform=headTransform(target,preset);
   if(target.frontFacing && frontFaceImage && (athlete.gender==='girl'||athlete.gender==='non-binary')){
@@ -257,6 +273,21 @@ function drawHeadAndHair(ctx, target, athlete, headImage, hairImage, original, f
     layerCtx.globalCompositeOperation='destination-in';
     layerCtx.drawImage(headSilhouette(original,ctx.canvas.width,ctx.canvas.height,target),0,0);
     ctx.drawImage(layer,0,0);
+  }
+  if (beard && !target.hiddenFace) {
+    const layer = newCanvas(ctx.canvas.width, ctx.canvas.height), painter = layer.getContext('2d');
+    if (target.frontFacing) {
+      painter.drawImage(beard, 739, 25, 125, 138);
+    } else {
+      painter.translate(...target.ear);
+      painter.rotate(transform.angle);
+      painter.scale(transform.scale * transform.flip, transform.scale);
+      painter.drawImage(beard, preset.crop[0] - preset.ear[0], preset.crop[1] - preset.ear[1], preset.crop[2], preset.crop[3]);
+      painter.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    painter.globalCompositeOperation = 'destination-in';
+    painter.drawImage(headSilhouette(original, ctx.canvas.width, ctx.canvas.height, target), 0, 0);
+    ctx.drawImage(layer, 0, 0);
   }
   if (athlete.hairStyle === 'bald') return;
   if(target.frontFacing && frontHairImage){
@@ -310,10 +341,11 @@ export async function renderArenaAppearance(ctx, { key, primary, secondary, prim
   const athletes=[primary,secondary], belts=[primaryBelt,secondaryBelt];
   const beltLayout=ARENA_BELT_MASKS[key];
   const beltOutlines=beltLayout?.belts??layout.belts.map((polygon)=>[polygon]);
-  const [base,hairImage,headImage,frontFaceImage,frontHairImage,...patchImages]=await Promise.all([
+  const [base,hairImage,headImage,frontFaceImage,frontHairImage,beards,...patchImages]=await Promise.all([
     loadImage(`/assets/arena/base/${key}.png`),loadImage(atlas.hair.src),loadImage(atlas.heads.src),
     key==='side-control'?loadImage('/assets/arena/hair/front-faces.png'):Promise.resolve(null),
     key==='side-control'?loadImage(frontHairAtlas.src):Promise.resolve(null),
+    Promise.all(athletes.map((athlete, i) => layout.heads[i].hiddenFace ? null : classicBeardImage(athlete, layout.heads[i].frontFacing))),
     ...athletes.map((athlete)=>athlete.emblem && athlete.emblem !== 'none' ? loadImage(`/assets/emblems/${athlete.emblem}.png`) : Promise.resolve(null)),
   ]);
   ctx.canvas.width=base.naturalWidth;ctx.canvas.height=base.naturalHeight;
@@ -349,8 +381,8 @@ export async function renderArenaAppearance(ctx, { key, primary, secondary, prim
     }
   }
   ctx.putImageData(pixels,0,0);
-  drawHeadAndHair(ctx,layout.heads[0],primary,headImage,hairImage,original,frontFaceImage,frontHairImage);
-  drawHeadAndHair(ctx,layout.heads[1],secondary,headImage,hairImage,original,frontFaceImage,frontHairImage);
+  drawHeadAndHair(ctx,layout.heads[0],primary,headImage,hairImage,original,frontFaceImage,frontHairImage,beards[0]);
+  drawHeadAndHair(ctx,layout.heads[1],secondary,headImage,hairImage,original,frontFaceImage,frontHairImage,beards[1]);
   // Existing clothing is in front of the neck / long hair. This also preserves
   // the blue sleeve over the defender's head in turtle rather than painting over it.
   const composed=ctx.getImageData(0,0,width,height);

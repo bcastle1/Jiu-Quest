@@ -141,17 +141,17 @@ test('each layer takes its own athlete\'s color, and only a safe color', () => {
 test('the snapshot stage asks the selection rule for Unreal-look players and keeps the classic picture as the fallback', () => {
   const stage = repoFile('src/components/GrapplingSnapshotStage.jsx').toString('utf8');
   assert.match(stage, /const unreal = unrealStills && !mixedStanding && usesUnrealAthlete\(fighter\) \? chooseUnrealPositionStill\(snapshot\) : null;/);
-  assert.match(stage, /mixedStanding\s*\? drawNeutral\('side', JSON\.parse\(castKey\)\)/);
+  assert.match(stage, /composedStanding\s*\? drawNeutral\('side', JSON\.parse\(castKey\)\)/);
   // The Lab describes a grip exchange for Standing, which the classic picture shows and the still does not.
   assert.match(repoFile('src/components/GrapplingPositionLab.jsx').toString('utf8'), /<GrapplingSnapshotStage [^>]*unrealStills=\{false\} \/>/);
-  assert.match(stage, /const showStill = Boolean\(unreal\) && stillStatus !== 'error';/);
+  assert.match(stage, /const showStill = !composedStanding && Boolean\(unreal\) && stillStatus !== 'error';/);
   assert.match(stage, /if \(showStill\) return undefined;/, 'the classic picture is not rendered behind a still');
   assert.match(stage, /\{showStill\s*\? <UnrealPositionStill still=\{unreal\.still\}[^>]*lead=\{lead\} other=\{other\} leadBelt=\{leadBelt\} otherBelt=\{otherBelt\}[^>]*\/>\s*: <canvas /);
   const component = repoFile('src/components/UnrealPositionStill.jsx').toString('utf8');
   assert.match(component, /if \(!complete\) loads\.delete\(key\);/, 'a failed load is tried again next time');
   // The heads the two athletes chose are part of the picture: the stage waits for their files with the layers,
   // and a head that cannot load is an error like a missing layer (the classic picture stands in).
-  assert.match(stage, /const stillStatus = useUnrealPositionStill\(unreal\?\.still \?\? null, lead, other\);/);
+  assert.match(stage, /const stillStatus = useUnrealPositionStill\(composedStanding \? null : unreal\?\.still \?\? null, lead, other\);/);
   assert.match(component, /const overlays = \[\.\.\.heads\.heads, \.\.\.heads\.hairs, \.\.\.eyes\]\.map\(\(part\) => part\.url\);/);
   assert.match(component, /return \[heads\.base, heads\.otherBase, \.\.\.overlays, \.\.\.layers, \.\.\.fit\.flatMap\(patch => \[patch\.url, patch\.waistUrl\]\)\]\.filter\(Boolean\);/);
   // an athlete with another face has a jacket layer of its own: loaded and painted in the published one's place

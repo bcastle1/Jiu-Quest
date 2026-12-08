@@ -15,6 +15,19 @@
   height: 100%;
 }
 
+.athlete-front-appearance {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.unreal-athlete.is-ready > .athlete-front-appearance[data-ready="true"] {
+  visibility: visible;
+}
+
 /* The head a player chose: a small picture laid over the base's head, under
    the gi layers. Its box is set inline as percentages of the 900 x 1760
    picture. Its edges are soft and end fully transparent, so it needs no trim. */

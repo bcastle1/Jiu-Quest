@@ -1,5 +1,6 @@
 // Build web images from completed Unreal front-camera renders of the JiuQuest athlete.
 // Usage: node tools/build_unreal_preset_fronts.mjs [--hair-bases] <native-run-directory> [...]
+//   node tools/build_unreal_preset_fronts.mjs --base-portraits
 // Reproduce a hair base using the preset's approved native front report.
 //   1. Reuse its preset, fitted body, gi, studio and idle at 2.5 s. The front camera
 //      at (0, 325, 88) aims at (0, 0, 88), FOV 30°, manual exposure -9.5, 2400 × 3000.
@@ -16,7 +17,8 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { giLight, loadSharp, SCENES } from './build_unreal_athlete_heads.mjs';
-import { PRESET_FACES } from '../src/unreal/athleteHeadOptions.js';
+import { CUSTOMIZABLE_FACES, PRESET_FACES } from '../src/unreal/athleteHeadOptions.js';
+import { athleteBaseUrl } from '../src/unreal/athleteHeads.js';
 import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
 
 const sharp = loadSharp();
@@ -87,6 +89,12 @@ async function saveWebp(destination, image, quality) {
   await rename(temp, destination);
 }
 
+// All face choices use the registered close-up from the same front camera.
+async function savePortrait(id, image) {
+  const [left, top, width, height] = front.thumbBox;
+  await saveWebp(join(presetDir, id + '.webp'), image.extract({ left, top, width, height }), 94);
+}
+
 async function build(folder, productionJacket, pants) {
   const [result, report] = await Promise.all(['job-result.json', 'report.json'].map(name => readJSON(join(folder, name))));
   assert.ok(result.ok && report.status === 'complete', 'Unreal render did not complete');
@@ -124,16 +132,18 @@ async function build(folder, productionJacket, pants) {
       saveWebp(join(presetDir, id, 'base.webp'), sharp(black, { raw }), 92),
       saveWebp(join(presetDir, id, 'jacket.webp'), sharp(jacket, { raw }), 92),
     ]);
-    if (!hairBases) {
-      const [left, top, thumbWidth, thumbHeight] = front.thumbBox;
-      const portrait = sharp(white, { raw }).extract({ left, top, width: thumbWidth, height: thumbHeight });
-      await saveWebp(join(presetDir, id + '.webp'), portrait, 94);
-    }
+    if (!hairBases) await savePortrait(id, sharp(white, { raw }));
     console.log(JSON.stringify({ id, ...verification }));
   }
 }
 
-assert.ok(folders.length, 'Supply completed native front render directories');
-const loadLayer = name => sharp(join(publicDir, UNREAL_ATHLETE.layers[name])).removeAlpha().raw().toBuffer();
-const [jacket, pants] = await Promise.all(['jacket', 'pants'].map(loadLayer));
-for (const folder of folders) await build(resolve(folder), jacket, pants);
+if (folders.length === 1 && folders[0] === '--base-portraits' && !hairBases) {
+  for (const { id } of CUSTOMIZABLE_FACES) {
+    await savePortrait(id, sharp(join(publicDir, athleteBaseUrl(id))));
+  }
+} else {
+  assert.ok(folders.length, 'Supply completed native front render directories');
+  const loadLayer = name => sharp(join(publicDir, UNREAL_ATHLETE.layers[name])).removeAlpha().raw().toBuffer();
+  const [jacket, pants] = await Promise.all(['jacket', 'pants'].map(loadLayer));
+  for (const folder of folders) await build(resolve(folder), jacket, pants);
+}

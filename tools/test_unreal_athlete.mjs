@@ -284,7 +284,7 @@ try {
   assert.equal(await look('Unreal athlete').getAttribute('aria-pressed'), 'true');
   assert.equal(await look('Classic').getAttribute('aria-pressed'), 'false');
   await athleteReady(stageFigure());
-  assert.deepEqual(await formLabels(), { fields: ['Name', 'Country', 'Start Position', 'Fighting Stance', 'Aura'], swatches: ['Hair Color', 'Gi Jacket', 'Gi Pants'] });
+  assert.deepEqual(await formLabels(), { fields: ['Name', 'Country', 'Start Position', 'Fighting Stance', 'Aura'], swatches: ['Hair Color', 'Skin Tone', 'Gi Jacket', 'Gi Pants'] });
   // The athlete's own head choices (tools/test_unreal_athlete_heads.mjs checks them) stand in for the classic ones.
   assert.match(await page.locator('.fighter-look-note').innerText(), /face, hair and beard/);
   assert.equal(await page.locator('.athlete-head-picker').count(), 1);
@@ -365,6 +365,20 @@ try {
   assert.deepEqual(await formLabels(), { fields: ['Name', 'Country', 'Gender', 'Start Position', 'Hair Style', 'Fighting Stance', 'Aura', 'Patch Emblem'], swatches: ['Skin Tone', 'Hair Color', 'Gi Jacket', 'Gi Pants'] });
   assert.equal(await page.locator('.fighter-look-note').count(), 0);
   assert.equal(await page.locator('.athlete-head-picker').count(), 0, 'the classic look has its own hair and skin choices');
+  const classicFacialHair = page.getByRole('combobox', { name: 'Facial hair', exact: true });
+  await classicFacialHair.selectOption('goatee');
+  const beardLayer = page.locator('.profile-main-fighter .classic-facial-hair');
+  await beardLayer.evaluate(async el => {
+    const image = new Image();
+    image.src = el.style.backgroundImage.match(/url\("(.*)"\)/)[1];
+    await image.decode();
+  });
+  await page.getByRole('button', { name: 'Gender: girl', exact: true }).click();
+  assert.equal(await classicFacialHair.count(), 0);
+  assert.equal(await beardLayer.count(), 0);
+  await page.getByRole('button', { name: 'Gender: boy', exact: true }).click();
+  assert.equal(await classicFacialHair.inputValue(), 'goatee');
+  await classicFacialHair.selectOption('none');
   assert.deepEqual([await stanceField().locator('.image-select.unreal-stances').count(), await stanceField().locator('.image-select-trigger .image-select-fighter').count()], [0, 1], 'the classic look keeps its own stance figures');
   await capture('desktop-classic');
   await nav('Overview');

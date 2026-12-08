@@ -13,7 +13,7 @@ import {
   standingBaseUrl, standingHeadPictures, standingHeadUrl, standingJacketUrl,
 } from '../src/unreal/athleteHeads.js';
 import pins from '../src/unreal/athleteHeads.pins.js';
-import { loadSharp } from '../tools/build_unreal_athlete_heads.mjs';
+import { loadSharp, SCENES } from '../tools/build_unreal_athlete_heads.mjs';
 import { DEAN_COLLAR } from '../tools/fit_dean_front_collar.mjs';
 import presetFronts from '../src/unreal/athletePresetFronts.json' with { type: 'json' };
 import presetStanding from '../src/unreal/athletePresetStanding.json' with { type: 'json' };
@@ -65,7 +65,7 @@ function expectedFiles() {
   for (const face of OTHER_FACES) files.push({ url: athleteBaseUrl(face), size: [athlete.width, athlete.height], alpha: false, what: `front base ${face}` });
   for (const face of OTHER_FACES) files.push({ url: athleteJacketUrl(face), size: [athlete.width, athlete.height], alpha: false, what: `front jacket ${face}` });
   for (const key of LAID) files.push({ url: athleteHeadUrl(key), size: athlete.headBox.slice(2), alpha: true, what: `front head ${key}` });
-  for (const face of CUSTOMIZABLE_FACES) for (const hair of RENDERED_HAIRS) files.push({ url: athleteHeadThumb(face.id, hair.id), size: [athlete.thumbSize, athlete.thumbSize], alpha: false, what: `thumb ${face.id} ${hair.id}` });
+  for (const face of CUSTOMIZABLE_FACES) for (const hair of RENDERED_HAIRS) files.push({ url: athleteHairThumb(face.id, hair.id), size: [athlete.thumbSize, athlete.thumbSize], alpha: false, what: `thumb ${face.id} ${hair.id}` });
   for (const role of ['lead', 'other']) {
     for (const face of OTHER_FACES) files.push({ url: standingBaseUrl(still, role, face), size: [standing.width, standing.height], alpha: false, what: `standing ${role} base ${face}` });
     for (const face of OTHER_FACES) files.push({ url: standingJacketUrl(still, role, face), size: [standing.width, standing.height], alpha: false, what: `standing ${role} jacket ${face}` });
@@ -94,6 +94,21 @@ test('the two faces with custom renders support five hairstyles, four hair colou
   for (const face of CUSTOMIZABLE_FACES) assert.ok(KEYS.includes(baseKey(face)), `${face.id} base is one of the choices`);
 });
 
+test('the two base faces use the same registered portrait crop as the preset faces', async () => {
+  const sharp = loadSharp();
+  const [left, top, width, height] = SCENES.front.thumbBox;
+  for (const { id } of CUSTOMIZABLE_FACES) {
+    const url = athleteHeadThumb(id);
+    const bytes = repoFile(`public${url}`);
+    assert.deepEqual(webp(bytes), { width, height, alpha: false });
+    const expected = await sharp(repoFile(`public${athleteBaseUrl(id)}`))
+      .extract({ left, top, width, height }).raw().toBuffer();
+    const portrait = await sharp(bytes).raw().toBuffer();
+    const meanError = expected.reduce((sum, value, i) => sum + Math.abs(value - portrait[i]), 0) / expected.length;
+    assert.ok(meanError < 3, `${id} keeps its own face in the roster's front-camera crop`);
+  }
+});
+
 test('all selected MetaHuman identities save independently and display their own portrait', () => {
   const labels = ['Mateo', 'Omari', 'Orlando', 'Trey', 'Tuya', 'Victor', 'Vivian', 'Walter', 'Aera', 'Aoi', 'Cameron', 'Bruce', 'Celeste', 'Etta', 'Isaiah', 'Jelena', 'Kelvin'];
   assert.deepEqual(ATHLETE_FACES.map(({ label }) => label), ['Standard', 'Dean', ...labels]);
@@ -104,7 +119,7 @@ test('all selected MetaHuman identities save independently and display their own
   for (const { id, label, portrait, front, nativeHair } of PRESET_FACES) {
     const fighter = createFighter({ name: id, look: 'unreal', athleteFace: id, athleteHairColor: 'blond' });
     onDevice([fighter], () => assert.equal(loadState().fighters[0].athleteFace, id));
-    assert.equal(athleteHeadThumb(id, 'fringe'), portrait);
+    assert.equal(athleteHeadThumb(id), portrait);
     const picture = athleteHeadPicture(fighter);
     const identity = { key: id, label, portrait };
     const feminine = feminineFaces.has(id);
@@ -615,9 +630,8 @@ test('the athlete of a fighter is the base of the chosen face with the chosen he
     assert.equal(picture.head === null, BASE_KEYS.includes(key), key);
     if (picture.head) assert.ok(pins.files[picture.head.url], key);
   }
-  for (const face of CUSTOMIZABLE_FACES) for (const hair of RENDERED_HAIRS) assert.ok(pins.files[athleteHeadThumb(face.id, hair.id)], `${face.id} ${hair.id}`);
-  assert.equal(athleteHeadThumb('nobody', 'fringe'), null);
-  assert.equal(athleteHeadThumb('dean', 'mullet'), null);
+  for (const face of CUSTOMIZABLE_FACES) for (const hair of RENDERED_HAIRS) assert.ok(pins.files[athleteHairThumb(face.id, hair.id)], `${face.id} ${hair.id}`);
+  assert.equal(athleteHeadThumb('nobody'), null);
 });
 
 test('the standing still shows the player\'s head in the player\'s place and the published athlete in the other', () => {
@@ -738,14 +752,12 @@ test('classic pictures use the stand-in and Unity matches the selected face’s 
   // the stages that draw the classic picture and the Unity scene ask for it
   assert.match(repoFile('src/components/GrapplingSnapshotStage.jsx').toString('utf8'), /const player = useMemo\(\(\) => classicStandIn\(fighter\), \[fighter\]\);/);
   assert.match(repoFile('src/components/GrapplingSnapshotStage.jsx').toString('utf8'), /const rival = useMemo\(\(\) => classicStandIn\(opponent\), \[opponent\]\);/);
-  for (const stage of ['UnityGrapplingStage', 'UnrealGrapplingStage']) {
-    const source = repoFile(`src/components/${stage}.jsx`).toString('utf8');
-    const player = stage === 'UnityGrapplingStage'
-      ? /fighter: toUnityAthlete\(face \? \{ \.\.\.classicStandIn\(fighter\), skinTone:\s*animationSkinTone\(face\) \} : fighter, fighterBelt\)/
-      : /fighter: toUnityAthlete\(classicStandIn\(fighter\), fighterBelt\)/;
-    assert.match(source, player, stage);
-    assert.match(source, /opponent: toUnityAthlete\(classicStandIn\(opponent\), opponentBelt\)/, stage);
-  }
+  const stage = repoFile('src/components/UnrealGrapplingStage.jsx').toString('utf8');
+  assert.match(stage, /fighter: toUnityAthlete\(classicStandIn\(fighter\), fighterBelt\)/);
+  assert.match(stage, /opponent: toUnityAthlete\(classicStandIn\(opponent\), opponentBelt\)/);
+  // The Unity cast also checks its native skin reference and an explicit skin
+  // selection in animationCast.test.js for either performer side.
+
 });
 
 // ---- The Arena scoreboard (src/components/CombatArenaView.jsx) ----

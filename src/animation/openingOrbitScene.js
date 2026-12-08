@@ -4,6 +4,8 @@ import {
   PlaneGeometry, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { animationCastPath, animationSkinTone } from '../unreal/animationCast.js';
+import { openingFacialHair } from '../unity/castAppearance.js';
+import { tintPairedMaterial } from './pairedMaterials.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -30,7 +32,7 @@ function releaseObjects(root) {
   }
 }
 
-function dressPlayers(model, performerSide, face) {
+function dressPlayers(model, performerSide, face, whiteTone, blueTone) {
   const reversed = performerSide === 'opponent';
   const materials = new Map();
   model.traverse((node) => {
@@ -40,11 +42,15 @@ function dressPlayers(model, performerSide, face) {
   });
   // The white uniform belongs to the player in either take. Its skin
   // material moves with it, keeping the exposed neck and hands in the same palette.
-  const skin = materials.get('UpperSkin');
-  if (face && skin) {
-    const tint = new Color(animationSkinTone(face));
-    const reference = new Color(animationSkinTone('original'));
-    skin.color.multiply(new Color(tint.r/reference.r,tint.g/reference.g,tint.b/reference.b));
+  const ownTone = whiteTone || (face && animationSkinTone(face));
+  if (ownTone) tintPairedMaterial(materials.get('UpperSkin'),new Color(ownTone),animationSkinTone('original'));
+  if (blueTone) tintPairedMaterial(materials.get('LowerSkin'),new Color(blueTone),animationSkinTone('dean'));
+  if (whiteTone && face) {
+    for (const material of materials.values()) {
+      if (material.name.startsWith('JQ_Cast_') && material.name.includes('_Skin_')) {
+        tintPairedMaterial(material, new Color(whiteTone), animationSkinTone(face));
+      }
+    }
   }
   function matchUniform(material) {
     const slot = material.name.match(/^(Upper|Lower)(.+)$/);
@@ -63,7 +69,7 @@ function dressPlayers(model, performerSide, face) {
   });
 }
 
-export function createOpeningScene(canvas, performerSide, onPlayback, onFailure, face, rivalFace) {
+export function createOpeningScene(canvas, performerSide, onPlayback, onFailure, face, rivalFace, whiteTone, blueTone, facialHair, rivalFacialHair) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true;
@@ -172,11 +178,11 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
   reducedMotion.addEventListener('change', motionChanged);
 
   async function load() {
-    const cast = animationCastPath(face, performerSide, rivalFace);
+    const cast = animationCastPath(face, performerSide, rivalFace,facialHair || rivalFacialHair);
     const url = new URL(cast ? cast + '/Bjj/opening.glb' : openingUrl, window.location.href);
     const response = await fetch(url, { signal: request.signal });
     if (!response.ok) throw new Error('3D opening could not be loaded');
-    const bytes = await response.arrayBuffer();
+    const bytes = await openingFacialHair(await response.arrayBuffer(),[facialHair,rivalFacialHair]);
     if (disposed) return;
     const gltf = await new GLTFLoader().parseAsync(bytes, new URL('.', url).href);
     if (disposed) {
@@ -186,7 +192,7 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
     model = gltf.scene;
     scene.add(model);
     if (!gltf.animations[0]?.duration) throw new Error('3D opening has no animation');
-    dressPlayers(model, performerSide, face);
+    dressPlayers(model, performerSide, face, whiteTone, blueTone);
     mixer = new AnimationMixer(model);
     action = mixer.clipAction(gltf.animations[0]);
     action.setLoop(LoopOnce, 1);

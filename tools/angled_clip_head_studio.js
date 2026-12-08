@@ -72,3 +72,52 @@ window.renderHeadSheet = async function renderHeadSheet({ face, poses, skin, lan
   dispose();
   return { layout:{tile,columns,views}, image:output.toDataURL('image/webp',.95) };
 };
+
+// Bake only the projected lower-face pixels. The calibrated native head writes
+// depth so the far cheek and chin disappear behind it as the player turns.
+window.renderFacialHairSheets = async function renderFacialHairSheets(face, styles) {
+  const folder = '/assets/unreal-athlete/';
+  const loader = new GLTFLoader();
+  const [head, lower, layout] = await Promise.all([
+    loader.loadAsync(folder+'animated-heads/'+face+'.glb'),
+    loader.loadAsync(folder+'facial-hair-geometry/'+face+'.glb'),
+    fetch(folder+'film-head-angles/'+face+'.json').then(res=>res.json()),
+  ]);
+  const scene = new THREE.Scene();
+  const joint = new THREE.Group();
+  scene.add(joint);
+  joint.add(head.scene,lower.scene);
+  const disposeHead = prepareMaterials(head.scene);
+  head.scene.traverse(node=>{
+    if (node.isMesh) node.material.colorWrite=false;
+  });
+  const lowerMesh = lower.scene.getObjectByProperty('isMesh',true);
+  lowerMesh.material.dispose();
+  const material = new THREE.MeshBasicMaterial({transparent:true,depthWrite:false});
+  lowerMesh.material = material;
+  lowerMesh.renderOrder = 1;
+  const output = document.createElement('canvas');
+  output.width = layout.columns*tile;
+  output.height = Math.ceil(layout.views.length/layout.columns)*tile;
+  const ctx = output.getContext('2d');
+  const sheets = {};
+  for (const style of styles) {
+    ctx.clearRect(0,0,output.width,output.height);
+    if (style==='none') { sheets[style]=output.toDataURL('image/webp',.94).split(',')[1]; continue; }
+    const map = await new THREE.TextureLoader().loadAsync(folder+'facial-hair-geometry/'+face+'/'+style+'.png');
+    map.flipY=false;
+    map.colorSpace=THREE.SRGBColorSpace;
+    material.map=map;
+    material.needsUpdate=true;
+    for (const [index,view] of layout.views.entries()) {
+      joint.rotation.set(THREE.MathUtils.degToRad(-view.pitch),THREE.MathUtils.degToRad(view.yaw),0,'XYZ');
+      renderer.render(scene,camera);
+      ctx.drawImage(renderer.domElement,0,0,tile*samples,tile*samples,index%layout.columns*tile,Math.floor(index/layout.columns)*tile,tile,tile);
+    }
+    sheets[style] = output.toDataURL('image/webp',.94).split(',')[1];
+    map.dispose();
+  }
+  material.dispose(); lowerMesh.geometry.dispose(); disposeHead();
+  head.scene.traverse(node=>node.geometry?.dispose());
+  return sheets;
+};

@@ -2,6 +2,7 @@
 // The wrapper shares the original GLB and face asset as external binary buffers,
 // including their untouched animation, skin weights, materials and textures.
 import { Matrix4, Vector3 } from 'three';
+import { animationSkinTone } from '../src/unreal/animationCast.js';
 
 export function unpackGlb(bytes) {
   const length = bytes.readUInt32LE(12);
@@ -146,20 +147,63 @@ export function prepareCast(source, originalUrl, role, orbit = false, fittedRole
     fitAthleteSkin(source, template, template.nodes.find(n=>n.name===prefix+'Body'), append);
   }
   if (length) template.buffers.push({uri:'',byteLength:length});
-  return { template, head, collar:Buffer.concat(parts,length) };
+  const joints = Object.fromEntries(['lead','other'].map(key=>{
+    const body = doc.nodes.find(n=>n.name===rolePrefix(key,orbit)+'Body');
+    return [key,doc.skins[body.skin].joints.find(id=>/(?:^|_)head$/i.test(doc.nodes[id].name))];
+  }));
+  return { template, head, role, orbit, joints, collar:Buffer.concat(parts,length) };
 }
 
-export function fitFace({template,head}, face, faceUrl, collarUrl) {
+// Skin and eyes occupy contiguous triangles in the native face mesh. Keep the
+// same texture and vertices, giving the eyes their own untinted material.
+const eyeStarts = new WeakMap();
+function eyeStart(face) {
+  if (!eyeStarts.has(face)) {
+    const primitive = face.doc.meshes[0].primitives[0];
+    const index = accessor(face, primitive.indices, 1);
+    const uv = accessor(face, primitive.attributes.TEXCOORD_0, 2);
+    let first = 0;
+    while (first < index.count && uv.get(index.get(first),1) < .88) first += 3;
+    if (!first || first === index.count) throw Error('Selected head has no separate eye UV region.');
+    eyeStarts.set(face,first);
+  }
+  return eyeStarts.get(face);
+}
+
+function addGeometry(doc, model, uri) {
+  const src = model.doc, buffer = doc.buffers.push({ uri, byteLength:model.bytes.length }) - 1;
+  const view = doc.bufferViews.length, accessor = doc.accessors.length;
+  for (const row of src.bufferViews) doc.bufferViews.push({...row,buffer,byteOffset:model.offset+(row.byteOffset||0)});
+  for (const row of src.accessors) doc.accessors.push({...row,bufferView:view+row.bufferView});
+  return { view, accessor };
+}
+
+export function fitFace({template, head, role, orbit, joints}, face, faceUrl, collarUrl, appearance) {
   const d = structuredClone(template);
   if (d.buffers[1]) d.buffers[1].uri = collarUrl;
+  if (appearance) {
+    // Only selected layers are instantiated by the 3D reader. The shared
+    // wrapper keeps neutral renders free of optional textures and draws.
+    const layers = [];
+    for (const [index,art] of appearance.layers.entries()) {
+      if (!art) { layers.push(null); continue; }
+      const slot = index === 0 ? appearance.playerRole : appearance.playerRole === 'lead' ? 'other' : 'lead';
+      const prefix = orbit ? 'JQ_Cast_' : rolePrefix(slot,false);
+      layers.push({
+        joint:joints[slot], prefix, classic:art.classic, texture:art.texture, model:art.url,
+        bytes:art.model.bytes.length, views:art.model.doc.bufferViews.map(v=>({...v,byteOffset:art.model.offset+(v.byteOffset||0)})),
+        accessors:art.model.doc.accessors, primitive:art.model.doc.meshes[0].primitives[0],
+        reference:art.classic ? '30251E' : animationSkinTone(appearance.id).slice(1),
+      });
+    }
+    d.extras = {...d.extras, jiuquestFacialHair:layers};
+  }
   if (face == null && head == null) return jsonGlb(d);
   if (face == null || head == null) throw Error('The cast head must match the prepared actor.');
   const asset = face.doc;
-  const buffer = d.buffers.push({uri:faceUrl, byteLength:face.bytes.length}) - 1;
-  const bv = d.bufferViews.length, ac = d.accessors.length, images = d.images.length, tex = d.textures.length, mat = d.materials.length;
-  for (const view of asset.bufferViews) d.bufferViews.push({...view,buffer,byteOffset:face.offset+(view.byteOffset||0)});
-  for (const a of asset.accessors) d.accessors.push({...a,bufferView:bv+a.bufferView});
-  for (const i of asset.images) d.images.push({...i,bufferView:bv+i.bufferView});
+  const {view, accessor:ac} = addGeometry(d,face,faceUrl);
+  const images = d.images.length, tex = d.textures.length, mat = d.materials.length;
+  for (const i of asset.images) d.images.push({...i,bufferView:view+i.bufferView});
   for (const t of asset.textures) d.textures.push({source:images+t.source});
   for (const m of asset.materials) {
     const pbr = structuredClone(m.pbrMetallicRoughness);
@@ -170,6 +214,15 @@ export function fitFace({template,head}, face, faceUrl, collarUrl) {
     indices:ac+p.indices, material:mat+p.material,
     attributes:Object.fromEntries(Object.entries(p.attributes).map(([k,v])=>[k,ac+v])),
   }));
+  const prefix = orbit ? 'JQ_Cast_' : rolePrefix(role,false);
+  if (appearance) {
+    const skin = primitives[0], indices = d.accessors[skin.indices], first = eyeStart(face);
+    const width = indices.componentType === 5125 ? 4 : 2;
+    const eye = d.accessors.push({...indices,byteOffset:(indices.byteOffset||0)+first*width,count:indices.count-first})-1;
+    skin.indices = d.accessors.push({...indices,count:first})-1;
+    primitives.push({...skin,indices:eye});
+    skin.material = d.materials.push({...d.materials[skin.material],name:prefix+'Skin_Ref_'+animationSkinTone(appearance.id).slice(1)})-1;
+  }
   const mesh = d.meshes.push({name:'SelectedFighterHead',primitives}) - 1;
   const node = d.nodes.push({name:'SelectedFighterHead',mesh}) - 1;
   (d.nodes[head].children ??= []).push(node);

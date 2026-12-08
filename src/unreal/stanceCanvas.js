@@ -1,8 +1,10 @@
 import { beltColors } from '../data/curriculum.js';
 import { unrealPositionTints } from './positionStills.js';
 import { standingMediaUrl } from './standingMedia.js';
-import { standingAnimationAppearance, standingHeadCut } from './standingAnimationAppearance.js';
-import { applyClassicStanceLook, classicStandingHeadMask, standingSourceFighter } from './classicStanceLook.js';
+import { eraseStandingBeard, standingAnimationAppearance, standingBeardErase, standingGroomCut, standingHeadCut } from './standingAnimationAppearance.js';
+import { skinToneTransform, tintSkinPixels } from './athleteSkin.js';
+import { needsStandingFacialHair, standingFacialHair } from './standingFacialHair.js';
+import { applyClassicStanceLook, classicStandingHeadMask, standingExposedBody, standingSourceFighter } from './classicStanceLook.js';
 import { applyPresentation, bareStandingFighter, composeNamedStance, prepareNamedStance } from './namedStanceAppearance.js';
 import { referenceNeckFit } from './standingPoseFit.js';
 import { hasFeminineBody } from './athleteBody.js';
@@ -78,6 +80,52 @@ async function drawGarments(context, still, picture, cast, loadImage) {
   context.restore();
 }
 
+// The neutral pose supplies the photographed head and skin samples for the
+// named stances. Paint the black-gi photo before adding colored fabric.
+async function drawSelectedSkinAndBeard(context, appearance, camera, role, fighter, loadImage) {
+  if (fighter?.look !== 'unreal') return;
+  const beard = needsStandingFacialHair(fighter) && standingFacialHair(fighter, camera, role);
+  const transform = skinToneTransform(fighter);
+  if (!beard && !transform) return;
+
+  // Native hair is already in the photograph. A transferred hairstyle is a
+  // separate layer above the jacket and needs no cut in these patches.
+  const transferredHair = appearance.picture.hairs.some(part => part.role === role);
+  const grooms = transferredHair ? [] : await Promise.all(standingGroomCut(camera, role, fighter).map(async cut => ({
+    image: await loadImage(cut.url), box: cut.box,
+  })));
+  function excludeGroom(paint, left, top) {
+    paint.globalCompositeOperation = 'destination-out';
+    for (const { image, box: [x,y,w,h] } of grooms) paint.drawImage(image, x-left, y-top, w, h);
+  }
+  if (beard) {
+    const [x,y,w,h] = beard.box;
+    const patch = makeCanvas(w,h).getContext('2d');
+    patch.drawImage(await loadImage(beard.url), 0, 0);
+    excludeGroom(patch, x, y);
+    context.drawImage(patch.canvas, x, y);
+  }
+  if (!transform) return;
+  // The studio floor also has warm hues. Use the native exposed-skin, head
+  // and ownership mattes to keep each tone on its own fighter.
+  const { width, height } = context.canvas;
+  const region = makeCanvas(width,height).getContext('2d', { willReadFrequently: true });
+  const body = await standingExposedBody(camera, role);
+  region.drawImage(body.canvas, ...body.box);
+  for (const cut of standingHeadCut(camera, role, fighter)) {
+    region.drawImage(await loadImage(cut.url), ...cut.box);
+  }
+  region.globalCompositeOperation = role === 'lead' ? 'destination-out' : 'destination-in';
+  region.drawImage(await loadImage(appearance.otherMask), 0, 0);
+  excludeGroom(region, 0, 0);
+  region.globalCompositeOperation = 'source-in';
+  region.drawImage(context.canvas, 0, 0);
+  const photo = region.getImageData(0, 0, width, height);
+  tintSkinPixels(photo.data, transform);
+  region.putImageData(photo, 0, 0);
+  context.drawImage(region.canvas, 0, 0);
+}
+
 export async function drawNeutral(camera, cast, loadImage = loadStanceImage) {
   const appearance = standingAnimationAppearance(camera, standingSourceFighter(cast.fighter), standingSourceFighter(cast.opponent));
   if (!appearance) throw new Error('Missing standing camera artwork');
@@ -106,9 +154,13 @@ export async function drawNeutral(camera, cast, loadImage = loadStanceImage) {
     context.restore();
   }
   await drawOverlays(context, picture.heads, loadImage);
+  const roles = [['lead', cast.fighter], ['other', cast.opponent]];
+  for (const [role, fighter] of roles) {
+    await drawSelectedSkinAndBeard(context, appearance, camera, role, fighter, loadImage);
+  }
   await drawGarments(context, still, picture, cast, loadImage);
   await drawOverlays(context, picture.hairs, loadImage);
-  for (const [role, fighter] of [['lead', cast.fighter], ['other', cast.opponent]]) {
+  for (const [role, fighter] of roles) {
     if (fighter?.look !== 'unreal') await applyClassicStanceLook(surface, { camera, role, fighter, loadImage });
   }
   return surface;
@@ -163,7 +215,13 @@ export function createStanceWardrobe(cast) {
       const fit = fighter?.look === 'unreal' && hasFeminineBody(fighter.athleteFace) ? shot.bodyFits?.[role] : null;
       ctx.drawImage(fitStandingRole(body, fit), 0, 0, surface.width, surface.height);
       const cut = standingHeadCut(shot.camera, role, fighter);
-      for (const part of cut) ctx.drawImage(await loadImage(part.url), ...part.box);
+      const shaved = standingBeardErase(shot.camera, role, fighter);
+      const head = shaved ? makeCanvas(studio.width, studio.height).getContext('2d') : ctx;
+      for (const part of cut) head.drawImage(await loadImage(part.url), ...part.box);
+      if (shaved) {
+        await eraseStandingBeard(head, shaved, standingGroomCut(shot.camera, role, fighter), { loadImage, makeCanvas });
+        ctx.drawImage(head.canvas, 0, 0);
+      }
       const classic = await classicStandingHeadMask(shot.camera, role, fighter);
       if (classic) ctx.drawImage(classic, 0, 0);
     }

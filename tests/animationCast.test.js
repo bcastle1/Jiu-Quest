@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { unityCastAppearance } from '../src/unreal/animationAppearance.js';
+import { castRequest,selectGrooms } from '../public/jiuquest-cast-worker.js';
 import { readFile } from 'node:fs/promises';
 import { animationCastPath, selectedAnimationFace } from '../src/unreal/animationCast.js';
 import { fitFace, prepareCast, unpackGlb } from '../tools/animation_cast_models.mjs';
@@ -80,3 +82,51 @@ for (const { path, bodies, orbit } of cases) {
     assert.deepEqual(original.doc, source, 'creating multiple profiles and both roles leaves the source immutable');
   });
 }
+
+test('Unity preserves a native face reference and applies explicit skin color independently to either player', () => {
+  const face = {look:'unreal',athleteFace:'mateo'};
+  assert.equal(unityCastAppearance(face,true).skinTone,'#905f3a');
+  for (const own of [true,false]) {
+    assert.equal(unityCastAppearance({...face,athleteSkinTone:'#120805'},own).skinTone,'#563624');
+    assert.equal(unityCastAppearance({look:'classic',skinTone:'#f1c49e'},own).skinTone,'#f1c49e');
+  }
+});
+
+test('only a versioned, explicitly personalized Unity GLB route is adapted', () => {
+  const source='/assets/animation-cast/0123456789abcdef/original/other-fitted-rival';
+  assert.deepEqual(castRequest(source+'~g1~goatee~moustache/Bjj/armbar.glb'),
+    {source:source+'/Bjj/armbar.glb',choices:['goatee','moustache']});
+  for (const path of [source+'/Bjj/armbar.glb',source+'~g1~unknown~stubble/Bjj/armbar.glb',
+    source+'~g1~goatee~stubble/Bjj/../../app.js','/assets/other/armbar.glb']) assert.equal(castRequest(path),null);
+});
+
+test('cast grooms attach to individual head joints and only the face skin receives its selected tone', async () => {
+  const source=await asset('animations/bjj/armbar.glb');
+  const face=await asset('assets/unreal-athlete/animated-heads/original.glb');
+  const decal=await asset('assets/unreal-athlete/facial-hair-geometry/original.glb');
+  const classic=await asset('assets/unreal-athlete/facial-hair-geometry/classic.glb');
+  for (const role of ['lead','other']) {
+    const prepared=prepareCast(source,'/base.glb',role);
+    const metadata={id:'original',playerRole:role,layers:[
+      {model:decal,url:'/decal.glb',texture:'/original/STYLE.png',classic:false},
+      {model:classic,url:'/classic.glb',texture:'/groom/STYLE.png',classic:true},
+    ]};
+    const base=fitFace(prepared,face,'/face.glb','/collar.bin',metadata);
+    const neutral=unpackGlb(base).doc;
+    assert.equal(neutral.nodes.some(n=>n.name?.includes('_FacialHair_')),false);
+    const bytes=base.buffer.slice(base.byteOffset,base.byteOffset+base.byteLength);
+    const selected=unpackGlb(Buffer.from(selectGrooms(bytes,['moustache','goatee']))).doc;
+    const [white,blue]=selected.extras.jiuquestFacialHair;
+    assert.notEqual(white.joint,blue.joint);
+    for (const [layer,style] of [[white,'moustache'],[blue,'goatee']]) {
+      const groom=selected.nodes[layer.joint].children.map(i=>selected.nodes[i]).find(n=>n.name.endsWith('_'+style));
+      const material=selected.materials[selected.meshes[groom.mesh].primitives[0].material];
+      assert.equal(selected.images[selected.textures[material.pbrMetallicRoughness.baseColorTexture.index].source].uri,layer.texture.replace('STYLE',style));
+    }
+    const head=neutral.meshes.find(m=>m.name==='SelectedFighterHead');
+    const textures=head.primitives.map(p=>neutral.materials[p.material]);
+    assert.ok(textures[0].name.endsWith('_Skin_Ref_d99b71'));
+    assert.equal(textures.at(-1).name,'FighterFace');
+    assert.deepEqual(textures[0].pbrMetallicRoughness,textures.at(-1).pbrMetallicRoughness);
+  }
+});
