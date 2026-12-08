@@ -51,7 +51,11 @@ export async function loadClipBody(track, roles, notify) {
         if (foregroundSheets?.[0]?.firstFrame === 0) take(foregroundSheets[0].src);
       }
       const ahead = !customPoster && sheets[i+1];
-      if (ahead && ahead.firstFrame-frame < 9) {
+      // Presentation callbacks can skip frames under load. Decode the next
+      // sheet while this one is displayed instead of relying on a callback
+      // within nine frames of the boundary. The cache still holds only the
+      // current and upcoming sheets.
+      if (ahead) {
         take(ahead.src);
         const nextFront = foregroundSheets?.find(sheet => sheet.firstFrame === ahead.firstFrame);
         if (nextFront) take(nextFront.src);
