@@ -13,7 +13,7 @@ connection. Nothing in the public web app calls a workstation or holds its token
 | Athlete illustration | SAM 2.1 helper with local checkpoint, two explicit athlete seeds, corrections, complete source-matched overlays | CUDA/SAM installation, actual masks and overlap review |
 | Quest intro | Trusted API workflow, bounded prompt/seed/frames, single Comfy submission and MP4 retrieval | Installed ComfyUI, weights, reviewed API workflow and measured render |
 | Shot brief | Configured local OpenAI-compatible model endpoint; no fallback | Verified local Kimi or another local model, checkpoint identity and capacity |
-| PAC agent tools | MCP start/status/cancel/result/brief | Register through PAC's authenticated local bridge with scoped identity |
+| PAC agent tools | MCP start/status/cancel/result/fetch/brief, with verified local MP4 retrieval | Register through PAC's authenticated local bridge with scoped identity |
 | Music generation, Whisper, Blender, Wan Animate | Not implemented in this slice | Separate workflow installation and acceptance |
 
 Generated intros are atmosphere, not verified technique demonstrations. The coach
@@ -43,7 +43,22 @@ Do not publish this API, enable browser CORS, or forward it through the public a
 
 ## Private configuration
 
-Create an operator JSON file outside the repository. Replace these example paths
+To prepare a new private host directory without manually handling a credential:
+
+```sh
+python3 -m tools.local_media.setup_host --root /private/jiuquest
+```
+
+Use an absolute path outside the repository whose parent already exists. On
+Windows replace `python3` with the installed Python command and choose a private
+service-account directory. This writes a generated service-token file, config,
+input/state/outbox directories and the pinned starter workflow. It does not
+download packages or weights, grant capacity, start services or register PAC.
+It refuses existing directories so repeating setup cannot rotate a live token
+or overwrite jobs. Windows ACLs must restrict the private root to its service
+account before activation. The returned receipt contains paths and no secret.
+
+Alternatively, create an operator JSON file outside the repository. Replace these example paths
 with absolute host paths (Windows JSON paths can use forward slashes):
 
 ```json
@@ -64,7 +79,9 @@ Copy the bundled `tools/local_media/workflows/wan21-1_3b-480p.api.json` and matc
 manifest into those private workflow paths, or omit `quest_intro` until installed.
 Coach exports work independently. Set `JIUQUEST_MEDIA_TOKEN` to a securely generated service secret
 of at least 32 non-whitespace characters using the host's private environment.
-Never put the value in Git, a prompt, frontend build variables, or logs.
+Never put the value in Git, a prompt, frontend build variables, or logs. The setup
+command instead sets `token_file` in the private config; the API reads that file
+if no token environment override is set.
 
 From the repository root, start two supervised processes:
 
@@ -148,14 +165,25 @@ operator configuration, not an independent checkpoint attestation.
 Register `python3 -m tools.local_media.mcp` as a **local stdio** server with the
 repository as its working directory and the private service token in its
 environment. Optional `JIUQUEST_MEDIA_URL` defaults to
-`http://127.0.0.1:8190`. This adapter implements MCP version `2025-06-18` and five
+`http://127.0.0.1:8190`. This adapter implements MCP version `2025-06-18` and six
 tools: `jiuquest_media_start`, `jiuquest_media_status`, `jiuquest_media_cancel`,
-`jiuquest_media_result`, `jiuquest_media_brief`.
+`jiuquest_media_result`, `jiuquest_media_fetch`, `jiuquest_media_brief`.
+
+When using generated credentials, set `JIUQUEST_MEDIA_TOKEN_FILE` to the private
+token file instead of putting its value in environment configuration. Set
+`JIUQUEST_MEDIA_OUTBOX` to an absolute private directory outside the repository
+(the setup command creates one). The fetch tool accepts only the job UUID,
+downloads that job's authenticated MP4, verifies size and SHA256, and returns its
+local file path. A matching existing copy is reused; conflicting files are never
+overwritten. Agents cannot supply a download URL or destination path. No cloud
+attachment or publication occurs. The receiving local agent needs access to the
+same outbox to consume the file.
 
 PAC's cloud Worker cannot reach a workstation through its own `127.0.0.1`.
 Its authenticated local bridge must own this stdio connection, enforce scoped
 access and deliver the private artifact reference/bytes. That production bridge
-registration and attachment delivery are not included in this repository change.
+registration and delivery into PAC's cloud chat are not included in this change.
+The local MP4 retrieval step is implemented by the fetch tool above.
 Existing PAC document rendering has a 4 MiB limit and OneDrive publication;
 do not route private MP4s through it unchanged.
 

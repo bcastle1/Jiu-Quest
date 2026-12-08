@@ -57,8 +57,12 @@ class MediaClient:
 
     @classmethod
     def from_env(cls):
+        token = os.environ.get("JIUQUEST_MEDIA_TOKEN", "")
+        if not token and os.environ.get("JIUQUEST_MEDIA_TOKEN_FILE"):
+            from .setup_host import read_token
+            token = read_token(os.environ["JIUQUEST_MEDIA_TOKEN_FILE"])
         return cls(os.environ.get("JIUQUEST_MEDIA_URL", "http://127.0.0.1:8190"),
-                   os.environ.get("JIUQUEST_MEDIA_TOKEN", ""))
+                   token)
 
     def call(self, path, body=None):
         # Only fixed paths built by call_tool reach here. POSTs are submitted once:
@@ -141,6 +145,10 @@ TOOLS = [
     {"name": "jiuquest_media_result", "description": "Read a completed MP4's private artifact reference, size, hash and render evidence. This does not publish the video or return base64 content.",
      "inputSchema": _object(ID_PROPERTIES, ("job_id",)),
      "annotations": {"readOnlyHint": True, "openWorldHint": False}},
+    {"name": "jiuquest_media_fetch", "description": "Retrieve a completed MP4 into the operator-configured private local outbox. Verify size and SHA256 before returning its local path for local agent tools. This does not publish, attach to a cloud chat, or regenerate footage.",
+     "inputSchema": _object(ID_PROPERTIES, ("job_id",)),
+     "annotations": {"readOnlyHint": False, "destructiveHint": False,
+                     "idempotentHint": True, "openWorldHint": False}},
     {"name": "jiuquest_media_brief", "description": "Request a shot brief from the operator-configured local model, using local Kimi if installed. If no local model is configured, report the blocker. There is no cloud fallback.",
      "inputSchema": _object({"topic": {"type": "string", "minLength": 1, "maxLength": 4000}}, ("topic",)),
      "annotations": {"readOnlyHint": True, "openWorldHint": False}},
@@ -223,7 +231,7 @@ def call_tool(client, name, arguments):
         _keys(arguments, ("topic",), ("topic",))
         _text(arguments["topic"], "topic", 4000)
         return client.call("/v1/brief", arguments)
-    if name not in {"jiuquest_media_status", "jiuquest_media_cancel", "jiuquest_media_result"}:
+    if name not in {"jiuquest_media_status", "jiuquest_media_cancel", "jiuquest_media_result", "jiuquest_media_fetch"}:
         raise ValueError("Unknown tool")
     _keys(arguments, ("job_id",), ("job_id",))
     job_id = arguments["job_id"]
@@ -232,6 +240,12 @@ def call_tool(client, name, arguments):
             raise ValueError
     except (ValueError, AttributeError, TypeError):
         raise ValueError("job_id must be a canonical UUID") from None
+    if name == "jiuquest_media_fetch":
+        from .artifact import fetch_artifact
+        outbox = os.environ.get("JIUQUEST_MEDIA_OUTBOX")
+        if not outbox:
+            raise ValueError("JIUQUEST_MEDIA_OUTBOX must be configured by the operator")
+        return fetch_artifact(client, job_id, outbox)
     path = "/v1/jobs/" + job_id
     if name == "jiuquest_media_cancel":
         return client.call(path + "/cancel", {})

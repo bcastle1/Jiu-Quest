@@ -98,7 +98,7 @@ class MCPTests(unittest.TestCase):
             self.assertEqual([r["id"] for r in replies], [1, 2, 3, 4])
             self.assertEqual(replies[0]["result"]["protocolVersion"], "2025-06-18")
             tools = replies[1]["result"]["tools"]
-            self.assertEqual(len(tools), 5)
+            self.assertEqual(len(tools), 6)
             for tool in tools:
                 self.assertEqual(tool["inputSchema"]["type"], "object")
             start = json.loads(replies[2]["result"]["content"][0]["text"])

@@ -15,6 +15,9 @@ def public_job(job):
 
 def create_server(store, cfg, port=8190, token=None):
     token = token or os.environ.get('JIUQUEST_MEDIA_TOKEN', '')
+    if not token and cfg.get('token_file'):
+        from .setup_host import read_token
+        token = read_token(cfg['token_file'])
     if not isinstance(token, str) or len(token) < 32:
         raise ValueError('JIUQUEST_MEDIA_TOKEN_requires_at_least_32_characters')
 

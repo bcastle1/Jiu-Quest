@@ -44,7 +44,11 @@ def inspect_host(cfg):
     check('media_capacity', lambda: require(admitted(cfg), 'unexpired media reservation required'))
 
     def service():
-        client = MediaClient.from_env()
+        if cfg.get('token_file') and not os.environ.get('JIUQUEST_MEDIA_TOKEN') and not os.environ.get('JIUQUEST_MEDIA_TOKEN_FILE'):
+            from .setup_host import read_token
+            client = MediaClient(os.environ.get('JIUQUEST_MEDIA_URL', 'http://127.0.0.1:8190'), read_token(cfg['token_file']))
+        else:
+            client = MediaClient.from_env()
         result = client.call('/health')
         if result.get('service') != 'jiuquest-media' or result.get('local_only') is not True:
             raise ValueError('unexpected_private_service')

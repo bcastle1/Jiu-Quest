@@ -49,6 +49,8 @@ def load_config(path):
             raise ValueError(key + '_must_be_absolute')
     if cfg.get('comfy_url'):
         loopback_url(cfg['comfy_url'])
+    if cfg.get('token_file') and not Path(cfg['token_file']).is_absolute():
+        raise ValueError('token_file_must_be_absolute')
     if cfg.get('local_model'):
         model = cfg['local_model']
         loopback_url(model['url'])
