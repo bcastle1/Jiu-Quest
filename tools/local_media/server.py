@@ -4,6 +4,7 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
+from .assets import AssetStore, valid_asset_id, valid_sha256
 from .brief import make_brief
 from .config import admitted, valid_id, validate_request
 
@@ -14,6 +15,7 @@ def public_job(job):
 
 
 def create_server(store, cfg, port=8190, token=None):
+    assets = AssetStore(store.root)
     token = token or os.environ.get('JIUQUEST_MEDIA_TOKEN', '')
     if not token and cfg.get('token_file'):
         from .setup_host import read_token
@@ -22,7 +24,7 @@ def create_server(store, cfg, port=8190, token=None):
         raise ValueError('JIUQUEST_MEDIA_TOKEN_requires_at_least_32_characters')
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = 'JiuQuestMedia/0.1'
+        server_version = 'JiuQuestMedia/0.2'
 
         def log_message(self, *_):
             pass  # No prompts, tokens or asset names in access logs.
@@ -72,6 +74,16 @@ def create_server(store, cfg, port=8190, token=None):
                 raise KeyError('route_not_found')
             return valid_id(parts[2]), parts[3] if len(parts) == 4 else ''
 
+        def asset_route(self):
+            path = urlsplit(self.path)
+            if path.query or path.fragment:
+                raise ValueError('query_parameters_not_supported')
+            parts = path.path.strip('/').split('/')
+            if len(parts) not in (3, 4) or parts[:2] != ['v1', 'assets']:
+                raise KeyError('route_not_found')
+            asset_id = valid_asset_id(parts[2])
+            return asset_id, parts[3] if len(parts) == 4 else ''
+
         def do_GET(self):
             if not self.authorized():
                 return
@@ -79,6 +91,11 @@ def create_server(store, cfg, port=8190, token=None):
                 if self.path == '/health':
                     return self.send_json(200, {'service': 'jiuquest-media', 'local_only': True,
                                                'accepting_jobs': True, 'capacity_reserved': admitted(cfg)})
+                if self.path.startswith('/v1/assets/'):
+                    asset_id, digest = self.asset_route()
+                    if not digest:
+                        raise KeyError('route_not_found')
+                    return self.send_json(200, assets.status(asset_id, valid_sha256(digest), verify_ready=True))
                 job_id, action = self.job_route()
                 job = store.get(job_id)
                 if not action:
@@ -117,6 +134,17 @@ def create_server(store, cfg, port=8190, token=None):
                     key, spec = validate_request(body, cfg)
                     job = store.start(key, spec)
                     return self.send_json(202, public_job(job))
+                if self.path == '/v1/assets':
+                    if set(body) != {'asset_id', 'sha256', 'size_bytes', 'media_type'}:
+                        raise ValueError('asset_begin_requires_id_sha256_size_media_type')
+                    return self.send_json(200, assets.begin(body['asset_id'], body['sha256'],
+                                                            body['size_bytes'], body['media_type']))
+                if self.path.startswith('/v1/assets/'):
+                    asset_id, action = self.asset_route()
+                    if action != 'chunks' or set(body) != {'sha256', 'offset', 'content_base64', 'chunk_sha256'}:
+                        raise KeyError('route_not_found')
+                    return self.send_json(200, assets.put_chunk(asset_id, body['sha256'], body['offset'],
+                                                                body['content_base64'], body['chunk_sha256']))
                 if self.path == '/v1/brief':
                     if set(body) != {'topic'}:
                         raise ValueError('brief_requires_only_topic')
@@ -128,7 +156,8 @@ def create_server(store, cfg, port=8190, token=None):
             except KeyError as exc:
                 self.send_json(404, {'error': str(exc)})
             except (ValueError, TypeError) as exc:
-                status = 409 if str(exc) == 'idempotency_key_conflict' else 400
+                conflicts = {'idempotency_key_conflict', 'asset_version_conflict', 'asset_chunk_conflict'}
+                status = 409 if str(exc) in conflicts else 400
                 self.send_json(status, {'error': str(exc)[:4000]})
             except Exception as exc:
                 self.send_json(502, {'error': (type(exc).__name__ + ': ' + str(exc))[:4000]})

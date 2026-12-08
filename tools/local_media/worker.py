@@ -82,11 +82,17 @@ def finish(store, job, output, evidence):
         return store.update(job['id'], state='canceled', error='render_settled_after_cancel_request')
     with output.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-    result = store.complete(job['id'], {
+    metadata = {
         'artifact_path': '/v1/jobs/' + job['id'] + '/artifact',
         'sha256': digest, 'size_bytes': output.stat().st_size, 'media_type': 'video/mp4',
-        'local_only': True, 'coach_review_required': True,
-        'evidence': {**evidence, 'probe': probe}})
+        'local_only': True, 'evidence': {**evidence, 'probe': probe}}
+    if evidence.get('kind') == 'media_edit':
+        metadata.update({'artifact_state': 'draft', 'review_state': 'review_required',
+                         'source_lineage': evidence['source_lineage'],
+                         'coach_review_required': False})
+    else:
+        metadata['coach_review_required'] = True
+    result = store.complete(job['id'], metadata)
     if result['state'] == 'canceled':
         output.unlink(missing_ok=True)
     return result
@@ -114,6 +120,11 @@ def run_step(store, cfg):
                 if key in options:
                     options[key] = str(under(cfg['input_root'], options[key]))
             evidence = render_lesson(source, output, options)
+            return finish(store, job, output, evidence)
+        if spec['kind'] == 'media_edit':
+            from .assets import AssetStore
+            from .edit import render_edit
+            evidence = render_edit(AssetStore(store.root), output, spec['options'])
             return finish(store, job, output, evidence)
         from .comfy import ComfyClient, ComfyError, SubmissionUnknown, load_workflow
         client = ComfyClient(cfg.get('comfy_url', 'http://127.0.0.1:8188'))

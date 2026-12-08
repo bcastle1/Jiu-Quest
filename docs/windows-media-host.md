@@ -38,6 +38,8 @@ uses `127.0.0.1:8188`, private base/input/output/temp/user directories, the decl
 model directory, offline mode, no custom nodes, no browser launch, no metadata,
 no assets and a 2 GiB VRAM reserve. The API binds `127.0.0.1:8190`.
 
+Media Studio input versions are stored under the private state directory's `assets` subtree, not in the repository, OneDrive or public input folder. The loopback API accepts them only as authenticated, size/hash-verified 32768-byte chunks and atomically preserves each ID/hash version. The media service never downloads a Studio source; only the separately authorized PAC parent transport may feed those chunks. Treat staged inputs as private project data when setting ACLs, backup and retention.
+
 Before activation, an operator must provide two receipts from actual checks:
 
 - `PRIVATE/model-install-receipt.json`: `{"schema_version":1,"verified":true,"models":[{"path":"ABSOLUTE_MODEL","sha256":"FULL_SHA256","size_bytes":123}]}`.

@@ -7,13 +7,29 @@ itself in PAC and never connects to a hosted media or language-model service.
 
 from __future__ import annotations
 
+import base64
+import binascii
+import hashlib
 import ipaddress
 from http.client import HTTPException
 import json
 import os
+import re
 import sys
 import uuid
 from urllib import error, parse, request
+
+from .edit_contract import (
+    ASSET_CHUNK_BYTES,
+    ASSET_ID_PATTERN,
+    MAX_ASSET_BYTES,
+    MAX_EDIT_CLIPS,
+    MAX_EDIT_DURATION_SECONDS,
+    MAX_EDIT_SOURCE_SECONDS,
+    MAX_EDIT_TEXT_EVENTS,
+    MIN_EDIT_CLIP_SECONDS,
+    SUPPORTED_ASSET_MEDIA_TYPES,
+)
 
 
 PROTOCOL_VERSION = "2025-06-18"
@@ -120,19 +136,65 @@ INTRO_OPTIONS = _object({
     "seed": {"type": "integer", "minimum": 0, "maximum": 2**63 - 1},
     "frames": {"type": "integer", "minimum": 1, "maximum": 121},
 }, ("prompt",))
+EDIT_CLIP_SCHEMA = _object({
+    "source_id": {"type": "string", "pattern": "^" + ASSET_ID_PATTERN + "$"},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "start_seconds": {"type": "number", "minimum": 0, "maximum": MAX_EDIT_SOURCE_SECONDS},
+    "end_seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": MAX_EDIT_SOURCE_SECONDS},
+}, ("source_id", "sha256", "start_seconds", "end_seconds"))
+EDIT_TEXT_SCHEMA = _object({
+    "start_seconds": {"type": "number", "minimum": 0, "maximum": MAX_EDIT_DURATION_SECONDS},
+    "end_seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": MAX_EDIT_DURATION_SECONDS},
+    "text": {"type": "string", "minLength": 1, "maxLength": 500},
+}, ("start_seconds", "end_seconds", "text"))
+EDIT_OPTIONS = _object({
+    "clips": {"type": "array", "items": EDIT_CLIP_SCHEMA, "minItems": 1, "maxItems": MAX_EDIT_CLIPS},
+    "captions": {"type": "array", "items": EDIT_TEXT_SCHEMA, "maxItems": MAX_EDIT_TEXT_EVENTS},
+    "titles": {"type": "array", "items": EDIT_TEXT_SCHEMA, "maxItems": MAX_EDIT_TEXT_EVENTS},
+    "preserve_source_audio": {"type": "boolean"},
+    "music_id": {"type": "string", "pattern": "^" + ASSET_ID_PATTERN + "$"},
+    "music_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "music_volume": {"type": "number", "minimum": 0, "maximum": 1},
+}, ("clips",))
+ASSET_PROPERTIES = {
+    "asset_id": {"type": "string", "pattern": "^" + ASSET_ID_PATTERN + "$"},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+}
+ASSET_STAGE_SCHEMA = {"type": "object", "oneOf": [
+    _object({"operation": {"const": "begin"}, **ASSET_PROPERTIES,
+             "size_bytes": {"type": "integer", "minimum": 1, "maximum": MAX_ASSET_BYTES},
+             "media_type": {"type": "string", "enum": sorted(SUPPORTED_ASSET_MEDIA_TYPES)}},
+            ("operation", "asset_id", "sha256", "size_bytes", "media_type")),
+    _object({"operation": {"const": "chunk"}, **ASSET_PROPERTIES,
+             "offset": {"type": "integer", "minimum": 0, "maximum": MAX_ASSET_BYTES - 1},
+             "content_base64": {"type": "string", "minLength": 4,
+                                "maxLength": 4 * ((ASSET_CHUNK_BYTES + 2) // 3)},
+             "chunk_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}},
+            ("operation", "asset_id", "sha256", "offset", "content_base64", "chunk_sha256")),
+    _object({"operation": {"const": "status"}, **ASSET_PROPERTIES},
+            ("operation", "asset_id", "sha256")),
+]}
 ID_PROPERTIES = {"job_id": {"type": "string", "format": "uuid"}}
 TOOLS = [
     {"name": "jiuquest_media_start",
-     "description": "Queue a private local media job. Acceptance means queued, not rendered or published. Reuse the idempotency key when reconciling an uncertain submission. Paths are relative to the operator's private input root. The coach workflow preserves recorded motion; generated intros are not verified jiu-jitsu instruction.",
+     "description": "Queue a private local media job. Acceptance means queued, not rendered or published. Reuse the idempotency key when reconciling an uncertain submission. Media edits accept only exact staged asset IDs/hashes; coach paths remain relative to the private input root. The separate coach workflow preserves recorded motion; generated intros are not verified jiu-jitsu instruction.",
      "inputSchema": {"type": "object", "oneOf": [
          _object({"idempotency_key": {"type": "string", "minLength": 1, "maxLength": 128},
                   "kind": {"const": "coach_lesson"},
                   "source": {"type": "string", "minLength": 1, "maxLength": 1024},
                   "options": COACH_OPTIONS}, ("idempotency_key", "kind", "source")),
          _object({"idempotency_key": {"type": "string", "minLength": 1, "maxLength": 128},
+                  "kind": {"const": "media_edit"}, "options": EDIT_OPTIONS},
+                 ("idempotency_key", "kind", "options")),
+         _object({"idempotency_key": {"type": "string", "minLength": 1, "maxLength": 128},
                   "kind": {"const": "quest_intro"}, "options": INTRO_OPTIONS},
                  ("idempotency_key", "kind", "options")),
      ]},
+     "annotations": {"readOnlyHint": False, "destructiveHint": False,
+                     "idempotentHint": True, "openWorldHint": False}},
+    {"name": "jiuquest_media_asset_stage",
+     "description": "Host-only private staging of an authenticated asset version by fixed-size verified chunks. This accepts no path or URL and atomically preserves an existing version.",
+     "inputSchema": ASSET_STAGE_SCHEMA,
      "annotations": {"readOnlyHint": False, "destructiveHint": False,
                      "idempotentHint": True, "openWorldHint": False}},
     {"name": "jiuquest_media_status", "description": "Read the durable state and recorded failure details of one private media job.",
@@ -180,6 +242,119 @@ def _keys(value, allowed, required=()):
         raise ValueError("Invalid arguments: unexpected or missing fields")
 
 
+ASSET_ID_RE = re.compile(r"^" + ASSET_ID_PATTERN + r"$")
+HASH_RE = re.compile(r"^[a-f0-9]{64}$")
+
+
+def _asset_id(value, name):
+    if not isinstance(value, str) or ASSET_ID_RE.fullmatch(value) is None:
+        raise ValueError(f"{name} must be a valid opaque asset ID")
+    return value
+
+
+def _hash(value, name):
+    if not isinstance(value, str) or HASH_RE.fullmatch(value) is None:
+        raise ValueError(f"{name} must be a lowercase SHA256 digest")
+    return value
+
+
+def _safe_text(value, name):
+    _text(value, name, 500)
+    if any(ord(char) < 32 and char not in "\n\t\r" for char in value):
+        raise ValueError(f"{name} contains unsupported control characters")
+
+
+def _edit_arguments(options):
+    _keys(options, EDIT_OPTIONS["properties"], ("clips",))
+    clips = options["clips"]
+    if not isinstance(clips, list) or not 1 <= len(clips) <= MAX_EDIT_CLIPS:
+        raise ValueError("clips must contain 1 to 64 typed rows")
+    total = 0.0
+    for clip in clips:
+        _keys(clip, ("source_id", "sha256", "start_seconds", "end_seconds"),
+              ("source_id", "sha256", "start_seconds", "end_seconds"))
+        _asset_id(clip["source_id"], "source_id")
+        _hash(clip["sha256"], "source sha256")
+        _number(clip["start_seconds"], "clip start_seconds", 0, MAX_EDIT_SOURCE_SECONDS)
+        _number(clip["end_seconds"], "clip end_seconds", 0, MAX_EDIT_SOURCE_SECONDS)
+        duration = clip["end_seconds"] - clip["start_seconds"]
+        if duration < MIN_EDIT_CLIP_SECONDS:
+            raise ValueError("clip end_seconds must follow start_seconds by at least 0.04 seconds")
+        total += duration
+        if total > MAX_EDIT_DURATION_SECONDS:
+            raise ValueError("media_edit exceeds 300 seconds")
+    if "preserve_source_audio" in options and not isinstance(options["preserve_source_audio"], bool):
+        raise ValueError("preserve_source_audio must be boolean")
+    present = {"music_id", "music_sha256"} & set(options)
+    if present and present != {"music_id", "music_sha256"}:
+        raise ValueError("music_id and music_sha256 are required together")
+    if "music_volume" in options and present != {"music_id", "music_sha256"}:
+        raise ValueError("music_volume requires staged music")
+    if present:
+        _asset_id(options["music_id"], "music_id")
+        _hash(options["music_sha256"], "music_sha256")
+        if "music_volume" in options:
+            _number(options["music_volume"], "music_volume", 0, 1)
+    for name in ("captions", "titles"):
+        rows = options.get(name, [])
+        if not isinstance(rows, list) or len(rows) > MAX_EDIT_TEXT_EVENTS:
+            raise ValueError(f"{name} must contain at most {MAX_EDIT_TEXT_EVENTS} rows")
+        previous = -1
+        for row in rows:
+            _keys(row, ("start_seconds", "end_seconds", "text"),
+                  ("start_seconds", "end_seconds", "text"))
+            _number(row["start_seconds"], name + " start_seconds", 0, total)
+            _number(row["end_seconds"], name + " end_seconds", 0, total)
+            if row["end_seconds"] <= row["start_seconds"] or row["start_seconds"] < previous:
+                raise ValueError(f"{name} must be ordered and have valid ranges")
+            _safe_text(row["text"], name + " text")
+            previous = row["start_seconds"]
+    return options
+
+
+def _asset_stage_arguments(arguments):
+    if not isinstance(arguments, dict):
+        raise ValueError("Invalid arguments: expected an object")
+    operation = arguments.get("operation")
+    if operation == "begin":
+        _keys(arguments, ("operation", "asset_id", "sha256", "size_bytes", "media_type"),
+              ("operation", "asset_id", "sha256", "size_bytes", "media_type"))
+        _asset_id(arguments["asset_id"], "asset_id")
+        _hash(arguments["sha256"], "sha256")
+        if isinstance(arguments["size_bytes"], bool) or not isinstance(arguments["size_bytes"], int) or not 1 <= arguments["size_bytes"] <= MAX_ASSET_BYTES:
+            raise ValueError("size_bytes is outside the staging limit")
+        if arguments["media_type"] not in SUPPORTED_ASSET_MEDIA_TYPES:
+            raise ValueError("unsupported media_type")
+    elif operation == "status":
+        _keys(arguments, ("operation", "asset_id", "sha256"),
+              ("operation", "asset_id", "sha256"))
+        _asset_id(arguments["asset_id"], "asset_id")
+        _hash(arguments["sha256"], "sha256")
+    elif operation == "chunk":
+        _keys(arguments, ("operation", "asset_id", "sha256", "offset", "content_base64", "chunk_sha256"),
+              ("operation", "asset_id", "sha256", "offset", "content_base64", "chunk_sha256"))
+        _asset_id(arguments["asset_id"], "asset_id")
+        _hash(arguments["sha256"], "sha256")
+        _hash(arguments["chunk_sha256"], "chunk_sha256")
+        offset = arguments["offset"]
+        if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset < MAX_ASSET_BYTES or offset % ASSET_CHUNK_BYTES:
+            raise ValueError("offset must be a bounded aligned integer")
+        value = arguments["content_base64"]
+        if not isinstance(value, str) or not value or len(value) > 4 * ((ASSET_CHUNK_BYTES + 2) // 3):
+            raise ValueError("content_base64 exceeds one staging chunk")
+        try:
+            data = base64.b64decode(value, validate=True)
+        except (binascii.Error, ValueError):
+            raise ValueError("content_base64 is invalid") from None
+        if not data or len(data) > ASSET_CHUNK_BYTES or base64.b64encode(data).decode("ascii") != value:
+            raise ValueError("content_base64 is invalid")
+        if hashlib.sha256(data).hexdigest() != arguments["chunk_sha256"]:
+            raise ValueError("chunk_sha256 does not match content")
+    else:
+        raise ValueError("operation must be begin, chunk or status")
+    return arguments
+
+
 def _start_arguments(arguments):
     _keys(arguments, ("idempotency_key", "kind", "source", "options"), ("idempotency_key", "kind"))
     _text(arguments["idempotency_key"], "idempotency_key", 128)
@@ -207,6 +382,10 @@ def _start_arguments(arguments):
                 if caption["end"] <= caption["start"]:
                     raise ValueError("caption end must follow start")
                 _text(caption["text"], "caption text", 500)
+    elif arguments["kind"] == "media_edit":
+        if "source" in arguments:
+            raise ValueError("media_edit accepts only staged asset IDs")
+        _edit_arguments(options)
     elif arguments["kind"] == "quest_intro":
         if "source" in arguments:
             raise ValueError("quest_intro does not accept source")
@@ -218,7 +397,7 @@ def _start_arguments(arguments):
                 if isinstance(value, bool) or not isinstance(value, int) or not (1 if name == "frames" else 0) <= value <= maximum:
                     raise ValueError(f"{name} is outside its allowed integer range")
     else:
-        raise ValueError("kind must be coach_lesson or quest_intro")
+        raise ValueError("kind must be coach_lesson, media_edit or quest_intro")
     return arguments
 
 
@@ -227,6 +406,14 @@ def call_tool(client, name, arguments):
         raise ValueError("Tool name must be a string")
     if name == "jiuquest_media_start":
         return client.call("/v1/jobs", _start_arguments(arguments))
+    if name == "jiuquest_media_asset_stage":
+        checked = _asset_stage_arguments(arguments)
+        if checked["operation"] == "begin":
+            return client.call("/v1/assets", {key: checked[key] for key in ("asset_id", "sha256", "size_bytes", "media_type")})
+        if checked["operation"] == "chunk":
+            return client.call("/v1/assets/" + checked["asset_id"] + "/chunks",
+                               {key: checked[key] for key in ("sha256", "offset", "content_base64", "chunk_sha256")})
+        return client.call("/v1/assets/" + checked["asset_id"] + "/" + checked["sha256"])
     if name == "jiuquest_media_brief":
         _keys(arguments, ("topic",), ("topic",))
         _text(arguments["topic"], "topic", 4000)
@@ -284,8 +471,8 @@ class Server:
                     raise ValueError("protocolVersion is required")
                 self.initialized = True
                 result = {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}},
-                          "serverInfo": {"name": "jiuquest-local-media", "version": "0.1.0"},
-                          "instructions": "Use only private local media services. A queued job is not a completed render. Poll status, preserve unknown outcomes, and obtain coach review before publication. Never upload coach footage or use cloud fallback."}
+                          "serverInfo": {"name": "jiuquest-local-media", "version": "0.2.0"},
+                          "instructions": "Use only private local media services. Stage Media Studio assets only through the authenticated parent transport and verified chunks; never pass paths or URLs. A queued job is not a completed render. Poll status, preserve unknown outcomes, and require review before publication. Never upload coach footage or use cloud fallback."}
             elif not self.ready:
                 reply["error"] = {"code": -32002, "message": "Server not initialized"}
                 return reply
