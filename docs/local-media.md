@@ -15,13 +15,17 @@ For measured installation and render results, see the [8 December 2026 RTX 5080 
 | Athlete illustration | SAM 2.1 helper with local checkpoint, two explicit athlete seeds, corrections, complete source-matched overlays | CUDA/SAM installation, actual masks and overlap review |
 | Quest intro | Trusted API workflow, bounded prompt/seed/frames, single Comfy submission and MP4 retrieval | Installed ComfyUI, weights, reviewed API workflow and measured render |
 | Shot brief | Configured local OpenAI-compatible model endpoint; no fallback | Verified local Kimi or another local model, checkpoint identity and capacity |
-| PAC agent tools | MCP start/status/cancel/result/fetch/brief, with verified local MP4 retrieval | Register through PAC's authenticated local bridge with scoped identity |
+| PAC agent tools | MCP start/status/cancel/result/fetch/brief, verified local MP4 retrieval, and host-only verified asset staging | Register through PAC's authenticated local bridge with scoped identity; see `media-studio-local.md` |
 | Music generation, Whisper, Blender, Wan Animate | Not implemented in this slice | Separate workflow installation and acceptance |
 
 Generated intros are atmosphere, not verified technique demonstrations. The coach
 workflow illustrates recorded movement; SAM does not reconstruct biomechanics.
-Every completed output remains a draft requiring coach review. There is no app
+Every completed output remains a draft requiring the applicable human review; instructional coach outputs still require coach review. There is no app
 publication or automatic upload step.
+
+## Shared Media Studio edits
+
+The separate `media_edit` job kind consumes only staged asset IDs plus exact SHA256 values and renders typed trim/split/reorder/join, timed caption/title and bounded audio operations. It never accepts caller paths, URLs or FFmpeg expressions. See [Local Media Studio edit and PAC transport contract](media-studio-local.md) for the exact request/result schema, staging protocol, limits and required Core rollout dependency. This repository implements the real local renderer and authenticated loopback staging; it does not deploy or enroll the PAC input transport.
 
 ## Host preparation
 

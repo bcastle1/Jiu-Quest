@@ -95,7 +95,8 @@ class ArtifactTests(unittest.TestCase):
     def test_invalid_metadata_blocks_binary_request(self):
         invalid = [dict(metadata(), sha256='x'), dict(metadata(), size_bytes=0),
                    dict(metadata(), size_bytes=True), dict(metadata(), size_bytes=MAX_ARTIFACT_BYTES + 1),
-                   dict(metadata(), media_type='text/html'), dict(metadata(), local_only=False)]
+                   dict(metadata(), media_type='text/html'), dict(metadata(), local_only=False),
+                   dict(metadata(), artifact_state='draft', review_state='review_required', source_lineage={})]
         for item in invalid:
             with self.subTest(metadata=item), service(result=item) as (client, calls):
                 with self.assertRaises(ValueError):

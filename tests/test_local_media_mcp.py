@@ -1,6 +1,7 @@
 """The stdio boundary must stay private and preserve asynchronous outcomes."""
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -98,7 +99,7 @@ class MCPTests(unittest.TestCase):
             self.assertEqual([r["id"] for r in replies], [1, 2, 3, 4])
             self.assertEqual(replies[0]["result"]["protocolVersion"], "2025-06-18")
             tools = replies[1]["result"]["tools"]
-            self.assertEqual(len(tools), 6)
+            self.assertEqual(len(tools), 7)
             for tool in tools:
                 self.assertEqual(tool["inputSchema"]["type"], "object")
             start = json.loads(replies[2]["result"]["content"][0]["text"])
@@ -170,6 +171,9 @@ class MCPTests(unittest.TestCase):
                 ("jiuquest_media_start", {"kind": "quest_intro", "idempotency_key": "1", "options": {"prompt": "x", "frames": 10000}}),
                 ("jiuquest_media_start", {"kind": "coach_lesson", "idempotency_key": "1", "source": "clip.mp4", "options": {"captions": [{"start": 2, "end": 1, "text": "x"}]}}),
                 ("jiuquest_media_start", {"kind": "coach_lesson", "idempotency_key": "1", "source": "clip.mp4", "options": {"music_path": "/etc/passwd"}}),
+                ("jiuquest_media_start", {"kind": "media_edit", "idempotency_key": "1", "source": "caller.mp4", "options": {"clips": []}}),
+                ("jiuquest_media_start", {"kind": "media_edit", "idempotency_key": "1", "options": {"clips": [{"source_id": "clip", "sha256": "a" * 64, "start_seconds": 0, "end_seconds": float("nan")}]} }),
+                ("jiuquest_media_asset_stage", {"operation": "chunk", "asset_id": "clip", "sha256": "a" * 64, "offset": 1, "content_base64": "eA==", "chunk_sha256": hashlib.sha256(b"x").hexdigest()}),
                 ("jiuquest_media_brief", {"topic": "x", "provider": "cloud"}),
                 ([], {}),
             ]

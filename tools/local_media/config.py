@@ -2,10 +2,24 @@
 import ipaddress
 import json
 import math
+import re
 import time
 import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from .edit_contract import (
+    ASSET_ID_PATTERN,
+    MAX_EDIT_CLIPS,
+    MAX_EDIT_DURATION_SECONDS,
+    MAX_EDIT_SOURCE_SECONDS,
+    MAX_EDIT_TEXT_EVENTS,
+    MIN_EDIT_CLIP_SECONDS,
+)
+
+
+ASSET_ID = re.compile(rf"^{ASSET_ID_PATTERN}$")
+SHA256 = re.compile(r"^[a-f0-9]{64}$")
 
 
 def loopback_url(value):
@@ -73,6 +87,82 @@ def admitted(cfg, resource='jiuquest-media'):
         return False
 
 
+def _finite_number(value, error):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(error)
+    return float(value)
+
+
+def _asset_id(value, error):
+    if not isinstance(value, str) or ASSET_ID.fullmatch(value) is None:
+        raise ValueError(error)
+    return value
+
+
+def _sha256(value, error):
+    if not isinstance(value, str) or SHA256.fullmatch(value) is None:
+        raise ValueError(error)
+    return value
+
+
+def _timed_text(rows, name, duration):
+    if not isinstance(rows, list) or len(rows) > MAX_EDIT_TEXT_EVENTS:
+        raise ValueError(name + '_must_be_an_array_maximum_' + str(MAX_EDIT_TEXT_EVENTS))
+    previous = -1.0
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {'start_seconds', 'end_seconds', 'text'}:
+            raise ValueError(name + '_requires_start_seconds_end_seconds_text')
+        start = _finite_number(row['start_seconds'], name + '_times_must_be_finite_numbers')
+        end = _finite_number(row['end_seconds'], name + '_times_must_be_finite_numbers')
+        if not 0 <= start < end <= duration or start < previous:
+            raise ValueError('invalid_' + name + '_time_range')
+        text = row['text']
+        if (not isinstance(text, str) or not 1 <= len(text) <= 500 or not text.strip()
+                or any(ord(char) < 32 and char not in '\n\t\r' for char in text)):
+            raise ValueError(name + '_text_must_be_1_to_500_safe_characters')
+        previous = start
+
+
+def _validate_media_edit(options):
+    allowed = {'clips', 'captions', 'titles', 'preserve_source_audio',
+               'music_id', 'music_sha256', 'music_volume'}
+    if set(options) - allowed:
+        raise ValueError('unsupported_media_edit_option')
+    clips = options.get('clips')
+    if not isinstance(clips, list) or not 1 <= len(clips) <= MAX_EDIT_CLIPS:
+        raise ValueError('media_edit_clips_required_maximum_' + str(MAX_EDIT_CLIPS))
+    total = 0.0
+    for clip in clips:
+        if not isinstance(clip, dict) or set(clip) != {'source_id', 'sha256', 'start_seconds', 'end_seconds'}:
+            raise ValueError('media_edit_clip_requires_source_id_sha256_start_seconds_end_seconds')
+        _asset_id(clip['source_id'], 'invalid_media_edit_source_id')
+        _sha256(clip['sha256'], 'invalid_media_edit_source_sha256')
+        start = _finite_number(clip['start_seconds'], 'media_edit_clip_times_must_be_finite_numbers')
+        end = _finite_number(clip['end_seconds'], 'media_edit_clip_times_must_be_finite_numbers')
+        if not 0 <= start < end <= MAX_EDIT_SOURCE_SECONDS or end - start < MIN_EDIT_CLIP_SECONDS:
+            raise ValueError('invalid_media_edit_clip_range')
+        total += end - start
+        if total > MAX_EDIT_DURATION_SECONDS:
+            raise ValueError('media_edit_exceeds_' + str(MAX_EDIT_DURATION_SECONDS) + '_seconds')
+    preserve = options.get('preserve_source_audio', True)
+    if type(preserve) is not bool:
+        raise ValueError('preserve_source_audio_must_be_boolean')
+    music_fields = {'music_id', 'music_sha256'}
+    present = music_fields & set(options)
+    if present and present != music_fields:
+        raise ValueError('media_edit_music_requires_id_and_sha256')
+    if 'music_volume' in options and present != music_fields:
+        raise ValueError('music_volume_requires_staged_music')
+    if present:
+        _asset_id(options['music_id'], 'invalid_media_edit_music_id')
+        _sha256(options['music_sha256'], 'invalid_media_edit_music_sha256')
+        volume = _finite_number(options.get('music_volume', 0.12), 'music_volume_must_be_finite')
+        if not 0 <= volume <= 1:
+            raise ValueError('music_volume_must_be_between_zero_and_one')
+    _timed_text(options.get('captions', []), 'media_edit_caption', total)
+    _timed_text(options.get('titles', []), 'media_edit_title', total)
+
+
 def validate_request(body, cfg):
     if not isinstance(body, dict) or set(body) - {'idempotency_key', 'kind', 'source', 'options'}:
         raise ValueError('invalid_job_fields')
@@ -112,6 +202,10 @@ def validate_request(body, cfg):
                 raise ValueError('invalid_caption_time_range')
             if not isinstance(caption['text'], str) or not 1 <= len(caption['text']) <= 500:
                 raise ValueError('caption_text_must_be_1_to_500_characters')
+    elif kind == 'media_edit':
+        if 'source' in body:
+            raise ValueError('media_edit_accepts_only_staged_asset_ids')
+        _validate_media_edit(options)
     elif kind == 'quest_intro':
         if 'source' in body or not set(options) <= {'prompt', 'seed', 'frames'}:
             raise ValueError('intro_accepts_only_prompt_seed_frames')

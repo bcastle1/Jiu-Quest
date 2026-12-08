@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 from http.client import HTTPException
 import os
 from pathlib import Path
@@ -44,6 +45,36 @@ def _matches(path, size, digest):
         return hashlib.file_digest(stream, 'sha256').hexdigest() == digest
 
 
+def _lineage(value):
+    if not isinstance(value, dict) or set(value) != {'clips', 'music'}:
+        raise ValueError('media edit result requires exact source lineage')
+    clips = value['clips']
+    if not isinstance(clips, list) or not 1 <= len(clips) <= 64:
+        raise ValueError('media edit result requires bounded clip lineage')
+    for clip in clips:
+        if (not isinstance(clip, dict)
+                or set(clip) != {'source_id', 'sha256', 'start_seconds', 'end_seconds'}
+                or not isinstance(clip['source_id'], str)
+                or re.fullmatch('[A-Za-z0-9][A-Za-z0-9_-]{0,79}', clip['source_id']) is None
+                or not isinstance(clip['sha256'], str) or re.fullmatch('[a-f0-9]{64}', clip['sha256']) is None):
+            raise ValueError('invalid media edit clip lineage')
+        start, end = clip['start_seconds'], clip['end_seconds']
+        if (isinstance(start, bool) or isinstance(end, bool)
+                or not isinstance(start, (int, float)) or not isinstance(end, (int, float))
+                or not math.isfinite(start) or not math.isfinite(end) or not 0 <= start < end <= 3600):
+            raise ValueError('invalid media edit clip lineage range')
+    music = value['music']
+    if music is not None:
+        if (not isinstance(music, dict) or set(music) != {'music_id', 'sha256', 'volume'}
+                or not isinstance(music['music_id'], str)
+                or re.fullmatch('[A-Za-z0-9][A-Za-z0-9_-]{0,79}', music['music_id']) is None
+                or not isinstance(music['sha256'], str) or re.fullmatch('[a-f0-9]{64}', music['sha256']) is None
+                or isinstance(music['volume'], bool) or not isinstance(music['volume'], (int, float))
+                or not math.isfinite(music['volume']) or not 0 <= music['volume'] <= 1):
+            raise ValueError('invalid media edit music lineage')
+    return value
+
+
 def fetch_artifact(client, job_id, outbox):
     """Fetch once, verify bytes, atomically publish locally, and never upload.
 
@@ -71,11 +102,19 @@ def _fetch_artifact(client, job_id, outbox):
         raise ValueError('artifact result requires a SHA256 digest')
     if metadata.get('media_type') != 'video/mp4' or metadata.get('local_only') is not True:
         raise ValueError('artifact result must identify a private local MP4')
-    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     destination = directory / ('jiuquest-' + job_id + '.mp4')
     result = {'job_id': job_id, 'local_path': str(destination), 'size_bytes': size,
-              'sha256': digest, 'media_type': 'video/mp4',
-              'coach_review_required': True, 'published': False}
+              'sha256': digest, 'media_type': 'video/mp4', 'published': False}
+    edit_fields = {'artifact_state', 'review_state', 'source_lineage'} & set(metadata)
+    if edit_fields:
+        if metadata.get('artifact_state') != 'draft' or metadata.get('review_state') != 'review_required':
+            raise ValueError('invalid media edit draft state')
+        result.update({'artifact_state': 'draft', 'review_state': 'review_required',
+                       'source_lineage': _lineage(metadata.get('source_lineage')),
+                       'coach_review_required': False})
+    else:
+        result['coach_review_required'] = True
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     if destination.exists() or destination.is_symlink():
         if _matches(destination, size, digest):
             return result
