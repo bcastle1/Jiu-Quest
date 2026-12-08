@@ -56,6 +56,34 @@ function playerPaths(manifest) {
   return [...files, 'build-manifest.json', 'build-privacy-check.json', 'build-source.json'];
 }
 
+// Unity adds the boot.config build GUID to its model requests. Read the GUID
+// from the installed player's own archive so a browser preload uses the same URL.
+export function unityModelPreload(root = REPO) {
+  try {
+    const output = path.join(root, 'public/unity');
+    const manifest = json(path.join(output, 'build-manifest.json'));
+    const [, dataFile] = playerPaths(manifest);
+    const data = zlib.gunzipSync(fs.readFileSync(path.join(output, dataFile)), { maxOutputLength: 128 * 1024 * 1024 });
+    if (data.toString('ascii', 0, 16) !== 'UnityWebData1.0\0') return null;
+    const headerEnd = data.readUInt32LE(16);
+    if (headerEnd > data.length) return null;
+    for (let at = 20; at + 12 <= headerEnd;) {
+      const offset = data.readUInt32LE(at);
+      const length = data.readUInt32LE(at + 4);
+      const nameEnd = at + 12 + data.readUInt32LE(at + 8);
+      if (nameEnd > headerEnd || offset < headerEnd || offset + length > data.length) return null;
+      if (data.toString('utf8', at + 12, nameEnd) === 'boot.config') {
+        const buildGuid = /^build-guid=([a-f0-9]{32})\r?$/m.exec(data.toString('utf8', offset, offset + length))?.[1];
+        return buildGuid ? { dataUrl: manifest.dataUrl, buildGuid } : null;
+      }
+      at = nameEnd;
+    }
+  } catch {
+    // Local development and mock players can run without installed release data.
+  }
+  return null;
+}
+
 function clipPaths(manifest) {
   const moves = manifest.supportedMoves;
   if (!Array.isArray(moves) || moves.length !== 16 || new Set(moves).size !== 16 || moves.some((move) => !/^[a-z_]+$/.test(move))) fail('Unexpected authored move inventory.');

@@ -129,6 +129,7 @@ try {
       await picture(stage, 'fitted-pair-receiving');
     },
   });
+  await context.close();
   // A first-time visitor must get their two independently selected lower-face
   // styles on the very first Unity model request. Restricted browsers can still
   // start and operate the original scene when service workers are disabled.
@@ -146,7 +147,15 @@ try {
       await first.goto(base);
       await first.getByRole('button',{name:'Training',exact:true}).click();
       const stage = first.locator('.training-animation-card .unity-stage');
-      await stage.and(first.locator('[data-unity-status="ready"], [data-unity-status="error"]')).waitFor({timeout:110000});
+      try {
+        await stage.and(first.locator('[data-unity-status="ready"], [data-unity-status="error"]')).waitFor({timeout:110000});
+      } catch (error) {
+        console.error('First Training visit', {
+          serviceWorkers, stage: await stage.allTextContents(),
+          assets: assets.filter(row => /\.glb$|\.unityweb$/.test(row.path)).slice(-12),
+        });
+        throw error;
+      }
       assert.equal(await stage.getAttribute('data-unity-status'),'ready',await stage.innerText());
       const selected=assets.filter(row=>row.path.includes('~g1~'));
       if (serviceWorkers==='allow') {
