@@ -5,6 +5,8 @@ authenticated local job API, durable single-worker queue, source-preserving coac
 MP4 export, optional SAM 2.1 overlays, a ComfyUI adapter, and a local stdio MCP
 connection. Nothing in the public web app calls a workstation or holds its token.
 
+For measured installation and render results, see the [8 December 2026 RTX 5080 host acceptance record](local-media-host-acceptance-2026-12-08.md). PAC enrollment and end-to-end acceptance remain pending in that record.
+
 ## What works and what remains
 
 | Capability | Implementation | Host acceptance still required |
