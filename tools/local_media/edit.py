@@ -21,6 +21,10 @@ from .edit_contract import (
 )
 
 
+# Accept only direct media containers; playlists must not resolve local files.
+_INPUT_FORMATS = "mov,matroska,webm,avi,mpeg,mpegvideo,mp3,wav,flac,ogg,aac"
+
+
 def _offline_env():
     blocked = {"ALL_PROXY", "FTP_PROXY", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
                "all_proxy", "ftp_proxy", "http_proxy", "https_proxy", "no_proxy"}
@@ -40,6 +44,7 @@ def _probe(path: Path):
     try:
         raw = json.loads(_run([
             "ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe",
+            "-format_whitelist", _INPUT_FORMATS,
             "-show_streams", "-show_format", "-of", "json", str(path),
         ], timeout=60))
     except (ValueError, KeyError, TypeError, json.JSONDecodeError):
@@ -243,11 +248,13 @@ def render_edit(asset_store, output: Path, options: dict) -> dict:
         rendered = temporary / "render.mp4"
         args = ["ffmpeg", "-v", "error", "-nostdin", "-n"]
         for snapshot, _ in unique:
-            args += ["-protocol_whitelist", "file,pipe", "-i", str(snapshot)]
+            args += ["-protocol_whitelist", "file,pipe", "-format_whitelist", _INPUT_FORMATS,
+                     "-i", str(snapshot)]
         music_input = None
         if music:
             music_input = len(unique)
-            args += ["-stream_loop", "-1", "-protocol_whitelist", "file,pipe", "-i", str(music[0])]
+            args += ["-stream_loop", "-1", "-protocol_whitelist", "file,pipe",
+                     "-format_whitelist", _INPUT_FORMATS, "-i", str(music[0])]
 
         filters = []
         for index, clip in enumerate(clips):
