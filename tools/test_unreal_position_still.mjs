@@ -50,6 +50,8 @@ const POINTS = {
   otherJacket: [0.68642, 0.32685], otherPants: [0.75247, 0.59907], otherBelt: [0.77716, 0.41574],
   leadFace: [0.41790, 0.22222],
 };
+// The fitted head puts the same cheek 22 pixels back and 19 down on the 1620×1080 plate.
+const PAINTED_POINTS = { ...POINTS, leadFace: [POINTS.leadFace[0] - 22 / 1620, POINTS.leadFace[1] + 19 / 1080] };
 let browser, server, page, blockedLayer = null;
 
 async function staticSite() {
@@ -159,7 +161,7 @@ async function inspect(stage) {
 // and what base + layer x color says it should be, read from the same files.
 async function painted(stage, label) {
   const data = (await stage.locator('.unreal-position-still').screenshot()).toString('base64');
-  const colors = await page.evaluate(async ({ data, points, layers }) => {
+  const colors = await page.evaluate(async ({ data, points, paintedPoints, layers }) => {
     const pixelsOf = async (source) => {
       const image = new Image();
       image.src = source;
@@ -185,11 +187,11 @@ async function painted(stage, label) {
     const shot = await pixelsOf(probe.src);
     const files = Object.fromEntries(await Promise.all(Object.entries(layers).map(async ([name, url]) => [name, await pixelsOf(url)])));
     return Object.fromEntries(Object.entries(points).map(([name, point]) => [name, {
-      painted: shot(point, 2).map(Math.round),
+      painted: shot(paintedPoints[name], 2).map(Math.round),
       base: files.base(point, 2),
       layers: Object.fromEntries(Object.keys(layers).filter((layer) => layer !== 'base').map((layer) => [layer, files[layer](point, 2)])),
     }]));
-  }, { data, points: POINTS, layers: STILL.layers });
+  }, { data, points: POINTS, paintedPoints: PAINTED_POINTS, layers: STILL.layers });
   samples.push({ label, colors: Object.fromEntries(Object.entries(colors).map(([name, value]) => [name, value.painted])) });
   return colors;
 }

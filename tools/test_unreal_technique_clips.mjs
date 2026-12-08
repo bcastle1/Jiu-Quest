@@ -223,7 +223,7 @@ const openTraining = async (base, search = '') => {
 // Waits until the position picture under the Unity-unavailable note in `scope`
 // has loaded (or given up), so its text has settled.
 const settledPicture = (scope) => page.waitForFunction((selector) => ['ready', 'error'].includes(document.querySelector(`${selector} .unity-unavailable .grappling-snapshot-stage`)?.dataset.ready), scope, { timeout: 15000 });
-const movingStandingReference = () => waitForMovingStance(page, { moveId: 'standing_stance', camera: 'side' }, `${CARD} .unity-unavailable`);
+const movingStandingReference = () => waitForMovingStance(page, { moveId: 'stance_karate', camera: 'side' }, `${CARD} .unity-unavailable`);
 
 // What Training's picture card shows: the heading, the line under it, all of
 // its text, and which stages it holds.

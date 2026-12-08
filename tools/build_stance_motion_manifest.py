@@ -93,6 +93,8 @@ def main(config,repo):
         proof=raw.pop("verification")
         url=raw["motion"]["atlas"]
         local=repo/"public"/url.lstrip("/")
+        if raw["moveId"] == "match_greeting" and not local.is_file():
+            local = repo/"tools"/"assets"/"standing-reference"/local.name
         assert hashlib.sha256(local.read_bytes()).hexdigest()==proof["atlasSha256"]
         key='/'.join([raw["moveId"],raw["performerSide"]+'-'+raw["camera"]])
         assert key not in pins
@@ -127,6 +129,9 @@ def main(config,repo):
                 entry["wardrobe"]=None
                 entry["sourceCrop"]=[510,255,1620,1080]
                 if raw.get("bodyFits"):entry["bodyFits"]=raw["bodyFits"]
+        if raw["moveId"] == "match_greeting":
+            from build_standing_reference_neck import fit_greeting_motion
+            fit_greeting_motion(raw, proof, repo/"public", local)
         proof["wardrobeSources"] = {frame:read(root,receipt) for frame,receipt in source["wardrobeSources"].items()}
         movie = read(root,source["nativeReport"])
         proof["matchedWardrobeFrames"] = match_wardrobe_sources(raw,movie,proof["wardrobeSources"])

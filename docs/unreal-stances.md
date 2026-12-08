@@ -20,13 +20,9 @@ The Arena's side and front wrestling loops use the paired Unreal camera renders.
 
 The paired pose and fingers are recorded in `tools/unreal_standing_portrait.json`. The native wardrobe passes distinguish each actor’s body, jacket, trousers, belt and hair. `tools/build_stance_motion_manifest.py` binds those camera registrations to their verified native motion. The six fitted body presets use measurements from the same camera as the garment and silhouette. The greeting and Capoeira also sample the fingers and sleeves as the wrists turn. `tools/standing_motion_receipts.json` records the source frames and rig comparisons.
 
-`stanceLoop(fighterStance, opponentStance)` picks the loop:
+`stanceLoop(fighterStance, opponentStance)` reads both saved choices. Two wrestlers share the neutral loop. When one athlete uses a named stance, the Arena plays that athlete’s Unreal take. Sumo and Sambo have dedicated side-view takes for the rival. For the other rival stances, the renderer exchanges the cast and mirrors the fighter take so the rival faces the player and wears the saved rival appearance.
 
-1. the player's stance, when Unreal has rendered it;
-2. otherwise a rival's stance, but only beside a player in the wrestling stance, because one clip holds one named stance;
-3. otherwise `standing_stance`.
-
-Published so far: `standing_stance` (both athletes, side and front views). For the player, all six named stances: `stance_sumo`, `stance_sambo`, `stance_boxing` and `stance_muay_thai` in side and front views, and `stance_karate` and `stance_capoeira` in the side view only, so the stage shows no camera buttons for those two. For a rival, `stance_sumo` and `stance_sambo` in the side view; a rival who holds any other stance is shown in the wrestling stance. No entry clip is published.
+When both athletes use named stances, the side camera shows each athlete performing their own loop. Each loop keeps its original duration. The front camera is available for single takes that have a front view. The paired side view also supports identical choices, such as two Muay Thai guards.
 
 Every loop is 1280 by 720 at 30 frames a second. Wrestling, Sumo, Sambo and Karate run for 54 frames (1.8 seconds). The Boxer Shell and Capoeira Rhythm run for 96 frames (3.2 seconds). The filmed Boxer Shell keeps its captured rhythm with an additional upper-body shift in each camera. The Muay Thai Guard runs for 87 frames (2.9 seconds).
 

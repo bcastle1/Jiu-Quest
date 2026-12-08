@@ -4,6 +4,16 @@ import eyeTiles from './standingEyeTiles.json' with { type: 'json' };
 // These fitted plates and gaze tiles were photographed against the previous side pose.
 const fittedSequence = '/Game/StandingPortrait_20261205_v3final/LS_StandingReference';
 
+// The current neutral side camera has its own collar and head registration.
+// Fit the fully dressed subject so hair, skin and collar stay in the same pose.
+export const referenceNeckFit = {
+  sequence: '/Game/StandingPortrait_20261206_v4a/LS_StandingReference',
+  grid: new URL('./standingReferenceNeck.png', import.meta.url).href,
+  bounds: [430, 0, 800, 348],
+  fraction: .04,
+  scale: .04 * 1620 / 255,
+};
+
 function place(box, still) {
   const [x, y, width, height] = box;
   return {

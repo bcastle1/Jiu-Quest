@@ -16,12 +16,11 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
-import { defaultNpcs } from '../src/storage.js';
-import { UNREAL_STANCES, findStance, stanceLoop } from '../src/unreal/stances.js';
+import { DEFAULT_STANCE, UNREAL_STANCES, findStance, stanceLoop } from '../src/unreal/stances.js';
 import { findUnrealClip, unrealClipViews } from '../src/unreal/techniqueClips.js';
 import { arenaPlaybackClip } from '../src/arena/playbackClip.js';
 import { runnerNetwork } from './runner_network.mjs';
-import { waitForMovingStance, watchStandingLoop } from './standing_animation_browser.mjs';
+import { seedRivalStance, waitForMovingStance, watchStandingLoop } from './standing_animation_browser.mjs';
 import { findStandingMotion } from '../src/unreal/standingMotion.js';
 
 const root = resolve('dist');
@@ -32,8 +31,6 @@ const runner = runnerNetwork('stance-picker');
 const browserOptions = { headless: true, args: ['--enable-unsafe-swiftshader'], ...(process.env.JIUQUEST_BROWSER_CHANNEL ? { channel: process.env.JIUQUEST_BROWSER_CHANNEL } : {}), ...(process.env.JIUQUEST_BROWSER_EXECUTABLE ? { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE } : {}) };
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
 const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'The stance picker in desktop Chromium, with phone viewport emulation. No Unreal runtime, stream or physical device.' };
-// The first rival is the one the Arena opens with.
-const RIVAL_STANCE = defaultNpcs[0].stance;
 const LABELS = UNREAL_STANCES.map((stance) => stance.label);
 let browser, server, page;
 
@@ -54,8 +51,9 @@ async function staticSite() {
   return `http://127.0.0.1:${server.address().port}`;
 }
 
-async function open(options) {
+async function open(options, rivalStance = DEFAULT_STANCE) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
+  await seedRivalStance(context, rivalStance);
   page = await context.newPage();
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() !== 'error') return; const entry = { text: message.text(), location: message.location() }; if (!runner.take(entry)) consoleErrors.push(entry); });
@@ -109,7 +107,7 @@ async function capture(name) {
 // The clip on the stage is the one this stance leads to, it is playing, and the
 // note is there exactly when the clip cannot show the stance asked for.
 async function shows(stance, label) {
-  const choice = stanceLoop(stance, RIVAL_STANCE);
+  const choice = stanceLoop(stance, DEFAULT_STANCE);
   const clip = arenaPlaybackClip(findUnrealClip(choice.moveId, choice.performerSide));
   assert.ok(clip, `${stance} leads to a published clip`);
   await waitForMovingStance(page, clip);
@@ -215,7 +213,7 @@ try {
   // highest head to 6 rows below the lowest foot (MEASURED_ROWS), with the usual trim, except a
   // view whose feet reach below that trim, which is trimmed from the top (UnrealClipStage.css).
   const withFront = UNREAL_STANCES.filter((stance) => {
-    const loop = stanceLoop(stance.stance, RIVAL_STANCE);
+    const loop = stanceLoop(stance.stance, DEFAULT_STANCE);
     return findUnrealClip(loop.moveId, loop.performerSide, 'front');
   });
   assert.deepEqual(withFront.map((stance) => stance.label), ['Wrestling Stance', 'Sumo Base', 'Boxer Shell', 'Muay Thai Guard', 'Sambo Crouch'], 'the stances whose loops have a front view; the karate stance and the capoeira rhythm have the side view only');
@@ -254,7 +252,7 @@ try {
   layouts.push({ stanceViews: viewsSeen });
   const fromTop = viewsSeen.filter((seen) => seen.rows.position === TOP_TRIM);
   const ranges = (seen) => [...new Set(seen.map(({ rows }) => `${rows.first} to ${rows.last}`))].join(' or ');
-  checks.push(`Each stance with a front view (${withFront.map((stance) => { const loop = stanceLoop(stance.stance, RIVAL_STANCE); return `${stance.label}: ${unrealClipViews(loop.moveId, loop.performerSide).map((view) => `${view.camera} ${view.frames} frames`).join(', ')}`; }).join('; ')}) shows the Side and Front buttons; each view plays to the end of its loop and starts again, and Side brings the side view back. At 1440 by 900 every view shows its measured heads and feet whole: ${[...new Set(fromTop.map((seen) => `${seen.stance} ${seen.video.endsWith('-front.mp4') ? 'front' : 'side'}`))].join(' and ')} rows ${ranges(fromTop)} of 720, trimmed from the top for the near foot, and every other view the usual rows ${ranges(viewsSeen.filter((seen) => seen.rows.position !== TOP_TRIM))}.`);
+  checks.push(`Each stance with a front view (${withFront.map((stance) => { const loop = stanceLoop(stance.stance, DEFAULT_STANCE); return `${stance.label}: ${unrealClipViews(loop.moveId, loop.performerSide).map((view) => `${view.camera} ${view.frames} frames`).join(', ')}`; }).join('; ')}) shows the Side and Front buttons; each view plays to the end of its loop and starts again, and Side brings the side view back. At 1440 by 900 every view shows its measured heads and feet whole: ${[...new Set(fromTop.map((seen) => `${seen.stance} ${seen.video.endsWith('-front.mp4') ? 'front' : 'side'}`))].join(' and ')} rows ${ranges(fromTop)} of 720, trimmed from the top for the near foot, and every other view the usual rows ${ranges(viewsSeen.filter((seen) => seen.rows.position !== TOP_TRIM))}.`);
   await desktop.close();
 
   // ---- A match: the picker stays through the first sequence, then leaves ----
@@ -286,6 +284,28 @@ try {
   assert.equal(await picker().count(), 0);
   checks.push('The picker stays while the athletes are on their feet, also beside the match greeting, which a new stance ends; it leaves once an exchange settles or a start is off the feet.');
   await match.close();
+
+  const edited = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, 'muay thai guard');
+  await page.goto(base);
+  await nav('Arena');
+  const rivalGuard = loopStage().locator('[data-stance-role="opponent"][data-move="stance_muay_thai"]');
+  const boxer = loopStage().locator('[data-stance-role="fighter"][data-move="stance_boxing"]');
+  await radio('Boxer Shell').check();
+  await boxer.and(page.locator('[data-ready="true"]')).waitFor();
+  await rivalGuard.and(page.locator('[data-ready="true"]')).waitFor();
+  await page.reload();
+  await nav('Arena');
+  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await boxer.and(page.locator('[data-ready="true"]')).waitFor();
+  await rivalGuard.and(page.locator('[data-ready="true"]')).waitFor();
+  assert.equal(await rivalGuard.getAttribute('data-frame'), '0');
+  await loopStage().getByRole('button', { name: 'Play', exact: true }).click();
+  for (const actor of [boxer, rivalGuard]) {
+    await actor.and(page.locator(':not([data-frame="0"])')).waitFor();
+  }
+  await capture('ryu-muay-thai-against-boxer');
+  checks.push('Ryu keeps his saved Muay Thai Guard alongside the player’s Boxer Shell after reloading and starting a match. Both animations play.');
+  await edited.close();
 
   // ---- Phones ----
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {

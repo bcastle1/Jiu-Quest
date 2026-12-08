@@ -46,7 +46,7 @@
   background: #000;
 }
 
-.unreal-clip-viewport :is(video, .stance-animation-canvas, .technique-face-canvas) {
+.unreal-clip-viewport :is(video, .stance-animation-canvas, .stance-mat-canvas, .technique-face-canvas) {
   display: block;
   width: 100%;
   height: 100%;
@@ -54,6 +54,13 @@
   /* When the picture is trimmed, keep the feet: take more from the empty top. */
   object-position: 50% 70%;
 }
+
+.unreal-clip-viewport [data-mirrored='true'] { transform: scaleX(-1); }
+.unreal-clip-viewport :is(.stance-mat-canvas, [data-stance-role]) { position: absolute; inset: 0; }
+.unreal-clip-viewport .stance-mat-canvas[data-source-role='lead'] { clip-path: inset(0 50% 0 0); }
+.unreal-clip-viewport .stance-mat-canvas[data-source-role='other'] { clip-path: inset(0 0 0 50%); }
+.unreal-clip-viewport [data-stance-role] { z-index: 1; }
+.unreal-clip-stage[data-opponent-move] .stance-loading { z-index: 2; }
 
 .unreal-clip-viewport .technique-face-canvas {
   position: absolute;

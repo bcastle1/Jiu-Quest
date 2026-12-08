@@ -148,7 +148,7 @@ test('the Arena shows the clip only for an unsettled standing position, and neve
   assert.match(stage, /const idleClip = idleStanding && !personalized && engine !== 'unreal' && findUnrealClip\(idle\.moveId, idle\.performerSide\);/);
   // `usual` is the picture without a match moment: the stance loop for an
   // unsettled standing position, else the technique's clip or the engine stage.
-  assert.match(stage, /const usual = idleClip\s+\? <UnrealClipStage key="stance" moveId=\{idle\.moveId\} performerSide=\{idle\.performerSide\} moveLabel=\{IDLE_CLIP\.label\} [^>]*fallback=\{props\.fallback\} \/>/);
+  assert.match(stage, /const usual = idleClip\s+\? <UnrealClipStage key="stance" [^>]*opponentMoveId=\{idle\.opponentMoveId\} [^>]*fallback=\{props\.fallback\} \/>/);
   // A technique shows its clip only when the picture rule says so (its behaviour is in
   // tests/unrealTechniquePicture.test.js), starts again for each new exchange, and hands
   // over to the same stage when it cannot play.

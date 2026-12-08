@@ -13,7 +13,7 @@ import { UNREAL_CLIPS, findUnrealClip } from '../src/unreal/techniqueClips.js';
 import { MATCH_MOMENT_CLIP } from './import_unreal_clips.mjs';
 import { checkLegend, legendLines } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
-import { waitForMovingStance } from './standing_animation_browser.mjs';
+import { seedRivalStance, waitForMovingStance } from './standing_animation_browser.mjs';
 import { findStandingMotion } from '../src/unreal/standingMotion.js';
 
 const dist = resolve(process.env.JIUQUEST_BROWSER_DIST || 'dist');
@@ -25,7 +25,6 @@ const runner = runnerNetwork('match-moments');
 const browserOptions = { headless: true, args: ['--enable-unsafe-swiftshader'], ...(process.env.JIUQUEST_BROWSER_CHANNEL ? { channel: process.env.JIUQUEST_BROWSER_CHANNEL } : {}), ...(process.env.JIUQUEST_BROWSER_EXECUTABLE ? { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE } : {}) };
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.wasm': 'application/wasm', '.data': 'application/octet-stream', '.glb': 'model/gltf-binary' };
 const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'The personalized standing greeting and fixture result movies in desktop Chromium, with phone viewport and touch emulation.' };
-const STORAGE_KEY = 'jiuquest:v1';
 const MAT = '.mat-window';
 // A wide screen with a mouse, and a phone with touch.
 const SIZES = [
@@ -48,8 +47,8 @@ const LOSING_TECHNIQUE = 'Protect Your Position';
 // Math.random is replaced by this seeded generator, so a run repeats and the
 // test bundle and the release build play the same match.
 const SEED = 20261115;
-// The stance loop the Arena opens on for a new fighter against the first rival.
-const IDLE = stanceLoop(DEFAULT_STANCE, defaultNpcs[0].stance);
+// The greeting opens and closes on a pair in the neutral wrestling loop.
+const IDLE = stanceLoop(DEFAULT_STANCE, DEFAULT_STANCE);
 const IDLE_CLIP = arenaPlaybackClip(findUnrealClip(IDLE.moveId, IDLE.performerSide));
 const FIXTURE_SECONDS = IDLE_CLIP.frames / IDLE_CLIP.fps;
 let browser, server, page, size, bundle, base, bundles = {}, fixtures = [], momentRequests = [];
@@ -161,7 +160,7 @@ function watchPage() {
 async function open({ saved = null, blocked = [], reducedMotion = 'no-preference', release = false } = {}) {
   bundle = release ? dist : bundles.moments;
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion, ...size.options });
-  if (saved) await context.addInitScript(({ key, value }) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem(key, value); } }, { key: STORAGE_KEY, value: JSON.stringify(saved) });
+  await seedRivalStance(context, DEFAULT_STANCE, saved);
   await context.addInitScript((seed) => {
     let state = seed >>> 0;
     Math.random = () => {
@@ -388,7 +387,7 @@ async function greetingScopes() {
       await openArena();
       await page.getByRole('radio',{name:stance,exact:true}).check();
       if (camera==='front') await press(stanceStage().getByRole('button',{name:'Front',exact:true}));
-      const choice = stanceLoop(stance.toLowerCase(),defaultNpcs[0].stance);
+      const choice = stanceLoop(stance.toLowerCase(), DEFAULT_STANCE);
       const clip = findUnrealClip(choice.moveId,choice.performerSide,camera);
       await waitForMovingStance(page,clip);
       await press(button('Standing Start'));
@@ -511,8 +510,13 @@ async function playToTheEnd({ techniqueName, rival = null, expectToggle }) {
 
 // What the mat window shows under its header, with nothing that differs from
 // one page load to the next.
-const matPicture = () => page.locator(MAT).evaluate((mat) => [...mat.children].filter((child) => !child.matches('.mat-window-header')).map((child) => child.outerHTML
-  .replace(/\s(id|for|aria-labelledby|aria-describedby)="[^"]*"/g, ' $1="…"')).join('\n'));
+const matPicture = () => page.locator(MAT).evaluate((mat) => {
+  let html = [...mat.children].filter(child => !child.matches('.mat-window-header')).map(child => child.outerHTML).join('\n');
+  for (const filter of mat.querySelectorAll('filter[id]')) {
+    html = html.replaceAll(`url(&quot;#${filter.id}&quot;)`, 'url(#…)');
+  }
+  return html.replace(/\s(id|for|aria-labelledby|aria-describedby)="[^"]*"/g, ' $1="…"');
+});
 const pictureReady = () => page.waitForFunction((selector) => {
   const stage = document.querySelector(`${selector} .grappling-snapshot-stage`);
   return Boolean(stage) && ['ready', 'error'].includes(stage.dataset.ready);

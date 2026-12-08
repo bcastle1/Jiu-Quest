@@ -64,19 +64,27 @@ export function findStance(stance) {
 //   moveId, performerSide  which clip to play
 //   stance                 the player's stance, as asked for
 //   exact                  true when the clip shows the player in that stance
-// The player's own stance comes first. A rival's stance is shown only when the
-// player is in the standard one, because a clip holds one named stance.
+// A single take has one named stance. Two named stances use one native take
+// per athlete. A fighter take can be mirrored with the cast exchanged when
+// the rival's stance has no dedicated opponent take.
 export function stanceLoop(fighterStance, opponentStance, find = findUnrealClip) {
   const mine = findStance(fighterStance);
   const theirs = findStance(opponentStance);
-  const standard = { moveId: STANDARD_STANCE_MOVE, performerSide: 'fighter', stance: mine.stance, exact: mine.stance === DEFAULT_STANCE };
-  if (mine.stance !== DEFAULT_STANCE) {
-    return find(mine.loopMoveId, 'fighter') ? { moveId: mine.loopMoveId, performerSide: 'fighter', stance: mine.stance, exact: true } : standard;
-  }
-  if (theirs.stance !== DEFAULT_STANCE && find(theirs.loopMoveId, 'opponent')) {
-    return { moveId: theirs.loopMoveId, performerSide: 'opponent', stance: mine.stance, exact: true };
-  }
-  return standard;
+  const fighter = mine.stance !== DEFAULT_STANCE && find(mine.loopMoveId, 'fighter');
+  const opponent = theirs.stance !== DEFAULT_STANCE &&
+    (find(theirs.loopMoveId, 'opponent') || find(theirs.loopMoveId, 'fighter'));
+  const choice = {
+    moveId: fighter ? mine.loopMoveId : STANDARD_STANCE_MOVE,
+    performerSide: 'fighter',
+    stance: mine.stance,
+    exact: Boolean(fighter) || mine.stance === DEFAULT_STANCE,
+  };
+  if (!opponent) return choice;
+  if (fighter) return { ...choice, opponentMoveId: opponent.moveId, opponentPerformerSide: opponent.performerSide };
+  return {
+    ...choice, moveId: opponent.moveId, performerSide: opponent.performerSide,
+    ...(opponent.performerSide === 'fighter' && { mirrored: true }),
+  };
 }
 
 // The clip that takes the player from their stance into the standard one before
