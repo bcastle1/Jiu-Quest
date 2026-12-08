@@ -219,6 +219,21 @@ the API; a new intentional request needs a new idempotency key.
 
 ## Verification and next host acceptance
 
+Once the private configuration and local API exist, run this read-only readiness
+check on the selected RTX 5080 (use `py -3.12` on Windows if appropriate):
+
+```sh
+python3 -m tools.local_media.doctor --config /private/jiuquest/config.json
+```
+
+It checks Python, FFmpeg/FFprobe, captions, the 5080, the capacity grant, API
+authentication, workflow node availability and the pinned models in Comfy's
+installed-file menus. It performs only local inventory and authenticated
+loopback GETs, without installing, rendering or altering jobs. A failed check
+returns exit code 1; exception text and service secrets are omitted. Even a
+passing inventory explicitly leaves `activation_verified` false until actual
+rendering, PAC registration, network isolation and coach review are established.
+
 Run `python3 -m unittest discover -s tests -p 'test_local_media*.py' -v`.
 Tests cover real FFmpeg exports and overlays, the complete local queued coach
 job, API/MCP integration, idempotency, auth, path boundaries, queue recovery,
