@@ -94,7 +94,7 @@ export default function UnityGrapplingStage({ moveId, moveLabel, performerSide =
     setPlayback({ playing: false, progress: 0 });
     bridge.setScene(sceneRef.current, !document.hidden && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     createUnityPlayer(canvas, {
-      cast, facialHair:[whiteHair,blueHair],
+      cast, facialHair:[whiteHair,blueHair], initialMove: sceneRef.current.moveId,
       signal: controller.signal,
       onProgress: loadState.progress,
       onError: loadState.fail,
