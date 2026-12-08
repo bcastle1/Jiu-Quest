@@ -87,6 +87,29 @@ class WindowsHostTests(unittest.TestCase):
         with patch.object(host, "active_rules", return_value=snapshot):
             host.validate_isolation(self.paths)
 
+    def test_any_remote_block_still_requires_positive_loopback_receipt(self):
+        snapshot = self.isolation()
+        snapshot["rules"][0]["remote_addresses"] = ["Any"]
+        with patch.object(host, "active_rules", return_value=snapshot):
+            host.validate_isolation(self.paths)
+            receipt_path = self.root / "network-isolation.json"
+            receipt = host.read_json(receipt_path)
+            receipt["probes"]["media_loopback_connected"] = False
+            self.write(receipt_path, receipt)
+            with self.assertRaisesRegex(host.HostBlocked, "network_probes_required"):
+                host.validate_isolation(self.paths)
+
+    def test_any_remote_block_keeps_other_firewall_requirements(self):
+        for field, value in (("remote_ports", ["443"]), ("action", "Allow"),
+                             ("remote_addresses", ["Any", "::/0"])):
+            with self.subTest(field=field):
+                snapshot = self.isolation()
+                snapshot["rules"][0]["remote_addresses"] = ["Any"]
+                snapshot["rules"][0][field] = value
+                with patch.object(host, "active_rules", return_value=snapshot):
+                    with self.assertRaises((host.HostBlocked, ValueError)):
+                        host.validate_isolation(self.paths)
+
     def test_isolation_requires_enabled_profiles_all_programs_and_ranges(self):
         for problem in ("disabled_profile", "missing_program", "loopback_block", "ipv6_gap", "restricted_port"):
             with self.subTest(problem=problem):

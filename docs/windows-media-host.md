@@ -56,9 +56,13 @@ The helper rechecks those named rules in Windows Firewall's ActiveStore before
 starting children. All profiles must be enabled, all seven executables covered,
 and rules must block outbound traffic on all profiles without protocol, port,
 interface, service, local-address or security restrictions. Remote addresses
-must cover exactly `0.0.0.0-126.255.255.255`,
-`128.0.0.0-255.255.255.255` and `::/0` (equivalent normalized ranges are accepted).
-The verified IPv4 loopback remains usable. The helper never creates rules,
+must either be exactly `Any`, or cover exactly
+`0.0.0.0-126.255.255.255`, `128.0.0.0-255.255.255.255` and `::/0`
+(equivalent normalized ranges are accepted). Some Windows versions reject the
+explicit ranges. An `Any` block is accepted only with all mandatory successful
+network probes, including actual positive IPv4 loopback reachability under the
+installed rules. Do not infer loopback exemption from the rule's address field:
+prove it on the target host and record the result before activation. The helper never creates rules,
 changes global profiles or manufactures a receipt. A receipt is an operator
 record; it is not an independent firewall attestation or ongoing egress probe.
 

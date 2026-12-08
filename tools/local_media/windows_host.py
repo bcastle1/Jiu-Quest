@@ -267,7 +267,10 @@ def validate_isolation(paths):
                 and rule["authentication"] == "NotRequired"
                 and rule["encryption"] == "NotRequired" and rule["override"] == "False",
                 "firewall_rule_has_restricted_filters")
-        require(address_ranges(rule["remote_addresses"]) == expected_ranges,
+        # Windows may exempt loopback even with an Any outbound block.
+        # The mandatory positive loopback receipt above is still required.
+        remote = rule["remote_addresses"]
+        require(remote == ["Any"] or address_ranges(remote) == expected_ranges,
                 "firewall_remote_ranges_mismatch")
         covered.update(absolute(p) for p in rule["programs"])
     require(required <= covered, "firewall_program_coverage_missing")
