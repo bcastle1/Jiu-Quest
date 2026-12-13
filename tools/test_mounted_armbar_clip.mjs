@@ -361,11 +361,21 @@ async function checkOpeningRecovery() {
   await inspectOpening(CARD, 'fighter', async (view, model) => {
     assert.equal(await model.getAttribute('data-playback'), 'paused', 'Reduced motion starts paused');
     const first = await canvasSample(model.locator('canvas'), 'reduced-opening-still');
-    await view.getByRole('button', { name: 'Play opening' }).click();
-    await page.waitForTimeout(600);
-    await view.getByRole('button', { name: 'Pause opening' }).click();
-    await view.getByRole('button', { name: 'Play opening' }).waitFor();
-    assert.equal(await model.getAttribute('data-playback'), 'paused', 'Pause stops the opening before it finishes');
+    // Software rendering can take longer than the opening itself. Advance
+    // exactly 600 ms of animation while the real controls and mixer run.
+    await page.clock.install();
+    try {
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 250));
+      const play = view.getByRole('button', { name: 'Play opening' });
+      await play.click();
+      await page.clock.runFor(600);
+      assert.equal(await model.getAttribute('data-playback'), 'playing');
+      await view.getByRole('button', { name: 'Pause opening' }).click();
+      await play.waitFor();
+      assert.equal(await model.getAttribute('data-playback'), 'paused', 'Pause stops the opening before it finishes');
+    } finally {
+      await page.clock.resume();
+    }
     const advanced = await canvasSample(model.locator('canvas'), 'reduced-opening-advanced');
     assert.ok(pictureDifference(first, advanced) > 0.04, 'Playing advances the two rendered athletes');
   });
