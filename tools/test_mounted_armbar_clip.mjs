@@ -315,14 +315,16 @@ async function checkOrbitCamera(label, touch = false) {
   assert.equal(modelRequests, 0, 'The film loads without downloading the optional opening');
   await inspectOpening(CARD, 'fighter', async (dialog, model) => {
     const canvas = model.locator('canvas');
-    const pause = dialog.getByRole('button', { name: 'Pause opening' });
-    if (await pause.isVisible()) await pause.click();
+    // Use the same final pose on every device, as in checkArenaOpening.
+    // The short animation can end between locating Pause and clicking it.
+    await dialog.getByRole('button', { name: 'Replay opening' }).waitFor({ timeout: 20000 });
+    assert.equal(await model.getAttribute('data-playback'), 'ended', 'The opening finished before comparing camera views');
     assert.ok(await fits(page), 'The orbit view fits its viewport');
     const original = await canvasSample(canvas, label + '-3d-opening');
     assert.ok(Math.max(...original) - Math.min(...original) > 45, 'The 3D view displays lit geometry');
     await orbitGesture(canvas, touch);
     const rotated = await canvasSample(canvas, label + '-3d-rotated');
-    assert.ok(pictureDifference(original, rotated) > 1, 'Dragging changes the rendered perspective on the paused pose');
+    assert.ok(pictureDifference(original, rotated) > 1, 'Dragging changes the rendered perspective on the final pose');
     await dialog.getByRole('button', { name: 'Reset view' }).click();
     const reset = await canvasSample(canvas, label + '-3d-reset');
     assert.ok(pictureDifference(original, reset) < pictureDifference(original, rotated), 'Reset restores the original camera');
@@ -362,6 +364,8 @@ async function checkOpeningRecovery() {
     await view.getByRole('button', { name: 'Play opening' }).click();
     await page.waitForTimeout(600);
     await view.getByRole('button', { name: 'Pause opening' }).click();
+    await view.getByRole('button', { name: 'Play opening' }).waitFor();
+    assert.equal(await model.getAttribute('data-playback'), 'paused', 'Pause stops the opening before it finishes');
     const advanced = await canvasSample(model.locator('canvas'), 'reduced-opening-advanced');
     assert.ok(pictureDifference(first, advanced) > 0.04, 'Playing advances the two rendered athletes');
   });
