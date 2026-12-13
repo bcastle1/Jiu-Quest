@@ -30,9 +30,10 @@
   padding: 0.45rem 1rem;
   border-bottom: 1px solid #222e3a;
   background:
-    linear-gradient(105deg, rgba(232, 194, 122, 0.16) 0, rgba(232, 194, 122, 0.16) 32%, transparent 32.2%),
-    linear-gradient(255deg, rgba(127, 178, 230, 0.16) 0, rgba(127, 178, 230, 0.16) 32%, transparent 32.2%),
-    #080c12;
+    linear-gradient(107deg, #dea74540 22%, #dea74526 31%, #efc47688 31.2%, transparent 31.5%),
+    linear-gradient(253deg, #408ade4a 22%, #408ade26 31%, #7bbaff88 31.2%, transparent 31.5%),
+    linear-gradient(90deg, transparent, #080c12 46% 54%, transparent),
+    var(--jq-waves), #080f1b;
   box-shadow: inset 3px 0 0 #e8c27a, inset -3px 0 0 #7fb2e6;
 }
 .app-shell.jq-game .fighter-card strong {
@@ -43,7 +44,7 @@
   overflow-wrap: anywhere;
   text-transform: uppercase;
 }
-.app-shell.jq-game .fighter-card small { color: #8797a5; font-size: 0.86rem; }
+.app-shell.jq-game .fighter-card small { color: #c6d1de; font-size: 0.86rem; }
 /* Score plate: an outline layer and a body layer, same hexagon. */
 .app-shell.jq-game .round-core {
   position: relative;
@@ -60,14 +61,14 @@
 }
 .app-shell.jq-game .round-core::before {
   inset: 0;
-  background: #5b6f84;
+  background: linear-gradient(105deg, #e5b663, #fff9e4 45%, #8ac1ff);
 }
 .app-shell.jq-game .round-core::after {
   inset: 1px;
-  background: #141c26;
+  background: linear-gradient(165deg, #203046, #0a111c 70%);
 }
 .app-shell.jq-game .round-core > span {
-  color: #8797a5;
+  color: #bdcadb;
   font-size: 0.86rem;
   letter-spacing: 0.1em !important;
   line-height: 1.1;
@@ -81,7 +82,7 @@
 }
 .app-shell.jq-game .round-core strong > span { color: #e8c27a; }
 .app-shell.jq-game .round-core small {
-  color: #8797a5;
+  color: #bdcadb;
   font-size: 0.79rem;
   font-weight: 600 !important;
   letter-spacing: 0.1em !important;
@@ -237,7 +238,7 @@
 .app-shell.jq-game .combat-group button.selected,
 .app-shell.jq-game .combat-group button.selected:not(:disabled):hover {
   border-color: #1a232d;
-  background: linear-gradient(90deg, rgba(232, 194, 122, 0.14), rgba(232, 194, 122, 0) 72%);
+  background: var(--jq-selected);
   box-shadow: inset 3px 0 0 #e8c27a;
 }
 .app-shell.jq-game .combat-group button:disabled,

@@ -90,7 +90,7 @@
 .app-shell.jq-game .position-lab-option:hover { border-color: #1a232d; background: transparent; }
 .app-shell.jq-game .position-lab-option.is-selected {
   border-color: #1a232d;
-  background: linear-gradient(90deg, rgba(232, 194, 122, 0.14), rgba(232, 194, 122, 0) 72%);
+  background: var(--jq-selected);
   box-shadow: inset 3px 0 0 #e8c27a;
 }
 .app-shell.jq-game .position-lab-number {
@@ -130,7 +130,7 @@
 }
 .app-shell.jq-game .position-lab-role button[aria-pressed="true"] {
   border-color: #e8c27a;
-  background: rgba(232, 194, 122, 0.16);
+  background: var(--jq-selected), #191c20;
   color: #f6d999;
 }
 .app-shell.jq-game .position-lab-role:disabled button { opacity: 1; color: #8797a5; }
@@ -152,7 +152,7 @@
   .app-shell.jq-game .position-lab-option:hover { border-color: #5b6f84; background: #141c26; }
   .app-shell.jq-game .position-lab-option.is-selected {
     border-color: #e8c27a;
-    background: linear-gradient(90deg, rgba(232, 194, 122, 0.14), rgba(232, 194, 122, 0) 72%), #141c26;
+    background: var(--jq-selected), #141c26;
     box-shadow: none;
   }
 }

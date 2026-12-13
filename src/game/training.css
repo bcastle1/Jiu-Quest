@@ -29,7 +29,7 @@
   padding: 0.45rem 0.25rem 0.75rem;
   border: 1px solid #222e3a;
   border-radius: 8px 2px 8px 2px;
-  background: #10171f;
+  background: var(--jq-control-fill);
   box-shadow: none;
   color: #aab6c2;
   font-size: 1rem;
@@ -49,8 +49,8 @@
 .app-shell.jq-game .belt-tabs button:hover { color: #f2f5f8; }
 .app-shell.jq-game .belt-tabs button.active {
   border-color: #e8c27a;
-  background: rgba(232, 194, 122, 0.12);
-  box-shadow: none;
+  background: var(--jq-selected), #191c20;
+  box-shadow: var(--edge);
   color: #f6d999;
 }
 .app-shell.jq-game .belt-tabs button.active > span { height: 5px; }
@@ -64,8 +64,8 @@
   margin: 0;
   padding: 0.5rem 0.2rem;
   border-bottom: 1px solid #222e3a;
-  background: #0e141c;
-  color: #aab6c2;
+  background: linear-gradient(90deg, #1b293a, #101823);
+  color: #c6d4e4;
   font-family: var(--display);
   font-size: 0.93rem;
   font-weight: 600 !important;

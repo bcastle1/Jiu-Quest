@@ -41,12 +41,12 @@
 /* ---- 3.2 Plate ---- */
 
 .app-shell.jq-game .panel {
-  border: 1px solid #2c3a48;
-  border-radius: 12px 3px 12px 3px;
+  border: 1px solid #324052;
+  border-radius: var(--jq-r-plate);
   background:
-    linear-gradient(#a57f38, #a57f38) 1rem 0 / 1.7rem 2px no-repeat,
-    linear-gradient(180deg, #111822 0%, #0d131a 40%, #0b1017 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    var(--jq-alloy) 1.1rem 0 / 2.6rem 2px no-repeat,
+    var(--jq-panel-fill);
+  box-shadow: var(--jq-raised);
   backdrop-filter: none;
 }
 
@@ -118,7 +118,8 @@
   inset: -1px;
   z-index: -1;
   clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
-  background: linear-gradient(180deg, #f6d999 0%, #e8c27a 50%, #c99a45 100%);
+  background: var(--jq-alloy);
+  box-shadow: inset 0 1px 0 #ffffff80, inset 0 -2px 0 #37190838;
 }
 .app-shell.jq-game .primary-button svg { color: #17110a; }
 .app-shell.jq-game .primary-button:not(:disabled):hover,
@@ -128,7 +129,7 @@
   box-shadow: none;
 }
 .app-shell.jq-game .primary-button:not(:disabled):hover::before {
-  background: linear-gradient(180deg, #fbe5b0 0%, #f0cc85 50%, #d4a550 100%);
+  background: linear-gradient(110deg, #f6bd6a, #fff4d4 38%, #ffd180);
 }
 .app-shell.jq-game .primary-button:disabled {
   opacity: 1;
@@ -142,10 +143,10 @@
 .app-shell.jq-game .danger-button,
 .app-shell.jq-game .danger-button svg { color: #ffffff; }
 .app-shell.jq-game .danger-button::before {
-  background: linear-gradient(180deg, #c2283c 0%, #a81f33 100%);
+  background: linear-gradient(112deg, #97152e, #d02c43 52%, #a31730);
 }
 .app-shell.jq-game .danger-button:not(:disabled):hover::before {
-  background: linear-gradient(180deg, #d0304a 0%, #b3233a 100%);
+  background: linear-gradient(112deg, #ab1d37, #db354e 52%, #b42037);
 }
 .app-shell.jq-game .danger-button:disabled {
   opacity: 1;
@@ -175,8 +176,8 @@
   min-height: 2.9rem;
   border: 1px solid #5b6f84;
   border-radius: 10px 3px 10px 3px;
-  background: #10171f;
-  box-shadow: none;
+  background: var(--jq-control-fill);
+  box-shadow: var(--edge);
   color: #f2f5f8;
   font-weight: 600 !important;
   letter-spacing: 0.08em !important;
@@ -268,7 +269,8 @@
   height: 2.75rem;
   border: 1px solid color-mix(in srgb, var(--jq-cat) 45%, #222e3a);
   border-radius: 8px 2px 8px 2px;
-  background: color-mix(in srgb, var(--jq-cat) 16%, #0b1017);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--jq-cat) 24%, #0b1017), #0c121d);
+  box-shadow: var(--edge);
   color: var(--jq-cat);
 }
 
@@ -294,7 +296,7 @@
 .app-shell.jq-game .quest-row:hover { border-color: #1a232d; }
 .app-shell.jq-game .move-row.selected {
   border-color: #1a232d;
-  background: linear-gradient(90deg, rgba(232, 194, 122, 0.14), rgba(232, 194, 122, 0) 72%);
+  background: var(--jq-selected);
   box-shadow: inset 3px 0 0 #e8c27a;
 }
 .app-shell.jq-game .move-row strong,
@@ -388,8 +390,8 @@
 }
 .app-shell.jq-game .progress-bar b {
   border-radius: 0;
-  background: linear-gradient(90deg, #a57f38, #e8c27a 70%, #f6d999);
-  box-shadow: none;
+  background: linear-gradient(90deg, #bf8434, #ffce6a 70%, #ffedc4);
+  box-shadow: 0 0 7px #ffc55d30;
   transform-origin: left center;
 }
 /* Unlock mark: five clean reps of fifty. A tick at 10% that is taller than the
@@ -429,8 +431,8 @@
 .app-shell.jq-game textarea {
   border: 1px solid #5b6f84;
   border-radius: 10px 3px 10px 3px;
-  background: #06090d;
-  box-shadow: none;
+  background: #080e16;
+  box-shadow: inset 0 2px 4px #03060966;
   color: #f2f5f8;
 }
 .app-shell.jq-game input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):hover,
@@ -480,7 +482,7 @@
 .app-shell.jq-game .segmented button:hover { color: #f2f5f8; }
 .app-shell.jq-game .segmented button.active {
   border-color: #e8c27a;
-  background: rgba(232, 194, 122, 0.16);
+  background: var(--jq-selected), #191c20;
   color: #f6d999;
   font-weight: 600 !important;
 }
@@ -553,7 +555,7 @@
 .app-shell.jq-game .image-select-menu {
   border: 1px solid #5b6f84;
   border-radius: 10px 3px 10px 3px;
-  background: #141c26;
+  background: var(--jq-panel-fill);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
   /* Rows keep the height of their picture where the menu is part of the page
      (680px and below). Found in review. */
@@ -573,7 +575,7 @@
 }
 .app-shell.jq-game .image-select-menu button:hover { background: #1b2531; }
 .app-shell.jq-game .image-select-menu button.active {
-  background: linear-gradient(90deg, rgba(232, 194, 122, 0.14), rgba(232, 194, 122, 0) 72%);
+  background: var(--jq-selected);
   box-shadow: inset 3px 0 0 #e8c27a;
 }
 .app-shell.jq-game .image-select strong { font-family: var(--display); font-size: 1.07rem; font-weight: 600 !important; }
@@ -626,6 +628,24 @@
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 0 1px #5b6f84;
 }
 
+/* Keep the belt colour and earned stripes supplied by the fighter. */
+.app-shell.jq-game .belt-wrap::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    repeating-linear-gradient(0deg, #0001 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(105deg, #ffffff12 0 1px, #0001 1px 2px),
+    linear-gradient(#0004, transparent 35%, #0002);
+}
+.app-shell.jq-game .belt-wrap i {
+  top: 0;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: 1px 0 #fff3, -1px 0 #0004;
+}
 /* ---- 4.12 Order card ---- */
 
 .app-shell.jq-game .order-card {
@@ -864,8 +884,8 @@
 /* ---- 4.15 Modal ---- */
 
 .app-shell.jq-game .modal-backdrop {
-  background: rgba(2, 4, 7, 0.78);
-  backdrop-filter: none;
+  background: #020407bf;
+  backdrop-filter: blur(5px);
 }
 .app-shell.jq-game .modal {
   border: 1px solid #a57f38;

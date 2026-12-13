@@ -64,5 +64,12 @@
   --jq-r-chip: 8px 2px 8px 2px;
   --jq-tap: 44px;
   --jq-tab-h: 66px;
+  /* Shared finishes for the game shell and the player controls. */
+  --jq-alloy: linear-gradient(105deg, #cb8c35, #ffe5a3 34%, #ffcf73 66%, #de9f45);
+  --jq-panel-fill: linear-gradient(155deg, #19232f 0, #101823 10rem, #0b111b 26rem);
+  --jq-control-fill: linear-gradient(165deg, #202d3d, #121c28 66%, #101823);
+  --jq-selected: linear-gradient(100deg, #ffbe4e36, #ffbc4612 72%, transparent);
+  --jq-waves: url('../assets/waves.svg');
+  --jq-raised: inset 0 1px 0 #ffffff0f, 0 6px 18px #01030740;
   --jq-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }

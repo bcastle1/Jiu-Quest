@@ -25,7 +25,7 @@
   border: 0;
   border-top: 2px solid #e8c27a;
   border-radius: 0;
-  background: #080c12;
+  background: linear-gradient(110deg, #101a27 45%, transparent), var(--jq-waves), #10141c;
 }
 /* Overrides the `.panel h1` size and tracking from components.css on purpose. */
 .app-shell.jq-game .profile-rank h1 {
@@ -63,7 +63,7 @@
 .app-shell.jq-game .fighter-look-picker button:hover { border-color: #5b6f84; }
 .app-shell.jq-game .fighter-look-picker button.active {
   border-color: #e8c27a;
-  background: linear-gradient(90deg, rgba(232, 194, 122, 0.14), rgba(232, 194, 122, 0) 72%), #0d131a;
+  background: var(--jq-selected), #0d131a;
   box-shadow: inset 3px 0 0 #e8c27a;
 }
 .app-shell.jq-game .fighter-look-picker button small { color: #aab6c2; font-size: 0.86rem; }
@@ -124,3 +124,9 @@
 
 /* "New Slot" stays on one line. */
 .app-shell.jq-game .builder-panel .section-heading > button { white-space: nowrap; }
+
+/* Keep two lines of stance copy within the height of its thumbnail. */
+.app-shell.jq-game .builder-panel .image-select:not(.compact) :is(strong, small) {
+  line-height: 1.2;
+  white-space: normal;
+}
