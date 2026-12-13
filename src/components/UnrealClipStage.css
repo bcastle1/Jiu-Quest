@@ -112,7 +112,8 @@
   padding: 0.75rem 1rem 0;
 }
 
-.unreal-clip-controls button {
+.unreal-clip-controls button,
+.unreal-clip-full-view {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -129,11 +130,19 @@
   cursor: pointer;
 }
 
-.unreal-clip-controls button:hover {
+.unreal-clip-full-view {
+  color: var(--gold-strong, #f6d999);
+  text-decoration: none;
+  text-align: center;
+}
+
+.unreal-clip-controls button:hover,
+.unreal-clip-full-view:hover {
   border-color: var(--gold-deep, #a57f38);
 }
 
-.unreal-clip-controls button:focus-visible {
+.unreal-clip-controls button:focus-visible,
+.unreal-clip-full-view:focus-visible {
   outline: 2px solid var(--gold, #e8c27a);
   outline-offset: 3px;
 }
@@ -425,6 +434,8 @@
 
 /* Narrow: each group gets the room it needs; nothing shrinks under 44px. */
 @container unreal-clip (max-width: 619.98px) {
+  .unreal-clip-stage.is-study .unreal-clip-controls button[aria-haspopup="dialog"],
+  .unreal-clip-full-view,
   .unreal-clip-stage.is-study .unreal-clip-speeds,
   .unreal-clip-stage.is-study .unreal-clip-cameras {
     flex: 1 1 auto;

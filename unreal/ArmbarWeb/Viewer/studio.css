@@ -1,0 +1,53 @@
+:root{color-scheme:dark;font-family:"Segoe UI",sans-serif;--gold:#ffda87;--sub:#b7bec9;--pad:clamp(16px,3vw,48px);background:#101417;color:#fff}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+header,.row,.dock,.views,.speeds,.tag{display:flex;align-items:center}
+header{padding:0 var(--pad);height:66px;background:#0e1216;border-bottom:1px solid #ffffff1c;gap:10px}
+b{font:bold italic 20px Arial;letter-spacing:-.5px}
+.kind{margin-left:12px;padding-left:22px;border-left:1px solid #424951;font-size:14px;color:#d0d6db}
+.tag{gap:8px;margin-left:auto;color:var(--sub);font-size:13px}
+.tag span{color:#646b79}.tag i{display:block;width:7px;height:7px;border-radius:50%;background:#8adeae}
+main{position:relative;background:#273340;isolation:isolate}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+main:after{position:absolute;content:"";inset:0;pointer-events:none;background:linear-gradient(180deg,#070d1670 0%,transparent 26%,transparent 74%,#050b138c 100%)}
+.hero,#fps,#loading,.dock{position:absolute;z-index:1}
+.hero{top:clamp(18px,4vh,40px);left:var(--pad);pointer-events:none;text-shadow:0 1px 5px #10151b88}
+small{font-size:11px;font-weight:650;letter-spacing:.19em;text-transform:uppercase;color:var(--gold)}
+h1{font-size:clamp(24px,3.1vw,50px);margin:4px 0;letter-spacing:-.04em;line-height:1.15;font-weight:650}
+#fps{right:var(--pad);top:clamp(18px,4vh,40px);padding:7px 11px;color:#edfaf4;background:#0a141dbc;border-radius:6px;font:13px Consolas,monospace}
+#loading{top:48%;inset-inline:8%;text-align:center}
+.dock{left:var(--pad);right:var(--pad);bottom:clamp(14px,3vh,32px);justify-content:space-between}
+.hint{color:#eff3f9;font-size:13px}
+.views,.speeds{gap:2px;border-radius:9px;background:#0c1119cf;padding:4px;border:1px solid #ffffff2b}
+button{appearance:none;border:0;color:#edf0f4;cursor:pointer;font:600 13px "Segoe UI",sans-serif;border-radius:6px;min-height:34px;min-width:36px;padding:0 14px;background:transparent}
+button:hover{background:#ffffff1c}
+button[aria-pressed="true"]{background:#ffda8721;color:var(--gold)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+footer{background:#101417;padding:10px var(--pad) max(18px,env(safe-area-inset-bottom))}
+#position{width:100%;accent-color:var(--gold);margin:0;height:22px;cursor:pointer}
+.row{gap:8px;margin-top:6px}
+#time{font:15px Consolas,monospace;color:white;margin-left:8px;font-variant-numeric:tabular-nums}
+em{color:#999fa8;font-style:normal}
+#back,#forward{font-size:13px;letter-spacing:-2px;padding:0 8px}
+#back{transform:scaleX(-1)}
+#play{border-radius:50%;background:var(--gold);width:44px;height:44px;color:#18130c;font:bold 18px Arial;padding:0}
+#expand{font-size:23px}
+.speeds{margin-left:auto;padding:3px;background:#0d1015}
+/* Match the full-window drawing buffer of the Unreal build for timed runs. */
+.comparison{display:block}
+.comparison main{height:100dvh;isolation:auto}
+.comparison header,.comparison footer{position:absolute;left:0;right:0;z-index:2;background:#0e1216ea}
+.comparison header{top:0;height:54px}
+.comparison footer{bottom:0;padding-block:4px 12px}
+.comparison .hero,.comparison .dock,.comparison main:after,.comparison header .tag{display:none}
+.comparison #fps{position:fixed;z-index:3;top:12px}
+@media(max-width:720px){
+  .kind,.hint,#expand{display:none}header{height:54px;gap:6px}header img{width:32px}b{font-size:17px}.tag{font-size:11px;gap:5px}
+  .row{gap:3px}button{font-size:12px;padding:0 8px;min-width:28px}
+  #time{font-size:12px;margin-left:3px}#time em{display:none}
+  #play{width:36px;height:36px;font-size:14px}#fps{font-size:11px}
+  .speeds button{padding:0 5px}#back,#forward{min-width:22px;padding:0 4px}
+  .views{margin:auto}.views button{padding:0 7px}
+}
+@media(max-height:510px){header,.hint,.hero small{display:none}body{grid-template-rows:minmax(0,1fr) auto}.hero{top:8px}h1{font-size:20px}.row{margin-top:0}footer{padding-block:2px 5px}.views button{min-height:26px}.dock{bottom:6px}#play{width:32px;height:32px}}

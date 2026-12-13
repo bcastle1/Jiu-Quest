@@ -37,7 +37,7 @@ const report = {
   startedAtUtc: new Date().toISOString(), status: 'running', moveId: MOVE,
   scope: 'The 321-frame film and its interactive 3D opening in desktop Chromium and emulated phone layouts. Arena uses local test progress and seeded random draws. The game resolves every exchange.',
 };
-let expectedMissingPath, modelRequests;
+let expectedMissingPath, modelRequests, fullViewRequests;
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary' };
 let browser, server, page;
 await mkdir(artifacts, { recursive: true });
@@ -122,7 +122,12 @@ async function open(options = {}, arena = false) {
   }
   page = await context.newPage();
   modelRequests = 0;
-  page.on('request', (request) => { if (new URL(request.url()).pathname === OPENING_MODEL) modelRequests++; });
+  fullViewRequests = 0;
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname === OPENING_MODEL) modelRequests++;
+    if (pathname.startsWith('/armbar/')) fullViewRequests++;
+  });
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
@@ -189,6 +194,17 @@ async function studyControls(label, touch = false) {
   const [clip] = views.fighter;
   await verifyDecoded(CARD, clip);
   assert.equal(await stage.getByRole('group', { name: 'Camera view', exact: true }).count(), 0, 'The film is one directed shot: no camera buttons');
+  const fullView = stage.getByRole('link', { name: 'Full 3D · Unreal 5.9 (opens in a new tab)', exact: true });
+  assert.equal(await fullView.getAttribute('href'), '/armbar/');
+  assert.equal(await fullView.getAttribute('target'), '_blank');
+  assert.match(await fullView.getAttribute('rel'), /\bnoopener\b/);
+  assert.match(await fullView.getAttribute('title'), /76 MB/);
+  const linkBox = await fullView.boundingBox();
+  const stageBox = await stage.boundingBox();
+  assert.ok(linkBox && linkBox.height >= 44 && linkBox.x >= stageBox.x && linkBox.x + linkBox.width <= stageBox.x + stageBox.width + 1,
+    `${label}: the full 3D link fits the study bar with a 44px tap target`);
+  assert.equal(fullViewRequests, 0, 'Playing the film does not download the separate Unreal viewer');
+  checks.push(`${label}: Training offers the full Unreal 5.9 move in a separate tab without preloading it.`);
   const slider = stage.getByRole('slider', { name: 'Review movement', exact: true });
   for (const [name, rate] of [['0.5×', 0.5], ['1×', 1]]) {
     await stage.getByRole('group', { name: 'Playback speed', exact: true }).getByRole('button', { name, exact: true }).click();
@@ -401,6 +417,7 @@ async function opponentArena(base, unity, layout) {
 
 async function checkWinner(side, name, headline) {
   const stage = techniqueStage(page, MAT);
+  assert.equal(await stage.locator('a[href="/armbar/"]').count(), 0, 'The fixed-athlete viewer stays out of Arena replays');
   assert.ok(headline.includes(name), 'The result names the winning athlete');
   assert.ok((await stage.locator(`.unreal-clip-legend [data-side="${side}"]`).innerText()).includes(name), 'The film legend identifies the same athlete in the winning role');
   assert.ok((await stage.locator('video').getAttribute('aria-label')).includes(name), 'The video identifies the winning athlete to screen readers');

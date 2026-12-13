@@ -1,0 +1,13 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.9",
+    "Category": "JiuQuest",
+    "Description": "Local armbar playback and browser performance study.",
+    "Modules": [
+        { "Name": "ArmbarWeb", "Type": "Runtime", "LoadingPhase": "Default" }
+    ],
+    "Plugins": [
+        { "Name": "ProceduralMeshComponent", "Enabled": true },
+        { "Name": "AndroidFileServer", "Enabled": false }
+    ]
+}

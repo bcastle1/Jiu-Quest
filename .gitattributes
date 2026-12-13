@@ -3,3 +3,12 @@ unity/JiuQuestCombat/**/*.asset whitespace=-blank-at-eol
 unity/JiuQuestCombat/**/*.meta whitespace=-blank-at-eol
 # Workflow manifests pin exact bytes, including on Windows media hosts.
 tools/local_media/workflows/*.json text eol=lf
+# Preserve the byte counts and hashes in the Unreal browser cache.
+public/armbar/** -text whitespace=cr-at-eol linguist-generated=true
+# Minified runtime bundles include whitespace inside literal strings.
+public/armbar/**/*.js binary
+public/armbar/**/*.bin binary
+public/armbar/**/*.pak binary
+public/armbar/**/*.ucas binary
+public/armbar/**/*.utoc binary
+public/armbar/**/*.ushaderbytecode binary

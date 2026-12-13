@@ -267,6 +267,18 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
               <Box size={16} aria-hidden="true" />3D opening view
             </button>
           )}
+          {study && film && clip.moveId === STRAIGHT_ARM_LOCK_CLIP_ID && (
+            <a
+              className="unreal-clip-full-view"
+              href="/armbar/"
+              target="_blank"
+              rel="noopener"
+              title="Opens in a new tab. The first download is about 76 MB."
+            >
+              Full 3D · Unreal 5.9 <span aria-hidden="true">↗</span>
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          )}
           {views.length > 1 && (
             <div className="unreal-clip-cameras" role="group" aria-label="Camera view">
               {views.map((view) => (
