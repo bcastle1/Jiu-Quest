@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101417">
+<title>JiuQuest · Armbar study</title>
+<link rel="icon" href="/monogram.svg">
+<link rel="stylesheet" href="/studio.css">
+<script type="importmap">
+{ "imports": { "three": "/three/build/three.module.min.js", "three/addons/": "/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<header>
+  <img src="/monogram.svg" width="40" alt=""><b>JIUQUEST</b>
+  <div class="kind">Technique study</div>
+  <div class="tag"><i></i> Local preview <span> / </span>Three.js</div>
+</header>
+<main>
+  <canvas aria-label="Orbit the athletes with a drag or the arrow keys. Scroll or pinch to zoom." tabindex="0"></canvas>
+  <div class="hero"><small>Submission &nbsp; / &nbsp; Mount</small><h1>Straight arm lock</h1></div>
+  <output id="fps">— FPS</output>
+  <div id="loading" role="status">Loading the athletes…</div>
+  <div class="dock">
+    <div class="views" aria-label="Camera presets">
+      <button id="fit" title="Reset camera (F)">Reset view</button>
+      <button id="side">Side</button>
+      <button id="top">Overhead</button>
+      <button id="orbit" aria-pressed="false">Auto orbit</button>
+    </div>
+    <span class="hint">Drag to orbit &nbsp; · &nbsp; Scroll to zoom</span>
+  </div>
+</main>
+<footer>
+  <input type="range" id="position" aria-label="Animation frame" min="1" max="321" value="1">
+  <div class="row">
+    <button id="play" aria-label="Play" title="Play or pause (space)" disabled>▶</button>
+    <button id="back" title="Previous frame" aria-label="Previous frame">◀<span>│</span></button>
+    <button id="forward" title="Next frame" aria-label="Next frame">▶<span>│</span></button>
+    <label id="time" for="position">001 <em>/ 321</em></label>
+    <div class="speeds" aria-label="Playback speed">
+      <button data-rate="0.25">0.25×</button><button data-rate="0.5">0.5×</button><button data-rate="1" aria-pressed="true">1×</button>
+    </div>
+    <button id="loop" aria-pressed="true" title="Loop playback">Loop</button>
+    <button id="expand" title="Full screen" aria-label="Full screen">⛶</button>
+  </div>
+</footer>
+<script type="module" src="/viewer.js"></script>
+</body>
+</html>
