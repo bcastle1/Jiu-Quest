@@ -29,7 +29,7 @@
   overflow: hidden;
   background:
     linear-gradient(#000000, #000000) 0 0 / 13rem 100% no-repeat,
-    linear-gradient(180deg, #111822 0%, #0d131a 40%, #0b1017 100%);
+    var(--jq-panel-fill);
 }
 .app-shell.jq-game .progress-hero .progress-profile-art {
   height: 22rem;
@@ -96,7 +96,7 @@
 /* The black belt bar is an outline on dark already; it is not dimmed further. */
 .app-shell.jq-game .belt-roadmap div[data-state="locked"]:last-child > span { opacity: 1; }
 .app-shell.jq-game .belt-roadmap div.current { border-bottom-color: #e8c27a; }
-.app-shell.jq-game .belt-roadmap div.current > span { height: 8px; }
+.app-shell.jq-game .belt-roadmap div.current > span { height: 8px; box-shadow: 0 1px 10px #ffdc8d33; }
 .app-shell.jq-game .belt-roadmap div.current strong { color: #f2f5f8; }
 .app-shell.jq-game .belt-roadmap div.current small { color: #aab6c2; }
 
@@ -164,7 +164,7 @@
     grid-template-columns: 7.5rem minmax(0, 1fr);
     background:
       linear-gradient(#000000, #000000) 0 0 / 7.5rem 100% no-repeat,
-      linear-gradient(180deg, #111822 0%, #0d131a 40%, #0b1017 100%);
+      var(--jq-panel-fill);
   }
   .app-shell.jq-game .progress-hero .progress-profile-art { height: 13.5rem; }
   .app-shell.jq-game .progress-hero > div:last-child { padding: 1rem; }

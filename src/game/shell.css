@@ -5,10 +5,11 @@
 
 .app-shell.jq-game .topbar {
   border-bottom: 0;
+  --rail: 12.6rem;
   background:
-    linear-gradient(90deg, #e8c27a 0, #e8c27a 12.6rem, rgba(232, 194, 122, 0.22) 12.6rem, rgba(232, 194, 122, 0.22) 60%, transparent 100%) bottom / 100% 2px no-repeat,
-    #080c12;
-  box-shadow: none;
+    linear-gradient(90deg, #ffc665, #ffebbd var(--rail), #bd904666 var(--rail), transparent 88%) bottom / 100% 2px no-repeat,
+    linear-gradient(110deg, #181b20 0, #111a26 32%, #0a101a 80%);
+  box-shadow: 0 4px 20px #0004;
   backdrop-filter: none;
 }
 .app-shell.jq-game .brand-lockup {
@@ -18,28 +19,25 @@
   font-weight: 700 !important;
   letter-spacing: 0.04em !important;
 }
+.app-shell.jq-game .brand-accent { color: var(--jq-gold-hi); font-weight: inherit !important; }
 .app-shell.jq-game .brand-sigil {
   border: 0;
   border-radius: 0;
-  background: linear-gradient(180deg, #f6d999, #e8c27a 55%, #c99a45);
+  background: url('../assets/monogram.svg') center / contain no-repeat;
   box-shadow: none;
-  clip-path: polygon(18% 0, 100% 0, 82% 100%, 0 100%);
-  color: #17110a;
-  font-size: 1rem;
-  font-style: normal;
 }
 .app-shell.jq-game .fighter-select,
 .app-shell.jq-game .music-toggle,
 .app-shell.jq-game .player-track-trigger {
-  border: 1px solid #5b6f84;
-  border-radius: 10px 3px 10px 3px;
-  background: #0d131a;
-  box-shadow: none;
+  border: 1px solid #405269;
+  border-radius: var(--jq-r-row);
+  background: var(--jq-control-fill);
+  box-shadow: var(--jq-raised);
   color: #f2f5f8;
 }
 .app-shell.jq-game .fighter-select:hover,
 .app-shell.jq-game .music-toggle:hover,
-.app-shell.jq-game .player-track-trigger:hover { border-color: #8797a5; }
+.app-shell.jq-game .player-track-trigger:hover { border-color: var(--jq-gold); }
 .app-shell.jq-game .fighter-select strong {
   font-family: var(--display);
   font-size: 1.14rem;
@@ -54,11 +52,11 @@
 .app-shell.jq-game .player-track-select.open .player-track-trigger { border-color: #a57f38; }
 .app-shell.jq-game .music-toggle.active svg { color: #e8c27a; }
 .app-shell.jq-game .music-toggle .toggle-dot { background: #2f3d4b; box-shadow: 0 0 0 1px #5b6f84; }
-.app-shell.jq-game .music-toggle.active .toggle-dot { background: #e8c27a; box-shadow: none; }
+.app-shell.jq-game .music-toggle.active .toggle-dot { background: var(--jq-gold); box-shadow: 0 0 9px #f6bd5766; }
 .app-shell.jq-game .player-track-menu {
   border: 1px solid #5b6f84;
   border-radius: 10px 3px 10px 3px;
-  background: #141c26;
+  background: var(--jq-panel-fill);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
   backdrop-filter: none;
 }
@@ -74,7 +72,10 @@
 
 .app-shell.jq-game .bottom-nav {
   border-right: 1px solid #1a232d;
-  background: linear-gradient(180deg, #080c12, #04060a);
+  background:
+    linear-gradient(180deg, #0c131e 0%, #090f18 42%, #090f1844 90%),
+    var(--jq-waves), #0d151f;
+  box-shadow: inset -1px 0 #ffffff08;
   backdrop-filter: none;
 }
 .app-shell.jq-game .bottom-nav button {
@@ -84,7 +85,7 @@
   border: 0;
   border-radius: 0 10px 3px 0;
   background: transparent;
-  color: #9aa9b6;
+  color: #b5c1cf;
   font-size: 1.3rem;
   font-style: italic;
   font-weight: 700 !important;
@@ -94,28 +95,26 @@
   letter-spacing: 0.05em !important;
 }
 .app-shell.jq-game .bottom-nav button svg { color: #8797a5; }
-.app-shell.jq-game .bottom-nav button:hover { background-color: transparent; color: #f2f5f8; }
+.app-shell.jq-game .bottom-nav button:hover { background-color: #98bfff0d; color: #f2f5f8; }
 .app-shell.jq-game .bottom-nav button.active {
   border: 0;
-  background: linear-gradient(90deg, rgba(232, 194, 122, 0.16), rgba(232, 194, 122, 0) 85%);
+  background:
+    linear-gradient(107deg, transparent 82%, #f6d99916 82.5% 85%, transparent 85.5% 87%, #f6d9990c 87.5% 90%, transparent 90.5%),
+    var(--jq-selected);
   color: #f6d999;
 }
-.app-shell.jq-game .bottom-nav button.active svg { color: #e8c27a; }
+.app-shell.jq-game .bottom-nav button.active svg { color: var(--jq-gold-hi); filter: drop-shadow(0 0 5px #efb75666); }
 .app-shell.jq-game .bottom-nav button.active::before {
   inset: 6px auto 6px 0;
   width: 4px;
   height: auto;
   border-radius: 0;
-  background: #e8c27a;
-  box-shadow: none;
+  background: var(--jq-alloy);
+  box-shadow: 0 0 12px #efb75677;
   clip-path: polygon(0 0, 100% 3px, 100% calc(100% - 3px), 0 100%);
 }
 @media (max-width: 1120px) {
-  .app-shell.jq-game .topbar {
-    background:
-      linear-gradient(90deg, #e8c27a 0, #e8c27a 10.5rem, rgba(232, 194, 122, 0.22) 10.5rem, rgba(232, 194, 122, 0.22) 60%, transparent 100%) bottom / 100% 2px no-repeat,
-      #080c12;
-  }
+  .app-shell.jq-game .topbar { --rail: 10.5rem; }
   .app-shell.jq-game .bottom-nav button {
     margin-left: -0.5rem;
     padding-left: 1.2rem;
@@ -150,12 +149,14 @@
   margin-right: 0.45rem;
   border-radius: 50%;
   background: #6fdcae;
+  box-shadow: 0 0 7px currentColor;
+  color: var(--jq-jade);
   vertical-align: 0.05em;
 }
 /* The saved notice sits at the right, so the view title is the first thing read. */
 .app-shell.jq-game .save-status:not(.error) { justify-content: flex-end; }
 .app-shell.jq-game .save-status.error { color: #ff5d6c; }
-.app-shell.jq-game .save-status.error > span::before { background: #ff5d6c; }
+.app-shell.jq-game .save-status.error > span::before { background: #ff5d6c; color: var(--jq-crimson); }
 .app-shell.jq-game .save-retry {
   min-height: 32px;
   border: 1px solid #5b6f84;
@@ -179,7 +180,8 @@
     padding: 0.35rem 0.25rem max(0.35rem, env(safe-area-inset-bottom));
     border-top: 1px solid #222e3a;
     border-right: 0;
-    background: #080c12;
+    background: linear-gradient(180deg, #111b29, #080d15);
+    box-shadow: 0 -6px 18px #03050855;
     backdrop-filter: none;
   }
   .app-shell.jq-game .bottom-nav button {
@@ -204,7 +206,7 @@
   .app-shell.jq-game .bottom-nav button svg { width: 22px; height: 22px; color: #9aa9b6; }
   .app-shell.jq-game .bottom-nav button.active {
     border: 0;
-    background: linear-gradient(180deg, rgba(232, 194, 122, 0.14), rgba(232, 194, 122, 0) 70%);
+    background: linear-gradient(180deg, #ffbe4e33, transparent 88%);
     color: #f6d999;
   }
   .app-shell.jq-game .bottom-nav button.active svg { color: #e8c27a; }
@@ -392,7 +394,7 @@
 .app-shell.jq-game .player-track-keep input { grid-row: span 2; width: 1.15rem; height: 1.15rem; accent-color: #e8c27a; }
 .app-shell.jq-game .player-track-keep em { color: #8797a5; font-size: 0.78rem; font-style: normal; }
 .app-shell.jq-game .player-track-menu button.active {
-  background: linear-gradient(90deg, rgba(232, 194, 122, 0.14), rgba(232, 194, 122, 0) 72%);
+  background: var(--jq-selected);
 }
 
 /* A long fighter name stays inside its chip. */

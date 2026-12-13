@@ -8,13 +8,99 @@
 .app-shell.jq-game .dashboard-center,
 .app-shell.jq-game .quest-rail { gap: 0.9rem; }
 
-/* Hero: the title screen. */
+/* The picture stays in the original hero. Its two renderers each have
+   a black studio, so the gold ink can light the empty space around them. */
 .app-shell.jq-game .hero-stage {
-  border: 1px solid #2c3a48;
-  border-radius: 12px 3px 12px 3px;
-  box-shadow: none;
+  --portrait-center: min(calc(50% + 17rem), 76%);
+  --ink-art: url('../assets/enso.webp');
+  border: 1px solid #816540;
+  border-radius: var(--jq-r-plate);
+  box-shadow: 0 10px 30px #0005;
 }
-.app-shell.jq-game .hero-content p { max-width: 26rem; color: #c9d3dc; }
+.app-shell.jq-game .hero-content h1 {
+  font-size: clamp(3.75rem, 5.3vw, 5.75rem);
+  line-height: .93;
+  letter-spacing: -.015em !important;
+  text-shadow: 0 3px 16px #0008 !important;
+}
+.app-shell.jq-game .hero-content h1 span {
+  display: block;
+  width: fit-content;
+  color: var(--jq-gold-hi);
+  font-weight: inherit !important;
+  font-style: inherit;
+  letter-spacing: inherit !important;
+  white-space: nowrap;
+}
+@supports (background-clip: text) {
+  @media (forced-colors: none) {
+    .app-shell.jq-game .hero-content h1 span {
+      background: linear-gradient(174deg, #fff2cc 12%, #ffdc8d 45%, #eba847 90%);
+      background-clip: text;
+      color: transparent;
+      text-shadow: none !important;
+    }
+  }
+}
+.app-shell.jq-game .hero-content p { max-width: 26rem; color: #d4dde7; }
+.app-shell.jq-game .hero-content .dashboard-kicker {
+  color: var(--jq-gold-hi);
+  letter-spacing: .18em !important;
+}
+.app-shell.jq-game .hero-content .dashboard-kicker::before {
+  width: 1.5rem;
+  background: repeating-linear-gradient(90deg, #ffcf77 0 22%, transparent 22% 33.33%);
+  clip-path: none;
+  transform: skewX(-20deg);
+}
+
+@media (min-width: 761px) {
+  /* With a narrower stage the original stance poster takes the right side.
+     Its black upper field leaves room for the ink above both faces. */
+  .app-shell.jq-game .hero-stage.has-athlete {
+    background:
+      linear-gradient(90deg, #0a111c, transparent 58%),
+      linear-gradient(0deg, #070d15 0%, #070d15cf 27%, transparent 53%),
+      #000 var(--standing-stance-poster) calc(50% + 6.5rem) 0 / auto 98% no-repeat;
+  }
+  @container jiuquest-hero (width < 700px) {
+    .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop {
+      background: linear-gradient(90deg, #090f19bb 22%, transparent 72%);
+    }
+    .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: var(--ink-art) calc(50% + 6.5rem) 12% / auto 105% no-repeat;
+      mask-image: linear-gradient(#000b, transparent 62%);
+      mix-blend-mode: screen;
+    }
+  }
+  @container jiuquest-hero (min-width: 700px) {
+    .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop {
+      background:
+        linear-gradient(105deg, #0c1522 0, #080e16ee 25%, #000 69%),
+        var(--jq-waves);
+    }
+    .app-shell.jq-game .hero-stage.has-athlete .hero-athlete {
+      --hero-athlete-x: var(--portrait-center);
+      mix-blend-mode: screen;
+    }
+    .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop::before {
+      content: "";
+      position: absolute;
+      top: -9%;
+      left: var(--portrait-center);
+      height: 91%;
+      aspect-ratio: 16 / 9;
+      transform: translateX(-50%);
+      background: var(--ink-art) center / cover;
+      mask-image: linear-gradient(0deg, transparent 18%, black 44%), linear-gradient(90deg, transparent, black 24% 82%, transparent);
+      mask-composite: intersect;
+      opacity: .83;
+    }
+  }
+}
 .app-shell.jq-game .hero-metrics {
   display: flex;
   gap: 0;
@@ -44,7 +130,7 @@
   line-height: 1;
 }
 .app-shell.jq-game .hero-metrics small {
-  color: #8797a5;
+  color: #b0bfce;
   font-size: 0.79rem;
   font-weight: 600 !important;
   letter-spacing: 0.1em !important;
@@ -61,37 +147,38 @@
   backdrop-filter: none;
   color: #f2f5f8;
 }
-.app-shell.jq-game .mode-card.skill {
-  border-color: #a57f38;
-  background: linear-gradient(100deg, rgba(232, 194, 122, 0.18) 0, rgba(232, 194, 122, 0.18) 38%, transparent 38.2%), #0d131a;
+.app-shell.jq-game .mode-card.skill { --accent: #ffcb68; --light: #fff0b2; --tint: #633c0b; }
+.app-shell.jq-game .mode-card.combat { --accent: #ff5362; --light: #ffaca1; --tint: #711829; }
+.app-shell.jq-game .mode-card:is(.skill, .combat) {
+  border-color: color-mix(in srgb, var(--accent) 70%, #111925);
+  background:
+    linear-gradient(108deg, transparent 78%, #ffffff0a 78.4% 81%, transparent 81.4% 83%, #ffffff08 83.4% 86%, transparent 86.4%),
+    linear-gradient(112deg, transparent, #0a0e16eb 76%),
+    var(--jq-waves), var(--tint);
+  box-shadow: inset 3px 0 var(--accent), var(--jq-raised);
 }
-.app-shell.jq-game .mode-card.combat {
-  border-color: rgba(255, 93, 108, 0.5);
-  background: linear-gradient(100deg, rgba(255, 93, 108, 0.18) 0, rgba(255, 93, 108, 0.18) 38%, transparent 38.2%), #0d131a;
+.app-shell.jq-game .mode-card:is(.skill, .combat) > svg { color: var(--light); }
+@media (hover: hover) and (pointer: fine) {
+  .app-shell.jq-game .mode-card:is(.skill, .combat):hover {
+    border-color: var(--light);
+    box-shadow: inset 3px 0 var(--light), 0 5px 22px color-mix(in srgb, var(--accent) 20%, transparent);
+  }
 }
-.app-shell.jq-game .mode-card:hover { border-color: #e8c27a; box-shadow: none; }
-.app-shell.jq-game .mode-card.combat:hover { border-color: #ff5d6c; }
 .app-shell.jq-game .mode-card strong {
   font-size: 1.7rem;
   font-style: italic;
   letter-spacing: 0.02em !important;
   line-height: 1;
 }
-.app-shell.jq-game .mode-card small { color: #aab6c2; font-size: 0.93rem; }
+.app-shell.jq-game .mode-card small { color: #c9d3df; font-size: 0.93rem; }
 .app-shell.jq-game .mode-card > svg { color: #8797a5; }
 .app-shell.jq-game .mode-card:hover > svg { color: #f6d999; }
-.app-shell.jq-game .mode-mark,
-.app-shell.jq-game .mode-mark.fist {
-  border: 1px solid #a57f38;
-  border-radius: 8px 2px 8px 2px;
-  background: #06090d;
-  color: #f6d999;
-  font-weight: 700 !important;
-}
-.app-shell.jq-game .mode-card.combat .mode-mark {
-  border-color: rgba(255, 93, 108, 0.5);
-  background: #06090d;
-  color: #ff5d6c;
+.app-shell.jq-game .mode-card .mode-mark {
+  border: 0;
+  border-radius: var(--jq-r-chip);
+  background: linear-gradient(150deg, var(--light), var(--accent) 75%);
+  box-shadow: inset 0 1px 0 #ffffff70, 0 3px 9px #0003;
+  color: #180f0b;
 }
 /* The mark is an icon (M24). The old list number stays in the DOM and is hidden here. */
 .app-shell.jq-game .mode-mark .mode-mark-number { display: none; }
@@ -100,8 +187,9 @@
   min-height: 4rem;
   padding: 0.5rem 1.1rem;
   border-color: #2c3a48;
-  background: #0d131a;
+  background: var(--jq-control-fill);
 }
+.app-shell.jq-game .unreal-preview-card:hover { border-color: var(--jq-gold); }
 /* The preview card holds an athlete picture, so it gets no press transform
    (section 7). It is a link, so the base button press filter does not reach it. */
 .app-shell.jq-game .mode-card.unreal-preview-card:active { border-color: #e8c27a; }
@@ -117,16 +205,27 @@
   border-radius: 8px 2px 8px 2px;
 }
 
-/* Showcase: older illustrated art, framed and quieter. Paint only.
-   The cards are plain figures with no action, so they have no hover state. */
+/* Carry each illustration's palette into its frame. */
+.app-shell.jq-game .showcase-card:nth-child(1) { --foil: #fa835e; }
+.app-shell.jq-game .showcase-card:nth-child(2) { --foil: #c687ff; }
+.app-shell.jq-game .showcase-card:nth-child(3) { --foil: #67caff; }
+.app-shell.jq-game .showcase-card:nth-child(4) { --foil: #98e493; }
+.app-shell.jq-game .showcase-card:nth-child(5) { --foil: #ffcb68; }
 .app-shell.jq-game .showcase-card,
 .app-shell.jq-game .showcase-card:hover {
-  border: 1px solid #2c3a48;
-  border-radius: 10px 3px 10px 3px;
-  box-shadow: none;
+  border: 1px solid color-mix(in srgb, var(--foil) 55%, #111925);
+  border-radius: var(--jq-r-row);
+  box-shadow: var(--jq-raised);
 }
-.app-shell.jq-game .showcase-card img { filter: saturate(0.82); }
-.app-shell.jq-game .showcase-card figcaption { font-size: 0.86rem; }
+.app-shell.jq-game .showcase-card::after {
+  background:
+    linear-gradient(transparent 48%, #070b12ed 98%),
+    linear-gradient(var(--foil), var(--foil)) top center / 36% 2px no-repeat;
+}
+.app-shell.jq-game .showcase-card figcaption {
+  font-size: 0.86rem;
+  color: color-mix(in srgb, var(--foil) 35%, white);
+}
 
 /* Roster. */
 .app-shell.jq-game .fighter-slots { gap: 0; }
@@ -144,7 +243,7 @@
 .app-shell.jq-game .fighter-slot:hover { border-color: #1a232d; }
 .app-shell.jq-game .fighter-slot.selected {
   border-color: #1a232d;
-  background: linear-gradient(90deg, rgba(232, 194, 122, 0.14), rgba(232, 194, 122, 0) 72%);
+  background: var(--jq-selected);
   box-shadow: inset 3px 0 0 #e8c27a;
 }
 .app-shell.jq-game .fighter-slot.selected > svg { color: #e8c27a; }
@@ -181,7 +280,7 @@
 .app-shell.jq-game .fighter-rail > .primary-button {
   border: 1px solid #5b6f84;
   border-radius: 10px 3px 10px 3px;
-  background: #10171f;
+  background: var(--jq-control-fill);
   color: #f2f5f8;
   font-size: 1.04rem;
   font-style: normal;
@@ -202,7 +301,14 @@
 }
 
 /* Right rail. */
-.app-shell.jq-game .rank-card { gap: 0.7rem; }
+.app-shell.jq-game .rank-card {
+  gap: 0.7rem;
+  background:
+    linear-gradient(115deg, #151b24 26%, transparent),
+    var(--jq-waves),
+    linear-gradient(145deg, #161e2a, #31291e);
+  border-color: #685233;
+}
 .app-shell.jq-game .rank-card .belt-wrap { width: 100%; max-width: 12rem; height: 1.4rem; }
 .app-shell.jq-game .rank-card h2 { font-size: 2rem; line-height: 1.05; }
 .app-shell.jq-game .rank-card p { margin: 0.2rem 0 0.6rem; color: #aab6c2; }
@@ -255,7 +361,7 @@
   padding: 0.7rem 1rem;
   border: 1px solid #2c3a48;
   border-radius: 12px 3px 12px 3px;
-  background: #0d131a;
+  background: var(--jq-panel-fill);
 }
 .app-shell.jq-game.view-dashboard .quest-rail .stat {
   display: flex;
@@ -290,6 +396,13 @@
   .app-shell.jq-game .quest-rail > .stats-strip { order: 6; grid-column: auto; }
   .app-shell.jq-game .showcase-strip { order: 8; }
 
+  .app-shell.jq-game .hero-content h1 {
+    font-size: clamp(1.9rem, 11.35vw, 3.45rem);
+    line-height: .96;
+  }
+  .app-shell.jq-game .hero-content h1 span { display: inline; }
+  .app-shell.jq-game .hero-metrics small { text-wrap: balance; }
+
   /* Hero: both athletes in full above the words. Same picture URL as the base rule. */
   .app-shell.jq-game .hero-stage.has-athlete {
     min-height: 0;
@@ -297,6 +410,15 @@
   }
   .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop {
     background: linear-gradient(180deg, rgba(5, 8, 11, 0) 52cqw, #05080b 56.25cqw);
+  }
+  .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop::before {
+    content: "";
+    position: absolute;
+    inset: 1cqw 0 auto;
+    height: 48cqw;
+    background: var(--ink-art) 50% 0 / 123% auto no-repeat;
+    mix-blend-mode: screen;
+    mask-image: linear-gradient(black, #000a 45%, transparent 85%);
   }
   .app-shell.jq-game .hero-stage.has-athlete .hero-content {
     padding-top: calc(56.25cqw + 0.6rem);
@@ -315,6 +437,7 @@
     max-width: none;
   }
   .app-shell.jq-game .hero-metrics span { margin-right: 0.6rem; padding-right: 0.6rem; }
+  .app-shell.jq-game .hero-metrics span:last-child { padding-right: 0; margin-right: 0; }
   .app-shell.jq-game .hero-metrics em { font-size: 1.5rem; }
 
   .app-shell.jq-game .rank-card {

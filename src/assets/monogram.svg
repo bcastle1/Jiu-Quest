@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 48">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2=".38" y2="1">
+      <stop stop-color="#fff6cb"/>
+      <stop offset=".55" stop-color="#ffd37c"/>
+      <stop offset="1" stop-color="#c78830"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#metal)" transform="translate(9 4) skewX(-12)">
+    <path d="M1 2h15v28L9 37H0v-8h6l2-2V10H1z"/>
+    <path fill-rule="evenodd" d="M25 2h11l6 6v22l-4 4 5 6h-9l-3-4h-6l-6-6V8zm2 9v16l2 2h5V11l-1-1h-5z"/>
+  </g>
+</svg>

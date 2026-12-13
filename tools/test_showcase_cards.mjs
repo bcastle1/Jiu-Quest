@@ -44,6 +44,21 @@ async function open(options) {
   return context;
 }
 
+// Keep the sport's name together even when the title spans two lines.
+async function checkTitle(width) {
+  const title = page.getByRole('heading', { name: 'JIUQUEST JIU-JITSU', exact: true });
+  await title.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const fits = await title.evaluate((heading) => {
+    const range = document.createRange();
+    range.selectNodeContents(heading.querySelector('span'));
+    const [line, extra] = range.getClientRects();
+    const frame = heading.closest('.hero-stage').getBoundingClientRect();
+    return !extra && line.width > 0 && line.left >= frame.left && line.right <= frame.right;
+  });
+  assert.ok(fits, `JIU-JITSU fits on one line within the ${width}-pixel Overview`);
+}
+
 // The strip as the browser shows it, once every picture has arrived.
 async function strip() {
   const region = page.getByLabel('Example JiuQuest fighter styles', { exact: true });
@@ -74,6 +89,7 @@ try {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
     const desktop = await open({ viewport, reducedMotion: 'no-preference' });
     await page.goto(`${base}/`);
+    await checkTitle(viewport.width);
     const cards = await strip();
     assert.deepEqual(cards.map((card) => [card.label, card.src, card.alt]), showcaseCards.map((card) => [card.label, card.src, `${card.label} fighter style`]));
     for (const card of cards) {
@@ -99,6 +115,7 @@ try {
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
     const phone = await open({ viewport, isMobile: true, hasTouch: true });
     await page.goto(`${base}/`);
+    await checkTitle(viewport.width);
     const cards = await strip();
     assert.equal(cards.length, 5);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${viewport.width}-pixel Overview must not scroll sideways`);

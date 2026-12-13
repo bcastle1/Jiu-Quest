@@ -1168,8 +1168,8 @@ function Header({
   return (
     <header className="topbar">
       <button className="brand-lockup" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="JiuQuest, scroll to top">
-        <span className="brand-sigil" aria-hidden="true">JQ</span>
-        <span>JiuQuest</span>
+        <span className="brand-sigil" aria-hidden="true" />
+        <span>Jiu<span className="brand-accent">Quest</span></span>
       </button>
       <label className="fighter-select">
         <MiniPortrait fighter={fighter} beltStatus={beltStatus} />
@@ -1338,7 +1338,7 @@ function Dashboard({
           )}
           <div className="hero-content">
             <span className="dashboard-kicker">JiuQuest Platform</span>
-            <h1>JIUQUEST JIU-JITSU</h1>
+            <h1>JIUQUEST <span>JIU-JITSU</span></h1>
             <p>
               Manage fighters, structure skill development, and bring tested techniques into scenario-based rounds.
             </p>
