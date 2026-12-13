@@ -1,0 +1,94 @@
+// Stage only the files used by the browser from a Shipping build.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { transformWithEsbuild } from 'vite';
+
+const archive = process.argv[2] || join(homedir(), 'JQRuntime/ArmbarWeb59/Archive/Wasm');
+const repo = fileURLToPath(new URL('../../../', import.meta.url));
+const output = join(repo, 'public/armbar');
+const digest = (bytes, algorithm = 'sha1') => createHash(algorithm).update(bytes).digest('hex');
+const read = name => readFileSync(join(archive, name), 'utf8');
+const inventory = {};
+function emit(name, data) {
+  const bytes = Buffer.from(data);
+  const path = join(output, name);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, bytes);
+  inventory[name] = { bytes: bytes.length, sha256: digest(bytes, 'sha256') };
+}
+function replace(text, from, to) {
+  assert.equal(text.split(from).length, 2, 'Review changed UE template near ' + from);
+  return text.replace(from, () => to);
+}
+async function minify(js) {
+  // Each page script shares global bindings with the other classic scripts.
+  return (await transformWithEsbuild(js, 'player.js', {
+    target: 'es2022', minify: true, sourcemap: false, legalComments: 'inline',
+  })).code;
+}
+
+const moduleName = 'ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.wasm';
+const files = JSON.parse(read('wasm-cache.json'));
+assert(files.some(f => f.url === moduleName));
+for (const file of files) {
+  assert.match(file.url, /^(ArmbarWeb|Engine)\/[a-zA-Z0-9_.\/-]+$/);
+  assert(!file.url.includes('..') && !file.parts && !file.body);
+  const bytes = readFileSync(join(archive, file.url));
+  assert.equal(bytes.length, file.size);
+  assert.equal(digest(bytes), file.sha1);
+  file.br = 0; // Pages serves ordinary files without the stage server's Brotli negotiation.
+  if (file.url === moduleName) {
+    // Use the loader's split-file mechanism for one compressed part. The
+    // worker validates the decoded module against its original size and hash.
+    const compressed = gzipSync(bytes, { level: 9 });
+    const url = moduleName + '.gz.bin';
+    file.parts = [{ url, sha1: digest(compressed), size: compressed.length }];
+    file.br = compressed.length; // the loader uses this for on-wire progress
+    emit(url, compressed);
+  } else {
+    emit(file.url, bytes);
+  }
+}
+emit('wasm-cache.json', JSON.stringify(files, null, 2) + '\n');
+for (const name of ['NOTICES.txt', 'wasm-manifest.json', 'wasm-tiers.json']) emit(name, read(name));
+for (const script of ['compat', 'debug', 'gate', 'harness', 'loader', 'memory', 'play', 'prewarm', 'profile', 'strings']) {
+  const name = 'wasm-' + script + '.js';
+  emit(name, await minify(read(name)));
+}
+const worker = replace(read('sw.js'), 'bodies.push(response.body);',
+  "bodies.push(part.url.endsWith('.gz.bin') ? response.body.pipeThrough(new DecompressionStream('gzip')) : response.body);");
+emit('sw.js', await minify(worker));
+
+const film = '/assets/unreal-films/straight-armlock/fighter-5e304e32efcb.mp4';
+let html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
+for (const [from, to] of [
+  ['<title>ArmbarWeb</title>', '<title>JiuQuest · Straight Arm Lock</title><meta name="ue-orientation" content="any">'],
+  ['name="ue-sw-isolation" content="0"', 'name="ue-sw-isolation" content="1"'],
+  ['name="ue-query-args" content="safe"', 'name="ue-query-args" content="off"'],
+  ['name="ue-browser-advice" content=""', 'name="ue-browser-advice" content="none"'],
+  ...['ios', 'android', 'desktop'].map(os => [`name="ue-sound-${os}" content="1"`, `name="ue-sound-${os}" content="0"`]),
+  ['name="apple-mobile-web-app-title" content="ArmbarWeb"', 'name="apple-mobile-web-app-title" content="JiuQuest"'],
+  ['aria-label="ArmbarWeb"', 'aria-label="Straight Arm Lock. Space to pause, R to replay, S for speed, F to fit, arrows to step."'],
+  ['<h1 id="cover-title">ArmbarWeb</h1>', '<h1 id="cover-title">Straight Arm Lock</h1>'],
+  ['<div class="title"><h1', '<div class="title"><p class="brand">JIUQUEST &nbsp; / &nbsp; UNREAL 5.9</p><h1'],
+  ['<pre id="error-text"></pre>', '<pre id="error-text"></pre><div class="row"><a class="button primary" href="' + film + '">Watch the film</a><a class="button" href="/">JiuQuest home</a></div>'],
+  ['</head>', `<style>
+    :root{--cover-top:#192733;--cover-bottom:#090d12;--title:#fff8e9;--accent:#f6d999;--paint:#e8c27a}
+    #art h1{font-size:min(9cqh,9cqw)}
+    .brand{font-size:clamp(11px,1.25vw,16px);font-weight:700;letter-spacing:.18em;color:var(--accent)}
+    #cover:not(.unsupported) #art{background:radial-gradient(ellipse at 50% 30%,#1b3041,transparent 72%),var(--cover-bottom)}
+    #cover.unsupported .brand,#cover.unsupported #steps{display:none}
+    @container (max-height:540px){#steps li:not(.active){display:none}}
+  </style></head>`],
+]) html = replace(html, from, to);
+for (const [tag, script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+  html = replace(html, tag, '<script>' + await minify(script) + '</script>');
+}
+emit('index.html', html);
+writeFileSync(join(repo, 'unreal/ArmbarWeb/pages.json'), JSON.stringify(inventory, null, 2) + '\n');
+console.log('Staged', Object.keys(inventory).length, 'files,', Object.values(inventory).reduce((n, f) => n + f.bytes, 0), 'bytes');

@@ -1,6 +1,19 @@
 # JiuQuest armbar study
 
-This local project uses the same paired 321-frame animation for Unreal Engine 5.9 and Three.js. The source take runs at 24 fps for 13.375 seconds. Both previews run entirely on the laptop. Nothing here changes the production renderer or the Pages build.
+This project uses the same 321-frame animation for Unreal Engine 5.9 and Three.js. The source take runs at 24 fps for 13.375 seconds.
+
+## Published viewer
+
+Training opens [the Unreal armbar](https://jiuquest.com/armbar/) in a separate tab. The player has fixed athletes. The regular film, Three.js opening pose and Arena keep their existing controls and cast. The browser loads the large player only when a visitor opens the viewer. The viewer offers the existing film if WebGPU is unavailable.
+
+After rebuilding locally, run `node Tools/stage_pages.mjs` from this directory to refresh the browser files in `public/armbar` and the SHA-256 inventory in `pages.json`. Pass the path to a different Shipping Wasm directory as the first argument if needed. Keep the source motion, GLB, debugging and editor files private. Stage only the browser distribution. The worker is scoped to the viewer and enables cross-origin isolation on its first reload. It decompresses the module from one gzip part before the loader's integrity check. This keeps the module small enough for Git and works on Pages without custom response headers.
+
+Run `pnpm test` and `pnpm release:build` at the repository root. With `pnpm preview --port 8963` serving the build, run these checks in this directory with WebGPU-capable Edge. For a release check, substitute the published URL, including the trailing slash.
+
+~~~powershell
+node Tools/test_unreal.mjs http://127.0.0.1:8963/armbar/
+node Tools/test_pages.mjs http://127.0.0.1:8963/armbar/
+~~~
 
 ## Open the previews
 
@@ -31,7 +44,7 @@ Three.js skins the meshes on the GPU and uses the GLB textures. The Unreal proto
 
 ## Rebuild locally
 
-The generated GLB, packed motion, Unreal build outputs, and screenshots stay out of Git. Keep the Maya source private. If the generated files are already present, a rebuild only needs the last command.
+The generated GLB, raw motion, Unreal build directories and screenshots stay out of Git. Keep the Maya source private. If the generated files are already present, a rebuild only needs the last command.
 
 ~~~powershell
 & "$env:ProgramFiles\Autodesk\Maya2027\bin\mayapy.exe" -B Tools/export_armbar.py $CorrectedScene --athletes $StandingModel

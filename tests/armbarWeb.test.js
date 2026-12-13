@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
+
+const root = new URL('../public/armbar/', import.meta.url);
+const read = path => readFileSync(new URL(path, root));
+const hash = (bytes, algo = 'sha1') => createHash(algo).update(bytes).digest('hex');
+const inventory = JSON.parse(readFileSync(new URL('../unreal/ArmbarWeb/pages.json', import.meta.url)));
+
+test('the armbar route contains the reviewed player files and no authoring assets', () => {
+  const files = readdirSync(root, { recursive: true, withFileTypes: true });
+  assert.equal(files.filter(f => !f.isDirectory()).length, Object.keys(inventory).length);
+  for (const [name, file] of Object.entries(inventory)) {
+    const bytes = read(name);
+    assert.equal(bytes.length, file.bytes, name);
+    assert.equal(hash(bytes, 'sha256'), file.sha256, name);
+    assert.doesNotMatch(name, /debug\/|\.(?:map|pdb|glb|ma|mb|fbx|uproject)$/i);
+  }
+  const html = read('index.html').toString();
+  assert.match(html, /name="ue-sw-isolation" content="1"/);
+  assert.match(html, /name="ue-query-args" content="off"/);
+  const [film] = gameplayClipViews('straight_armlock_mount', 'fighter');
+  assert.ok(html.includes('href="' + film.video + '"'));
+  for (const [, name] of html.matchAll(/<script src="([^"]+)"/g)) assert.ok(inventory[name], name);
+});
+
+test('the compressed Unreal module and each asset match the staged loader hashes', () => {
+  const files = JSON.parse(read('wasm-cache.json'));
+  for (const asset of JSON.parse(read('wasm-manifest.json'))) {
+    assert.equal(files.find(file => file.url === asset.url)?.sha1, asset.sha1, asset.url);
+  }
+  assert.equal(files.filter(f => f.parts).length, 1);
+  for (const file of files) {
+    let bytes;
+    if (file.parts) {
+      assert.match(file.url, /-Wasm-Shipping\.wasm$/);
+      assert.equal(file.parts.length, 1);
+      const [part] = file.parts;
+      const packed = read(part.url);
+      assert.equal(packed.length, file.br);
+      assert.equal(hash(packed), part.sha1);
+      bytes = gunzipSync(packed, { maxOutputLength: 160 * 1024 * 1024 });
+      assert.equal(bytes.toString('hex', 0, 8), '0061736d01000000');
+    } else bytes = read(file.url);
+    assert.equal(bytes.length, file.size, file.url);
+    assert.equal(hash(bytes), file.sha1, file.url);
+  }
+});

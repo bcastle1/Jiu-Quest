@@ -1,0 +1,122 @@
+{
+  "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.js": {
+    "bytes": 278522,
+    "sha256": "6bc4b9b69e4cd8c3be3c130695cc1860f9a1bb8cd14cc2f21f699d5e5588140f"
+  },
+  "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.wasm.gz.bin": {
+    "bytes": 40883511,
+    "sha256": "958c51fae6c0de81b25caebea5beb099795a38175bcd3bd65428bc23e132b832"
+  },
+  "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak": {
+    "bytes": 16208803,
+    "sha256": "8445b003446c108bfc33b2d663227cee848a6e7387a1fb64a497e21762b604f9"
+  },
+  "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.ucas": {
+    "bytes": 16003360,
+    "sha256": "498c09e8f268499cf498d369c0dc76ca933a2d4eca4ad69c55fce382f820299b"
+  },
+  "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.utoc": {
+    "bytes": 90544,
+    "sha256": "03f28f39023b58953f33a6a624fa0bd66e5534dcc5b8806ae7822ee5ebfa2918"
+  },
+  "ArmbarWeb/Content/Paks/global.ucas": {
+    "bytes": 16,
+    "sha256": "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"
+  },
+  "ArmbarWeb/Content/Paks/global.utoc": {
+    "bytes": 206,
+    "sha256": "70864cfd7f419932f1f58bff706682b28cc392da3230f32797f9f3f775e6d5d5"
+  },
+  "ArmbarWeb/Content/ShaderArchive-ArmbarWeb-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode": {
+    "bytes": 1758075,
+    "sha256": "31410adac6cf2ba71c23acb53956b9dd75d49fe597272a47da842f08cff05cb8"
+  },
+  "ArmbarWeb/Content/ShaderArchive-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode": {
+    "bytes": 5542677,
+    "sha256": "452db60c80c0d9803c704c31d8c7230d64d36c018353d53890ea916ce6cc3ba0"
+  },
+  "ArmbarWeb/Content/ShaderTypeInfo-ArmbarWeb-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo": {
+    "bytes": 7452,
+    "sha256": "d3a694dc01432e2a801d02d68f9a8916487de4558b97e77a1e0a59521f4b85e7"
+  },
+  "ArmbarWeb/Content/ShaderTypeInfo-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo": {
+    "bytes": 22676,
+    "sha256": "927a467969389a6ec494e9f5fcdb1654859c58b4ad8aa7c62b93cdaf0908aaee"
+  },
+  "Engine/Config/StagedBuild_ArmbarWeb.ini": {
+    "bytes": 3,
+    "sha256": "f1945cd6c19e56b3c1c78943ef5ec18116907a4ca1efc40a57d48ab1db7adfc5"
+  },
+  "Engine/Content/Renderer/TessellationTable.bin": {
+    "bytes": 259568,
+    "sha256": "edc4f3b628a139c5e185bbaeca661c95c1f427368d3b92892c5cff36c56dd941"
+  },
+  "Engine/GlobalShaderCache-SP_WEBGPU_ES3_1_DEFERRED.bin": {
+    "bytes": 826187,
+    "sha256": "1bf3345664f5846742c9dc60feb91347887083eeb7988c40d388937baf3956f1"
+  },
+  "wasm-cache.json": {
+    "bytes": 2786,
+    "sha256": "01fec1220547ee0e403c1c928845bc5afb1b0922c39084bf09baa9aad39f849b"
+  },
+  "NOTICES.txt": {
+    "bytes": 111,
+    "sha256": "ba49ae5586f817b36a2772269f71f899cb1f54b5f2720fad951319edd5e140b8"
+  },
+  "wasm-manifest.json": {
+    "bytes": 2717,
+    "sha256": "ee03475bb1b1bd0e3dfd38dff998d317d34b14a42129cad4426cfefd44087a13"
+  },
+  "wasm-tiers.json": {
+    "bytes": 211,
+    "sha256": "8e07c710bd883e86a83e621e6123f5f3839e45a227b228cee8f8285eb826711f"
+  },
+  "wasm-compat.js": {
+    "bytes": 41200,
+    "sha256": "0b6012ef8de43a060620a57c5561c1ed1b0f3f1e3b6f98ca5a8849342cf827e0"
+  },
+  "wasm-debug.js": {
+    "bytes": 1675,
+    "sha256": "9c856c622546755d6ca12df866b367544bddb8207fdd51e2f0422860c1f4f1f6"
+  },
+  "wasm-gate.js": {
+    "bytes": 2712,
+    "sha256": "8b4e01bd30c77593f5c6b332660f4e5b624a11743c1884c517d3fe4e15bd4787"
+  },
+  "wasm-harness.js": {
+    "bytes": 2546,
+    "sha256": "06e7644cc459199ffc59e99a04a0c6b3043be13e2fd8919fead71f4a73241a1f"
+  },
+  "wasm-loader.js": {
+    "bytes": 31791,
+    "sha256": "d03939f3e23fccbecf88a8beaa9f2c14e86a96aed839cec4ecd72c86aa49a06d"
+  },
+  "wasm-memory.js": {
+    "bytes": 4666,
+    "sha256": "6fb838f20baac495c013b0a1e081edde8f21acba1eff0156cdc7ab04baa89554"
+  },
+  "wasm-play.js": {
+    "bytes": 71443,
+    "sha256": "ba0fe934c6e1f47e53004516a4e7c0036892542e1daf639dac00bf10bd126f40"
+  },
+  "wasm-prewarm.js": {
+    "bytes": 22584,
+    "sha256": "8574f8dbfe21900e605cf80cd5ec975dad04912656ef9c53042378146aed418f"
+  },
+  "wasm-profile.js": {
+    "bytes": 4498,
+    "sha256": "284e8a898da43d5ab646f80e04c1c6b9915f1ff56d6e1418d56f342f8e9297e5"
+  },
+  "wasm-strings.js": {
+    "bytes": 39,
+    "sha256": "026fcbe451237c27f93bc029c01669d172a41d6ef5adf084cbf17b6f44b6271c"
+  },
+  "sw.js": {
+    "bytes": 57537,
+    "sha256": "b90663f6736b78073f275f4da462cadc2da8851d788e558c10e7691aa8ee81d7"
+  },
+  "index.html": {
+    "bytes": 24757,
+    "sha256": "5615ac0a57f615f8370cadd5d4d3902029d44015cb241095181b167da79bb301"
+  }
+}
