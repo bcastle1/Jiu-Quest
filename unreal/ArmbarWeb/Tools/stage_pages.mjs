@@ -55,6 +55,11 @@ for (const file of files) {
   }
 }
 emit('wasm-cache.json', JSON.stringify(files, null, 2) + '\n');
+// The loader fetches this file outside both manifests. Publish only the
+// relative project name, never local paths or extra build arguments.
+const commandLine = read('UECommandLine.txt').trim();
+assert.equal(commandLine, '-project="../../../ArmbarWeb/ArmbarWeb.uproject"');
+emit('UECommandLine.txt', commandLine);
 for (const name of ['NOTICES.txt', 'wasm-manifest.json', 'wasm-tiers.json']) emit(name, read(name));
 for (const script of ['compat', 'debug', 'gate', 'harness', 'loader', 'memory', 'play', 'prewarm', 'profile', 'strings']) {
   const name = 'wasm-' + script + '.js';

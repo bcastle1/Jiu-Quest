@@ -22,6 +22,7 @@ test('the armbar route contains the reviewed player files and no authoring asset
   const html = read('index.html').toString();
   assert.match(html, /name="ue-sw-isolation" content="1"/);
   assert.match(html, /name="ue-query-args" content="off"/);
+  assert.equal(read('UECommandLine.txt').toString(), '-project="../../../ArmbarWeb/ArmbarWeb.uproject"');
   const [film] = gameplayClipViews('straight_armlock_mount', 'fighter');
   assert.ok(html.includes('href="' + film.video + '"'));
   for (const [, name] of html.matchAll(/<script src="([^"]+)"/g)) assert.ok(inventory[name], name);
