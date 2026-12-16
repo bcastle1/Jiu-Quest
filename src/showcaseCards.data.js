@@ -8,9 +8,9 @@ const cards = [
     "src": "/assets/showcase/crimson-guard.webp",
     "width": 900,
     "height": 1125,
-    "bytes": 156192,
-    "sha256": "ca3774c6d27a665d72640674394e98990a0384a5ea648fd9cddf1923beb7f713",
-    "sourceSha256": "c7e042667a39d8c6cba151eb613987275d7c7a09b0b22372664cf529ed503712"
+    "bytes": 128526,
+    "sha256": "4de7be0991dc4ad47f4568ba4dc85bd90bfe13129566c7a36daf15262627f9a7",
+    "sourceSha256": "e2b40581e05e70e70f7c11d7407f3a88db730ae75bc386228fbd0097bfeea402"
   },
   {
     "id": "void-striker",
@@ -18,9 +18,9 @@ const cards = [
     "src": "/assets/showcase/void-striker.webp",
     "width": 900,
     "height": 1125,
-    "bytes": 112740,
-    "sha256": "7d62d6f62f26e4323b1ab3ffc0c870328484b616df4ae61119e2b7be3503d119",
-    "sourceSha256": "927f746c4d388dd72fd82792fe1a52afaacf9607d0254098ec2fa0bd2d96c211"
+    "bytes": 91302,
+    "sha256": "1e77a18629a8f04a648feb53fe7afc3d996362ff41d79d6e5d50cb6ef50bc34f",
+    "sourceSha256": "dacf4ae5eea357b74f60e5ca8f588b841232de04dffe3ad7a36f39d2ec2442ec"
   },
   {
     "id": "blue-surge",
@@ -28,9 +28,9 @@ const cards = [
     "src": "/assets/showcase/blue-surge.webp",
     "width": 900,
     "height": 1125,
-    "bytes": 156840,
-    "sha256": "e31ed4f3e3f36191b17279b6ddddade66ef94713140942d70b3f37ae1538881e",
-    "sourceSha256": "353f572b40f20b4afc86fd95b353c63a337662c607be312a0b5e919ae34d538a"
+    "bytes": 130998,
+    "sha256": "799080cb1c9286cfa8efefd1399afc199bed673814b8c16888ce9525edaa1ea7",
+    "sourceSha256": "291b9f8e1c40577cd13939f9b94e2055c8dfb3b81fe25014849002a786c9b7c4"
   },
   {
     "id": "emerald-guard",
@@ -38,9 +38,9 @@ const cards = [
     "src": "/assets/showcase/emerald-guard.webp",
     "width": 900,
     "height": 1125,
-    "bytes": 106362,
-    "sha256": "c337696bc694fff68e156e853abb1f1f94867c6b126094b9186db1f82857f075",
-    "sourceSha256": "b3381b8db5d02f5437ff35d7b4e4d95076025dc8ccd57ece783914ad4c48a5bb"
+    "bytes": 91830,
+    "sha256": "b0ecac74ab03e84ad2a6b06a9e5fe72f607929cd14481599928be48c51e4f523",
+    "sourceSha256": "e86df70cb473a5bf9e184357d454d3449699258b484bd19da62bf49f85ae575b"
   },
   {
     "id": "gold-hunter",
@@ -48,9 +48,9 @@ const cards = [
     "src": "/assets/showcase/gold-hunter.webp",
     "width": 900,
     "height": 1125,
-    "bytes": 149582,
-    "sha256": "589dfa935f53802bab7ef3373ad899060afa5885bb98a605b8353d9fe207c49a",
-    "sourceSha256": "a51455301d75f31f349b24074214056d5d1a4a38742ceab5457f46c62d4cb3b7"
+    "bytes": 128308,
+    "sha256": "4afd46ce85c96eb77b73c69b05055bbc04d2a9f3d6097b214a3313f34b655ed0",
+    "sourceSha256": "6e57d1fa21cce4625da27cba4c77848bd6bb451ed36b6f0226225bc8f92ee504"
   }
 ];
 

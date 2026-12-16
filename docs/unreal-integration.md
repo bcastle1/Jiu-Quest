@@ -382,9 +382,19 @@ The head pictures a player can choose (see Faces, hair and beards above) lie on 
 
 Both standing athletes use the same body rig and each wears their own selected look. Belts use a solid rank color. The pose review flag records owner or coach review. The outlines are one person's reading of where each jacket ends, and where the skirt lies flat against the pants the edge in the render is faint. `tests/unrealPositionStills.test.js` pins the files and the selection rule, checks the seven layers against the native reference sequence and its five capture hashes, and checks that nothing is held back. `tools/test_unreal_position_still.mjs` checks the built site in a browser. While a still is held back it checks that a player with the Unreal look gets the classic picture in Training and the Arena and downloads no still file. When the still is shown it checks instead that the still appears in those places, the classic picture stays where it shows the exact setup and for a fighter with the classic look, the painted colors match the layer arithmetic at seven places on the picture (each gi half, each belt and a cheek), each of those places lies in its own layer and in no other (so a swapped, emptied or misplaced layer fails even when the browser adds it correctly), a layer that cannot load brings back the classic picture, and the page fits 390 and 320 pixel phones. It covers still images composited by the browser, not Unreal running in the browser.
 
-## Showcase cards (generated illustrations, not Unreal renders)
+## Overview showcase cards
 
-The five example-fighter cards on the Overview page (Crimson Guard, Void Striker, Blue Surge, Emerald Guard, Gold Hunter) are generated illustrations made to match the look of the Unreal athlete: photoreal skin, hair and woven gi, with each card's earlier aura, stance and gi colors kept. They are not renders of Unreal characters, and the game has no Unreal athlete with those faces or hairstyles. `tools/import_showcase_cards.py` checks each picture against the image job's `receipt.json`, trims it to four by five and publishes a 900 by 1125 WebP; `src/showcaseCards.data.js` pins the published files and the hashes of the source pictures. The five cards total about 0.7 MB; the illustrations they replace were 13 MB. `tests/showcaseCards.test.js` and `tools/test_showcase_cards.mjs` cover them.
+The five cards are static illustrations generated using JiuQuest's Unreal face presets and standing renders as references. Each keeps the earlier card's stance, gi and belt colors, and aura. Crimson Guard keeps her ponytail and Emerald Guard keeps her curls.
+
+| Card | Face preset |
+| --- | --- |
+| Crimson Guard | Tuya |
+| Void Striker | Kelvin |
+| Blue Surge | Victor |
+| Emerald Guard | Etta |
+| Gold Hunter | Orlando |
+
+`tools/import_showcase_cards.py` checks the source PNGs against `receipt.json` and publishes 900 × 1125 WebPs. `src/showcaseCards.data.js` records both the source and published hashes. `tests/showcaseCards.test.js` checks the files, dimensions and download sizes. `tools/test_showcase_cards.mjs` checks the cards and captions on desktop and phone layouts.
 
 ## Stance pictures and the narrow hero (generated illustrations and an Unreal poster)
 
