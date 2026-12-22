@@ -503,7 +503,8 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
         await nav('Profile');
         await page.reload();
         await nav('Training');
-        await page.getByRole('button',{name:/Guillotine choke/}).first().click();
+        // Standing Arm Lock still uses the saved stance. Guillotine Choke now has its own film.
+        await page.getByRole('button',{name:/Standing Arm Lock/}).first().click();
         const training = await capture('main','side',0);
         assert.equal(changed(pictures.saved.side.rest,training,[0,0,1,1]),0,
           'Training repaints the same saved player and primary rival after reload');
