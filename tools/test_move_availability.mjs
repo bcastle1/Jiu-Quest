@@ -21,8 +21,20 @@ const server = await createServer({
 const choke = allMoves.find(move => move.id === 'rear-naked-choke').name;
 const punch = allMoves.find(move => move.id === 'basic-punch').name;
 const errors = [];
+// Start with a snapshot from before the Arena timers were published.
 let published = { availability: {}, version: 0 };
 let browser;
+
+const secondsField = (page, mode) => page.getByRole('spinbutton', { name: mode + ' seconds', exact: true });
+const modeGroup = page => page.getByRole('group', { name: 'Arena mode', exact: true });
+const modeButton = (page, mode, seconds) => modeGroup(page).getByRole('button', { name: mode + ' ' + seconds + 's', exact: true });
+
+async function checkTimer(page, seconds) {
+  const expected = new RegExp('\\b' + seconds + 's remaining\\b');
+  const timers = page.getByRole('timer');
+  await timers.first().filter({ hasText: expected }).waitFor({ timeout: 5000 });
+  for (const value of await timers.allTextContents()) assert.match(value, expected);
+}
 
 async function device(mobile = false) {
   const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
@@ -38,9 +50,9 @@ async function device(mobile = false) {
     if (url.origin !== origin) return route.abort();
     if (url.pathname !== '/move-availability') return route.continue();
     if (request.method() === 'PUT') {
-      const { availability, version } = request.postDataJSON();
+      const { availability, arenaSeconds = published.arenaSeconds, version } = request.postDataJSON();
       if (version !== published.version) return route.fulfill({ status: 409 });
-      published = { availability, version: version + 1 };
+      published = { availability, arenaSeconds, version: version + 1 };
     }
     return route.fulfill({ json: published });
   });
@@ -49,6 +61,7 @@ async function device(mobile = false) {
       selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress: fresh ? {} : { 'rear-naked-choke': 7 } }],
     }));
   }, mobile);
+  if (!mobile) await page.clock.install();
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   const press = target => mobile ? target.tap() : target.click();
   const go = name => press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }));
@@ -79,6 +92,22 @@ try {
   const arena = page.locator('.combat-moves button').filter({ hasText: choke });
   await pipeline.waitFor();
   await admin();
+  const publishButton = page.getByRole('button', { name: 'Publish changes' });
+  const easy = secondsField(page, 'Easy');
+  assert.equal(await easy.inputValue(), '30');
+  assert.equal(await secondsField(page, 'Traditional').inputValue(), '20');
+  assert.equal(await secondsField(page, 'Legendary').inputValue(), '10');
+  await toggle(choke, 'Training').click();
+  for (const invalid of ['', '0', '1.5', '121']) {
+    await easy.fill(invalid);
+    assert.ok(await publishButton.isDisabled(), 'reject invalid time even with a move change: ' + invalid);
+  }
+  await easy.fill('120');
+  assert.ok(await publishButton.isEnabled());
+  await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  assert.equal(await easy.inputValue(), '30');
+  assert.ok(await toggle(choke, 'Training').isChecked());
+  assert.ok(await publishButton.isDisabled());
   // The mounted arm lock has its own film index. Hip Toss has no scored lesson.
   const playable = new Set([...studies.map(study => study.slug), 'straight-armlock-mount']);
   playable.delete('hip-toss');
@@ -114,13 +143,27 @@ try {
   assert.equal(await page.locator('.training-grid').getByText(choke, { exact: true }).count(), 0);
   await page.getByRole('list', { name: fallback + ' step order' }).waitFor();
   await go('Arena');
+  assert.equal(await modeButton(page, 'Traditional', 20).getAttribute('aria-pressed'), 'true');
   await page.getByLabel('Your starting position').selectOption('back-control');
   await page.getByRole('button', { name: 'Position Start', exact: true }).click();
   await arena.waitFor();
   assert.ok(await arena.isEnabled());
   assert.equal(await page.locator('.combat-moves button').count(), 1);
-  await arena.click();
+  // Freeze time so even a slow frame shows the exact initial limit on both clocks.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  for (const [mode, seconds] of [['Traditional', 20], ['Easy', 30], ['Legendary', 10]]) {
+    if (mode !== 'Traditional') {
+      page.once('dialog', dialog => dialog.accept());
+      await page.getByRole('button', { name: 'Restart match', exact: true }).click();
+      await modeButton(page, mode, seconds).click();
+    }
+    assert.equal(await modeButton(page, mode, seconds).getAttribute('aria-pressed'), 'true');
+    await arena.click();
+    await checkTimer(page, seconds);
+    assert.equal(await modeGroup(page).getByRole('button', { disabled: false }).count(), 0, 'mode locked while ordering');
+  }
   await page.getByRole('button', { name: 'Execute Technique', exact: true }).click();
+  await page.clock.resume();
   await page.locator('.arena-outcome').waitFor();
   const outcome = await page.locator('.arena-outcome').innerText();
   assert.match(outcome, /resistance/i);
@@ -130,12 +173,21 @@ try {
   assert.equal(await page.locator('.progress-row').count(), 17);
 
   await admin();
+  const custom = { easy: 48, traditional: 24, legendary: 6 };
+  const previousMoves = published.availability;
+  await easy.fill('48');
+  await secondsField(page, 'Traditional').fill('24');
+  await secondsField(page, 'Legendary').fill('6');
+  await publish();
+  assert.deepEqual(published.arenaSeconds, custom);
+  assert.deepEqual(published.availability, previousMoves, 'publishing timers alone preserves moves');
   for (const area of ['Training', 'Arena', 'Insights']) await toggle(choke, area).click();
   for (const area of ['Training', 'Insights']) {
     assert.equal(await toggle(punch, area).isChecked(), false);
     await toggle(punch, area).click();
   }
   await publish();
+  assert.deepEqual(published.arenaSeconds, custom, 'publishing moves alone preserves timers');
   await go('Arena');
   await page.locator('.combat-moves').waitFor();
   assert.equal(await arena.count(), 0);
@@ -152,11 +204,18 @@ try {
   const phone = await device(true);
   await phone.go('Arena');
   await phone.page.locator('.move-command').getByText(/5 clean reps/).first().waitFor();
+  await modeButton(phone.page, 'Easy', 48).waitFor();
+  await modeButton(phone.page, 'Traditional', 24).waitFor();
+  await modeButton(phone.page, 'Legendary', 6).waitFor();
+  assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone Arena fits the viewport');
   assert.equal(await phone.page.locator('.combat-moves button').count(), 0);
   await phone.go('Insights');
   await phone.page.locator('.progress-row').getByText(punch).waitFor();
   assert.equal(await phone.page.locator('.progress-row').filter({ hasText: choke }).count(), 0);
   await phone.admin();
+  assert.equal(await secondsField(phone.page, 'Legendary').inputValue(), '6');
+  await phone.toggle(punch, 'Arena').tap();
+  await secondsField(phone.page, 'Legendary').fill('4');
   await phone.page.getByRole('searchbox', { name: 'Search moves' }).fill('rear naked');
   const restore = phone.toggle(choke, 'Insights');
   assert.equal(await restore.isChecked(), false);
@@ -167,9 +226,35 @@ try {
   await page.reload();
   await go('Insights');
   await insight.getByText('7/50').waitFor();
-  assert.equal(published.version, 3);
+  assert.equal(published.version, 4);
+  assert.deepEqual(published.arenaSeconds, { ...custom, legendary: 4 });
+
+  // Overview starts the match immediately. The player can still choose a mode before picking a move.
+  await go('Overview');
+  await page.getByRole('button', { name: 'Open Arena', exact: true }).click();
+  await modeButton(page, 'Legendary', 4).click();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.locator('.combat-moves button').filter({ hasText: punch }).click();
+  await checkTimer(page, 4);
+  // A second device publishes while the player is already ordering the steps.
+  await secondsField(phone.page, 'Legendary').fill('12');
+  await phone.publish();
+  const update = page.waitForResponse(response => response.url().endsWith('/move-availability'));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  assert.equal((await (await update).json()).arenaSeconds.legendary, 12);
+  await page.clock.fastForward(3000);
+  await checkTimer(page, 1);
+  await page.clock.fastForward(1000);
+  await page.locator('.arena-outcome').waitFor({ timeout: 5000 });
+  assert.equal(await page.getByRole('timer').count(), 0, 'expiry automatically submits the displayed sequence');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Restart match', exact: true }).click();
+  assert.equal(await modeButton(page, 'Legendary', 12).getAttribute('aria-pressed'), 'true');
+  await page.locator('.combat-moves button').filter({ hasText: punch }).click();
+  await checkTimer(page, 12);
+  await page.clock.resume();
   assert.deepEqual(errors, []);
-  console.log('Move availability passed using a local publisher, desktop Chromium and touch emulation.');
+  console.log('Move availability and Arena timers passed using a local publisher, desktop Chromium and touch emulation.');
 } finally {
   await browser?.close();
   await server.close();

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { isMoveVisible, updateAvailability } from '../moveAvailability.js';
+import { arenaModes, arenaModeLabels, maxArenaSeconds, validArenaSeconds } from '../arenaModes.js';
 import MoveAvailability from './MoveAvailability.jsx';
 
 const messages = {
@@ -10,38 +11,48 @@ const messages = {
   conflict: 'Someone published newer settings. Discard your draft and reload to review them.',
   expired: 'Your session expired. Reopen Admin to sign in. Reloading this page discards unpublished changes.',
   failed: 'Couldn’t confirm publication. Your draft is still here. Try publishing again.',
+  invalid: `Enter a whole number from 1 to ${maxArenaSeconds} seconds for each mode.`,
 };
 
 export default function PublishMoves({ shared }) {
-  const { snapshot, error, refresh, publish } = shared;
+  const { snapshot, arenaSeconds, error, refresh, publish } = shared;
   const [draft, setDraft] = useState(null);
   const [status, setStatus] = useState('');
   const busy = status === 'saving' || status === 'loading';
   const conflict = status === 'conflict' || (draft && snapshot && draft.version !== snapshot.version);
   const unavailable = error || status === 'unavailable';
   const disabled = busy || !snapshot || unavailable || conflict;
+  const times = draft?.arenaSeconds ?? arenaSeconds;
+  const invalid = !validArenaSeconds(times);
 
-  function edit(move, surface, enabled) {
+  function updateDraft(key, changed, update) {
     if (status !== 'expired') setStatus('');
     setDraft((current) => {
       const changes = new Set(current?.changes);
-      const key = move.id + ':' + surface;
-      if (enabled === isMoveVisible(snapshot.availability, move, surface)) changes.delete(key);
-      else changes.add(key);
+      if (changed) changes.add(key);
+      else changes.delete(key);
       if (!changes.size) return null;
-      return {
-        version: snapshot.version,
-        availability: updateAvailability(current?.availability ?? snapshot.availability, move, surface, enabled),
-        changes,
-      };
+      const base = current ?? { version: snapshot.version, availability: snapshot.availability, arenaSeconds };
+      return { ...base, ...update(base), changes };
     });
   }
 
+  function edit(move, surface, enabled) {
+    updateDraft(move.id + ':' + surface, enabled !== isMoveVisible(snapshot.availability, move, surface),
+      base => ({ availability: updateAvailability(base.availability, move, surface, enabled) }));
+  }
+
+  function editTime(mode, value) {
+    const seconds = value === '' ? '' : Number(value);
+    updateDraft('timer:' + mode, seconds !== arenaSeconds[mode],
+      base => ({ arenaSeconds: { ...base.arenaSeconds, [mode]: seconds } }));
+  }
+
   async function save() {
-    if (!draft || disabled) return;
+    if (!draft || disabled || invalid) return;
     setStatus('saving');
     try {
-      await publish({ version: draft.version, availability: draft.availability });
+      await publish({ version: draft.version, availability: draft.availability, arenaSeconds: times });
       setDraft(null);
       setStatus('published');
     } catch (reason) {
@@ -67,6 +78,7 @@ export default function PublishMoves({ shared }) {
     if (conflict) feedback = 'conflict';
     else if (unavailable) feedback = 'unavailable';
     else if (!snapshot) feedback = 'loading';
+    else if (invalid) feedback = 'invalid';
   }
   const count = draft?.changes.size ?? 0;
   const summary = count
@@ -86,7 +98,7 @@ export default function PublishMoves({ shared }) {
             Discard
           </button>
         )}
-        <button type="button" className="primary-button" onClick={save} disabled={!draft || disabled}>
+        <button type="button" className="primary-button" onClick={save} disabled={!draft || disabled || invalid}>
           Publish changes
         </button>
       </div>
@@ -94,7 +106,27 @@ export default function PublishMoves({ shared }) {
   );
 
   return (
-    <MoveAvailability availability={draft?.availability ?? snapshot?.availability ?? {}}
-      onChange={edit} controls={controls} disabled={disabled} />
+    <section className="panel move-availability" aria-label="Shared game settings">
+      <div>
+        <h2 id="arena-timers">Arena timers</h2>
+        <p>Set the seconds players have to order each technique. Changes apply to the next technique they choose.</p>
+      </div>
+      <div className="arena-timer-fields" role="group" aria-labelledby="arena-timers">
+        {arenaModes.map(mode => (
+          <label key={mode}>
+            {arenaModeLabels[mode]}
+            <span>
+              <input type="number" inputMode="numeric" min="1" max={maxArenaSeconds} step="1" required
+                aria-label={arenaModeLabels[mode] + ' seconds'} disabled={disabled} value={times[mode]}
+                onChange={event => editTime(mode, event.target.value)} />
+              sec
+            </span>
+          </label>
+        ))}
+      </div>
+      {controls}
+      <MoveAvailability availability={draft?.availability ?? snapshot?.availability ?? {}}
+        onChange={edit} disabled={disabled} />
+    </section>
   );
 }

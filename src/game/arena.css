@@ -19,6 +19,28 @@
   }
 }
 
+/* Mode can be changed until the first technique is chosen. */
+.app-shell.jq-game .arena-mode {
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.app-shell.jq-game .arena-mode h2 { margin: 0 0 0.55rem; }
+.app-shell.jq-game .arena-mode p { color: var(--gold-strong); margin: 0; }
+.app-shell.jq-game .arena-mode-options { flex-wrap: nowrap; }
+.app-shell.jq-game .arena-mode-options button {
+  min-width: 0;
+  padding: 0.45rem 0.1rem;
+  line-height: 1.25;
+  font-size: clamp(0.8rem, 3.4vw, 0.95rem);
+}
+.app-shell.jq-game .arena-mode-options span {
+  display: block;
+  margin-top: 0.2rem;
+  font: 600 1.25rem/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Stage panel: a rectangular letterbox, no tick. */
 .app-shell.jq-game .arena-panel {
   background: #080c12;

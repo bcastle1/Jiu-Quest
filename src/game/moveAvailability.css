@@ -18,6 +18,30 @@
   line-height: 1.5;
 }
 
+.arena-timer-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 11rem));
+  gap: clamp(0.4rem, 2cqi, 1.2rem);
+}
+.arena-timer-fields label { color: var(--gold-strong); font-size: 0.92rem; }
+.arena-timer-fields span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  margin-top: 0.35rem;
+}
+.arena-timer-fields input { min-width: 0; font-variant-numeric: tabular-nums; }
+.arena-timer-fields input:invalid { border-color: #ffa5ab; }
+@container (max-width: 26rem) {
+  .arena-timer-fields label { font-size: 0.82rem; }
+  .arena-timer-fields span { flex-direction: column; gap: 0.15rem; }
+  .arena-timer-fields input { padding-inline: 0.4rem; text-align: center; }
+}
+.availability-publish {
+  padding-block: 0.8rem;
+  border-block: 1px solid var(--line);
+}
 .availability-publish,
 .availability-publish > div {
   display: flex;
@@ -34,7 +58,7 @@
 }
 .availability-publish [data-state="published"] { color: var(--green); }
 .availability-publish [data-state="draft"] { color: var(--gold-strong); }
-.availability-publish :is([data-state="failed"], [data-state="unavailable"], [data-state="expired"], [data-state="conflict"]) {
+.availability-publish :is([data-state="failed"], [data-state="unavailable"], [data-state="expired"], [data-state="conflict"], [data-state="invalid"]) {
   color: #ffa5ab;
 }
 @container (max-width: 34rem) {

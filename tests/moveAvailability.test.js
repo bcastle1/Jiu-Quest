@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
+import { arenaModes, defaultArenaSeconds, maxArenaSeconds, validArenaSeconds } from '../src/arenaModes.js';
 import { moves, allMoves, starterMoves } from '../src/data/curriculum.js';
 import {
   availabilityCatalog, moveSurfaces, hipTossStudy, preferredTechnique,
@@ -52,7 +53,7 @@ test('hidden selections fall back inside their belt, then outside it, including 
   assert.deepEqual(getBeltStatus(fighter), rank);
 });
 
-test('shared settings enforce authentication, field validation and concurrent publishing', async () => {
+function settingsFixture() {
   const salt = randomBytes(16).toString('hex');
   const code = randomBytes(20).toString('hex');
   const env = {
@@ -80,6 +81,12 @@ test('shared settings enforce authentication, field validation and concurrent pu
     });
     return result;
   };
+  return { code, send, get writes() { return writes; } };
+}
+
+test('shared settings enforce authentication, field validation and concurrent publishing', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
   const preflight = await send('OPTIONS');
   assert.equal(preflight.status, 204);
   assert.equal(preflight.headers['Access-Control-Allow-Origin'], 'https://jiuquest.com');
@@ -93,12 +100,45 @@ test('shared settings enforce authentication, field validation and concurrent pu
   for (const availability of [null, [], { bad: {} }, { 'hip-toss': { arena: true } }, { 'basic-punch': { arena: 1 } }, { constructor: {} }]) {
     assert.equal((await send('PUT', { version: 0, availability }, token)).status, 400);
   }
-  assert.equal(writes, 0);
+  assert.equal(fixture.writes, 0);
   const simultaneous = await Promise.all([send('PUT', draft, token), send('PUT', draft, token)]);
   assert.deepEqual(simultaneous.map(r => r.status).sort(), [200, 409]);
-  assert.deepEqual((await send('GET')).body, { ...draft, version: 1 });
+  assert.deepEqual((await send('GET')).body, { ...draft, version: 1, arenaSeconds: defaultArenaSeconds });
   assert.equal((await send('PUT', draft, token)).status, 409);
   assert.equal((await send('PUT', { version: 1, availability: {} }, token)).status, 200);
-  assert.deepEqual((await send('GET')).body, { version: 2, availability: {} });
-  assert.equal(writes, 2);
+  assert.deepEqual((await send('GET')).body, { version: 2, availability: {}, arenaSeconds: defaultArenaSeconds });
+  assert.equal(fixture.writes, 2);
+});
+
+test('Arena timers default on legacy saves and publish only complete, valid mode settings', async () => {
+  assert.deepEqual(arenaModes, ['easy', 'traditional', 'legendary']);
+  assert.deepEqual(defaultArenaSeconds, { easy: 30, traditional: 20, legendary: 10 });
+  assert.equal(maxArenaSeconds, 120);
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const initial = (await send('GET')).body;
+  assert.deepEqual(initial, { version: 0, availability: {}, arenaSeconds: defaultArenaSeconds });
+  const { token } = (await send('POST', { code })).body;
+  const draft = { ...initial, arenaSeconds: { easy: 120, traditional: 27, legendary: 1 } };
+  assert.equal((await send('PUT', draft)).status, 401);
+  for (const arenaSeconds of [
+    null, [], '30', {}, { easy: 30, traditional: 20 }, { ...defaultArenaSeconds, hard: 5 },
+    ...[0, -1, 121, 2.5, '20', true, null].map(traditional => ({ ...defaultArenaSeconds, traditional })),
+  ]) {
+    assert.equal(validArenaSeconds(arenaSeconds), false);
+    assert.equal((await send('PUT', { ...draft, arenaSeconds }, token)).status, 400);
+  }
+  assert.equal(fixture.writes, 0);
+  const published = await send('PUT', draft, token);
+  assert.equal(published.status, 200);
+  assert.deepEqual(published.body, { ...draft, version: 1 });
+  assert.deepEqual((await send('GET')).body, published.body);
+  assert.equal((await send('PUT', initial, token)).status, 409);
+
+  const legacyEdit = { version: 1, availability: { 'basic-punch': { arena: true } } };
+  const response = await send('PUT', legacyEdit, token);
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, { ...legacyEdit, version: 2, arenaSeconds: draft.arenaSeconds });
+  assert.deepEqual((await send('GET')).body, response.body);
+  assert.equal(fixture.writes, 2);
 });

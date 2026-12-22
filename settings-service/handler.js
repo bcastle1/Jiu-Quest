@@ -1,5 +1,6 @@
 import { createHmac, pbkdf2, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { defaultArenaSeconds, validArenaSeconds } from '../src/arenaModes.js';
 
 const derive = promisify(pbkdf2);
 const origins = new Set(['https://jiuquest.com', 'https://www.jiuquest.com']);
@@ -11,6 +12,11 @@ export function validChanges(availability, catalog) {
   return Boolean(isObject(availability) && Object.entries(availability).every(([id, values]) =>
     Object.hasOwn(catalog, id) && isObject(values) && Object.entries(values).every(([surface, flag]) =>
       catalog[id].includes(surface) && typeof flag === 'boolean')));
+}
+
+// Existing saves and move-only clients predate the Arena clocks.
+function storedArenaSeconds(snapshot) {
+  return validArenaSeconds(snapshot.arenaSeconds) ? snapshot.arenaSeconds : defaultArenaSeconds;
 }
 
 function signature(expires, secret) {
@@ -56,7 +62,10 @@ export function settingsHandler({ read, write, catalog, env = process.env }) {
     if (req.method === 'OPTIONS') return res.status(204).end();
 
     try {
-      if (req.method === 'GET') return reply(200, (await read()).snapshot);
+      if (req.method === 'GET') {
+        const { snapshot } = await read();
+        return reply(200, { ...snapshot, arenaSeconds: storedArenaSeconds(snapshot) });
+      }
       if (!['POST', 'PUT'].includes(req.method)) return reply(405);
       if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'])) return reply(415);
       if (Number(req.headers['content-length']) > 16384) return reply(413);
@@ -69,11 +78,12 @@ export function settingsHandler({ read, write, catalog, env = process.env }) {
         return reply(result.status, result.body);
       }
       if (!signedIn(req.headers.authorization, secret)) return reply(401);
-      const { availability, version } = req.body ?? {};
+      const { availability, arenaSeconds, version } = req.body ?? {};
       if (!Number.isSafeInteger(version) || version < 0 || !validChanges(availability, catalog)) return reply(400);
+      if (arenaSeconds !== undefined && !validArenaSeconds(arenaSeconds)) return reply(400);
       const current = await read();
       if (current.snapshot.version !== version) return reply(409);
-      const updated = { availability, version: version + 1 };
+      const updated = { availability, arenaSeconds: arenaSeconds ?? storedArenaSeconds(current.snapshot), version: version + 1 };
       if (!(await write(updated, current.etag))) return reply(409);
       return reply(200, updated);
     } catch {

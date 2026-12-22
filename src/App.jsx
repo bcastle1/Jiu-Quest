@@ -86,7 +86,7 @@ import { standingMediaUrl } from './unreal/standingMedia.js';
 import { stanceCopy } from './unreal/stances.js';
 import { TechniqueStep, RichText } from './components/TechniqueText.js';
 import { selectTrainingSession, updateTrainingOrder, updateTrainingResult } from './trainingSession.js';
-import { groupTechniques, sequenceSeconds } from './data/techniqueSteps.js';
+import { groupTechniques } from './data/techniqueSteps.js';
 import CombatArena from "./components/CombatArenaView";
 import GrapplingLab from "./components/GrapplingPositionLab";
 import { createArenaState, getPositionForSide, getArenaPositionLabel, isArenaCounterApplicable, resolveArenaOutcome } from "./arena/outcome.js";
@@ -387,6 +387,7 @@ function App() {
   const [musicOn, setMusicOn] = useState(false);
   const selectedOpponent = store.npcs.find(npc => npc.id === store.selectedOpponentId) ?? store.npcs[0];
   const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
+  const [arenaMode, setArenaMode] = useState("traditional");
   const musicEngineRef = useRef(null);
   const musicSettingsRef = useRef(null);
   const musicEngine = () => {
@@ -582,11 +583,22 @@ function App() {
       resolveCombatTurn();
       return;
     }
-    const timer = window.setTimeout(() => {
-      setCombat((current) => ({ ...current, secondsLeft: current.secondsLeft - 1 }));
-    }, 1000);
+    // Recalculate from the original deadline even if the tab was throttled.
+    const deadline = combat.orderDeadline;
+    let timer;
+    const tick = () => {
+      const remaining = deadline - performance.now();
+      const secondsLeft = Math.max(0, Math.ceil(remaining / 1000));
+      if (secondsLeft === combat.secondsLeft) {
+        timer = window.setTimeout(tick, Math.ceil(remaining - (secondsLeft - 1) * 1000));
+        return;
+      }
+      setCombat(current => current.phase === "ordering" && current.orderDeadline === deadline
+        ? { ...current, secondsLeft } : current);
+    };
+    tick();
     return () => window.clearTimeout(timer);
-  }, [combat.active, combat.phase, combat.secondsLeft]);
+  }, [combat.active, combat.phase, combat.orderDeadline, combat.secondsLeft]);
 
   const updateFighter = (patch) => {
     setStore((current) => ({
@@ -739,12 +751,15 @@ function App() {
       return;
     }
     notify(`${move.name} selected. Order the steps, then submit.`, "info");
+    const secondsLeft = shared.arenaSeconds[arenaMode];
+    const orderDeadline = performance.now() + secondsLeft * 1000;
     setCombat((current) => ({
       ...current,
       active: true,
       selectedMoveId: move.id,
       order: shuffle(move.steps),
-      secondsLeft: sequenceSeconds(move),
+      secondsLeft,
+      orderDeadline,
       phase: "ordering",
       result: null,
       greeting: false,
@@ -880,7 +895,8 @@ function App() {
         bestPlayer: nextBestPlayer,
         bestNpc: nextBestNpc,
         selectedMoveId: null,
-        secondsLeft: 10,
+        secondsLeft: 0,
+        orderDeadline: null,
         result,
         greeting: false,
         log: [
@@ -1077,6 +1093,9 @@ function App() {
             beltStatus={beltStatus}
             combat={combat}
             setCombat={setCombat}
+            arenaMode={arenaMode}
+            arenaSeconds={shared.arenaSeconds}
+            onModeChange={setArenaMode}
             npcs={store.npcs}
             onOpponentChange={id => setStore(current => ({ ...current, selectedOpponentId: id }))}
             unlockedMoves={unlockedMoves}
@@ -2025,7 +2044,7 @@ function AdminPanel({ store, setStore, setView, shared }) {
       <div className="panel admin-hero">
         <div>
           <h1>Admin Console</h1>
-          <p>Publish move availability for everyone. Rival, music and scoring settings stay on this device.</p>
+          <p>Publish Arena timers and move availability for everyone. Rival, music and scoring settings stay on this device.</p>
         </div>
         <div className="admin-actions">
           <button className="primary-button" onClick={() => setAdminMode("music")}>
@@ -2429,7 +2448,8 @@ function createCombatState(npc) {
     round: 1,
     selectedMoveId: null,
     order: [],
-    secondsLeft: 10,
+    secondsLeft: 0,
+    orderDeadline: null,
     playerExchanges: 0,
     npcExchanges: 0,
     playerPoints: 0,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { verifyAdminCode } from './adminCode.js';
+import { defaultArenaSeconds, validArenaSeconds } from './arenaModes.js';
 
 const live = ['jiuquest.com', 'www.jiuquest.com'].includes(window.location.hostname);
 const endpoint = live ? 'https://jiuquest-settings.vercel.app/api/move-availability'
@@ -8,7 +9,7 @@ const cacheKey = 'jiuquest:published-moves:v1';
 // Isolated renderer tests opt into their full curriculum on a loopback server.
 // The public site always reads settings from the shared endpoint.
 const fixture = window.location.hostname === '127.0.0.1' && window.__jqMoveAvailabilityForTests;
-const defaults = { version: 0, availability: fixture || {} };
+const defaults = { version: 0, availability: fixture || {}, arenaSeconds: defaultArenaSeconds };
 
 async function request(method, body, token) {
   const response = await fetch(endpoint, {
@@ -94,5 +95,7 @@ export function useMoveAvailability(token, onExpired) {
     }
   }
 
-  return { snapshot, error, refresh, publish };
+  // Devices may still have a published move list from before timers were shared.
+  const arenaSeconds = validArenaSeconds(snapshot?.arenaSeconds) ? snapshot.arenaSeconds : defaultArenaSeconds;
+  return { snapshot, arenaSeconds, error, refresh, publish };
 }

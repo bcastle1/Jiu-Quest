@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, BookOpen, Check, Play, RotateCcw, Shield, Swords, Trophy } from "lucide-react";
 import { TechniqueStep } from './TechniqueText.js';
+import { arenaModes, arenaModeLabels, defaultArenaSeconds } from '../arenaModes.js';
 import { beltLabels, trainingStartPositions } from "../data/curriculum.js";
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
 import IllustratedTechnique from './IllustratedTechnique.jsx';
@@ -57,6 +58,9 @@ export default function CombatArenaView({
   beltStatus,
   combat,
   setCombat,
+  arenaMode = "traditional",
+  arenaSeconds = defaultArenaSeconds,
+  onModeChange,
   npcs,
   unlockedMoves,
   canTrainForArena,
@@ -96,6 +100,7 @@ export default function CombatArenaView({
   const canChoose = combat.active && combat.phase === "selecting";
   const isFinished = combat.phase === "finished" || combat.result?.finished === true;
   const canStart = !combat.active || isFinished;
+  const canSetMode = canStart || (canChoose && combat.round === 1);
   // After a transition, a limited set of unlocked moves can leave the player
   // without a response. Return to a playable position for the next exchange.
   const resumeStart = !canStart && !fittingMoves.length && unlockedMoves.length
@@ -248,7 +253,8 @@ export default function CombatArenaView({
       startPosition: "standing",
       selectedMoveId: null,
       order: [],
-      secondsLeft: 10,
+      secondsLeft: 0,
+      orderDeadline: null,
       playerExchanges: 0,
       npcExchanges: 0,
       playerPoints: 0,
@@ -297,7 +303,7 @@ export default function CombatArenaView({
 
   const moveStep = (index, direction) => {
     const target = index + direction;
-    if (!isOrdering || target < 0 || target >= selectedOrder.length) return;
+    if (!isOrdering || performance.now() >= combat.orderDeadline || target < 0 || target >= selectedOrder.length) return;
     setCombat((current) => {
       if (current.phase !== "ordering" || !current.active) return current;
       const order = [...current.order];
@@ -318,7 +324,7 @@ export default function CombatArenaView({
       data-category={move.category}
       onClick={() => {
         chooseCombatMove(move);
-        announce(`${move.name} selected. Put the ${move.steps.length} steps in order before the timer ends.`);
+        announce(`${move.name} selected. You have ${arenaSeconds[arenaMode]} seconds to order ${move.steps.length} steps.`);
       }}
     >
       <span>{move.name}</span>
@@ -457,6 +463,23 @@ export default function CombatArenaView({
         </div>
 
         <aside className="panel move-command" aria-label="Technique selection">
+          <div className="arena-mode">
+            {canSetMode ? (
+              <>
+                <h2>Arena mode</h2>
+                <div className="segmented arena-mode-options" role="group" aria-label="Arena mode">
+                  {arenaModes.map(mode => (
+                    <button key={mode} type="button" className={mode === arenaMode ? "active" : undefined}
+                      aria-pressed={mode === arenaMode} onClick={() => onModeChange(mode)}>
+                      {arenaModeLabels[mode]} <span>{arenaSeconds[mode]}s</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p>{arenaModeLabels[arenaMode]} mode{!isOrdering && ` · ${arenaSeconds[arenaMode]}s per technique`}</p>
+            )}
+          </div>
           <div className="section-heading" ref={chooseRef} tabIndex={-1}>
             <div>
               <h2>Choose a technique</h2>
@@ -489,7 +512,7 @@ export default function CombatArenaView({
               <div className="section-heading" ref={orderRef} tabIndex={-1}>
                 <div>
                   <h2>{selectedMove.name}</h2>
-                  <p>Put the steps in order. Use the arrows, then execute before the timer ends.</p>
+                  <p>{arenaModeLabels[arenaMode]} mode · Use the arrows to order the steps. Your order submits when time runs out.</p>
                 </div>
               </div>
               <div className="order-stack" role="list" aria-label={`${selectedMove.name} step order`}>
@@ -519,7 +542,7 @@ export default function CombatArenaView({
             <div className="empty-state">
               <Shield size={28} aria-hidden="true" />
               <h2>Your next move</h2>
-              <p>{unlockedMoves.length ? "Choose a technique to begin its timed sequence. Longer techniques include more reading time. The outcome determines who holds the next position." : nextStep}</p>
+              <p>{unlockedMoves.length ? `Choose a technique to start the ${arenaSeconds[arenaMode]}-second timer. Put the steps in order before time runs out.` : nextStep}</p>
             </div>
           )}
 

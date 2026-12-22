@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { blueBeltGuide } from '../src/data/blueBeltGuide.js';
 import { allMoves, moves, beltMoveCount, blueBeltPositionGroups, trainingStartPositions } from '../src/data/curriculum.js';
-import { groupTechniques, sequenceSeconds, stepRuns } from '../src/data/techniqueSteps.js';
+import { groupTechniques, stepRuns } from '../src/data/techniqueSteps.js';
 import { RichText, TechniqueStep } from '../src/components/TechniqueText.js';
 import { createFighter, getBeltStatus, getTrainingTotals, isMoveUnlocked } from '../src/storage.js';
 import { createArenaState, getPositionForSide, getArenaSnapshot, isArenaCounterApplicable, resolveArenaOutcome } from '../src/arena/outcome.js';
@@ -123,10 +123,4 @@ test('guide finishes replace former inferred endpoints for both performers', () 
 test('new variations never silently reuse a different technique animation', () => {
   for (const id of ['trap-roll-punch-block', 'elbow-escape-fish-hook', 'armbar-twisting-control', 'take-back-guard-final-getup']) assert.equal(resolveUnityMove(id), null);
   assert.equal(resolveUnityMove('rear-naked-choke'), 'rear_naked_choke');
-});
-
-test('full guide sequences get bounded reading time, while basic timers stay unchanged', () => {
-  assert.equal(sequenceSeconds(move('basic-punch')), 10);
-  for (const technique of blue) assert.ok(sequenceSeconds(technique) >= 20 && sequenceSeconds(technique) <= 120);
-  assert.ok(sequenceSeconds(move('trap-roll-punch-block')) > sequenceSeconds(move('rear-naked-choke')));
 });

@@ -7,7 +7,7 @@ import '../game/moveAvailability.css';
 const surfaceLabels = { training: 'Training', arena: 'Arena', insights: 'Insights' };
 const supports = (move, surface) => !move.study || surface === 'training';
 
-export default function MoveAvailability({ availability, onChange, controls, disabled }) {
+export default function MoveAvailability({ availability, onChange, disabled }) {
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
   const [animation, setAnimation] = useState('');
@@ -21,12 +21,11 @@ export default function MoveAvailability({ availability, onChange, controls, dis
   });
 
   return (
-    <section className="panel move-availability" aria-labelledby="move-availability-title">
+    <>
       <div>
         <h2 id="move-availability-title">Move availability</h2>
         <p>Only moves with RotoEdge animations are on by default. Published changes apply to all visitors. Player progress and Arena unlock rules stay the same.</p>
       </div>
-      {controls}
       <div className="availability-filters">
         <label>
           <Search size={17} aria-hidden="true" />
@@ -95,6 +94,6 @@ export default function MoveAvailability({ availability, onChange, controls, dis
           </tbody>
         </table>
       </div>
-    </section>
+    </>
   );
 }

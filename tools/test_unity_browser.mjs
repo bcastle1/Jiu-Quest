@@ -461,11 +461,11 @@ try {
   const beforeSwap = await sequenceParagraphs.allTextContents();
   assert.deepEqual([...beforeSwap].sort(), [...guideMoves.find(move => move.id === 'trap-roll-escape').steps].sort());
   assert.ok(await sequenceParagraphs.locator('strong').evaluateAll(nodes => nodes.length > 0 && nodes.every(node => Number(getComputedStyle(node).fontWeight) >= 700)));
-  assert.match(await page.getByRole('timer').first().innerText(), /[2-9]\ds remaining/);
+  assert.match(await page.getByRole('timer').first().innerText(), /^(20|19|18)s remaining/);
   await page.getByRole('button', { name: /^Move step 1 down:/ }).click();
   const afterSwap = await sequenceParagraphs.allTextContents();
   assert.equal(afterSwap[0], beforeSwap[1]); assert.equal(afterSwap[1], beforeSwap[0]);
-  checks.push('Arena position starts and restart preserve player roles; guide paragraphs and visible bold survive reordering with an extended timer.');
+  checks.push('Arena position starts and restart preserve player roles. Guide paragraphs and visible bold survive reordering in Traditional mode.');
   await page.setViewportSize({ width: 320, height: 740 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
