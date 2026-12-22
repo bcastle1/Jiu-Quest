@@ -144,7 +144,6 @@ const profileArt = "/assets/characters/profile-realistic-v2.webp";
 const fighterArtSources = {
   profile: { image: profileArt, mask: "v2/profile", pose: "profile" },
   wrestling: { image: "/assets/stances/wrestling-stance-realistic-v2.webp", mask: "v2/wrestling", pose: "wrestling" },
-  sumo: { image: "/assets/stances/sumo-stance-realistic-v2.webp", mask: "v2/sumo", pose: "sumo" },
   boxing: { image: "/assets/stances/boxing-stance-realistic-v2.webp", mask: "v2/boxing", pose: "boxing" },
   karate: { image: "/assets/stances/karate-stance-realistic-v2.webp", mask: "v2/karate", pose: "karate" },
   "muay-thai": { image: "/assets/stances/muay-thai-stance-realistic-v2.webp", mask: "v2/muay-thai", pose: "muay-thai" },
@@ -173,7 +172,6 @@ function resolveFighterArtSource(pose, hairStyle) {
 
 const stancePose = {
   "wrestling stance": "wrestling",
-  "sumo base": "sumo",
   "boxer shell": "boxing",
   "karate stance": "karate",
   "muay thai guard": "muay-thai",
@@ -185,7 +183,6 @@ const unrealStanceArt = Object.fromEntries(unrealStancePictures.map((picture) =>
 
 const stanceArt = {
   "wrestling stance": "/assets/stances/wrestling-stance-realistic-v2.webp",
-  "sumo base": "/assets/stances/sumo-stance-realistic-v2.webp",
   "boxer shell": "/assets/stances/boxing-stance-realistic-v2.webp",
   "karate stance": "/assets/stances/karate-stance-realistic-v2.webp",
   "muay thai guard": "/assets/stances/muay-thai-stance-realistic-v2.webp",

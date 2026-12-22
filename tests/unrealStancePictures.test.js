@@ -13,7 +13,7 @@ const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 test('there is one Unreal-style picture for every stance a player can pick, in the picker\'s order', () => {
   assert.deepEqual(unrealStancePictures.map((picture) => picture.stance), customizationOptions.stances);
-  assert.equal(unrealStancePictures.length, 6);
+  assert.equal(unrealStancePictures.length, 5);
   assert.ok(!unrealStancePictures.some(picture => picture.stance === retired.picture.stance));
   assert.throws(() => { unrealStancePictures.push({}); }, TypeError);
   assert.throws(() => { unrealStancePictures[0].src = 'changed'; }, TypeError);
@@ -35,8 +35,8 @@ test('every published stance picture is the pinned file: a small four-by-five We
     assert.notEqual(picture.sourceSha256, picture.sha256);
     total += picture.bytes;
   }
-  assert.ok(total < 450 * 1024, `the six pictures are ${total} bytes`);
-  assert.equal(new Set(unrealStancePictures.map((picture) => picture.sourceSha256)).size, unrealStancePictures.length, 'six different pictures');
+  assert.ok(total < 450 * 1024, `the stance pictures are ${total} bytes`);
+  assert.equal(new Set(unrealStancePictures.map((picture) => picture.sourceSha256)).size, unrealStancePictures.length, 'distinct stance pictures');
   assert.equal(new Set(unrealStancePictures.map((picture) => picture.src)).size, unrealStancePictures.length);
   const allPictures = [...unrealStancePictures, retired.picture];
   assert.equal(sha256(repoFile('public' + retired.picture.src)), retired.picture.sha256);

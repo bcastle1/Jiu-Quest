@@ -1,4 +1,4 @@
-// Render the six menu images on the actual technique rig. Run after pack_stances.py.
+// Render the stance menu images on the actual technique rig. Run after pack_stances.py.
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { createHash } from 'node:crypto';

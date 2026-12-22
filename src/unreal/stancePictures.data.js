@@ -10,15 +10,6 @@ const pictures = [
     "sourceSha256": "0983a83269a7405e6a9e2e6727f874b6b3b14f7a2d2b9c6b086837ba17f7a8b9"
   },
   {
-    "stance": "sumo base",
-    "src": "/assets/unreal-stances/sumo.webp",
-    "width": 480,
-    "height": 600,
-    "bytes": 22572,
-    "sha256": "13fa6e7923186a1d03aea86fa84ff787934a5d7c6434417bf587404145320f43",
-    "sourceSha256": "645c301e14f92d7adc77b7d2bda34728e4871436e95394b37733b340af4dc124"
-  },
-  {
     "stance": "boxer shell",
     "src": "/assets/unreal-stances/boxing.webp",
     "width": 480,

@@ -116,7 +116,7 @@ test('a new fighter and a first visit start as the Unreal athlete', () => {
 test('a saved stock fighter moves to the Unreal athlete and a customized one keeps its classic art', () => {
   const stock = createFighter();
   assert.equal(savedFighterLook({}, stock), 'unreal');
-  assert.equal(savedFighterLook({ giTop: '#7d52ff', giPants: '#151922', aura: 'mat gold', stance: 'sumo base' }, stock), 'unreal', 'gi, aura and stance carry over');
+  assert.equal(savedFighterLook({ giTop: '#7d52ff', giPants: '#151922', aura: 'mat gold', stance: 'sambo crouch' }, stock), 'unreal', 'gi, aura and stance carry over');
   for (const key of CLASSIC_ONLY_CHOICES) assert.equal(savedFighterLook({ [key]: stock[key] }, stock), 'unreal', `${key} left as stock`);
   const changed = { gender: 'girl', skinTone: '#6f432f', hairColor: '#d7c09a', hairStyle: 'bald', emblem: 'none' };
   assert.deepEqual(Object.keys(changed), [...CLASSIC_ONLY_CHOICES]);

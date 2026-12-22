@@ -73,9 +73,8 @@ async function namedFrames(page, sharp, pair, mixed, receipts, classicLayout) {
   for (const actor of ['fighter','opponent']) {
     for (const stance of UNREAL_STANCES.filter(item=>item.id!=='wrestling')) {
       const offered = unrealClipViews(stance.loopMoveId,actor);
-      const views = mixed ? offered.filter(v=>
-        (v.moveId==='stance_sumo' && actor==='fighter' && v.camera==='front') ||
-        (v.moveId==='stance_sambo' && actor==='opponent' && v.camera==='side')) : offered;
+      const views = mixed ? offered.filter(v=>v.moveId==='stance_sambo' &&
+        v.camera===(actor==='fighter'?'front':'side')) : offered;
       if (!views.length) continue;
       if (actor==='opponent') {
         await select('Wrestling Stance');

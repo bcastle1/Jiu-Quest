@@ -17,7 +17,7 @@ const palette = {
   gi: ["#f8fbff", "#112a58", "#151922", "#7f8794", "#b61f2b", "#7d52ff", "#1d7d68"],
 };
 
-const fightingStances = Object.freeze(["wrestling stance", "sumo base", "boxer shell", "karate stance", "muay thai guard", "sambo crouch"]);
+const fightingStances = Object.freeze(["wrestling stance", "boxer shell", "karate stance", "muay thai guard", "sambo crouch"]);
 const defaultFightingStance = "wrestling stance";
 
 const normalizeStance = (stance) => (fightingStances.includes(stance) ? stance : defaultFightingStance);
@@ -148,7 +148,7 @@ export const defaultNpcs = [
     gender: "girl",
     giTop: "#f8fbff",
     giPants: "#151922",
-    stance: "sumo base",
+    stance: defaultFightingStance,
     aura: "mat gold",
     emblem: "lion",
   },

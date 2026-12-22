@@ -369,6 +369,7 @@ try {
   await trigger.click();
   const stanceOptions = stanceField().getByRole('option');
   assert.equal(await stanceOptions.count(), unrealStancePictures.length);
+  assert.equal(await stanceOptions.filter({ hasText: /sumo base/i }).count(), 0);
   await page.waitForFunction(() => [...document.querySelectorAll('.image-select.unreal-stances .image-select-menu img')].every((image) => image.complete && image.naturalWidth > 0));
   assert.deepEqual(await stanceOptions.locator('img').evaluateAll((pictures) => pictures.map((picture) => new URL(picture.currentSrc || picture.src).pathname)), unrealStancePictures.map((picture) => picture.src));
   assert.equal(await stanceField().locator('.image-select-fighter').count(), 0, 'the Unreal picker shows no classic figure');
@@ -376,7 +377,7 @@ try {
   await stanceOptions.filter({ hasText: 'Karate Stance' }).click();
   assert.equal((await pictureIn(trigger)).src, stancePicture('karate stance').src);
   await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) ?? '{}').fighters?.[0]?.stance === 'karate stance', STORAGE_KEY);
-  checks.push('The stance picker shows the Unreal athlete in each of the six stances, and the chosen stance is saved.');
+  checks.push('The stance picker shows the Unreal athlete in each of the five stances, and the chosen stance is saved.');
 
   // The round portrait in the top bar shows the head-and-collar square.
   const portrait = page.locator('.fighter-select .mini-portrait');

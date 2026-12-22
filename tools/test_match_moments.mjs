@@ -335,8 +335,8 @@ async function personalizedGreeting() {
     await waitForMovingStance(page,IDLE_CLIP);
     await press(restartButton());
     await greeting.waitFor();
-    await page.getByRole('radio',{name:'Sumo Base',exact:true}).check();
-    await waitForMovingStance(page,findUnrealClip('stance_sumo','fighter','side'));
+    await page.getByRole('radio',{name:'Sambo Crouch',exact:true}).check();
+    await waitForMovingStance(page,findUnrealClip('stance_sambo','fighter','side'));
     assert.equal(await greeting.count(),0,'choosing a different stance interrupts the opener');
     await page.getByRole('radio',{name:'Wrestling Stance',exact:true}).check();
     await waitForMovingStance(page,IDLE_CLIP);

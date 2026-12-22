@@ -24,6 +24,12 @@ function position(frame, joint, x, y, z) {
   });
 }
 
+test('the 3D library contains only the active stances and match greeting', () => {
+  const choices = UNREAL_STANCES.map(stance => stance.id);
+  assert.deepEqual(Object.keys(assets.cards), choices);
+  assert.deepEqual(Object.keys(assets.files), [...choices, 'greeting']);
+});
+
 test('both shoulders slope away from the neck throughout every selectable 3D guard', () => {
   for (const { id } of UNREAL_STANCES) {
     const poses = track(id);

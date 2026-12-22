@@ -1,8 +1,8 @@
-"""Import the six stance pictures for the Profile's stance picker.
+"""Import the active stance pictures for the Profile's stance picker.
 
 The pictures are generated illustrations of the Unreal athlete in each fighting
 stance, made to match the Unreal renders. They are not Unreal renders. The
-image job writes six PNG files and receipt.json. This script checks each active
+image job writes PNG files and receipt.json. This script checks each active
 file against that receipt, trims each picture to exactly four by five, sizes it
 for the picker and writes:
 
@@ -28,7 +28,6 @@ MODULE = ROOT / "src" / "unreal" / "stancePictures.data.js"
 # Picture file name and the stance it shows, as the game names stances.
 STANCES = (
     ("wrestling", "wrestling stance"),
-    ("sumo", "sumo base"),
     ("boxing", "boxer shell"),
     ("karate", "karate stance"),
     ("muay-thai", "muay thai guard"),
@@ -50,10 +49,11 @@ def main():
     source = pathlib.Path(sys.argv[1])
     receipt = json.loads((source / "receipt.json").read_text(encoding="utf-8"))
     listed = {pathlib.PurePath(entry["file"].replace("\\", "/")).name: entry for entry in receipt}
-    # Older receipts also list the retired picture. Preserve its archived file.
+    # Older receipts also list retired pictures.
     listed.pop("capoeira.png", None)
+    listed.pop("sumo.png", None)
     if sorted(listed) != sorted(f"{slug}.png" for slug, _ in STANCES):
-        fail(f"receipt.json must list the six active stances. Received {sorted(listed)}")
+        fail(f"receipt.json must list the {len(STANCES)} active stances. Received {sorted(listed)}")
 
     PUBLIC.mkdir(parents=True, exist_ok=True)
     pictures = []

@@ -1,5 +1,5 @@
 // Verifies the Arena's starting-stance picker in the built site in a real
-// browser: the six stances are offered as pictures while both athletes are on
+// browser: the five stances are offered as pictures while both athletes are on
 // their feet (also while the match greeting plays, which a new stance ends),
 // choosing one changes the fighter's stance and is remembered, the clip above
 // is the one that stance leads to (with a plain note when Unreal has not
@@ -82,8 +82,6 @@ const notReady = (stance) => `The ${findStance(stance).label} animation is not r
 const MEASURED_ROWS = Object.freeze({
   'standing_stance/fighter-side': { sha256: 'b7d02838021e4ed8c6197c42be5a4a192c69804a4060ff0ca0622b5d81d851e3', head: 183, foot: 627 },
   'standing_stance/fighter-front': { sha256: '2c2c4222d8401aae61cb808f387d5bff222a63f729a22b85e910ee557416d248', head: 168, foot: 683 },
-  'stance_sumo/fighter-side': { sha256: '7e58e50dc3454cd133b33ade355a57a3b8d920e54e8b1ba3a36b084797f01f9f', head: 174, foot: 637 },
-  'stance_sumo/fighter-front': { sha256: 'e7cd4ba5eb82177d99a25fd38e4d25bbdf72c0e8d3b5219c1ceb442aa3c927ff', head: 182, foot: 687 },
   'stance_boxing/fighter-side': { sha256: 'e7375a1f1b312efea5d0b25486979bedd32237b6f9fdcbfe45a218d4aba2fac0', head: 137, foot: 629 },
   'stance_boxing/fighter-front': { sha256: '0ec46c4ff940d90b042ecaa7f898ad24a2791b7d273f669301ccd36db0e65a1d', head: 106, foot: 711 },
   'stance_muay_thai/fighter-side': { sha256: '75013ee4ed2dd14aa8098f34762018380104f21c1b470369b3a15f1d1558fced', head: 133, foot: 627 },
@@ -149,10 +147,10 @@ try {
   report.browserVersion = browser.version();
 
   // The default standing view uses the technique skeleton. Keep the fallback
-  // media and framing tests below alongside the six live, mixed-rival poses.
+  // media and framing tests below alongside the five live, mixed-rival poses.
   for (const viewport of [{width:1440,height:900},{width:390,height:844}]) {
     const phone = viewport.width < 600;
-    const live = await open({ viewport, isMobile:phone, hasTouch:phone, reducedMotion:'reduce' }, 'sumo base');
+    const live = await open({ viewport, isMobile:phone, hasTouch:phone, reducedMotion:'reduce' }, 'sambo crouch');
     await page.goto(base + '/');
     await nav('Arena');
     await picker().waitFor();
@@ -160,10 +158,11 @@ try {
     const canvas = stage3d.locator('canvas[data-ready="true"]');
     assert.deepEqual(await group().getByRole('radio').evaluateAll(rows => rows.map(row => row.getAttribute('aria-label'))), LABELS);
     assert.equal(await group().getByRole('radio', {name:'Capoeira Rhythm'}).count(), 0);
+    assert.equal(await radio('Sumo Base').count(), 0);
     const poses = new Set();
     for (const option of UNREAL_STANCES) {
       await radio(option.label).check();
-      const current = canvas.and(page.locator('[data-player-stance="' + option.id + '"][data-opponent-stance="sumo"]'));
+      const current = canvas.and(page.locator('[data-player-stance="' + option.id + '"][data-opponent-stance="sambo"]'));
       await current.waitFor();
       assert.equal(await current.getAttribute('data-frame'),'0');
       assert.equal(await chosen(),option.label);
@@ -177,7 +176,7 @@ try {
       poses.add(sample);
       assert.ok(await fits());
     }
-    assert.equal(poses.size,6,'Each stance has a different starting silhouette');
+    assert.equal(poses.size,LABELS.length,'Each stance has a different starting silhouette');
     await cameras().getByRole('button',{name:'Front'}).click();
     assert.equal(await stage3d.getAttribute('data-camera'),'front');
     const held = await canvas.getAttribute('data-rival-frame');
@@ -189,15 +188,16 @@ try {
     await stage3d.getByRole('button',{name:'Pause',exact:true}).click();
     await live.close();
   }
-  const opener = await open({viewport:{width:1440,height:900}});
+  // A rival saved with the retired stance must be able to open a normal match.
+  const opener = await open({viewport:{width:1440,height:900}}, 'sumo base');
   await page.goto(base + '/');
   await nav('Arena');
-  await page.locator('.is-standing-pair canvas[data-player-stance="wrestling"]').waitFor();
+  await page.locator('.is-standing-pair canvas[data-player-stance="wrestling"][data-opponent-stance="wrestling"]').waitFor();
   await page.getByRole('button',{name:'Standing Start',exact:true}).click();
   await page.locator('.is-standing-pair canvas[data-player-stance="greeting"]').waitFor();
   await page.locator('.is-standing-pair canvas[data-player-stance="wrestling"]').waitFor();
   await opener.close();
-  checks.push('Six skeletal stances share the selected pair, use independent clocks and retain both views. The fist bump returns to wrestling.');
+  checks.push('Five skeletal stances share the selected pair, use independent clocks and retain both views. A rival saved with Sumo Base returns to wrestling and the fist bump plays.');
 
   // ---- Desktop ----
   const desktop = await open({ viewport: { width: 1440, height: 900 } });
@@ -205,7 +205,7 @@ try {
   await nav('Arena');
   await picker().waitFor();
   assert.deepEqual(await group().getByRole('radio').evaluateAll((inputs) => inputs.map((input) => input.getAttribute('aria-label'))), LABELS);
-  assert.deepEqual(LABELS, ['Wrestling Stance', 'Sumo Base', 'Boxer Shell', 'Karate Stance', 'Muay Thai Guard', 'Sambo Crouch']);
+  assert.deepEqual(LABELS, ['Wrestling Stance', 'Boxer Shell', 'Karate Stance', 'Muay Thai Guard', 'Sambo Crouch']);
   assert.equal(await chosen(), 'Wrestling Stance', 'a new fighter starts in the standard stance');
   await shows('wrestling stance', 'standard stance');
   // The pictures load lazily and nothing above waits for them.
@@ -218,7 +218,7 @@ try {
   const [stageBox, pickerBox, start] = [await box(stage()), await box(picker()), await box(page.getByRole('button', { name: 'Standing Start', exact: true }))];
   assert.ok(pickerBox.y >= stageBox.bottom - 1 && pickerBox.bottom <= start.y + 1, 'the picker is under the stage and above the start buttons');
   assert.ok(start.bottom <= 900, `Standing Start is visible without scrolling (${Math.round(start.bottom)})`);
-  checks.push('The Arena offers the six stances as pictures under the stage, with the fighter\'s own stance chosen.');
+  checks.push('The Arena offers the five stances as pictures under the stage, with the fighter\'s own stance chosen.');
 
   await radio('Karate Stance').check();
   assert.equal(await chosen(), 'Karate Stance');
@@ -268,7 +268,7 @@ try {
     const loop = stanceLoop(stance.stance, DEFAULT_STANCE);
     return findUnrealClip(loop.moveId, loop.performerSide, 'front');
   });
-  assert.deepEqual(withFront.map((stance) => stance.label), ['Wrestling Stance', 'Sumo Base', 'Boxer Shell', 'Muay Thai Guard', 'Sambo Crouch'], 'Karate Stance has the side view only');
+  assert.deepEqual(withFront.map((stance) => stance.label), ['Wrestling Stance', 'Boxer Shell', 'Muay Thai Guard', 'Sambo Crouch'], 'Karate Stance has the side view only');
   const viewsSeen = [];
   for (const stance of withFront) {
     await radio(stance.label).check();
@@ -319,8 +319,8 @@ try {
   const greeting = page.locator('.mat-window .unreal-clip-stage[data-kind="moment"][data-move="match_greeting"]');
   await greeting.waitFor();
   assert.equal(await picker().count(), 1, 'still on their feet with nothing settled: the stance can change');
-  await radio('Sumo Base').check();
-  await shows('sumo base', 'sumo chosen during the first exchange');
+  await radio('Sambo Crouch').check();
+  await shows('sambo crouch', 'sambo chosen during the first exchange');
   assert.equal(await greeting.count(), 0, 'choosing a stance ends the greeting');
   await page.locator('.combat-moves .combat-group').first().locator('button:not([disabled])').first().click();
   await page.locator('.sequence-panel .order-stack').waitFor();
@@ -410,7 +410,7 @@ try {
     await capture(`width-${viewport.width}`);
     await tablet.close();
   }
-  checks.push('At 768 and 1000 pixels, where the panel is narrowest, all six stances are still in view and can be chosen.');
+  checks.push('At 768 and 1000 pixels, where the panel is narrowest, all five stances are still in view and can be chosen.');
 
   assert.deepEqual(errors, []);
   assert.deepEqual(consoleErrors, [], 'Unexpected browser console errors');

@@ -1,7 +1,6 @@
 {
   "files": {
     "wrestling": "stance-wrestling-2155ac4736cd.gz.bin",
-    "sumo": "stance-sumo-9b291109e346.gz.bin",
     "boxing": "stance-boxing-b425b7dfa526.gz.bin",
     "karate": "stance-karate-9e8b98c67e33.gz.bin",
     "muay_thai": "stance-muay_thai-5a04649e37ad.gz.bin",
@@ -17,14 +16,6 @@
       70.035,
       301.767,
       144,
-      8
-    ],
-    "sumo": [
-      0.385,
-      9.275,
-      69.658,
-      279.29,
-      121,
       8
     ],
     "boxing": [

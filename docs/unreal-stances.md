@@ -1,6 +1,6 @@
 # Starting stances
 
-A fighter has one of seven fighting stances. It is chosen in the Fighter Creator, or in the Arena under the stage while the position is Standing and no exchange result is on screen. Both places change the same saved field, `fighter.stance`. The stance is where the fighter's standing animations begin.
+A fighter has one of five fighting stances. It is chosen in the Fighter Creator, or in the Arena under the stage while the position is Standing and no exchange result is on screen. Both places change the same saved field, `fighter.stance`. A fighter or rival saved with Sumo Base or Capoeira Rhythm now starts in Wrestling Stance. The roster, appearance and progress stay intact.
 
 ## What plays
 
@@ -12,19 +12,19 @@ Unreal supplies the paired skeletal motion and the registered camera images. The
 | `stance_<id>` | One athlete holds the named stance and the other the wrestling stance. `performerSide` says which athlete holds it: `fighter` is the player, `opponent` is the rival. |
 | `enter_<id>` | That athlete settling from the named stance into the wrestling stance, so a technique clip can follow it. |
 
-The ids are `wrestling`, `sumo`, `boxing`, `karate`, `muay_thai`, `sambo` and `capoeira`. The wrestling stance has no clips of its own: its loop is `standing_stance` and it needs no entry.
+The active IDs are `wrestling`, `boxing`, `karate`, `muay_thai` and `sambo`. Wrestling uses the `standing_stance` loop and needs no entry clip.
 
 The Arena's side and front wrestling loops use the paired Unreal camera renders. Both athletes have a closer-fitting gi across the back of the shoulders. Their heads tip slightly and their eyes meet. The indoor-dojo greeting settles into the side view. The Unreal catalog keeps the original accepted greeting as its source.
 
 **Stance animation** shows the selected fighter and rival with their saved faces, hairstyles, hair colors and gear. The side and front views each use their own Unreal camera captures. The default stance uses the lowered shoulders, forward upper backs and open hands of the reference pose. **Your fighters** holds the pair still. Selecting a named stance returns to the animation. Reduced motion opens on the first frame with a Play control.
 
-The paired pose and fingers are recorded in `tools/unreal_standing_portrait.json`. The native wardrobe passes distinguish each actor’s body, jacket, trousers, belt and hair. `tools/build_stance_motion_manifest.py` binds those camera registrations to their verified native motion. The six fitted body presets use measurements from the same camera as the garment and silhouette. The greeting and Capoeira also sample the fingers and sleeves as the wrists turn. `tools/standing_motion_receipts.json` records the source frames and rig comparisons.
+The paired pose and fingers are recorded in `tools/unreal_standing_portrait.json`. The native wardrobe passes distinguish each actor’s body, jacket, trousers, belt and hair. `tools/build_stance_motion_manifest.py` binds those camera registrations to their verified native motion. The six fitted body presets use measurements from the same camera as the garment and silhouette. The greeting also samples the fingers and sleeves as the wrists turn. `tools/standing_motion_receipts.json` records the source frames and rig comparisons.
 
-`stanceLoop(fighterStance, opponentStance)` reads both saved choices. Two wrestlers share the neutral loop. When one athlete uses a named stance, the Arena plays that athlete’s Unreal take. Sumo and Sambo have dedicated side-view takes for the rival. For the other rival stances, the renderer exchanges the cast and mirrors the fighter take so the rival faces the player and wears the saved rival appearance.
+`stanceLoop(fighterStance, opponentStance)` reads both saved choices. Two wrestlers share the neutral loop. When one athlete uses a named stance, the Arena plays that athlete’s Unreal take. Sambo has a dedicated side-view take for the rival. For the other rival stances, the renderer exchanges the cast and mirrors the fighter take so the rival faces the player and wears the saved rival appearance.
 
 When both athletes use named stances, the side camera shows each athlete performing their own loop. Each loop keeps its original duration. The front camera is available for single takes that have a front view. The paired side view also supports identical choices, such as two Muay Thai guards.
 
-Every loop is 1280 by 720 at 30 frames a second. Wrestling, Sumo, Sambo and Karate run for 54 frames (1.8 seconds). The Boxer Shell and Capoeira Rhythm run for 96 frames (3.2 seconds). The filmed Boxer Shell keeps its captured rhythm with an additional upper-body shift in each camera. The Muay Thai Guard runs for 87 frames (2.9 seconds).
+Every loop is 1280 by 720 at 30 frames a second. Wrestling, Sambo and Karate run for 54 frames (1.8 seconds). The Boxer Shell runs for 96 frames (3.2 seconds). The filmed Boxer Shell keeps its captured rhythm with an additional upper-body shift in each camera. The Muay Thai Guard runs for 87 frames (2.9 seconds).
 
 It also reports `exact`: whether the clip shows the player in the stance they chose. When it does not, the Arena says so in one line under the picker and keeps the choice. Nothing is substituted silently.
 
@@ -92,22 +92,20 @@ How it was made and checked, and what the render's notes say of it, is in [The M
 
 ## The illustrated starting poses
 
-The white-gi athlete in each named loop follows the corresponding picker illustration. The Sumo and Sambo loops also include a separate take with the navy-gi athlete in the named pose.
+The white-gi athlete in each named loop follows the corresponding picker illustration. The Sambo loop also includes a separate take with the navy-gi athlete in the named pose.
 
 - **Sambo Crouch** raises the hips and brings the hands in front of the chest. The trailing leg extends as the athlete shifts weight between the feet.
 - **Karate Stance** shows a wider base, a bent lead knee and a straighter rear leg. The two arms hold different positions as the torso and lead hand move.
-- **Sumo Base** opens the knees over turned-out feet. The hands hang inside the thighs as the hips rock gently from side to side.
-- **Capoeira Rhythm** uses an authored 3.2-second ginga. The athlete alternates diagonal steps and swings the opposite arm, carrying the motion through both halves of the loop.
 
 The [native authoring entry point](../tools/standing_rig/named/author_sequence.py) applies these poses and timings to the paired camera sequences.
 
 ## The pictures
 
-The seven pictures in the pickers are illustrations of the Unreal athlete, not Unreal renders (`src/unreal/stancePictures.data.js`). They are the examples Unreal poses each stance from.
+The five picker pictures in `src/unreal/stancePictures.data.js` are rendered on the technique skeleton by `tools/render_stance_cards.mjs`.
 
 ## Bringing in new stance clips
 
-Stance clips arrive in the Unreal render pack's `clips/technique-clips.json` like any other clip, and `node tools/import_unreal_clips.mjs` imports them, with no acceptance line needed. The importer leaves out any entry marked `"draft": true` and lists what it left out. A stance loop must have `"loops": true` and an `enter_<id>` clip `"loops": false`.
+Stance clips arrive in the Unreal render pack's `clips/technique-clips.json` like any other clip, and `node tools/import_unreal_clips.mjs` imports them, with no acceptance line needed. The importer skips retired Sumo and Capoeira loops and entry motions. It also leaves out any entry marked `"draft": true` and lists what it left out. A stance loop must have `"loops": true` and an `enter_<id>` clip `"loops": false`.
 
 The importer writes the whole clip list anew, so an import drops the row of the owner-published double-leg draft (its two files stay). Run `node tools/publish_unreal_clip_draft.mjs --restore` straight after it to put that row back; the importer says so when it leaves files without a row, and the unit tests fail until it is done (see [Owner-published double-leg draft](unreal-integration.md#owner-published-double-leg-draft-2026-11-16)).
 
@@ -118,5 +116,5 @@ After an import that adds a stance:
 - `tests/unrealTechniqueClips.test.js` already accepts `stance_<id>` and `enter_<id>` as clip names in its "clips name real moves" test. Its "a looping clip is a stance held on the feet" test already allows a clip that plays once if it is a curriculum technique, by its clip id, an `enter_<id>` clip or a match moment (see [Match moments](unreal-integration.md#match-moments)), with `"posterFrame": 0`.
 - `tests/unrealStances.test.js` asserts that no stance has an entry clip published yet. That line has to go when the first `enter_<id>` clip is imported. It also requires every view of one stance loop to have the same frame count and length, because the loops are no longer all 54 frames: when a stance gets a new take, import all its views together, or a stance could show one take from the side and another from the front.
 - `tools/test_unreal_clip_stage.mjs` expects the Arena to open on `standing_stance`. The first rival's stance is the karate stance, so once `stance_karate/opponent-side` is published the Arena opens on that clip and the test's expected clip has to follow `stanceLoop`.
-- `tools/test_stance_picker.mjs` works out what each stance should play from `stanceLoop`, and which camera buttons the stage shows from the views published for that clip. It also checks every stance whose loop has a front view, and expects exactly these: the wrestling stance, sumo base, the boxer shell, the Muay Thai guard and the sambo crouch. For each it plays the side view, then the front view, then the side view again, each to the end of its loop and on into the next, and at 1440 by 900 it works out which rows of the clip the picture box shows. They must run from 10 rows above the highest head to 6 rows below the lowest foot, as measured on that view's own file (`MEASURED_ROWS`, which names each file by its SHA-256), with the usual trim, or with the trim from the top where the feet reach below row 690. So a new take of any view of those stances, or a front view for another stance, fails the suite until its rows are measured on its decoded frames and added there; if its feet reach below row 690, the rule in `src/components/UnrealClipStage.css` has to cover it too, and its heads must not start above row 90.
+- `tools/test_stance_picker.mjs` works out what each stance should play from `stanceLoop`, and which camera buttons the stage shows from the views published for that clip. It also checks every stance whose loop has a front view, and expects front views for Wrestling Stance, Boxer Shell, Muay Thai Guard and Sambo Crouch. For each it plays the side view, then the front view, then the side view again, each to the end of its loop and on into the next, and at 1440 by 900 it works out which rows of the clip the picture box shows. They must run from 10 rows above the highest head to 6 rows below the lowest foot, as measured on that view's own file (`MEASURED_ROWS`, which names each file by its SHA-256), with the usual trim, or with the trim from the top where the feet reach below row 690. So a new take of any view of those stances, or a front view for another stance, fails the suite until its rows are measured on its decoded frames and added there; if its feet reach below row 690, the rule in `src/components/UnrealClipStage.css` has to cover it too, and its heads must not start above row 90.
 - `tools/test_match_moments.mjs` expects the karate loop in the side view only (its test bundle checks that a loop without a front view shows from the side, with no camera buttons and no greeting), and checks in the release build that there is no greeting over the boxer shell's or the Muay Thai guard's loop seen from the front, which it expects to be published. A front view of the karate loop, or a boxer shell or Muay Thai guard without one, has to be followed there.

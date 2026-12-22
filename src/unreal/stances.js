@@ -18,7 +18,6 @@ export const STANDARD_STANCE_MOVE = 'standing_stance';
 
 const IDS = Object.freeze({
   'wrestling stance': 'wrestling',
-  'sumo base': 'sumo',
   'boxer shell': 'boxing',
   'karate stance': 'karate',
   'muay thai guard': 'muay_thai',
@@ -28,7 +27,6 @@ const IDS = Object.freeze({
 // What each stance is for, in a few words. The Profile and the Arena both show it.
 export const stanceCopy = Object.freeze({
   'wrestling stance': 'low hips, forward pressure',
-  'sumo base': 'wide base, heavy center',
   'boxer shell': 'hands high, sharp angle',
   'karate stance': 'long range, quick entry',
   'muay thai guard': 'upright clinch threat',

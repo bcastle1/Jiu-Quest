@@ -13,7 +13,7 @@ from build_unreal_facial_hair import BOX, frontal_landmarks
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "public/assets"
 # Native nose, center of lips, chin, and cheek widths on either side of the nose.
-# The far cheek is foreshortened on the six right-facing stances.
+# The far cheek is foreshortened on the right-facing stances.
 FITS = {
     "profile": ((395, 212), (394, 254), (395, 289), 61, 60),
     "profile-bald": ((393, 197), (393, 240), (395, 276), 57, 61),
@@ -25,7 +25,6 @@ FITS = {
     "karate": ((636, 182), (625, 213), (612, 244), 86, 11),
     "muay-thai": ((544, 213), (524, 242), (513, 271), 84, 10),
     "sambo": ((917, 234), (896, 266), (878, 301), 108, 12),
-    "sumo": ((800, 208), (789, 237), (777, 262), 78, 8),
     "wrestling": ((797, 223), (780, 256), (765, 287), 91, 10),
     "arena-front": ((64, 66), (64, 87), (63, 120), 48, 48),
     "arena-side": ((419, 423), (360, 497), (331, 568), 263, 24),

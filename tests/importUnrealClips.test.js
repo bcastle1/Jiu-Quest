@@ -319,10 +319,10 @@ test('an imported match moment clip takes its poster from frame 0, like every cl
 test('output is ordered by move, then fighter before opponent, then side before front', () => {
   const pack = [
     entry('standing_stance', 'opponent', 'front'), entry('standing_stance', 'fighter', 'front'),
-    entry('stance_sumo', 'fighter', 'side'), entry('standing_stance', 'opponent', 'side'), entry('standing_stance', 'fighter', 'side'),
+    entry('stance_sambo', 'fighter', 'side'), entry('standing_stance', 'opponent', 'side'), entry('standing_stance', 'fighter', 'side'),
   ];
   assert.deepEqual(files(selectEntries(pack, [])), [
-    'stance_sumo/fighter-side.mp4', 'standing_stance/fighter-side.mp4', 'standing_stance/fighter-front.mp4',
+    'stance_sambo/fighter-side.mp4', 'standing_stance/fighter-side.mp4', 'standing_stance/fighter-front.mp4',
     'standing_stance/opponent-side.mp4', 'standing_stance/opponent-front.mp4',
   ]);
 });
@@ -343,13 +343,15 @@ test('the committed acceptance list is valid and names only technique and match 
 
 test('an old render pack cannot restore a retired stance or its entry motion', () => {
   const karate = entry('stance_karate', 'fighter', 'side');
-  const old = entry('stance_capoeira', 'fighter', 'side');
-  const transition = entry('enter_capoeira', 'fighter', 'side', { loops: false });
-  const result = selectEntries([old, karate, transition]);
-  assert.deepEqual(result.selected, [karate]);
-  assert.deepEqual(result.notAccepted, [old.file, transition.file]);
-  assert.deepEqual(mergeClipRows([old, karate], []), [karate]);
-  assert.throws(() => mergeClipRows([], [old]), /retired stance/);
+  for (const id of ['capoeira', 'sumo']) {
+    const old = entry(`stance_${id}`, 'fighter', 'side');
+    const transition = entry(`enter_${id}`, 'fighter', 'side', { loops: false });
+    const result = selectEntries([old, karate, transition]);
+    assert.deepEqual(result.selected, [karate]);
+    assert.deepEqual(result.notAccepted, [old.file, transition.file]);
+    assert.deepEqual(mergeClipRows([old, karate], []), [karate]);
+    assert.throws(() => mergeClipRows([], [old]), /retired stance/);
+  }
 });
 
 test('every non-draft publication passes the acceptance importer again, in published order', () => {

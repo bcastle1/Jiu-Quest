@@ -8,7 +8,7 @@ from library_parts import publish
 from library_style import add_eyes
 from pack_armbar import Armbar, ROOT, FPS, VERTEX
 
-NAMES = ("wrestling", "sumo", "boxing", "karate", "muay_thai", "sambo", "greeting")
+NAMES = ("wrestling", "boxing", "karate", "muay_thai", "sambo", "greeting")
 DISTANCE = 87
 WARDROBE = ROOT / "Content/Playback/Wardrobe"
 
@@ -42,7 +42,7 @@ def main():
         "body", "jacket", "pants", "belt", "hair-fringe", "face-original")])
     files = {}
     cards = {}
-    angles = dict(wrestling=144, sumo=121, boxing=137, karate=158, muay_thai=130, sambo=153)
+    angles = dict(wrestling=144, boxing=137, karate=158, muay_thai=130, sambo=153)
     for name in NAMES:
         pose = np.load(ROOT / "Local/stances" / (name + ".npy"), allow_pickle=False)
         if pose.shape[1:] != (65,3,4) or len(pose)<24 or not np.isfinite(pose).all():

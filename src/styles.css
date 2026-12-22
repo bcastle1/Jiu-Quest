@@ -1081,18 +1081,6 @@ main {
   width: 7.2%;
 }
 
-.fighter-art-emblem.pose-sumo.heart {
-  left: 51%;
-  top: 31%;
-  width: 7.4%;
-}
-
-.fighter-art-emblem.pose-sumo.lower-leg {
-  left: 11.4%;
-  top: 73.8%;
-  width: 7.2%;
-}
-
 .fighter-art-emblem.pose-wrestling.heart {
   left: 47%;
   top: 32%;
@@ -1214,24 +1202,6 @@ main {
   left: 4.8%;
   top: 73.5%;
   width: 10.5%;
-}
-
-.fighter-art-patch-cover.pose-sumo.heart {
-  left: 49.6%;
-  top: 29.8%;
-  width: 9.2%;
-}
-
-.fighter-art-patch-cover.pose-sumo.lower-leg {
-  left: 10.5%;
-  top: 73%;
-  width: 8.6%;
-}
-
-.fighter-art-patch-cover.pose-sumo.source-leg {
-  left: 4.8%;
-  top: 72%;
-  width: 10.6%;
 }
 
 .fighter-art-patch-cover.pose-wrestling.heart {
@@ -1970,26 +1940,6 @@ main {
 .stance-karate-stance .arm-right {
   left: 75%;
   transform: rotate(-24deg);
-}
-
-.stance-sumo-base .leg-left {
-  left: 35%;
-  transform: rotate(11deg);
-}
-
-.stance-sumo-base .leg-right {
-  left: 65%;
-  transform: rotate(-11deg);
-}
-
-.stance-sumo-base .foot-left {
-  left: 31%;
-  transform: rotate(-14deg);
-}
-
-.stance-sumo-base .foot-right {
-  left: 69%;
-  transform: rotate(14deg);
 }
 
 .belt-rank {

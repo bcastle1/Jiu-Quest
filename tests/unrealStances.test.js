@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_STANCE, STANDARD_STANCE_MOVE, UNREAL_STANCES, findStance, stanceCopy, stanceEntry, stanceLoop } from '../src/unreal/stances.js';
-import { createFighter, customizationOptions, loadState, saveState } from '../src/storage.js';
+import { createFighter, customizationOptions, defaultNpcs, loadState, saveState } from '../src/storage.js';
 import { findUnrealClip, unrealClipViews } from '../src/unreal/techniqueClips.js';
 
 const source = (path) => readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8');
@@ -34,10 +34,10 @@ test('the wrestling stance is the standard one; every other stance has its own l
   assert.equal(DEFAULT_STANCE, 'wrestling stance');
   assert.equal(STANDARD_STANCE_MOVE, 'standing_stance');
   assert.equal(createFighter().stance, DEFAULT_STANCE, 'a new fighter starts in the standard stance');
+  for (const npc of defaultNpcs) assert.ok(customizationOptions.stances.includes(npc.stance), npc.name);
   const names = Object.fromEntries(UNREAL_STANCES.map((stance) => [stance.stance, [stance.loopMoveId, stance.entryMoveId]]));
   assert.deepEqual(names, {
     'wrestling stance': ['standing_stance', null],
-    'sumo base': ['stance_sumo', 'enter_sumo'],
     'boxer shell': ['stance_boxing', 'enter_boxing'],
     'karate stance': ['stance_karate', 'enter_karate'],
     'muay thai guard': ['stance_muay_thai', 'enter_muay_thai'],
@@ -46,7 +46,7 @@ test('the wrestling stance is the standard one; every other stance has its own l
 });
 
 test('a stance nobody offers is read as the standard one', () => {
-  for (const stance of [undefined, null, '', 'capoeira rhythm', 'stance_capoeira', 'judo base', 'Karate Stance', '__proto__', 42]) {
+  for (const stance of [undefined, null, '', 'sumo base', 'stance_sumo', 'capoeira rhythm', 'stance_capoeira', 'judo base', 'Karate Stance', '__proto__', 42]) {
     assert.equal(findStance(stance).stance, DEFAULT_STANCE, String(stance));
     assert.equal(createFighter({ stance }).stance, DEFAULT_STANCE);
   }
@@ -57,61 +57,64 @@ test('the standing clip follows the player\'s stance once Unreal has rendered it
   const nothing = rendered();
   assert.deepEqual(stanceLoop('wrestling stance', 'wrestling stance', nothing), { moveId: 'standing_stance', performerSide: 'fighter', stance: 'wrestling stance', exact: true });
   // Not rendered yet: the standard clip, and the page is told it is not the stance asked for.
-  assert.deepEqual(stanceLoop('karate stance', 'sumo base', nothing), { moveId: 'standing_stance', performerSide: 'fighter', stance: 'karate stance', exact: false });
+  assert.deepEqual(stanceLoop('karate stance', 'sambo crouch', nothing), { moveId: 'standing_stance', performerSide: 'fighter', stance: 'karate stance', exact: false });
   // Rendered: the player's athlete holds it.
   assert.deepEqual(stanceLoop('karate stance', 'wrestling stance', rendered('stance_karate/fighter')), { moveId: 'stance_karate', performerSide: 'fighter', stance: 'karate stance', exact: true });
   // Both named stances can play, including a rival with a dedicated opponent take.
-  assert.deepEqual(stanceLoop('karate stance', 'sumo base', rendered('stance_karate/fighter', 'stance_sumo/opponent')), {
+  assert.deepEqual(stanceLoop('karate stance', 'sambo crouch', rendered('stance_karate/fighter', 'stance_sambo/opponent')), {
     moveId: 'stance_karate', performerSide: 'fighter', stance: 'karate stance', exact: true,
-    opponentMoveId: 'stance_sumo', opponentPerformerSide: 'opponent',
+    opponentMoveId: 'stance_sambo', opponentPerformerSide: 'opponent',
   });
-  assert.deepEqual(stanceLoop('wrestling stance', 'sumo base', rendered('stance_sumo/opponent')), { moveId: 'stance_sumo', performerSide: 'opponent', stance: 'wrestling stance', exact: true });
+  assert.deepEqual(stanceLoop('wrestling stance', 'sambo crouch', rendered('stance_sambo/opponent')), { moveId: 'stance_sambo', performerSide: 'opponent', stance: 'wrestling stance', exact: true });
   assert.deepEqual(stanceLoop(DEFAULT_STANCE, 'muay thai guard', rendered('stance_muay_thai/fighter')), {
     moveId: 'stance_muay_thai', performerSide: 'fighter', stance: DEFAULT_STANCE, exact: true, mirrored: true,
   });
-  assert.deepEqual(stanceLoop('karate stance', 'sumo base', rendered('stance_sumo/opponent')), { moveId: 'stance_sumo', performerSide: 'opponent', stance: 'karate stance', exact: false });
+  assert.deepEqual(stanceLoop('karate stance', 'sambo crouch', rendered('stance_sambo/opponent')), { moveId: 'stance_sambo', performerSide: 'opponent', stance: 'karate stance', exact: false });
   // Unknown values never pick a clip of their own.
   assert.equal(stanceLoop('__proto__', undefined, rendered('stance___proto__/fighter')).moveId, 'standing_stance');
 });
 
-test('retired and invalid stances fall back on load and save without changing the roster or progress', () => {
-  const key = 'jiuquest:v1';
-  const oldWindow = globalThis.window;
-  const legacy = {
-    selectedFighterId: 'active', selectedOpponentId: 'rival',
-    fighters: [
-      { id: 'first', stance: 'sumo base' },
-      { id: 'active', stance: 'capoeira rhythm', name: 'Contender', matches: 9, wins: 7, progress: { 'guillotine-choke': 14 } },
-    ],
-    npcs: [
-      { id: 'first-rival', stance: 'boxer shell' },
-      { id: 'rival', stance: 'capoeira rhythm', name: 'Rival', belt: 'purple', stripes: 3 },
-    ],
-  };
-  const store = new Map([[key, JSON.stringify(legacy)]]);
-  globalThis.window = { localStorage: { getItem: name => store.get(name), setItem: (name, value) => store.set(name, value) } };
-  try {
-    const restored = loadState();
-    assert.deepEqual(restored.fighters.map(fighter => fighter.stance), ['sumo base', DEFAULT_STANCE]);
-    assert.deepEqual(restored.npcs.map(npc => npc.stance), ['boxer shell', DEFAULT_STANCE]);
-    restored.fighters[1].stance = 'stance_capoeira';
-    restored.npcs[1].stance = '__proto__';
-    assert.equal(saveState(restored).ok, true);
-    const saved = JSON.parse(store.get(key));
-    assert.deepEqual([saved.selectedFighterId, saved.selectedOpponentId], ['active', 'rival']);
-    const player = saved.fighters[1], rival = saved.npcs[1];
-    assert.deepEqual([player.stance, player.name, player.matches, player.wins, player.progress['guillotine-choke']],
-      [DEFAULT_STANCE, 'Contender', 9, 7, 14]);
-    assert.deepEqual([rival.stance, rival.name, rival.belt, rival.stripes], [DEFAULT_STANCE, 'Rival', 'purple', 3]);
-    assert.equal(findUnrealClip('stance_capoeira'), null);
-    assert.equal(stanceLoop('capoeira rhythm', 'capoeira rhythm').moveId, STANDARD_STANCE_MOVE);
-  } finally {
-    if (oldWindow === undefined) delete globalThis.window;
-    else globalThis.window = oldWindow;
-  }
-});
+for (const [stance, moveId] of [['sumo base', 'stance_sumo'], ['capoeira rhythm', 'stance_capoeira']]) {
+  test(`retired ${stance} falls back on load and save without changing the roster or progress`, () => {
+    const key = 'jiuquest:v1';
+    const oldWindow = globalThis.window;
+    const legacy = {
+      selectedFighterId: 'active', selectedOpponentId: 'rival',
+      fighters: [
+        { id: 'first', stance: 'sambo crouch' },
+        { id: 'active', stance, name: 'Contender', matches: 9, wins: 7, progress: { 'guillotine-choke': 14 } },
+      ],
+      npcs: [
+        { id: 'first-rival', stance: 'boxer shell' },
+        { id: 'rival', stance, name: 'Rival', belt: 'purple', stripes: 3 },
+      ],
+    };
+    const store = new Map([[key, JSON.stringify(legacy)]]);
+    globalThis.window = { localStorage: { getItem: name => store.get(name), setItem: (name, value) => store.set(name, value) } };
+    try {
+      const restored = loadState();
+      assert.deepEqual(restored.fighters.map(fighter => fighter.stance), ['sambo crouch', DEFAULT_STANCE]);
+      assert.deepEqual(restored.npcs.map(npc => npc.stance), ['boxer shell', DEFAULT_STANCE]);
+      restored.fighters[1].stance = moveId;
+      restored.npcs[1].stance = stance;
+      assert.equal(saveState(restored).ok, true);
+      const saved = JSON.parse(store.get(key));
+      assert.deepEqual([saved.selectedFighterId, saved.selectedOpponentId], ['active', 'rival']);
+      const player = saved.fighters[1], rival = saved.npcs[1];
+      assert.deepEqual([player.stance, player.name, player.matches, player.wins, player.progress['guillotine-choke']],
+        [DEFAULT_STANCE, 'Contender', 9, 7, 14]);
+      assert.deepEqual([rival.stance, rival.name, rival.belt, rival.stripes], [DEFAULT_STANCE, 'Rival', 'purple', 3]);
+      assert.equal(findUnrealClip(moveId), null);
+      assert.equal(findUnrealClip(moveId, 'opponent'), null);
+      assert.equal(stanceLoop(stance, stance).moveId, STANDARD_STANCE_MOVE);
+    } finally {
+      if (oldWindow === undefined) delete globalThis.window;
+      else globalThis.window = oldWindow;
+    }
+  });
+}
 
-test('all 36 saved pairs resolve to published takes for the correct athletes', () => {
+test('all saved stance pairs resolve to published takes for the correct athletes', () => {
   for (const mine of customizationOptions.stances) {
     for (const theirs of customizationOptions.stances) {
       const choice = stanceLoop(mine, theirs);

@@ -69,7 +69,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const fail = (message) => { throw new Error(message); };
 const isTechnique = (move) => TECHNIQUE_IDS.includes(move);
-const retiredStance = (move) => move === 'stance_capoeira' || move === 'enter_capoeira';
+const retiredStance = (move) => /^(stance|enter)_(capoeira|sumo)$/.test(move);
 const isStance = (move) => move === 'standing_stance' || /^(stance|enter)_[a-z][a-z0-9_]*$/.test(move);
 
 // The rules a match moment clip has beyond a technique clip's. Checked on the

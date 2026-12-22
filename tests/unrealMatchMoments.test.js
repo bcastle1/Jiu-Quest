@@ -743,7 +743,7 @@ test('GrapplingStage holds the stance loop\'s Play and Pause beside its view, so
   useGlobals(t, { window: undefined, __hookRunner: undefined, __published: undefined, __componentEnv: undefined });
   const { default: GrapplingStage } = await loadGrapplingStage();
   release();
-  globalThis.__published = [...STANCE_VIEWS, 'stance_sumo/fighter-side', ...GREETING_VIEWS];
+  globalThis.__published = [...STANCE_VIEWS, 'stance_sambo/fighter-side', ...GREETING_VIEWS];
   const runner = globalThis.__hookRunner = createHookRunner();
   const told = [];
   const onMomentDone = (...args) => told.push({ args, whileRendering: runner.rendering });
@@ -767,8 +767,8 @@ test('GrapplingStage holds the stance loop\'s Play and Pause beside its view, so
   stance = loop(tree);
   assert.deepEqual([stance.props.moveId, stance.props.wantsPlay, momentOf(tree)], ['standing_stance', false, null]);
   // A new starting stance is the same loop stage: the pause holds, as it always did.
-  const sumo = loop(runner.render(GrapplingStage, idleProps({ fighter: { name: 'Clipper', stance: 'sumo base' }, onMomentDone })));
-  assert.deepEqual([sumo.props.moveId, sumo.props.wantsPlay], ['stance_sumo', false]);
+  const sambo = loop(runner.render(GrapplingStage, idleProps({ fighter: { name: 'Clipper', stance: 'sambo crouch' }, onMomentDone })));
+  assert.deepEqual([sambo.props.moveId, sambo.props.wantsPlay], ['stance_sambo', false]);
   // And it holds through the next greeting (Restart match), also one cut short by choosing a technique.
   tree = runner.render(GrapplingStage, idleProps({ momentId: 'match_greeting', onMomentDone }));
   assert.equal(momentOf(tree)?.props.fallback.props.wantsPlay, false);
@@ -845,7 +845,7 @@ test('GrapplingStage hands the greeting\'s last frame to the stance loop that fo
   const others = {
     'the loop shows its front view and the greeting has a side view only': { published: [...STANCE_VIEWS, 'match_greeting/fighter-side'], props: {} },
     'the player\'s own stance has a loop of its own': { published: [...STANCE_VIEWS, 'stance_karate/fighter-side', ...GREETING_VIEWS], props: { fighter: { name: 'Clipper', stance: 'karate stance' } } },
-    'the rival\'s stance has a loop of its own': { published: [...STANCE_VIEWS, 'stance_sumo/opponent-side', ...GREETING_VIEWS], props: { opponent: { name: 'Luana Rocha', stance: 'sumo base' } } },
+    'the rival\'s stance has a loop of its own': { published: [...STANCE_VIEWS, 'stance_sambo/opponent-side', ...GREETING_VIEWS], props: { opponent: { name: 'Luana Rocha', stance: 'sambo crouch' } } },
   };
   for (const [name, { published: list, props }] of Object.entries(others)) {
     globalThis.__published = list;
@@ -879,8 +879,8 @@ test('GrapplingStage shows no greeting where it cannot or should not play, keeps
     // snapping between two stances, or the camera flipping to the side and back.
     'the loop shows its front view and the greeting has a side view only': { published: [...STANCE_VIEWS, 'match_greeting/fighter-side'], camera: 'front', shows: 'stance' },
     'the player\'s own stance has a loop of its own': { published: [...STANCE_VIEWS, 'stance_karate/fighter-side', ...GREETING_VIEWS], props: idleProps({ fighter: { name: 'Clipper', stance: 'karate stance' } }), shows: 'stance' },
-    'the player\'s own stance has a loop of its own, seen from the front as the greeting can be': { published: [...STANCE_VIEWS, 'stance_sumo/fighter-side', 'stance_sumo/fighter-front', ...GREETING_VIEWS], props: idleProps({ fighter: { name: 'Clipper', stance: 'sumo base' } }), camera: 'front', shows: 'stance' },
-    'the rival\'s stance has a loop of its own': { published: [...STANCE_VIEWS, 'stance_sumo/opponent-side', ...GREETING_VIEWS], props: idleProps({ opponent: { name: 'Luana Rocha', stance: 'sumo base' } }), shows: 'stance' },
+    'the player\'s own stance has a loop of its own, seen from the front as the greeting can be': { published: [...STANCE_VIEWS, 'stance_sambo/fighter-side', 'stance_sambo/fighter-front', ...GREETING_VIEWS], props: idleProps({ fighter: { name: 'Clipper', stance: 'sambo crouch' } }), camera: 'front', shows: 'stance' },
+    'the rival\'s stance has a loop of its own': { published: [...STANCE_VIEWS, 'stance_sambo/opponent-side', ...GREETING_VIEWS], props: idleProps({ opponent: { name: 'Luana Rocha', stance: 'sambo crouch' } }), shows: 'stance' },
   };
   for (const [name, { published: list, reduce = false, props = idleProps(), camera, env, href, shows }] of Object.entries(cases)) {
     release();

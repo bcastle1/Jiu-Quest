@@ -91,7 +91,7 @@ def main(config,repo):
     catalog=[];pins={}
     for source in inputs:
         raw=read(root,source["motion"])
-        if raw["moveId"] == archived["moveId"]:
+        if raw["moveId"] in (archived["moveId"], "stance_sumo"):
             continue
         proof=raw.pop("verification")
         url=raw["motion"]["atlas"]
@@ -141,7 +141,7 @@ def main(config,repo):
         catalog.append(raw)
         pins[key]=proof
     required={"standing_stance":4,"match_greeting":1,"stance_boxing":2,"stance_muay_thai":2,
-              "stance_sumo":3,"stance_sambo":3,"stance_karate":1}
+              "stance_sambo":3,"stance_karate":1}
     assert len(pins)==sum(required.values())
     for move,count in required.items():
         assert sum(s["moveId"]==move for s in catalog)==count,move
