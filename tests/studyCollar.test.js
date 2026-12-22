@@ -4,16 +4,17 @@ import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { Vector3 } from 'three';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
+import stances from '../src/unreal/stanceAssets.json' with { type: 'json' };
+import { fitStanceCollar } from '../src/unreal/stanceCollar.js';
 import { ATHLETE_FACES } from '../src/unreal/athleteHeadOptions.js';
 
-function unpack(id) {
-  return gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + assets[id], import.meta.url)));
+function unpack(id, library = assets) {
+  return gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + library[id], import.meta.url)));
 }
 
 // Same 52-byte vertex and four joint weights as the UE and inline players.
 // Keep Unreal axes here so the wardrobe, collar and pose data agree.
-function vertices(id) {
-  const data = unpack(id);
+function vertices(id, data = unpack(id)) {
   return Array.from({ length: data.readUInt32LE(0) }, (_, i) => {
     const p = 8 + i * 52;
     return {
@@ -36,6 +37,51 @@ function skin(frame, actor, { x, y, z, joints, weights }) {
   }
   return point;
 }
+
+function standingPart(name) {
+  const source = unpack(name);
+  const bytes = source.buffer.slice(source.byteOffset, source.byteOffset + source.byteLength);
+  const fitted = fitStanceCollar(name, bytes);
+  assert.deepEqual(Buffer.from(bytes), source, name + ' changed the shared technique wardrobe');
+  assert.equal(fitStanceCollar(name, bytes), fitted, name + ' should reuse the same fit for both actors');
+  return vertices(name, Buffer.from(fitted));
+}
+
+test('the standing fit stays local to the neckline and preserves normalized skin weights', () => {
+  for (const name of ['body', 'jacket']) {
+    const before = vertices(name), after = standingPart(name);
+    let changed = 0;
+    after.forEach((v, i) => {
+      const prev = before[i];
+      if (Math.abs(prev.x) > 12 || prev.y < -39 || prev.z < 124) assert.deepEqual(v, prev);
+      if (v.z !== prev.z) changed++;
+      assert.ok(v.weights.every(w => w >= 0 && w <= 1));
+      assert.ok(Math.abs(v.weights.reduce((sum, w) => sum + w, 0) - 1) < .001);
+    });
+    assert.ok(changed > 0, name);
+  }
+});
+
+test('both front lapels stay below the chin without stretching in any guard or greeting frame', () => {
+  const jacket = standingPart('jacket');
+  // Inside lip and the two ends of a seam across the old head/chest weight jump.
+  const lapels = [[3443, 3465, 3478], [3756, 3786, 3798]];
+  for (const id of Object.keys(stances.files)) {
+    const data = unpack(id, stances.files);
+    const poses = new Float32Array(data.buffer, data.byteOffset, data.byteLength / 4);
+    for (let start = 0; start < poses.length; start += 67 * 12) {
+      const frame = poses.subarray(start);
+      const chin = skin(frame, 0, { x: 0, y: -24, z: 150, joints: [54], weights: [1] });
+      for (const row of lapels) {
+        const [lip, upper, lower] = row.map(i => skin(frame, 0, jacket[i]));
+        const label = id + ' frame ' + start / (67 * 12) + ' lip ' + row[0];
+        assert.ok(chin.z - lip.z > 1, label + ' raised to the jaw');
+        assert.ok(upper.z < lip.z && lower.z < upper.z, label + ' folded back');
+        assert.ok(upper.distanceTo(lower) < 5, label + ' stretched away from the chest');
+      }
+    }
+  }
+});
 
 test('the nape and both sides of every neck stay inside the moving gi collar', () => {
   // The lower neck is behind the jaw and below 150 cm in the shared bind pose.

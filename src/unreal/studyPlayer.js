@@ -1,6 +1,7 @@
 // Inline playback of the Unreal skinning palette. MP4 is the clock, including
 // seeks and reduced motion. No pose estimation or screen-space image warping.
 import * as THREE from 'three';
+import { fitStanceCollar } from './stanceCollar.js';
 import stanceAssets from './stanceAssets.json' with { type: 'json' };
 import files from './studyAssets.json' with { type: 'json' };
 
@@ -29,7 +30,7 @@ const rgb = text => [0, 2, 4].map(i => parseInt(text.slice(i, i + 2), 16));
 const ratios = (color, base) => rgb(color).map((channel, i) =>
   channel / Math.max(1, typeof base === 'number' ? base : rgb(base)[i]));
 
-function parts(look, actor) {
+function parts(look, actor, standing = false) {
   const [face, hair, beard, patch, belt, stripes, skin, tint, jacket, pants, base] = look.split('.');
   const names = [
     ['body', ratios(skin, 160)], ['jacket', ratios(jacket, 245)], ['pants', ratios(pants, 245)],
@@ -43,7 +44,7 @@ function parts(look, actor) {
     const bytes = await load(name);
     const [vertices, indices] = new Uint32Array(bytes, 0, 2);
     if (8 + vertices * 52 + indices * 4 !== bytes.byteLength) throw new Error('Invalid wardrobe');
-    return { vertices, indices, bytes, actor, tint };
+    return { vertices, indices, bytes: standing ? fitStanceCollar(name, bytes) : bytes, actor, tint };
   });
 }
 
@@ -106,7 +107,7 @@ function dojo() {
 }
 
 // The stance picker, starting position and exchanges share the exact same
-// skinned meshes, lights, mat, camera projection and garment fit.
+// skeleton, lights, mat and camera projection. Guards have their own collar fit.
 function makeStage(canvas, blocks, signal, card = false, responsive = false) {
   const geometry = pairedGeometry(blocks);
   const gl = canvas.getContext('webgl2', { antialias:true, alpha:false, preserveDrawingBuffer:true });
@@ -232,7 +233,7 @@ function poseGuard(bones, track, frame, actor, offset) {
 }
 
 export async function renderStanceCard(canvas, cast, id, signal) {
-  const [track, ...blocks] = await Promise.all([standingTrack(id), ...parts(cast[0],0)]);
+  const [track, ...blocks] = await Promise.all([standingTrack(id), ...parts(cast[0],0,true)]);
   const { bones, aim } = makeStage(canvas, blocks, signal, true);
   poseGuard(bones, track, 0, 0, 0);
   const [x,y,z,distance,yaw,pitch] = stanceAssets.cards[id];
@@ -240,7 +241,7 @@ export async function renderStanceCard(canvas, cast, id, signal) {
 }
 
 export async function mountStanding({canvas, cast, signal, done, fail}) {
-  const blocks = await Promise.all([...parts(cast[0],0), ...parts(cast[1],1)]);
+  const blocks = await Promise.all([...parts(cast[0],0,true), ...parts(cast[1],1,true)]);
   if (signal.aborted) return;
   const { bones, aim } = makeStage(canvas, blocks, signal, false, true);
   const { spacing, fps } = stanceAssets;
