@@ -23,7 +23,6 @@ const IDS = Object.freeze({
   'karate stance': 'karate',
   'muay thai guard': 'muay_thai',
   'sambo crouch': 'sambo',
-  'capoeira rhythm': 'capoeira',
 });
 
 // What each stance is for, in a few words. The Profile and the Arena both show it.
@@ -34,7 +33,6 @@ export const stanceCopy = Object.freeze({
   'karate stance': 'long range, quick entry',
   'muay thai guard': 'upright clinch threat',
   'sambo crouch': 'low hooks, takedown chain',
-  'capoeira rhythm': 'mobile feints, spinning lane',
 });
 
 const titleCase = (text) => text.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());

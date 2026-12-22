@@ -1,3 +1,4 @@
+import { positionHair } from './positionHair.js';
 import { applyGiPalette, fabricChannel, parseGiColor } from './giPalette.js';
 import atlas from '../../public/assets/arena/hair/atlas-layout.json' with { type: 'json' };
 import frontHairAtlas from '../../public/assets/arena/hair/front-atlas-layout.json' with { type: 'json' };
@@ -10,7 +11,7 @@ const head = (ear, eye, box, facing = 1) => ({ ear, eye, box, facing });
 const scene = (heads, skin, belts, patches, stripes) => ({ heads, skin, belts, patches, stripes });
 export const ARENA_APPEARANCE_LAYOUT = {
   standing: scene([
-    head([596,114],[656,126],[540,30,155,185]), { ...head([976,138],[917,144],[880,45,150,185],-1), hairBackScale:1.45 },
+    head([596,114],[656,126],[540,30,155,185]), head([976,138],[917,144],[880,45,150,185],-1),
   ], [
     [[535,25,180,230],[825,205,180,110],[140,780,190,89],[525,820,210,108]],
     [[875,35,195,190],[730,325,155,115],[850,765,190,100],[1210,790,200,145]],
@@ -19,7 +20,7 @@ export const ARENA_APPEARANCE_LAYOUT = {
     [[1035,390],[1245,330],[1235,385],[1100,445],[1090,580],[1035,580]],
   ], [[440,247,43,44,-18],[1116,263,40,43,13]], [[500,398,26,6,35],[1072,501,23,6,4]]),
   kneeling: scene([
-    { ...head([596,196],[660,216],[535,105,165,200]), hairMultiplier:1.1, hairEar:[587,196] }, { ...head([998,221],[927,228],[890,120,165,205],-1), hairBackScale:1.4 },
+    head([596,196],[660,216],[535,105,165,200]), head([998,221],[927,228],[890,120,165,205],-1),
   ], [
     [[530,95,180,250],[830,300,180,125],[75,670,235,140]],
     [[885,110,195,190],[720,440,160,120],[1240,660,240,155]],
@@ -28,7 +29,7 @@ export const ARENA_APPEARANCE_LAYOUT = {
     [[1090,500],[1225,465],[1260,520],[1135,600],[1090,665],[1040,640]],
   ], [[440,325,42,45,-14],[1120,350,43,46,15]], [[495,548,25,6,30],[1102,594,23,6,8]]),
   guard: scene([
-    head([699,137],[776,165],[650,40,175,215]), { ...head([1184,657],[1148,593],[1060,535,250,195],-1), hairBackScale:1.5 },
+    head([699,137],[776,165],[650,40,175,215]), head([1184,657],[1148,593],[1060,535,250,195],-1),
   ], [
     [[645,35,195,300],[635,180,165,210],[[800,556],[847,568],[871,583],[899,583],[911,615],[895,647],[865,647],[822,624],[792,600]],[[859,535],[888,539],[901,557],[926,580],[886,586],[864,572]],[245,630,160,155]],
     [[1055,530,275,210],[1010,585,170,135],[[716,591],[737,573],[751,576],[768,589],[784,621],[793,668],[756,690],[746,651],[722,626]],[[875,497],[910,499],[934,533],[950,567],[935,578],[917,552],[891,528],[871,523]],[200,390,240,185]],
@@ -46,8 +47,8 @@ export const ARENA_APPEARANCE_LAYOUT = {
     [[925,560],[1030,590],[1040,730],[955,775],[925,715]],
   ], [[770,310,45,44,22],[1230,650,46,43,28]], [[623,389,23,6,7],[988,702,23,6,-3]]),
   'side-control': scene([
-    { ...head([1026,296],[1048,320],[980,190,145,150]), hiddenFace:true, hairScale:.52, hairAngle:.43 },
-    { ...head([747,119],[779,82],[732,24,140,170]), hairScale:.53, hairAngle:0, hairEar:[747,112], frontFacing:true },
+    { ...head([1026,296],[1048,320],[980,190,145,150]), hiddenFace:true },
+    { ...head([747,119],[779,82],[732,24,140,170]), frontFacing:true },
   ], [
     [[980,190,145,150],[992,490,152,105],[236,162,123,110],[203,335,159,140]],
     [[732,24,140,170],[866,137,134,132],[566,355,114,112],[609,794,93,185],[864,789,95,191]],
@@ -56,7 +57,7 @@ export const ARENA_APPEARANCE_LAYOUT = {
     [[685,449],[775,440],[884,448],[884,479],[820,481],[851,520],[829,530],[788,479],[778,480],[754,531],[728,522],[751,480],[681,482]],
   ], [[878,347,43,43,85],[710,418,35,35,0]], [[662,338,23,6,90],[747,501,24,6,27]]),
   mount: scene([
-    head([943,145],[1009,185],[890,45,185,230]), { ...head([1165,694],[1160,619],[1065,580,240,190],-1), hairBackScale:1.5 },
+    head([943,145],[1009,185],[890,45,185,230]), head([1165,694],[1160,619],[1065,580,240,190],-1),
   ], [
     [[885,40,195,290],[870,205,165,220],[[927,588],[969,592],[998,605],[1028,624],[1035,643],[1017,660],[981,656],[955,642],[923,623]],[[1024,558],[1057,559],[1077,581],[1090,594],[1100,620],[1086,632],[1064,628],[1033,608]],[380,670,210,135]],
     [[1065,575,260,215],[1040,625,130,110],[[838,601],[844,570],[863,553],[890,549],[913,557],[934,583],[925,609],[908,626],[881,634],[856,639],[834,638]],[[1066,510],[1092,510],[1109,535],[1112,599],[1093,613],[1078,580]],[95,600,220,165],[375,585,95,100]],
@@ -74,7 +75,7 @@ export const ARENA_APPEARANCE_LAYOUT = {
     [[660,515],[815,515],[870,565],[835,650],[780,650],[760,570],[680,565]],
   ], [[435,312,39,42,-12],[885,393,35,41,18]], [[401,631,22,6,4],[806,598,23,6,-9]]),
   turtle: scene([
-    head([914,188],[992,232],[870,75,205,250]), { ...head([638,602],[639,674],[490,495,235,225]), hiddenFace:true, hairAngle:-1.7, hairScale:.72 },
+    head([914,188],[992,232],[870,75,205,250]), { ...head([638,602],[639,674],[490,495,235,225]), hiddenFace:true },
   ], [
     [[865,70,225,280],[835,235,245,155],[795,540,210,155],[1080,310,155,145],[20,645,185,180]],
     [[485,490,245,235],[515,680,205,130],[1200,580,305,205]],
@@ -251,7 +252,7 @@ function headSilhouette(original,width,height,target) {
   return mask;
 }
 
-function drawHeadAndHair(ctx, target, athlete, headImage, hairImage, original, frontFaceImage, frontHairImage, beard) {
+function drawHeadAndHair(ctx, key, role, target, athlete, headImage, hairImage, original, frontFaceImage, frontHairImage, beard) {
   const preset=atlas.heads.presets[athlete.gender] ?? atlas.heads.presets.boy;
   const transform=headTransform(target,preset);
   if(target.frontFacing && frontFaceImage && (athlete.gender==='girl'||athlete.gender==='non-binary')){
@@ -301,14 +302,21 @@ function drawHeadAndHair(ctx, target, athlete, headImage, hairImage, original, f
   }
   const style=atlas.hair.styles[athlete.hairStyle] ?? atlas.hair.styles['shadow spikes'];
   const sprite=tintedSprite(hairImage,style,athlete.hairColor,'hair');
-  const scale=(target.hairScale ?? transform.scale*preset.skullWidth/style.skullWidth)*(target.hairMultiplier??1);
-  ctx.save(); ctx.translate(...(target.hairEar ?? target.ear)); ctx.rotate(target.hairAngle ?? transform.angle); ctx.scale(scale*transform.flip,scale);
-  const split=style.ear[0]-style.crop[0],offsetY=style.crop[1]-style.ear[1];
-  const backScale=athlete.hairStyle==='mohawk'?1:(target.hairBackScale??1);
-  // Fit the rear cap to the source skull without moving the fringe, eyes or ear.
-  // The generated alpha still preserves the shaved areas of fades and mohawks.
-  ctx.drawImage(sprite,0,0,split,sprite.height,-split*backScale,offsetY,split*backScale,sprite.height);
-  ctx.drawImage(sprite,split,0,sprite.width-split,sprite.height,0,offsetY,sprite.width-split,sprite.height);ctx.restore();
+  const { angle, facing, split, rearWidth, frontWidth, h, rise, pivotY } =
+    positionHair(key, role, target, athlete.hairStyle, style.crop);
+  // Fit the back and bangs before rotating. Two independently transformed
+  // edges on the final canvas otherwise leave a hairline gap above the ear.
+  const layer = newCanvas(rearWidth + frontWidth, h + rise);
+  const brush = layer.getContext('2d');
+  brush.drawImage(sprite, 0, 0, split, sprite.height, 0, rise, rearWidth, h);
+  brush.setTransform(1, -rise / frontWidth, 0, 1, rearWidth, rise);
+  brush.drawImage(sprite, split, 0, sprite.width - split, sprite.height, 0, 0, frontWidth, h);
+  ctx.save();
+  ctx.translate(...target.ear);
+  ctx.rotate(angle);
+  ctx.scale(facing / 2, 0.5);
+  ctx.drawImage(layer, -rearWidth, -pivotY);
+  ctx.restore();
 }
 
 function drawPatch(ctx, image, patch) {
@@ -381,8 +389,8 @@ export async function renderArenaAppearance(ctx, { key, primary, secondary, prim
     }
   }
   ctx.putImageData(pixels,0,0);
-  drawHeadAndHair(ctx,layout.heads[0],primary,headImage,hairImage,original,frontFaceImage,frontHairImage,beards[0]);
-  drawHeadAndHair(ctx,layout.heads[1],secondary,headImage,hairImage,original,frontFaceImage,frontHairImage,beards[1]);
+  drawHeadAndHair(ctx,key,0,layout.heads[0],primary,headImage,hairImage,original,frontFaceImage,frontHairImage,beards[0]);
+  drawHeadAndHair(ctx,key,1,layout.heads[1],secondary,headImage,hairImage,original,frontFaceImage,frontHairImage,beards[1]);
   // Existing clothing is in front of the neck / long hair. This also preserves
   // the blue sleeve over the defender's head in turtle rather than painting over it.
   const composed=ctx.getImageData(0,0,width,height);

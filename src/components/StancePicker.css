@@ -130,7 +130,7 @@
   line-height: 1.35;
 }
 
-/* Below this the Arena panel can be too narrow for the name and the seven
+/* Below this the Arena panel can be too narrow for the name and the six
    pictures side by side (the panel shares the page with the technique list
    down to 761 pixels), so the pictures go under the name. */
 @media (max-width: 1030px) {
@@ -149,7 +149,7 @@
     grid-column: 1 / -1;
   }
 
-  /* On the narrowest phones the seven pictures take a second line, so none
+  /* On the narrowest phones the six pictures take a second line, so none
      is hidden off the side. */
   .stance-picker-options {
     flex-wrap: wrap;

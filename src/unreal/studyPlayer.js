@@ -1,6 +1,7 @@
 // Inline playback of the Unreal skinning palette. MP4 is the clock, including
 // seeks and reduced motion. No pose estimation or screen-space image warping.
 import * as THREE from 'three';
+import stanceAssets from './stanceAssets.json' with { type: 'json' };
 import files from './studyAssets.json' with { type: 'json' };
 
 const cache = new Map();
@@ -9,9 +10,9 @@ const linear = Float32Array.from({ length: 256 }, (_, i) => {
   return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 });
 
-function load(name) {
-  if (!Object.hasOwn(files, name)) throw new Error('Unknown study part');
-  const path = '/assets/study-cast/' + files[name];
+function load(name, library = files) {
+  if (!Object.hasOwn(library, name)) throw new Error('Unknown study part');
+  const path = '/assets/study-cast/' + library[name];
   if (!cache.has(path)) {
     const pending = fetch(path).then(async response => {
       if (!response.ok || !response.body) throw new Error('Unavailable technique asset');
@@ -104,29 +105,21 @@ function dojo() {
   return floor;
 }
 
-export async function mountStudy({ canvas, video, slug, cast, opponentWins, signal }) {
-  const roles = opponentWins ? [cast[1], cast[0]] : cast;
-  const [take, ...blocks] = await Promise.all([load('take-' + slug), ...parts(roles[0],0), ...parts(roles[1],1)]);
-  if (signal.aborted) return;
-  const header = new DataView(take);
-  const count = header.getUint32(8,true), fps = header.getFloat32(12,true);
-  if (header.getUint32(0,false) !== 0x4a514142 || header.getUint32(24,true) !== 134 ||
-      take.byteLength !== 104 + count * (16 + 134*48)) throw new Error('Invalid technique');
-  const yaw = header.getFloat32(92,true) * Math.PI / 180, pitch = header.getFloat32(96,true) * Math.PI / 180;
-  const track = new Float32Array(take, 104, count*4);
-  const poses = new Float32Array(take, 104 + count*16);
+// The stance picker, starting position and exchanges share the exact same
+// skinned meshes, lights, mat, camera projection and garment fit.
+function makeStage(canvas, blocks, signal, card = false, responsive = false) {
   const geometry = pairedGeometry(blocks);
   const gl = canvas.getContext('webgl2', { antialias:true, alpha:false, preserveDrawingBuffer:true });
   if (!gl) throw new Error('Use the film on this device');
   const renderer = new THREE.WebGLRenderer({ canvas, context:gl, antialias:true, preserveDrawingBuffer:true });
-  const size = Math.min(1280, Math.max(640, Math.round(canvas.clientWidth * Math.min(devicePixelRatio || 1, 1.5))));
-  renderer.setSize(size, Math.round(size*9/16), false);
+  const size = card ? 480 : Math.min(1280, Math.max(640, Math.round(canvas.clientWidth * Math.min(devicePixelRatio || 1, 1.5))));
+  renderer.setSize(size, card ? 600 : Math.round(size*9/16), false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(37, 16/9, 3, 5000);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(37, card ? 4/5 : 16/9, 3, 5000);
   scene.background = new THREE.Color(0x263745);
   camera.up.set(0,0,1);
-  const direction = new THREE.Vector3(Math.cos(pitch)*Math.cos(yaw), -Math.cos(pitch)*Math.sin(yaw), Math.sin(pitch));
+  const direction = new THREE.Vector3();
   const target = new THREE.Vector3();
   const sun = new THREE.DirectionalLight(0xfff1df, 2.3);
   sun.position.set(235,-195,415);
@@ -147,6 +140,43 @@ export async function mountStudy({ canvas, video, slug, cast, opponentWins, sign
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = true;
   scene.add(mesh, mat, sky, sun, sun.target, rim);
+  function aim(x,y,z,distance,yaw,pitch) {
+    if (responsive && canvas.clientHeight && canvas.clientWidth) {
+      const h = Math.round(size * canvas.clientHeight / canvas.clientWidth);
+      if (canvas.height !== h) {
+        renderer.setSize(size,h,false);
+        camera.aspect = size/h;
+        camera.updateProjectionMatrix();
+      }
+    }
+    target.set(x,-y,z);
+    direction.set(Math.cos(pitch)*Math.cos(yaw), -Math.cos(pitch)*Math.sin(yaw), Math.sin(pitch));
+    camera.position.copy(target).addScaledVector(direction,distance);
+    camera.lookAt(target);
+    renderer.render(scene,camera);
+  }
+  signal.addEventListener('abort', () => {
+    for (const obj of [mesh, mat]) { obj.geometry.dispose(); obj.material.dispose(); }
+    skeleton.dispose();
+    sun.shadow.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }, { once:true });
+  return { bones:skeleton.bones, aim };
+}
+
+export async function mountStudy({ canvas, video, slug, cast, opponentWins, signal }) {
+  const roles = opponentWins ? [cast[1], cast[0]] : cast;
+  const [take, ...blocks] = await Promise.all([load('take-' + slug), ...parts(roles[0],0), ...parts(roles[1],1)]);
+  if (signal.aborted) return;
+  const header = new DataView(take);
+  const count = header.getUint32(8,true), fps = header.getFloat32(12,true);
+  if (header.getUint32(0,false) !== 0x4a514142 || header.getUint32(24,true) !== 134 ||
+      take.byteLength !== 104 + count * (16 + 134*48)) throw new Error('Invalid technique');
+  const yaw = header.getFloat32(92,true) * Math.PI / 180, pitch = header.getFloat32(96,true) * Math.PI / 180;
+  const track = new Float32Array(take, 104, count*4);
+  const poses = new Float32Array(take, 104 + count*16);
+  const { bones, aim } = makeStage(canvas,blocks,signal);
   let frame = -1, tick;
   function draw() {
     const next = Math.min(count-1, Math.max(0, Math.floor(video.currentTime*fps + .0001)));
@@ -154,13 +184,11 @@ export async function mountStudy({ canvas, video, slug, cast, opponentWins, sign
     frame = next;
     for (let i=0; i<134; i++) {
       const j = (frame*134+i)*12, m = poses;
-      skeleton.bones[i].matrixWorld.set(m[j],-m[j+1],m[j+2],m[j+3],
+      bones[i].matrixWorld.set(m[j],-m[j+1],m[j+2],m[j+3],
         -m[j+4],m[j+5],-m[j+6],-m[j+7], m[j+8],-m[j+9],m[j+10],m[j+11], 0,0,0,1);
     }
-    target.set(track[frame*4], -track[frame*4+1], track[frame*4+2]);
-    camera.position.copy(target).addScaledVector(direction, .92*track[frame*4+3]/Math.tan(18.5*Math.PI/180));
-    camera.lookAt(target);
-    renderer.render(scene,camera);
+    aim(track[frame*4],track[frame*4+1],track[frame*4+2],
+      .92*track[frame*4+3]/Math.tan(18.5*Math.PI/180),yaw,pitch);
     canvas.dataset.frame = String(frame);
   }
   function loop() {
@@ -172,11 +200,6 @@ export async function mountStudy({ canvas, video, slug, cast, opponentWins, sign
   const dispose = () => {
     cancelAnimationFrame(tick);
     for (const e of events) video.removeEventListener(e,start);
-    for (const obj of [mesh, mat]) { obj.geometry.dispose(); obj.material.dispose(); }
-    skeleton.dispose();
-    sun.shadow.dispose();
-    renderer.dispose();
-    renderer.forceContextLoss();
   };
   signal.addEventListener('abort',dispose,{ once:true });
   draw();
@@ -185,4 +208,106 @@ export async function mountStudy({ canvas, video, slug, cast, opponentWins, sign
   canvas.dataset.ready = 'true';
   for (const e of events) video.addEventListener(e,start);
   start();
+}
+
+// One palette per guard. A partner can take any other guard independently,
+// including the same one with a different breathing phase.
+async function standingTrack(id) {
+  const data = await load(id, stanceAssets.files);
+  const frames = data.byteLength / (67*12*4);
+  if (!Number.isInteger(frames) || frames < 24) throw new Error('Invalid stance');
+  return { id, frames, palette:new Float32Array(data) };
+}
+
+function poseGuard(bones, track, frame, actor, offset) {
+  const m = track.palette;
+  const s = actor ? -1 : 1;
+  for (let i=0; i<67; i++) {
+    const j = (frame*67+i)*12;
+    const k = i < 65 ? actor*65+i : 130+actor*2+(i-65);
+    bones[k].matrixWorld.set(s*m[j], -s*m[j+1], s*m[j+2], s*m[j+3],
+      -s*m[j+4], s*m[j+5], -s*m[j+6], s*(offset-m[j+7]),
+      m[j+8], -m[j+9], m[j+10], m[j+11]-2.75, 0,0,0,1);
+  }
+}
+
+export async function renderStanceCard(canvas, cast, id, signal) {
+  const [track, ...blocks] = await Promise.all([standingTrack(id), ...parts(cast[0],0)]);
+  const { bones, aim } = makeStage(canvas, blocks, signal, true);
+  poseGuard(bones, track, 0, 0, 0);
+  const [x,y,z,distance,yaw,pitch] = stanceAssets.cards[id];
+  aim(x,y,z-2.75,distance,yaw*Math.PI/180,pitch*Math.PI/180);
+}
+
+export async function mountStanding({canvas, cast, signal, done, fail}) {
+  const blocks = await Promise.all([...parts(cast[0],0), ...parts(cast[1],1)]);
+  if (signal.aborted) return;
+  const { bones, aim } = makeStage(canvas, blocks, signal, false, true);
+  const { spacing, fps } = stanceAssets;
+  let tick, start, elapsed = 0, prior = -1, revision = 0;
+  let player, rival, camera = 'side', playing = false, finished = false;
+  function draw() {
+    const sample = Math.floor(elapsed*fps/1000);
+    if (prior === sample || !player) return;
+    prior = sample;
+    const greeting = player.id === 'greeting';
+    const frame = greeting ? Math.min(sample,player.frames-1) : sample % player.frames;
+    const other = greeting ? frame : (sample + Math.floor(rival.frames*.37)) % rival.frames;
+    poseGuard(bones, player, frame, 0, spacing);
+    poseGuard(bones, rival, other, 1, spacing);
+    const front = camera === 'front';
+    // Same field of view as a technique. Leave foot room for a forward step
+    // while showing both full silhouettes on a shallow landscape screen.
+    aim(0,0,81,front ? 382 : 341,(front ? 136 : 175)*Math.PI/180, (front ? 12 : 9)*Math.PI/180);
+    canvas.dataset.frame = String(frame);
+    canvas.dataset.rivalFrame = String(other);
+    canvas.dataset.ready = 'true';
+    if (greeting && frame === player.frames-1 && !finished) {
+      finished = true;
+      done();
+    }
+  }
+  function animate(time) {
+    if (signal.aborted || !playing || document.hidden || finished || !player) return;
+    if (start != null) elapsed += Math.max(0,Math.min(time-start,125));
+    start = time;
+    draw();
+    if (!finished) tick = requestAnimationFrame(animate);
+  }
+  function sync() {
+    cancelAnimationFrame(tick);
+    start = null;
+    if (playing && !document.hidden && !finished && player) tick = requestAnimationFrame(animate);
+  }
+  const resize = new ResizeObserver(() => {
+    if (!signal.aborted && !finished) { prior = -1; draw(); }
+  });
+  resize.observe(canvas);
+  signal.addEventListener('abort', () => resize.disconnect(), {once:true});
+  document.addEventListener('visibilitychange',sync,{ signal });
+  signal.addEventListener('abort', () => cancelAnimationFrame(tick), {once:true});
+  return {
+    play(value) { playing = value; sync(); },
+    view(value) { camera = value; prior = -1; draw(); },
+    async select(first, second) {
+      const current = ++revision;
+      try {
+        const tracks = await Promise.all([standingTrack(first),standingTrack(second)]);
+        if (signal.aborted || current !== revision) return;
+        [player,rival] = tracks;
+        canvas.dataset.playerStance = first;
+        canvas.dataset.opponentStance = second;
+        canvas.dataset.frames = String(player.frames);
+        canvas.dataset.lead = cast[0].split('.')[0];
+        canvas.dataset.other = cast[1].split('.')[0];
+        elapsed = 0;
+        prior = -1;
+        draw();
+        sync();
+        return true;
+      } catch (error) {
+        if (current === revision && !signal.aborted) fail(error);
+      }
+    }
+  };
 }

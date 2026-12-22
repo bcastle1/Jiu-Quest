@@ -166,7 +166,7 @@ export async function verifyDeanKarateBoundary(browser, base, sharp, folder, sho
     await context.addInitScript(save=>localStorage.setItem('jiuquest:v1',JSON.stringify(save)),
       {fighters:[fighter],npcs:[opponent],selectedFighterId:fighter.id,selectedOpponentId:opponent.id});
     const page=await context.newPage();
-    await page.goto(base+'/');
+    await page.goto(base+'/?stancePlayer=legacy');
     await page.getByRole('button',{name:'Arena',exact:true}).click();
     await page.getByRole('radio',{name:'Karate Stance',exact:true}).check();
     const stage=page.locator('.mat-window [data-kind="stance"][data-move="stance_karate"]');
@@ -208,7 +208,7 @@ export async function verifyBoxerNeck(browser, base, sharp, folder) {
       const page=await context.newPage();
       await page.addInitScript(save=>localStorage.setItem('jiuquest:v1',JSON.stringify(save)),
         {fighters:[fighter],npcs:[opponent],selectedFighterId:fighter.id,selectedOpponentId:opponent.id});
-      await page.goto(base+'/');
+      await page.goto(base+'/?stancePlayer=legacy');
       await page.getByRole('button',{name:'Arena',exact:true}).click();
       await page.locator('.mat-window [data-move="stance_boxing"]').getByRole('button',{name:'Front',exact:true}).click();
       const frame=await canvasFrame(page,'.mat-window','front',0);
@@ -312,7 +312,7 @@ export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
         await page.route(/\/assets\/stance-motion\/room\/[^?#]+\.webp(?:[?#].*)?$/,
           route=>route.fulfill({contentType:'image/webp',body:green}));
       }
-      await page.goto(base+'/');
+      await page.goto(base+'/?stancePlayer=legacy');
       await page.getByRole('button',{name:'Arena',exact:true}).click();
       await canvasFrame(page,'.mat-window','side',0);
       await page.emulateMedia({reducedMotion:'no-preference'});
@@ -448,7 +448,7 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
         .map(item=>({...opponent,id:'rival-'+item.id,name:'Rival '+item.label,stance:item.stance}))] });
       const page = await context.newPage();
       page.on('pageerror',error=>errors.push(name+': '+error.message));
-      await page.goto(base + '/');
+      await page.goto(base + '/?studies=off&stancePlayer=legacy');
       const nav = name => page.getByRole('button',{name,exact:true}).click();
       await nav('Arena');
       const active = page.locator('.mat-window '+stanceStage);
@@ -503,7 +503,7 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
         await nav('Profile');
         await page.reload();
         await nav('Training');
-        // Standing Arm Lock still uses the saved stance. Guillotine Choke now has its own film.
+        // Preview mode keeps the saved stance animation for Standing Arm Lock.
         await page.getByRole('button',{name:/Standing Arm Lock/}).first().click();
         const training = await capture('main','side',0);
         assert.equal(changed(pictures.saved.side.rest,training,[0,0,1,1]),0,

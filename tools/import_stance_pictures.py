@@ -1,8 +1,8 @@
-"""Import the seven stance pictures for the Profile's stance picker.
+"""Import the six stance pictures for the Profile's stance picker.
 
 The pictures are generated illustrations of the Unreal athlete in each fighting
 stance, made to match the Unreal renders. They are not Unreal renders. The
-image job writes seven PNG files and receipt.json; this script checks every
+image job writes six PNG files and receipt.json. This script checks each active
 file against that receipt, trims each picture to exactly four by five, sizes it
 for the picker and writes:
 
@@ -33,7 +33,6 @@ STANCES = (
     ("karate", "karate stance"),
     ("muay-thai", "muay thai guard"),
     ("sambo", "sambo crouch"),
-    ("capoeira", "capoeira rhythm"),
 )
 # Published size: four by five. The picker shows it small; this leaves room to
 # show it larger on a high-density screen.
@@ -51,12 +50,12 @@ def main():
     source = pathlib.Path(sys.argv[1])
     receipt = json.loads((source / "receipt.json").read_text(encoding="utf-8"))
     listed = {pathlib.PurePath(entry["file"].replace("\\", "/")).name: entry for entry in receipt}
+    # Older receipts also list the retired picture. Preserve its archived file.
+    listed.pop("capoeira.png", None)
     if sorted(listed) != sorted(f"{slug}.png" for slug, _ in STANCES):
-        fail(f"receipt.json must list exactly the seven stances, not {sorted(listed)}")
+        fail(f"receipt.json must list the six active stances. Received {sorted(listed)}")
 
     PUBLIC.mkdir(parents=True, exist_ok=True)
-    for stale in PUBLIC.iterdir():
-        stale.unlink()
     pictures = []
     for slug, stance in STANCES:
         entry = listed[f"{slug}.png"]

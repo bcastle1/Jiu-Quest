@@ -69,6 +69,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const fail = (message) => { throw new Error(message); };
 const isTechnique = (move) => TECHNIQUE_IDS.includes(move);
+const retiredStance = (move) => move === 'stance_capoeira' || move === 'enter_capoeira';
 const isStance = (move) => move === 'standing_stance' || /^(stance|enter)_[a-z][a-z0-9_]*$/.test(move);
 
 // The rules a match moment clip has beyond a technique clip's. Checked on the
@@ -110,6 +111,7 @@ export function selectEntries(entries, acceptance = []) {
     // owner and never blocks the files around it.
     if (entry.draft) { held.push(entry.file); continue; }
     const { moveId: move, performerSide: performer, camera } = entry;
+    if (retiredStance(move)) { notAccepted.push(entry.file); continue; }
     const key = `${move}/${performer}/${camera}`;
     if (typeof move !== 'string' || !NAME.test(move) || !PERFORMERS.includes(performer) || !CAMERAS.includes(camera) || seen.has(key)) {
       fail(`unexpected or repeated clip ${key}`);
@@ -170,9 +172,11 @@ export function filesWithoutRow(out = ROOT) {
   const folder = path.join(out, PUBLIC);
   if (!existsSync(folder) || !existsSync(path.join(out, DATA))) return [];
   const list = readFileSync(path.join(out, DATA), 'utf8');
+  const archive = path.join(out, 'tools/retired_stance.json');
+  const retired = existsSync(archive) ? JSON.parse(readFileSync(archive, 'utf8')).clip : null;
   return readdirSync(folder, { withFileTypes: true }).filter((move) => move.isDirectory())
     .flatMap((move) => readdirSync(path.join(folder, move.name)).map((file) => `/assets/unreal-clips/${move.name}/${file}`))
-    .filter((file) => !list.includes(`"${file}"`)).sort();
+    .filter((file) => file !== retired?.video && file !== retired?.poster && !list.includes(`"${file}"`)).sort();
 }
 
 const sha256 = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
@@ -214,8 +218,10 @@ export function parsePublishedClipRows(text) {
 
 export function mergeClipRows(existing, incoming) {
   if (!Array.isArray(existing) || !Array.isArray(incoming)) fail('clip rows must be arrays');
+  existing = existing.filter(row => !retiredStance(row.moveId));
   const retainedDrafts = new Set(existing.filter(row => row.draft === true).map(row => row.moveId));
   for (const row of incoming) {
+    if (retiredStance(row.moveId)) fail(`cannot append retired stance ${row.moveId}`);
     if (retainedDrafts.has(row.moveId)) fail(`append cannot combine another take with retained draft ${row.moveId}; replace it using a complete reviewed pack`);
   }
   const keys = new Set();

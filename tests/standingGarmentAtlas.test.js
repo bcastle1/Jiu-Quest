@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 import { standingMotionShots } from '../src/unreal/standingMotion.data.js';
+import retired from '../tools/retired_stance.json' with { type: 'json' };
 import { loadSharp } from '../tools/build_unreal_athlete_heads.mjs';
 
 const sharp = loadSharp();
@@ -11,7 +12,7 @@ const asset = path => new URL('../public' + path, import.meta.url);
 const rgba = path => sharp(fileURLToPath(asset(path))).ensureAlpha().raw().toBuffer({resolveWithObject:true});
 
 test('each moving wardrobe packs the six original garment lights into a fingerprinted, bounded atlas', async () => {
-  const poses = standingMotionShots.filter(shot=>shot.keys?.length>1).flatMap(shot=>shot.keys);
+  const poses = [...standingMotionShots,retired.shot].filter(shot=>shot.keys?.length>1).flatMap(shot=>shot.keys);
   const wardrobes = [...new Map(poses.filter(pose=>pose.wardrobe).map(pose=>[pose.wardrobe.base,pose.wardrobe])).values()];
   assert.ok(wardrobes.length >= 24);
   for (const {garmentAtlas:atlas,layers} of wardrobes) {

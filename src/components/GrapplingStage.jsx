@@ -25,7 +25,7 @@ const IDLE_CLIP = Object.freeze({ moveId: 'standing_stance', label: 'Standing st
 // id when the moment is over or cannot be shown here. All five are taken out
 // here, so the engine stages below receive exactly the props they always
 // received.
-export default function GrapplingStage({ idleStanding = false, showStandingFighters = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, ...props }) {
+export default function GrapplingStage({ idleStanding = false, showStandingFighters = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, illustrated = false, ...props }) {
   const local = localUnrealAllowed(window.location.href, import.meta.env.DEV);
   const [engine, setEngine] = useState(() => resolveCombatRenderer(window.location.href, { development: import.meta.env.DEV, configuredEngine: import.meta.env.VITE_COMBAT_ENGINE }));
   // The person's choice of view and speed outlives the remount on a new move.
@@ -52,7 +52,9 @@ export default function GrapplingStage({ idleStanding = false, showStandingFight
     setEngine(value);
     onRendererChange?.(value);
   };
-  const stage = engine === 'unreal' ? <UnrealGrapplingStage {...props} moveId={idleStanding ? IDLE_CLIP.moveId : props.moveId} moveLabel={idleStanding ? IDLE_CLIP.label : props.moveLabel} /> : engine === 'unity' ? <UnityGrapplingStage {...props} /> : props.fallback;
+  // An illustration also covers a film whose files failed to load. Never
+  // substitute a different engine's animation for the selected lesson.
+  const stage = illustrated ? props.fallback : engine === 'unreal' ? <UnrealGrapplingStage {...props} moveId={idleStanding ? IDLE_CLIP.moveId : props.moveId} moveLabel={idleStanding ? IDLE_CLIP.label : props.moveLabel} /> : engine === 'unity' ? <UnityGrapplingStage {...props} /> : props.fallback;
   // Both standing views use the selected pair. The local Unreal preview renders its own scene.
   const idle = stanceLoop(props.fighter?.stance, props.opponent?.stance);
   const personalized = idleStanding && showStandingFighters && engine !== 'unreal';

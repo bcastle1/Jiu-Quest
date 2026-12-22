@@ -87,9 +87,12 @@ def runtime_wardrobe(value, public=None):
 
 def main(config,repo):
     inputs=json.loads(config.read_bytes());root=config.parent
+    archived=read(repo,"tools/retired_stance.json")["shot"]
     catalog=[];pins={}
     for source in inputs:
         raw=read(root,source["motion"])
+        if raw["moveId"] == archived["moveId"]:
+            continue
         proof=raw.pop("verification")
         url=raw["motion"]["atlas"]
         local=repo/"public"/url.lstrip("/")
@@ -138,7 +141,7 @@ def main(config,repo):
         catalog.append(raw)
         pins[key]=proof
     required={"standing_stance":4,"match_greeting":1,"stance_boxing":2,"stance_muay_thai":2,
-              "stance_sumo":3,"stance_sambo":3,"stance_karate":1,"stance_capoeira":1}
+              "stance_sumo":3,"stance_sambo":3,"stance_karate":1}
     assert len(pins)==sum(required.values())
     for move,count in required.items():
         assert sum(s["moveId"]==move for s in catalog)==count,move
@@ -149,7 +152,10 @@ def main(config,repo):
     (repo/"src/unreal/standingMotion.data.js").write_text(body+"]);\n",encoding="utf-8")
     recipe=(repo/"tools/unreal_standing_portrait.json").read_bytes().replace(b"\r\n",b"\n")
     evidence={"schema":1,"neutralPose":{"package":json.loads(recipe)["package"],"recipeSha256":hashlib.sha256(recipe.replace(b"\n",b"\r\n")).hexdigest(),"portableRecipeSha256":hashlib.sha256(recipe).hexdigest()},"shots":pins}
-    inventory=motion_assets(ordered,repo)
+    # Keep the archived take authenticated without loading it into the game.
+    old_key=archived["moveId"]+"/"+archived["performerSide"]+"-"+archived["camera"]
+    evidence["shots"][old_key]=read(repo,"tools/standing_motion_receipts.json")["shots"][old_key]
+    inventory=motion_assets([*ordered,archived],repo)
     inventory_file=root/"stance-motion-asset-inventory.json"
     inventory_file.write_text(json.dumps(inventory,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     # The review copy also records shot membership. Preserve the full content

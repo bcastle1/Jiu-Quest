@@ -11,6 +11,8 @@ const root = new URL('../public/', import.meta.url);
 const readJson = async path => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const pins = await readJson('../tools/standing_motion_receipts.json');
+const retired = await readJson('../tools/retired_stance.json');
+const archivedAndActiveShots = [...standingMotionShots, retired.shot];
 const roles = ['lead', 'other'];
 const urls = new Map();
 
@@ -39,10 +41,11 @@ async function asset(url) {
 test('every released stance and greeting camera uses the selected cast for its full native take', () => {
   const clips = UNREAL_CLIPS.filter(eligible);
   assert.equal(standingMotionShots.length, clips.length);
-  for (const clip of clips) {
-    const shot = findStandingMotion(clip.moveId, clip.performerSide, clip.camera);
+  assert.equal(findStandingMotion(retired.clip.moveId, 'fighter', 'side'), null);
+  for (const clip of [...clips, retired.clip]) {
+    const shot = clip === retired.clip ? retired.shot : findStandingMotion(clip.moveId, clip.performerSide, clip.camera);
     assert.ok(shot, clip.video);
-    assert.ok(standingMotionViews(clip.moveId, clip.performerSide).includes(shot));
+    assert.equal(standingMotionViews(clip.moveId, clip.performerSide).includes(shot), clip !== retired.clip);
     assert.deepEqual([shot.width, shot.height, shot.frames, shot.fps], [1620, 1080, clip.frames, clip.fps]);
     assert.deepEqual(shot.crop.slice(2).map((size, i) => size/[shot.width,shot.height][i]), [shot.crop[2]/shot.width,shot.crop[2]/shot.width]);
     const proof = pins.shots[clip.moveId+'/'+clip.performerSide+'-'+clip.camera];
@@ -88,13 +91,13 @@ test('every released stance and greeting camera uses the selected cast for its f
 test('published inverse-motion textures and their registered clothing and head plates match their content fingerprints', async () => {
   const recipe = await readFile(new URL('../tools/unreal_standing_portrait.json', import.meta.url));
   assert.equal(pins.neutralPose.portableRecipeSha256, sha(Buffer.from(recipe.toString().replaceAll('\r\n','\n'))));
-  for (const shot of standingMotionShots) {
+  for (const shot of archivedAndActiveShots) {
     const baseKey = shot.moveId+'/'+shot.performerSide+'-'+shot.camera;
     const proof = pins.shots[baseKey];
     const map = await asset(shot.motion.atlas);
     assert.equal(sha(map), proof.atlasSha256);
     if (proof.presentationSha256) {
-      const reel=UNREAL_CLIPS.find(clip => clip.moveId === shot.moveId && clip.performerSide === shot.performerSide && clip.camera === shot.camera);
+      const reel=[...UNREAL_CLIPS, retired.clip].find(clip => clip.moveId === shot.moveId && clip.performerSide === shot.performerSide && clip.camera === shot.camera);
       assert.equal(sha(await readFile(new URL(reel.video.slice(1),root))),proof.presentationSha256);
     }
     const {columns, gridWidth, gridHeight} = shot.motion;
@@ -156,7 +159,7 @@ test('the stance motion inventory authenticates every runtime asset including sh
       Object.values(value).forEach(collect);
     }
   }
-  for (const shot of standingMotionShots) {
+  for (const shot of archivedAndActiveShots) {
     collect(shot);
     if (!shot.wardrobe || shot.keys?.some(key => !key.wardrobe)) {
       for (const role of roles) referenced.add('/assets/stance-motion/room/'+shot.camera+'-'+role+'-body.webp');

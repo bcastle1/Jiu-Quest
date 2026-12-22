@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { moves } from '../src/data/curriculum.js';
-import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
+import { gameplayClipViews, usesIllustrations } from '../src/unreal/gameplayClips.js';
 import { resolveArenaClipPlayback, unrealClipMoveId } from '../src/unreal/techniqueIds.js';
 import { chooseTechniquePicture } from '../src/unreal/techniquePicture.js';
 import studies from '../src/unreal/techniqueStudies.json' with { type: 'json' };
@@ -45,4 +45,19 @@ test('Guillotine Defense never borrows the choke performance', () => {
     assert.notEqual(clip.viewer, choke.viewer);
     assert.notEqual(clip.video, choke.video);
   }
+});
+
+test('normal gameplay reserves animations for fitted lessons and uses illustrations for all others', () => {
+  const filmed = new Set([...studies.map(({slug}) => slug), 'straight-armlock-mount']);
+  for (const move of moves) {
+    for (const side of ['fighter', 'opponent']) {
+      const views = gameplayClipViews(unrealClipMoveId(move.id), side, '');
+      assert.deepEqual(views.map(clip => [clip.kind, clip.slug]), filmed.has(move.id) ? [['film', move.id]] : []);
+    }
+  }
+  assert.ok(usesIllustrations(''));
+  assert.ok(usesIllustrations('?view=training'));
+  assert.equal(usesIllustrations('?studies=off'), false);
+  assert.equal(usesIllustrations('?engine=unity'), false);
+  assert.equal(usesIllustrations('?engine=snapshot'), false);
 });

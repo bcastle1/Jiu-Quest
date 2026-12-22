@@ -7,7 +7,7 @@ import { athleteFace } from '../unreal/athleteHeadOptions.js';
 import { selectedAthleteSkinTone } from '../unreal/athleteSkin.js';
 import { needsStandingFacialHair } from '../unreal/standingFacialHair.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
-import { classicStandIn } from '../unreal/athleteStandIn.js';
+import { illustratedStandIn } from '../unreal/athleteStandIn.js';
 import { drawNeutral } from '../unreal/stanceCanvas.js';
 import { referenceNeckFit } from '../unreal/standingPoseFit.js';
 import { chooseUnrealPositionStill } from '../unreal/positionStills.js';
@@ -28,7 +28,7 @@ function AthleteKey({ athlete, role, player }) {
   </div>;
 }
 
-export default function GrapplingSnapshotStage({ state, fighter, opponent, fighterBelt, opponentBelt, result, onReplay, compact = false, unrealStills = true, standingCast = false }) {
+export default function GrapplingSnapshotStage({ state, fighter, opponent, fighterBelt, opponentBelt, result, onReplay, compact = false, unrealStills = true, standingCast = false, techniqueName }) {
   const canvasRef = useRef(null);
   const neckFilter = useId();
   const [renderStatus, setRenderStatus] = useState({ key: null, status: 'loading' });
@@ -39,8 +39,8 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   // nearest classic skin tone, hairstyle and hair color to the head chosen in
   // the Fighter Creator (src/unreal/athleteStandIn.js). The stand-in keeps the
   // head fields and the gi colors, so the Unreal still reads it the same way.
-  const player = useMemo(() => classicStandIn(fighter), [fighter]);
-  const rival = useMemo(() => classicStandIn(opponent), [opponent]);
+  const player = useMemo(() => illustratedStandIn(fighter), [fighter]);
+  const rival = useMemo(() => illustratedStandIn(opponent), [opponent]);
   const lead = snapshot.leadSide === 'opponent' ? rival : player;
   const other = snapshot.leadSide === 'opponent' ? player : rival;
   const leadBelt = snapshot.leadSide === 'opponent' ? opponentBelt : fighterBelt;
@@ -90,9 +90,7 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
   const label = getArenaPositionLabel(state);
   const exact = unreal && (showStill || composedStanding) ? unreal.exact : snapshot.exactPositionAvailable;
   const preset = usesUnrealAthlete(fighter) && athleteFace(fighter.athleteFace);
-  // What the picture shows of each athlete. A player with the Unreal athlete
-  // chose no classic hairstyle, skin tone or emblem: the classic picture draws
-  // the stand-in look, and says so.
+  // The illustrated positions approximate a selected 3D haircut using the Classic palette.
   let worn = 'Each athlete wears their selected gi colors, hair, skin tone, belt, emblem and aura.';
   let caption = 'Position snapshot · your appearance';
   if (composedStanding) {
@@ -111,7 +109,9 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
     worn = 'Classic art. Each athlete wears their own gi and belt colors. Your athlete has your hair color and a similar haircut.';
     caption = 'Classic art · your gi colors, hair color and a similar haircut';
   }
-  const description = exact
+  const description = techniqueName
+    ? `Position reference for ${techniqueName}. ${label}. ${worn}`
+    : exact
     ? `${label}. ${snapshot.topSide ? `${snapshot.topSide === 'fighter' ? fighter.name : opponent.name} is on top.` : snapshot.controlSide ? `${snapshot.controlSide === 'fighter' ? fighter.name : opponent.name} holds control.` : 'Both athletes are in a neutral position.'} ${worn}`
     : `General grappling reference. The exact ${label.toLowerCase()} setup is not pictured. Follow the technique steps and position labels.`;
   return <figure className={`grappling-snapshot-stage ${compact ? 'compact' : ''}`} data-position={snapshot.key} data-top-side={snapshot.topSide ?? 'neutral'} data-control-side={snapshot.controlSide ?? 'neutral'} data-ready={status} data-picture={showStill || composedStanding ? 'unreal' : 'classic'}>
@@ -132,9 +132,9 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
       {status === 'ready' && result && <span className="snapshot-round">Exchange {result.round} settled</span>}
     </div>
     <figcaption className="snapshot-caption">
-      <div className="snapshot-position"><span>{label}</span><small>{exact ? caption : 'General reference · exact setup not pictured'}</small></div>
+      <div className="snapshot-position"><span>{techniqueName ?? label}</span><small>{techniqueName ? `Position reference · ${label}` : exact ? caption : 'General reference · exact setup not pictured'}</small></div>
       <div className="snapshot-identities"><AthleteKey athlete={fighter} player role={getArenaPositionLabel(state, 'fighter')} /><AthleteKey athlete={opponent} role={getArenaPositionLabel(state, 'opponent')} /></div>
-      {result && <button className="snapshot-replay" aria-label="Review the settled position" disabled={status !== 'ready'} onClick={() => { setReplay((value) => value + 1); onReplay?.(); }}><RotateCcw size={16} /><span>Review</span></button>}
+      {result && !techniqueName && <button className="snapshot-replay" aria-label="Review the settled position" disabled={status !== 'ready'} onClick={() => { setReplay((value) => value + 1); onReplay?.(); }}><RotateCcw size={16} /><span>Review</span></button>}
     </figcaption>
   </figure>;
 }

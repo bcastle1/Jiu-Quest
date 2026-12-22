@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, BookOpen, Check, Play, RotateCcw, Shield, Swords, T
 import { TechniqueStep } from './TechniqueText.js';
 import { allMoves, beltLabels, trainingStartPositions } from "../data/curriculum.js";
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
+import IllustratedTechnique from './IllustratedTechnique.jsx';
+import { usesIllustrations } from '../unreal/gameplayClips.js';
 import GrapplingSnapshotStage from "./GrapplingSnapshotStage.jsx";
 import GrapplingStage from "./GrapplingStage.jsx";
 import StancePicker from "./StancePicker.jsx";
@@ -102,6 +104,7 @@ export default function CombatArenaView({
   // after an exchange that started from the technique's clip start. Without one
   // the stage is told null, so it plays no clip at all.
   const clipPlayback = resolveArenaClipPlayback(combat.result);
+  const illustrated = Boolean(combat.result?.move) && usesIllustrations();
   // Both athletes on their feet and no exchange result on screen (choosing a
   // technique clears it, in any round): the stance is what shows.
   const idleStanding = !combat.result && combat.position === 'standing';
@@ -356,7 +359,10 @@ export default function CombatArenaView({
               fighterBelt={beltStatus}
               opponent={opponent}
               unavailableReason={!combat.result ? 'The settled position is shown until a supported exchange succeeds.' : 'This exchange has no matching successful Unity animation yet.'}
-              fallback={<GrapplingSnapshotStage standingCast={idleStanding} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
+              illustrated={illustrated}
+              fallback={illustrated
+                ? <IllustratedTechnique move={combat.result.move} result={combat.result} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} />
+                : <GrapplingSnapshotStage standingCast={idleStanding} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
             />
             {idleStanding && (
               <header className="mat-window-header">

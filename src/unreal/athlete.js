@@ -13,6 +13,17 @@ export const FIGHTER_LOOKS = Object.freeze(['unreal', 'classic']);
 // New fighters start as the Unreal athlete.
 export const NEW_FIGHTER_LOOK = 'unreal';
 
+// The picker and both full-body portraits use the same transparent artwork.
+export const emblemAssets = Object.freeze({
+  none: '/assets/emblems/none.png',
+  triangle: '/assets/emblems/triangle.png',
+  lion: '/assets/emblems/lion.png',
+  wave: '/assets/emblems/wave.png',
+  star: '/assets/emblems/star.png',
+  phoenix: '/assets/emblems/phoenix.png',
+  mountain: '/assets/emblems/mountain.png',
+});
+
 // These fields identify a customized Classic fighter in saves that predate
 // the look picker. Unreal stores its own head and skin choices separately.
 export const CLASSIC_ONLY_CHOICES = Object.freeze(['gender', 'skinTone', 'hairColor', 'hairStyle', 'emblem']);
@@ -51,6 +62,12 @@ const HEX = /^#[\da-f]{6}$/i;
 // Only six-digit hex colors reach a style attribute.
 export const safeHexColor = (value, fallback = '#f8fbff') => (typeof value === 'string' && HEX.test(value) ? value.toLowerCase() : fallback);
 const safeColor = safeHexColor;
+
+// A fine light edge keeps the dark embroidery legible on a dark gi.
+export function patchEdge(garment) {
+  const [r, g, b] = safeColor(garment).slice(1).match(/../g).map(pair => parseInt(pair, 16));
+  return .21 * r + .72 * g + .07 * b < 115 ? 'rgba(255,244,216,.9)' : 'rgba(15,12,9,.48)';
+}
 
 export function normalizeFighterLook(value, fallback = NEW_FIGHTER_LOOK) {
   return FIGHTER_LOOKS.includes(value) ? value : fallback;

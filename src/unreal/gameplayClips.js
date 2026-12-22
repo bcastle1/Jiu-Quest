@@ -58,7 +58,14 @@ const studies = new Map(studyMedia.map(({ slug, fps, frames, width, height, post
   return [moveId, takes];
 }));
 
-// ?studies=off keeps the original clips and position references available.
+// Explicit renderer previews keep access to the original transport and art.
+// Normal play uses only fitted films, with an illustration for every other move.
+export function usesIllustrations(search = globalThis.location?.search) {
+  const params = new URLSearchParams(search);
+  return params.get('studies') !== 'off' && params.get('preview') !== 'unity'
+    && !['unity', 'snapshot'].includes(params.get('engine'))
+    && !(params.get('engine') === 'unreal' && import.meta.env?.DEV);
+}
 export function gameplayClipViews(moveId, performerSide = 'fighter', search = globalThis.location?.search) {
   if (moveId === STRAIGHT_ARM_LOCK_CLIP_ID) {
     return films.filter((clip) => clip.performerSide === performerSide);
@@ -67,5 +74,5 @@ export function gameplayClipViews(moveId, performerSide = 'fighter', search = gl
   if (takes && new URLSearchParams(search).get('studies') !== 'off') {
     return takes.filter((clip) => clip.performerSide === performerSide);
   }
-  return unrealClipViews(moveId, performerSide);
+  return usesIllustrations(search) ? [] : unrealClipViews(moveId, performerSide);
 }

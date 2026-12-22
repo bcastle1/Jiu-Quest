@@ -5,7 +5,7 @@ import { arenaPlaybackClip } from '../arena/playbackClip.js';
 import { UNREAL_CLIP_LOOK, unrealClipViews } from '../unreal/techniqueClips.js';
 import { gameplayClipViews, STRAIGHT_ARM_LOCK_CLIP_ID } from '../unreal/gameplayClips.js';
 import OpeningOrbitDialog from './OpeningOrbitDialog.jsx';
-import PersonalizedStance from './PersonalizedStance.jsx';
+import StandingPair from './StandingPair.jsx';
 import TechniqueFaceCanvas from './TechniqueFaceCanvas.jsx';
 import { hasFeminineBody } from '../unreal/athleteBody.js';
 import { renderedAthleteSkinTone, selectedAthleteSkinTone } from '../unreal/athleteSkin.js';
@@ -30,7 +30,7 @@ const reducedMotionQuery = () => (typeof window === 'undefined' ? null : window.
 export default function UnrealClipStage({ kind = 'stance', ...props }) {
   if (kind === 'technique') return <TechniqueClip {...props} />;
   if (kind === 'moment' && props.moveId !== 'match_greeting') return <MomentClip {...props} />;
-  return <PersonalizedStance {...props} />;
+  return <StandingPair {...props} />;
 }
 
 // A still of the frame a video shows now, drawn into a canvas of the clip's

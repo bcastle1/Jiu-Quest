@@ -12,6 +12,7 @@ import { UNREAL_STANCES } from '../src/unreal/stances.js';
 import { unrealClipMoveId } from '../src/unreal/techniqueIds.js';
 import { MATCH_MOMENT_CLIP } from '../tools/import_unreal_clips.mjs';
 import { isOwnerPublishedDraft } from '../src/unreal/techniquePicture.js';
+import retired from '../tools/retired_stance.json' with { type: 'json' };
 
 // The clip id of every curriculum technique: any of them can take clips.
 const TECHNIQUE_CLIP_IDS = allMoves.map((move) => unrealClipMoveId(move.id));
@@ -22,7 +23,7 @@ const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 test('every published clip is the pinned file and something a browser can start playing early', () => {
   assert.ok(UNREAL_CLIPS.length > 0);
-  for (const clip of UNREAL_CLIPS) {
+  for (const clip of [...UNREAL_CLIPS, retired.clip]) {
     const name = `${clip.moveId}/${clip.performerSide}-${clip.camera}`;
     assert.equal(clip.video, `/assets/unreal-clips/${name}.mp4`);
     assert.equal(clip.poster, `/assets/unreal-clips/${name}.webp`);
@@ -53,7 +54,7 @@ test('every published clip is the pinned file and something a browser can start 
     assert.ok(Math.abs(clip.frames / clip.fps - clip.durationSeconds) < 0.001, `${name} duration`);
     assert.equal(typeof clip.loops, 'boolean');
     assert.equal(typeof clip.choreographyReviewed, 'boolean');
-    assert.throws(() => { clip.sha256 = 'changed'; }, TypeError);
+    if (clip !== retired.clip) assert.throws(() => { clip.sha256 = 'changed'; }, TypeError);
   }
   assert.throws(() => { UNREAL_CLIPS.push({}); }, TypeError);
 });
@@ -77,7 +78,8 @@ test('clips name real moves, performers and cameras, with no repeats and no stra
   for (const move of readdirSync(repoPath('public/assets/unreal-clips'))) {
     for (const file of readdirSync(repoPath(`public/assets/unreal-clips/${move}`))) published.push(`/assets/unreal-clips/${move}/${file}`);
   }
-  assert.deepEqual(published.sort(), UNREAL_CLIPS.flatMap((clip) => [clip.video, clip.poster]).sort());
+  assert.equal(findUnrealClip(retired.clip.moveId), null);
+  assert.deepEqual(published.sort(), [...UNREAL_CLIPS, retired.clip].flatMap((clip) => [clip.video, clip.poster]).sort());
 });
 
 test('a looping clip is a stance held on the feet, and a clip that plays once is a technique, a stance entry or a match moment whose poster is frame 0, except the owner-published draft\'s canonical frame 63', () => {
@@ -134,7 +136,7 @@ test('filmed techniques and personalized stances have separate player modules', 
   assert.deepEqual(imports('src/unreal/techniqueClips.js'), ['./techniqueClips.data.js']);
   assert.deepEqual(imports('src/unreal/techniqueClips.data.js'), []);
   assert.deepEqual(imports('src/arena/playbackClip.js'), []);
-  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/standingMedia.js', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', './PersonalizedStance.jsx', './TechniqueFaceCanvas.jsx', '../unreal/athleteBody.js', '../unreal/athleteSkin.js', '../unreal/facialHair.js', '../unreal/clipFace.js', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
+  assert.deepEqual(imports('src/components/UnrealClipStage.jsx'), ['react', 'lucide-react', '../unreal/standingMedia.js', '../arena/playbackClip.js', '../unreal/techniqueClips.js', '../unreal/gameplayClips.js', './OpeningOrbitDialog.jsx', './StandingPair.jsx', './TechniqueFaceCanvas.jsx', '../unreal/athleteBody.js', '../unreal/athleteSkin.js', '../unreal/facialHair.js', '../unreal/clipFace.js', '../unreal/clipPlayback.js', './UnrealClipStage.css']);
   // Having a clip is not an input to renderer selection.
   assert.equal(resolveCombatRenderer('https://jiuquest.com/?clip=standing_stance'), resolveCombatRenderer('https://jiuquest.com/'));
 });

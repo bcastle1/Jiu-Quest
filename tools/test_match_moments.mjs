@@ -257,7 +257,10 @@ const untilPlaying = async (kind, path) => (await page.waitForFunction(({ select
 const untilEnded = () => page.waitForFunction((selector) => document.querySelector(selector)?.ended === true, MOMENT_VIDEO, { timeout: 30000 + FIXTURE_SECONDS * 1000 });
 
 async function openArena(search = '') {
-  await page.goto(`${base}/${search}`);
+  // These fixtures target the registered backdrop and atlas-frame handoff.
+  const query = new URLSearchParams(search);
+  query.set('stancePlayer', 'legacy');
+  await page.goto(`${base}/?${query}`);
   await press(navButton('Arena'));
   await stanceStage().waitFor();
   await waitForMovingStance(page,IDLE_CLIP);
@@ -349,7 +352,7 @@ async function personalizedGreeting() {
 async function greetingScopes() {
   const context = await open({release:true,reducedMotion:'reduce'});
   try {
-    await page.goto(base+'/'); await press(navButton('Arena'));
+    await page.goto(base+'/?stancePlayer=legacy'); await press(navButton('Arena'));
     const canvas = stanceStage().locator('canvas[data-ready="true"]');
     await canvas.waitFor();
     await press(button('Standing Start'));
@@ -653,7 +656,7 @@ async function finishedMatch({ id, saved, techniqueName, rival, search = '?studi
 
 async function finishedReducedMotion() {
   const context = await open({ saved: WINNER, reducedMotion: 'reduce' });
-  await page.goto(`${base}/?studies=off`);
+  await page.goto(`${base}/?studies=off&stancePlayer=legacy`);
   await press(navButton('Arena'));
   await stanceStage().waitFor();
   const result = await playToTheEnd({ techniqueName: WINNING_TECHNIQUE, expectToggle: true });

@@ -750,8 +750,8 @@ test('classic pictures use the stand-in and Unity matches the selected face’s 
   const unity = toUnityAthlete(drawn, 'white');
   assert.deepEqual([unity.skinTone, unity.hairStyle, unity.hairColor], ['#a86b4d', 'bald', '#6b6f86']);
   // the stages that draw the classic picture and the Unity scene ask for it
-  assert.match(repoFile('src/components/GrapplingSnapshotStage.jsx').toString('utf8'), /const player = useMemo\(\(\) => classicStandIn\(fighter\), \[fighter\]\);/);
-  assert.match(repoFile('src/components/GrapplingSnapshotStage.jsx').toString('utf8'), /const rival = useMemo\(\(\) => classicStandIn\(opponent\), \[opponent\]\);/);
+  assert.match(repoFile('src/components/GrapplingSnapshotStage.jsx').toString('utf8'), /const player = useMemo\(\(\) => illustratedStandIn\(fighter\), \[fighter\]\);/);
+  assert.match(repoFile('src/components/GrapplingSnapshotStage.jsx').toString('utf8'), /const rival = useMemo\(\(\) => illustratedStandIn\(opponent\), \[opponent\]\);/);
   const stage = repoFile('src/components/UnrealGrapplingStage.jsx').toString('utf8');
   assert.match(stage, /fighter: toUnityAthlete\(classicStandIn\(fighter\), fighterBelt\)/);
   assert.match(stage, /opponent: toUnityAthlete\(classicStandIn\(opponent\), opponentBelt\)/);

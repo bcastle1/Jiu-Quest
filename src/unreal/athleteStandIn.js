@@ -7,7 +7,7 @@ import { usesUnrealAthlete } from './athlete.js';
 import { selectedAthleteSkinTone } from './athleteSkin.js';
 import { selectedFacialHair } from './facialHair.js';
 import { hasFeminineBody } from './athleteBody.js';
-import { athleteHeadOf, hasRenderedHair } from './athleteHeadOptions.js';
+import { athleteFace, athleteHeadOf, hasRenderedHair, usesPresetHair } from './athleteHeadOptions.js';
 
 // Both faces are men; the skin tones are the nearest swatches of the classic palette.
 const FACE = Object.freeze({
@@ -57,7 +57,7 @@ function originalGroomColor(head) {
   return GROOM_COLOR[head.hair] ?? HAIR_COLOR.black;
 }
 
-// The Unreal athlete's gi has no patch, and the Fighter Creator offers none for it.
+// Keep the patchless stand-in for the original engine bridge.
 const EMBLEM = 'none';
 
 export const ATHLETE_STAND_IN = Object.freeze({ face: FACE, hairStyle: HAIR_STYLE, hairColor: HAIR_COLOR, emblem: EMBLEM });
@@ -79,4 +79,15 @@ export function standInAppearance(fighter) {
 // fighter or rival with the Classic look comes back as it is (the same object).
 export function classicStandIn(fighter) {
   return usesUnrealAthlete(fighter) ? { ...fighter, ...standInAppearance(fighter) } : fighter;
+}
+
+// The position paintings can wear patches. A preset's own haircut takes
+// precedence over unrelated Classic settings kept in an older save.
+export function illustratedStandIn(fighter) {
+  if (!usesUnrealAthlete(fighter)) return fighter;
+  const styled = usesPresetHair(fighter) ? {
+    ...fighter, athleteHairStyled: true,
+    athleteHair: athleteFace(fighter.athleteFace).nativeHair, athleteHairColor: 'groom',
+  } : fighter;
+  return { ...fighter, ...standInAppearance(styled), emblem: fighter.emblem ?? 'none' };
 }

@@ -507,7 +507,10 @@ async function verifyFailureFallback(base) {
   await page.getByRole('heading', { name: /^Position reference$/i }).waitFor();
   assert.ok(requested.includes(target));
   assert.equal(await techniqueStage(page, CARD).count(), 0);
-  assert.equal(await page.locator(`${CARD} .grappling-snapshot-stage`).count(), 1);
+  const fallback = page.locator(`${CARD} .grappling-snapshot-stage[data-ready="ready"][data-picture="classic"][data-position="mount"]`);
+  await fallback.locator('canvas.snapshot-canvas.is-ready').waitFor();
+  assert.equal(await fallback.locator('.snapshot-position > span').textContent(), move.name);
+  assert.equal(await page.locator(`${CARD} .unity-stage, ${CARD} .unreal-clip-stage`).count(), 0);
   assert.ok(!requested.some((path) => path.includes('/unreal-clips/straight_armlock_mount/') || path === views.opponent[0].video), 'No other clip stands in for a film that cannot play');
   checks.push('A film that cannot load returns the Training card to its position reference, and no other clip is borrowed.');
 }

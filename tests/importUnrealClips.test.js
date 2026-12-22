@@ -341,6 +341,17 @@ test('the committed acceptance list is valid and names only technique and match 
   for (const line of list) assert.ok([...TECHNIQUE_IDS, ...MATCH_MOMENT_IDS].includes(line.file.split('/')[0]), line.file);
 });
 
+test('an old render pack cannot restore a retired stance or its entry motion', () => {
+  const karate = entry('stance_karate', 'fighter', 'side');
+  const old = entry('stance_capoeira', 'fighter', 'side');
+  const transition = entry('enter_capoeira', 'fighter', 'side', { loops: false });
+  const result = selectEntries([old, karate, transition]);
+  assert.deepEqual(result.selected, [karate]);
+  assert.deepEqual(result.notAccepted, [old.file, transition.file]);
+  assert.deepEqual(mergeClipRows([old, karate], []), [karate]);
+  assert.throws(() => mergeClipRows([], [old]), /retired stance/);
+});
+
 test('every non-draft publication passes the acceptance importer again, in published order', () => {
   // The pack entry each published clip came from, as far as the clip list records it.
   const pack = published.filter((clip) => clip.draft !== true).map((clip) => {

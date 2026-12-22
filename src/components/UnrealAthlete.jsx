@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { beltColors } from '../data/curriculum.js';
-import { FIGHTER_LOOKS, UNREAL_ATHLETE, unrealAthleteColors } from '../unreal/athlete.js';
+import { FIGHTER_LOOKS, UNREAL_ATHLETE, emblemAssets, patchEdge, unrealAthleteColors } from '../unreal/athlete.js';
+import { hasFeminineBody } from '../unreal/athleteBody.js';
 import { UNREAL_ATHLETE_FLOOR, UNREAL_ATHLETE_FLOOR_STYLE } from '../unreal/athleteFloor.js';
 import { PUBLISHED_ATHLETE_PICTURE as PUBLISHED_PICTURE, athleteHeadPicture } from '../unreal/athleteHeads.js';
 import FrontAppearance from './FrontAppearance.jsx';
 import './UnrealAthlete.css';
 
 const lookCopy = {
-  unreal: { label: 'Unreal athlete', detail: 'MetaHuman faces and gi colors.', isNew: true },
+  unreal: { label: 'Unreal athlete', detail: 'MetaHuman faces, gi colors and patches.', isNew: true },
   classic: { label: 'Classic', detail: 'Original art. Skin tone, hairstyle, emblem and gi colors.', isNew: false },
 };
 
@@ -100,6 +101,25 @@ function PresetPortrait({ picture, name, className }) {
   );
 }
 
+function GiPatches({ picture, colors, emblem = 'lion' }) {
+  if (emblem === 'none' || !Object.hasOwn(emblemAssets, emblem)) return null;
+  // The old figure stays on screen while the next face loads. Use the visible
+  // picture's body so the patches move with the clothing in the same frame.
+  const fitted = hasFeminineBody(picture.key?.split('/')[0]);
+  return ['jacket', 'pants'].map(garment => (
+    <span
+      key={garment}
+      className={`athlete-gi-patch${fitted ? ' fitted' : ''}`}
+      data-garment={garment}
+      aria-hidden="true"
+      style={{
+        backgroundImage: `url(${emblemAssets[emblem]})`,
+        '--patch-edge': patchEdge(colors[garment]),
+      }}
+    />
+  ));
+}
+
 function LayeredAthlete({ fighter, belt, className, label, wanted }) {
   const { shown, changing, attempt } = useAthletePicture(wanted);
   // Until the first picture is decided, the wanted one loads in place, unseen.
@@ -148,6 +168,7 @@ function LayeredAthlete({ fighter, belt, className, label, wanted }) {
       {layer('jacket')}
       {layer('pants')}
       {layer('belt')}
+      <GiPatches picture={picture} emblem={fighter?.emblem} colors={colors} />
       {picture.hair && <img key={`hair-${attempt}`} className="unreal-athlete-hair" src={picture.hair.url} alt="" style={picture.hair.style} draggable={false} onLoad={settle('hair')} onError={settle('hair')} />}
     </span>
   );

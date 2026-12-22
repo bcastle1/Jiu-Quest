@@ -1023,12 +1023,14 @@ main {
   left: 55%;
   top: 24%;
   width: 8.5%;
+  filter: drop-shadow(0 0 0.75px var(--jacket-patch-edge)) drop-shadow(0 1px 1px #0005);
 }
 
 .fighter-art-emblem.pose-profile.lower-leg {
   left: 27%;
   top: 80.2%;
   width: 8.8%;
+  filter: drop-shadow(0 0 0.75px var(--pants-patch-edge)) drop-shadow(0 1px 1px #0005);
 }
 
 .fighter-art-emblem.pose-boxing.heart {
@@ -1041,18 +1043,6 @@ main {
   left: 11%;
   top: 73.8%;
   width: 7.2%;
-}
-
-.fighter-art-emblem.pose-capoeira.heart {
-  left: 48%;
-  top: 31%;
-  width: 7.2%;
-}
-
-.fighter-art-emblem.pose-capoeira.lower-leg {
-  left: 13.5%;
-  top: 74.5%;
-  width: 7%;
 }
 
 .fighter-art-emblem.pose-karate.heart {
@@ -1170,24 +1160,6 @@ main {
   left: 9.2%;
   top: 72.5%;
   width: 11%;
-}
-
-.fighter-art-patch-cover.pose-capoeira.heart {
-  left: 47%;
-  top: 29%;
-  width: 9%;
-}
-
-.fighter-art-patch-cover.pose-capoeira.lower-leg {
-  left: 12.6%;
-  top: 73.8%;
-  width: 8.5%;
-}
-
-.fighter-art-patch-cover.pose-capoeira.source-leg {
-  left: 6.5%;
-  top: 73%;
-  width: 10.8%;
 }
 
 .fighter-art-patch-cover.pose-karate.heart {
@@ -1990,14 +1962,12 @@ main {
   left: 58%;
 }
 
-.stance-karate-stance .arm-left,
-.stance-capoeira-rhythm .arm-left {
+.stance-karate-stance .arm-left {
   left: 25%;
   transform: rotate(27deg);
 }
 
-.stance-karate-stance .arm-right,
-.stance-capoeira-rhythm .arm-right {
+.stance-karate-stance .arm-right {
   left: 75%;
   transform: rotate(-24deg);
 }

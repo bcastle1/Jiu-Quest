@@ -315,10 +315,10 @@ export async function checkTraining(page, { base, search = '', moveId, views, un
 }
 
 // Reduced motion: the clip waits on its first frame and says so.
-export async function checkTrainingReducedMotion(page, { base, moveId, views, checks }) {
+export async function checkTrainingReducedMotion(page, { base, search = '', moveId, views, checks }) {
   const move = curriculumMove(moveId);
   const clip = openingView(moveId, views);
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/${search}`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   await openTrainingTechnique(page, move);
   await page.locator(`${CARD} .unreal-clip-stage[data-kind="technique"][data-move="${moveId}"]`).waitFor();
@@ -339,9 +339,9 @@ export async function checkTrainingReducedMotion(page, { base, moveId, views, ch
 }
 
 // Phones: nothing scrolls sideways and every button is at least 44 pixels tall.
-export async function checkTrainingPhone(page, { base, moveId, viewport, capture }) {
+export async function checkTrainingPhone(page, { base, search = '', moveId, viewport, capture }) {
   const move = curriculumMove(moveId);
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/${search}`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   await openTrainingTechnique(page, move);
   const stage = techniqueStage(page, CARD);

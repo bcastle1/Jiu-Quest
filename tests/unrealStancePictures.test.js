@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import unrealStancePictures from '../src/unreal/stancePictures.data.js';
+import retired from '../tools/retired_stance.json' with { type: 'json' };
 import { customizationOptions } from '../src/storage.js';
 
 const repoPath = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -12,7 +13,8 @@ const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 test('there is one Unreal-style picture for every stance a player can pick, in the picker\'s order', () => {
   assert.deepEqual(unrealStancePictures.map((picture) => picture.stance), customizationOptions.stances);
-  assert.equal(unrealStancePictures.length, 7);
+  assert.equal(unrealStancePictures.length, 6);
+  assert.ok(!unrealStancePictures.some(picture => picture.stance === retired.picture.stance));
   assert.throws(() => { unrealStancePictures.push({}); }, TypeError);
   assert.throws(() => { unrealStancePictures[0].src = 'changed'; }, TypeError);
 });
@@ -33,11 +35,12 @@ test('every published stance picture is the pinned file: a small four-by-five We
     assert.notEqual(picture.sourceSha256, picture.sha256);
     total += picture.bytes;
   }
-  assert.ok(total < 450 * 1024, `the seven pictures are ${total} bytes`);
-  assert.equal(new Set(unrealStancePictures.map((picture) => picture.sourceSha256)).size, unrealStancePictures.length, 'seven different pictures');
+  assert.ok(total < 450 * 1024, `the six pictures are ${total} bytes`);
+  assert.equal(new Set(unrealStancePictures.map((picture) => picture.sourceSha256)).size, unrealStancePictures.length, 'six different pictures');
   assert.equal(new Set(unrealStancePictures.map((picture) => picture.src)).size, unrealStancePictures.length);
-  // Nothing is published that the list does not pin.
-  assert.deepEqual(readdirSync(repoPath('public/assets/unreal-stances')).map((file) => `/assets/unreal-stances/${file}`).sort(), unrealStancePictures.map((picture) => picture.src).sort());
+  const allPictures = [...unrealStancePictures, retired.picture];
+  assert.equal(sha256(repoFile('public' + retired.picture.src)), retired.picture.sha256);
+  assert.deepEqual(readdirSync(repoPath('public/assets/unreal-stances')).map((file) => `/assets/unreal-stances/${file}`).sort(), allPictures.map((picture) => picture.src).sort());
 });
 
 test('the Profile\'s stance picker shows them only to fighters with the Unreal look', () => {

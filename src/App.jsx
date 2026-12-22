@@ -70,12 +70,13 @@ import UnrealAthlete, { FighterLookPicker, UnrealAthleteStage } from "./componen
 import AthleteHeadPicker from "./components/AthleteHeadPicker.jsx";
 import { isUnityEnabled, resolveUnityMove } from "./unity/bridge.js";
 import { resolveCombatRenderer } from './unreal/renderer.js';
-import { STRAIGHT_ARM_LOCK_CLIP_ID, gameplayClipViews } from './unreal/gameplayClips.js';
+import IllustratedTechnique from './components/IllustratedTechnique.jsx';
+import { STRAIGHT_ARM_LOCK_CLIP_ID, gameplayClipViews, usesIllustrations } from './unreal/gameplayClips.js';
 import legHookTakedownTrainingClip from './unreal/legHookTakedownTrainingClip.js';
 import { chooseTechniquePicture, techniqueMoves } from './unreal/techniquePicture.js';
 import { unrealClipMoveId } from './unreal/techniqueIds.js';
 import { resolvePreviewPage } from './unreal/characterPreview.js';
-import { usesUnrealAthlete } from './unreal/athlete.js';
+import { emblemAssets, patchEdge, usesUnrealAthlete } from './unreal/athlete.js';
 import { selectedAthleteSkinTone } from './unreal/athleteSkin.js';
 import { FACIAL_HAIR_STYLES, classicFacialHair } from './unreal/facialHair.js';
 import { athleteFace } from './unreal/athleteHeadOptions.js';
@@ -147,7 +148,6 @@ const fighterArtSources = {
   karate: { image: "/assets/stances/karate-stance-realistic-v2.webp", mask: "v2/karate", pose: "karate" },
   "muay-thai": { image: "/assets/stances/muay-thai-stance-realistic-v2.webp", mask: "v2/muay-thai", pose: "muay-thai" },
   sambo: { image: "/assets/stances/sambo-stance-realistic-v2.webp", mask: "v2/sambo", pose: "sambo" },
-  capoeira: { image: "/assets/stances/capoeira-stance-realistic-v2.webp", mask: "v2/capoeira", pose: "capoeira" },
 };
 
 const profileHairstyleArtSources = {
@@ -177,7 +177,6 @@ const stancePose = {
   "karate stance": "karate",
   "muay thai guard": "muay-thai",
   "sambo crouch": "sambo",
-  "capoeira rhythm": "capoeira",
 };
 
 // The Unreal athlete in each stance, for fighters that wear the Unreal look.
@@ -190,7 +189,6 @@ const stanceArt = {
   "karate stance": "/assets/stances/karate-stance-realistic-v2.webp",
   "muay thai guard": "/assets/stances/muay-thai-stance-realistic-v2.webp",
   "sambo crouch": "/assets/stances/sambo-stance-realistic-v2.webp",
-  "capoeira rhythm": "/assets/stances/capoeira-stance-realistic-v2.webp",
 };
 
 
@@ -199,16 +197,6 @@ const techniqueArtwork = {
   headlock: { src: "/assets/techniques/headlock-position.png", label: "Headlock Position" },
   mount: { src: "/assets/techniques/mount-position.png", label: "Mount Position" },
   rearChoke: { src: "/assets/techniques/rear-choke-position.png", label: "Rear Choke Position" },
-};
-
-const emblemAssets = {
-  none: "/assets/emblems/none.png",
-  triangle: "/assets/emblems/triangle.png",
-  lion: "/assets/emblems/lion.png",
-  wave: "/assets/emblems/wave.png",
-  star: "/assets/emblems/star.png",
-  phoenix: "/assets/emblems/phoenix.png",
-  mountain: "/assets/emblems/mountain.png",
 };
 
 const countryFlagBackgrounds = {
@@ -1623,17 +1611,17 @@ function Training({
   const trainingPosition = createArenaState(selectedMove.starts[0]);
   const techniqueGroups = groupTechniques(beltMoves, blueBeltPositionGroups);
   const [renderer, setRenderer] = useState(() => resolveCombatRenderer(window.location.href, { development: import.meta.env.DEV }));
-  // Every technique has an Unreal clip id, also one Unity cannot animate. Its
-  // clip plays once every performer it needs has published clips, or where it
-  // is the one owner-published draft (src/unreal/techniquePicture.js).
+  const illustrated = usesIllustrations(window.location.search);
   const clipMoveId = unrealClipMoveId(selectedMove.id);
-  const trainingClip = clipMoveId === legHookTakedownTrainingClip.moveId ? legHookTakedownTrainingClip : undefined;
+  const trainingClip = !illustrated && clipMoveId === legHookTakedownTrainingClip.moveId ? legHookTakedownTrainingClip : undefined;
   // The clip id whose clip gave way to the stage's own picture because none of
   // its views could play. The heading then follows that picture. Opening
   // another technique forgets it, so coming back tries the clip again.
   const [clipGaveWay, setClipGaveWay] = useState(null);
   useEffect(() => { setClipGaveWay(null); }, [clipMoveId]);
-  const movementPreview = techniqueMoves({ engine: renderer, moveId: resolveUnityMove(selectedMove.id), clipMoveId: clipGaveWay === clipMoveId ? null : clipMoveId, trainingClip, search: window.location.search, views: gameplayClipViews });
+  const movementPreview = illustrated
+    ? clipGaveWay !== clipMoveId && gameplayClipViews(clipMoveId).length > 0
+    : techniqueMoves({ engine: renderer, moveId: resolveUnityMove(selectedMove.id), clipMoveId: clipGaveWay === clipMoveId ? null : clipMoveId, trainingClip, search: window.location.search, views: gameplayClipViews });
   // The Straight Arm Lock plays its film of the whole technique (src/unreal/gameplayClips.js).
   const showingFilm = movementPreview && clipMoveId === STRAIGHT_ARM_LOCK_CLIP_ID;
   const showingStudy = movementPreview && !showingFilm && gameplayClipViews(clipMoveId)[0]?.kind === 'film'
@@ -1722,11 +1710,15 @@ function Training({
             ) : (
               <span>
                 <h3>{movementPreview ? 'Movement preview' : 'Position reference'}</h3>
-                <p>{movementPreview ? 'Review the draft movement where a matching animation is available. Follow the technique steps for the required setup.' : 'A reference for the starting position. Follow the steps below for the exact setup and full sequence.'}</p>
+                <p>{movementPreview ? 'Review the draft movement where a matching animation is available. Follow the technique steps for the required setup.' : 'Use the picture as a position guide. Follow the steps below for the exact setup and full sequence.'}</p>
               </span>
             )}
           </div>
-          <GrapplingStage onRendererChange={setRenderer} fallbackLabel="Position reference" moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact fallback={<TrainingPositionReference state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />} />
+          <GrapplingStage onRendererChange={setRenderer} fallbackLabel="Position reference" moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact
+            illustrated={illustrated}
+            fallback={illustrated
+              ? <IllustratedTechnique move={selectedMove} state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />
+              : <TrainingPositionReference state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />} />
         </div>
         {selectedMove.scenario && <div className="scenario-box">
           <h3>Starting scenario</h3>
@@ -2499,6 +2491,8 @@ function FighterArt({ fighter, beltStatus, pose = "profile", className = "", fac
     "--hair": fighter.hairColor ?? "#11131c",
     "--gi-top": fighter.giTop ?? "#f8fbff",
     "--gi-pants": fighter.giPants ?? "#f8fbff",
+    "--jacket-patch-edge": patchEdge(fighter.giTop),
+    "--pants-patch-edge": patchEdge(fighter.giPants),
     "--belt-color": beltColors[beltStatus?.belt ?? fighter.belt ?? "white"],
     "--aura": auraColors[fighter.aura] ?? "#8a5cff",
   };
@@ -2530,8 +2524,8 @@ function FighterArt({ fighter, beltStatus, pose = "profile", className = "", fac
       ) : null}
       {showPatches ? (
         <>
-          <EmblemMark emblem={fighter.emblem} className={`fighter-art-emblem heart pose-${poseClass}`} />
-          <EmblemMark emblem={fighter.emblem} className={`fighter-art-emblem lower-leg pose-${poseClass}`} />
+          <EmblemMark emblem={fighter.emblem ?? "lion"} className={`fighter-art-emblem heart pose-${poseClass}`} />
+          <EmblemMark emblem={fighter.emblem ?? "lion"} className={`fighter-art-emblem lower-leg pose-${poseClass}`} />
         </>
       ) : null}
       <span className="fighter-art-stripes">

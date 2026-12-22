@@ -40,13 +40,15 @@
 /* The body, the head and the gi arrive as separate files. Nothing shows until
    all of them can be painted in the same frame. */
 .unreal-athlete > img,
-.unreal-athlete-layer {
+.unreal-athlete-layer,
+.athlete-gi-patch {
   opacity: 0;
   transition: opacity 0.2s ease-out;
 }
 
 .unreal-athlete.is-ready > img,
-.unreal-athlete.is-ready .unreal-athlete-layer {
+.unreal-athlete.is-ready .unreal-athlete-layer,
+.unreal-athlete.is-ready .athlete-gi-patch {
   opacity: 1;
 }
 
@@ -104,6 +106,34 @@
      pixels in from every edge, so trim two. */
   clip-path: inset(2px);
   pointer-events: none;
+}
+
+/* Chest and shin placements in the 900 × 1760 garment pass. The artwork is
+   painted above the tinted fabric and beneath long hair. */
+.athlete-gi-patch {
+  position: absolute;
+  pointer-events: none;
+  background: center / contain no-repeat;
+  left: 61%;
+  top: 24%;
+  width: 9%;
+  height: 5%;
+  transform: translate(-50%, -50%) rotate(5deg) skewX(-2deg);
+  filter: drop-shadow(0 0 0.75px var(--patch-edge)) drop-shadow(0 1px 1px #0005);
+}
+
+.athlete-gi-patch.fitted[data-garment="jacket"] {
+  left: 59.5%;
+  top: 23.2%;
+  width: 8.3%;
+  height: 4.65%;
+}
+
+.athlete-gi-patch[data-garment="pants"] {
+  left: 65%;
+  top: 80.5%;
+  width: 8.6%;
+  transform: translate(-50%, -50%) rotate(-4deg);
 }
 
 /* ---------- Fighter Creator stage ---------- */

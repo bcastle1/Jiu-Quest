@@ -55,6 +55,9 @@ import { runnerNetwork } from './runner_network.mjs';
 import { waitForMovingStance } from './standing_animation_browser.mjs';
 
 const MOVE = 'double_leg';
+// The fixture registry exercises the prior clip transport and Unity fallback.
+// test_unreal_clip_stage.mjs covers the default release with the live catalog.
+const PREVIEW = '?studies=off&stancePlayer=legacy';
 // A technique Unity does not animate, which starts standing like the double leg.
 const NO_UNITY = 'establish_clinch';
 // A technique that starts in two positions the Arena has a start button for:
@@ -216,7 +219,7 @@ async function capture(name) {
   images.push({ name, path: file, bytes: data.length });
 }
 
-const openTraining = async (base, search = '') => {
+const openTraining = async (base, search = PREVIEW) => {
   await page.goto(`${base}/${search}`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   await page.locator('.training-sidebar').getByRole('button', { name: new RegExp(TITLE) }).first().click();
@@ -265,16 +268,16 @@ try {
   // ---- Training, desktop ----
   let context = await open();
   let unity = watchUnity(page);
-  await checkTraining(page, { base, moveId: MOVE, views: views(both, 'fighter'), unity, capture, checks });
+  await checkTraining(page, { base, search: PREVIEW, moveId: MOVE, views: views(both, 'fighter'), unity, capture, checks });
   await context.close();
 
   context = await open({ reducedMotion: 'reduce' });
-  await checkTrainingReducedMotion(page, { base, moveId: MOVE, views: views(both, 'fighter'), checks });
+  await checkTrainingReducedMotion(page, { base, search: PREVIEW, moveId: MOVE, views: views(both, 'fighter'), checks });
   await context.close();
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
     context = await open({ viewport, isMobile: true, hasTouch: true });
-    layouts.push(await checkTrainingPhone(page, { base, moveId: MOVE, viewport, capture }));
+    layouts.push(await checkTrainingPhone(page, { base, search: PREVIEW, moveId: MOVE, viewport, capture }));
     await context.close();
   }
   checks.push('At 390 and 320 pixels the Training study stage fits without sideways scrolling and every button is at least 44 pixels tall.');
@@ -315,10 +318,10 @@ try {
   checks.push('?engine=unity shows the Unity stage, and ?engine=snapshot shows the position picture under "Position reference".');
 
   // ---- Training: a technique Unity does not animate ----
-  // On the release default its clips play, under "Movement preview", like the double leg's.
+  // Its preview clips play under "Movement preview", like the double leg's.
   context = await open();
   unity = watchUnity(page);
-  await checkTraining(page, { base, moveId: NO_UNITY, views: views(both, 'fighter', NO_UNITY), unity, capture, checks });
+  await checkTraining(page, { base, search: PREVIEW, moveId: NO_UNITY, views: views(both, 'fighter', NO_UNITY), unity, capture, checks });
   await context.close();
   // Both overrides disable the technique clip. Only explicit snapshots also
   // disable the personalized standing reference.
@@ -339,14 +342,14 @@ try {
     assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Position reference', search);
   }
   await context.close();
-  checks.push(`${NO_UNITY_TITLE} plays its technique clip on the release default. The snapshot override shows a still and the Unity override shows the saved pair's standing reference under "Position reference".`);
+  checks.push(`${NO_UNITY_TITLE} plays its technique clip in the preview. The snapshot override shows a still and the Unity override shows the saved pair's standing reference under "Position reference".`);
 
   // When none of its views can play, its clip gives way to the stage's own
   // picture. Training returns to the same personalized standing reference
   // shown in the release without the technique clips.
   bundle = dist;
   context = await open();
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/${PREVIEW}`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   await openTrainingTechnique(page, curriculumMove(NO_UNITY));
   await movingStandingReference();
@@ -358,7 +361,7 @@ try {
   context = await open({}, { blocked: noUnityFiles });
   const clipRequests = [];
   page.on('request', (request) => { if (new URL(request.url()).pathname.startsWith(`/assets/unreal-clips/${NO_UNITY}/`) && request.url().endsWith('.mp4')) clipRequests.push(new URL(request.url()).pathname); });
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/${PREVIEW}`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   await openTrainingTechnique(page, curriculumMove(NO_UNITY));
   await movingStandingReference();
@@ -386,7 +389,7 @@ try {
   context = await open({}, { saved: PLAYER, seeded: true });
   unity = watchUnity(page);
   arena.both = await playArena(page, {
-    base, moveId: MOVE, unity,
+    base, search: PREVIEW, moveId: MOVE, unity,
     want: (seen) => seen.fighter >= 2 && seen.opponent >= 1,
     playerTries: (seen) => seen.fighter < 2,
     onWin: async (win) => {
@@ -402,7 +405,7 @@ try {
   context = await open({}, { saved: PLAYER, seeded: true });
   unity = watchUnity(page);
   arena.noUnityBoth = await playArena(page, {
-    base, moveId: NO_UNITY, unity,
+    base, search: PREVIEW, moveId: NO_UNITY, unity,
     want: (seen) => seen.fighter >= 1 && seen.opponent >= 1,
     playerTries: (seen) => seen.fighter < 1,
     onWin: async (win) => {
@@ -423,7 +426,7 @@ try {
   context = await open({}, { saved: TACKLER, seeded: true });
   unity = watchUnity(page);
   arena.twoStartsStanding = await playArena(page, {
-    base, moveId: TWO_STARTS, unity, startAt: 'standing',
+    base, search: PREVIEW, moveId: TWO_STARTS, unity, startAt: 'standing',
     want: (seen) => seen.fighter >= 1 && seen.opponent >= 1,
     playerTries: (seen) => seen.fighter < 1,
     onWin: async (win) => {
@@ -440,7 +443,7 @@ try {
   const twoStartsFiles = [];
   page.on('request', (request) => { if (new URL(request.url()).pathname.startsWith(`/assets/unreal-clips/${TWO_STARTS}/`)) twoStartsFiles.push(new URL(request.url()).pathname); });
   arena.twoStartsKneeling = await playArena(page, {
-    base, moveId: TWO_STARTS, unity, startAt: 'kneeling',
+    base, search: PREVIEW, moveId: TWO_STARTS, unity, startAt: 'kneeling',
     want: (seen) => seen.fighter >= 1 && seen.opponent >= 1,
     playerTries: (seen) => seen.fighter < 1,
     onWin: async (win) => {
@@ -467,7 +470,7 @@ try {
     const size = `${viewport.width}x${viewport.height}`;
     const device = viewport.width < 600 ? { viewport, isMobile: true, hasTouch: true } : { viewport };
     context = await open(device);
-    await page.goto(`${base}/`);
+    await page.goto(`${base}/${PREVIEW}`);
     await page.getByRole('button', { name: 'Training', exact: true }).click();
     await openTrainingTechnique(page, curriculumMove(MOVE));
     await page.locator(`${CARD} .unreal-clip-stage[data-kind="technique"][data-move="${MOVE}"]`).waitFor({ timeout: 15000 });
@@ -475,12 +478,12 @@ try {
     await context.close();
 
     context = await open(device, { saved: PLAYER, seeded: true });
-    await page.goto(`${base}/`);
+    await page.goto(`${base}/${PREVIEW}`);
     await page.getByRole('button', { name: 'Arena', exact: true }).click();
     await page.locator(`${MAT} .unreal-clip-stage[data-kind="stance"]`).waitFor({ timeout: 15000 });
     await measureLegend(`Arena ${size}, stance clip`, MAT);
     await playArena(page, {
-      base, moveId: MOVE,
+      base, search: PREVIEW, moveId: MOVE,
       want: (seen) => seen.fighter >= 1 && seen.opponent >= 1,
       playerTries: (seen) => seen.fighter < 1,
       onWin: async (win) => {
@@ -500,7 +503,7 @@ try {
   bundle = bundles.fighter;
   context = await open({}, { saved: PLAYER, seeded: true });
   arena.fighterOnly = await playArena(page, {
-    base, moveId: MOVE,
+    base, search: PREVIEW, moveId: MOVE,
     want: (seen) => seen.fighter >= 1 && seen.opponent >= 1,
     playerTries: (seen) => seen.fighter < 1,
     onWin: async (win) => {
@@ -513,7 +516,7 @@ try {
 
   // ---- The fighter only has clips, so the technique Unity does not animate keeps the position picture ----
   context = await open();
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/${PREVIEW}`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   await openTrainingTechnique(page, curriculumMove(NO_UNITY));
   await movingStandingReference();
@@ -522,7 +525,7 @@ try {
   await context.close();
   context = await open({}, { saved: PLAYER, seeded: true });
   arena.noUnityFighterOnly = await playArena(page, {
-    base, moveId: NO_UNITY,
+    base, search: PREVIEW, moveId: NO_UNITY,
     want: (seen) => seen.fighter >= 1 && seen.opponent >= 1,
     playerTries: (seen) => seen.fighter < 1,
     onWin: async (win) => {
@@ -539,7 +542,7 @@ try {
   // study stage, as for the double leg, with no Unity file requested.
   context = await open({}, { saved: SWEEPER });
   unity = watchUnity(page);
-  await checkTraining(page, { base, moveId: FIGHTER_ONLY_MOVE, views: views(fighterOnly, 'fighter', FIGHTER_ONLY_MOVE), unity, capture, checks });
+  await checkTraining(page, { base, search: PREVIEW, moveId: FIGHTER_ONLY_MOVE, views: views(fighterOnly, 'fighter', FIGHTER_ONLY_MOVE), unity, capture, checks });
   await context.close();
   // In the Arena the player starts in Open Guard From Bottom, its clip start,
   // from the Position Start menu, and each win with it plays the player's clip
@@ -548,7 +551,7 @@ try {
   context = await open({}, { saved: SWEEPER, seeded: true });
   unity = watchUnity(page);
   arena.fighterOnlyTechnique = await playArena(page, {
-    base, moveId: FIGHTER_ONLY_MOVE, unity,
+    base, search: PREVIEW, moveId: FIGHTER_ONLY_MOVE, unity,
     want: (seen) => seen.fighter >= 2,
     onWin: async (win) => {
       assert.equal(win.performer, 'fighter', `${win.headline}: only the player wins with ${FIGHTER_ONLY_TITLE}`);

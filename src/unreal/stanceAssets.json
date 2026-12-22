@@ -1,0 +1,63 @@
+{
+  "files": {
+    "wrestling": "stance-wrestling-61a8ca5e144f.gz.bin",
+    "sumo": "stance-sumo-5f6a2d7c4ec1.gz.bin",
+    "boxing": "stance-boxing-a681ac0d0040.gz.bin",
+    "karate": "stance-karate-09fe475dbfe7.gz.bin",
+    "muay_thai": "stance-muay_thai-e139db512bc2.gz.bin",
+    "sambo": "stance-sambo-a511a1175c19.gz.bin",
+    "greeting": "stance-greeting-37b1104997df.gz.bin"
+  },
+  "fps": 24,
+  "spacing": 87,
+  "cards": {
+    "wrestling": [
+      15.057,
+      18.615,
+      71.064,
+      305.206,
+      144,
+      8
+    ],
+    "sumo": [
+      0.497,
+      9.09,
+      70.553,
+      279.379,
+      121,
+      8
+    ],
+    "boxing": [
+      -3.817,
+      11.715,
+      84.268,
+      299.336,
+      137,
+      8
+    ],
+    "karate": [
+      0.218,
+      9.091,
+      77.545,
+      286.094,
+      158,
+      8
+    ],
+    "muay_thai": [
+      -1.799,
+      8.914,
+      84.651,
+      305.903,
+      130,
+      8
+    ],
+    "sambo": [
+      9.806,
+      21.906,
+      71.09,
+      303.362,
+      153,
+      8
+    ]
+  }
+}

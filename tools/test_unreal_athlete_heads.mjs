@@ -133,11 +133,20 @@ async function athleteShows(figure, key) {
       groom: groom ? new URL(groom.currentSrc).pathname : null,
       head: head ? { src: new URL(head.currentSrc).pathname, natural: [head.naturalWidth, head.naturalHeight], place: place(head), opacity: getComputedStyle(head).opacity, blend: getComputedStyle(head).mixBlendMode } : null,
       // the head lies over the base and under every gi layer
-      order: [...element.children].map((child) => child === base ? 'base' : child === head ? 'head' : child === groom ? 'hair' : child.dataset.layer),
+      order: [...element.children].map((child) => child === base ? 'base' : child === head ? 'head' : child === groom ? 'hair' :
+        child.dataset.garment ? 'patch-' + child.dataset.garment : child.dataset.layer),
+      patches: [...element.querySelectorAll('.athlete-gi-patch')].map(place),
       layers: Object.fromEntries([...element.querySelectorAll('.unreal-athlete-layer')].map((layer) => [layer.dataset.layer, new URL(getComputedStyle(layer).backgroundImage.replace(/^url\(["']?|["']?\)$/g, '')).pathname])),
     };
   });
   const feminine = hasFeminineBody(face);
+  const details = state.patches.length ? ['patch-jacket', 'patch-pants'] : [];
+  if (state.patches.length) {
+    const centres = state.patches.map(([x, y, w, h]) => [x + w / 2, y + h / 2]);
+    const expected = [feminine ? [.595, .232] : [.61, .24], [.65, .805]];
+    assert.ok(centres.every((point, i) => point.every((v, j) => Math.abs(v - expected[i][j]) < .003)),
+      'The patches follow the displayed jacket and pant cut');
+  }
   if (feminine) {
     assert.match(state.bodyVersions[0], /^[a-f0-9]{16}$/);
     assert.equal(new Set(state.bodyVersions).size, 1, 'the fitted body and gi use the same release');
@@ -153,17 +162,17 @@ async function athleteShows(figure, key) {
     const expectedHair = athleteHeadPicture({ ...fields(face, hair, hairColor, beard), athleteHairStyled: true }).hair;
     assert.equal(state.groom, expectedHair?.url ?? null);
     assert.equal(state.head, null);
-    assert.deepEqual(state.order, ['base', 'jacket', 'pants', 'belt', ...(expectedHair ? ['hair'] : [])]);
+    assert.deepEqual(state.order, ['base', 'jacket', 'pants', 'belt', ...details, ...(expectedHair ? ['hair'] : [])]);
   } else if (isBase) {
     assert.equal(state.head, null, `${key} is what its base shows: nothing is laid over it`);
-    assert.deepEqual(state.order, ['base', 'jacket', 'pants', 'belt']);
+    assert.deepEqual(state.order, ['base', 'jacket', 'pants', 'belt', ...details]);
   } else {
     const [left, top, width, height] = FRONT.headBox;
     assert.deepEqual([state.head.src, state.head.natural], [headFile(key), [width, height]], `${key}: head picture`);
     const want = [left / FRONT.width, top / FRONT.height, width / FRONT.width, height / FRONT.height];
     assert.ok(state.head.place.every((value, index) => Math.abs(value - want[index]) < 0.004), `${key}: the head lies on the head (${state.head.place.map((value) => value.toFixed(4))} against ${want.map((value) => value.toFixed(4))})`);
     assert.deepEqual([state.head.opacity, state.head.blend], ['1', 'normal']);
-    assert.deepEqual(state.order, ['base', 'head', 'jacket', 'pants', 'belt']);
+    assert.deepEqual(state.order, ['base', 'head', 'jacket', 'pants', 'belt', ...details]);
   }
   return { face, hair, hairColor, beard };
 }
@@ -356,7 +365,7 @@ try {
 
   // ---- A first visit on a desktop: the Fighter Creator ----
   const desktop = await open({ viewport: { width: 1440, height: 1000 } }, {npcs:nativeRoster});
-  await page.goto(`${base}/?engine=snapshot`);
+  await page.goto(`${base}/?engine=snapshot&stancePlayer=legacy`);
   await nav('Profile');
   await page.getByRole('heading', { level: 1, name: 'Fighter Creator', exact: true }).waitFor();
   await athleteShows(stageFigure(), PUBLISHED_KEY);
@@ -434,6 +443,7 @@ try {
   for (const face of fittedFaces) {
     await faceChoice(face.id).click();
     await athleteShows(stageFigure(), face.id);
+    assert.equal(await stageFigure().locator('.athlete-gi-patch').count(), 2, 'both patches stay visible for ' + face.id);
     const white = await painted(stageFigure(), `${face.label}, white gi`);
     await swatch('Gi Jacket', NAVY).click();
     await swatch('Gi Pants', BLACK).click();
@@ -664,7 +674,7 @@ try {
     const path = new URL(request.url()).pathname;
     if (path.includes('/match_greeting/') && path.endsWith('.mp4')) greetingFiles.push(path);
   });
-  await page.goto(`${base}/?studies=off`);
+  await page.goto(`${base}/?studies=off&stancePlayer=legacy`);
   await nav('Training');
   await technique('Guillotine choke');
   await checkStandingHair('main', 'lead', mobileFighter, mobileRival);
@@ -681,11 +691,11 @@ try {
   await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
   await checkStandingHair('.mat-window', 'lead', styledJelena, mobileRival);
   assert.deepEqual(greetingFiles, [], 'a personalized opening never loads the fixed-cast greeting movie');
-  const capoeira = page.getByRole('radio', {name:'Capoeira Rhythm',exact:true});
-  const capoeiraCard = page.locator('label').filter({has:capoeira});
+  const karate = page.getByRole('radio', {name:'Karate Stance',exact:true});
+  const karateCard = page.locator('label').filter({has:karate});
   for (const action of ['select','reselect']) {
-    await capoeiraCard.tap();
-    const motion = page.locator('.mat-window '+stanceStage+'[data-move="stance_capoeira"]');
+    await karateCard.tap();
+    const motion = page.locator('.mat-window '+stanceStage+'[data-move="stance_karate"]');
     await motion.locator('canvas[data-ready="true"]').waitFor();
     assert.equal(await motion.locator('video').count(),0);
     assert.equal(await page.getByRole('button',{name:'Stance animation',exact:true}).getAttribute('aria-pressed'),'true',action);
@@ -712,7 +722,7 @@ try {
   const savedRyu = { ...mobileRival, id: 'npc-ryu' };
   const orderedRivals = [{ ...savedRyu, id: 'first-rival', name: 'First rival', athleteHair: 'shaved' }, savedRyu];
   const trainingWithRyu = await open({ viewport: { width: 390, height: 844 } }, { ...edited, selectedOpponentId: 'removed-rival', npcs: orderedRivals });
-  await page.goto(`${base}/?studies=off`);
+  await page.goto(`${base}/?studies=off&stancePlayer=legacy`);
   await nav('Arena');
   const opponentChoice = page.getByLabel('Choose opponent', { exact: true });
   assert.equal(await opponentChoice.inputValue(), 'first-rival', 'a retired opponent falls back to the first available rival');
