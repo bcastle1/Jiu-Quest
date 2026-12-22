@@ -82,14 +82,14 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  width: clamp(3.3rem, 17%, 12rem);
+  width: 17%;
   background: var(--panel-strong);
   border-bottom-color: var(--jq-line-plate);
   color: var(--gold-strong);
   font: 600 1.05rem/1.2 var(--display);
 }
 .availability-scroll th:first-child {
-  width: auto;
+  width: 49%;
   padding: 0.65rem 0.9rem;
   text-align: left;
   overflow-wrap: anywhere;
@@ -161,15 +161,16 @@
 
 @container (max-width: 34rem) {
   .availability-filters { grid-template-columns: minmax(0, 1fr) 7.5rem; }
-  .availability-scroll th:first-child { padding: 0.65rem 0.5rem; }
-  .availability-scroll thead th { font-size: 0.94rem; }
+  .availability-scroll th:first-child { width: 43%; padding: 0.65rem 0.5rem; }
+  .availability-scroll thead th { width: 19%; font-size: 0.94rem; }
   .availability-scroll tbody th { font-size: 0.87rem; }
   .availability-scroll button span,
   .availability-scroll small span { display: none; }
 }
 @container (max-width: 20rem) {
   .availability-filters { grid-template-columns: minmax(0, 1fr); }
-  .availability-scroll thead th:not(:first-child) { width: 3rem; }
+  .availability-scroll thead th:first-child { width: 40%; }
+  .availability-scroll thead th:not(:first-child) { width: 20%; }
   .availability-scroll thead th { font-size: 0.86rem; }
   .availability-scroll small { font-size: 0.74rem; }
 }

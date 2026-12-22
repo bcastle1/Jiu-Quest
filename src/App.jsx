@@ -349,7 +349,12 @@ function App() {
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
   const [view, setView] = useState("dashboard");
   const [adminToken, setAdminToken] = useState(null);
-  const shared = useMoveAvailability(adminToken, () => setAdminGateOpen(true));
+  const [adminGateOpen, setAdminGateOpen] = useState(false);
+  const [adminExpired, setAdminExpired] = useState(false);
+  const shared = useMoveAvailability(adminToken, () => {
+    setAdminExpired(true);
+    setAdminGateOpen(true);
+  });
   const availability = shared.snapshot?.availability;
   const visibleMoves = useMemo(() => {
     const forPage = surface => availability ? allMoves.filter(move => isMoveVisible(availability, move, surface)) : [];
@@ -358,7 +363,8 @@ function App() {
   const { training: trainingMoves, arena: arenaMoves, insights: insightsMoves } = visibleMoves;
   const showStudy = availability && isMoveVisible(availability, hipTossStudy, 'training');
   const [trainingSession, setTrainingSession] = useState(null);
-  const selectedMove = preferredTechnique(trainingMoves, trainingSession?.moveId ?? 'rear-naked-choke', allMoves.find(move => move.id === trainingSession?.moveId)?.belt ?? 'blue');
+  const lastMove = allMoves.find(move => move.id === trainingSession?.moveId);
+  const selectedMove = preferredTechnique(trainingMoves, lastMove?.id ?? 'rear-naked-choke', lastMove?.belt ?? 'blue');
   const selectedBelt = selectedMove?.belt;
   const selectedMoveId = selectedMove?.id;
   const trainingBelts = BELTS.filter(belt => trainingMoves.some(move => move.belt === belt));
@@ -380,7 +386,6 @@ function App() {
   const setTrainingResult = (result) => {
     setTrainingSession((current) => updateTrainingResult(current, selectedMoveId, result));
   };
-  const [adminGateOpen, setAdminGateOpen] = useState(false);
   const adminAuthed = Boolean(adminToken);
   const [adminCode, setAdminCode] = useState("");
   const [adminCheckStatus, setAdminCheckStatus] = useState("idle");
@@ -674,7 +679,7 @@ function App() {
   };
 
   const openAdmin = (event) => {
-    if (adminAuthed) {
+    if (adminAuthed && !adminExpired) {
       setView("admin");
       return;
     }
@@ -708,10 +713,11 @@ function App() {
       setAdminCheckStatus(accepted === null ? "rejected" : "unavailable");
       return;
     }
+    setAdminExpired(false);
     setAdminToken(accepted);
     closeAdminGate();
     setView("admin");
-    notify("Admin controls opened.");
+    shared.refresh();
   };
 
   const canOpponentRespond = (move, from = combat, npc = combat.npc) =>

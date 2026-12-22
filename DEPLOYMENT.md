@@ -14,9 +14,21 @@ The workflow runs the arena/persistence regression tests before publishing and w
 
 For a scoped release while other merged changes await publication, branch from the live `release.json` commit and merge the reviewed PR with a merge commit. A `Pages-Source: <full PR head SHA>` trailer in that merge commit selects its second parent for the production build. The workflow tests and builds that checkout, and the existing `github-pages` environment publishes from `main`. The live receipt identifies the deployed source in `commit` and the Actions revision in `workflowCommit`. Without the trailer the workflow builds the triggering revision as usual.
 
-## Device-local admin code
+## Shared move availability
 
-GitHub Pages builds read the `ADMIN_CODE_VERIFIER` Actions secret. To rotate the code, generate a random 16-byte salt as lowercase hex. Derive 32 bytes with PBKDF2-HMAC-SHA256 using 600,000 iterations, the trimmed code as the password and the UTF-8 salt text as the salt. Store `salt:hex_digest` in the secret and deploy. Local builds can set `VITE_ADMIN_CODE_VERIFIER` to the same format. The browser checks this verifier to open settings saved on the device.
+On jiuquest.com, Admin checks the existing access code with the JiuQuest Settings service. In Move availability, set Training, Arena and Insights independently and choose **Publish changes**. Edits stay in the open panel until published. Hiding a move preserves reps, belt progress and match history. Arena eligibility still depends on position, unlocks and the opponent's available responses. Hip Toss is an extra Training study. White belt basics default to Arena only.
+
+The game loads published settings on startup and checks for updates when a tab returns to the foreground, reconnects or stays visible for 30 seconds. If the service is unavailable, the game can use the last published copy on that device. Publishing requires a connection. Fighter data, music, opponents and scoring settings stay in the browser. Only the shared move flags and version go to the store.
+
+### Settings service
+
+The standalone Vercel project jiuquest-settings serves https://jiuquest-settings.vercel.app/api/move-availability using the connected private jiuquest-settings-blob store. It uses project identity via BLOB_STORE_ID. Publishing checks both the version and the stored ETag. The service has no fighter or music API.
+
+Run node tools/settings_release.mjs to generate the Vercel deployment files from the service and current curriculum. Deploy those files to the settings project when the API or supported move IDs change. Do this before publishing a game that uses new IDs. Deploy the game as usual through GitHub Pages. A GET should return availability and version. A PUT without a session from the game origin should return 401.
+
+Keep ADMIN_CODE_VERIFIER and ADMIN_SESSION_KEY in the production project's sensitive environment variables. To rotate access, generate a random 16-byte salt as lowercase hex. Derive 32 bytes with PBKDF2-HMAC-SHA256 using 600,000 iterations, the trimmed code as password and the UTF-8 salt text as salt. Save salt:hex_digest as ADMIN_CODE_VERIFIER and a fresh random 32-byte lowercase hex value as ADMIN_SESSION_KEY. Redeploy the service. Sessions last 30 minutes. The Pages build needs neither value.
+
+Run node tools/test_move_availability.mjs for the local two-device browser test. It supplies its own temporary verifier and simulated publisher. Local builds never publish to the production service.
 
 ## Arena artwork
 
