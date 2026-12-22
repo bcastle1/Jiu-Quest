@@ -4,7 +4,7 @@ import { animationSkinTone } from './animationCast.js';
 import { safeHexColor } from './athlete.js';
 import { hasFeminineBody } from './athleteBody.js';
 import { ATHLETE_HAIR_COLORS, athleteFace, athleteHeadOf, usesPresetHair } from './athleteHeadOptions.js';
-import { renderedAthleteSkinTone } from './athleteSkin.js';
+import { renderedAthleteSkinTone, studioSkinTone } from './athleteSkin.js';
 import { standInAppearance } from './athleteStandIn.js';
 import { classicFacialHair, selectedFacialHair } from './facialHair.js';
 
@@ -28,7 +28,7 @@ function studyHead(fighter) {
       face: fighter.gender === 'girl' ? 'tuya' : 'original',
       hair: classicCuts.get(fighter.hairStyle) ?? 'fringe',
       beard: classicFacialHair(fighter) ?? 'none',
-      skin: fighter.skinTone,
+      skin: studioSkinTone(fighter.skinTone),
       hairColor: fighter.hairColor,
     };
   }

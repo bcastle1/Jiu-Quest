@@ -66,15 +66,15 @@ export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialH
     else if (!video.paused) play();
     const still = new Image();
     still.src = video.poster;
-    const roles = [...(whiteFit ? ['white'] : []), ...(blueFit ? ['blue'] : [])];
+    // Studies already contain complete dressed athletes. Only the older
+    // registered clips have separate head and garment plates.
+    const roles = clip.skinTrack ? [] : [...(whiteFit ? ['white'] : []), ...(blueFit ? ['blue'] : [])];
+    const player = skinToneTransform({ athleteSkinTone: whiteTone });
+    const rival = skinToneTransform({ athleteFace: clip.skinTrack ? 'tuya' : 'original', athleteSkinTone: blueTone });
     Promise.all([
-      face ? loadClipFace(face, track, facialHair, whiteTone).catch(() => null) : null,
+      face && !clip.skinTrack ? loadClipFace(face, track, facialHair, whiteTone).catch(() => null) : null,
       loadClipBody(track, roles, () => { if (video.paused) draw(lastPresented); }).catch(() => null),
-      loadClipSkin(track, clip, [
-        skinToneTransform({ athleteSkinTone: whiteTone }),
-        skinToneTransform({ athleteSkinTone: blueTone }),
-        skinToneTransform({ athleteSkinTone: whiteTone }),
-      ]).catch(() => null),
+      loadClipSkin(track, clip, [player, rival, player]).catch(() => null),
       still.decode().then(() => still).catch(() => null),
     ]).then(([head, fitted, pigment, image]) => {
       if (!active) return;

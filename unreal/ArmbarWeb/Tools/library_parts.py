@@ -6,7 +6,7 @@ import struct
 import numpy as np
 
 from jacket_back import smooth_jacket
-from library_heads import head_parts
+from library_heads import SKIN_MIDTONE, head_parts
 from library_style import _block, _head, _patch
 from pack_armbar import ROOT, VERTEX
 
@@ -54,7 +54,13 @@ def clothing(rig):
             cut = (weight >= .025) & (local[:, 1] > -.049 + .10 * local[:, 2])
             cut |= (weight > .25) & (local[:, 1] > -.079) & (local[:, 2] > .045)
             tri = tri[~cut[tri].all(axis=1)]
-            rgba[:, :3] = np.clip(rgba[:, :3] * (160 / np.median(rgba[:, :3], axis=0)), 0, 255)
+            # The source has bright palms, soles and chest with a different
+            # white balance from the portraits. Retain creases and highlights
+            # without amplifying that cast when the player changes skin tone.
+            rgb = rgba[:, :3] * (160 / np.median(rgba[:, :3], axis=0))
+            light = rgb @ [.2126, .7152, .0722]
+            detail = np.clip(.38 * (light - 168) / 160, -.17, .075)
+            diffuse = 160 * SKIN_MIDTONE * (1 + detail[:, None]) + .1 * (rgb - light[:, None])
             # Tuck the torso's cut edge under the portrait. The portrait
             # texture includes shade under the jaw. Match it on the neck
             # and fade back into the original chest above the lapel opening.
@@ -62,8 +68,12 @@ def clothing(rig):
             neck = np.clip((y + .112) / .047, 0, 1) * np.clip((.10 - np.hypot(x, z)) / .025, 0, 1)
             inset = neck * np.clip((y + .080) / .04, 0, 1)
             p -= (.22 * inset)[:, None] * local[:, [0, 2]] @ bind[:3, [0, 2]].T
-            shade = np.array([116, 112, 124]) + .15 * (rgba[:, :3].astype(float) - 160)
-            rgba[:, :3] = np.rint(rgba[:, :3] + neck[:, None] * (shade - rgba[:, :3]))
+            # Overlap the cut under the chin when a fighter tucks the head.
+            throat = np.clip((y + .092) / .021, 0, 1) * np.clip((z - .026) / .019, 0, 1)
+            throat *= np.clip((.052 - abs(x)) / .024, 0, 1)
+            p += throat[:, None] * (.018 * bind[:3, 1] - .003 * bind[:3, 2])
+            shade = 160 * SKIN_MIDTONE * .92 + .15 * (rgb - 160)
+            rgba[:, :3] = np.rint(diffuse + neck[:, None] * (shade - diffuse))
         elif key == "belt":
             rgba[:, :3] = np.clip(rgba[:, :3].mean(axis=1, keepdims=True) * 4, 0, 255)
         else:

@@ -1,3 +1,4 @@
+import { animationSkinTone } from './animationCast.js';
 import { studyPair } from './studyCast.js';
 import { unrealClipViews } from './techniqueClips.js';
 import { unrealClipMoveId } from './techniqueIds.js';
@@ -22,10 +23,12 @@ function appearance(fighter, opponent) {
   if (new URLSearchParams(globalThis.location?.search).get('studies') === 'off') return null;
   const pair = studyPair(fighter, opponent);
   const [player, rival] = pair.map(spec => {
-    const jacket = spec.split('.')[8];
-    return { gi: jackets.get(jacket) ?? 'custom', swatch: '#' + jacket };
+    const fields = spec.split('.');
+    const jacket = fields[8];
+    return { gi: jackets.get(jacket) ?? 'custom', swatch: '#' + jacket, skin: '#' + fields[6] };
   });
-  return { pair, fragment: '#cast=' + pair.join('~'), fighter: player, opponent: rival };
+  const recolor = player.skin !== animationSkinTone('original') || rival.skin !== animationSkinTone('tuya');
+  return { pair, recolor, fragment: '#cast=' + pair.join('~'), fighter: player, opponent: rival };
 }
 
 const loadPlayer = () => import('./studyPlayer.js');
@@ -49,6 +52,7 @@ function studyTake(slug, moveId, media, poster = true) {
   return Object.freeze({
     ...media, slug, appearance, loadPlayer, moveId, durationSeconds: media.frames / media.fps,
     kind: 'film', camera: 'film', loops: false,
+    skinTrack: { name: `study-${slug}-${media.performerSide}` },
     video: `${path}.mp4`, poster: poster ? `${path}.webp` : undefined,
     viewerMB, viewer: viewerUrl(slug, media.performerSide),
   });

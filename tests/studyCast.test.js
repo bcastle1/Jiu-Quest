@@ -38,7 +38,7 @@ test('a saved pair keeps distinct outfits, head settings and earned or assigned 
 
 test('Classic and legacy rivals use their own hair, skin, emblem and stripe choices', () => {
   assert.equal(studyLook(defaultNpcs[1], 'opponent'),
-    'tuya.twisted-braids.none.lion.f8fbff.2.a86b4d.3b251b.f8fbff.151922.b47a52');
+    'tuya.twisted-braids.none.lion.f8fbff.2.b27c58.3b251b.f8fbff.151922.b47a52');
   const classic = createFighter({ look: 'classic', hairStyle: 'bald', classicFacialHair: 'moustache', athleteFace: 'vivian' });
   assert.deepEqual(studyLook(classic).split('.').slice(0, 4), ['original', 'shaved', 'moustache', 'triangle']);
   for (const emblem of customizationOptions.emblems) {

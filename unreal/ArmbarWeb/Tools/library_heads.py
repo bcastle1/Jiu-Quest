@@ -5,6 +5,8 @@ The two eye matrices follow the skeleton. Only the face uses the alpha channel
 as a tint mask. Its eye vertices are tagged 254 so the skin tint skips them.
 """
 
+import json
+
 import numpy as np
 from PIL import Image
 
@@ -15,6 +17,10 @@ from pack_armbar import Armbar
 ATHLETES = ASSETS / "unreal-athlete"
 FACES = ATHLETES / "animated-heads"
 BEARDS = ATHLETES / "facial-hair-geometry"
+NATIVE_TONES = json.loads((ASSETS.parents[1] / "src/unreal/animationSkinColors.json").read_text())
+# Both renderers multiply portrait RGB by selected/native and body RGB by
+# selected/160. Give them the same diffuse midtone before scene lighting.
+SKIN_MIDTONE = np.array([.84, .795, .84])
 
 # The card sections on these heads are the roster's authored donor grooms.
 # Shaved has no part. The four close cuts use the fitted scalp surface.
@@ -142,7 +148,25 @@ def _fit_neck(v, indices, rig):
     return v, indices
 
 
-def _face(rig, model):
+def _skin_detail(p, rgb, cheek):
+    # Preserve the portrait's local colour and shading relative to its cheeks.
+    # Limit excess blue in lip and eye shadows when lightening a dark atlas.
+    relative = rgb / np.maximum(cheek, 1)
+    light = relative @ [.55, .40, .05]
+    detail = light[:, None] + (relative - light[:, None]) * [.78, .78, .40]
+    detail[:, 1] = np.minimum(detail[:, 1], detail[:, 0] + .04)
+    detail[:, 2] = np.minimum(detail[:, 2], np.minimum(detail[:, 0] + .045, detail[:, 1] + .22))
+
+    # The original grooms also cast baked shadows below the hairline and
+    # over the ears. Keep the eyebrows and the shading inside the ear.
+    x, y, z = p.T
+    forehead = np.clip((y - .069) / .017, 0, 1)
+    ears = np.clip((abs(x) - .056) / .013, 0, 1) * np.clip((.052 - z) / .026, 0, 1)
+    coverage = np.maximum(forehead * .93, ears * .78)
+    return np.clip(detail + coverage[:, None] * np.maximum(.98 - detail, 0), 0, 1.18)
+
+
+def _face(rig, model, face):
     q = model.doc["meshes"][0]["primitives"][0]
     p, n, uv, tri = _primitive(model, q)
     rgba = model.colors(q, len(p))
@@ -158,6 +182,9 @@ def _face(rig, model):
     fade = np.minimum(1, blend * 1.4)[:, None]
     scalp = skin + (rgba[:, :3] - skin) * (.16 * (1 - pigment[:, None]))
     rgba[:, :3] = np.clip(rgba[:, :3] * (1 - fade) + scalp * fade, 0, 255)
+    native = np.array(list(bytes.fromhex(NATIVE_TONES[face][1:])))
+    detail = _skin_detail(p[~eyes], rgba[~eyes, :3], skin)
+    rgba[~eyes, :3] = np.rint(detail * SKIN_MIDTONE * native)
     factor = blend[:, None]
     p = p * (1 - factor) + (CENTRE + _surface(direction)) * factor
     n = _unit(n * (1 - factor) + _unit(direction / RADII) * factor)
@@ -298,7 +325,7 @@ def _beards(rig, face):
 def head_parts(rig):
     """Yield (part name, VERTEX array, flat uint32 indices) in local joint order."""
     for source in sorted(FACES.glob("*.glb")):
-        yield "face-" + source.stem, *_face(rig, Armbar(source))
+        yield "face-" + source.stem, *_face(rig, Armbar(source), source.stem)
         yield from _beards(rig, source.stem)
     for style in (*GROOMS, *CLOSE_CUTS):
         yield "hair-" + style, *_haircut(rig, style)

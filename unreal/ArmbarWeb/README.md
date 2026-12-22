@@ -22,7 +22,10 @@ After building the Unreal Editor target, put FFmpeg and ffprobe on `PATH` and re
 ~~~powershell
 python unreal/ArmbarWeb/Tools/render_studies.py
 node tools/publish_straight_arm_lock_film.mjs --pin-study
+python unreal/ArmbarWeb/Tools/build_study_skin_masks.py
 ~~~
+
+The final command uses a temporary Unreal capture to identify each fighter's visible skin in every frame. Keep the resulting 36 small PNG sheets with their matching films. The in-game video fallback uses them to tint the face, neck, hands and feet as the fighters move. Rerun this command whenever the motion, camera or skin coverage changes. The 3D players share the portrait and body colors baked by the wardrobe packer.
 
 ## Published viewer
 

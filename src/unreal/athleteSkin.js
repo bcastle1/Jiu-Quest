@@ -1,8 +1,11 @@
 import nativeTones from './animationSkinColors.json' with { type: 'json' };
 
-export function selectedAthleteSkinTone(fighter) {
-  const tone = fighter?.athleteSkinTone;
+function validTone(tone) {
   return typeof tone === 'string' && /^#[\da-f]{6}$/i.test(tone) ? tone.toLowerCase() : null;
+}
+
+export function selectedAthleteSkinTone(fighter) {
+  return validTone(fighter?.athleteSkinTone);
 }
 
 const channel = (hex, i) => parseInt(hex.slice(i * 2 + 1, i * 2 + 3), 16);
@@ -14,9 +17,13 @@ const studioTones = {
   '#6f432f': '#916346', '#3d241b': '#724a32', '#120805': '#563624',
 };
 
-export function renderedAthleteSkinTone(fighter) {
-  const selected = selectedAthleteSkinTone(fighter);
+export function studioSkinTone(value) {
+  const selected = validTone(value);
   return studioTones[selected] ?? selected;
+}
+
+export function renderedAthleteSkinTone(fighter) {
+  return studioSkinTone(fighter?.athleteSkinTone);
 }
 
 // Keep photographic highlights and shadow detail as the midtones change.
