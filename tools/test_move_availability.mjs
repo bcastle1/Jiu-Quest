@@ -44,11 +44,11 @@ async function device(mobile = false) {
     }
     return route.fulfill({ json: published });
   });
-  if (!mobile) await page.addInitScript(() => {
+  await page.addInitScript(fresh => {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
-      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress: { 'rear-naked-choke': 7 } }],
+      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress: fresh ? {} : { 'rear-naked-choke': 7 } }],
     }));
-  });
+  }, mobile);
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   const press = target => mobile ? target.tap() : target.click();
   const go = name => press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }));
