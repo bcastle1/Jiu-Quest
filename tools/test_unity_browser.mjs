@@ -7,7 +7,7 @@ import { arch, cpus, platform, release, totalmem } from 'node:os';
 import { chromium } from 'playwright';
 import { moves as curriculumMoves } from '../src/data/curriculum.js';
 import { installUnityStartupTelemetry } from './unity_startup_telemetry.mjs';
-import { serveBrowserAsset, prepareBrowserAssets, createBrowserAssetTrace } from './browser_asset_response.mjs';
+import { serveBrowserAsset, preparePreviewAssets, createBrowserAssetTrace } from './browser_asset_response.mjs';
 import { runnerNetwork } from './runner_network.mjs';
 
 const artifacts = resolve(process.env.JIUQUEST_BROWSER_ARTIFACTS || 'tmp/browser');
@@ -87,7 +87,7 @@ async function staticSite() {
   if (!Array.isArray(sourceManifest.supportedMoves) || sourceManifest.supportedMoves.length !== 16
     || sourceManifest.supportedMoves.some(move => typeof move !== 'string' || !/^[a-z_]+$/.test(move)))
     throw new Error('Expected the 16 canonical GLBs before starting the browser.');
-  const prepared = await prepareBrowserAssets(sourceManifest.supportedMoves.map(move => resolve(root, 'unity/StreamingAssets/Bjj', move + '.glb')));
+  const prepared = await preparePreviewAssets(root, sourceManifest.supportedMoves);
   serverAssetTrace.evidence.preparation = prepared.evidence;
   server = createServer(async (request, response) => {
     const trace = serverAssetTrace.begin(response);

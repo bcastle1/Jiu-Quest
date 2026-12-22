@@ -6,7 +6,7 @@ import { skinToneTransform, tintSkinPixels } from './athleteSkin.js';
 import { needsStandingFacialHair, standingFacialHair } from './standingFacialHair.js';
 import { applyClassicStanceLook, classicStandingHeadMask, standingExposedBody, standingSourceFighter } from './classicStanceLook.js';
 import { applyPresentation, bareStandingFighter, composeNamedStance, prepareNamedStance } from './namedStanceAppearance.js';
-import { referenceNeckFit } from './standingPoseFit.js';
+import { referenceNeckFit, standingShoulderFit } from './standingPoseFit.js';
 import { hasFeminineBody } from './athleteBody.js';
 import { fitStandingRole } from './standingBodyFit.js';
 
@@ -176,6 +176,11 @@ function poseImages() {
 }
 
 export function createStanceWardrobe(cast) {
+  // Fit the assembled jacket once per pose before either motion sampler
+  // runs. Keep the original neutral pixels for skin and face registration.
+  const shoulderImages = poseImages();
+  const fitShoulders = (surface, shot) => applyPresentation(surface, standingShoulderFit(shot),
+    { makeCanvas, loadImage: shoulderImages });
   const neutral = new Map();
   const neutralFrame = (camera, swapRoles = false, appearance = 'dressed') => {
     const key = camera + (swapRoles ? '-reversed-' : '-') + appearance;
@@ -203,7 +208,7 @@ export function createStanceWardrobe(cast) {
     if (shot.wardrobe) {
       prefetched.delete(shot.wardrobe);
       return composeNamedStance(shot, cast, {
-        neutralFrame, loadImage, makeCanvas,
+        neutralFrame, loadImage, makeCanvas, fitShoulders,
         tintGarments: (ctx, still, picture, actors) => drawGarments(ctx, still, picture, actors, loadImage),
       }, previous?.prepared);
     }
@@ -227,6 +232,7 @@ export function createStanceWardrobe(cast) {
     }
     ctx.globalCompositeOperation = 'source-in';
     ctx.drawImage(studio, 0, 0);
+    await fitShoulders(surface, shot);
     // The greeting's motion field eases the reference fit into the moving bow.
     return shot.camera === 'side' && shot.moveId === 'standing_stance'
       ? applyPresentation(surface, referenceNeckFit, { makeCanvas, loadImage }) : surface;

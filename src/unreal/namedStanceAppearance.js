@@ -179,25 +179,34 @@ async function tintSkin(ctx, neutral, skin, loadImage) {
 export async function applyPresentation(surface, correction, { makeCanvas, loadImage }) {
   if (!correction) return surface;
   const map = await loadImage(correction.grid);
-  const mapCanvas = makeCanvas(map.width, map.height);
+  const tile = correction.tile ?? [0, 0, map.width, map.height];
+  const [, , mapWidth, mapHeight] = tile;
+  const mapCanvas = makeCanvas(mapWidth, mapHeight);
   const reader = mapCanvas.getContext('2d', { willReadFrequently: true });
-  reader.drawImage(map, 0, 0);
-  const field = reader.getImageData(0, 0, map.width, map.height).data;
+  reader.drawImage(map, ...tile, 0, 0, mapWidth, mapHeight);
+  const field = reader.getImageData(0, 0, mapWidth, mapHeight).data;
   const ctx = surface.getContext('2d', { willReadFrequently: true });
   const { width, height } = surface;
-  const original = ctx.getImageData(0, 0, width, height);
-  const result = new ImageData(new Uint8ClampedArray(original.data), width, height);
   const [left, top, right, bottom] = correction.bounds;
+  // The bow has many pose changes. Read only the fitted area and the
+  // neighboring pixels that the displacement field can sample.
+  const pad = Math.ceil(128 * correction.scale) + 1;
+  const x0 = Math.max(0, left - pad), y0 = Math.max(0, top - pad);
+  const stride = Math.min(width, right + pad) - x0;
+  const rows = Math.min(height, bottom + pad) - y0;
+  const original = ctx.getImageData(x0, y0, stride, rows);
+  const result = new ImageData(new Uint8ClampedArray(original.data), stride, rows);
+  const pixel = (x, y) => ((y - y0) * stride + x - x0) * 4;
   function address(value, limit) {
     return Math.max(0, Math.min(limit - 1, value));
   }
-  const xScale = (map.width - 1) / width, yScale = (map.height - 1) / height;
+  const xScale = (mapWidth - 1) / width, yScale = (mapHeight - 1) / height;
   for (let y = top; y < bottom; y++) {
     const gy = (y + .5) * yScale, iy = Math.floor(gy), ay = gy - iy;
     for (let x = left; x < right; x++) {
       const gx = (x + .5) * xScale, ix = Math.floor(gx), ax = gx - ix;
-      const offset = (iy * map.width + ix) * 4;
-      const below = offset + map.width * 4;
+      const offset = (iy * mapWidth + ix) * 4;
+      const below = offset + mapWidth * 4;
       const fieldAt = ch => ((field[offset + ch] * (1 - ax) + field[offset + 4 + ch] * ax) * (1 - ay)
         + (field[below + ch] * (1 - ax) + field[below + 4 + ch] * ax) * ay - 128) * correction.scale;
       const dx = fieldAt(0), dy = fieldAt(1);
@@ -206,16 +215,16 @@ export async function applyPresentation(surface, correction, { makeCanvas, loadI
       const fx = Math.floor(px), fy = Math.floor(py);
       const nx = address(fx + 1, width), ny = address(fy + 1, height);
       const rx = px - fx, ry = py - fy;
-      const upperLeft = (fy * width + fx) * 4, upperRight = (fy * width + nx) * 4;
-      const lowerLeft = (ny * width + fx) * 4, lowerRight = (ny * width + nx) * 4;
-      const target = (y * width + x) * 4;
+      const upperLeft = pixel(fx, fy), upperRight = pixel(nx, fy);
+      const lowerLeft = pixel(fx, ny), lowerRight = pixel(nx, ny);
+      const target = pixel(x, y);
       for (let ch = 0; ch < 4; ch++) {
         result.data[target + ch] = (original.data[upperLeft + ch] * (1-rx) + original.data[upperRight + ch] * rx) * (1-ry)
           + (original.data[lowerLeft + ch] * (1-rx) + original.data[lowerRight + ch] * rx) * ry;
       }
     }
   }
-  ctx.putImageData(result, 0, 0);
+  ctx.putImageData(result, x0, y0, left - x0, top - y0, right - left, bottom - top);
   return surface;
 }
 
@@ -312,6 +321,7 @@ export async function composeNamedStance(shot, cast, helpers, prepared) {
     }
   }
   for (const actor of roles) await transferHead(ctx, actor, helpers, roles, shot);
+  await helpers.fitShoulders(surface, shot);
   return applyPresentation(surface, wardrobe.presentation, helpers);
 }
 

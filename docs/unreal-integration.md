@@ -312,7 +312,15 @@ The lower player’s face in the opening was finished against the existing JiuQu
 
 For future 3D renders, `python tools/revise_straight_arm_lock_head.py <original.ma> <revised.ma>` creates an editable copy of the supplier’s Maya scene. Three animation curves control the receiving athlete’s head pitch, head turn and neck pitch. They return to the original motion by Maya frame 191.
 
-For normal playback, [rebuild the fitted studies](../unreal/ArmbarWeb/README.md) and run `node tools/publish_straight_arm_lock_film.mjs --pin-study` to record the hashes of the two mounted videos and posters in `src/unreal/mountedStudy.json`. The separate `?studies=off` preview uses the original films in `src/unreal/straightArmLockFilm.json`. Their face masks are registered to those exact frames. Both surfaces resolve their media through `gameplayClipViews`.
+For normal playback, [rebuild the fitted studies](../unreal/ArmbarWeb/README.md) and run `node tools/publish_straight_arm_lock_film.mjs --pin-study` to record the hashes of the two mounted videos and posters in `src/unreal/mountedStudy.json`. The separate `?studies=off` preview uses the alternate camera and registered face masks from the movies pinned in `src/unreal/straightArmLockFilm.json`. Both surfaces resolve their media through `gameplayClipViews`.
+
+### Legacy shoulder fit, 2026-12-22
+
+The legacy Unity and Three.js previews share the fitted arm tracks generated from the 16 paired clips by `tools/legacy_shoulders.mjs`. The build publishes one versioned set for both classic and personalized fighters. The verified Unity archive and the source rigs stay unchanged.
+
+For the older fixed-camera films, use the source footage from `9f1246b` to avoid fitting a jacket twice. Run `python tools/fit_legacy_film_shoulders.py <source> <out>` with the two mounted MP4s, Double Leg video and poster, and `double-leg-occlusion.webp` in the source folder. The tool projects the mounted study's shoulder movement through the original shot and uses the Double Leg's own entry, lift and landing timings. Use `python tools/fit_leg_hook_shoulders.py <out>` in a separate folder for Leg Hook.
+
+Pin the revised media and face registrations together. Regenerate the matching garment and skin layers with `build_straight_arm_lock_body.py`, `build_takedown_body_plates.py` and `build_clip_skin_masks.py`. Check the legacy Training views and both mounted winners with `node tools/test_unreal_clip_faces.mjs` and `node tools/test_mounted_armbar_clip.mjs`. The two takedowns retain their draft status.
 
 Training offers playback speeds and a frame scrubber. In the Arena, **Final exchange** reopens the technique after the match celebration. The browser check in `tools/test_mounted_armbar_clip.mjs` exercises Training, player and rival wins, mobile layouts, reduced motion and the unavailable-media fallback.
 

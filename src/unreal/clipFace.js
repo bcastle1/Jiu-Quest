@@ -12,10 +12,10 @@ function registered(frames, fps, name) {
     loadBody:() => import(`./clipFaceTracks/body-${name}.json`) };
 }
 const tracks = new Map([
-  ['7f382d14aba50babfa33d7476d02962adcb1794b2464792c25952d0c368c464a', registered(126, 30, 'double-leg')],
-  ['0cc24f30fffc1d684ca1e5f589836470a87cbf42351e9df9dcea81d9ef474330', registered(99, 30, 'leg-hook')],
-  ['5e304e32efcb6233328bcfc32bbdd979bc3ed6574d83a72cbde38b347263e733', registered(321, 24, 'film-fighter')],
-  ['74dcd4121fb6c7fe9e800d302cbf5c68748d8c6ed11c30a9babca598de1f9ed0', registered(321, 24, 'film-opponent')],
+  ['3a638df2fb6e61d3e9b5881277bd118a3e850cc340bfb73a8aaa2aa2abc9cb3e', registered(126, 30, 'double-leg')],
+  ['6d8c6cbcf295f0f35629d041754eeefbae84af4ef594aa648c42582d9a5572d3', registered(99, 30, 'leg-hook')],
+  ['30c11cc4c3d894b7138a76d3a812eda7775b0fbf46ad78f75384d449e02e2464', registered(321, 24, 'film-fighter')],
+  ['454962c077482aebde992c1bf093501a7fdb0ae1142b89cfb3c0f4f8ede7fb13', registered(321, 24, 'film-opponent')],
 ]);
 const radians = degrees => degrees * Math.PI / 180;
 

@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { ATHLETE_FACES } from '../src/unreal/athleteHeadOptions.js';
 import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import { animationCastVariant } from '../src/unreal/animationCast.js';
-import { fitFace, prepareCast, unpackGlb } from './animation_cast_models.mjs';
+import { fitFace, prepareCast, unpackGlb, jsonGlb } from './animation_cast_models.mjs';
+import { fitLegacyShoulders } from './legacy_shoulders.mjs';
 
 const root = fileURLToPath(new URL('../public/', import.meta.url));
 const dir = '/assets/animation-cast/';
@@ -33,7 +34,7 @@ export default function animationCastModels() {
   }
   for (const path of ['assets/unreal-athlete/animated-heads','assets/unreal-athlete/face-angles',
     'assets/unreal-athlete/film-head-angles','assets/unreal-athlete/facial-hair-geometry','assets/unreal-athlete/facial-hair','assets/unreal-athlete/facial-hair-angles','assets/clip-face-tracks','assets/orbit']) addTree(resolve(root,path));
-  for (const file of ['./vite_animation_cast.mjs','./animation_cast_models.mjs','../src/unreal/animationCast.js','../src/unreal/animationSkinColors.json']) {
+  for (const file of ['./vite_animation_cast.mjs','./animation_cast_models.mjs','./legacy_shoulders.mjs','./readPairedPose.mjs','../src/unreal/animationCast.js','../src/unreal/animationSkinColors.json']) {
     fingerprint.update(readFileSync(new URL(file,import.meta.url)));
   }
   fingerprint.update(readFileSync(new URL('../public/jiuquest-cast-worker.js',import.meta.url)));
@@ -41,6 +42,20 @@ export default function animationCastModels() {
   fingerprint.update(readFileSync(new URL('../releases/unity/release.json',import.meta.url)));
   const version = fingerprint.digest('hex').slice(0,16);
   const folder = dir+version+'/';
+  // Share one fitted GLB across Classic, custom appearances and the older
+  // Three.js URLs. Leave the Unity release archive and its inputs immutable.
+  const motion = '/animations/'+version+'/Bjj/';
+  const fitted = new Map();
+  function model(name) {
+    if (name === 'opening.glb') return { url: models.get(name), source: unpackGlb(read(models.get(name))) };
+    if (!fitted.has(name)) {
+      const url = motion + name;
+      const source = unpackGlb(fitLegacyShoulders(read(models.get(name))));
+      const { template } = prepareCast(source, posix.relative('/animations/bjj/',url), null);
+      fitted.set(name, { url, source, alias: jsonGlb(template) });
+    }
+    return fitted.get(name);
+  }
   const variants = new Map();
   for (const face of [...faceIds, null]) {
     for (const role of ['lead', 'other']) {
@@ -57,10 +72,10 @@ export default function animationCastModels() {
   function make({ headRole, fittedRoles }, name) {
     const key = [name, headRole, ...fittedRoles].join('/');
     if (!prepared.has(key)) {
-      const original = models.get(name);
+      const { url, source } = model(name);
       // Every variant has the same nesting depth under the shared asset directory.
       const stem = folder+'person/role/Bjj/';
-      const cast = prepareCast(unpackGlb(read(original)), posix.relative(stem,original), headRole, name==='opening.glb', fittedRoles);
+      const cast = prepareCast(source, posix.relative(stem,url), headRole, name==='opening.glb', fittedRoles);
       cast.collarUrl = folder+'collars/'+digest(cast.collar)+'.bin';
       collars.set(cast.collarUrl, cast.collar);
       prepared.set(key, cast);
@@ -99,9 +114,12 @@ export default function animationCastModels() {
     configureServer(server) {
       server.middlewares.use((req,res,next)=>{
         const url = new URL(req.url,'http://localhost').pathname;
-        if (!url.startsWith(dir)) return next();
+        if (!url.startsWith(dir) && !url.startsWith('/animations/')) return next();
         try {
-          const bytes = collars.get(url) || wrapper(url);
+          const name = posix.basename(url);
+          const clip = models.has(name) && name !== 'opening.glb';
+          const bytes = clip && url === motion + name ? model(name).source.bytes
+            : clip && url === models.get(name) ? model(name).alias : collars.get(url) || wrapper(url);
           if (!bytes) return next();
           res.setHeader('Cache-Control','no-store');
           res.setHeader('Content-Type',url.endsWith('.glb')?'model/gltf-binary':'application/octet-stream');
@@ -112,17 +130,23 @@ export default function animationCastModels() {
     closeBundle() {
       if (!dist) return;
       // Offsets must describe the exact bytes Vite copied into this release.
-      sourceDir = dist; prepared.clear(); faces.clear(); collars.clear();
+      sourceDir = dist; prepared.clear(); faces.clear(); collars.clear(); fitted.clear();
       function write(url, bytes) {
         const file = resolve(dist,'.'+url);
         mkdirSync(dirname(file),{recursive:true}); writeFileSync(file,bytes);
       }
       for (const name of models.keys()) {
+        if (name !== 'opening.glb') {
+          const clip = model(name);
+          write(clip.url, clip.source.bytes);
+          write(models.get(name), clip.alias);
+        }
         for (const variant of variants.keys()) {
           const url = folder+variant+'/Bjj/'+name;
           write(url,wrapper(url));
         }
         prepared.clear();
+        fitted.clear();
       }
       for (const [url,bytes] of collars) write(url,bytes);
     },

@@ -1,5 +1,5 @@
-import { extname } from 'node:path';
-import { readFile, stat } from 'node:fs/promises';
+import { extname, resolve } from 'node:path';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -17,6 +17,12 @@ function acceptsGzip(header = '') {
 
 const timestamp = () => ({ monotonicMs: performance.now(), epochMs: performance.timeOrigin + performance.now(), cpu: process.cpuUsage() });
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+export async function preparePreviewAssets(root, moves) {
+  const versions = (await readdir(resolve(root, 'animations'))).filter(dir => /^[a-f0-9]{16}$/.test(dir));
+  if (versions.length !== 1) throw new Error('Expected one published motion version.');
+  return prepareBrowserAssets(moves.map(move => resolve(root, 'animations', versions[0], 'Bjj', move + '.glb')));
+}
 
 // A fixed local build is immutable during this suite, just like its deployed
 // CDN entities. Prepare only the canonical 16 GLBs before Chromium starts;

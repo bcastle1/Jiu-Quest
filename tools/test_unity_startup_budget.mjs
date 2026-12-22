@@ -28,7 +28,7 @@ try {
   let requestObserved;
   const firstRequest = new Promise((resolveRequest) => { requestObserved = resolveRequest; });
   const gate = new Promise((resolveGate) => { releaseGlb = resolveGate; });
-  await page.route('**/unity/StreamingAssets/Bjj/double_leg.glb*', async (route) => {
+  await page.route('**/animations/*/Bjj/double_leg.glb*', async (route) => {
     report.glbRequestedAtUtc = new Date().toISOString(); requestObserved();
     await gate; await route.continue();
   });

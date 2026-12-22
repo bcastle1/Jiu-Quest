@@ -43,7 +43,7 @@ try {
   page.on('response', response => {
     const pathname = new URL(response.url()).pathname;
     if (response.ok()) paths.push(pathname);
-    else if (response.status() >= 400 && /animation-cast|animated-heads|\/unity\//.test(pathname)) badAssets.push([pathname, response.status()]);
+    else if (response.status() >= 400 && /animation-cast|animated-heads|\/unity\/|\/animations\//.test(pathname)) badAssets.push([pathname, response.status()]);
   });
 
   async function ready(stage, id) {
@@ -92,9 +92,11 @@ try {
     await ready(stage, id);
     console.log('Unity Training ready for ' + id);
     const requests = paths.slice(mark);
+    assert.ok(requests.some(url => /^\/animations\/[a-f0-9]{16}\/Bjj\/rear_naked_choke\.glb$/.test(url)),
+      id + ' uses the fitted shoulder motion');
     if (id === 'classic') {
       assert.ok(requests.every(url => !url.includes('/animation-cast/')), 'A Classic profile uses its original Unity pipeline');
-      assert.ok(requested(requests, '/Bjj/rear_naked_choke.glb'), 'Unity loads the original Classic clip');
+      assert.ok(requested(requests, '/Bjj/rear_naked_choke.glb'), 'Unity loads the Classic clip');
       continue;
     }
     assertLoaded(requests, id, 'lead', 'rear_naked_choke');

@@ -9,7 +9,7 @@ import { needsStandingFacialHair } from '../unreal/standingFacialHair.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import { illustratedStandIn } from '../unreal/athleteStandIn.js';
 import { drawNeutral } from '../unreal/stanceCanvas.js';
-import { referenceNeckFit } from '../unreal/standingPoseFit.js';
+import { referenceNeckFit, referenceShoulders } from '../unreal/standingPoseFit.js';
 import { chooseUnrealPositionStill } from '../unreal/positionStills.js';
 import UnrealPositionStill, { useUnrealPositionStill } from './UnrealPositionStill.jsx';
 import './GrapplingSnapshotStage.css';
@@ -119,7 +119,9 @@ export default function GrapplingSnapshotStage({ state, fighter, opponent, fight
       <filter id={neckFilter} x="0" y="0" width="1" height="1" filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
         <feImage href={referenceNeckFit.grid} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="neck-field" />
         <feDisplacementMap in="SourceGraphic" in2="neck-field" x=".26" y="0" width=".24" height=".33" xChannelSelector="R" yChannelSelector="G" scale={referenceNeckFit.fraction} result="fitted" />
-        <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="fitted" /></feMerge>
+        <feMerge result="collar"><feMergeNode in="SourceGraphic" /><feMergeNode in="fitted" /></feMerge>
+        <feImage href={referenceShoulders} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="shoulder-field" />
+        <feDisplacementMap in="collar" in2="shoulder-field" xChannelSelector="R" yChannelSelector="G" scale=".06" />
       </filter>
     </svg>}
     <div className="snapshot-image-wrap" key={`${sceneKey}-${replay}`} style={fitNeck && status === 'ready' ? { filter: `url("#${neckFilter}")` } : undefined}>

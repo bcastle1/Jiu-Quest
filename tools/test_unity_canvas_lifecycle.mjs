@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
-import { serveBrowserAsset, prepareBrowserAssets, createBrowserAssetTrace } from './browser_asset_response.mjs';
+import { serveBrowserAsset, preparePreviewAssets, createBrowserAssetTrace } from './browser_asset_response.mjs';
 import { installUnityStartupTelemetry } from './unity_startup_telemetry.mjs';
 import { runnerNetwork } from './runner_network.mjs';
 
@@ -21,7 +21,7 @@ try {
   const manifest = JSON.parse(await readFile(resolve(root, 'unity/build-manifest.json'), 'utf8'));
   assert.equal(manifest.supportedMoves.length, 16);
   assert.ok(manifest.supportedMoves.every(move => typeof move === 'string' && /^[a-z_]+$/.test(move)));
-  const prepared = await prepareBrowserAssets(manifest.supportedMoves.map(move => resolve(root, 'unity/StreamingAssets/Bjj', move + '.glb')));
+  const prepared = await preparePreviewAssets(root, manifest.supportedMoves);
   serverAssetTrace.evidence.preparation = prepared.evidence;
   server = createServer(async (request, response) => {
     const trace = serverAssetTrace.begin(response);

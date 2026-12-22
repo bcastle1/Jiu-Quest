@@ -1,5 +1,18 @@
 import fit from './standingFit.json' with { type: 'json' };
 import eyeTiles from './standingEyeTiles.json' with { type: 'json' };
+import shoulders from './standingShoulders.json' with { type: 'json' };
+
+// The opening and closing keys of the greeting use the same neutral side
+// registration as wrestling. Named poses use the exact wardrobe photograph.
+const shoulderAtlas = new URL('./standingShoulders.png', import.meta.url).href;
+export const referenceShoulders = new URL('./standingShoulderReference.png', import.meta.url).href;
+
+export function standingShoulderFit(shot) {
+  const key = shot.wardrobe ? shot.wardrobe.base.split('/').pop() : shot.camera;
+  if (!shoulders[key]) return null;
+  const [x, y, ...bounds] = shoulders[key];
+  return { grid: shoulderAtlas, tile: [x, y, 271, 181], scale: .25, bounds };
+}
 
 // These fitted plates and gaze tiles were photographed against the previous side pose.
 const fittedSequence = '/Game/StandingPortrait_20261205_v3final/LS_StandingReference';
