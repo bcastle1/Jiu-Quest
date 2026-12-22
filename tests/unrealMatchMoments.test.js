@@ -285,7 +285,7 @@ test('the Arena asks the stage for the greeting only at the idle standing start,
   assert.match(arena, /const greetingStage = matRef\.current\?\.querySelector\('\.unreal-clip-stage\[data-kind="moment"\]'\);\r?\n\s+if \(greetingStage\?\.contains\(document\.activeElement\)\) chooseRef\.current\?\.focus\(\{ preventScroll: true \}\);\r?\n\s+endGreeting\(\);/);
   assert.doesNotMatch(arena, /matRef\.current\?\.contains\(/);
   const stanceChange = /onChange=\{\(stance\) => \{([\s\S]*?)\n\s*\}\}/.exec(arena)?.[1] ?? '';
-  assert.match(stanceChange, /\bshowNamedStance\(stance\);[\s\S]*?\bonStanceChange\(stance\);[\s\S]*?\bendGreeting\(\);/);
+  assert.match(stanceChange, /\bonStanceChange\(stance\);[\s\S]*?\bendGreeting\(\);/);
   assert.equal(arena.match(/\bendGreeting\(\)/g).length, 2, 'when the greeting is over, and when the stance changes');
   // A new opponent resets the match without it.
   const reset = /const changeOpponent = \(event\) => \{(?<body>[\s\S]*?)\n {2}\};/.exec(arena)?.groups.body;
@@ -1189,7 +1189,7 @@ test('the picture chosen for a finished match is kept with the match: it still s
   findElement(draw(), (node) => node.type === 'select' && node.props['aria-label'] === 'Choose opponent').props.onChange({ target: { value: RIVAL.id } });
   assert.deepEqual([match.combat.result, match.combat.resultView, match.combat.phase], [null, null, 'idle']);
   tree = draw();
-  assert.equal(findElement(header(tree), node => node.props?.['aria-label'] === 'Standing view').props.role, 'group');
+  assert.equal(header(tree), null, 'switching opponents returns to the stance without a view toggle');
   assert.equal(asked(tree), null);
 
   // No toggle, and nothing kept, for a match whose moment is not published, for one whose front

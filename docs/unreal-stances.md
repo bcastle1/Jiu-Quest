@@ -16,7 +16,7 @@ The active IDs are `wrestling`, `boxing`, `karate`, `muay_thai` and `sambo`. Wre
 
 The Arena's side and front wrestling loops use the paired Unreal camera renders. Both athletes have a closer-fitting gi across the back of the shoulders. Their heads tip slightly and their eyes meet. The indoor-dojo greeting settles into the side view. The Unreal catalog keeps the original accepted greeting as its source.
 
-**Stance animation** shows the selected fighter and rival with their saved faces, hairstyles, hair colors and gear. The side and front views each use their own Unreal camera captures. The default stance uses the lowered shoulders, forward upper backs and open hands of the reference pose. **Your fighters** holds the pair still. Selecting a named stance returns to the animation. Reduced motion opens on the first frame with a Play control.
+The Arena shows the selected fighter and rival in their animated stances with their saved faces, hairstyles, hair colors and gear. The side and front views each use their own Unreal camera captures. The default stance uses the lowered shoulders, forward upper backs and open hands of the reference pose. Reduced motion opens on the first frame with a Play control.
 
 The paired pose and fingers are recorded in `tools/unreal_standing_portrait.json`. The native wardrobe passes distinguish each actor’s body, jacket, trousers, belt and hair. `tools/build_stance_motion_manifest.py` binds those camera registrations to their verified native motion. The six fitted body presets use measurements from the same camera as the garment and silhouette. The greeting also samples the fingers and sleeves as the wrists turn. `tools/standing_motion_receipts.json` records the source frames and rig comparisons.
 

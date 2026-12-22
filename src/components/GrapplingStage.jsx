@@ -25,7 +25,7 @@ const IDLE_CLIP = Object.freeze({ moveId: 'standing_stance', label: 'Standing st
 // id when the moment is over or cannot be shown here. All five are taken out
 // here, so the engine stages below receive exactly the props they always
 // received.
-export default function GrapplingStage({ idleStanding = false, showStandingFighters = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, illustrated = false, ...props }) {
+export default function GrapplingStage({ idleStanding = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, illustrated = false, ...props }) {
   const local = localUnrealAllowed(window.location.href, import.meta.env.DEV);
   const [engine, setEngine] = useState(() => resolveCombatRenderer(window.location.href, { development: import.meta.env.DEV, configuredEngine: import.meta.env.VITE_COMBAT_ENGINE }));
   // The person's choice of view and speed outlives the remount on a new move.
@@ -55,10 +55,9 @@ export default function GrapplingStage({ idleStanding = false, showStandingFight
   // An illustration also covers a film whose files failed to load. Never
   // substitute a different engine's animation for the selected lesson.
   const stage = illustrated ? props.fallback : engine === 'unreal' ? <UnrealGrapplingStage {...props} moveId={idleStanding ? IDLE_CLIP.moveId : props.moveId} moveLabel={idleStanding ? IDLE_CLIP.label : props.moveLabel} /> : engine === 'unity' ? <UnityGrapplingStage {...props} /> : props.fallback;
-  // Both standing views use the selected pair. The local Unreal preview renders its own scene.
+  // The local Unreal preview renders its own standing scene.
   const idle = stanceLoop(props.fighter?.stance, props.opponent?.stance);
-  const personalized = idleStanding && showStandingFighters && engine !== 'unreal';
-  const idleClip = idleStanding && !personalized && engine !== 'unreal' && findUnrealClip(idle.moveId, idle.performerSide);
+  const idleClip = idleStanding && engine !== 'unreal' && findUnrealClip(idle.moveId, idle.performerSide);
   if (!idleClip && stanceCamera !== null) setStanceCamera(null);
   if (!idleClip && stancePlays !== null) setStancePlays(null);
   // The view the loop is showing: the one the person chose where this loop has
@@ -77,7 +76,7 @@ export default function GrapplingStage({ idleStanding = false, showStandingFight
     ? <UnrealClipStage key="stance" moveId={idle.moveId} performerSide={idle.performerSide} mirrored={idle.mirrored} opponentMoveId={idle.opponentMoveId} opponentPerformerSide={idle.opponentPerformerSide} moveLabel={IDLE_CLIP.label} camera={stanceCamera} onCameraChange={setStanceCamera} wantsPlay={stancePlays} onWantsPlayChange={setStancePlays} opening={handover} fighterBelt={props.fighterBelt} opponentBelt={props.opponentBelt} fighter={props.fighter} opponent={props.opponent} compact={props.compact} fallback={props.fallback} />
     : picture && picture.kind === 'clip'
       ? <UnrealClipStage key={`technique:${picture.moveId}:${picture.performerSide}:${props.signal ?? ''}`} kind="technique" moveId={picture.moveId} performerSide={picture.performerSide} trainingClip={picture.trainingClip} moveLabel={props.moveLabel} study={Boolean(props.compact)} camera={camera ?? picture.camera} onCameraChange={setCamera} rate={rate} onRateChange={setRate} fighter={props.fighter} opponent={props.opponent} onUnavailable={onClipUnavailable} fallback={stage} />
-      : personalized ? props.fallback : stage;
+      : stage;
   // A match moment takes that picture's place once its clip is published, and
   // never over the local live preview. The greeting plays only where the
   // stance loop would, on the view the loop is showing, and not at all for

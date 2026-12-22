@@ -14,7 +14,7 @@ import { resolveArenaUnityPlayback } from "../unity/bridge.js";
 import { usesUnrealAthlete } from "../unreal/athlete.js";
 
 import { MATCH_GREETING, findMatchMoment, matchResultMoment, prefersReducedMotion } from "../unreal/matchMoments.js";
-import { DEFAULT_STANCE, findStance, stanceLoop } from "../unreal/stances.js";
+import { findStance, stanceLoop } from "../unreal/stances.js";
 import { resolveArenaClipPlayback } from "../unreal/techniqueIds.js";
 
 function startsFrom(move, position) {
@@ -74,7 +74,6 @@ export default function CombatArenaView({
 }) {
   const [announcement, setAnnouncement] = useState("");
   const [preferredStart, setPositionStart] = useState('mount-bottom');
-  const [standingStillPair, setStandingStillPair] = useState(null);
   const nextActionRef = useRef(null);
   const orderRef = useRef(null);
   const chooseRef = useRef(null);
@@ -126,11 +125,6 @@ export default function CombatArenaView({
   // Both athletes on their feet and no exchange result on screen (choosing a
   // technique clears it, in any round): the stance is what shows.
   const idleStanding = !combat.result && combat.position === 'standing';
-  const pair = JSON.stringify([fighter.id, opponent.id]);
-  const showFighters = idleStanding && standingStillPair === pair;
-  const showNamedStance = stance => {
-    if (showFighters && stance !== DEFAULT_STANCE) setStandingStillPair(null);
-  };
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
   const greeting = combat.greeting === true && idleStanding;
@@ -372,7 +366,6 @@ export default function CombatArenaView({
             )}
             <GrapplingStage
               idleStanding={idleStanding}
-              showStandingFighters={showFighters}
               moveId={unityPlayback?.moveId}
               performerSide={unityPlayback?.performerSide}
               clipMoveId={clipPlayback ? clipPlayback.clipMoveId : null}
@@ -390,23 +383,13 @@ export default function CombatArenaView({
                 ? <IllustratedTechnique move={combat.result.move} result={combat.result} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} />
                 : <GrapplingSnapshotStage standingCast={idleStanding} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
             />
-            {idleStanding && (
-              <header className="mat-window-header">
-                <div className="segmented mat-view-toggle" role="group" aria-label="Standing view">
-                  <button type="button" className={showFighters ? 'active' : undefined} aria-pressed={showFighters} onClick={() => setStandingStillPair(pair)}>Your fighters</button>
-                  <button type="button" className={showFighters ? undefined : 'active'} aria-pressed={!showFighters} onClick={() => setStandingStillPair(null)}>Stance animation</button>
-                </div>
-              </header>
-            )}
           </div>
 
           {idleStanding && onStanceChange && (
             <StancePicker
               value={fighter.stance}
               note={stanceNoteFor(fighter.stance)}
-              onReselect={showNamedStance}
               onChange={(stance) => {
-                showNamedStance(stance);
                 onStanceChange(stance);
                 // The new stance is what the player asked to see: a greeting
                 // that is still playing gives way to it.

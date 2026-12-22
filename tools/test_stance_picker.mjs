@@ -156,6 +156,8 @@ try {
     await page.goto(base + '/');
     await nav('Arena');
     await picker().waitFor();
+    assert.equal(await page.locator('.mat-window .mat-window-header, .mat-window .mat-view-toggle').count(), 0,
+      'standing combat has no view switch or empty header');
     const stage3d = loopStage().and(page.locator('.is-standing-pair'));
     const canvas = stage3d.locator('canvas[data-ready="true"]');
     assert.deepEqual(await group().getByRole('radio').evaluateAll(rows => rows.map(row => row.getAttribute('aria-label'))), LABELS);
@@ -252,11 +254,9 @@ try {
   assert.equal(await chosen(), 'Boxer Shell');
   await shows('boxer shell', 'boxer chosen by keyboard');
   checks.push('Arrow keys move the choice from stance to stance.');
-  await page.getByRole('button',{name:'Your fighters',exact:true}).click();
-  await page.locator('.mat-window .grappling-snapshot-stage').waitFor();
+  assert.equal(await page.getByRole('button', { name: /^(Your fighters|Stance animation)$/ }).count(), 0);
   await radio('Boxer Shell').click();
-  assert.equal(await page.getByRole('button',{name:'Stance animation',exact:true}).getAttribute('aria-pressed'),'true');
-  await shows('boxer shell','clicking the selected named stance reopens its saved animation');
+  await shows('boxer shell','clicking the selected stance keeps the animation playing');
 
   // Every stance whose loop has a front view, in the picker's order. The boxer shell's and the Muay
   // Thai guard's loops are motion-capture takes, longer than the others; all of them have a side

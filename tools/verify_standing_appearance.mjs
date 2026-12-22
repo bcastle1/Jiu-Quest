@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadSharp } from './build_unreal_athlete_heads.mjs';
 import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
-import { canvasFrame, greetingFrames, selectStandingStill, stanceStage, verifyGreetingFloor } from './standing_animation_browser.mjs';
+import { canvasFrame, greetingFrames, stanceStage, verifyGreetingFloor } from './standing_animation_browser.mjs';
 import { UNREAL_STANCES } from '../src/unreal/stances.js';
 import { unrealClipViews } from '../src/unreal/techniqueClips.js';
 import { findStandingMotion } from '../src/unreal/standingMotion.js';
@@ -462,7 +462,8 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
         if (name === 'saved' || name === 'classic') await writeFile(join(folder,name+'-'+camera+'-'+frame+'.png'),png);
         return sharp(png).removeAlpha().raw().toBuffer({resolveWithObject:true});
       };
-      assert.equal(await page.getByRole('button',{name:'Stance animation',exact:true}).getAttribute('aria-pressed'),'true');
+      await active.waitFor();
+      assert.equal(await page.getByRole('group',{name:'Standing view',exact:true}).count(),0);
       pictures[name] = {};
       for (const camera of cameras) {
         if (camera === 'front') { await nav('Profile'); await nav('Arena'); }
@@ -502,8 +503,9 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
       }
       if (name === 'saved') {
         await page.emulateMedia({ reducedMotion:'reduce' });
-        await selectStandingStill(page);
-        await page.locator('.mat-window .unreal-position-still.is-ready').waitFor();
+        await button('Play').waitFor();
+        assert.equal(await page.locator('.mat-window .grappling-snapshot-stage').count(),0,
+          'reduced motion pauses the stance after the greeting');
         await nav('Profile');
         await page.reload();
         await nav('Training');
