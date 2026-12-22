@@ -5,6 +5,7 @@ export const STANDING_MEDIA_DIRECTORIES = [
   '/assets/unreal-positions/standing/',
   '/assets/unreal-positions/standing-front/',
   '/assets/stance-motion/',
+  '/assets/unreal-stances/',
   '/assets/unreal-clips/standing_stance/',
   '/assets/unreal-clips/stance_boxing/',
   '/assets/unreal-clips/stance_karate/',

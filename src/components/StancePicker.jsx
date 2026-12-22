@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { UNREAL_STANCES, findStance } from '../unreal/stances.js';
+import { standingMediaUrl } from '../unreal/standingMedia.js';
 import './StancePicker.css';
 
 // The fighting stances as pictures, one of them chosen. The choice is the
@@ -29,7 +30,7 @@ export default function StancePicker({ value, onChange, onReselect, note = null 
               onClick={option.stance === current.stance ? () => onReselect?.(option.stance) : undefined}
               onChange={() => onChange(option.stance)}
             />
-            <img src={option.picture} alt="" width={option.width} height={option.height} loading="lazy" decoding="async" />
+            <img src={standingMediaUrl(option.picture)} alt="" width={option.width} height={option.height} loading="lazy" decoding="async" />
           </label>
         ))}
       </div>

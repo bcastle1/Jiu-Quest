@@ -28,6 +28,17 @@ COUNT = {"wrestling": 86, "sumo": 86, "sambo": 86, "boxing": 77,
 HALF_SEPARATION = 87.
 X, Y, Z = np.eye(3)
 SIDES = (("l", 1), ("r", -1))
+# Upper back flexion and each clavicle's forward roll and drop in degrees.
+# The leading shoulder reaches into the guard, the rear one stays relaxed.
+#                 back    left      right
+GUARD = {
+    "wrestling": (5,   (28, 11), (31, 18)),
+    "sumo":      (9,   (28, 13), (30, 16)),
+    "sambo":     (4,   (25, 14), (30, 11)),
+    "boxing":    (6,   (31,  9), (28, 13)),
+    "karate":    (3,   (24, 11), (20, 16)),
+    "muay_thai": (4,   (29, 10), (26, 14)),
+}
 
 
 def vec(x, y, z):
@@ -237,8 +248,11 @@ class Stance(Athlete):
         self.pos["pelvis"] = p
         self.attach("spine_01", "pelvis", posture(.94, hips*.6+chest*.4, .85))
         self.attach("spine_02", "spine_01", posture(1.11, hips*.25+chest*.75, 1))
-        self.attach("spine_03", "spine_02", posture(1.14, chest, 1))
-        self.attach("neck_01", "spine_03", posture(.43, chest*.45, .65))
+        # Round the upper back above the planted base. Keep the head aimed
+        # independently so the chin clears the lapels as the guard comes in.
+        bend = GUARD[self.base][0]
+        self.attach("spine_03", "spine_02", rotate(X, bend) @ posture(1.14, chest, 1))
+        self.attach("neck_01", "spine_03", rotate(X, 10) @ posture(.43, chest*.45, .65))
         face = -np.rad2deg(np.arctan2(self.pos["neck_01"][:, 0],
                                      2*HALF_SEPARATION - 2*self.pos["neck_01"][:, 2]))
         tuck = {"boxing": 7, "muay_thai": 5, "wrestling": 3, "sambo": 3}.get(self.base, 2)
@@ -274,8 +288,11 @@ class Stance(Athlete):
         clav, arm, elbow, hand = [k+"_"+side for k in ("clavicle", "upperarm", "lowerarm", "hand")]
         closed = self.base in ("boxing", "karate", "muay_thai")
         touch = self.reach if s < 0 else self.t*0
-        protract = (17 if closed else 13) + 6*touch
-        self.attach(clav, "spine_03", self.rot["spine_03"] @ rotate(Y, -s*protract))
+        protract, drop = GUARD[self.base][1 if s > 0 else 2]
+        # Move the shoulder socket before solving the elbow and wrist. The
+        # greeting lifts the reaching side as the knuckles meet.
+        shoulder = rotate(Z, -s*(drop - 8*touch)) @ rotate(Y, -s*(protract + 6*touch))
+        self.attach(clav, "spine_03", self.rot["spine_03"] @ shoulder)
         self.attach(arm, clav, None)
         target = self.q[hand] + self.bias
         pole = self.q[elbow] - .5*(self.q[arm] + self.q[hand])

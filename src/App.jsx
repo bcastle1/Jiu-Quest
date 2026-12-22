@@ -82,6 +82,7 @@ import { FACIAL_HAIR_STYLES, classicFacialHair } from './unreal/facialHair.js';
 import { athleteFace } from './unreal/athleteHeadOptions.js';
 import showcaseFighters from './showcaseCards.data.js';
 import unrealStancePictures from './unreal/stancePictures.data.js';
+import { standingMediaUrl } from './unreal/standingMedia.js';
 import { stanceCopy } from './unreal/stances.js';
 import { TechniqueStep, RichText } from './components/TechniqueText.js';
 import { selectTrainingSession, updateTrainingOrder, updateTrainingResult } from './trainingSession.js';
@@ -180,7 +181,7 @@ const stancePose = {
 };
 
 // The Unreal athlete in each stance, for fighters that wear the Unreal look.
-const unrealStanceArt = Object.fromEntries(unrealStancePictures.map((picture) => [picture.stance, picture.src]));
+const unrealStanceArt = Object.fromEntries(unrealStancePictures.map((picture) => [picture.stance, standingMediaUrl(picture.src)]));
 
 const stanceArt = {
   "wrestling stance": "/assets/stances/wrestling-stance-realistic-v2.webp",

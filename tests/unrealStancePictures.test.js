@@ -46,7 +46,7 @@ test('every published stance picture is the pinned file: a small four-by-five We
 test('the Profile\'s stance picker shows them only to fighters with the Unreal look', () => {
   const app = repoFile('src/App.jsx').toString('utf8');
   assert.match(app, /import unrealStancePictures from '\.\/unreal\/stancePictures\.data\.js';/);
-  assert.match(app, /const unrealStanceArt = Object\.fromEntries\(unrealStancePictures\.map\(\(picture\) => \[picture\.stance, picture\.src\]\)\);/);
+  assert.match(app, /const unrealStanceArt = Object\.fromEntries\(unrealStancePictures\.map\(\(picture\) => \[picture\.stance, standingMediaUrl\(picture\.src\)\]\)\);/);
   assert.match(app, /className=\{unrealLook \? "unreal-stances" : ""\}/);
   assert.match(app, /getImage=\{\(stance\) => \(unrealLook \? unrealStanceArt\[stance\] : null\) \?\? stanceArt\[stance\] \?\? stanceArt\["wrestling stance"\]\}/);
   assert.match(app, /renderPreview=\{unrealLook \? undefined : \(stance\) => \(\s*<FighterArt/, 'the classic look keeps its own stance figures');
