@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadSharp } from './build_unreal_athlete_heads.mjs';
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import { canvasFrame, greetingFrames, selectStandingStill, stanceStage, verifyGreetingFloor } from './standing_animation_browser.mjs';
 import { UNREAL_STANCES } from '../src/unreal/stances.js';
 import { unrealClipViews } from '../src/unreal/techniqueClips.js';
@@ -158,6 +159,7 @@ async function changedFabric(sharp, camera, role, a, b) {
 export async function verifyDeanKarateBoundary(browser, base, sharp, folder, shot) {
   const context = await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
   try {
+    await enableFullCurriculum(context);
     const fighter = {...player,athleteFace:'dean',athleteHair:'360-waves',athleteHairColor:'blond',athleteBeard:'none',
       giTop:'#eeeae2',giPants:'#942637',belt:'purple'};
     const opponent = {...rival,athleteFace:'dean',athleteHair:'shaved',athleteHairColor:'black',athleteBeard:'none',
@@ -200,6 +202,7 @@ export async function verifyBoxerNeck(browser, base, sharp, folder) {
   const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
   const colors=['#000000','#174d9e'], samples=[];
   try {
+    await enableFullCurriculum(context);
     for (const color of colors) {
       const fighter={...player,stance:'boxer shell',athleteFace:'dean',athleteHair:'shaved',
         athleteHairColor:'black',athleteBeard:'none',giTop:color,giPants:'#000000'};
@@ -300,6 +303,7 @@ export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
   for (const [name,left,right,phases] of casts) {
     const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'});
     try {
+      await enableFullCurriculum(context);
       const fighter={...player,...left,athleteBeard:'none',giTop:'#000000'};
       const opponent={...rival,...right,athleteBeard:'none',giTop:'#174d9e'};
       await context.addInitScript(save=>localStorage.setItem('jiuquest:v1',JSON.stringify(save)),
@@ -438,6 +442,7 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
     const context = await browser.newContext({ viewport:mobile ? {width:390,height:844} : {width:1440,height:900},
       isMobile:mobile, hasTouch:mobile, reducedMotion:'reduce', deviceScaleFactor:1 });
     try {
+      await enableFullCurriculum(context);
       await context.addInitScript(save => {
         if (sessionStorage.getItem('standing-seed')) return;
         localStorage.setItem('jiuquest:v1', JSON.stringify(save));
