@@ -1,0 +1,108 @@
+"""Fit the 80-frame opening to the study cuffs. Run after exporting Local/armbar.glb."""
+import json
+import struct
+
+import numpy as np
+
+from gi_cuffs import fit_cuffs
+from pack_armbar import Armbar, ROOT
+
+OPENING = ROOT.parents[1] / "public/assets/orbit/straight-arm-lock-opening.glb"
+
+
+def primitive(model, name):
+    node = next(n for n in model.doc["nodes"] if n["name"] == name)
+    part, = model.doc["meshes"][node["mesh"]]["primitives"]
+    return part
+
+
+def fitted(rig, name, key):
+    # Always start from the full export so consecutive runs never add a second
+    # ring to a fitted wrist. Keep the original UV seams and tangent signs.
+    source = primitive(rig, "Upper" + name)
+    attrs = source["attributes"]
+    p, n, j, w = (rig.array(attrs[k]).copy() for k in ("POSITION", "NORMAL", "JOINTS_0", "WEIGHTS_0"))
+    tri = rig.array(source["indices"]).reshape(-1, 3).copy()
+    uv = sorted(k for k in attrs if k.startswith("TEXCOORD_"))
+    surface = np.column_stack([rig.array(attrs[k]) for k in [*uv, "TANGENT"]])
+    # Carry the same lining and skin shadows into textured materials. A
+    # neutral white input isolates the light falloff from the wearer's tone.
+    white = np.full((len(p), 4), 255, dtype=np.uint8)
+    shadow = fit_cuffs(rig, key, p.copy(), n.copy(), j.copy(), w.copy(), white, tri)[4]
+    p, n, j, w, surface, tri = fit_cuffs(rig, key, p, n, j, w, surface, tri)
+    if (shadow.shape != (len(p), 4) or shadow.dtype != np.uint8
+            or j.min() < 0 or j.max() >= len(rig.doc["skins"][0]["joints"])
+            or not np.allclose(w.sum(axis=1), 1, atol=.001)
+            or tri.min() < 0 or tri.max() >= len(p) or tri.max() >= 65535):
+        raise ValueError(f"Invalid skin or faces on {name}")
+    result = {"POSITION": p, "NORMAL": n, "JOINTS_0": j, "WEIGHTS_0": w}
+    for i, attr in enumerate(uv):
+        result[attr] = surface[:, 2*i:2*i+2]
+    tangent = surface[:, -4:]
+    # Reorient the tangent only where the normal was fitted or newly created.
+    previous = rig.array(attrs["NORMAL"])
+    changed = np.ones(len(n), dtype=bool)
+    changed[:len(previous)] = (n[:len(previous)] != previous).any(axis=1)
+    t = tangent[changed, :3]
+    t -= n[changed] * np.sum(t * n[changed], axis=1, keepdims=True)
+    tangent[changed, :3] = t / np.linalg.norm(t, axis=1, keepdims=True)
+    tangent[changed, 3] = np.where(tangent[changed, 3] < 0, -1, 1)
+    result["COLOR_0"] = shadow
+    result["TANGENT"] = tangent
+    result["indices"] = tri.reshape(-1, 1)
+    return result
+
+
+def sync(rig, opening):
+    doc = opening.doc
+    # Each actor references the same bind-space streams but retains its own
+    # skeleton, motion, textures and materials.
+    views = [opening.view(i) for i in range(len(doc["bufferViews"]))]
+    for name, key in [("Body", "body"), ("GiJacket", "jacket"), ("GiPantsMesh", "pants")]:
+        upper, lower = (primitive(opening, player + name) for player in ("Upper", "Lower"))
+        attrs = upper["attributes"]
+        if attrs != lower["attributes"] or upper["indices"] != lower["indices"]:
+            raise ValueError(f"Expected shared opening geometry for {name}")
+        arrays = fitted(rig, name, key)
+        if "COLOR_0" not in attrs:
+            attrs["COLOR_0"] = lower["attributes"]["COLOR_0"] = len(doc["accessors"])
+            doc["accessors"].append({"bufferView": len(views), "componentType": 5121,
+                                     "normalized": True, "type": "VEC4"})
+            doc["bufferViews"].append({"buffer": 0, "target": 34962})
+            views.append(None)
+        for attr, index in {**attrs, "indices": upper["indices"]}.items():
+            data = arrays[attr]
+            accessor = doc["accessors"][index]
+            slot = accessor["bufferView"]
+            if attr == "COLOR_0":
+                accessor["count"] = len(data)
+                views[slot] = data.tobytes()
+                continue
+            original = opening.array(index)
+            if (len(views[slot]) != original.nbytes or original.shape[1] != data.shape[1]
+                    or not np.isfinite(data).all()
+                    or (attr != "indices" and len(data) != len(arrays["POSITION"]))):
+                raise ValueError(f"Invalid opening stream {name}.{attr}")
+            values = np.ascontiguousarray(data, dtype=original.dtype)
+            views[slot] = values.tobytes()
+            accessor["count"] = len(values)
+            if attr == "POSITION":
+                accessor["min"] = values.min(axis=0).tolist()
+                accessor["max"] = values.max(axis=0).tolist()
+
+    # Body rings grow several streams. Repack aligned views without changing
+    # accessor IDs or copying stale geometry into subsequent rebuilds.
+    binary = bytearray()
+    for meta, payload in zip(doc["bufferViews"], views):
+        meta.update(byteOffset=len(binary), byteLength=len(payload))
+        binary.extend(payload)
+        binary.extend(b"\0" * (-len(binary) % 4))
+    doc["buffers"][0]["byteLength"] = len(binary)
+    header = json.dumps(doc, separators=(",", ":"), allow_nan=False).encode("utf8")
+    header += b" " * (-len(header) % 4)
+    prefix = struct.pack("<4sIII4s", b"glTF", 2, 28 + len(header) + len(binary), len(header), b"JSON")
+    return prefix + header + struct.pack("<I4s", len(binary), b"BIN\0") + binary
+
+
+if __name__ == "__main__":
+    OPENING.write_bytes(sync(Armbar(ROOT / "Local/armbar.glb"), Armbar(OPENING)))

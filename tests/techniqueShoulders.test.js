@@ -35,7 +35,7 @@ function landmark(pose, bone, x, y, z) {
   return new Vector3(row(at), row(at + 4), row(at + 8));
 }
 
-test('both roles relax their shoulders while keeping the original contacts and sightlines', () => {
+test('both roles keep their fitted limb joints, shoulder drop and sightlines', () => {
   const tracks = createHash('sha256');
   for (const [slug, baseline] of Object.entries(original)) {
     const url = new URL('../public/assets/study-cast/' + assets['take-' + slug], import.meta.url);
@@ -48,13 +48,25 @@ test('both roles relax their shoulders while keeping the original contacts and s
       const start = f * 134 * 48;
       const frame = new Float32Array(poses.buffer, poses.byteOffset + start, 134 * 12);
       assert.ok(frame.every(Number.isFinite), slug);
-      // Hash every matrix outside the four affected bones per actor. This
-      // includes elbows, hands, fingers, trunks, feet, heads and all four eyes.
+      // Pin all tracks outside the shoulder girdles, including each finger,
+      // the fitted forearms and shins, both feet, heads and all four eyes.
       for (const [a, b] of [[0, 5], [7, 29], [31, 70], [72, 94], [96, 134]]) {
         tracks.update(poses.subarray(start + 48 * a, start + 48 * b));
       }
       for (const actor of [0, 1]) {
         const pose = frame.subarray(actor * 65 * 12);
+        // Retargeted takes should agree on the shared joint to within
+        // .001 cm. The native mount has authored joint translations.
+        if (slug !== 'straight-armlock-mount') {
+          for (const [joint, x, y, z] of [
+            [8, 70.64873, -39.24, 142.54689], [32, -70.64872, -39.24, 142.54688],
+            [57, 11.43051, -41.45003, 5.64683], [62, -11.43051, -41.45003, 5.64683],
+          ]) {
+            const cuff = landmark(pose, joint - 1, x, y, z);
+            const limb = landmark(pose, joint, x, y, z);
+            assert.ok(cuff.distanceTo(limb) < .001, `${slug} role ${actor} joint ${joint} frame ${f}`);
+          }
+        }
         const up = new Vector3(pose[50], pose[54], pose[58]);
         for (const [clav, side] of [[5, 1], [29, -1]]) {
           const root = landmark(pose, clav, side * 3.14, -29.35, 146.53);
@@ -71,5 +83,5 @@ test('both roles relax their shoulders while keeping the original contacts and s
       assert.ok(change > .3 && change < 4.5, slug + ' role ' + actor + ' drop change ' + change);
     }
   }
-  assert.equal(tracks.digest('hex'), '2eeb82ede836c95808342f0049060530abd797751afd073faa6f8137965ff174');
+  assert.equal(tracks.digest('hex'), '1862fbd7ceb39e08ac16113b29a60d6443f717e614d8ed09ea58905906bf51f9');
 });

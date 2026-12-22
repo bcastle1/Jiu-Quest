@@ -6,6 +6,7 @@ import struct
 import numpy as np
 
 from pack_armbar import Armbar, ROOT, FPS, AXES
+from technique_cuffs import fit_limb_pivots
 from technique_shoulders import fit_shoulders
 
 REPO = ROOT.parents[1]
@@ -127,6 +128,9 @@ def main():
         palette = np.ascontiguousarray(add_eyes(rig, motion, detailed=True), dtype="<f4")
         if palette.shape[1] != 134 or samples["joints"].max() >= palette.shape[1] or not np.isfinite(palette).all():
             raise ValueError(f"Invalid joint data in {slug}")
+        # Keep the authored mount synchronized with its opening orbit.
+        if slug != MOUNT:
+            fit_limb_pivots(rig, palette)
         yaw, pitch, track = camera(rig, samples, palette, slug)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.

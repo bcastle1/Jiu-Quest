@@ -5,6 +5,7 @@ import struct
 
 import numpy as np
 
+from gi_cuffs import fit_cuffs
 from jacket_back import smooth_jacket
 from library_heads import SKIN_MIDTONE, head_parts
 from library_style import _block, _head, _patch
@@ -76,6 +77,8 @@ def clothing(rig):
             rgba[:, :3] = np.clip(rgba[:, :3].mean(axis=1, keepdims=True) * 4, 0, 255)
         elif key.startswith("stripe-"):
             rgba[:, :3] = (245, 232, 213)
+        if key in ("body", "jacket", "pants"):
+            p, n, j, w, rgba, tri = fit_cuffs(rig, key, p, n, j, w, rgba, tri)
         yield key, *_block(p, n, rgba, j, w, tri)
 
 
