@@ -750,8 +750,8 @@ test('on the picture, a legend label that wraps keeps its dot beside its own tex
   const stage = source('src/components/UnrealClipStage.jsx');
   assert.match(stage, /<span><i style=\{\{ background: UNREAL_CLIP_LOOK\.fighter\.swatch \}\} aria-hidden="true" \/>\{fighterName\} \(you\): /);
   assert.match(stage, /<span><i style=\{\{ background: UNREAL_CLIP_LOOK\.opponent\.swatch \}\} aria-hidden="true" \/>\{opponentName\}: /);
-  assert.match(stage, /<span data-side="fighter"><i style=\{\{ background: UNREAL_CLIP_LOOK\.fighter\.swatch \}\} aria-hidden="true" \/>\{fighterName\} \(you\): /);
-  assert.match(stage, /<span data-side="opponent"><i style=\{\{ background: UNREAL_CLIP_LOOK\.opponent\.swatch \}\} aria-hidden="true" \/>\{opponentName\}: /);
+  assert.match(stage, /<span data-side="fighter"><i style=\{\{ background: wardrobe\.fighter\.swatch \}\} aria-hidden="true" \/>\{fighterName\} \(you\): /);
+  assert.match(stage, /<span data-side="opponent"><i style=\{\{ background: wardrobe\.opponent\.swatch \}\} aria-hidden="true" \/>\{opponentName\}: /);
   // Training's study bar already sets its legend's text to the left.
   assert.match(css, /\.unreal-clip-stage\.is-study \.unreal-clip-legend \{\s+position: static;\s+flex-direction: row;\s+align-items: center;\s+max-width: none;\s+padding: 0\.75rem 1rem 0\.95rem;\s+text-align: left;\s+\}/);
 });

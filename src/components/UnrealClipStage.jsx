@@ -193,7 +193,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   const opponentName = opponent?.name || 'Opponent';
   const performerName = performerSide === 'opponent' ? opponentName : fighterName;
   const clipLabel = film ? 'Technique animation' : 'Unreal Engine clip';
-  const performs = (side) => (side === performerSide ? ' Â· performs the technique' : '');
+  const performs = (side) => (side === performerSide ? ' · performs the technique' : '');
   const face = transportFace(state);
   const lastFrame = clip.frames - 1;
   const noteId = `${id}-note`;
@@ -286,7 +286,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
           )}
           {status === 'loading' && <div className="technique-face-loading" role="status">Fitting fighters…</div>}
           {appearanceTrack && <TechniqueFaceCanvas key={castKey} face={chosenFace} whiteTone={whiteTone} blueTone={blueTone} facialHair={facialHair} whiteFit={whiteFit} blueFit={blueFit} track={appearanceTrack} clip={clip} videoRef={videoRef} castKey={castKey} onSettled={setSettledFace} />}
-          {waitingForFace && <div className="technique-face-loading" role="status">Loading your fighterâ€¦</div>}
+          {waitingForFace && <div className="technique-face-loading" role="status">Loading your fighter…</div>}
         </div>
         <div className="unreal-clip-controls">
           <button type="button" className="unreal-clip-play" onClick={press}>
@@ -313,7 +313,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
               rel="noopener"
               title={`Open ${title} in a new tab. The first download is about ${clip.viewerMB} MB.`}
             >
-              Full 3D Â· Unreal 5.9 <span aria-hidden="true">â†—</span>
+              Full 3D · Unreal 5.9 <span aria-hidden="true">↗</span>
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           )}
