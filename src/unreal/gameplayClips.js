@@ -3,6 +3,10 @@ import { unrealClipMoveId } from './techniqueIds.js';
 import filmMedia from './straightArmLockFilm.json' with { type: 'json' };
 import studyMedia from './techniqueStudies.json' with { type: 'json' };
 
+import viewerFiles from '../../unreal/ArmbarWeb/pages.json' with { type: 'json' };
+
+const viewerMB = Math.ceil(Object.values(viewerFiles).reduce((sum, file) => sum + file.bytes, 0) / 1_000_000);
+
 export const STRAIGHT_ARM_LOCK_CLIP_ID = 'straight_armlock_mount';
 
 const viewerUrl = (slug, performerSide) => `/armbar/?technique=${slug}&performer=${performerSide}`;
@@ -16,7 +20,7 @@ const films = filmMedia.map((media) => Object.freeze({
   kind: 'film',
   camera: 'film',
   loops: false,
-  viewer: viewerUrl('straight-armlock-mount', media.performerSide),
+  viewerMB, viewer: viewerUrl('straight-armlock-mount', media.performerSide),
   video: `/assets/unreal-films/straight-armlock/${media.performerSide}-${media.sha256.slice(0, 12)}.mp4`,
   poster: `/assets/unreal-films/straight-armlock/${media.performerSide}-${media.posterSha256.slice(0, 12)}.webp`,
 }));
@@ -31,7 +35,7 @@ const studies = new Map(studyMedia.map(({ slug, fps, frames, width, height, post
       moveId, performerSide, fps, frames, width, height, durationSeconds: frames / fps,
       kind: 'film', camera: 'film', loops: false,
       video: `${path}.mp4`, poster: poster ? `${path}.webp` : undefined,
-      viewer: viewerUrl(slug, performerSide),
+      viewerMB, viewer: viewerUrl(slug, performerSide),
     });
   });
   return [moveId, takes];
