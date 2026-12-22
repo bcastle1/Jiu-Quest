@@ -982,27 +982,10 @@ main {
 
 .fighter-art-layer.classic-facial-hair { z-index: 4; }
 
-.fighter-art-patch-cover,
 .fighter-art-emblem {
   position: absolute;
   object-fit: contain;
   pointer-events: none;
-}
-
-.fighter-art-patch-cover {
-  z-index: 5;
-  border-radius: 34%;
-  background: color-mix(in srgb, var(--gi-top) 88%, #ffffff);
-  opacity: 0.98;
-  filter: blur(0.35px);
-}
-
-.fighter-art-patch-cover.lower-leg,
-.fighter-art-patch-cover.source-leg {
-  background: color-mix(in srgb, var(--gi-pants) 88%, #ffffff);
-}
-
-.fighter-art-emblem {
   z-index: 6;
   filter: drop-shadow(0 0.08rem 0.12rem rgba(0, 0, 0, 0.48));
 }
@@ -1013,12 +996,6 @@ main {
   width: 8.5%;
 }
 
-.fighter-art-emblem.lower-leg {
-  left: 28%;
-  top: 76%;
-  width: 7%;
-}
-
 .fighter-art-emblem.pose-profile.heart {
   left: 55%;
   top: 24%;
@@ -1026,22 +1003,9 @@ main {
   filter: drop-shadow(0 0 0.75px var(--jacket-patch-edge)) drop-shadow(0 1px 1px #0005);
 }
 
-.fighter-art-emblem.pose-profile.lower-leg {
-  left: 27%;
-  top: 80.2%;
-  width: 8.8%;
-  filter: drop-shadow(0 0 0.75px var(--pants-patch-edge)) drop-shadow(0 1px 1px #0005);
-}
-
 .fighter-art-emblem.pose-boxing.heart {
   left: 48%;
   top: 30%;
-  width: 7.2%;
-}
-
-.fighter-art-emblem.pose-boxing.lower-leg {
-  left: 11%;
-  top: 73.8%;
   width: 7.2%;
 }
 
@@ -1051,22 +1015,10 @@ main {
   width: 7.2%;
 }
 
-.fighter-art-emblem.pose-karate.lower-leg {
-  left: 13%;
-  top: 74.6%;
-  width: 7%;
-}
-
 .fighter-art-emblem.pose-muay-thai.heart {
   left: 50%;
   top: 29%;
   width: 7%;
-}
-
-.fighter-art-emblem.pose-muay-thai.lower-leg {
-  left: 12%;
-  top: 74.8%;
-  width: 7.2%;
 }
 
 .fighter-art-emblem.pose-sambo.heart {
@@ -1075,151 +1027,10 @@ main {
   width: 7%;
 }
 
-.fighter-art-emblem.pose-sambo.lower-leg {
-  left: 13.4%;
-  top: 74.8%;
-  width: 7.2%;
-}
-
 .fighter-art-emblem.pose-wrestling.heart {
   left: 47%;
   top: 32%;
   width: 7%;
-}
-
-.fighter-art-emblem.pose-wrestling.lower-leg {
-  left: 12.2%;
-  top: 74.4%;
-  width: 7.2%;
-}
-
-.fighter-art-patch-cover.heart {
-  left: 49%;
-  top: 29%;
-  width: 9.8%;
-  aspect-ratio: 1;
-}
-
-.fighter-art-patch-cover.lower-leg {
-  left: 11%;
-  top: 74%;
-  width: 8.8%;
-  aspect-ratio: 1;
-}
-
-.fighter-art-patch-cover.source-leg {
-  left: 18%;
-  top: 76%;
-  width: 10.5%;
-  aspect-ratio: 1;
-}
-
-.fighter-art-patch-cover.pose-profile.heart {
-  left: 53.8%;
-  top: 23.6%;
-  width: 10.4%;
-}
-
-.fighter-art-patch-cover.pose-profile.lower-leg {
-  left: 23.4%;
-  top: 79.2%;
-  width: 13%;
-}
-
-.fighter-art-patch-cover.pose-profile.source-leg {
-  left: 17.8%;
-  top: 76.5%;
-  width: 13%;
-}
-
-.fighter-art-patch-cover.pose-boxing.heart {
-  left: 47.1%;
-  top: 27.8%;
-  width: 9%;
-}
-
-.fighter-art-patch-cover.pose-boxing.lower-leg {
-  left: 10.1%;
-  top: 73%;
-  width: 8.6%;
-}
-
-.fighter-art-patch-cover.pose-boxing.source-leg {
-  left: 9.2%;
-  top: 72.5%;
-  width: 11%;
-}
-
-.fighter-art-patch-cover.pose-karate.heart {
-  left: 50.8%;
-  top: 28.4%;
-  width: 9%;
-}
-
-.fighter-art-patch-cover.pose-karate.lower-leg {
-  left: 12.1%;
-  top: 73.8%;
-  width: 8.5%;
-}
-
-.fighter-art-patch-cover.pose-karate.source-leg {
-  left: 9%;
-  top: 72.5%;
-  width: 10.8%;
-}
-
-.fighter-art-patch-cover.pose-muay-thai.heart {
-  left: 48.6%;
-  top: 28.2%;
-  width: 8.8%;
-}
-
-.fighter-art-patch-cover.pose-muay-thai.lower-leg {
-  left: 11.1%;
-  top: 74%;
-  width: 8.6%;
-}
-
-.fighter-art-patch-cover.pose-muay-thai.source-leg {
-  left: 16.5%;
-  top: 73.5%;
-  width: 10.5%;
-}
-
-.fighter-art-patch-cover.pose-sambo.heart {
-  left: 50.8%;
-  top: 33%;
-  width: 8.8%;
-}
-
-.fighter-art-patch-cover.pose-sambo.lower-leg {
-  left: 12.5%;
-  top: 74%;
-  width: 8.6%;
-}
-
-.fighter-art-patch-cover.pose-sambo.source-leg {
-  left: 4.8%;
-  top: 73.5%;
-  width: 10.5%;
-}
-
-.fighter-art-patch-cover.pose-wrestling.heart {
-  left: 45.8%;
-  top: 30.8%;
-  width: 8.8%;
-}
-
-.fighter-art-patch-cover.pose-wrestling.lower-leg {
-  left: 11.4%;
-  top: 73.6%;
-  width: 8.6%;
-}
-
-.fighter-art-patch-cover.pose-wrestling.source-leg {
-  left: 8.8%;
-  top: 72.8%;
-  width: 10.8%;
 }
 
 .fighter-art-stripes {
@@ -2103,25 +1914,6 @@ main {
   object-fit: contain;
   object-position: center bottom;
   filter: drop-shadow(0 1.4rem 1.5rem rgba(0, 0, 0, 0.42));
-}
-
-.profile-art-emblem {
-  position: absolute;
-  z-index: 3;
-  object-fit: contain;
-  filter: drop-shadow(0 0.12rem 0.12rem rgba(0, 0, 0, 0.42));
-}
-
-.profile-art-emblem.chest {
-  left: 50%;
-  top: 25%;
-  width: 17%;
-}
-
-.profile-art-emblem.leg {
-  left: 34%;
-  bottom: 17%;
-  width: 12%;
 }
 
 .stance-reference-card {

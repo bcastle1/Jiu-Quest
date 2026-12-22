@@ -176,7 +176,7 @@ async function settleDefaultTrainingPreview(trainingPage) {
   if (take?.kind === 'film') {
     const player = techniqueStage(trainingPage, CARD);
     assert.equal(await player.getAttribute('data-move'), 'rear_naked_choke');
-    assert.equal(await player.locator('video').getAttribute('src'), take.video);
+    assert.equal(await player.locator('video').evaluate(video => new URL(video.src).pathname), take.video);
     await trainingPage.waitForFunction((selector) => document.querySelector(`${selector} video`)?.readyState >= 2, CARD);
     return;
   }
@@ -548,7 +548,7 @@ async function verifyFailureFallback(base) {
   const requested = [];
   const target = views.fighter[0].video;
   expectedMissingPath = target;
-  await page.route('**' + target, (route) => route.fulfill({ status: 404, body: 'Missing film for the fallback check' }));
+  await page.route(url => url.pathname === target, (route) => route.fulfill({ status: 404, body: 'Missing film for the fallback check' }));
   page.on('request', (request) => requested.push(new URL(request.url()).pathname));
   await page.goto(`${base}/`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();

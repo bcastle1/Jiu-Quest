@@ -126,13 +126,13 @@ async function athleteReady(figure) {
   return state;
 }
 
-// Match the visible emblem bounds to the actual fabric in the two Unreal passes.
-async function fittedPatches(figure, emblem) {
-  const patches = figure.locator('.athlete-gi-patch');
-  assert.equal(await patches.count(), emblem === 'none' ? 0 : 2);
+// All four corners of the only emblem must land on actual jacket fabric.
+async function fittedPatch(figure, emblem) {
+  const mark = figure.locator('.athlete-gi-patch');
+  assert.equal(await mark.count(), emblem === 'none' ? 0 : 1);
   if (emblem === 'none') return;
-  const positions = await patches.evaluateAll(nodes => Promise.all(nodes.map(async node => {
-    const cloth = node.parentElement.querySelector('[data-layer="' + node.dataset.garment + '"]');
+  const position = await mark.evaluate(async node => {
+    const cloth = node.parentElement.querySelector('[data-layer="jacket"]');
     const load = async element => {
       const image = new Image();
       image.src = getComputedStyle(element).backgroundImage.replace(/^url\(["']?|["']?\)$/g, '');
@@ -151,8 +151,8 @@ async function fittedPatches(figure, emblem) {
         (y - body.top) * canvas.height / body.height, 1, 1).data[0] > 32));
     return [node.dataset.garment, new URL(art.src).pathname, covered,
       patch.width > body.width * .07 && patch.width < body.width * .12 && getComputedStyle(node).opacity !== '0'];
-  })));
-  assert.deepEqual(positions, ['jacket', 'pants'].map(name => [name, '/assets/emblems/' + emblem + '.png', true, true]));
+  });
+  assert.deepEqual(position, ['jacket', '/assets/emblems/' + emblem + '.png', true, true]);
 }
 
 // Average color of a small patch at each named place, read from what the browser painted.
@@ -315,12 +315,12 @@ try {
   await athleteReady(stageFigure());
   assert.deepEqual(await formLabels(), { fields: ['Name', 'Country', 'Start Position', 'Fighting Stance', 'Aura', 'Patch Emblem'], swatches: ['Hair Color', 'Skin Tone', 'Gi Jacket', 'Gi Pants'] });
   const patchField = page.locator('.builder-panel .field').filter({ hasText: 'Patch Emblem' });
-  await fittedPatches(stageFigure(), 'triangle');
+  await fittedPatch(stageFigure(), 'triangle');
   await patchField.locator('.image-select-trigger').click();
   assert.deepEqual(await patchField.locator('.image-select-menu strong').allTextContents(),
     ['No Patch', 'Triangle', 'Lion', 'Wave', 'Star', 'Phoenix', 'Mountain']);
   await patchField.getByRole('option').filter({ hasText: 'No Patch' }).click();
-  await fittedPatches(stageFigure(), 'none');
+  await fittedPatch(stageFigure(), 'none');
   // The athlete's own head choices (tools/test_unreal_athlete_heads.mjs checks them) stand in for the classic ones.
   assert.match(await page.locator('.fighter-look-note').innerText(), /face, hair and beard/);
   assert.equal(await page.locator('.athlete-head-picker').count(), 1);
@@ -417,6 +417,7 @@ try {
   assert.equal(await classicFacialHair.inputValue(), 'goatee');
   await classicFacialHair.selectOption('none');
   assert.deepEqual([await stanceField().locator('.image-select.unreal-stances').count(), await stanceField().locator('.image-select-trigger .image-select-fighter').count()], [0, 1], 'the classic look keeps its own stance figures');
+  assert.equal(await stage().locator('.fighter-art-emblem').count(), 0, 'No Patch also clears both Classic figures');
   await capture('desktop-classic');
   await nav('Overview');
   assert.equal(await page.locator('.app-shell .unreal-athlete, .hero-stage.has-athlete').count(), 0, 'a classic fighter keeps the classic hero and portraits');
@@ -438,31 +439,38 @@ try {
   assert.equal(await look('Unreal athlete').getAttribute('aria-pressed'), 'true');
   assert.equal(await swatch('Gi Pants', BLACK).getAttribute('aria-pressed'), 'true');
   assert.equal(await patchField.locator('.image-select-trigger strong').textContent(), 'No Patch');
-  await fittedPatches(stageFigure(), 'none');
+  await fittedPatch(stageFigure(), 'none');
   assert.ok(near((await painted(stageFigure(), 'after reload')).thigh, black.thigh, 6));
   checks.push('The look and gi colors are saved on the device and return after a reload.');
 
-  for (const name of ['Lion', 'Phoenix']) {
+  for (const name of ['Lion', 'Wave', 'Star', 'Mountain', 'Phoenix']) {
     await patchField.locator('.image-select-trigger').click();
     await patchField.getByRole('option').filter({ hasText: name }).click();
-    await fittedPatches(stageFigure(), name.toLowerCase());
+    await fittedPatch(stageFigure(), name.toLowerCase());
   }
   await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).fighters[0].emblem === 'phoenix', STORAGE_KEY);
   await page.reload();
   await nav('Profile');
   await athleteReady(stageFigure());
-  await fittedPatches(stageFigure(), 'phoenix');
+  await fittedPatch(stageFigure(), 'phoenix');
+  await capture('desktop-unreal-jacket-patch');
   await look('Classic').click();
   for (const portrait of ['.profile-main-fighter', '.stance-reference-fighter']) {
     const figure = stage().locator(portrait);
-    for (const area of ['heart', 'lower-leg']) {
-      assert.equal(await figure.locator(`.fighter-art-emblem.${area}[src="/assets/emblems/phoenix.png"]`).count(), 1, portrait + ' ' + area);
-    }
+    const mark = figure.locator('.fighter-art-emblem');
+    assert.equal(await mark.count(), 1, portrait + ' has only one emblem');
+    assert.equal(await mark.getAttribute('src'), '/assets/emblems/phoenix.png');
+    assert.ok(await mark.evaluate(async image => {
+      await image.decode();
+      const emblem = image.getBoundingClientRect(), body = image.parentElement.getBoundingClientRect();
+      return image.classList.contains('heart') && emblem.width > 0 && emblem.bottom < body.top + body.height / 2;
+    }), portrait + ' shows the emblem on the chest');
   }
+  await capture('desktop-classic-jacket-patch');
   await look('Unreal athlete').click();
   await athleteReady(stageFigure());
-  await fittedPatches(stageFigure(), 'phoenix');
-  checks.push('Patch changes fit both garments and survive reload and switching between Classic and Unreal.');
+  await fittedPatch(stageFigure(), 'phoenix');
+  checks.push('The selected patch stays on the jacket alone after reload and switching between Classic and Unreal.');
 
   // A new fighter starts as the Unreal athlete.
   await page.getByRole('button', { name: 'New Slot', exact: true }).click();
@@ -525,7 +533,7 @@ try {
     const copy = page.locator('.gi-colors-athlete');
     await copy.scrollIntoViewIfNeeded();
     await athleteReady(copy);
-    await fittedPatches(copy, 'triangle');
+    await fittedPatch(copy, 'triangle');
     const copyBox = await copy.boundingBox();
     assert.ok(copyBox.height >= 120, 'a copy of the athlete sits beside the gi swatches');
     await swatch('Gi Jacket', NAVY).tap();

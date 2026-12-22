@@ -101,23 +101,22 @@ function PresetPortrait({ picture, name, className }) {
   );
 }
 
-function GiPatches({ picture, colors, emblem = 'lion' }) {
+function JacketPatch({ picture, jacketColor, emblem = 'lion' }) {
   if (emblem === 'none' || !Object.hasOwn(emblemAssets, emblem)) return null;
   // The old figure stays on screen while the next face loads. Use the visible
-  // picture's body so the patches move with the clothing in the same frame.
+  // picture's body so the patch moves with the jacket in the same frame.
   const fitted = hasFeminineBody(picture.key?.split('/')[0]);
-  return ['jacket', 'pants'].map(garment => (
+  return (
     <span
-      key={garment}
       className={`athlete-gi-patch${fitted ? ' fitted' : ''}`}
-      data-garment={garment}
+      data-garment="jacket"
       aria-hidden="true"
       style={{
         backgroundImage: `url(${emblemAssets[emblem]})`,
-        '--patch-edge': patchEdge(colors[garment]),
+        '--patch-edge': patchEdge(jacketColor),
       }}
     />
-  ));
+  );
 }
 
 function LayeredAthlete({ fighter, belt, className, label, wanted }) {
@@ -168,7 +167,7 @@ function LayeredAthlete({ fighter, belt, className, label, wanted }) {
       {layer('jacket')}
       {layer('pants')}
       {layer('belt')}
-      <GiPatches picture={picture} emblem={fighter?.emblem} colors={colors} />
+      <JacketPatch picture={picture} emblem={fighter?.emblem} jacketColor={colors.jacket} />
       {picture.hair && <img key={`hair-${attempt}`} className="unreal-athlete-hair" src={picture.hair.url} alt="" style={picture.hair.style} draggable={false} onLoad={settle('hair')} onError={settle('hair')} />}
     </span>
   );

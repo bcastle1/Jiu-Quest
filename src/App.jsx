@@ -170,6 +170,10 @@ function resolveFighterArtSource(pose, hairStyle) {
   return profileHairstyleArtSources[hairStyle?.trim().toLowerCase()] ?? fallbackSource;
 }
 
+function fighterMaskUrl(source, part) {
+  return standingMediaUrl(`/assets/characters/masks/${source.mask}-${part}.png`);
+}
+
 const stancePose = {
   "wrestling stance": "wrestling",
   "boxer shell": "boxing",
@@ -476,7 +480,7 @@ function App() {
     const urls = new Set(sources.map((source) => source.image));
     sources.forEach((source) => {
       [source.pose === "profile" ? "body-no-belt" : "body-no-hair-no-belt", "skin", "hair", "jacket", "pants", "belt"].forEach((mask) => {
-        urls.add(`/assets/characters/masks/${source.mask}-${mask}.png`);
+        urls.add(fighterMaskUrl(source, mask));
       });
     });
     urls.forEach((url) => {
@@ -1587,7 +1591,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
                   pose={stancePose[stance] ?? "wrestling"}
                   className="image-select-fighter"
                   showAura={false}
-                  showPatches={false}
+                  showPatch={false}
                 />
               )}
               getLabel={titleCase}
@@ -2148,7 +2152,7 @@ function AdminPanel({ store, setStore, setView, shared }) {
                       pose={stancePose[stance] ?? "wrestling"}
                       className="image-select-fighter"
                       showAura={false}
-                      showPatches={false}
+                      showPatch={false}
                     />
                   )}
                   getLabel={(stance) => titleCase(stance)}
@@ -2527,9 +2531,9 @@ function FighterProfileArt({ fighter, beltStatus, className = "" }) {
   );
 }
 
-function FighterArt({ fighter, beltStatus, pose = "profile", className = "", facing = "front", showAura = true, showPatches = true, showPatchCovers = false }) {
+function FighterArt({ fighter, beltStatus, pose = "profile", className = "", facing = "front", showAura = true, showPatch = true }) {
   const source = resolveFighterArtSource(pose, fighter.hairStyle);
-  const maskBase = `/assets/characters/masks/${source.mask}`;
+  const mask = (part) => `url("${fighterMaskUrl(source, part)}")`;
   const poseClass = source.pose ?? "profile";
   const hairStyle = fighter.hairStyle ?? "shadow spikes";
   const hairStyleSlug = hairStyle
@@ -2541,18 +2545,17 @@ function FighterArt({ fighter, beltStatus, pose = "profile", className = "", fac
   const facialHair = classicFacialHair(fighter);
   const artStyle = {
     "--fighter-src": `url("${source.image}")`,
-    "--skin-mask": `url("${maskBase}-skin.png")`,
-    "--hair-mask": `url("${maskBase}-hair.png")`,
-    "--jacket-mask": `url("${maskBase}-jacket.png")`,
-    "--pants-mask": `url("${maskBase}-pants.png")`,
-    "--belt-mask": `url("${maskBase}-belt.png")`,
-    "--body-mask": `url("${maskBase}-${bodyMask}.png")`,
+    "--skin-mask": mask("skin"),
+    "--hair-mask": mask("hair"),
+    "--jacket-mask": mask("jacket"),
+    "--pants-mask": mask("pants"),
+    "--belt-mask": mask("belt"),
+    "--body-mask": mask(bodyMask),
     "--skin": fighter.skinTone ?? "#d99b71",
     "--hair": fighter.hairColor ?? "#11131c",
     "--gi-top": fighter.giTop ?? "#f8fbff",
     "--gi-pants": fighter.giPants ?? "#f8fbff",
     "--jacket-patch-edge": patchEdge(fighter.giTop),
-    "--pants-patch-edge": patchEdge(fighter.giPants),
     "--belt-color": beltColors[beltStatus?.belt ?? fighter.belt ?? "white"],
     "--aura": auraColors[fighter.aura] ?? "#8a5cff",
   };
@@ -2576,18 +2579,9 @@ function FighterArt({ fighter, beltStatus, pose = "profile", className = "", fac
       {facialHair && facialHair !== 'none' && <span className="fighter-art-layer classic-facial-hair" aria-hidden="true"
         style={{ backgroundImage: `url(/assets/characters/facial-hair/${source.mask.split('/').pop()}/${facialHair}.webp)` }} />}
       <span className="fighter-art-layer fighter-art-belt-detail" />
-      {showPatchCovers ? (
-        <>
-          <span className={`fighter-art-patch-cover heart pose-${poseClass}`} />
-          <span className={`fighter-art-patch-cover lower-leg pose-${poseClass}`} />
-        </>
-      ) : null}
-      {showPatches ? (
-        <>
-          <EmblemMark emblem={fighter.emblem ?? "lion"} className={`fighter-art-emblem heart pose-${poseClass}`} />
-          <EmblemMark emblem={fighter.emblem ?? "lion"} className={`fighter-art-emblem lower-leg pose-${poseClass}`} />
-        </>
-      ) : null}
+      {showPatch && (
+        <EmblemMark emblem={fighter.emblem ?? "lion"} className={`fighter-art-emblem heart pose-${poseClass}`} />
+      )}
       <span className="fighter-art-stripes">
         {Array.from({ length: beltStatus?.stripes ?? fighter.stripes ?? 0 }).map((_, index) => (
           <i key={index} />
@@ -2670,7 +2664,7 @@ function MiniPortrait({ fighter, beltStatus }) {
           pose="profile"
           className="mini-portrait-fighter"
           showAura={false}
-          showPatches={false}
+          showPatch={false}
         />
       )}
     </span>
@@ -2769,16 +2763,14 @@ function RearChokeScene({ move, fighter, opponent, fighterBeltStatus, opponentBe
         beltStatus={fighterBeltStatus}
         pose="profile"
         className="rear-choke-fighter rear-choke-attacker"
-        showPatches={false}
-        showPatchCovers={false}
+        showPatch={false}
       />
       <FighterArt
         fighter={opponent}
         beltStatus={opponentBeltStatus}
         pose="profile"
         className="rear-choke-fighter rear-choke-defender"
-        showPatches={false}
-        showPatchCovers={false}
+        showPatch={false}
       />
       <span className="rear-choke-arm choking-arm" />
       <span className="rear-choke-arm support-arm" />
@@ -2805,8 +2797,7 @@ function GrapplePositionScene({ move, position, fighter, opponent, fighterBeltSt
         pose={attackerPose}
         className="grapple-fighter attacker"
         facing="right"
-        showPatches={false}
-        showPatchCovers={false}
+        showPatch={false}
       />
       <div className="impact-ring">
         <strong>{move.category}</strong>
@@ -2818,8 +2809,7 @@ function GrapplePositionScene({ move, position, fighter, opponent, fighterBeltSt
         pose={defenderPose}
         className="grapple-fighter defender"
         facing="left"
-        showPatches={false}
-        showPatchCovers={false}
+        showPatch={false}
       />
       {move.isSubmission ? <span className="tap-out">Tap</span> : null}
     </div>

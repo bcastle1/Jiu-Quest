@@ -364,7 +364,9 @@ try {
     await player.locator('video').waitFor();
     assert.equal(await player.getAttribute('data-move'), moveId);
     assert.equal(await player.getAttribute('data-camera'), 'film');
-    assert.equal(await player.locator('video').getAttribute('src'), gameplayClipViews(moveId)[0].video);
+    const src = new URL(await player.locator('video').getAttribute('src'), page.url());
+    assert.equal(src.pathname, gameplayClipViews(moveId)[0].video);
+    assert.match(src.searchParams.get('v'), /^[a-f0-9]{16}$/, 'The film refreshes when the gi changes');
     const viewer = moveId === 'straight_armlock_mount' ? '/armbar/' : `/armbar/?technique=${curriculumMove(moveId).id}&performer=fighter`;
     const pair = await checkStudyViewer(page, CARD, viewer);
     if (moveId === 'guillotine_choke') {

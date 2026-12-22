@@ -1,11 +1,29 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import { moves } from '../src/data/curriculum.js';
 import { createFighter, customizationOptions, defaultNpcs } from '../src/storage.js';
 import { ATHLETE_FACES } from '../src/unreal/athleteHeadOptions.js';
 import { FACIAL_HAIR_STYLES } from '../src/unreal/facialHair.js';
 import { studyLook, studyPair } from '../src/unreal/studyCast.js';
+import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
+
+test('every selectable 3D emblem lies entirely on the jacket chest', () => {
+  for (const emblem of customizationOptions.emblems) {
+    if (emblem === 'none') continue;
+    const file = assets['patch-' + emblem];
+    const data = gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + file, import.meta.url)));
+    const count = data.readUInt32LE(0);
+    assert.ok(count > 0 && data.readUInt32LE(4) > 0, emblem + ' has visible geometry');
+    // Unreal bind-pose coordinates in cm, before either athlete starts moving.
+    for (let i = 0; i < count; i++) {
+      const offset = 8 + i * 52;
+      const x = data.readFloatLE(offset), z = data.readFloatLE(offset + 8);
+      assert.ok(x > 5 && x < 25 && z > 125 && z < 150, emblem + ' must stay on the chest');
+    }
+  }
+});
 
 test('a direct visit uses the pilot pair, in roster order', () => {
   assert.deepEqual(studyPair(), [

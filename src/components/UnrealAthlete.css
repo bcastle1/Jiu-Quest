@@ -108,7 +108,7 @@
   pointer-events: none;
 }
 
-/* Chest and shin placements in the 900 × 1760 garment pass. The artwork is
+/* Chest placement in the 900 × 1760 jacket pass. The artwork is
    painted above the tinted fabric and beneath long hair. */
 .athlete-gi-patch {
   position: absolute;
@@ -122,18 +122,11 @@
   filter: drop-shadow(0 0 0.75px var(--patch-edge)) drop-shadow(0 1px 1px #0005);
 }
 
-.athlete-gi-patch.fitted[data-garment="jacket"] {
+.athlete-gi-patch.fitted {
   left: 59.5%;
   top: 23.2%;
   width: 8.3%;
   height: 4.65%;
-}
-
-.athlete-gi-patch[data-garment="pants"] {
-  left: 65%;
-  top: 80.5%;
-  width: 8.6%;
-  transform: translate(-50%, -50%) rotate(-4deg);
 }
 
 /* ---------- Fighter Creator stage ---------- */

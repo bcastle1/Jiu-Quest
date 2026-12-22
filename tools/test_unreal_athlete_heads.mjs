@@ -140,12 +140,13 @@ async function athleteShows(figure, key) {
     };
   });
   const feminine = hasFeminineBody(face);
-  const details = state.patches.length ? ['patch-jacket', 'patch-pants'] : [];
+  const details = state.patches.length ? ['patch-jacket'] : [];
   if (state.patches.length) {
-    const centres = state.patches.map(([x, y, w, h]) => [x + w / 2, y + h / 2]);
-    const expected = [feminine ? [.595, .232] : [.61, .24], [.65, .805]];
-    assert.ok(centres.every((point, i) => point.every((v, j) => Math.abs(v - expected[i][j]) < .003)),
-      'The patches follow the displayed jacket and pant cut');
+    assert.equal(state.patches.length, 1, 'The jacket carries the only patch');
+    const [x, y, w, h] = state.patches[0];
+    const [cx, cy] = feminine ? [.595, .232] : [.61, .24];
+    assert.ok(Math.abs(x + w / 2 - cx) < .003 && Math.abs(y + h / 2 - cy) < .003,
+      'The patch follows the displayed jacket cut');
   }
   if (feminine) {
     assert.match(state.bodyVersions[0], /^[a-f0-9]{16}$/);
@@ -443,7 +444,7 @@ try {
   for (const face of fittedFaces) {
     await faceChoice(face.id).click();
     await athleteShows(stageFigure(), face.id);
-    assert.equal(await stageFigure().locator('.athlete-gi-patch').count(), 2, 'both patches stay visible for ' + face.id);
+    assert.equal(await stageFigure().locator('.athlete-gi-patch').count(), 1, 'one jacket patch stays visible for ' + face.id);
     const white = await painted(stageFigure(), `${face.label}, white gi`);
     await swatch('Gi Jacket', NAVY).click();
     await swatch('Gi Pants', BLACK).click();

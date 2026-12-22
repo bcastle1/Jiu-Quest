@@ -137,12 +137,9 @@ def _portrait(asset, actor, eye_joints):
         yield _block(p @ bind[:3, :3].T + bind[:3, 3], n @ bind[:3, :3].T, rgba, j, w, tri)
 
 
-def _patch(p, n, j, w, tri, actor, jacket, emblem=None):
-    """Project the club emblem onto the cloth and inherit its skin weights."""
-    if jacket:
-        centre, angle = [.144, 1.394, -.240], np.deg2rad(30)
-    else:
-        centre, angle = [.118, .260, -.308], 0
+def _patch(p, n, j, w, tri, actor, emblem=None):
+    """Project the club emblem onto the jacket and inherit its skin weights."""
+    centre, angle = [.144, 1.394, -.240], np.deg2rad(30)
     axis = np.array([np.cos(angle), 0, -np.sin(angle)])
     front = np.array([np.sin(angle), 0, np.cos(angle)])
     with Image.open(ASSETS / "emblems" / ((emblem or EMBLEMS[actor]) + ".png")) as art:
@@ -219,8 +216,8 @@ def geometry(asset, detailed=False, swap=False, eye_joints=False):
             if gi:
                 if bool(actor) != bool(swap):
                     rgba[:, :3] = np.rint(rgba[:, :3] * [.145, .365, .67])
-                if detailed:
-                    parts.append(_patch(p, n, j, w, tri, actor, name == "GiJacket"))
+                if detailed and name == "GiJacket":
+                    parts.append(_patch(p, n, j, w, tri, actor))
             elif name == "Body" and detailed:
                 index, inverse, _ = _head(asset, actor)
                 local = p @ inverse[:3, :3].T + inverse[:3, 3]

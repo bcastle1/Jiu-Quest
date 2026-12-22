@@ -18,7 +18,6 @@ PATCHES = ("triangle", "lion", "phoenix", "mountain", "star", "wave")
 def clothing(rig):
     names = {"GiJacket": "jacket", "GiPantsMesh": "pants", "Belt": "belt", "Body": "body"}
     names.update({f"BeltStripe_{i}": f"stripe-{i}" for i in range(1, 5)})
-    patches = {key: [] for key in PATCHES}
     for node in rig.doc["nodes"]:
         if "mesh" not in node or node["skin"] != 0:
             continue
@@ -44,9 +43,8 @@ def clothing(rig):
             lip *= np.clip((10 - np.hypot(x, z)) / 2, 0, 1)
             p += (.012 * lip)[:, None] * bind[None, :3, 1]
             p, n, j, w = smooth_jacket(p, n, j, w, tri)
-        if key in ("jacket", "pants"):
             for emblem in PATCHES:
-                patches[emblem].append(_patch(p, n, j, w, tri, 0, key == "jacket", emblem))
+                yield "patch-" + emblem, *_patch(p, n, j, w, tri, 0, emblem)
         elif key == "body":
             head, inverse, bind = _head(rig, 0)
             local = p @ inverse[:3, :3].T + inverse[:3, 3]
@@ -76,11 +74,9 @@ def clothing(rig):
             rgba[:, :3] = np.rint(diffuse + neck[:, None] * (shade - diffuse))
         elif key == "belt":
             rgba[:, :3] = np.clip(rgba[:, :3].mean(axis=1, keepdims=True) * 4, 0, 255)
-        else:
+        elif key.startswith("stripe-"):
             rgba[:, :3] = (245, 232, 213)
         yield key, *_block(p, n, rgba, j, w, tri)
-    for emblem, ((v1, i1), (v2, i2)) in patches.items():
-        yield "patch-" + emblem, np.concatenate((v1, v2)), np.concatenate((i1, i2 + len(v1)))
 
 
 def publish(name, data):

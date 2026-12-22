@@ -1,11 +1,13 @@
-// The fitted Creator artwork and personalized standing media share a release fingerprint.
+// The Creator artwork, stances and fallback films share a wardrobe fingerprint.
 export const STANDING_MEDIA_DIRECTORIES = [
+  '/assets/characters/masks/v2/',
   '/assets/unreal-athlete/feminine/',
   '/assets/unreal-athlete/standing-beards/',
   '/assets/unreal-positions/standing/',
   '/assets/unreal-positions/standing-front/',
   '/assets/stance-motion/',
   '/assets/unreal-stances/',
+  '/assets/unreal-studies/',
   '/assets/unreal-clips/standing_stance/',
   '/assets/unreal-clips/stance_boxing/',
   '/assets/unreal-clips/stance_karate/',
