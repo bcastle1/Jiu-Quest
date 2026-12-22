@@ -504,12 +504,44 @@ async function checkArenaPlayerFace(side) {
 async function verifyStudyFallback() {
   const stage = techniqueStage(page, CARD);
   const canvas = stage.locator('.study-cast-canvas');
+  const tracks = [];
+  const recordTrack = request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/assets/clip-face-tracks/')) tracks.push(path);
+  };
+  page.on('request', recordTrack);
   await canvas.dispatchEvent('webglcontextlost');
   await canvas.waitFor({ state: 'detached' });
   await verifyDecoded(CARD, views.fighter[0]);
-  assert.equal(await stage.locator('.unreal-clip-viewport canvas').count(), 0);
   assert.ok(await stage.locator('video').isVisible());
-  checks.push('Losing WebGL keeps the fitted mounted film without applying the original face track.');
+  const tint = stage.locator('canvas.technique-face-canvas');
+  await tint.waitFor({ state: 'visible' });
+  for (const frame of [24, 160]) {
+    await seekPausedFrame(stage, frame, FILM.fps);
+    const { changed, offSkin } = await tint.evaluate(canvas => {
+      const video = canvas.closest('.unreal-clip-viewport').querySelector('video');
+      const { width, height } = canvas;
+      const raw = document.createElement('canvas');
+      raw.width = width;
+      raw.height = height;
+      const ctx = raw.getContext('2d', { alpha: false, willReadFrequently: true });
+      ctx.drawImage(video, 0, 0, width, height);
+      const before = ctx.getImageData(0, 0, width, height).data;
+      const after = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+      let changed = 0, offSkin = 0;
+      for (let i = 0; i < before.length; i += 4) {
+        if (Math.abs(before[i] - after[i]) < 8) continue;
+        changed++;
+        if (before[i] <= before[i+1] || before[i] <= before[i+2]) offSkin++;
+      }
+      return { changed, offSkin };
+    });
+    assert.ok(changed > 100, 'The selected skin tone changes visible pixels at frame ' + frame);
+    assert.equal(offSkin, 0, 'The gi and mat retain their recorded colors');
+  }
+  page.off('request', recordTrack);
+  assert.deepEqual(tracks, ['/assets/clip-face-tracks/skin-study-straight-armlock-mount-fighter.png']);
+  checks.push('Losing WebGL keeps the mounted film and follows its skin mask without loading legacy face plates.');
 }
 
 async function verifyFailureFallback(base) {
