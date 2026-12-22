@@ -73,7 +73,7 @@ const studies = JSON.parse(readFileSync(join(repo, 'src/unreal/techniqueStudies.
 const original = JSON.parse(readFileSync(join(repo, 'src/unreal/straightArmLockFilm.json')));
 const armFilms = Object.fromEntries(original.map(({performerSide: side, sha256}) =>
   [side, `/assets/unreal-films/straight-armlock/${side}-${sha256.slice(0, 12)}.mp4`]));
-const film = armFilms.fighter;
+const film = '/assets/unreal-studies/straight-armlock-mount-fighter.mp4';
 const titles = Object.fromEntries(studies.map(({slug, title}) => {
   assert.match(slug, /^[a-z0-9-]+$/);
   assert.match(title, /^[A-Za-z0-9 -]+$/);
@@ -95,7 +95,8 @@ const selectTake = `
   document.title = 'JiuQuest · ' + name;
   document.getElementById('cover-title').textContent = name;
   document.getElementById('canvas').setAttribute('aria-label', name + '. Drag to orbit, space to pause, R to replay, S for speed, F to fit, arrows to step.');
-  document.getElementById('study-film').href = study ? '/assets/unreal-studies/' + slug + '-' + side + '.mp4' : films[side];
+  document.getElementById('study-film').href = !study && query.get('studies') === 'off'
+    ? films[side] : '/assets/unreal-studies/' + slug + '-' + side + '.mp4';
   window.ueExtraArgs = ['-JQTake=' + slug];
   if (blue) window.ueExtraArgs.push('-JQBlue');
   // The fragment stays local to this tab. Never accept raw command-line

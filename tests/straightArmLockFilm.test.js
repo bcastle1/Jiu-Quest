@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { allMoves } from '../src/data/curriculum.js';
 import { techniqueNote } from '../src/unreal/clipPlayback.js';
+import { clipFaceTrack } from '../src/unreal/clipFace.js';
 import { STRAIGHT_ARM_LOCK_CLIP_ID, gameplayClipViews } from '../src/unreal/gameplayClips.js';
 import { chooseTechniquePicture, techniqueClipReady } from '../src/unreal/techniquePicture.js';
 import { resolveArenaClipPlayback, unrealClipMoveId } from '../src/unreal/techniqueIds.js';
@@ -36,12 +37,35 @@ test('Straight Arm Lock plays the film of the whole technique in Training and th
   assert.equal(choose({ engine: 'unreal' }).kind, 'engine');
 });
 
-test('each winner has its own full Rotoedge performance and matching first-frame poster', () => {
+test('the default mounted film and poster follow the fitted study for each winner', () => {
+  const hashes = new Set();
+  for (const side of ['fighter', 'opponent']) {
+    const [clip] = gameplayClipViews(clipMoveId, side);
+    const base = `/assets/unreal-studies/straight-armlock-mount-${side}`;
+    assert.equal(clip.video, base + '.mp4');
+    assert.equal(clip.poster, base + '.webp');
+    assert.equal(clip.viewer, `/armbar/?technique=straight-armlock-mount&performer=${side}`);
+    assert.deepEqual([clip.width, clip.height, clip.fps, clip.frames, clip.durationSeconds], [1280, 720, 24, 321, 13.375]);
+    assert.equal(typeof clip.loadPlayer, 'function');
+    assert.equal(clipFaceTrack(clip), null, 'original face tracks cannot be applied to a different render');
+    assert.equal(gameplayClipViews(clipMoveId, side, '?studies=on')[0], clip);
+    for (const [url, bytes, sha] of [[clip.video, clip.bytes, clip.sha256], [clip.poster, clip.posterBytes, clip.posterSha256]]) {
+      const media = readFileSync(new URL(`../public${url}`, import.meta.url));
+      assert.equal(media.length, bytes);
+      assert.equal(createHash('sha256').update(media).digest('hex'), sha);
+      hashes.add(sha);
+    }
+  }
+  assert.equal(hashes.size, 4);
+});
+
+test('studies=off keeps the original film, registered face track and first-frame poster for each winner', () => {
   const hashes = new Set();
   const published = [];
   for (const performerSide of ['fighter', 'opponent']) {
-    const [clip] = gameplayClipViews(clipMoveId, performerSide);
+    const [clip] = gameplayClipViews(clipMoveId, performerSide, '?studies=off');
     assert.equal(clip.sha256, PERFORMANCE_SHA256[performerSide]);
+    assert.equal(clipFaceTrack(clip)?.name, `film-${performerSide}`);
     assert.deepEqual([clip.width, clip.height, clip.fps, clip.frames, clip.durationSeconds], [1280, 720, 24, 321, 13.375]);
     assert.equal(clip.video, `${FOLDER}/${performerSide}-${clip.sha256.slice(0, 12)}.mp4`);
     assert.equal(clip.poster, `${FOLDER}/${performerSide}-${clip.posterSha256.slice(0, 12)}.webp`);

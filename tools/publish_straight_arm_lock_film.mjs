@@ -2,6 +2,10 @@
 //
 //   node tools/publish_straight_arm_lock_film.mjs <fighter.mp4> <opponent.mp4> <ffmpeg bin dir>
 //
+// To pin the mounted study renders in public/assets/unreal-studies without
+// replacing the original films or their registered face tracks (ffprobe on PATH):
+//   node tools/publish_straight_arm_lock_film.mjs --pin-study
+//
 // The film uses the bodies, skeletons and animation in Rotoedge’s delivery.
 // Its two uniform assignments are listed in src/unreal/straightArmLockFilm.json, which
 // src/unreal/gameplayClips.js reads. `fighter` is the take in which the player's
@@ -76,11 +80,30 @@ export function publishFilm({ sources, ffbin, out = ROOT }) {
   return rows;
 }
 
+function pinMountedStudy() {
+  const rows = PERFORMERS.map(performerSide => {
+    const base = path.join(ROOT, 'public/assets/unreal-studies/straight-armlock-mount-' + performerSide);
+    const video = base + '.mp4', poster = base + '.webp';
+    checkFilm('', video);
+    if (readFileSync(poster).toString('ascii', 8, 12) !== 'WEBP') fail(`${poster}: expected WebP`);
+    return { performerSide, ...FILM, bytes: statSync(video).size, sha256: sha256(video),
+      posterBytes: statSync(poster).size, posterSha256: sha256(poster) };
+  });
+  for (const key of ['sha256', 'posterSha256']) {
+    if (rows[0][key] === rows[1][key]) fail(`both performers have the same ${key}`);
+  }
+  writeFileSync(path.join(ROOT, 'src/unreal/mountedStudy.json'), `${JSON.stringify(rows, null, 2)}\n`);
+  return rows;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const [fighter, opponent, ffbin] = process.argv.slice(2);
-  if (!fighter || !opponent || !ffbin || process.argv.length !== 5) {
-    console.error('usage: node tools/publish_straight_arm_lock_film.mjs <fighter.mp4> <opponent.mp4> <ffmpeg bin dir>');
+  if (fighter === '--pin-study' && process.argv.length === 3) {
+    console.log(JSON.stringify(pinMountedStudy(), null, 2));
+  } else if (fighter && opponent && ffbin && process.argv.length === 5) {
+    console.log(JSON.stringify(publishFilm({ sources: { fighter, opponent }, ffbin }), null, 2));
+  } else {
+    console.error('usage: node tools/publish_straight_arm_lock_film.mjs --pin-study | <fighter.mp4> <opponent.mp4> <ffmpeg bin dir>');
     process.exit(2);
   }
-  console.log(JSON.stringify(publishFilm({ sources: { fighter, opponent }, ffbin }), null, 2));
 }

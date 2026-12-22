@@ -312,7 +312,7 @@ The lower player’s face in the opening was finished against the existing JiuQu
 
 For future 3D renders, `python tools/revise_straight_arm_lock_head.py <original.ma> <revised.ma>` creates an editable copy of the supplier’s Maya scene. Three animation curves control the receiving athlete’s head pitch, head turn and neck pitch. They return to the original motion by Maya frame 191.
 
-To publish a revised pair, run `node tools/publish_straight_arm_lock_film.mjs <fighter.mp4> <opponent.mp4> <ffmpeg bin dir>`. The publisher checks the video format, frame count, frame rate and fast-start index, generates a WebP poster from each first frame, and writes the asset hashes and byte counts to `src/unreal/straightArmLockFilm.json`. Both surfaces resolve their media through `gameplayClipViews`.
+For normal playback, [rebuild the fitted studies](../unreal/ArmbarWeb/README.md) and run `node tools/publish_straight_arm_lock_film.mjs --pin-study` to record the hashes of the two mounted videos and posters in `src/unreal/mountedStudy.json`. The separate `?studies=off` preview uses the original films in `src/unreal/straightArmLockFilm.json`. Their face masks are registered to those exact frames. Both surfaces resolve their media through `gameplayClipViews`.
 
 Training offers playback speeds and a frame scrubber. In the Arena, **Final exchange** reopens the technique after the match celebration. The browser check in `tools/test_mounted_armbar_clip.mjs` exercises Training, player and rival wins, mobile layouts, reduced motion and the unavailable-media fallback.
 

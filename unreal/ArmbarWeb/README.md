@@ -9,20 +9,24 @@ Keep the RotoEdge ZIPs, Maya scenes, FBX files, generated GLB, authoring motion 
 ~~~powershell
 python unreal/ArmbarWeb/Tools/library_motion.py --archives $Archives
 python unreal/ArmbarWeb/Tools/pack_studies.py
+node unreal/ArmbarWeb/Tools/sync_opening.mjs
 ~~~
 
 `library_motion.py` reads paired FBX tracks, selects the newest version of each take and fits both athletes at 24 fps. It writes synchronized transforms and an index to `Local/motions`.
 `pack_studies.py` smooths the jacket panels and builds a shared library of skinned body, face, hair, facial hair, clothing, stripe and patch meshes in `Content/Playback/Wardrobe`. Each take uses joints 0 through 64 for the lead and 65 through 129 for the partner, followed by four eye joints. Packed parts use local joint numbers and are remapped during assembly. The packer writes `src/unreal/techniqueStudies.json`, `src/unreal/studyAssets.json` and compressed runtime data in `public/assets/study-cast`. Publish the matching manifest and assets together.
 
-After building the Unreal Editor target, put FFmpeg on `PATH` and render the web films from the repository root.
+The packer adjusts both clavicles and upper arms in the moving chest frame. It eases the adjustment out near the mat and during overhead reaches. Elbow, hand and eye tracks stay fixed. `sync_opening.mjs` copies the first 80 frames of the mounted armbar arm chains to the separate orbit model. Run it before building the personalized cast.
+
+After building the Unreal Editor target, put FFmpeg and ffprobe on `PATH` and render the web films from the repository root. Start with an empty `Local/Films` when the motion or wardrobe has changed.
 
 ~~~powershell
 python unreal/ArmbarWeb/Tools/render_studies.py
+node tools/publish_straight_arm_lock_film.mjs --pin-study
 ~~~
 
 ## Published viewer
 
-Training and Arena use the film clock for playback controls and render the selected pair over it using the Unreal pose data. The original film remains available when the device cannot render the dynamic scene. Classic profiles use the closest 3D head and haircut.
+Training and Arena use the film clock for playback controls and render the selected pair over it using the Unreal pose data. Devices without dynamic rendering play the matching fitted film for each role. Classic profiles use the closest 3D head and haircut.
 
 Full 3D opens [the Unreal viewer](https://jiuquest.com/armbar/) in a new tab. The link contains the technique, winning side and a fragment carrying two cosmetic selections. It omits names, roster IDs and progress. The player comes first in the pair even when the opponent performs the technique. Both players swap the complete outfits and faces together when the rival wins. A standalone link without a pair uses Standard and Tuya. The viewer offers the corresponding fallback film if WebGPU is unavailable.
 

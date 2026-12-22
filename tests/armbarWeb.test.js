@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { gunzipSync } from 'node:zlib';
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 
@@ -26,6 +27,20 @@ test('the armbar route contains the reviewed player files and no authoring asset
   const [film] = gameplayClipViews('straight_armlock_mount', 'fighter');
   assert.ok(html.includes('href="' + film.video + '"'));
   for (const [, name] of html.matchAll(/<script src="([^"]+)"/g)) assert.ok(inventory[name], name);
+});
+
+test('Full 3D offers the same fallback film as the mounted lesson for each winner', () => {
+  const scripts = read('index.html').toString().matchAll(/<script>([\s\S]*?)<\/script>/g);
+  const [, selectTake] = [...scripts].find(([, script]) => script.includes('study-film'));
+  for (const side of ['fighter', 'opponent']) {
+    for (const mode of ['', '&studies=off']) {
+      const search = `?technique=straight-armlock-mount&performer=${side}${mode}`;
+      const film = {};
+      const document = { getElementById: id => id === 'study-film' ? film : { setAttribute() {} } };
+      runInNewContext(selectTake, { URLSearchParams, location: { search, hash: '' }, window: {}, document });
+      assert.equal(film.href, gameplayClipViews('straight_armlock_mount', side, search)[0].video);
+    }
+  }
 });
 
 test('the compressed Unreal module and each asset match the staged loader hashes', () => {

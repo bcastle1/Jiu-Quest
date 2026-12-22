@@ -29,7 +29,9 @@ const HEADING = 'Full technique';
 const FILM = { fps: 24, frames: 321, durationSeconds: 321 / 24 };
 const OPENING_MODEL = '/assets/orbit/straight-arm-lock-opening.glb';
 const move = curriculumMove(MOVE);
-const views = Object.fromEntries(['fighter', 'opponent'].map((side) => [side, gameplayClipViews(MOVE, side)]));
+const filmViews = (search) => Object.fromEntries(['fighter', 'opponent'].map((side) => [side, gameplayClipViews(MOVE, side, search)]));
+const views = filmViews('');
+const registeredViews = filmViews('?studies=off');
 const root = resolve('dist');
 const artifacts = resolve(process.env.JIUQUEST_BROWSER_ARTIFACTS || 'tmp/browser', 'mounted-armbar-clip');
 const runner = runnerNetwork('mounted-armbar-clip');
@@ -77,13 +79,16 @@ async function verifyMedia(base) {
   assert.deepEqual(Object.values(views).map((side) => side.map((clip) => [clip.kind, clip.camera])), [[['film', 'film']], [['film', 'film']]]);
   assert.notEqual(views.fighter[0].sha256, views.opponent[0].sha256, 'Each winner has a render with the corresponding athlete performing');
   assert.notEqual(views.fighter[0].posterSha256, views.opponent[0].posterSha256, 'The posters distinguish the two athlete assignments');
-  for (const clip of Object.values(views).flat()) {
+  for (const clip of [...Object.values(views), ...Object.values(registeredViews)].flat()) {
     assert.notEqual(clip.draft, true, 'This suite checks the normal published path');
     assert.equal(clip.loops, false);
     assert.deepEqual({ fps: clip.fps, frames: clip.frames, durationSeconds: clip.durationSeconds }, FILM);
     for (const [kind, bytes, sha256] of [['video', clip.bytes, clip.sha256], ['poster', clip.posterBytes, clip.posterSha256]]) {
       const path = clip[kind];
-      assert.equal(path, `/assets/unreal-films/straight-armlock/${clip.performerSide}-${sha256.slice(0, 12)}.${kind === 'video' ? 'mp4' : 'webp'}`);
+      const stem = clip === registeredViews[clip.performerSide][0]
+        ? `/assets/unreal-films/straight-armlock/${clip.performerSide}-${sha256.slice(0, 12)}`
+        : `/assets/unreal-studies/straight-armlock-mount-${clip.performerSide}`;
+      assert.equal(path, `${stem}.${kind === 'video' ? 'mp4' : 'webp'}`);
       assert.match(sha256, /^[a-f0-9]{64}$/);
       const response = await fetch(`${base}${path}`, { signal: AbortSignal.timeout(60000) });
       assert.equal(response.status, 200, `${path} loads from the tested host`);
@@ -420,6 +425,7 @@ async function checkArenaOpening(side) {
 }
 
 async function opponentArena(base, unity, layout, fallback = false) {
+  const expectedViews = fallback ? registeredViews : views;
   const start = getPositionForSide(createArenaState(move.starts[0]), 'opponent');
   assert.ok(trainingStartPositions.includes(start), 'The Arena offers the player position that puts the opponent in top mount');
   await page.goto(`${base}/${fallback ? '?studies=off' : ''}`);
@@ -447,8 +453,8 @@ async function opponentArena(base, unity, layout, fallback = false) {
     headlines.push(headline);
     if (!opponentWon || !(headline.endsWith(` executes ${move.name}`) || headline.endsWith(` with ${move.name}`))) continue;
     const win = { performer: 'opponent', headline, unityMark, stanceBox: null };
-    await checkArenaWin(page, { win, moveId: MOVE, views, unity, title: move.name });
-    await verifyDecoded(MAT, views.opponent[0]);
+    await checkArenaWin(page, { win, moveId: MOVE, views: expectedViews, unity, title: move.name });
+    await verifyDecoded(MAT, expectedViews.opponent[0]);
     await checkWinner('opponent', 'Ryu Tanaka', headline, fallback);
     if (fallback) {
       await checkArenaPlayerFace('opponent');
@@ -495,6 +501,17 @@ async function checkArenaPlayerFace(side) {
   await assertPlayerPixels(stage, { face: 'aera', bodyTrack: 'film-' + side, frame, center, radius: 145 });
 }
 
+async function verifyStudyFallback() {
+  const stage = techniqueStage(page, CARD);
+  const canvas = stage.locator('.study-cast-canvas');
+  await canvas.dispatchEvent('webglcontextlost');
+  await canvas.waitFor({ state: 'detached' });
+  await verifyDecoded(CARD, views.fighter[0]);
+  assert.equal(await stage.locator('.unreal-clip-viewport canvas').count(), 0);
+  assert.ok(await stage.locator('video').isVisible());
+  checks.push('Losing WebGL keeps the fitted mounted film without applying the original face track.');
+}
+
 async function verifyFailureFallback(base) {
   const requested = [];
   const target = views.fighter[0].video;
@@ -511,7 +528,8 @@ async function verifyFailureFallback(base) {
   await fallback.locator('canvas.snapshot-canvas.is-ready').waitFor();
   assert.equal(await fallback.locator('.snapshot-position > span').textContent(), move.name);
   assert.equal(await page.locator(`${CARD} .unity-stage, ${CARD} .unreal-clip-stage`).count(), 0);
-  assert.ok(!requested.some((path) => path.includes('/unreal-clips/straight_armlock_mount/') || path === views.opponent[0].video), 'No other clip stands in for a film that cannot play');
+  assert.ok(!requested.some((path) => path.includes('/unreal-clips/straight_armlock_mount/')
+    || path.includes('/unreal-films/straight-armlock/') || path === views.opponent[0].video), 'No other clip stands in for a film that cannot play');
   checks.push('A film that cannot load returns the Training card to its position reference, and no other clip is borrowed.');
 }
 
@@ -533,6 +551,7 @@ try {
   await checkTraining(page, { base, moveId: MOVE, views: views.fighter, unity: watchUnity(page), capture, checks, beforeMark: settleDefaultTrainingPreview, heading: HEADING });
   await studyControls('desktop');
   await checkOrbitCamera('desktop');
+  await verifyStudyFallback();
   await context.close();
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }]) {
     context = await open({ viewport, isMobile: true, hasTouch: true });
@@ -569,7 +588,7 @@ try {
     context = await open(options, true);
     const opponent = await opponentArena(base, watchUnity(page), layout);
     await context.close();
-    // Preserve the exact registered-face pixel comparisons on both fallback
+    // Preserve the exact registered-face pixel comparisons on both original
     // takes. Reuse the original roster, fixtures and real scoring rules.
     context = await open(options, true, true);
     const fallbackUnity = watchUnity(page);
@@ -577,8 +596,8 @@ try {
       base, search: '?studies=off', moveId: MOVE, unity: fallbackUnity, want: seen => seen.fighter >= 1,
       onWin: async win => {
         if (win.performer !== 'fighter') return;
-        await checkArenaWin(page, { win, moveId: MOVE, views, unity: fallbackUnity, title: move.name });
-        await verifyDecoded(MAT, views.fighter[0]);
+        await checkArenaWin(page, { win, moveId: MOVE, views: registeredViews, unity: fallbackUnity, title: move.name });
+        await verifyDecoded(MAT, registeredViews.fighter[0]);
         await checkWinner('fighter', 'Armbar Review', win.headline, true);
         await checkArenaPlayerFace('fighter');
       },
@@ -590,7 +609,7 @@ try {
     report.arena[layout] = { fighter, opponent, fallbackFighter, fallbackOpponent };
   }
   checks.push('Both desktop and phone Arena show the full frame on two separate fighter wins and a rival win. Each playback starts from its first frame.');
-  checks.push('Both winner assignments use the saved 3D cast and their own jackets. The film fallback preserves the registered player face in both takes.');
+  checks.push('Both winner assignments use the saved 3D cast and their own jackets. With studies disabled both original films preserve the registered player face.');
   assert.ok(pictureDifference(openingWinnerPictures.fighter, openingWinnerPictures.opponent) > 1, 'Switching the winner changes the rendered athletes at the identical pose');
   checks.push('The Arena opens the 3D scene for either winner, displays their different uniform assignments at the same pose, and returns to their film.');
 

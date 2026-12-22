@@ -32,7 +32,6 @@ void AArmbarStage::CaptureStudies()
         IFileManager::Get().MakeDirectory(*Dest, true);
         IFileManager::Get().FindFiles(Files, *(Base / TEXT("*.take")), true, false);
         Files.Sort();
-        Files.Remove(TEXT("straight-armlock-mount.take"));
         Callback = View->OnEndDraw().AddWeakLambda(this, [View]()
         {
             if (!Pending) return;

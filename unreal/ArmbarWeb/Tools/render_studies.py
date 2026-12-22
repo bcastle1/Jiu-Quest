@@ -14,6 +14,16 @@ dest = root / "public/assets/unreal-studies"
 manifest = root / "src/unreal/techniqueStudies.json"
 
 
+def capture_specs():
+    specs = json.loads(manifest.read_text(encoding="utf8"))
+    # The mounted study has its own pins. Match the original playback clock
+    # even on the first render, before mountedStudy.json exists.
+    original = json.loads(manifest.with_name("straightArmLockFilm.json").read_text(encoding="utf8"))[0]
+    specs.append({"slug": "straight-armlock-mount",
+                  **{key: original[key] for key in ("frames", "fps", "width", "height")}})
+    return specs
+
+
 def encode(name, spec, source):
     video = dest / f"{name}.mp4"
     poster = dest / f"{name}.webp"
@@ -34,7 +44,7 @@ def main():
     parser.add_argument("--resume", action="store_true", help="Reuse completed raw captures")
     args = parser.parse_args()
     executable = args.engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
-    specs = json.loads(manifest.read_text(encoding="utf8"))
+    specs = capture_specs()
     dest.mkdir(exist_ok=True, parents=True)
     frames.mkdir(exist_ok=True, parents=True)
     todo = {}
@@ -77,6 +87,7 @@ def main():
             raise RuntimeError(f"Unreal exited {result}, {len(todo)} missing films. See Local/capture.log")
         for job in jobs:
             job.result()
+    print("Refresh mounted film pins with node tools/publish_straight_arm_lock_film.mjs --pin-study")
 
 
 if __name__ == "__main__":

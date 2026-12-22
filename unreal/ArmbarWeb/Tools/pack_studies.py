@@ -6,6 +6,7 @@ import struct
 import numpy as np
 
 from pack_armbar import Armbar, ROOT, FPS, AXES
+from technique_shoulders import fit_shoulders
 
 REPO = ROOT.parents[1]
 MOTIONS = ROOT / "Local/motions"
@@ -122,6 +123,7 @@ def main():
     for row in write_index() + [dict(slug=MOUNT)]:
         slug = row["slug"]
         motion = rig.palette() if slug == MOUNT else np.load(MOTIONS / (slug + ".npy"), allow_pickle=False)
+        motion = fit_shoulders(rig, motion, samples)
         palette = np.ascontiguousarray(add_eyes(rig, motion, detailed=True), dtype="<f4")
         if palette.shape[1] != 134 or samples["joints"].max() >= palette.shape[1] or not np.isfinite(palette).all():
             raise ValueError(f"Invalid joint data in {slug}")
