@@ -1,40 +1,48 @@
 import { useState } from 'react';
 import { ArrowLeftRight, Check, Compass, Info, RotateCcw } from 'lucide-react';
 import GrapplingSnapshotStage from './GrapplingSnapshotStage.jsx';
-import { createArenaState } from '../arena/outcome.js';
+import { createArenaState, getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
+import standing from '../assets/position-lab/01-standing.webp';
+import kneeling from '../assets/position-lab/02-kneeling-start.webp';
+import guard from '../assets/position-lab/03-closed-guard.webp';
+import halfGuard from '../assets/position-lab/04-half-guard.webp';
+import sideControl from '../assets/position-lab/05-side-control.webp';
+import mount from '../assets/position-lab/06-mount.webp';
+import backControl from '../assets/position-lab/07-back-control.webp';
+import turtle from '../assets/position-lab/08-turtle-control.webp';
 import './GrapplingPositionLab.css';
 
 const POSITIONS = [
   {
-    id: 'standing', name: 'Standing', detail: 'Balanced grips', neutral: true,
+    id: 'standing', image: standing, name: 'Standing', detail: 'Balanced grips', neutral: true,
     tip: 'Both athletes are on their feet, sharing a balanced grip exchange. Neither athlete has secured top position.',
   },
   {
-    id: 'kneeling', name: 'Kneeling start', detail: 'Neutral ground start', neutral: true,
+    id: 'kneeling', image: kneeling, name: 'Kneeling start', detail: 'Neutral ground start', neutral: true,
     tip: 'Both athletes begin on their knees with grips established. This is a neutral starting position, before either athlete takes control.',
   },
   {
-    id: 'guard-top', name: 'Closed guard', detail: 'Legs around the waist',
+    id: 'guard-top', image: guard, name: 'Closed guard', detail: 'Legs around the waist',
     tip: 'The bottom athlete closes both legs around the other athlete’s waist. Being on top here does not mean the guard has been passed.',
   },
   {
-    id: 'half-guard-top', name: 'Half guard', detail: 'One leg still trapped',
+    id: 'half-guard-top', image: halfGuard, name: 'Half guard', detail: 'One leg still trapped',
     tip: 'The bottom athlete traps one of the top athlete’s legs between both legs. That trapped leg distinguishes half guard from side control.',
   },
   {
-    id: 'side-top', name: 'Side control', detail: 'Chest across the torso',
+    id: 'side-top', image: sideControl, name: 'Side control', detail: 'Chest across the torso',
     tip: 'The top athlete is past the legs and controls the torso from the side. The bottom athlete’s legs no longer surround the top athlete.',
   },
   {
-    id: 'mount-top', name: 'Mount', detail: 'Knees beside the torso',
+    id: 'mount-top', image: mount, name: 'Mount', detail: 'Knees beside the torso',
     tip: 'The top athlete straddles the torso, with a knee on either side. This makes the top and bottom roles easy to distinguish.',
   },
   {
-    id: 'back-control', name: 'Back control', detail: 'Seatbelt and inside hooks',
+    id: 'back-control', image: backControl, name: 'Back control', detail: 'Seatbelt and inside hooks',
     tip: 'The controlling athlete sits behind the defender with chest-to-back contact, a seatbelt grip, and two inside hooks. Control is from behind rather than from above.',
   },
   {
-    id: 'turtle-top', name: 'Turtle control', detail: 'Control over a compact base',
+    id: 'turtle-top', image: turtle, name: 'Turtle control', detail: 'Control over a compact base',
     tip: 'The defender is on knees and forearms in a compact turtle position. The other athlete controls from outside; back control has not yet been secured.',
   },
 ];
@@ -60,6 +68,35 @@ function roleDescription(position, side) {
   return `${subject} ${side === 'fighter' ? 'are' : 'is'} on top.`;
 }
 
+// The finished WebPs already include both athletes. The classic renderer's
+// hair, patch and color masks only fit its own artwork.
+function PositionImage({ position, state, fighter, opponent, beltStatus }) {
+  const [failed, setFailed] = useState(false);
+  const snapshot = getArenaSnapshot(state);
+  const playerLeads = snapshot.leadSide === 'fighter';
+  if (failed) {
+    return <GrapplingSnapshotStage state={state} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact unrealStills={false} />;
+  }
+
+  return (
+    <figure className="grappling-snapshot-stage compact" data-position={snapshot.key}
+      data-top-side={snapshot.topSide ?? 'neutral'} data-control-side={snapshot.controlSide ?? 'neutral'}>
+      <img className="position-lab-image" src={position.image} width={1448} height={1086}
+        alt={`${position.name}. ${position.detail}.`} onError={() => setFailed(true)} />
+      <figcaption className="snapshot-caption">
+        <div className="snapshot-position">
+          <span>{getArenaPositionLabel(state)}</span>
+          <small>Your position</small>
+        </div>
+        <div className="snapshot-identities">
+          <div className="snapshot-athlete"><span>You<small>{playerLeads ? 'Blue' : 'White'} pants</small></span></div>
+          <div className="snapshot-athlete"><span>{opponent.name}<small>{playerLeads ? 'White' : 'Blue'} pants</small></span></div>
+        </div>
+      </figcaption>
+    </figure>
+  );
+}
+
 export default function GrapplingPositionLab({ fighter, opponent, beltStatus, notify }) {
   const [positionId, setPositionId] = useState('standing');
   const [controller, setController] = useState('fighter');
@@ -81,7 +118,7 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
 
   const chooseController = (side) => {
     setController(side);
-    report(`${position.name}: ${roleDescription(position, side)} Gi colors follow each athlete.`);
+    report(`${position.name}. ${roleDescription(position, side)}`);
   };
 
   const reset = () => {
@@ -96,7 +133,7 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
         <div>
           <span className="position-lab-eyebrow"><Compass size={15} aria-hidden="true" />Arena study</span>
           <h1>Position Lab</h1>
-          <p>Explore eight settled grappling positions with your current appearance.</p>
+          <p>Explore eight grappling positions and switch roles to study each side.</p>
         </div>
         <span className="position-lab-level">{beltStatus?.belt ? `${beltStatus.belt} belt progression` : 'Your position library'}</span>
       </header>
@@ -108,7 +145,8 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
             <RotateCcw size={15} aria-hidden="true" /><span>Reset</span>
           </button>
         </div>
-        <GrapplingSnapshotStage state={state} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact unrealStills={false} />
+        <PositionImage key={position.id} position={position} state={state}
+          fighter={fighter} opponent={opponent} beltStatus={beltStatus} />
         <div className="position-lab-observation">
           <Info size={16} aria-hidden="true" />
           <p>{position.tip}</p>

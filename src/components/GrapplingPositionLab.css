@@ -34,6 +34,7 @@
 .grappling-position-lab .position-lab-controls { padding: 16px; min-width: 0; }
 .position-lab-viewer-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 13px; }
 .position-lab-viewer-heading p { margin-top: 5px; }
+.position-lab-image { display: block; width: 100%; height: auto; }
 .position-lab-reset { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; min-height: 36px; border-radius: 7px; border: 1px solid #93a0bd33; background: #172136; color: #d9e0f0; font: inherit; font-size: 11px; cursor: pointer; }
 .position-lab-reset:hover { border-color: #b1a0ee; background: #252b46; }
 .position-lab-observation { display: flex; align-items: flex-start; gap: 9px; color: #b9c3d7; padding: 13px 2px 0; }
