@@ -81,7 +81,7 @@ try {
       return gray;
     }, png.toString('base64'));
   }
-  await page.goto(base);
+  await page.goto(base + '?engine=unity');
   const savedFrames = [];
   for (const id of ['tuya', 'omari', 'classic']) {
     await page.getByRole('button', { name: 'Overview', exact: true }).click();
@@ -120,7 +120,7 @@ try {
   await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption('tuya');
   const mark = paths.length;
   await playArena(page, {
-    base, moveId: 'double_leg', unity: watchUnity(page), want: seen => seen.opponent >= 1, playerTries: () => false,
+    base, search: '?engine=unity', moveId: 'double_leg', unity: watchUnity(page), want: seen => seen.opponent >= 1, playerTries: () => false,
     onWin: async win => {
       if (win.performer !== 'opponent') return;
       const stage = page.locator(MAT + ' .unity-stage');
@@ -144,7 +144,7 @@ try {
       const first = await fresh.newPage();
       const assets=[];
       first.on('response',response=>assets.push({path:new URL(response.url()).pathname,ok:response.ok(),worker:response.fromServiceWorker()}));
-      await first.goto(base);
+      await first.goto(base + '?engine=unity');
       await first.getByRole('button',{name:'Training',exact:true}).click();
       const stage = first.locator('.training-animation-card .unity-stage');
       try {

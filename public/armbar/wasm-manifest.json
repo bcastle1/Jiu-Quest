@@ -1,7 +1,7 @@
 [
-  {"path": "/ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak", "url": "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak", "size": 16208803, "sha1": "43d80c7321c44fb1d1a6e80ba76a97f5621ff124"},
-  {"path": "/ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.ucas", "url": "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.ucas", "size": 16003360, "sha1": "a34df4fbb7f28e37027b39969418c2ae1b20603a"},
-  {"path": "/ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.utoc", "url": "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.utoc", "size": 90544, "sha1": "b176d8b2e97eaa67c3c482680c825a75fd3cfe29"},
+  {"path": "/ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak", "url": "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak", "size": 32385297, "sha1": "d0f6438fd35fa69329ec005954a1abea5246428f"},
+  {"path": "/ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.ucas", "url": "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.ucas", "size": 16003376, "sha1": "8439df4debbbf055edf9fd2407f179defe4358be"},
+  {"path": "/ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.utoc", "url": "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.utoc", "size": 90544, "sha1": "2165e9078b09e169cc2546bf8a9d75e75e31e6a9"},
   {"path": "/ArmbarWeb/Content/Paks/global.ucas", "url": "ArmbarWeb/Content/Paks/global.ucas", "size": 16, "sha1": "e129f27c5103bc5cc44bcdf0a15e160d445066ff"},
   {"path": "/ArmbarWeb/Content/Paks/global.utoc", "url": "ArmbarWeb/Content/Paks/global.utoc", "size": 206, "sha1": "feefe947075479c18ecefc4229e5e36a5e043313"},
   {"path": "/ArmbarWeb/Content/ShaderArchive-ArmbarWeb-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode", "url": "ArmbarWeb/Content/ShaderArchive-ArmbarWeb-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode", "size": 1758075, "sha1": "4c5b89e6a072840f8dfbba728e68e724491b3e7f", "tier": "deferred"},
@@ -10,5 +10,5 @@
   {"path": "/ArmbarWeb/Content/ShaderTypeInfo-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo", "url": "ArmbarWeb/Content/ShaderTypeInfo-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo", "size": 22676, "sha1": "ff99cee944d80672fc47acbb2249cc638ffbc548", "tier": "deferred"},
   {"path": "/Engine/Config/StagedBuild_ArmbarWeb.ini", "url": "Engine/Config/StagedBuild_ArmbarWeb.ini", "size": 3, "sha1": "57218c316b6921e2cd61027a2387edc31a2d9471"},
   {"path": "/Engine/Content/Renderer/TessellationTable.bin", "url": "Engine/Content/Renderer/TessellationTable.bin", "size": 259568, "sha1": "3a3402ca2d3531ab8352c818ea1181288bd78c72"},
-  {"path": "/Engine/GlobalShaderCache-SP_WEBGPU_ES3_1_DEFERRED.bin", "url": "Engine/GlobalShaderCache-SP_WEBGPU_ES3_1_DEFERRED.bin", "size": 826187, "sha1": "103697f16722a1af47894c6e6322f5bca8800d56", "tier": "deferred"}
+  {"path": "/Engine/GlobalShaderCache-SP_WEBGPU_ES3_1_DEFERRED.bin", "url": "Engine/GlobalShaderCache-SP_WEBGPU_ES3_1_DEFERRED.bin", "size": 826187, "sha1": "a98682f0bc85f3fd589a27d7438e770c060f087f", "tier": "deferred"}
 ]

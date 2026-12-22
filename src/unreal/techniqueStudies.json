@@ -1,0 +1,172 @@
+[
+  {
+    "slug": "americana-armlock",
+    "title": "Americana Armlock",
+    "frames": 120,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "double-ankle-sweep",
+    "title": "Double Ankle Sweep",
+    "frames": 201,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "double-leg-takedown",
+    "title": "Double Leg Takedown",
+    "frames": 201,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "elevator-sweep",
+    "title": "Elevator Sweep",
+    "frames": 161,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "guillotine-choke",
+    "title": "Guillotine Choke",
+    "frames": 97,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "headlock-escape-2",
+    "title": "Headlock Escape from Ground",
+    "frames": 121,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "hip-toss",
+    "title": "Hip Toss",
+    "frames": 121,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": true
+  },
+  {
+    "slug": "hook-sweep",
+    "title": "Hook Sweep",
+    "frames": 129,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "kimura-guard",
+    "title": "Kimura from Guard",
+    "frames": 225,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "purple-omoplata",
+    "title": "Omoplata",
+    "frames": 169,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "rear-naked-choke",
+    "title": "Rear Naked Choke",
+    "frames": 120,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "rear-takedown",
+    "title": "Rear Takedown",
+    "frames": 105,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "standing-headlock-defense",
+    "title": "Standing Headlock Defense",
+    "frames": 145,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "straight-armlock-guard",
+    "title": "Straight Arm Lock from Guard",
+    "frames": 128,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "trap-roll-escape",
+    "title": "Trap and Roll Escape",
+    "frames": 113,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": true
+  },
+  {
+    "slug": "trap-roll-punch-block",
+    "title": "Trap and Roll - Punch Block",
+    "frames": 168,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  },
+  {
+    "slug": "triangle-choke",
+    "title": "Triangle Choke",
+    "frames": 257,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": false
+  }
+]

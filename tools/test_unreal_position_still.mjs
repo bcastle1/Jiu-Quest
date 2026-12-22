@@ -205,7 +205,7 @@ function expected(sample, tints) {
 async function stillShown(base) {
   // ---- Training, a player with the Unreal athlete ----
   const desktop = await open({ viewport: { width: 1440, height: 900 } }, PLAYER);
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/?studies=off`);
   await nav('Training');
   await technique('Guillotine choke');
   let stage = await settled('main', 'unreal');
@@ -299,7 +299,7 @@ async function stillShown(base) {
   // ---- A fighter someone designed keeps the classic picture ----
   stillRequests.length = 0;
   const designed = await open({ viewport: { width: 1440, height: 900 } }, DESIGNED);
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/?studies=off`);
   await overviewFaceoff();
   await nav('Training');
   await technique('Guillotine choke');
@@ -313,7 +313,7 @@ async function stillShown(base) {
   // ---- A layer that cannot load ----
   blockedLayer = STILL.layers.otherPants;
   const broken = await open({ viewport: { width: 1440, height: 900 } }, PLAYER);
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/?studies=off`);
   await overviewFaceoff();
   await page.getByRole('button', { name: 'Play faceoff' }).click();
   await page.waitForFunction(() => document.querySelector('.combat-card video')?.currentTime > 0);
@@ -328,7 +328,7 @@ async function stillShown(base) {
   // ---- Phones ----
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
     const phone = await open({ viewport, isMobile: true, hasTouch: true }, PLAYER);
-    await page.goto(`${base}/`);
+    await page.goto(`${base}/?studies=off`);
     await nav('Training');
     await technique('Guillotine choke');
     stage = await settled('main', 'unreal');
@@ -349,7 +349,7 @@ async function stillShown(base) {
 // same player, and no still file on the wire.
 async function stillHeldBack(base) {
   const desktop = await open({ viewport: { width: 1440, height: 900 } }, PLAYER);
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/?studies=off`);
   await nav('Training');
   await technique('Guillotine choke');
   let stage = await settled('main', 'classic');
@@ -394,7 +394,7 @@ async function stillHeldBack(base) {
   // ---- Phones ----
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
     const phone = await open({ viewport, isMobile: true, hasTouch: true }, PLAYER);
-    await page.goto(`${base}/`);
+    await page.goto(`${base}/?studies=off`);
     await nav('Training');
     await technique('Guillotine choke');
     stage = await settled('main', 'classic');

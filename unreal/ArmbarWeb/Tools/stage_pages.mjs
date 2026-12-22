@@ -69,7 +69,37 @@ const worker = replace(read('sw.js'), 'bodies.push(response.body);',
   "bodies.push(part.url.endsWith('.gz.bin') ? response.body.pipeThrough(new DecompressionStream('gzip')) : response.body);");
 emit('sw.js', await minify(worker));
 
-const film = '/assets/unreal-films/straight-armlock/fighter-5e304e32efcb.mp4';
+const studies = JSON.parse(readFileSync(join(repo, 'src/unreal/techniqueStudies.json')));
+const original = JSON.parse(readFileSync(join(repo, 'src/unreal/straightArmLockFilm.json')));
+const armFilms = Object.fromEntries(original.map(({performerSide: side, sha256}) =>
+  [side, `/assets/unreal-films/straight-armlock/${side}-${sha256.slice(0, 12)}.mp4`]));
+const film = armFilms.fighter;
+const titles = Object.fromEntries(studies.map(({slug, title}) => {
+  assert.match(slug, /^[a-z0-9-]+$/);
+  assert.match(title, /^[A-Za-z0-9 -]+$/);
+  return [slug, title];
+}));
+// Keep arbitrary engine flags disabled. Send only an ID in the built catalogue
+// and one role bit to the loader. No camera, motion or model URLs come from a link.
+const selectTake = `
+(() => {
+  const titles = ${JSON.stringify(titles)};
+  const query = new URLSearchParams(location.search);
+  const key = query.get('technique');
+  const study = Object.hasOwn(titles, key);
+  const slug = study ? key : 'straight-armlock-mount';
+  const name = study ? titles[slug] : 'Straight Arm Lock';
+  const blue = query.get('performer') === 'opponent';
+  const side = blue ? 'opponent' : 'fighter';
+  const films = ${JSON.stringify(armFilms)};
+  document.title = 'JiuQuest · ' + name;
+  document.getElementById('cover-title').textContent = name;
+  document.getElementById('canvas').setAttribute('aria-label', name + '. Drag to orbit, space to pause, R to replay, S for speed, F to fit, arrows to step.');
+  document.getElementById('study-film').href = study ? '/assets/unreal-studies/' + slug + '-' + side + '.mp4' : films[side];
+  window.ueExtraArgs = ['-JQTake=' + slug];
+  if (blue) window.ueExtraArgs.push('-JQBlue');
+})();
+`;
 let html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
 for (const [from, to] of [
   ['<title>ArmbarWeb</title>', '<title>JiuQuest · Straight Arm Lock</title><meta name="ue-orientation" content="any">'],
@@ -81,10 +111,11 @@ for (const [from, to] of [
   ['aria-label="ArmbarWeb"', 'aria-label="Straight Arm Lock. Space to pause, R to replay, S for speed, F to fit, arrows to step."'],
   ['<h1 id="cover-title">ArmbarWeb</h1>', '<h1 id="cover-title">Straight Arm Lock</h1>'],
   ['<div class="title"><h1', '<div class="title"><p class="brand">JIUQUEST &nbsp; / &nbsp; UNREAL 5.9</p><h1'],
-  ['<pre id="error-text"></pre>', '<pre id="error-text"></pre><div class="row"><a class="button primary" href="' + film + '">Watch the film</a><a class="button" href="/">JiuQuest home</a></div>'],
+  ['<pre id="error-text"></pre>', '<pre id="error-text"></pre><div class="row"><a id="study-film" class="button primary" href="' + film + '">Watch the film</a><a class="button" href="/">JiuQuest home</a></div>'],
+  ['<script src="wasm-strings.js"></script>', '<script>' + selectTake + '</script><script src="wasm-strings.js"></script>'],
   ['</head>', `<style>
     :root{--cover-top:#192733;--cover-bottom:#090d12;--title:#fff8e9;--accent:#f6d999;--paint:#e8c27a}
-    #art h1{font-size:min(9cqh,9cqw)}
+    #art h1{font-size:min(8cqh,6.6cqw);line-height:1.08;text-wrap:balance}
     .brand{font-size:clamp(11px,1.25vw,16px);font-weight:700;letter-spacing:.18em;color:var(--accent)}
     #cover:not(.unsupported) #art{background:radial-gradient(ellipse at 50% 30%,#1b3041,transparent 72%),var(--cover-bottom)}
     #cover.unsupported .brand,#cover.unsupported #steps{display:none}

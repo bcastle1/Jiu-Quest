@@ -4,20 +4,20 @@
     "sha256": "6bc4b9b69e4cd8c3be3c130695cc1860f9a1bb8cd14cc2f21f699d5e5588140f"
   },
   "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.wasm.gz.bin": {
-    "bytes": 40883511,
-    "sha256": "958c51fae6c0de81b25caebea5beb099795a38175bcd3bd65428bc23e132b832"
+    "bytes": 40884359,
+    "sha256": "e673182961629a794b1247e7900865588544030593c2b0e4fd0030c6d9bf5f1c"
   },
   "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak": {
-    "bytes": 16208803,
-    "sha256": "8445b003446c108bfc33b2d663227cee848a6e7387a1fb64a497e21762b604f9"
+    "bytes": 32385297,
+    "sha256": "dc1847ba7f6ef51fb5078b787fb2d9d33293ce8d4853f42e86039a074088ebf1"
   },
   "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.ucas": {
-    "bytes": 16003360,
-    "sha256": "498c09e8f268499cf498d369c0dc76ca933a2d4eca4ad69c55fce382f820299b"
+    "bytes": 16003376,
+    "sha256": "f975b31514bdc3a2adca210f8ee652e4255a6836344a6cabe49b8a676fa830b6"
   },
   "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.utoc": {
     "bytes": 90544,
-    "sha256": "03f28f39023b58953f33a6a624fa0bd66e5534dcc5b8806ae7822ee5ebfa2918"
+    "sha256": "78579ca764016e50e3e8ab5d2613b98038145b0a81489ef4dea25d3f451ebf6d"
   },
   "ArmbarWeb/Content/Paks/global.ucas": {
     "bytes": 16,
@@ -53,11 +53,11 @@
   },
   "Engine/GlobalShaderCache-SP_WEBGPU_ES3_1_DEFERRED.bin": {
     "bytes": 826187,
-    "sha256": "1bf3345664f5846742c9dc60feb91347887083eeb7988c40d388937baf3956f1"
+    "sha256": "7b36a1f7f68c8d5680d39a4781d87a7923b8eb90cf4f78564ce00e23d0617fd8"
   },
   "wasm-cache.json": {
     "bytes": 2786,
-    "sha256": "01fec1220547ee0e403c1c928845bc5afb1b0922c39084bf09baa9aad39f849b"
+    "sha256": "b952981cfe24e4c5e0ef39cc92ed029e4344544cda91b4660a09616d092bb980"
   },
   "UECommandLine.txt": {
     "bytes": 48,
@@ -69,7 +69,7 @@
   },
   "wasm-manifest.json": {
     "bytes": 2717,
-    "sha256": "ee03475bb1b1bd0e3dfd38dff998d317d34b14a42129cad4426cfefd44087a13"
+    "sha256": "6d99fab85a71e135d49cc7dfd5d2b0b44fa5f7061f4eca093e51cc86e54012e8"
   },
   "wasm-tiers.json": {
     "bytes": 211,
@@ -120,7 +120,7 @@
     "sha256": "b90663f6736b78073f275f4da462cadc2da8851d788e558c10e7691aa8ee81d7"
   },
   "index.html": {
-    "bytes": 24757,
-    "sha256": "5615ac0a57f615f8370cadd5d4d3902029d44015cb241095181b167da79bb301"
+    "bytes": 26272,
+    "sha256": "56379df9bf694d7fdc934f16ea6161fa124cff6298203f8ea090e43996962310"
   }
 }

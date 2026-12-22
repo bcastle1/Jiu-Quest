@@ -1,7 +1,11 @@
 import { unrealClipViews } from './techniqueClips.js';
+import { unrealClipMoveId } from './techniqueIds.js';
 import filmMedia from './straightArmLockFilm.json' with { type: 'json' };
+import studyMedia from './techniqueStudies.json' with { type: 'json' };
 
 export const STRAIGHT_ARM_LOCK_CLIP_ID = 'straight_armlock_mount';
+
+const viewerUrl = (slug, performerSide) => `/armbar/?technique=${slug}&performer=${performerSide}`;
 
 // Both takes use Rotoedge’s paired motion. The winning athlete wears white in
 // the fighter take and navy in the opponent take. The publisher gives each
@@ -12,15 +16,35 @@ const films = filmMedia.map((media) => Object.freeze({
   kind: 'film',
   camera: 'film',
   loops: false,
+  viewer: viewerUrl('straight-armlock-mount', media.performerSide),
   video: `/assets/unreal-films/straight-armlock/${media.performerSide}-${media.sha256.slice(0, 12)}.mp4`,
   poster: `/assets/unreal-films/straight-armlock/${media.performerSide}-${media.posterSha256.slice(0, 12)}.webp`,
 }));
 
-// Only the film is eligible for this technique, including when it cannot play:
-// the stage then hands over to the position picture, never to another clip.
-export function gameplayClipViews(moveId, performerSide = 'fighter') {
+// Resolve the curriculum id exactly once. Some engine ids are shortened (e.g.
+// double_leg). No fuzzy matching between similar attacks, defenses or positions.
+const studies = new Map(studyMedia.map(({ slug, fps, frames, width, height, poster }) => {
+  const moveId = unrealClipMoveId(slug);
+  const takes = ['fighter', 'opponent'].map((performerSide) => {
+    const path = `/assets/unreal-studies/${slug}-${performerSide}`;
+    return Object.freeze({
+      moveId, performerSide, fps, frames, width, height, durationSeconds: frames / fps,
+      kind: 'film', camera: 'film', loops: false,
+      video: `${path}.mp4`, poster: poster ? `${path}.webp` : undefined,
+      viewer: viewerUrl(slug, performerSide),
+    });
+  });
+  return [moveId, takes];
+}));
+
+// ?studies=off keeps the original clips and position references available.
+export function gameplayClipViews(moveId, performerSide = 'fighter', search = globalThis.location?.search) {
   if (moveId === STRAIGHT_ARM_LOCK_CLIP_ID) {
     return films.filter((clip) => clip.performerSide === performerSide);
+  }
+  const takes = studies.get(moveId);
+  if (takes && new URLSearchParams(search).get('studies') !== 'off') {
+    return takes.filter((clip) => clip.performerSide === performerSide);
   }
   return unrealClipViews(moveId, performerSide);
 }

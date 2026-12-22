@@ -21,6 +21,8 @@ import {
 import { runnerNetwork } from './runner_network.mjs';
 import { assertPlayerPixels, seekPausedFrame } from './clip_face_browser_checks.mjs';
 
+import viewerFiles from '../unreal/ArmbarWeb/pages.json' with { type: 'json' };
+
 const MOVE = 'straight_armlock_mount';
 const HEADING = 'Full technique';
 const FILM = { fps: 24, frames: 321, durationSeconds: 321 / 24 };
@@ -151,11 +153,19 @@ async function capture(name) {
 }
 
 async function settleDefaultTrainingPreview(trainingPage) {
-  // Opening Training starts its real default rear-naked-choke Unity preview.
+  // Opening Training starts its real default rear-naked-choke preview.
   // Finish that startup before the shared helper marks requests and clicks the
   // Straight Arm Lock. No request after that mark is filtered or exempted.
   const defaultMove = curriculumMove('rear_naked_choke');
   await trainingPage.waitForFunction((name) => document.querySelector('.technique-head h1')?.textContent === name, defaultMove.name);
+  const [take] = gameplayClipViews('rear_naked_choke');
+  if (take?.kind === 'film') {
+    const player = techniqueStage(trainingPage, CARD);
+    assert.equal(await player.getAttribute('data-move'), 'rear_naked_choke');
+    assert.equal(await player.locator('video').getAttribute('src'), take.video);
+    await trainingPage.waitForFunction((selector) => document.querySelector(`${selector} video`)?.readyState >= 2, CARD);
+    return;
+  }
   await trainingPage.waitForFunction((selector) =>
     ['ready', 'error'].includes(document.querySelector(`${selector} .unity-stage`)?.dataset.unityStatus),
   CARD, { timeout: 95000 });
@@ -198,7 +208,8 @@ async function studyControls(label, touch = false) {
   assert.equal(await fullView.getAttribute('href'), '/armbar/');
   assert.equal(await fullView.getAttribute('target'), '_blank');
   assert.match(await fullView.getAttribute('rel'), /\bnoopener\b/);
-  assert.match(await fullView.getAttribute('title'), /76 MB/);
+  const sizeMB = Math.ceil(Object.values(viewerFiles).reduce((sum, file) => sum + file.bytes, 0) / 1_000_000);
+  assert.ok((await fullView.getAttribute('title')).includes(`${sizeMB} MB`));
   const linkBox = await fullView.boundingBox();
   const stageBox = await stage.boundingBox();
   assert.ok(linkBox && linkBox.height >= 44 && linkBox.x >= stageBox.x && linkBox.x + linkBox.width <= stageBox.x + stageBox.width + 1,

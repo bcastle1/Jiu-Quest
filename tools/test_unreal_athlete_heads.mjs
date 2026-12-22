@@ -661,7 +661,7 @@ try {
     const path = new URL(request.url()).pathname;
     if (path.includes('/match_greeting/') && path.endsWith('.mp4')) greetingFiles.push(path);
   });
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/?studies=off`);
   await nav('Training');
   await technique('Guillotine choke');
   await checkStandingHair('main', 'lead', mobileFighter, mobileRival);
@@ -709,7 +709,7 @@ try {
   const savedRyu = { ...mobileRival, id: 'npc-ryu' };
   const orderedRivals = [{ ...savedRyu, id: 'first-rival', name: 'First rival', athleteHair: 'shaved' }, savedRyu];
   const trainingWithRyu = await open({ viewport: { width: 390, height: 844 } }, { ...edited, selectedOpponentId: 'removed-rival', npcs: orderedRivals });
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/?studies=off`);
   await nav('Arena');
   const opponentChoice = page.getByLabel('Choose opponent', { exact: true });
   assert.equal(await opponentChoice.inputValue(), 'first-rival', 'a retired opponent falls back to the first available rival');
@@ -875,7 +875,7 @@ try {
   await noBody.close();
   blocked = standingHeadUrl('lead', 'original/skin-fade/brown/stubble');
   const brokenStill = await open({ viewport: { width: 1440, height: 1000 } }, savedFighter(fields('original', 'skin-fade', 'brown', 'stubble')));
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/?studies=off`);
   await nav('Training');
   await technique('Guillotine choke');
   await selectStandingStill(page);

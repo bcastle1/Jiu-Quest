@@ -75,7 +75,8 @@ try {
       await stage.locator(`canvas.technique-face-canvas[data-frame="${frame}"]:visible`).waitFor();
       assert.equal(await stage.locator('video').evaluate(v => v.paused), true);
     }
-    await page.goto(base);
+    // This suite exercises the registered face tracks on the original double-leg take.
+    await page.goto(base + '?studies=off');
     const hashes = [];
     for (const face of ['aera', 'mateo']) {
       await choose(face);

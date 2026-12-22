@@ -1,0 +1,150 @@
+"""Build private UE playback assets and the web film index from synchronized palettes."""
+from pathlib import Path
+import json
+import struct
+
+import numpy as np
+
+from pack_armbar import Armbar, ROOT, FPS, AXES, VERTEX
+
+REPO = ROOT.parents[1]
+MOTIONS = ROOT / "Local/motions"
+DATA = ROOT / "Content/Playback"
+MOUNT = "straight-armlock-mount"
+STYLED = {"hip-toss", "trap-roll-escape"}
+TITLES = {
+    MOUNT: "Straight Arm Lock",
+    "hip-toss": "Hip Toss",
+    "trap-roll-escape": "Trap and Roll Escape",
+    "trap-roll-punch-block": "Trap and Roll - Punch Block",
+    "rear-takedown": "Rear Takedown",
+    "americana-armlock": "Americana Armlock",
+    "double-leg-takedown": "Double Leg Takedown",
+    "standing-headlock-defense": "Standing Headlock Defense",
+    "double-ankle-sweep": "Double Ankle Sweep",
+    "elevator-sweep": "Elevator Sweep",
+    "hook-sweep": "Hook Sweep",
+    "kimura-guard": "Kimura from Guard",
+    "purple-omoplata": "Omoplata",
+    "triangle-choke": "Triangle Choke",
+    "guillotine-choke": "Guillotine Choke",
+    "rear-naked-choke": "Rear Naked Choke",
+    "straight-armlock-guard": "Straight Arm Lock from Guard",
+    "headlock-escape-2": "Headlock Escape from Ground",
+}
+
+
+def smooth(track, width):
+    weights = np.exp(-.5 * (np.arange(-width, width + 1) / (width * .45)) ** 2)
+    weights /= weights.sum()
+    return np.apply_along_axis(lambda x: np.convolve(np.pad(x, width, mode="edge"), weights, "valid"), 0, track)
+
+
+def basis(yaw, pitch):
+    y, p = np.radians([yaw, pitch])
+    eye = np.array([np.cos(y)*np.cos(p), np.sin(y)*np.cos(p), np.sin(p)])
+    right = np.array([np.sin(y), -np.cos(y), 0])
+    return np.stack([right, np.cross(right, eye), eye], axis=1)
+
+
+def joints(asset, motion):
+    rest = []
+    for skin in asset.doc["skins"]:
+        mat = asset.array(skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
+        rest.extend(np.linalg.inv(mat)[:, AXES, 3] * 100.)
+    return (motion[:, :len(rest)] @ np.column_stack([rest, np.ones(len(rest))])[:, :, None])[..., 0]
+
+
+def angle(asset, motion, name):
+    # Pick a stable side with both heads visible and hands in front of the trunks.
+    if name == "hip-toss":
+        return 18, 16
+    if name == "trap-roll-escape":
+        return 153, 24
+    if name == MOUNT:
+        return 25, 32
+    xyz = joints(asset, motion[::4])
+    pitch = 21 if np.max(xyz[:, :, 2]) > 148 else 33
+    if name in ("kimura-guard", "americana-armlock", "purple-omoplata", "straight-armlock-guard", "triangle-choke"):
+        pitch = 40
+    def score(yaw):
+        p = xyz @ basis(yaw, pitch)
+        separation = np.minimum(np.linalg.norm(p[:, 54, :2] - p[:, 119, :2], axis=-1), 50).mean()
+        hands = p[:, [8, 32, 73, 97], None]
+        torsos = p[:, None, [1, 3, 4, 54, 66, 68, 69, 119]]
+        hidden = ((hands[..., 2] < torsos[..., 2] - 4)
+                  & (np.linalg.norm(hands[..., :2] - torsos[..., :2], axis=-1) < 17))
+        apparent = np.linalg.norm(p[:, 3, :2] - p[:, 68, :2], axis=-1).mean()
+        return separation + .4 * apparent - 42 * np.any(hidden, axis=2).mean()
+    return max(range(9, 360, 15), key=score), pitch
+
+
+def camera(asset, vertices, motion, slug):
+    yaw, pitch = angle(asset, motion, slug)
+    axes = basis(yaw, pitch)
+    # Subsample across all garment and skin primitives. Track the envelopes
+    # rather than one athlete so a reversal never leaves the frame.
+    v = vertices[::19]
+    rest = np.column_stack([v["position"], np.ones(len(v), np.float32)])
+    world = np.empty((len(motion), len(v), 3), np.float32)
+    for i in range(len(motion)):
+        transforms = motion[i, v["joints"]]
+        world[i] = np.einsum("ijkl,il,ij->ik", transforms, rest, v["weights"])
+    box = world @ axes
+    centre = smooth(.5 * (box.max(1) + box.min(1)), 16)
+    q = box - centre[:, None, :]
+    # Project at 37 degrees, leaving room at the bottom for playback controls.
+    edge = np.maximum(abs(q[:, :, 0]) / 1.45, abs(q[:, :, 1]))
+    need = (edge + .335 * q[:, :, 2]).max(1) + 4
+    radius = np.maximum(74, need * 1.30)
+    lead = np.lib.stride_tricks.sliding_window_view(np.pad(radius, 10, mode="edge"), 21).max(1)
+    radius = np.maximum(smooth(lead, 21), radius * .99)
+    centre[:, 1] -= radius * .042
+    return yaw, pitch, np.column_stack([centre @ axes.T, radius]).astype("<f4")
+
+
+def write_index():
+    takes = json.loads((MOTIONS / "index.json").read_text(encoding="utf8"))
+    studies = [dict(slug=t["slug"], title=TITLES[t["slug"]], frames=t["frames"], fps=FPS,
+                    width=1280, height=720, poster=True, styled=t["slug"] in STYLED)
+               for t in takes]
+    (REPO / "src/unreal/techniqueStudies.json").write_text(
+        json.dumps(studies, indent=2) + "\n", encoding="utf8", newline="\n")
+    return studies
+
+
+def main():
+    from library_style import geometry, add_eyes
+    DATA.mkdir(parents=True, exist_ok=True)
+    rig = Armbar(ROOT / "Local/armbar.glb")
+    studies = write_index() + [dict(slug=MOUNT, styled=False)]
+    for detailed, file in [(False, "uniform.geo"), (True, "styled.geo")]:
+        v, indices = geometry(rig, detailed=detailed, swap=False, eye_joints=True)
+        reverse, other = geometry(rig, detailed=detailed, swap=True, eye_joints=True)
+        if v.dtype != VERTEX or not np.array_equal(indices, other) or len(v) != len(reverse):
+            raise ValueError("The two roles require identical topology")
+        indices = indices.astype("<u4", copy=False).ravel()
+        with (DATA / file).open("wb") as stream:
+            stream.write(v.tobytes())
+            stream.write(indices.tobytes())
+            stream.write(reverse["rgba"].tobytes())
+        for row in studies:
+            if row["styled"] != detailed:
+                continue
+            slug = row["slug"]
+            motion = rig.palette() if slug == MOUNT else np.load(MOTIONS / (slug + ".npy"), allow_pickle=False)
+            palette = np.ascontiguousarray(add_eyes(rig, motion, detailed=detailed), dtype="<f4")
+            if v["joints"].max() >= palette.shape[1] or not np.isfinite(palette).all():
+                raise ValueError(f"Invalid joint data in {slug}")
+            yaw, pitch, track = camera(rig, v, palette, slug)
+            with (DATA / (slug + ".take")).open("wb") as stream:
+                stream.write(struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,
+                             len(v), len(indices), palette.shape[1], TITLES[slug].encode("ascii"),
+                             yaw, pitch, detailed))
+                stream.write(track.tobytes())
+                stream.write(palette.tobytes())
+            print(f"{slug} {len(palette)} frames", flush=True)
+
+
+if __name__ == "__main__":
+    main()

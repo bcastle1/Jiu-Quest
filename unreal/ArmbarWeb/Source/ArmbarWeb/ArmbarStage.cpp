@@ -10,6 +10,8 @@
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/Paths.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "UObject/ConstructorHelpers.h"
 
 AArmbarGameMode::AArmbarGameMode()
@@ -120,11 +122,23 @@ void AArmbarStage::BeginPlay()
         Failure = TEXT("The vertex color material was missing from the build.");
         return;
     }
-    if (!Clip.Load(FPaths::ProjectContentDir() / TEXT("Playback/armbar.bin")))
+    FString Take;
+    const bool bStudy = FParse::Value(FCommandLine::Get(), TEXT("-JQTake="), Take);
+    if (bStudy)
     {
-        Failure = TEXT("Could not load Playback/armbar.bin. Check the packaged motion data.");
+        if (Take.IsEmpty() || Take.Len() > 64) { Failure = TEXT("Invalid take."); return; }
+        for (const TCHAR C : Take)
+            if (!FChar::IsAlnum(C) && C != '-') { Failure = TEXT("Invalid take."); return; }
+    }
+    const FString Name = bStudy ? Take + TEXT(".take") : FString(TEXT("armbar.bin"));
+    if (!Clip.Load(FPaths::ProjectContentDir() / TEXT("Playback") / Name,
+                   FParse::Param(FCommandLine::Get(), TEXT("JQBlue"))))
+    {
+        Failure = TEXT("This technique could not be loaded.");
         return;
     }
+    ViewYaw = Clip.Yaw;
+    ViewPitch = Clip.Pitch;
     BuildFloor();
     Clip.Pose(*Athletes, 0);
     UpdateCamera(1280, 720);
@@ -136,12 +150,25 @@ void AArmbarStage::UpdateCamera(int32 Width, int32 Height)
     const float Aspect = float(Width) / Height;
     const float HalfAngle = FMath::Tan(FMath::DegreesToRadians(18.5f));
     Camera->SetFieldOfView(2.f * FMath::RadiansToDegrees(FMath::Atan(HalfAngle * FMath::Max(Aspect, 1.f))));
-    const FVector Span = Clip.StageBounds.GetSize();
-    const double Radius = FMath::Max(Span.X, Span.Y) * .594;
     const float ShortDisplay = FMath::Clamp(490.f / Height, 1.f, 1.45f);
-    // Offset the center of the take for the foreground leg and the lower controls.
-    FVector Aim = Clip.StageBounds.GetCenter() + FVector(-4, 12, 0);
-    Aim.Z = 21;
+    double Radius;
+    FVector Aim;
+    if (!Clip.Framing.IsEmpty())
+    {
+        const int32 I = FMath::Min(FMath::FloorToInt(Frame), Clip.NumFrames - 1);
+        const auto& A = Clip.Framing[I];
+        const auto& B = Clip.Framing[FMath::Min(I + 1, Clip.NumFrames - 1)];
+        const FVector4f Key = A + (B - A) * (Frame - I);
+        Radius = Key.W * FMath::Clamp(1.f + (.78f - Aspect) * .44f, 1.f, 1.22f);
+        Aim = FVector(Key.X, Key.Y, Key.Z);
+    }
+    else
+    {
+        const FVector Span = Clip.StageBounds.GetSize();
+        Radius = FMath::Max(Span.X, Span.Y) * .594;
+        Aim = Clip.StageBounds.GetCenter() + FVector(-4, 12, 0);
+        Aim.Z = 21;
+    }
     const FVector Direction = FRotator(ViewPitch, ViewYaw, 0).Vector();
     Camera->SetRelativeLocationAndRotation(Aim + Direction * (Zoom * ShortDisplay * Radius / HalfAngle),
         (-Direction).Rotation());
@@ -162,7 +189,7 @@ void AArmbarStage::ReadControls(APlayerController& Player, int32 Width, int32 He
         case 0: TogglePlayback(); break;
         case 1: Frame = 0; bPlaying = true; break;
         case 2: Rate = Rate == .25f ? 1.f : Rate * .5f; break;
-        case 3: ViewYaw = 25.f; ViewPitch = 32.f; Zoom = 1.f; break;
+        case 3: ViewYaw = Clip.Yaw; ViewPitch = Clip.Pitch; Zoom = 1.f; break;
         }
     };
     if (Player.WasInputKeyJustPressed(EKeys::SpaceBar)) Action(0);
@@ -239,6 +266,14 @@ void AArmbarStage::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if (!Failure.IsEmpty() || !Clip.NumFrames) return;
+#if WITH_EDITOR
+    static const bool bCapture = FParse::Param(FCommandLine::Get(), TEXT("JQCapture"));
+    if (bCapture)
+    {
+        CaptureStudies();
+        return;
+    }
+#endif
     if (auto* Player = Cast<APlayerController>(GetController()))
     {
         // A pawn can be possessed after BeginPlay on the Entry map.

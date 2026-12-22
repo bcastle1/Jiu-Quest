@@ -543,7 +543,7 @@ async function finishedWithoutMoments({ saved, techniqueName, rival, search }) {
   return { result, picture };
 }
 
-async function finishedMatch({ id, saved, techniqueName, rival, search = '', expectWin }) {
+async function finishedMatch({ id, saved, techniqueName, rival, search = '?studies=off', expectWin }) {
   const title = MATCH_MOMENT_TITLES[id];
   const without = await finishedWithoutMoments({ saved, techniqueName, rival, search });
   assert.equal(without.result.playerWins, expectWin, `the release build: ${without.result.headline}`);
@@ -653,7 +653,7 @@ async function finishedMatch({ id, saved, techniqueName, rival, search = '', exp
 
 async function finishedReducedMotion() {
   const context = await open({ saved: WINNER, reducedMotion: 'reduce' });
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/?studies=off`);
   await press(navButton('Arena'));
   await stanceStage().waitFor();
   const result = await playToTheEnd({ techniqueName: WINNING_TECHNIQUE, expectToggle: true });
@@ -691,7 +691,7 @@ async function finishedReducedMotion() {
 // Arena screen: it is still the one showing after a visit to Training.
 async function resultChoiceIsKept() {
   const context = await open({ saved: WINNER });
-  await openArena();
+  await openArena('?studies=off');
   const result = await playToTheEnd({ techniqueName: WINNING_TECHNIQUE, expectToggle: true });
   assert.equal(result.playerWins, true, result.headline);
   const group = page.getByRole('group', { name: 'Match picture', exact: true });
@@ -747,7 +747,7 @@ async function resultChoiceIsKept() {
 
 async function resultCannotLoad() {
   const context = await open({ saved: WINNER, blocked: [`${MATCH_WIN}/fighter-side.mp4`, `${MATCH_WIN}/fighter-front.mp4`] });
-  await openArena();
+  await openArena('?studies=off');
   const result = await playToTheEnd({ techniqueName: WINNING_TECHNIQUE, expectToggle: false });
   assert.equal(result.playerWins, true, result.headline);
   await page.locator(`${MAT} .unity-unavailable .grappling-snapshot-stage`).waitFor({ timeout: 15000 });
@@ -764,7 +764,7 @@ async function resultCannotLoad() {
 // nothing scrolls sideways, and both choices are whole and easy to tap.
 async function narrowPhone() {
   const context = await open({ saved: WINNER });
-  await openArena();
+  await openArena('?studies=off');
   await press(button('Standing Start'));
   await momentStage(MATCH_GREETING).locator('canvas[data-ready="true"]').waitFor();
   assert.equal(await fits(), true, 'the greeting fits a 320 pixel phone');

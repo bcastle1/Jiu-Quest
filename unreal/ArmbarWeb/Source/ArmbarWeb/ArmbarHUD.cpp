@@ -45,8 +45,8 @@ void AArmbarHUD::DrawHUD()
     DrawRect(Panel, 0, 0, W, 46*S);
     DrawRect(Gold, L.Margin, 13*S, 3*S, 20*S);
     Label(TEXT("JIUQUEST"), L.Margin + 10*S, 23*S, 16*S, 75*S, Gold);
-    Label(TEXT("Straight Arm Lock"), L.Margin + 98*S, 23*S, 17*S, W - 202*S, White);
-    if (W > 690*S)
+    Label(Stage->Clip.Title, L.Margin + 98*S, 23*S, 17*S, W > 800*S ? W * .5f - 132*S : W - 202*S, White);
+    if (W > 800*S)
         Label(TEXT("Drag to orbit      Scroll or pinch to zoom"), W*.5f, 23*S, 14*S, W*.36f, Ash);
     Label(DisplayFPS > 0 ? FString::Printf(TEXT("%d FPS"), DisplayFPS) : TEXT("... FPS"),
         W - L.Margin, 23*S, 16*S, 67*S, White, 1.f);

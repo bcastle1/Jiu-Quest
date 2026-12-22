@@ -7,34 +7,34 @@
   },
   {
     "url": "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.wasm",
-    "size": 146276603,
-    "sha1": "d664c41153bb3f738df62a55cbbacbd76d53a256",
-    "br": 40883511,
-    "code": "39d9393b5cb73f16bb6baabcc39fa5b21be895ee",
+    "size": 146278036,
+    "sha1": "40b6517d93bdaa20d757ff7c956bb00526ef131c",
+    "br": 40884359,
+    "code": "71658958a50263271a423d03346a8e9cb6363cbd",
     "parts": [
       {
         "url": "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.wasm.gz.bin",
-        "sha1": "a9ccb28025520ace734f72ad21c4215b1b4749d7",
-        "size": 40883511
+        "sha1": "c32b14088b765faa6ed414dc5972d9842cc4c81e",
+        "size": 40884359
       }
     ]
   },
   {
     "url": "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak",
-    "size": 16208803,
-    "sha1": "43d80c7321c44fb1d1a6e80ba76a97f5621ff124",
+    "size": 32385297,
+    "sha1": "d0f6438fd35fa69329ec005954a1abea5246428f",
     "br": 0
   },
   {
     "url": "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.ucas",
-    "size": 16003360,
-    "sha1": "a34df4fbb7f28e37027b39969418c2ae1b20603a",
+    "size": 16003376,
+    "sha1": "8439df4debbbf055edf9fd2407f179defe4358be",
     "br": 0
   },
   {
     "url": "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.utoc",
     "size": 90544,
-    "sha1": "b176d8b2e97eaa67c3c482680c825a75fd3cfe29",
+    "sha1": "2165e9078b09e169cc2546bf8a9d75e75e31e6a9",
     "br": 0
   },
   {
@@ -92,7 +92,7 @@
   {
     "url": "Engine/GlobalShaderCache-SP_WEBGPU_ES3_1_DEFERRED.bin",
     "size": 826187,
-    "sha1": "103697f16722a1af47894c6e6322f5bca8800d56",
+    "sha1": "a98682f0bc85f3fd589a27d7438e770c060f087f",
     "br": 0,
     "tier": "deferred"
   }

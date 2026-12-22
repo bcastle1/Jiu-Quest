@@ -8,7 +8,12 @@
 class FArmbarClip
 {
 public:
-    bool Load(const FString& File);
+    bool Load(const FString& File, bool bBlue = false);
+    // Each sample has a smoothed point of interest and a framing radius.
+    TArray<FVector4f> Framing;
+    FString Title = TEXT("Straight Arm Lock");
+    float Yaw = 25.f;
+    float Pitch = 32.f;
     void Pose(UProceduralMeshComponent& Mesh, int32 Frame);
     int32 NumFrames = 0;
     float FPS = 0;

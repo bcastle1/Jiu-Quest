@@ -1,7 +1,8 @@
 #include "ArmbarClip.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 
-bool FArmbarClip::Load(const FString& File)
+bool FArmbarClip::Load(const FString& File, bool bBlue)
 {
     struct FHeader
     {
@@ -18,7 +19,7 @@ bool FArmbarClip::Load(const FString& File)
     }
     FHeader H;
     FMemory::Memcpy(&H, Bytes.GetData(), sizeof(H));
-    if (FMemory::Memcmp(H.Magic, "JQAB", 4) || H.Version != 1 ||
+    if (FMemory::Memcmp(H.Magic, "JQAB", 4) || (H.Version != 1 && H.Version != 2) ||
         H.Frames < 2 || H.Frames > 4096 || !(H.SampleRate >= 1 && H.SampleRate <= 120) ||
         H.Vertices == 0 || H.Vertices > 500000 || H.Indices == 0 || H.Indices > 3000000 ||
         H.Indices % 3 != 0 || H.Bones == 0 || H.Bones > 1024)
@@ -28,17 +29,44 @@ bool FArmbarClip::Load(const FString& File)
     const int64 VertexBytes = int64(H.Vertices) * sizeof(FVertex);
     const int64 IndexBytes = int64(H.Indices) * sizeof(int32);
     const int64 PoseBytes = int64(H.Frames) * H.Bones * sizeof(FBone);
-    if (int64(sizeof(H)) + VertexBytes + IndexBytes + PoseBytes != Bytes.Num())
-    {
-        return false;
-    }
+    // Version 2 keeps the common uniforms in two shared mesh files. Each take
+    // contains only its skinning palette, title and camera track.
+    TArray<uint8> Geometry;
     const uint8* Data = Bytes.GetData() + sizeof(H);
+    const uint8* Motion = nullptr;
+    const uint8* Alternate = nullptr;
+    if (H.Version == 2)
+    {
+        struct FTake { char Title[64]; float Yaw, Pitch; uint32 Detailed; };
+        static_assert(sizeof(FTake) == 76 && sizeof(FVector4f) == 16);
+        const int64 CameraBytes = int64(H.Frames) * sizeof(FVector4f);
+        if (int64(sizeof(H) + sizeof(FTake)) + CameraBytes + PoseBytes != Bytes.Num()) return false;
+        FTake Take;
+        FMemory::Memcpy(&Take, Data, sizeof(Take));
+        Take.Title[63] = 0;
+        Title = UTF8_TO_TCHAR(Take.Title);
+        Yaw = Take.Yaw;
+        Pitch = Take.Pitch;
+        Framing.SetNumUninitialized(H.Frames);
+        FMemory::Memcpy(Framing.GetData(), Data + sizeof(Take), CameraBytes);
+        Motion = Data + sizeof(Take) + CameraBytes;
+        const FString Geo = FPaths::GetPath(File) / (Take.Detailed ? TEXT("styled.geo") : TEXT("uniform.geo"));
+        if (!FFileHelper::LoadFileToArray(Geometry, *Geo) ||
+            Geometry.Num() != VertexBytes + IndexBytes + 4LL * H.Vertices) return false;
+        Data = Geometry.GetData();
+        if (bBlue) Alternate = Data + VertexBytes + IndexBytes;
+    }
+    else
+    {
+        if (int64(sizeof(H)) + VertexBytes + IndexBytes + PoseBytes != Bytes.Num()) return false;
+        Motion = Data + VertexBytes + IndexBytes;
+    }
     Rest.SetNumUninitialized(H.Vertices);
     Triangles.SetNumUninitialized(H.Indices);
     Poses.SetNumUninitialized(H.Frames * H.Bones);
     FMemory::Memcpy(Rest.GetData(), Data, VertexBytes);
     FMemory::Memcpy(Triangles.GetData(), Data + VertexBytes, IndexBytes);
-    FMemory::Memcpy(Poses.GetData(), Data + VertexBytes + IndexBytes, PoseBytes);
+    FMemory::Memcpy(Poses.GetData(), Motion, PoseBytes);
 
     for (int32 Index : Triangles)
     {
@@ -64,7 +92,8 @@ bool FArmbarClip::Load(const FString& File)
             if (!FMath::IsFinite(V.P[K]) || !FMath::IsFinite(V.N[K])) return false;
 
         // The GPU reads vertex colors as linear UNORM. The file stores sRGB.
-        const FColor RGB(V.RGBA[0], V.RGBA[1], V.RGBA[2], V.RGBA[3]);
+        const uint8* C = Alternate ? Alternate + 4 * Colors.Num() : V.RGBA;
+        const FColor RGB(C[0], C[1], C[2], C[3]);
         Colors.Add(FLinearColor::FromSRGBColor(RGB).ToFColor(false));
     }
     NumFrames = H.Frames;
@@ -74,6 +103,7 @@ bool FArmbarClip::Load(const FString& File)
     Normals.SetNumUninitialized(Rest.Num());
     Tangents.SetNum(Rest.Num());
 
+    if (Framing.Num() == NumFrames) return true;
     // Sample the entire take once so changing the pose never zooms the camera.
     for (int32 F = 0; F < NumFrames; F += 6)
     {

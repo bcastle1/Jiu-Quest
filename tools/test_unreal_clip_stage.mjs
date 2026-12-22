@@ -328,6 +328,8 @@ try {
     assert.equal(await player.getAttribute('data-move'), moveId);
     assert.equal(await player.getAttribute('data-camera'), 'film');
     assert.equal(await player.locator('video').getAttribute('src'), gameplayClipViews(moveId)[0].video);
+    const viewer = moveId === 'straight_armlock_mount' ? '/armbar/' : `/armbar/?technique=${curriculumMove(moveId).id}&performer=fighter`;
+    assert.equal(await player.locator('.unreal-clip-full-view').getAttribute('href'), viewer);
     assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Full technique');
   }
   await lesson.close();
@@ -386,6 +388,7 @@ try {
   // A separately approved draft is exercised without treating it as accepted
   // bilateral choreography. Its canonical poster can be a later native frame.
   for (const moveId of ownerDrafts) {
+    const search = '?studies=off'; // Exercise the earlier one-sided draft separately from the new pair.
     assert.equal(techniqueClipReady(moveId, unrealClipViews), false);
     const views = { fighter: unrealClipViews(moveId, 'fighter'), opponent: unrealClipViews(moveId, 'opponent') };
     assert.equal(views.fighter.length, 1);
@@ -393,12 +396,12 @@ try {
     assert.deepEqual(views.opponent, [], 'no old opposite-performer take is paired with this draft');
     const move = curriculumMove(moveId);
     const training = await open({ viewport: { width: 1440, height: 900 } });
-    await checkTraining(page, { base, moveId, views: views.fighter, unity: watchUnity(page), capture, checks });
+    await checkTraining(page, { base, search, moveId, views: views.fighter, unity: watchUnity(page), capture, checks });
     assert.equal(await techniqueStage(page, CARD).getByRole('button', { name: 'Front', exact: true }).count(), 0);
     await training.close();
     const fight = await seededFight(move);
     const unity = watchUnity(page);
-    const seen = await playArena(page, { base, moveId, unity,
+    const seen = await playArena(page, { base, search, moveId, unity,
       want: counts => counts.fighter >= 1 && counts.opponent >= 1,
       playerTries: counts => counts.fighter < 1,
       onWin: async win => {
@@ -417,7 +420,7 @@ try {
       const phone = await seededFight(move, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       const mobileUnity = watchUnity(page);
       try {
-        await playArena(page, { base, moveId, unity: mobileUnity, want: counts => counts.fighter >= 1,
+        await playArena(page, { base, search, moveId, unity: mobileUnity, want: counts => counts.fighter >= 1,
           onWin: async win => {
             if (win.performer !== 'fighter') return;
             assert.ok(win.stanceBox, 'the standing match has a picture immediately before the exchange');

@@ -180,10 +180,10 @@ function checkLabels(state, { clip, title, performer, reducedMotion = false }) {
 // technique. The measurement still starts before any technique-selection click.
 // `heading` is the card's heading over the clip: "Movement preview" for a clip,
 // "Full technique" for the film of a whole technique.
-export async function checkTraining(page, { base, moveId, views, unity, capture, checks, beforeMark, heading = 'Movement preview' }) {
+export async function checkTraining(page, { base, search = '', moveId, views, unity, capture, checks, beforeMark, heading = 'Movement preview' }) {
   const move = curriculumMove(moveId);
   const clip = openingView(moveId, views);
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/${search}`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   if (beforeMark) await beforeMark(page);
   const mark = unity.count();
@@ -348,12 +348,12 @@ async function exchange(page, move, unity, own = true, start = arenaStart(move))
 // position id; by default the technique's clip start). The player chooses the
 // technique while `playerTries(seen)` is true, and another one after. The
 // page's Math.random must be seeded.
-export async function playArena(page, { base, moveId, cap = 150, want, onWin, unity, playerTries = () => true, startAt }) {
+export async function playArena(page, { base, search = '', moveId, cap = 150, want, onWin, unity, playerTries = () => true, startAt }) {
   const move = curriculumMove(moveId);
   const start = startAt === undefined ? arenaStart(move) : arenaStartAt(startAt);
   if (startAt !== undefined) assert.ok(move.starts.includes(startAt), `${move.name} starts in ${startAt}`);
   page.on('dialog', (dialog) => dialog.accept());
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/${search}`);
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
   const seen = { fighter: 0, opponent: 0, exchanges: 0, headlines: [] };
   while (seen.exchanges < cap && !want(seen)) {

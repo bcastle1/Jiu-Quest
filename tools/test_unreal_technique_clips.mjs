@@ -123,6 +123,8 @@ async function buildBundle(variant, fixtures) {
     root: resolve('.'),
     logLevel: 'warn',
     plugins: [{ name: 'fixture-technique-clips', enforce: 'pre', load(id) {
+      // Exercise the fixture registry in isolation, including its deliberate gaps.
+      if (id.split('?')[0].endsWith('/techniqueStudies.json')) return '[]';
       if (resolve(id.split('?')[0]).replace(/\\/g, '/').toLowerCase() !== target) return null;
       swapped = true;
       return data;

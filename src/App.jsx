@@ -72,7 +72,7 @@ import { isUnityEnabled, resolveUnityMove } from "./unity/bridge.js";
 import { resolveCombatRenderer } from './unreal/renderer.js';
 import { STRAIGHT_ARM_LOCK_CLIP_ID, gameplayClipViews } from './unreal/gameplayClips.js';
 import legHookTakedownTrainingClip from './unreal/legHookTakedownTrainingClip.js';
-import { techniqueMoves } from './unreal/techniquePicture.js';
+import { chooseTechniquePicture, techniqueMoves } from './unreal/techniquePicture.js';
 import { unrealClipMoveId } from './unreal/techniqueIds.js';
 import { resolvePreviewPage } from './unreal/characterPreview.js';
 import { usesUnrealAthlete } from './unreal/athlete.js';
@@ -1636,12 +1636,22 @@ function Training({
   const movementPreview = techniqueMoves({ engine: renderer, moveId: resolveUnityMove(selectedMove.id), clipMoveId: clipGaveWay === clipMoveId ? null : clipMoveId, trainingClip, search: window.location.search, views: gameplayClipViews });
   // The Straight Arm Lock plays its film of the whole technique (src/unreal/gameplayClips.js).
   const showingFilm = movementPreview && clipMoveId === STRAIGHT_ARM_LOCK_CLIP_ID;
+  const showingStudy = movementPreview && !showingFilm && gameplayClipViews(clipMoveId)[0]?.kind === 'film'
+    && chooseTechniquePicture({ clipMoveId, engine: renderer, search: window.location.search, views: gameplayClipViews }).kind === 'clip';
+  // Hip Toss is a standalone study, with no scored lesson or Arena move.
+  const hipToss = gameplayClipViews(unrealClipMoveId('hip-toss'))[0];
 
   return (
     <section className="training-grid">
       <div className="panel training-sidebar">
         <h1>Skill Development</h1>
         <p>Train the step order until the technique becomes combat-ready. Five clean reps unlock the move. Fifty reps caps the efficiency bonus.</p>
+        {hipToss?.viewer && (
+          <a className="unreal-clip-full-view" href={hipToss.viewer} target="_blank" rel="noopener">
+            Hip Toss · Extra 3D study <span aria-hidden="true">↗</span>
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        )}
         <div className="belt-tabs" role="group" aria-label="Belt">
           {BELTS.slice(1).map((belt) => (
             <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => setSelectedBelt(belt)}>
@@ -1703,6 +1713,11 @@ function Training({
               <span>
                 <h3>Full technique</h3>
                 <p>The whole technique from start to finish, from the mount to the arm lock. Follow the steps below as it plays.</p>
+              </span>
+            ) : showingStudy ? (
+              <span>
+                <h3>Full technique</h3>
+                <p>Follow the athlete in white. Slow down or drag the timeline to study each step.</p>
               </span>
             ) : (
               <span>

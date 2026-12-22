@@ -28,6 +28,9 @@ public:
 
 private:
     friend class AArmbarHUD;
+#if WITH_EDITOR
+    void CaptureStudies();
+#endif
     UPROPERTY() TObjectPtr<UCameraComponent> Camera;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Athletes;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mat;

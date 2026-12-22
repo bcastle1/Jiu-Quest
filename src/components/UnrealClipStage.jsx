@@ -12,7 +12,10 @@ import { renderedAthleteSkinTone, selectedAthleteSkinTone } from '../unreal/athl
 import { classicFacialHair, selectedFacialHair } from '../unreal/facialHair.js';
 import { clipFaceTrack, selectedAnimationFace } from '../unreal/clipFace.js';
 import { CLIP_SPEEDS, PASSING_MOMENT_PATIENCE, clipFrameAt, clipFrameTime, initialPlayback, keepsMoment, nextViewAfterFailure, playbackReducer, scrubberText, shouldPlay, speedLabel, techniqueNote, transportFace } from '../unreal/clipPlayback.js';
+import viewerFiles from '../../unreal/ArmbarWeb/pages.json';
 import './UnrealClipStage.css';
+
+const viewerMB = Math.ceil(Object.values(viewerFiles).reduce((sum, file) => sum + file.bytes, 0) / 1_000_000);
 
 const CAMERA_LABELS = { side: 'Side', front: 'Front' };
 const reducedMotionQuery = () => (typeof window === 'undefined' ? null : window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null);
@@ -267,13 +270,13 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
               <Box size={16} aria-hidden="true" />3D opening view
             </button>
           )}
-          {study && film && clip.moveId === STRAIGHT_ARM_LOCK_CLIP_ID && (
+          {film && clip.viewer && (
             <a
               className="unreal-clip-full-view"
-              href="/armbar/"
+              href={study && clip.moveId === STRAIGHT_ARM_LOCK_CLIP_ID ? '/armbar/' : clip.viewer}
               target="_blank"
               rel="noopener"
-              title="Opens in a new tab. The first download is about 76 MB."
+              title={`Open ${title} in a new tab. The first download is about ${viewerMB} MB.`}
             >
               Full 3D · Unreal 5.9 <span aria-hidden="true">↗</span>
               <span className="sr-only"> (opens in a new tab)</span>

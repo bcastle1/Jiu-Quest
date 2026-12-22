@@ -5,6 +5,8 @@ param(
     [string]$SdkRoot = "$env:USERPROFILE\JQRuntime\SDK59\emsdk",
     [string]$Output = "$env:USERPROFILE\JQRuntime\ArmbarWeb59\Archive",
     [switch]$VerifyOnly,
+    [switch]$CompileOnly,
+    [switch]$UseCompiledGame,
     [switch]$SkipEditorBuild
 )
 $ErrorActionPreference = 'Stop'
@@ -36,9 +38,14 @@ if (!$SkipEditorBuild) {
     Invoke-ArmbarBuildStep "$batch\Build.bat" @('ArmbarWebEditor', 'Win64', 'Development',
         "-Project=$project", '-NoHotReloadFromIDE', '-WaitMutex', '-MaxParallelActions=4')
 }
+if ($CompileOnly) {
+    Invoke-ArmbarBuildStep "$batch\Build.bat" @('ArmbarWeb', 'Wasm', 'Shipping',
+        "-Project=$project", '-WaitMutex', '-MaxParallelActions=4')
+    return
+}
 Invoke-ArmbarBuildStep $uat @('BuildCookRun', "-project=$project", '-platform=Wasm',
-    '-clientconfig=Shipping', '-build', '-cook', '-stage', '-pak', '-iostore', '-package',
+    '-clientconfig=Shipping', $(if ($UseCompiledGame) { '-skipbuild' } else { '-build' }), '-cook', '-stage', '-pak', '-iostore', '-package',
     '-archive', "-archivedirectory=$Output", '-unattended', '-noP4', '-nocompileeditor',
-    '-UbtArgs=-MaxParallelActions=4')
+    '-WasmNoBrotli', '-UbtArgs=-MaxParallelActions=4')
 if (!(Test-Path -LiteralPath "$Output\Wasm\index.html")) { throw 'No shipping web page was produced.' }
 Write-Host "Armbar Web ready at $Output\Wasm"
