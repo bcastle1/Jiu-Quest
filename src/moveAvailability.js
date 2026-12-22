@@ -1,13 +1,9 @@
-import { allMoves } from './data/curriculum.js';
 import { hasRotoEdgeAnimation } from './unreal/gameplayClips.js';
 export { hasRotoEdgeAnimation };
 
-export const hipTossStudy = { id: 'hip-toss', name: 'Hip Toss', study: true };
-export const availabilityCatalog = [...allMoves, hipTossStudy];
 export const moveSurfaces = ['training', 'arena', 'insights'];
 
 export function isMoveVisible(availability, move, surface) {
-  if (move.study && surface !== 'training') return false;
   const value = availability?.[move.id]?.[surface];
   return typeof value === 'boolean' ? value : hasRotoEdgeAnimation(move);
 }

@@ -43,6 +43,51 @@ async function checkTimer(page, seconds) {
   for (const value of await timers.allTextContents()) assert.match(value, expected);
 }
 
+async function checkHipToss({ page, go }) {
+  const move = allMoves.find(item => item.id === 'hip-toss');
+  const arena = page.locator('.combat-moves button').filter({ hasText: move.name });
+  async function orderSteps() {
+    const cards = page.getByRole('list', { name: move.name + ' step order' }).getByRole('listitem');
+    await cards.first().waitFor();
+    const text = cards.locator('> p');
+    for (const [target, step] of move.steps.entries()) {
+      const from = (await text.allTextContents()).indexOf(step);
+      assert.ok(from >= target, 'every Hip Toss step appears on its own card');
+      for (let i = from; i > target; i--) {
+        await cards.nth(i).getByRole('button', { name: /^Move step \d+ up:/ }).click();
+      }
+    }
+    assert.deepEqual(await text.allTextContents(), move.steps);
+  }
+  await go('Training');
+  await page.locator('.move-row').getByText(move.name, { exact: true }).click();
+  await page.locator('.technique-head').getByText('0/50').waitFor();
+  assert.equal(await page.locator('.training-sidebar a[href*="hip-toss"]').count(), 0);
+  for (let rep = 1; rep <= 5; rep++) {
+    await orderSteps();
+    await page.getByRole('button', { name: 'Perform Technique', exact: true }).click();
+    await page.locator('.technique-head').getByText(rep + '/50', { exact: true }).waitFor();
+    if (rep === 4) {
+      await go('Arena');
+      await page.locator('.combat-moves').waitFor();
+      assert.equal(await arena.count(), 0, 'four reps do not unlock Hip Toss');
+      await go('Training');
+    }
+  }
+  await go('Insights');
+  await page.locator('.progress-row').filter({ hasText: move.name }).getByText('5/50').waitFor();
+  await page.reload();
+  await go('Arena');
+  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await arena.click();
+  await orderSteps();
+  await page.getByRole('button', { name: 'Execute Technique', exact: true }).click();
+  await page.clock.resume();
+  await page.locator('.arena-outcome').getByText('Test successfully executes Hip Toss', { exact: true }).waitFor();
+  await page.close();
+}
+
 async function device(mobile = false) {
   const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
   const page = await browser.newPage({
@@ -93,6 +138,7 @@ try {
     channel: process.env.JIUQUEST_BROWSER_CHANNEL,
     executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE,
   });
+  await checkHipToss(await device());
   const { page, go, toggle, admin, publish } = await device();
   const pipeline = page.locator('.quest-row').filter({ hasText: choke });
   const insight = page.locator('.progress-row').filter({ hasText: choke });
@@ -120,21 +166,20 @@ try {
   assert.equal(await easy.inputValue(), '30');
   assert.ok(await toggle(choke, 'Training').isChecked());
   assert.ok(await publishButton.isDisabled());
-  // The mounted arm lock has its own film index. Hip Toss has no scored lesson.
+  // The mounted arm lock has its own film index.
   const playable = new Set([...studies.map(study => study.slug), 'straight-armlock-mount']);
-  playable.delete('hip-toss');
-  assert.equal(playable.size, 17);
+  assert.equal(playable.size, 18);
+  assert.equal(allMoves.length, 50);
   const defaults = await page.getByRole('switch').evaluateAll(nodes => Object.fromEntries(
     nodes.map(node => [node.getAttribute('aria-label'), node.getAttribute('aria-checked')]),
   ));
-  assert.equal(Object.keys(defaults).length, allMoves.length * 3 + 1);
-  assert.equal(defaults['Hip Toss in Training'], 'true');
+  assert.equal(Object.keys(defaults).length, allMoves.length * 3);
   for (const move of allMoves) for (const area of ['Training', 'Arena', 'Insights']) {
     const label = move.name + ' in ' + area;
     assert.equal(defaults[label], String(playable.has(move.id)), label);
   }
   assert.deepEqual(await page.locator('.availability-scroll thead th:not(:first-child) small').allTextContents(),
-    ['18 on', '17 on', '17 on']);
+    ['18 on', '18 on', '18 on']);
   const animation = page.getByRole('combobox', { name: 'Filter moves by animation' });
   await animation.selectOption('rotoedge');
   assert.equal(await page.locator('.availability-scroll tbody tr').count(), 18);
@@ -150,7 +195,7 @@ try {
   await go('Training');
   const fallback = await page.locator('.technique-head h1').textContent();
   assert.doesNotMatch(fallback, /Rear Naked Choke/i);
-  await page.getByRole('link', { name: /Hip Toss/ }).waitFor();
+  await page.locator('.move-row').getByText('Hip Toss', { exact: true }).waitFor();
   assert.equal(await page.locator('.belt-tabs [data-belt="white"]').count(), 0);
   assert.equal(await page.locator('.training-grid').getByText(choke, { exact: true }).count(), 0);
   await page.getByRole('list', { name: fallback + ' step order' }).waitFor();
@@ -182,7 +227,7 @@ try {
   assert.doesNotMatch(outcome, /Protect Your Position|undefined|null/);
   await go('Insights');
   await insight.getByText('7/50').waitFor();
-  assert.equal(await page.locator('.progress-row').count(), 17);
+  assert.equal(await page.locator('.progress-row').count(), 18);
 
   await admin();
   const custom = { easy: 48, traditional: 24, legendary: 6 };
@@ -294,7 +339,7 @@ try {
   await checkTimer(page, 12);
   await page.clock.resume();
   assert.deepEqual(errors, []);
-  console.log('Move availability, Arena defaults and timers passed using a local publisher, desktop Chromium and touch emulation.');
+  console.log('Hip Toss scoring, move availability, Arena defaults and timers passed using a local publisher, desktop Chromium and touch emulation.');
 } finally {
   await browser?.close();
   await server.close();

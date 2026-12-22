@@ -10,7 +10,7 @@ const references = [
   ['standing', 'neutral', [
     'protect-position', 'basic-punch', 'basic-kick', 'basic-tackle', 'leg-hook-takedown',
     'establish-clinch', 'body-fold-takedown', 'double-leg-takedown', 'pull-guard',
-    'haymaker-defense', 'standing-armlock',
+    'haymaker-defense', 'standing-armlock', 'hip-toss',
   ]],
   ['standing', 'performer', ['guillotine-choke', 'rear-takedown']],
   ['standing', 'partner', ['guillotine-defense', 'standing-headlock-defense']],

@@ -44,7 +44,7 @@ import {
   positionLabels,
 } from "./data/curriculum";
 import PublishMoves from './components/PublishMoves.jsx';
-import { isMoveVisible, hipTossStudy, preferredTechnique, visibleBlueProgress } from './moveAvailability.js';
+import { isMoveVisible, preferredTechnique, visibleBlueProgress } from './moveAvailability.js';
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
 import {
   clampProgress,
@@ -355,7 +355,6 @@ function App() {
     return { training: forPage('training'), arena: forPage('arena'), insights: forPage('insights') };
   }, [availability]);
   const { training: trainingMoves, arena: arenaMoves, insights: insightsMoves } = visibleMoves;
-  const showStudy = availability && isMoveVisible(availability, hipTossStudy, 'training');
   const [trainingSession, setTrainingSession] = useState(null);
   const lastMove = allMoves.find(move => move.id === trainingSession?.moveId);
   const selectedMove = preferredTechnique(trainingMoves, lastMove?.id ?? 'rear-naked-choke', lastMove?.belt ?? 'blue');
@@ -1072,13 +1071,11 @@ function App() {
           <section className="panel training-sidebar">
             <h1>Skill Development</h1>
             <p>No drills are available right now.</p>
-            {showStudy && <HipTossStudy fighter={fighter} opponent={selectedOpponent} />}
           </section>
         )}
         {view === "training" && selectedMove && trainingSession?.moveId === selectedMove.id && (
           <Training
             trainingBelts={trainingBelts}
-            showStudy={showStudy}
             arenaEnabled={arenaMoves.includes(selectedMove)}
             fighter={fighter}
             opponent={selectedOpponent}
@@ -1663,19 +1660,8 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
   );
 }
 
-function HipTossStudy({ fighter, opponent }) {
-  const hipToss = gameplayClipViews(unrealClipMoveId('hip-toss'))[0];
-  return hipToss?.viewer ? (
-    <a className="unreal-clip-full-view" href={hipToss.viewer + (hipToss.appearance?.(fighter, opponent)?.fragment ?? '')} target="_blank" rel="noopener">
-      Hip Toss · Extra 3D study <span aria-hidden="true">↗</span>
-      <span className="sr-only"> (opens in a new tab)</span>
-    </a>
-  ) : null;
-}
-
 function Training({
   trainingBelts,
-  showStudy,
   arenaEnabled,
   fighter,
   opponent,
@@ -1717,7 +1703,6 @@ function Training({
       <div className="panel training-sidebar">
         <h1>Skill Development</h1>
         <p>Practice the steps in order. Five clean reps unlock eligible techniques in the Arena. The efficiency bonus stops at 50 reps.</p>
-        {showStudy && <HipTossStudy fighter={fighter} opponent={opponent} />}
         <div className="belt-tabs" role="group" aria-label="Belt">
           {trainingBelts.map((belt) => (
             <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => selectedBelt !== belt && setSelectedBelt(belt)}>

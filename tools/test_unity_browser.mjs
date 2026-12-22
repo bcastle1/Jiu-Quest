@@ -422,11 +422,11 @@ try {
   await checkpoint('training:fresh-instance-ready');
   await page.goto(`${base}/?engine=snapshot`); await page.getByRole('button', { name: 'Training', exact: true }).click(); await page.getByRole('heading', { name: 'Position reference', exact: true }).waitFor(); assert.equal(await page.locator('.unity-stage').count(), 0);
   checks.push('Explicit ?engine=unity enables supported Training animations; unsupported lessons dispose the player; explicit snapshot rollback works.');
-  const guideMoves = curriculumMoves.filter(move => move.belt === 'blue');
+  const blueMoves = curriculumMoves.filter(move => move.belt === 'blue');
   assert.equal(await page.locator('.technique-group').count(), 13);
-  assert.equal(await page.locator('.move-list .move-row').count(), 36);
+  assert.equal(await page.locator('.move-list .move-row').count(), blueMoves.length);
   assert.doesNotMatch(await page.locator('.training-grid').innerText(), /Lesson\s*\d|BBQD/i);
-  for (const technique of guideMoves) {
+  for (const technique of blueMoves) {
     await page.locator('.move-list .move-row').filter({ has: page.getByText(technique.name, { exact: true }) }).click();
     await page.getByRole('heading', { name: technique.name, exact: true }).waitFor();
     assert.deepEqual(await page.locator('.step-line > p').allTextContents(), technique.steps);
@@ -443,7 +443,7 @@ try {
     assert.ok(await page.locator('.step-line p strong').evaluateAll(nodes => nodes.every(node => Number(getComputedStyle(node).fontWeight) >= 700)));
     assert.deepEqual((await page.locator('.test-panel .order-card > p').allTextContents()).sort(), [...technique.steps].sort());
   }
-  checks.push('All 36 guide techniques render 141 exact steps, source numbering and visible bold; all 13 player-start groups and shuffled sequences match.');
+  checks.push('All blue-belt techniques including Hip Toss render the expected steps, numbering and emphasis. All 13 starting positions and shuffled sequences match.');
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
   await page.getByLabel('Your starting position', { exact: true }).selectOption('open-guard-bottom');
   await page.getByRole('button', { name: 'Position Start', exact: true }).click();
@@ -462,7 +462,7 @@ try {
   await page.getByRole('button', { name: /Trap and Roll Escape standard escape/ }).click();
   const sequenceParagraphs = page.getByRole('list', { name: 'Trap and Roll Escape standard step order' }).locator('.order-card > p');
   const beforeSwap = await sequenceParagraphs.allTextContents();
-  assert.deepEqual([...beforeSwap].sort(), [...guideMoves.find(move => move.id === 'trap-roll-escape').steps].sort());
+  assert.deepEqual([...beforeSwap].sort(), [...blueMoves.find(move => move.id === 'trap-roll-escape').steps].sort());
   assert.ok(await sequenceParagraphs.locator('strong').evaluateAll(nodes => nodes.length > 0 && nodes.every(node => Number(getComputedStyle(node).fontWeight) >= 700)));
   assert.match(await page.getByRole('timer').first().innerText(), /^(20|19|18)s remaining/);
   await page.getByRole('button', { name: /^Move step 1 down:/ }).click();

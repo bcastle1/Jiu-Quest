@@ -6,7 +6,7 @@ import {
 } from '../src/arenaModes.js';
 import { moves, allMoves, starterMoves } from '../src/data/curriculum.js';
 import {
-  availabilityCatalog, moveSurfaces, hipTossStudy, preferredTechnique,
+  moveSurfaces, preferredTechnique,
   isMoveVisible, updateAvailability, visibleBlueProgress,
 } from '../src/moveAvailability.js';
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
@@ -14,20 +14,19 @@ import { unrealClipMoveId } from '../src/unreal/techniqueIds.js';
 import { settingsHandler } from '../settings-service/handler.js';
 import { getBeltStatus, isMoveUnlocked } from '../src/storage.js';
 
-const catalog = Object.fromEntries(availabilityCatalog.map(m => [m.id, m.study ? ['training'] : moveSurfaces]));
+const catalog = Object.fromEntries(allMoves.map(m => [m.id, moveSurfaces]));
 const visible = (settings, surface) => allMoves.filter(m => isMoveVisible(settings, m, surface));
 
 test('RotoEdge films define the initial catalog, with independent overrides per move', () => {
   const animated = allMoves.filter(move => ['fighter', 'opponent'].every(side =>
     gameplayClipViews(unrealClipMoveId(move.id), side, '').some(clip => clip.kind === 'film')));
-  assert.equal(animated.length, 17);
+  assert.equal(animated.length, 18);
   for (const surface of moveSurfaces) assert.deepEqual(visible({}, surface), animated);
   assert.ok(animated.some(move => move.id === 'straight-armlock-mount'));
   assert.ok(animated.some(move => move.id === 'purple-omoplata'));
   assert.ok(starterMoves.every(move => !animated.includes(move)));
-  assert.equal(isMoveVisible({}, hipTossStudy, 'training'), true);
-  assert.equal(isMoveVisible({}, hipTossStudy, 'arena'), false);
-  for (const move of availabilityCatalog) {
+  assert.equal(animated.filter(move => move.id === 'hip-toss').length, 1);
+  for (const move of allMoves) {
     for (const page of catalog[move.id]) {
       const original = isMoveVisible({}, move, page);
       const changed = updateAvailability({}, move, page, !original);
@@ -48,7 +47,7 @@ test('hidden selections fall back inside their belt, then outside it, including 
   const fighter = { progress: { [move.id]: 7 } };
   const rank = getBeltStatus(fighter);
   const hidden = updateAvailability({}, move, 'insights', false);
-  assert.deepEqual(visibleBlueProgress(fighter, visible(hidden, 'insights')), { learned: 0, total: 15, percent: 0 });
+  assert.deepEqual(visibleBlueProgress(fighter, visible(hidden, 'insights')), { learned: 0, total: 16, percent: 0 });
   assert.deepEqual(visibleBlueProgress(fighter, []), { learned: 0, total: 0, percent: 0 });
   assert.equal(isMoveUnlocked(fighter, move), true);
   assert.equal(isMoveUnlocked({ progress: {} }, move), false);
@@ -96,10 +95,10 @@ test('shared settings enforce authentication, field validation and concurrent pu
   assert.equal((await send('POST', { code: 'wrong' })).status, 401);
   const { token } = (await send('POST', { code })).body;
   assert.ok(token);
-  const draft = { version: 0, availability: { 'basic-punch': { arena: false, training: true } } };
+  const draft = { version: 0, availability: { 'basic-punch': { arena: false, training: true }, 'hip-toss': { training: true, arena: false, insights: false } } };
   assert.equal((await send('PUT', draft)).status, 401);
   assert.equal((await send('PUT', draft, token + '0')).status, 401);
-  for (const availability of [null, [], { bad: {} }, { 'hip-toss': { arena: true } }, { 'basic-punch': { arena: 1 } }, { constructor: {} }]) {
+  for (const availability of [null, [], { bad: {} }, { 'hip-toss': { unknown: true } }, { 'basic-punch': { arena: 1 } }, { constructor: {} }]) {
     assert.equal((await send('PUT', { version: 0, availability }, token)).status, 400);
   }
   assert.equal(fixture.writes, 0);

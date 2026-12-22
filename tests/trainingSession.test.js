@@ -33,9 +33,9 @@ test('switching standard trap and roll to punch block replaces four cards with f
   assert.equal(previous.result.title, 'Clean rep logged.');
 });
 
-test('all 36 guide selections immediately have exactly their own cards and no previous result', () => {
+test('all 37 blue-belt selections immediately have exactly their own cards and no previous result', () => {
   const blue = moves.filter((technique) => technique.belt === 'blue');
-  assert.equal(blue.length, 36);
+  assert.equal(blue.length, 37);
   let current = null;
   for (const technique of blue) {
     current = selectTrainingSession(current, technique, reverse);

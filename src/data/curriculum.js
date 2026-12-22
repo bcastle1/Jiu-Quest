@@ -132,18 +132,42 @@ export const starterMoves = [
   },
 ];
 
-const blueMoves = blueBeltGuide.techniques.map((technique, index) => {
-  const [id, startingPositionId, category, starts, endsIn, weight] = blueBeltMetadata[index];
+function blueTechnique(technique, [id, startingPositionId, category, starts, endsIn, weight]) {
   const startingPosition = blueBeltPositionGroups.find((group) => group.id === startingPositionId).label;
   return {
     ...technique, id, belt: 'blue', type: 'technical', category,
     startingPositionId, startingPosition, starts, good: [...starts], poor: [],
     endsIn, weight, isSubmission: category === 'submission',
     phase: { submission: 'Finish', escape: 'Escape', takedown: 'Takedown', sweep: 'Sweep', transition: 'Transition', control: 'Control', defense: 'Defend' }[category],
-    description: '',
+    description: technique.description ?? '',
     steps: technique.stepDetails.map((step) => step.runs.map((run) => run.text).join('')),
   };
-});
+}
+
+// Hip Toss follows the paired animation. Keep the imported guide and its source numbering intact.
+const hipToss = {
+  name: 'Hip Toss',
+  description: 'The animation ends with you standing beside your opponent. In the Arena, you follow the throw down into side control.',
+  scenario: 'You and your opponent are standing close together with upper-body grips.',
+  stepDetails: [
+    ['Control one arm', ' and draw your opponent close with your other arm.'],
+    ['Step across and pivot', ' until your back faces your opponent.'],
+    ['Bend your knees', ' to lower your hips below theirs.'],
+    ['Turn your shoulders', ' and draw your opponent over your hip.'],
+    ['Keep control of the arm', ' as your opponent lands and you stand beside them.'],
+  ].map(([cue, detail], index) => ({
+    label: `${index + 1}.`,
+    labelRuns: [{ text: `${index + 1}.`, bold: false }],
+    separator: ' ',
+    separatorRuns: [{ text: ' ', bold: false }],
+    runs: [{ text: cue, bold: true }, { text: detail, bold: false }],
+  })),
+};
+
+const blueMoves = [
+  ...blueBeltGuide.techniques.map((technique, index) => blueTechnique(technique, blueBeltMetadata[index])),
+  blueTechnique(hipToss, ['hip-toss', 'standing', 'takedown', ['standing'], 'side-top', 79]),
+];
 
 export const moves = [
   ...blueMoves,

@@ -28,6 +28,24 @@ test("a takedown-versus-takedown exchange shows the winning side on top", () => 
   }
 });
 
+test("Hip Toss takes either performer from standing to control at the opponent's side", () => {
+  const technique = move("hip-toss");
+  assert.deepEqual(technique.starts, ["standing"]);
+  assert.deepEqual(technique.good, ["standing"]);
+  assert.equal(technique.category, "takedown");
+  assert.equal(technique.isSubmission, false);
+  assert.equal(technique.weight, move("leg-hook-takedown").weight);
+  for (const actor of ["fighter", "opponent"]) {
+    const before = createArenaState("standing");
+    const after = resolveArenaOutcome(before, technique, actor);
+    assert.equal(getPositionForSide(after, actor), "side-top");
+    assert.equal(getPositionForSide(after, actor === "fighter" ? "opponent" : "fighter"), "side-bottom");
+    assert.equal(after.controlSide, actor);
+    assert.equal(getArenaSnapshot(after).key, "side-control");
+    assert.deepEqual(resolveArenaOutcome(before, technique, actor, { successful: false }), before);
+  }
+});
+
 test("an NPC mount takedown makes the player defend mount and NPC choose top moves", () => {
   const state = resolveArenaOutcome("standing", move("leg-hook-takedown"), "opponent");
   assert.deepEqual(state, { position: "mount-bottom", topSide: "opponent", controlSide: "opponent" });

@@ -1,9 +1,10 @@
 // Print the exact files for a standalone JiuQuest Settings deployment.
 // The endpoint only needs the supported switches and timers, never the game assets.
 import { readFileSync } from 'node:fs';
-import { availabilityCatalog, moveSurfaces } from '../src/moveAvailability.js';
+import { allMoves } from '../src/data/curriculum.js';
+import { moveSurfaces } from '../src/moveAvailability.js';
 
-const catalog = Object.fromEntries(availabilityCatalog.map(move => [move.id, move.study ? ['training'] : moveSurfaces]));
+const catalog = Object.fromEntries(allMoves.map(move => [move.id, moveSurfaces]));
 const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const files = ['package.json', 'api/move-availability.js'].map(file => ({
   file, data: source('settings-service/' + file),

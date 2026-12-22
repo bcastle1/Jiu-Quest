@@ -13,11 +13,6 @@ test('each fitted lesson opens its own film and follows the winning gi in Arena'
     assert.ok(!ids.has(clipMoveId), slug);
     ids.add(clipMoveId);
     const move = moves.find(entry => entry.id === slug);
-    if (slug === 'hip-toss') {
-      assert.equal(move, undefined);
-      assert.equal(gameplayClipViews(clipMoveId)[0].viewer, '/armbar/?technique=hip-toss&performer=fighter');
-      continue;
-    }
     assert.ok(move, `Missing Training lesson for ${slug}`);
     const picture = options => chooseTechniquePicture({ engine: 'unity', clipMoveId, views: gameplayClipViews, ...options });
     assert.deepEqual(picture(), { kind: 'clip', moveId: clipMoveId, performerSide: 'fighter', camera: 'film' });

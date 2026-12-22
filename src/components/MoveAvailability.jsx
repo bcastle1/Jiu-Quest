@@ -1,19 +1,18 @@
 import { useState } from 'react';
 import { Search } from 'lucide-react';
-import { BELTS, beltColors, beltLabels } from '../data/curriculum.js';
-import { availabilityCatalog, hasRotoEdgeAnimation, moveSurfaces, isMoveVisible } from '../moveAvailability.js';
+import { allMoves, BELTS, beltColors, beltLabels } from '../data/curriculum.js';
+import { hasRotoEdgeAnimation, moveSurfaces, isMoveVisible } from '../moveAvailability.js';
 import '../game/moveAvailability.css';
 
 const surfaceLabels = { training: 'Training', arena: 'Arena', insights: 'Insights' };
-const supports = (move, surface) => !move.study || surface === 'training';
 
 export default function MoveAvailability({ availability, onChange, disabled }) {
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
   const [animation, setAnimation] = useState('');
   const query = search.trim().toLowerCase().replace(/\s+/g, ' ');
-  const matches = availabilityCatalog.filter((move) => {
-    if (group && group !== (move.study ? 'study' : move.belt)) return false;
+  const matches = allMoves.filter((move) => {
+    if (group && group !== move.belt) return false;
     if (animation && hasRotoEdgeAnimation(move) !== (animation === 'rotoedge')) return false;
     return [move.name, move.id, move.category].some((field) =>
       field?.toLowerCase().replace(/\s+/g, ' ').includes(query),
@@ -35,7 +34,6 @@ export default function MoveAvailability({ availability, onChange, disabled }) {
         <select aria-label="Filter moves by belt" value={group} onChange={(event) => setGroup(event.target.value)}>
           <option value="">All belts</option>
           {BELTS.map((belt) => <option key={belt} value={belt}>{beltLabels[belt]}</option>)}
-          <option value="study">3D study</option>
         </select>
         <select aria-label="Filter moves by animation" value={animation} onChange={(event) => setAnimation(event.target.value)}>
           <option value="">All animation statuses</option>
@@ -47,11 +45,11 @@ export default function MoveAvailability({ availability, onChange, disabled }) {
         <table aria-label="Move availability">
           <thead>
             <tr>
-              <th scope="col">Move<small>{matches.length} of {availabilityCatalog.length}</small></th>
+              <th scope="col">Move<small>{matches.length} of {allMoves.length}</small></th>
               {moveSurfaces.map((surface) => (
                 <th key={surface} scope="col">
                   {surfaceLabels[surface]}
-                  <small>{matches.filter((move) => supports(move, surface) && isMoveVisible(availability, move, surface)).length} on</small>
+                  <small>{matches.filter((move) => isMoveVisible(availability, move, surface)).length} on</small>
                 </th>
               ))}
             </tr>
@@ -62,19 +60,12 @@ export default function MoveAvailability({ availability, onChange, disabled }) {
                 <th scope="row">
                   {move.name}
                   <small>
-                    {move.study ? 'Extra 3D study' : (
-                      <>
-                        <i style={{ background: beltColors[move.belt] }} aria-hidden="true" />
-                        {beltLabels[move.belt]}<span> · {move.category}</span>
-                      </>
-                    )}
+                    <i style={{ background: beltColors[move.belt] }} aria-hidden="true" />
+                    {beltLabels[move.belt]}<span> · {move.category}</span>
                     {hasRotoEdgeAnimation(move) && <b>RotoEdge</b>}
                   </small>
                 </th>
                 {moveSurfaces.map((surface) => {
-                  if (!supports(move, surface)) {
-                    return <td key={surface}><span aria-hidden="true">—</span><span className="sr-only">Training only</span></td>;
-                  }
                   const enabled = isMoveVisible(availability, move, surface);
                   return (
                     <td key={surface}>

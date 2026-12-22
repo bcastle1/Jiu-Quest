@@ -369,13 +369,16 @@ export function saveState(state) {
   return getStorageStatus();
 }
 
+// New lessons count toward promotion without raising the original rank thresholds.
+const BLUE_BELT_REQUIREMENT = 36;
+
 export function getBeltStatus(fighter) {
   const blueMoves = moves.filter((move) => move.belt === "blue" && !move.preview);
   const learnedBlue = blueMoves.filter((move) => (fighter.progress?.[move.id] ?? 0) >= 5).length;
   const blueTotal = beltMoveCount("blue");
   const blueRatio = blueTotal ? learnedBlue / blueTotal : 0;
 
-  if (learnedBlue >= blueTotal && blueTotal > 0) {
+  if (learnedBlue >= BLUE_BELT_REQUIREMENT) {
     return {
       belt: "blue",
       stripes: 0,
@@ -386,10 +389,11 @@ export function getBeltStatus(fighter) {
     };
   }
 
+  const remaining = BLUE_BELT_REQUIREMENT - learnedBlue;
   return {
     belt: "white",
-    stripes: Math.min(4, Math.floor(blueRatio * 4)),
-    next: `${Math.max(0, blueTotal - learnedBlue)} blue-belt techniques remain`,
+    stripes: Math.floor(learnedBlue * 4 / BLUE_BELT_REQUIREMENT),
+    next: `${remaining} more ${remaining === 1 ? 'technique' : 'techniques'} to earn a blue belt`,
     learnedBlue,
     blueTotal,
     blueRatio,

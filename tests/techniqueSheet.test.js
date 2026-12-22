@@ -107,7 +107,7 @@ test('names, lessons, scenarios and steps in the JSON are the curriculum\'s, cha
     assert.equal(technique.scenario, move.scenario ?? null, `${move.id}: scenario`);
     // A blue-belt technique has no lesson name: the guide files it under a starting position.
     assert.equal(technique.lesson, move.lesson ?? null, `${move.id}: lesson`);
-    assert.equal(technique.guideStartingPosition, move.startingPosition ?? null, `${move.id}: starting position in the approved guide`);
+    assert.equal(technique.guideStartingPosition, move.startingPosition ?? null, `${move.id}: starting position in Training`);
     assert.equal(technique.belt, move.belt);
     assert.equal(technique.category, move.category);
     assert.equal(technique.isSubmission, move.isSubmission);
@@ -129,10 +129,10 @@ test('the markdown shows every name, lesson, scenario and step verbatim, each to
     assert.ok(section.heading.endsWith(`: ${move.name}`), `${move.id}: name`);
     assert.ok(section.lines.includes(move.scenario ? `- Scenario: ${move.scenario}` : '- Scenario: (the curriculum gives none)'), `${move.id}: scenario`);
     if (move.lesson !== undefined) assert.ok(section.lines.includes(`- Lesson: ${move.lesson}`), `${move.id}: lesson`);
-    if (move.startingPosition !== undefined) assert.ok(section.lines.includes(`- Starting position in the approved guide: ${move.startingPosition}`), `${move.id}: starting position in the approved guide`);
+    if (move.startingPosition !== undefined) assert.ok(section.lines.includes(`- Starting position in Training: ${move.startingPosition}`), `${move.id}: starting position in Training`);
     // A technique filed under a guide heading gets no lesson line, and the other way round: neither is made up.
     assert.equal(section.lines.some((line) => line.startsWith('- Lesson: ')), move.lesson !== undefined || move.startingPosition === undefined, `${move.id}: lesson line`);
-    assert.equal(section.lines.some((line) => line.startsWith('- Starting position in the approved guide: ')), move.startingPosition !== undefined, `${move.id}: guide heading line`);
+    assert.equal(section.lines.some((line) => line.startsWith('- Starting position in Training: ')), move.startingPosition !== undefined, `${move.id}: guide heading line`);
     assert.ok(section.lines.includes(`- Curriculum id (not used in file names): ${code(move.id)}`), `${move.id}: curriculum id`);
     assert.ok(section.lines.includes(`- Belt: ${move.belt}; category: ${move.category}; is a submission: ${move.isSubmission ? 'yes' : 'no'}`), `${move.id}: belt and category`);
   }
@@ -167,7 +167,7 @@ test('wording that looks like a slip is copied as it stands: nothing is trimmed,
   const all = result.markdown.split('\n');
   const [section, plain] = sectionsOf(result.markdown);
   assert.equal(section.heading, `### 1. ${code('odd_move')}: ${odd.name}`);
-  assert.ok(section.lines.includes(`- Starting position in the approved guide: ${odd.startingPosition}`));
+  assert.ok(section.lines.includes(`- Starting position in Training: ${odd.startingPosition}`));
   assert.ok(section.lines.includes(`- Scenario: ${odd.scenario}`));
   assert.deepEqual(afterSteps(section), odd.steps.map((step, at) => `${at + 1}. ${step}`));
   // The index row keeps both spaces of the name too.
@@ -183,7 +183,7 @@ test('wording that looks like a slip is copied as it stands: nothing is trimmed,
   const [missing, empty] = sectionsOf(bare.markdown);
   assert.ok(missing.lines.includes('- Lesson: (the curriculum gives none)'));
   assert.ok(missing.lines.includes('- Scenario: (the curriculum gives none)'));
-  assert.ok(!missing.lines.some((line) => line.startsWith('- Starting position in the approved guide: ')));
+  assert.ok(!missing.lines.some((line) => line.startsWith('- Starting position in Training: ')));
   assert.deepEqual([null, null, null], ['lesson', 'guideStartingPosition', 'scenario'].map((key) => JSON.parse(bare.json).techniques[0][key]));
   assert.ok(empty.lines.includes('- Lesson: (the curriculum gives none)'));
   assert.ok(empty.lines.includes('- Starts in: none'));
@@ -398,7 +398,7 @@ const OPENS_FRONT = '- The site opens on: the front view once one is published; 
 const OPENS_SIDE = '- The site opens on: the side view once one is published; the front view if it is the only one.';
 const OPENS_PICK = `Each technique's "The site opens on" line gives the view its clips open on until the viewer picks the other one with the Side and Front buttons. That pick then carries over to every later technique clip on the same screen, in Training or in the Arena, wherever that view is published.`;
 // The JSON's notice, which also says what its two lists of clip file names are.
-const NOTICE = "Generated file: do not edit it, run the tool again. In each technique, clipFileNames lists every file name the site's importer (tools/import_unreal_clips.mjs) accepts for its clips, and clipFilesNeeded only the names for the performers in clipsNeeded, the only clips of that technique the site ever shows. The site switches a technique to its clips once each performer in clipsNeeded has at least one of these views published: side views first, front views can follow. ownerPublishedDrafts lists the views in unrealClipsToday that are drafts the owner chose to show as they are: they are on the site but are not accepted clips, and a technique never switches over with one. The name, lesson, scenario and steps of every technique are the owner's approved wording, copied character for character from the curriculum (src/data). They must not be changed.";
+const NOTICE = "Generated file: do not edit it, run the tool again. In each technique, clipFileNames lists every file name the site's importer (tools/import_unreal_clips.mjs) accepts for its clips, and clipFilesNeeded only the names for the performers in clipsNeeded, the only clips of that technique the site ever shows. The site switches a technique to its clips once each performer in clipsNeeded has at least one of these views published: side views first, front views can follow. ownerPublishedDrafts lists the views in unrealClipsToday that are drafts the owner chose to show as they are: they are on the site but are not accepted clips, and a technique never switches over with one. The name, lesson, scenario and steps of every technique are copied character for character from the curriculum (src/data). They must not be changed.";
 
 test('every technique is rendered from the first position it starts in, and its section names the other starts', () => {
   const label = (id) => (Object.hasOwn(positionLabels, id) ? positionLabels[id] : null);
@@ -435,7 +435,7 @@ test('every technique is rendered from the first position it starts in, and its 
   const naming = lines.slice(lines.indexOf('## Clip files'), lines.indexOf('## Index'));
   assert.ok(naming.includes(`Each technique is rendered from one position, its "Render from" position: the first position it starts in. Every clip of the technique starts there, for both performers and both cameras. Training shows the technique in that position, except the white-belt starters (${code('protect_position')}, ${code('basic_punch')}, ${code('basic_kick')} and ${code('basic_tackle')}): Training does not list them, so their clips play only in the Arena. The Arena plays a technique's clip only after an exchange that started in its "Render from" position. Where the game also offers a technique from other positions, the site shows the position picture after those, not the clip.`));
   const byPosition = lines.slice(lines.indexOf('## By starting position'), lines.indexOf('## Techniques'));
-  assert.ok(byPosition.includes('Techniques that start in the same position can share a starting pose. A technique is listed under every position the game offers it from, but its clips start only in its "Render from" position, the first of them. The game\'s positions are broad: before two techniques share a pose, compare their scenarios and, where they have one, their starting positions in the approved guide.'));
+  assert.ok(byPosition.includes('Techniques that start in the same position can share a starting pose. A technique is listed under every position the game offers it from, but its clips start only in its "Render from" position, the first of them. The game\'s positions are broad: before two techniques share a pose, compare their scenarios and, where they have one, their starting positions in Training.'));
 
   // A made-up curriculum: starts with no label, and a technique with no start at all.
   const odd = made([fixture('turtle-move', { starts: ['turtle-top', 'standing', 'side-top'], endsIn: null }), fixture('nowhere-move', { starts: [], endsIn: null })]);
@@ -592,7 +592,7 @@ test('each technique says whose clips it needs, by the site\'s own rule, and why
   // The header counts both kinds, the index says what its column means, and the clip files section gives the rule.
   assert.ok(lines.includes(countsLine(data.techniques.filter((technique) => techniqueClipReady(technique.clipId, unrealClipViews)).length)));
   assert.equal(lines.filter((line) => line.startsWith('Techniques: ')).length, 1);
-  assert.ok(lines.some((line) => line.includes(' "Clips needed" says whose clips the technique needs: "fighter and opponent" for 34 of them and "fighter only" for 15, as "Clip files" explains. ')));
+  assert.ok(lines.some((line) => line.includes(' "Clips needed" says whose clips the technique needs: "fighter and opponent" for 35 of them and "fighter only" for 15, as "Clip files" explains. ')));
   const naming = lines.slice(lines.indexOf('## Clip files'), lines.indexOf('## Index'));
   assert.ok(naming.includes(`Training plays only the ${code('fighter')} clip of a technique. An ${code('opponent')} clip shows only in the Arena, after the rival wins with the technique in an exchange that started in its "Render from" position. The rival never does that with a preview technique, because it never uses preview techniques, nor with a technique whose "Render from" position it is never in. An ${code('opponent')} clip of such a technique would never be shown, so it needs ${code('fighter')} clips only, and its section says "Clips needed: fighter only." and why. Every other technique needs clips of both performers: "Clips needed: fighter and opponent."`));
   assert.ok(naming.includes(`The site switches a technique to its Unreal clips once every performer it needs has at least one published view: both performers, or the ${code('fighter')} alone for a technique that needs ${code('fighter')} clips only. Until then the site plays the technique's Unity animation where Unity has one ("Unity animation: yes"), and otherwise shows the position picture.`));
@@ -697,10 +697,10 @@ test('the JSON names the clip files each technique needs, beside every name the 
     }
   }
   // Two names for each of the 15 techniques that need the fighter's clips only, four for each of the
-  // other 34: 166 of the 196 names the importer accepts.
+  // other 35: 170 of the 200 names the importer accepts.
   const total = (key) => data.techniques.reduce((count, technique) => count + technique[key].length, 0);
-  assert.deepEqual([FIGHTER_ONLY_CLIP_IDS.length, allMoves.length - FIGHTER_ONLY_CLIP_IDS.length], [15, 34]);
-  assert.deepEqual([total('clipFilesNeeded'), total('clipFileNames')], [166, 196]);
+  assert.deepEqual([FIGHTER_ONLY_CLIP_IDS.length, allMoves.length - FIGHTER_ONLY_CLIP_IDS.length], [15, 35]);
+  assert.deepEqual([total('clipFilesNeeded'), total('clipFileNames')], [170, 200]);
   const of = (clipId) => data.techniques.find((technique) => technique.clipId === clipId);
   assert.deepEqual(of('hook_sweep').clipFilesNeeded, ['hook_sweep/fighter-side.mp4', 'hook_sweep/fighter-front.mp4']);
   assert.deepEqual(of('purple_omoplata').clipFilesNeeded, ['purple_omoplata/fighter-side.mp4', 'purple_omoplata/fighter-front.mp4']);
@@ -942,11 +942,11 @@ test('the index by starting position lists each position with the techniques tha
 test('the header says what made the sheet, from which commit, and that the wording must not be changed', () => {
   assert.equal(lines[0], '# JiuQuest technique sheet');
   assert.equal(lines[2], `Generated by ${code('tools/build_technique_sheet.mjs')} from the JiuQuest site's curriculum (${code('src/data')}) at commit ${code(COMMIT)}. Do not edit this file: run the tool again.`);
-  assert.equal(lines[4], "The name, lesson, scenario and steps of every technique are the owner's approved wording, copied character for character. They must not be changed. Nothing is corrected here: where the wording looks like a slip, that is how the curriculum has it.");
+  assert.equal(lines[4], "The name, lesson, scenario and steps of every technique are copied character for character from the curriculum. They must not be changed.");
   assert.equal(data.generatedBy, 'tools/build_technique_sheet.mjs');
   assert.equal(data.commit, COMMIT);
   assert.equal(data.uncommittedChanges, false);
-  assert.match(data.notice, /owner's approved wording, copied character for character from the curriculum \(src\/data\)\. They must not be changed\.$/);
+  assert.match(data.notice, /copied character for character from the curriculum \(src\/data\)\. They must not be changed\.$/);
 
   // A sheet made while the files it is made from held uncommitted changes says so.
   const dirty = build({ uncommitted: true });

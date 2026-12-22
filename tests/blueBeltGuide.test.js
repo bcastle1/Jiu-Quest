@@ -19,15 +19,55 @@ test('approved Word guide retains all 36 techniques and 141 source steps with ex
   // Independently compared to the source DOCX. This pins wording, paragraph
   // boundaries, labels, whitespace, and per-character emphasis together.
   assert.equal(createHash('sha256').update(JSON.stringify(blueBeltGuide.techniques)).digest('hex'), '2295538eacaf35296a9af56d62a77b2438e10ae87ec88a9e36a6bcb17aa96ebc');
-  assert.equal(blue.length, 36);
-  assert.equal(beltMoveCount('blue'), 36);
-  assert.equal(blue.reduce((count, technique) => count + technique.steps.length, 0), 141);
+  const original = blue.filter(technique => technique.id !== 'hip-toss');
+  assert.equal(original.length, 36);
+  assert.equal(original.reduce((count, technique) => count + technique.steps.length, 0), 141);
+  assert.deepEqual(original.map(({ name, scenario, stepDetails }) => ({ name, scenario, stepDetails })), blueBeltGuide.techniques);
+});
+
+test('the full blue-belt curriculum includes Hip Toss and 146 individually scored steps', () => {
+  assert.equal(blue.length, 37);
+  assert.equal(beltMoveCount('blue'), 37);
+  assert.equal(blue.reduce((count, technique) => count + technique.steps.length, 0), 146);
   assert.equal(new Set(allMoves.map((technique) => technique.id)).size, allMoves.length);
   for (const technique of blue) {
     assert.doesNotMatch(JSON.stringify(technique), /Lesson\s*\d|BBQD/i);
     assert.equal(new Set(technique.steps).size, technique.steps.length, 'plain step identities are unique within a technique');
     assert.deepEqual(technique.steps, technique.stepDetails.map((step) => step.runs.map((run) => run.text).join('')));
   }
+});
+
+test('Hip Toss uses five ordered cards, normal unlock and mastery thresholds, and its own progress', () => {
+  const toss = move('hip-toss');
+  assert.equal(toss.name, 'Hip Toss');
+  assert.equal(toss.type, 'technical');
+  assert.equal(toss.belt, 'blue');
+  assert.equal(toss.startingPositionId, 'standing');
+  assert.equal(toss.startingPosition, 'Standing');
+  assert.deepEqual(toss.stepDetails.map(step => step.label), ['1.', '2.', '3.', '4.', '5.']);
+  assert.deepEqual(toss.stepDetails.map(step => step.runs[0].text), [
+    'Control one arm', 'Step across and pivot', 'Bend your knees', 'Turn your shoulders', 'Keep control of the arm',
+  ]);
+  for (const reps of [0, 4, 5, 49, 50]) {
+    const fighter = createFighter({ progress: { 'hip-toss': reps } });
+    assert.equal(isMoveUnlocked(fighter, toss), reps >= 5);
+    assert.equal(isMoveUnlocked(fighter, move('double-leg-takedown')), false);
+    assert.deepEqual(getTrainingTotals(fighter), { learned: Number(reps >= 5), mastered: Number(reps === 50), attempts: reps });
+    assert.equal(getBeltStatus(fighter).learnedBlue, Number(reps >= 5));
+  }
+});
+
+test('Hip Toss earns the same rank credit without taking away an existing stripe or blue belt', () => {
+  const original = blue.filter(technique => technique.id !== 'hip-toss');
+  const status = techniques => getBeltStatus(createFighter({ progress: Object.fromEntries(techniques.map(technique => [technique.id, 5])) }));
+  for (const count of [8, 9, 17, 18, 26, 27, 35, 36]) {
+    const previous = status(original.slice(0, count));
+    assert.equal(previous.belt, count === 36 ? 'blue' : 'white');
+    assert.equal(previous.stripes, count === 36 ? 0 : Math.floor(count / 9));
+    assert.deepEqual(status([...original.slice(0, count - 1), move('hip-toss')]), previous);
+  }
+  assert.equal(status(blue).blueRatio, 1);
+  assert.equal(status(blue).learnedBlue, 37);
 });
 
 test('source variations and irregular numbering are retained without lesson labels', () => {
@@ -53,8 +93,8 @@ test('safe rich text renders the original emphasis for learning and shuffled seq
 
 test('each technique appears exactly once under the performing player starting position', () => {
   const groups = groupTechniques(blue, blueBeltPositionGroups);
-  assert.equal(groups.flatMap((group) => group.moves).length, 36);
-  assert.equal(new Set(groups.flatMap((group) => group.moves.map((technique) => technique.id))).size, 36);
+  assert.equal(groups.flatMap((group) => group.moves).length, 37);
+  assert.equal(new Set(groups.flatMap((group) => group.moves.map((technique) => technique.id))).size, 37);
   for (const [id, group] of [['trap-roll-escape', 'mount-bottom'], ['americana-armlock', 'mount-top'], ['kimura-guard', 'guard-bottom'], ['take-back-guard-final-getup', 'side-bottom'], ['headlock-escape-2', 'headlock'], ['standing-headlock-defense', 'standing-headlock'], ['blocking-standing-punch-from-ground', 'open-guard-bottom'], ['double-ankle-sweep', 'open-guard-bottom']]) {
     assert.equal(move(id).startingPositionId, group);
   }
@@ -67,7 +107,7 @@ test('retired moves and split variants cannot inherit progression or inflate cur
   for (const id of ['mount-positional-control', 'double-underhook-guard-pass', 'take-the-back-guard']) assert.equal(allMoves.some((technique) => technique.id === id), false);
   for (const id of ['take-back-guard-head-arm', 'take-back-guard-final-getup', 'trap-roll-punch-block']) assert.equal(isMoveUnlocked(fighter, move(id)), false);
   assert.equal(getBeltStatus(fighter).learnedBlue, 2);
-  assert.equal(getBeltStatus(fighter).blueTotal, 36);
+  assert.equal(getBeltStatus(fighter).blueTotal, 37);
   const clean = createFighter({ progress: { 'trap-roll-escape': 5, 'rear-naked-choke': 11 } });
   assert.deepEqual(getTrainingTotals(fighter), getTrainingTotals(clean));
   const complete = createFighter({ progress: Object.fromEntries(blue.map((technique) => [technique.id, 5])) });
