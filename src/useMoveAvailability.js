@@ -5,7 +5,10 @@ const live = ['jiuquest.com', 'www.jiuquest.com'].includes(window.location.hostn
 const endpoint = live ? 'https://jiuquest-settings.vercel.app/api/move-availability'
   : import.meta.env.DEV && import.meta.env.VITE_ADMIN_CODE_VERIFIER ? '/move-availability' : null;
 const cacheKey = 'jiuquest:published-moves:v1';
-const defaults = { version: 0, availability: {} };
+// Isolated renderer tests opt into their full curriculum on a loopback server.
+// The public site always reads settings from the shared endpoint.
+const fixture = window.location.hostname === '127.0.0.1' && window.__jqMoveAvailabilityForTests;
+const defaults = { version: 0, availability: fixture || {} };
 
 async function request(method, body, token) {
   const response = await fetch(endpoint, {

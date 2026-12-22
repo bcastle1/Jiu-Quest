@@ -16,6 +16,7 @@
 // fitted study. Explicit previews retain the Leg Hook clip and engine routes.
 // It checks video files played by the browser. It does not run Unreal or any
 // stream.
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -78,6 +79,7 @@ async function staticSite() {
 
 async function open(options, { abortClips = false } = {}) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
+  await enableFullCurriculum(context);
   if (!quietUnity) await seedRivalStance(context);
   page = await context.newPage();
   // Chromium can deliver an aborted request's console message after Retry is enabled.

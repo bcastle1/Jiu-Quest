@@ -9,6 +9,7 @@
 // packed the same way and served by this script. When the build under test
 // does carry licensed music, its own songs are also loaded and checked.
 // Sound is muted. Nothing here runs Unity, Unreal or any stream.
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
@@ -160,6 +161,7 @@ function watchAudio(licensed) {
 
 async function open(licensed, { expectMissing = [], size = DESKTOP } = {}) {
   const context = await browser.newContext({ deviceScaleFactor: 1, ...size.options });
+  await enableFullCurriculum(context);
   await context.addInitScript(watchAudio, licensed);
   page = await context.newPage();
   const expected = (url) => expectMissing.some((name) => url.includes(name));

@@ -1,3 +1,4 @@
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -46,6 +47,7 @@ try {
     ...(process.env.JIUQUEST_BROWSER_CHANNEL ? { channel: process.env.JIUQUEST_BROWSER_CHANNEL } : {}),
     ...(process.env.JIUQUEST_BROWSER_EXECUTABLE ? { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE } : {}) }));
   context = await browser.newContext({ reducedMotion: 'reduce' });
+  await enableFullCurriculum(context);
   await context.addInitScript(installUnityStartupTelemetry, { moveId: 'rear_naked_choke' });
   await context.addInitScript(() => {
     window.__canvasLifetimes = [];

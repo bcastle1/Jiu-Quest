@@ -1,4 +1,5 @@
 // Check the personalized standing greeting on the release build and the regular match-result movies in a fixture build.
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
@@ -160,6 +161,7 @@ function watchPage() {
 async function open({ saved = null, blocked = [], reducedMotion = 'no-preference', release = false } = {}) {
   bundle = release ? dist : bundles.moments;
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion, ...size.options });
+  await enableFullCurriculum(context);
   await seedRivalStance(context, DEFAULT_STANCE, saved);
   await context.addInitScript((seed) => {
     let state = seed >>> 0;

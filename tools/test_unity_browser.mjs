@@ -1,3 +1,4 @@
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -118,6 +119,7 @@ async function staticSite() {
 
 async function context(options = {}) {
   const next = await browser.newContext(options);
+  await enableFullCurriculum(next);
   const contextIdentity = { id: ++contextSequence, createdPhase: checkpoints.at(-1)?.stage ?? 'starting' };
   await next.addInitScript(installUnityStartupTelemetry, { moveId: 'double_leg' });
   await next.addInitScript(() => {

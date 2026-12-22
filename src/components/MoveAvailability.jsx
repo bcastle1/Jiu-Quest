@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Search } from 'lucide-react';
 import { BELTS, beltColors, beltLabels } from '../data/curriculum.js';
-import { availabilityCatalog, moveSurfaces, isMoveVisible } from '../moveAvailability.js';
+import { availabilityCatalog, hasRotoEdgeAnimation, moveSurfaces, isMoveVisible } from '../moveAvailability.js';
 import '../game/moveAvailability.css';
 
 const surfaceLabels = { training: 'Training', arena: 'Arena', insights: 'Insights' };
@@ -10,9 +10,11 @@ const supports = (move, surface) => !move.study || surface === 'training';
 export default function MoveAvailability({ availability, onChange, controls, disabled }) {
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
+  const [animation, setAnimation] = useState('');
   const query = search.trim().toLowerCase().replace(/\s+/g, ' ');
   const matches = availabilityCatalog.filter((move) => {
     if (group && group !== (move.study ? 'study' : move.belt)) return false;
+    if (animation && hasRotoEdgeAnimation(move) !== (animation === 'rotoedge')) return false;
     return [move.name, move.id, move.category].some((field) =>
       field?.toLowerCase().replace(/\s+/g, ' ').includes(query),
     );
@@ -22,7 +24,7 @@ export default function MoveAvailability({ availability, onChange, controls, dis
     <section className="panel move-availability" aria-labelledby="move-availability-title">
       <div>
         <h2 id="move-availability-title">Move availability</h2>
-        <p>Published changes apply to all visitors. Hiding a move preserves progress. Arena unlock rules still apply.</p>
+        <p>Only moves with RotoEdge animations are on by default. Published changes apply to all visitors. Player progress and Arena unlock rules stay the same.</p>
       </div>
       {controls}
       <div className="availability-filters">
@@ -32,12 +34,17 @@ export default function MoveAvailability({ availability, onChange, controls, dis
             onChange={(event) => setSearch(event.target.value)} />
         </label>
         <select aria-label="Filter moves by belt" value={group} onChange={(event) => setGroup(event.target.value)}>
-          <option value="">All moves</option>
+          <option value="">All belts</option>
           {BELTS.map((belt) => <option key={belt} value={belt}>{beltLabels[belt]}</option>)}
           <option value="study">3D study</option>
         </select>
+        <select aria-label="Filter moves by animation" value={animation} onChange={(event) => setAnimation(event.target.value)}>
+          <option value="">All animation statuses</option>
+          <option value="rotoedge">RotoEdge</option>
+          <option value="none">No RotoEdge animation</option>
+        </select>
       </div>
-      <div className="availability-scroll" key={group + ':' + query}>
+      <div className="availability-scroll" key={group + ':' + animation + ':' + query}>
         <table aria-label="Move availability">
           <thead>
             <tr>
@@ -62,6 +69,7 @@ export default function MoveAvailability({ availability, onChange, controls, dis
                         {beltLabels[move.belt]}<span> · {move.category}</span>
                       </>
                     )}
+                    {hasRotoEdgeAnimation(move) && <b>RotoEdge</b>}
                   </small>
                 </th>
                 {moveSurfaces.map((surface) => {

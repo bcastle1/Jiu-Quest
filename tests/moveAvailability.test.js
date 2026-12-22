@@ -6,16 +6,22 @@ import {
   availabilityCatalog, moveSurfaces, hipTossStudy, preferredTechnique,
   isMoveVisible, updateAvailability, visibleBlueProgress,
 } from '../src/moveAvailability.js';
+import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
+import { unrealClipMoveId } from '../src/unreal/techniqueIds.js';
 import { settingsHandler } from '../settings-service/handler.js';
 import { getBeltStatus, isMoveUnlocked } from '../src/storage.js';
 
 const catalog = Object.fromEntries(availabilityCatalog.map(m => [m.id, m.study ? ['training'] : moveSurfaces]));
 const visible = (settings, surface) => allMoves.filter(m => isMoveVisible(settings, m, surface));
 
-test('every move has independent switches and the original defaults', () => {
-  assert.deepEqual(visible({}, 'arena'), allMoves);
-  assert.deepEqual(visible({}, 'training'), moves);
-  assert.deepEqual(visible({}, 'insights'), moves);
+test('RotoEdge films define the initial catalog, with independent overrides per move', () => {
+  const animated = allMoves.filter(move => ['fighter', 'opponent'].every(side =>
+    gameplayClipViews(unrealClipMoveId(move.id), side, '').some(clip => clip.kind === 'film')));
+  assert.equal(animated.length, 17);
+  for (const surface of moveSurfaces) assert.deepEqual(visible({}, surface), animated);
+  assert.ok(animated.some(move => move.id === 'straight-armlock-mount'));
+  assert.ok(animated.some(move => move.id === 'purple-omoplata'));
+  assert.ok(starterMoves.every(move => !animated.includes(move)));
   assert.equal(isMoveVisible({}, hipTossStudy, 'training'), true);
   assert.equal(isMoveVisible({}, hipTossStudy, 'arena'), false);
   for (const move of availabilityCatalog) {
@@ -39,7 +45,7 @@ test('hidden selections fall back inside their belt, then outside it, including 
   const fighter = { progress: { [move.id]: 7 } };
   const rank = getBeltStatus(fighter);
   const hidden = updateAvailability({}, move, 'insights', false);
-  assert.deepEqual(visibleBlueProgress(fighter, visible(hidden, 'insights')), { learned: 0, total: rank.blueTotal - 1, percent: 0 });
+  assert.deepEqual(visibleBlueProgress(fighter, visible(hidden, 'insights')), { learned: 0, total: 15, percent: 0 });
   assert.deepEqual(visibleBlueProgress(fighter, []), { learned: 0, total: 0, percent: 0 });
   assert.equal(isMoveUnlocked(fighter, move), true);
   assert.equal(isMoveUnlocked({ progress: {} }, move), false);

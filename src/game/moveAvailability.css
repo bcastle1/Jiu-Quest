@@ -44,7 +44,7 @@
 
 .availability-filters {
   display: grid;
-  grid-template-columns: minmax(0, 24rem) minmax(7.2rem, 10rem);
+  grid-template-columns: minmax(0, 24rem) minmax(7.5rem, 10rem) 15rem;
   gap: 0.6rem;
 }
 .availability-filters label { position: relative; }
@@ -100,6 +100,11 @@
   color: var(--muted);
   font: 0.8rem/1.25 system-ui, sans-serif;
   margin-top: 0.2rem;
+}
+.availability-scroll small b {
+  display: inline-block;
+  color: var(--green);
+  margin-left: 0.6rem;
 }
 .availability-scroll small i {
   display: inline-block;
@@ -159,13 +164,17 @@
   color: var(--gold-ink);
 }
 
-@container (max-width: 34rem) {
+@container (max-width: 38rem) {
   .availability-filters { grid-template-columns: minmax(0, 1fr) 7.5rem; }
+  .availability-filters select:last-child { grid-column: 1 / -1; }
+}
+@container (max-width: 34rem) {
   .availability-scroll th:first-child { width: 43%; padding: 0.65rem 0.5rem; }
   .availability-scroll thead th { width: 19%; font-size: 0.94rem; }
   .availability-scroll tbody th { font-size: 0.87rem; }
   .availability-scroll button span,
   .availability-scroll small span { display: none; }
+  .availability-scroll small b { display: block; margin: 0.15rem 0 0; }
 }
 @container (max-width: 20rem) {
   .availability-filters { grid-template-columns: minmax(0, 1fr); }

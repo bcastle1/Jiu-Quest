@@ -1,4 +1,15 @@
 import { allMoves } from './data/curriculum.js';
+import studies from './unreal/techniqueStudies.json' with { type: 'json' };
+import mountedStudy from './unreal/mountedStudy.json' with { type: 'json' };
+
+// These two published manifests are the paired RotoEdge library. Legacy Unity
+// animations and illustrations have no bearing on the default move list.
+const animatedMoves = new Set(studies.map(study => study.slug));
+if (mountedStudy.length) animatedMoves.add('straight-armlock-mount');
+
+export function hasRotoEdgeAnimation(move) {
+  return animatedMoves.has(move.id);
+}
 
 export const hipTossStudy = { id: 'hip-toss', name: 'Hip Toss', study: true };
 export const availabilityCatalog = [...allMoves, hipTossStudy];
@@ -7,7 +18,7 @@ export const moveSurfaces = ['training', 'arena', 'insights'];
 export function isMoveVisible(availability, move, surface) {
   if (move.study && surface !== 'training') return false;
   const value = availability?.[move.id]?.[surface];
-  return typeof value === 'boolean' ? value : surface === 'arena' || move.type !== 'basic';
+  return typeof value === 'boolean' ? value : hasRotoEdgeAnimation(move);
 }
 
 // Publish only differences from the curriculum so new moves retain their defaults.

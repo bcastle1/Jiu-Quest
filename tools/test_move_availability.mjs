@@ -4,6 +4,7 @@ import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { allMoves } from '../src/data/curriculum.js';
+import studies from '../src/unreal/techniqueStudies.json' with { type: 'json' };
 
 const code = randomBytes(18).toString('hex');
 const salt = randomBytes(16).toString('hex');
@@ -78,10 +79,27 @@ try {
   const arena = page.locator('.combat-moves button').filter({ hasText: choke });
   await pipeline.waitFor();
   await admin();
-  const labels = await page.getByRole('switch').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
+  // The mounted arm lock has its own film index. Hip Toss has no scored lesson.
+  const playable = new Set([...studies.map(study => study.slug), 'straight-armlock-mount']);
+  playable.delete('hip-toss');
+  assert.equal(playable.size, 17);
+  const defaults = await page.getByRole('switch').evaluateAll(nodes => Object.fromEntries(
+    nodes.map(node => [node.getAttribute('aria-label'), node.getAttribute('aria-checked')]),
+  ));
+  assert.equal(Object.keys(defaults).length, allMoves.length * 3 + 1);
+  assert.equal(defaults['Hip Toss in Training'], 'true');
   for (const move of allMoves) for (const area of ['Training', 'Arena', 'Insights']) {
-    assert.ok(labels.includes(move.name + ' in ' + area), move.name + ' in ' + area);
+    const label = move.name + ' in ' + area;
+    assert.equal(defaults[label], String(playable.has(move.id)), label);
   }
+  assert.deepEqual(await page.locator('.availability-scroll thead th:not(:first-child) small').allTextContents(),
+    ['18 on', '17 on', '17 on']);
+  const animation = page.getByRole('combobox', { name: 'Filter moves by animation' });
+  await animation.selectOption('rotoedge');
+  assert.equal(await page.locator('.availability-scroll tbody tr').count(), 18);
+  await animation.selectOption('none');
+  assert.equal(await page.locator('.availability-scroll tbody tr').count(), 32);
+  await animation.selectOption('');
   await toggle(choke, 'Training').click();
   assert.equal(published.version, 0, 'editing a draft must not publish');
   await publish();
@@ -91,6 +109,8 @@ try {
   await go('Training');
   const fallback = await page.locator('.technique-head h1').textContent();
   assert.doesNotMatch(fallback, /Rear Naked Choke/i);
+  await page.getByRole('link', { name: /Hip Toss/ }).waitFor();
+  assert.equal(await page.locator('.belt-tabs [data-belt="white"]').count(), 0);
   assert.equal(await page.locator('.training-grid').getByText(choke, { exact: true }).count(), 0);
   await page.getByRole('list', { name: fallback + ' step order' }).waitFor();
   await go('Arena');
@@ -98,8 +118,16 @@ try {
   await page.getByRole('button', { name: 'Position Start', exact: true }).click();
   await arena.waitFor();
   assert.ok(await arena.isEnabled());
+  assert.equal(await page.locator('.combat-moves button').count(), 1);
+  await arena.click();
+  await page.getByRole('button', { name: 'Execute Technique', exact: true }).click();
+  await page.locator('.arena-outcome').waitFor();
+  const outcome = await page.locator('.arena-outcome').innerText();
+  assert.match(outcome, /resistance/i);
+  assert.doesNotMatch(outcome, /Protect Your Position|undefined|null/);
   await go('Insights');
   await insight.getByText('7/50').waitFor();
+  assert.equal(await page.locator('.progress-row').count(), 17);
 
   await admin();
   for (const area of ['Training', 'Arena', 'Insights']) await toggle(choke, area).click();
@@ -122,6 +150,9 @@ try {
   await page.locator('.technique-head').getByText(punch).waitFor();
 
   const phone = await device(true);
+  await phone.go('Arena');
+  await phone.page.locator('.move-command').getByText(/5 clean reps/).first().waitFor();
+  assert.equal(await phone.page.locator('.combat-moves button').count(), 0);
   await phone.go('Insights');
   await phone.page.locator('.progress-row').getByText(punch).waitFor();
   assert.equal(await phone.page.locator('.progress-row').filter({ hasText: choke }).count(), 0);

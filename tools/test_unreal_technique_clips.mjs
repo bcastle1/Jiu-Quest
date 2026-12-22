@@ -41,6 +41,7 @@
 // starting WebGL; this suite checks which stage shows, not Unity itself.
 // Run after `node tools/build_release.mjs`: the files the bundles do not build
 // (videos, posters, fonts, Unity) are served from dist/.
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
@@ -182,6 +183,7 @@ async function staticSite() {
 // `blocked` lists clip files this context cannot load; their errors are expected.
 async function open(options = {}, { saved = null, seeded = false, blocked = [] } = {}) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', viewport: { width: 1440, height: 900 }, ...options });
+  await enableFullCurriculum(context);
   if (saved) await context.addInitScript(({ key, value }) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem(key, value); } }, { key: STORAGE_KEY, value: JSON.stringify(saved) });
   if (seeded) await context.addInitScript((seed) => {
     let state = seed >>> 0;

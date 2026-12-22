@@ -9,6 +9,7 @@
 // typeface is named in index.html so it is fetched
 // with the page, once. It checks the page. It never types into the Admin
 // access field, and it does not run Unity, Unreal or any stream.
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -59,6 +60,7 @@ async function staticSite() {
 // Every check starts in a new browser context: nothing saved, nothing cached.
 async function open(options) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
+  await enableFullCurriculum(context);
   // These checks are about how the track menu behaves, with the tracks every build has.
   // A build that also carries licensed music is told it has none (tools/test_music_engine.mjs
   // covers licensed music).

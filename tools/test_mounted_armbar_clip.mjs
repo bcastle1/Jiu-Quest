@@ -4,6 +4,7 @@
 // Failure checks deliberately take away the opening model or film. All other
 // requests and camera interactions use the real release.
 // Browser success verifies delivery and playback; it does not review choreography.
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -111,6 +112,7 @@ async function verifyMedia(base) {
 
 async function open(options = {}, arena = false, fallback = false) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
+  await enableFullCurriculum(context);
   if (arena) {
     // A returning test player, with deterministic randomness. Outcomes still
     // come from the real game's rules and are exercised through its controls.

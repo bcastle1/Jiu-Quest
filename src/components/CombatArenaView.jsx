@@ -59,7 +59,7 @@ export default function CombatArenaView({
   setCombat,
   npcs,
   unlockedMoves,
-  canOpponentRespond,
+  canTrainForArena,
   chooseCombatMove,
   resolveCombatTurn,
   startCombat,
@@ -69,7 +69,7 @@ export default function CombatArenaView({
   onOpponentChange,
 }) {
   const [announcement, setAnnouncement] = useState("");
-  const [positionStart, setPositionStart] = useState('mount-bottom');
+  const [preferredStart, setPositionStart] = useState('mount-bottom');
   const [standingStillPair, setStandingStillPair] = useState(null);
   const nextActionRef = useRef(null);
   const orderRef = useRef(null);
@@ -88,13 +88,26 @@ export default function CombatArenaView({
   const position = getPositionForSide(combat, "fighter");
   const positionLabel = getArenaPositionLabel(combat);
   const selectedMove = unlockedMoves.find((move) => move.id === combat.selectedMoveId);
-  const fittingMoves = unlockedMoves.filter((move) => startsFrom(move, position) && canOpponentRespond(move));
+  const fittingMoves = unlockedMoves.filter((move) => startsFrom(move, position));
   const unavailableMoves = unlockedMoves.filter((move) => !startsFrom(move, position));
-  const canStartFrom = (start) => unlockedMoves.some((move) => startsFrom(move, start) && canOpponentRespond(move, start));
+  const canStartFrom = (start) => unlockedMoves.some((move) => startsFrom(move, start));
+  const positionStart = canStartFrom(preferredStart) ? preferredStart : trainingStartPositions.find(canStartFrom) ?? preferredStart;
   const isOrdering = combat.active && combat.phase === "ordering";
   const canChoose = combat.active && combat.phase === "selecting";
   const isFinished = combat.phase === "finished" || combat.result?.finished === true;
-  const canStart = !combat.active || isFinished || (canChoose && !fittingMoves.length);
+  const canStart = !combat.active || isFinished;
+  // After a transition, a limited set of unlocked moves can leave the player
+  // without a response. Return to a playable position for the next exchange.
+  const resumeStart = !canStart && !fittingMoves.length && unlockedMoves.length
+    ? (canStartFrom(combat.startPosition) ? combat.startPosition : unlockedMoves[0].starts[0])
+    : null;
+  const nextStep = !unlockedMoves.length
+    ? (canTrainForArena ? "Complete 5 clean reps of an Arena technique in Training to unlock it." : "No unlocked techniques are available. Check Arena availability in Admin.")
+    : resumeStart ? `Continue from ${getArenaPositionLabel(resumeStart).toLowerCase()} with the current round and score.`
+    : canStart ? "Start your match, then choose a move for the current position."
+    : isOrdering ? "Arrange the selected technique below, then execute."
+    : combat.phase === "result" ? "Prepare your next action to continue from the settled position."
+    : `Select your response from ${positionLabel.toLowerCase()}.`;
   const selectedOrder = combat.order ?? [];
   const unityPlayback = resolveArenaUnityPlayback(combat.result);
   // The Unreal clip the settled exchange asks for. Every technique has a clip
@@ -251,16 +264,23 @@ export default function CombatArenaView({
   };
 
   const prepareNextAction = () => {
+    if (!unlockedMoves.length) return;
+    const reset = resumeStart ? createArenaState(resumeStart) : null;
+    const label = getArenaPositionLabel(reset ?? combat);
+    const message = reset
+      ? `Exchange ${combat.round} returns to ${label.toLowerCase()}. The score is unchanged.`
+      : `Ready for exchange ${combat.round}. Choose a technique from ${label.toLowerCase()}.`;
     setCombat((current) => ({
       ...current,
+      ...reset,
+      result: reset ? null : current.result,
       active: true,
       phase: "selecting",
       selectedMoveId: null,
       order: [],
-      log: [`Ready for exchange ${current.round}. ${getArenaPositionLabel(current)}.`, ...(current.log ?? [])].slice(0, 8),
-      // Retain result and resolved top/control ownership until another exchange settles.
+      log: [message, ...(current.log ?? [])].slice(0, 8),
     }));
-    announce(`Ready for exchange ${combat.round}. Choose a technique from ${positionLabel.toLowerCase()}.`);
+    announce(message);
   };
 
   const restart = () => {
@@ -428,8 +448,8 @@ export default function CombatArenaView({
                 <button type="button" className="primary-button" onClick={resolveCombatTurn} disabled={!selectedMove}><Check size={16} />Execute Technique</button>
                 <span className="clock-pill" role="timer" aria-live="off">{combat.secondsLeft}s remaining · the displayed order submits when time ends</span>
               </>
-            ) : combat.phase === "result" ? (
-              <button type="button" ref={nextActionRef} className="primary-button" onClick={prepareNextAction}><Play size={16} />Prepare Next Action</button>
+            ) : combat.phase === "result" || !fittingMoves.length ? (
+              <button type="button" ref={nextActionRef} className="primary-button" disabled={!unlockedMoves.length} onClick={prepareNextAction}><Play size={16} />Prepare Next Action</button>
             ) : (
               <span className="clock-pill">Choose a technique for {positionLabel.toLowerCase()}.</span>
             )}
@@ -440,7 +460,7 @@ export default function CombatArenaView({
           <div className="section-heading" ref={chooseRef} tabIndex={-1}>
             <div>
               <h2>Choose a technique</h2>
-              <p>{canStart ? "Start your match, then choose a move for the current position." : isOrdering ? "Arrange the selected technique below, then execute." : combat.phase === "result" ? "Prepare your next action to continue from the settled position." : `Select your response from ${positionLabel.toLowerCase()}.`}</p>
+              <p>{nextStep}</p>
             </div>
             <Swords size={22} />
           </div>
@@ -448,9 +468,9 @@ export default function CombatArenaView({
             <div className="combat-group">
               <h3>Available from this position · {fittingMoves.length}</h3>
               {fittingMoves.map((move) => renderTechnique(move, true))}
-              {!fittingMoves.length && <p className="arena-help">{unlockedMoves.length
-                ? "No exchange is available to both fighters here. Choose a different starting position or check Arena move availability."
-                : "No unlocked moves are enabled in the Arena. Check move availability or train a new technique."}</p>}
+              {!fittingMoves.length && unlockedMoves.length > 0 && <p className="arena-help">{resumeStart
+                ? "No unlocked move starts here. Prepare your next action to continue the match."
+                : "No unlocked move starts here. Pick a starting position for one of your techniques."}</p>}
             </div>
             {unavailableMoves.length > 0 && <details className="unavailable-techniques">
               <summary>Other positions · {unavailableMoves.length}</summary>
@@ -493,13 +513,13 @@ export default function CombatArenaView({
             <div className={`result-card ${combat.result.playerWins ? "success" : "danger"}`} data-finished={isFinished ? "true" : undefined}>
               <h2>{isFinished ? "Match complete" : "Exchange settled"}</h2>
               <p>{combat.result.headline}</p>
-              <p>{isFinished ? "Start a new match when you are ready." : "The next exchange begins from the position shown above."}</p>
+              <p>{isFinished ? "Start a new match when you are ready." : resumeStart || !unlockedMoves.length ? nextStep : "The next exchange begins from the position shown above."}</p>
             </div>
           ) : (
             <div className="empty-state">
               <Shield size={28} aria-hidden="true" />
               <h2>Your next move</h2>
-              <p>Choose a technique to begin its timed sequence. Longer techniques include more reading time. The outcome determines who holds the next position.</p>
+              <p>{unlockedMoves.length ? "Choose a technique to begin its timed sequence. Longer techniques include more reading time. The outcome determines who holds the next position." : nextStep}</p>
             </div>
           )}
 

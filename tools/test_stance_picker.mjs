@@ -11,6 +11,7 @@
 // are trimmed from the top, so the near foot is whole), the keyboard works, the
 // picker leaves once an exchange settles, and the page fits phones. It checks
 // the page. It does not run Unreal or any stream.
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -53,6 +54,7 @@ async function staticSite() {
 
 async function open(options, rivalStance = DEFAULT_STANCE) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
+  await enableFullCurriculum(context);
   await seedRivalStance(context, rivalStance);
   page = await context.newPage();
   page.on('pageerror', (error) => errors.push(error.message));

@@ -416,7 +416,7 @@ function App() {
   useEffect(() => {
     if (combat.phase !== 'ordering') return;
     const move = unlockedMoves.find(item => item.id === combat.selectedMoveId);
-    if (move && canOpponentRespond(move)) return;
+    if (move) return;
     setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [] }));
     notify('Arena availability changed. Choose another technique.', 'info');
   }, [arenaMoves, unlockedMoves, combat.phase, combat.selectedMoveId, notify]);
@@ -714,12 +714,9 @@ function App() {
     shared.refresh();
   };
 
-  const canOpponentRespond = (move, from = combat, npc = combat.npc) =>
-    npcResponses(npc, getPositionForSide(from, "opponent"), move, arenaMoves).length > 0;
-
   const startCombat = (npc = combat.npc, startPosition = fighter.startPose) => {
-    if (!unlockedMoves.some((move) => move.starts.includes(startPosition) && canOpponentRespond(move, startPosition, npc))) {
-      notify("No exchange is available from this position. Choose another start or check Arena move availability.", "info");
+    if (!unlockedMoves.some((move) => move.starts.includes(startPosition))) {
+      notify(unlockedMoves.length ? "Choose a starting position for one of your unlocked techniques." : "You have no unlocked techniques available in the Arena.", "info");
       return;
     }
     setCombat({
@@ -737,7 +734,7 @@ function App() {
   };
 
   const chooseCombatMove = (move) => {
-    if (!combat.active || combat.phase !== "selecting" || !unlockedMoves.includes(move) || !move.starts.includes(getPositionForSide(combat)) || !canOpponentRespond(move)) {
+    if (!combat.active || combat.phase !== "selecting" || !unlockedMoves.includes(move) || !move.starts.includes(getPositionForSide(combat))) {
       notify("That technique is unavailable from your current position.", "error");
       return;
     }
@@ -763,12 +760,12 @@ function App() {
     if (!combat.active || combat.phase !== "ordering" || !combat.selectedMoveId) return;
     const npcPosition = getPositionForSide(combat, "opponent");
     const playerMoveForTurn = unlockedMoves.find((move) => move.id === combat.selectedMoveId);
-    const npcMoveForTurn = shuffle(npcResponses(combat.npc, npcPosition, playerMoveForTurn, arenaMoves))[0];
-    if (!playerMoveForTurn || !npcMoveForTurn) {
+    if (!playerMoveForTurn) {
       setCombat((current) => ({ ...current, phase: "selecting", selectedMoveId: null, order: [] }));
       notify("This exchange is no longer available. Choose another move or starting position.", "info");
       return;
     }
+    const npcMoveForTurn = shuffle(npcResponses(combat.npc, npcPosition, playerMoveForTurn, arenaMoves))[0] ?? null;
     const npcScoreForTurn = scoreNpc({
       npc: combat.npc,
       move: npcMoveForTurn,
@@ -799,9 +796,9 @@ function App() {
       const opponentName = exchangePlayerWins ? current.npc.name : fighter.name;
       const actorScore = exchangePlayerWins ? playerScore.total : npcScore.total;
       const opponentScore = exchangePlayerWins ? npcScore.total : playerScore.total;
-      const techniqueName = winnerMove.name;
+      const techniqueName = winnerMove?.name ?? null;
       const nextArenaState = resolveArenaOutcome(current, winnerMove, exchangePlayerWins ? "fighter" : "opponent", { opposingMove: losingMove });
-      const submission = winnerMove.isSubmission && Math.max(playerScore.total, npcScore.total) >= 52;
+      const submission = winnerMove?.isSubmission === true && Math.max(playerScore.total, npcScore.total) >= 52;
       const finished = submission || current.round >= 8;
       const nextPlayerExchanges = (current.playerExchanges ?? 0) + (exchangePlayerWins ? 1 : 0);
       const nextNpcExchanges = (current.npcExchanges ?? 0) + (exchangePlayerWins ? 0 : 1);
@@ -810,7 +807,7 @@ function App() {
       const nextBestPlayer = exchangePlayerWins && (!current.bestPlayer || playerScore.total >= current.bestPlayer.score)
         ? { move, score: playerScore.total }
         : current.bestPlayer;
-      const nextBestNpc = !exchangePlayerWins && (!current.bestNpc || npcScore.total >= current.bestNpc.score)
+      const nextBestNpc = !exchangePlayerWins && npcMove && (!current.bestNpc || npcScore.total >= current.bestNpc.score)
         ? { move: npcMove, score: npcScore.total }
         : current.bestNpc;
       const decisionPlayerWins = nextPlayerExchanges === nextNpcExchanges
@@ -820,25 +817,29 @@ function App() {
       const winningMove = submission
         ? winnerMove
         : finished
-          ? (matchPlayerWins ? nextBestPlayer.move : nextBestNpc.move)
+          ? (matchPlayerWins ? nextBestPlayer?.move : nextBestNpc?.move)
           : null;
       const winnerName = finished ? (matchPlayerWins ? fighter.name : current.npc.name) : null;
       const winningTechniqueName = winningMove?.name ?? null;
-      const animationKey = getBjjAnimationKeyForMove(winnerMove);
+      const animationKey = winnerMove ? getBjjAnimationKeyForMove(winnerMove) : null;
       const outcome = submission ? "submission" : finished ? "decision" : "exchange";
+      const animationHeadline = winnerMove
+        ? `${actorName} successfully executes ${techniqueName}`
+        : `${actorName} resists ${move.name} and holds position`;
       const headline = submission
         ? `${winnerName} wins by submission with ${winningTechniqueName}`
         : finished
-          ? `${winnerName} wins by decision — winning technique: ${winningTechniqueName}`
-          : `${actorName} successfully executes ${techniqueName}`;
-      const animationHeadline = `${actorName} successfully executes ${techniqueName}`;
+          ? `${winnerName} wins by decision${winningTechniqueName ? " — winning technique: " + winningTechniqueName : ""}`
+          : animationHeadline;
       const counterFeedback = playerCounterApplies ? "" : `${fighter.name}'s ${move.name} could not trigger because ${current.npc.name} did not use the required attack. `;
-      const resolutionLine = `${counterFeedback}${actorName} successfully executes ${techniqueName} at ${formatPercent(actorScore)}. ${opponentName}'s ${losingMove.name} scores ${formatPercent(opponentScore)}.`;
+      const resolutionLine = counterFeedback + (npcMove
+        ? `${animationHeadline} at ${formatPercent(actorScore)}. ${opponentName}'s ${losingMove.name} scores ${formatPercent(opponentScore)}.`
+        : `${animationHeadline}. ${fighter.name} scores ${formatPercent(playerScore.total)} against ${current.npc.name}'s resistance of ${formatPercent(npcScore.total)}.`);
       const outcomeLine = submission
         ? `${winnerName} wins by submission with ${winningTechniqueName}. ${opponentName} taps.`
         : finished
-          ? `${winnerName} wins the match by decision. Winning technique: ${winningTechniqueName}.`
-          : `${actorName} takes the exchange with ${techniqueName}. Prepare for next action.`;
+          ? `${winnerName} wins the match by decision.${winningTechniqueName ? " Winning technique: " + winningTechniqueName + "." : ""}`
+          : `${actorName} takes the exchange${techniqueName ? " with " + techniqueName : ""}. Prepare for next action.`;
       const result = {
         round: current.round,
         playerWins: finished ? matchPlayerWins : exchangePlayerWins,
@@ -858,8 +859,8 @@ function App() {
         // plays only from its clip start (src/unreal/techniqueIds.js).
         startedFrom: getPositionForSide(current, exchangePlayerWins ? "fighter" : "opponent"),
         animationKey,
-        animationSignal: `${winnerMove.id}-${current.round}-${resolutionTimestamp}`,
-        animationSucceeded: true,
+        animationSignal: `${winnerMove?.id ?? "resisted"}-${current.round}-${resolutionTimestamp}`,
+        animationSucceeded: Boolean(winnerMove),
         playerScore,
         npcScore,
         line: resolutionLine,
@@ -1079,7 +1080,7 @@ function App() {
             npcs={store.npcs}
             onOpponentChange={id => setStore(current => ({ ...current, selectedOpponentId: id }))}
             unlockedMoves={unlockedMoves}
-            canOpponentRespond={canOpponentRespond}
+            canTrainForArena={trainingMoves.some(move => arenaMoves.includes(move))}
             chooseCombatMove={chooseCombatMove}
             resolveCombatTurn={resolveCombatTurn}
             startCombat={startCombat}
@@ -1303,9 +1304,9 @@ function Dashboard({
   setSelectedMoveId,
   startCombat,
 }) {
-  const featuredMoves = ["take-the-back-mount", "rear-naked-choke", "guillotine-choke"].map((id) =>
-    trainingMoves.find((move) => move.id === id),
-  ).filter(Boolean);
+  const blue = visibleBlueProgress(fighter, trainingMoves);
+  const featured = ["take-the-back-mount", "rear-naked-choke", "guillotine-choke", "double-leg-takedown"];
+  const featuredMoves = featured.map(id => trainingMoves.find(move => move.id === id)).filter(Boolean).slice(0, 3);
 
   return (
     <section className="dashboard-grid">
@@ -1423,8 +1424,8 @@ function Dashboard({
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           <div>
             <h2>{beltLabels[beltStatus.belt]}</h2>
-            <p>{beltStatus.next}</p>
-            <ProgressBar value={beltStatus.blueRatio * 100} label={`${beltStatus.learnedBlue}/${beltStatus.blueTotal} Blue Belt Path`} />
+            <p>{blue.total === beltStatus.blueTotal ? beltStatus.next : 'Current Training progress'}</p>
+            {blue.total > 0 && <ProgressBar value={blue.percent} label={`${blue.learned}/${blue.total} Blue Belt Path`} />}
           </div>
         </div>
 
@@ -1844,7 +1845,10 @@ function Training({
 
 function ProgressLab({ fighter, beltStatus, insightsMoves }) {
   const blue = visibleBlueProgress(fighter, insightsMoves);
-  const previewCount = belt => insightsMoves.filter(move => move.belt === belt && move.preview).length;
+  const previewLabel = belt => {
+    const count = insightsMoves.filter(move => move.belt === belt && move.preview).length;
+    return count === 1 ? '1 preview move' : `${count} preview moves`;
+  };
   const currentBeltIndex = BELTS.indexOf(beltStatus.belt);
   return (
     <section className="progress-grid">
@@ -1871,7 +1875,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves }) {
                 ? `${beltStatus.stripes}/4 stripes`
                 : belt === "blue"
                   ? blue.total ? `${blue.learned}/${blue.total} learned` : "No visible moves"
-                  : `${previewCount(belt)} preview moves`}
+                  : previewLabel(belt)}
             </small>
           </div>
         ))}
@@ -2483,11 +2487,13 @@ function scoreMove({ move, fighter, position, order, settings, belt }) {
 }
 
 function scoreNpc({ npc, move, position, settings }) {
-  const scenario = move.good.includes(position) ? 10 : move.poor.includes(position) ? -35 : move.starts.includes(position) ? 3 : -18;
+  // With no enabled reply the rival still resists at their normal difficulty.
+  // Resistance cannot earn a technique bonus, change position or submit the player.
+  const scenario = !move ? 0 : move.good.includes(position) ? 10 : move.poor.includes(position) ? -35 : move.starts.includes(position) ? 3 : -18;
   const base = npc.difficulty ?? npcBeltBase[npc.belt] ?? 44;
   const random = Math.random() * settings.algorithm.npcVariance;
   const stripeBonus = (npc.stripes ?? 0) * 2;
-  const category = settings.categoryWeights[move.category] ?? 1;
+  const category = move ? settings.categoryWeights[move.category] ?? 1 : 1;
   return {
     total: Math.max(0, Math.min(100, base * category + random + stripeBonus + scenario)),
     scenario,

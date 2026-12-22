@@ -10,6 +10,7 @@
 // suite then checks the other side of the same rule: a player with the Unreal
 // look gets the classic picture in every one of those places and downloads no
 // still file. The full checks run again as soon as the still is shown again.
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -74,6 +75,7 @@ async function staticSite() {
 // A browser profile. `saved` is what a returning visitor already has on the device.
 async function open(options, saved) {
   const context = await browser.newContext({ reducedMotion: 'reduce', deviceScaleFactor: 1, ...options });
+  await enableFullCurriculum(context);
   if (saved) {
     await context.addInitScript(({ key, value }) => {
       if (sessionStorage.getItem('seeded')) return;

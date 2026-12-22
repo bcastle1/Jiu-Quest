@@ -7,6 +7,7 @@
 // position picture follows the chosen hair; a picture that cannot load never
 // leaves a head painted in part, and is tried again. It checks still images
 // composited by the browser. It does not run Unreal or any stream.
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -70,6 +71,7 @@ async function staticSite() {
 const isBlockedAsset = (url) => url.pathname === blocked;
 async function open(options, saved) {
   const context = await browser.newContext({ reducedMotion: 'reduce', deviceScaleFactor: 1, ...options });
+  await enableFullCurriculum(context);
   if (saved) {
     await context.addInitScript(({ key, value }) => {
       if (sessionStorage.getItem('seeded')) return;
