@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   ATHLETE_BEARDS, ATHLETE_FACES, CUSTOMIZABLE_FACES, PRESET_FACES, RENDERED_HAIRS, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, ATHLETE_HEAD_FIELDS, DEFAULT_ATHLETE_HEAD,
-  athleteHeadFields, athleteHeadKey, athleteHeadKeys, athleteHeadOf, isBaseAthleteHead, isDefaultAthleteHead,
+  athleteHairsForFace, athleteHeadFields, athleteHeadKey, athleteHeadKeys, athleteHeadOf, isBaseAthleteHead, isDefaultAthleteHead,
 } from '../src/unreal/athleteHeadOptions.js';
 import {
   ATHLETE_HEADS, PUBLISHED_ATHLETE_PICTURE, athleteBaseUrl, athleteHeadPicture, athleteHeadThumb, athleteHairThumb, athleteHeadUrl, athleteJacketUrl,
@@ -94,6 +94,39 @@ test('the two faces with custom renders support five hairstyles, four hair colou
   for (const face of CUSTOMIZABLE_FACES) assert.ok(KEYS.includes(baseKey(face)), `${face.id} base is one of the choices`);
 });
 
+test('the five female-only styles follow the Unreal face regardless of the saved Classic gender', () => {
+  const exclusive = ['braided-updo', 'straight-bangs', 'messy-bob', 'layered-bob', 'curly-bob'];
+  for (const { id } of ATHLETE_FACES) {
+    const female = feminineFaces.has(id);
+    const options = athleteHairsForFace(id);
+    assert.equal(options.length, female ? 18 : 13);
+    for (const { id: hair } of ATHLETE_HAIRS) {
+      const allowed = female || !exclusive.includes(hair);
+      assert.equal(options.some(option => option.id === hair), allowed, `${id}/${hair}`);
+      const fighter = createFighter({ athleteFace: id, gender: female ? 'boy' : 'girl',
+        athleteHair: hair, athleteHairStyled: true, athleteHairColor: 'brown' });
+      assert.equal(fighter.athleteHair, allowed ? hair : 'fringe');
+      assert.equal(fighter.athleteHairColor, 'brown');
+    }
+  }
+});
+
+test('loading and saving replaces restricted styles only on male profiles and rivals', () => {
+  const old = { id: 'old', look: 'unreal', athleteFace: 'dean', athleteHair: 'messy-bob',
+    athleteHairStyled: true, athleteHairColor: 'blond', wins: 7 };
+  const other = { ...old, id: 'other', athleteFace: 'etta' };
+  onDevice([old, other], values => {
+    const state = loadState();
+    assert.deepEqual(state.fighters.map(fighter => fighter.athleteHair), ['fringe', 'messy-bob']);
+    assert.equal(state.fighters[0].wins, 7);
+    assert.equal(state.fighters[0].athleteHairColor, 'blond');
+    assert.ok(saveState({ ...state, fighters: [old, other], npcs: [other, old] }).ok);
+    const saved = JSON.parse(values.get(STORAGE_KEY));
+    assert.deepEqual(saved.fighters.map(fighter => fighter.athleteHair), ['fringe', 'messy-bob']);
+    assert.deepEqual(saved.npcs.map(npc => npc.athleteHair), ['messy-bob', 'fringe']);
+  });
+});
+
 test('the two base faces use the same registered portrait crop as the preset faces', async () => {
   const sharp = loadSharp();
   const [left, top, width, height] = SCENES.front.thumbBox;
@@ -129,7 +162,13 @@ test('all selected MetaHuman identities save independently and display their own
     assert.equal(athleteJacketUrl(id), jacket);
     if (front) {
       const wardrobe = feminine ? { pants: `${feminineFolder}/pants.webp`, belt: `${feminineFolder}/belt.webp` } : {};
-      assert.deepEqual(picture, { key: id, baseKey: id, base, jacket, ...wardrobe, head: null, fallbackPortrait: identity });
+      if (id === 'walter') {
+        assert.equal(portrait, athleteHairThumb(id, 'fringe'));
+        assert.equal(picture.key, 'walter/fringe/black');
+        assert.equal(picture.fallbackPortrait.portrait, portrait);
+      } else {
+        assert.deepEqual(picture, { key: id, baseKey: id, base, jacket, ...wardrobe, head: null, fallbackPortrait: identity });
+      }
       for (const file of [base, jacket, ...Object.values(wardrobe)]) {
         const pixels = repoFile(`public${file}`);
         const { width, height } = webp(pixels);
@@ -142,7 +181,8 @@ test('all selected MetaHuman identities save independently and display their own
     assert.equal(athleteHeadKey(athleteHeadOf(fighter)), id);
     const pinnedOriginal = createFighter({ athleteFace: id, athleteHair: nativeHair,
       athleteHairColor: 'groom', athleteHairStyled: true });
-    assert.deepEqual(athleteHeadPicture(pinnedOriginal), picture, `${id} keeps its own native groom material`);
+    if (id === 'walter') assert.equal(athleteHeadPicture(pinnedOriginal).key, 'walter/fringe/groom');
+    else assert.deepEqual(athleteHeadPicture(pinnedOriginal), picture, `${id} keeps its own native groom material`);
     assert.equal(classicStandIn(fighter).skinTone, fighter.skinTone);
     assert.equal(classicStandIn(fighter).gender, feminine ? 'girl' : fighter.gender);
     assert.equal(classicStandIn({ ...fighter, look: 'classic' }).gender, fighter.gender);
@@ -247,13 +287,16 @@ test('every selected standing face resolves to its verified base and collar in e
       const fighters = { [role]: { athleteFace: face.id }, [opposite]: reference };
       const selected = standingHeadPictures(still, fighters);
       assert.deepEqual(selected.heads, []);
-      assert.deepEqual(selected.hairs, []);
+      const fallback = face.id === 'walter';
+      if (fallback) assert.ok(selected.hairs[0].url.endsWith('/fringe-black.webp'));
+      else assert.deepEqual(selected.hairs, []);
       const older = { athleteFace: face.id, athleteHair: 'fringe', athleteHairColor: 'blond' };
       assert.deepEqual(standingHeadPictures(still, { ...fighters, [role]: older }), selected,
         'the original groom survives a legacy save containing unrelated hair fields');
       const restored = { ...older, athleteHair: face.nativeHair, athleteHairColor: 'groom', athleteHairStyled: true };
-      assert.deepEqual(standingHeadPictures(still, { ...fighters, [role]: restored }), selected,
-        'restoring the original groom uses the published native face');
+      const restoredPicture = standingHeadPictures(still, { ...fighters, [role]: restored });
+      if (fallback) assert.ok(restoredPicture.hairs[0].url.endsWith('/fringe-groom.webp'));
+      else assert.deepEqual(restoredPicture, selected, 'restoring the original groom uses the published native face');
       if (!presetStanding.includes(face.id)) {
         assert.equal(standingBaseUrl(still, role, face.id), null);
         assert.equal(selected.base, still.layers.base);
@@ -262,11 +305,11 @@ test('every selected standing face resolves to its verified base and collar in e
       }
       const fitted = fittedStandingFaces.includes(face.id);
       const folder = '/assets/unreal-positions/standing' + (fitted ? '/feminine' : '');
-      const directory = `${folder}/presets/${face.id}`;
+      const directory = `${folder}/${fallback ? 'hair-bases' : 'presets'}/${face.id}`;
       const base = `${directory}/${role}-base.webp`;
       const jacket = `${directory}/${role}-jacket.webp`;
       assert.equal(selected.base, base);
-      assert.equal(selected.key, base);
+      assert.equal(selected.key, [base, ...selected.hairs.map(hair => hair.url)].join('|'));
       const clothing = { [`${role}Jacket`]: jacket };
       if (fitted) {
         clothing[role + 'Pants'] = `${folder}/${role}-pants.webp`;
@@ -285,7 +328,7 @@ test('every selected standing face resolves to its verified base and collar in e
   assert.equal(baseHashes.size, 2 * presetStanding.length, 'each verified face and role has its own image');
 });
 
-test('every standing fighter can wear every hairstyle and color in either position', () => {
+test('every standing fighter can wear each available hairstyle and color in either position', () => {
   const images = new Map();
   // Compare the actual artwork, independently of the runtime cache keys or option labels.
   function fingerprint(url) {
@@ -301,7 +344,8 @@ test('every standing fighter can wear every hairstyle and color in either positi
     const shavedFaces = new Set();
     for (const face of ATHLETE_FACES) {
       const stylePictures = new Set();
-      for (const { id: hair } of ATHLETE_HAIRS) {
+      const hairsForFace = athleteHairsForFace(face.id);
+      for (const { id: hair } of hairsForFace) {
         const colorPictures = new Set();
         for (const color of [...ATHLETE_HAIR_COLORS.map((option) => option.id), 'groom']) {
           const fighter = { ...withHead({ face: face.id, hair, hairColor: color, beard: 'none' }), athleteHairStyled: true };
@@ -334,7 +378,7 @@ test('every standing fighter can wear every hairstyle and color in either positi
         }
         assert.equal(colorPictures.size, hair === 'shaved' ? 1 : ATHLETE_HAIR_COLORS.length, `${role} ${face.id} ${hair}: swatches change the rendered hair`);
       }
-      assert.equal(stylePictures.size, ATHLETE_HAIRS.length, `${role} ${face.id}: every hairstyle changes the standing picture`);
+      assert.equal(stylePictures.size, hairsForFace.length, `${role} ${face.id}: every hairstyle changes the standing picture`);
     }
     assert.equal(shavedFaces.size, ATHLETE_FACES.length, `${role}: removing all hair retains each actor’s own face`);
   }
@@ -342,7 +386,7 @@ test('every standing fighter can wear every hairstyle and color in either positi
 
 test('two standing fighters retain independent faces, hair colors and mirrored camera roles', () => {
   const lead = createFighter({ athleteFace: 'aoi', athleteHair: '360-waves', athleteHairColor: 'grey', athleteHairStyled: true });
-  const other = createFighter({ athleteFace: 'bruce', athleteHair: 'braided-updo', athleteHairColor: 'blond', athleteHairStyled: true });
+  const other = createFighter({ athleteFace: 'etta', athleteHair: 'braided-updo', athleteHairColor: 'blond', athleteHairStyled: true });
   for (const [first, second] of [[lead, other], [other, lead]]) {
     const together = standingHeadPictures(still, { lead: first, other: second });
     const left = standingHeadPictures(still, { lead: first });
@@ -366,13 +410,13 @@ test('two standing fighters retain independent faces, hair colors and mirrored c
   assert.deepEqual(standingHeadPictures(still, { lead: other, other: classic }), standingHeadPictures(still, { lead: other }));
 });
 
-test('every fighter keeps their face with every roster hairstyle, color and thumbnail', () => {
+test('every fighter keeps their face with every available hairstyle, color and thumbnail', () => {
   const dimensions = new Map();
   function imageAt(url) {
     if (!dimensions.has(url)) dimensions.set(url, webp(repoFile(`public${url}`)));
     return dimensions.get(url);
   }
-  for (const face of ATHLETE_FACES) for (const hair of ATHLETE_HAIRS) {
+  for (const face of ATHLETE_FACES) for (const hair of athleteHairsForFace(face.id)) {
     const thumb = imageAt(athleteHairThumb(face.id, hair.id));
     assert.ok(thumb.width === thumb.height && thumb.width >= 128, `${face.id} ${hair.id}`);
     for (const color of [...ATHLETE_HAIR_COLORS, { id: 'groom' }]) {
@@ -743,7 +787,7 @@ test('classic pictures use the stand-in and Unity matches the selected face’s 
   assert.deepEqual(RENDERED_HAIRS.map(hair => ATHLETE_STAND_IN.hairStyle[hair.id]), ['wave cut', 'crew cut', 'short fade', 'crew cut', 'bald']);
   assert.equal(ATHLETE_STAND_IN.emblem, 'none');
   assert.equal(standInAppearance({ athleteFace: 'dean', athleteHair: 'swept-up', athleteHairColor: 'groom' }).hairColor, '#d7c09a');
-  assert.equal(standInAppearance({ athleteFace: 'walter', athleteHair: 'layered-bob', athleteHairColor: 'groom', athleteHairStyled: true }).hairColor, '#6b6f86');
+  assert.equal(standInAppearance({ athleteFace: 'walter', athleteHair: 'layered-bob', athleteHairColor: 'groom', athleteHairStyled: true }).hairStyle, 'wave cut');
   assert.ok(customizationOptions.emblems.includes(ATHLETE_STAND_IN.emblem));
   assert.deepEqual(standInAppearance({}), { gender: 'boy', skinTone: '#d99b71', hairStyle: 'wave cut', hairColor: '#11131c', emblem: 'none' }, 'the head of a new fighter');
   // The Unity bridge also accepts the original classic look.

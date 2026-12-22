@@ -160,8 +160,8 @@ test('the athlete is still images only: it imports no renderer, stream or storag
   // The mat under the athlete is two more still pictures: the module imports only the list that pins them.
   assert.deepEqual(imports('src/unreal/athleteFloor.js'), ['./athleteFloor.data.js']);
   assert.deepEqual(imports('src/unreal/athleteFloor.data.js'), []);
-  // The head choices are still images too: the options import nothing, the pictures only their data, the athlete and the options.
-  assert.deepEqual(imports('src/unreal/athleteHeadOptions.js'), []);
+  // The head choices use the same face classification as the fitted body layers.
+  assert.deepEqual(imports('src/unreal/athleteHeadOptions.js'), ['./athleteBody.js']);
   assert.deepEqual(imports('src/unreal/athleteHeads.js'), ['./athleteHeads.data.js', './athleteBody.js', './athlete.js', './athleteHeadOptions.js', './standingHairstyles.js', './standingMedia.js']);
   assert.deepEqual(imports('src/unreal/athleteBody.js'), []);
   assert.deepEqual(imports('src/unreal/standingHairstyles.js'), []);

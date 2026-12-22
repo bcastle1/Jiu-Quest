@@ -35,7 +35,7 @@ const variants = {
   otherHair: [player,{ ...rival, athleteHair:'shaved' }],
   leadJacket: [{ ...player, giTop:red },rival],
   otherPants: [player,{ ...rival, giPants:green }],
-  leadBody: [{ ...player, athleteFace:'isaiah' },rival],
+  leadBody: [{ ...player, athleteFace:'isaiah', athleteHair:'shaved' },rival],
   otherFace: [player,{ ...rival, athleteFace:'jelena' }],
   classic: [{ ...player, ...classic },rival],
   classicHair: [{ ...player, ...classic, hairStyle:'bald' },rival],
@@ -287,14 +287,14 @@ export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
   const isaiah={athleteFace:'isaiah',athleteHair:'360-waves',athleteHairColor:'groom'};
   const bruce={athleteFace:'bruce',athleteHair:'short-casual',athleteHairColor:'groom'};
   const celeste={athleteFace:'celeste',athleteHair:'straight-bangs',athleteHairColor:'groom'};
-  const blond={...isaiah,athleteHair:'straight-bangs',athleteHairColor:'blond'};
+  const blond={athleteFace:'vivian',athleteHair:'straight-bangs',athleteHairColor:'blond'};
   const aera={athleteFace:'aera',athleteHair:'messy-bob',athleteHairColor:'groom'};
-  const kelvin={athleteFace:'kelvin',athleteHair:'messy-bob',athleteHairColor:'black'};
-  const mateo={...kelvin,athleteFace:'mateo'};
+  const tuya={athleteFace:'tuya',athleteHair:'messy-bob',athleteHairColor:'black'};
+  const etta={...tuya,athleteFace:'etta'};
   const casts=[
     ['waves',isaiah,celeste,[26,38,45]],['short',bruce,isaiah,[26,38,45]],
-    ['long',celeste,blond,[38,45]],['aera-bob',aera,kelvin,[60]],['kelvin-bob',kelvin,aera,[45]],
-    ['mateo-bob',mateo,isaiah,[60]],
+    ['long',celeste,blond,[38,45]],['aera-bob',aera,tuya,[60]],['tuya-bob',tuya,aera,[45]],
+    ['etta-bob',etta,isaiah,[60]],
   ];
   const measurements=[];
   for (const [name,left,right,phases] of casts) {
@@ -305,7 +305,7 @@ export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
       await context.addInitScript(save=>localStorage.setItem('jiuquest:v1',JSON.stringify(save)),
         {fighters:[fighter],npcs:[opponent],selectedFighterId:fighter.id,selectedOpponentId:opponent.id});
       const page=await context.newPage();
-      if (name==='mateo-bob') {
+      if (name==='etta-bob') {
         const green=await sharp({create:{width:1280,height:720,channels:3,background:'#00ff00'}})
           .webp({lossless:true}).toBuffer();
         await page.route(/\/assets\/stance-motion\/room\/[^?#]+\.webp(?:[?#].*)?$/,
@@ -333,22 +333,22 @@ export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
           return sum.map(value=>value/area);
         };
         const sample={name,frame};
-        if (name==='mateo-bob') {
+        if (name==='etta-bob') {
           // The green room exposes any gap between the photographed nape
           // and the bob. Both pixels retain the color from the ordinary dojo.
           const room=at(640,80);
           assert.ok(pixels[room]<10 && pixels[room+1]>245,'the green test backdrop is visible behind the fighters');
-          for(const [x,y,expected] of [[511,166,[88,52,38]],[514,169,[84,49,36]]]) {
+          for(const [x,y,expected] of [[511,166,[93,55,39]],[514,169,[101,59,41]]]) {
             const i=at(x,y);
             assert.ok(expected.every((v,c)=>Math.abs(v-pixels[i+c])<10),
-              'Mateo’s nape covers the room between the strands of his borrowed bob');
+              'Etta’s nape covers the room between the strands of her borrowed bob');
           }
         } else if (left.athleteHair==='messy-bob') {
           // These areas are clear of the selected strands. The reference RGB
           // is the 3×3 mean from the same face and pose with a shaved head.
           const sites=name==='aera-bob'
             ? [[499,172,[218,162,121]],[494,163,[185,140,110]]]
-            : [[505,172,[198,137,96]],[495,167,[170,123,94]]];
+            : [[510,165,[138,89,59]],[500,160,[125,84,63]]];
           for(const [x,y,shaved] of sites) {
             const skin=meanRgb(x,y,1);
             assert.ok(skin.every((v,c)=>Math.abs(v-shaved[c])<18),
@@ -379,12 +379,12 @@ export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
           // inside the skin repair's footprint. Removing the strands here
           // exposes the skin underneath even when the rest of the hair survives.
           const sites=frame===38
-            ? [[510,172,[55,21,9]],[781,164,[115,92,60]]]
-            : [[509,171,[55,21,9]],[781,166,[114,90,60]]];
+            ? [[510,172,[55,21,9]],[781,164,[127,99,66]]]
+            : [[509,171,[55,21,9]],[781,164,[137,110,73]]];
           sample.locks=sites.map(([x,y])=>meanRgb(x,y,2));
           for (const [i,[,,expected]] of sites.entries()) {
             assert.ok(sample.locks[i].every((v,c)=>Math.abs(v-expected[c])<15),
-              `${i?'Isaiah’s borrowed blond':'Celeste’s native brown'} hair covers the neck in greeting frame ${frame}`);
+              `${i?'Vivian’s borrowed blond':'Celeste’s native brown'} hair covers the neck in greeting frame ${frame}`);
           }
           if (frame===45) {
             // Opaque strands deeper in Celeste's bob cross the registered
@@ -526,14 +526,15 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
     assert.ok(motion.lead > 35 && motion.other > 35, camera+' moves both athletes: '+JSON.stringify(motion));
     assert.ok(motion.floor < Math.min(motion.lead,motion.other)/4, camera+' keeps the dojo floor registered: '+JSON.stringify(motion));
     measurements.push({camera,motion});
-    for (const [variant,role] of [['leadBody','lead'],['otherFace','other']]) {
-      const changedJacket = await changedFabric(sharp,camera,role,rest,pictures[variant][camera].rest);
+    // Compare the two lead actors with the same shared cut to isolate body fit.
+    for (const [base,variant,role] of [['leadHair','leadBody','lead'],['saved','otherFace','other']]) {
+      const changedJacket = await changedFabric(sharp,camera,role,pictures[base][camera].rest,pictures[variant][camera].rest);
       assert.ok(changedJacket>=5,camera+' '+role+' uses the selected body fit below the neckline');
       measurements.push({camera,variant,changedJacket});
     }
     for (const [base,variant,role] of [
       ['saved','leadHair','lead'], ['saved','otherHair','other'], ['saved','leadJacket','lead'],
-      ['saved','otherPants','other'], ['saved','otherFace','other'], ['saved','leadBody','lead'],
+      ['saved','otherPants','other'], ['saved','otherFace','other'], ['leadHair','leadBody','lead'],
       ['classic','classicHair','lead'], ['classic','classicSkin','lead'], ['classicRival','classicRivalHair','other'],
       ['classicRival','classicRivalFace','other'], ['classic','bothClassic','other'], ['classicRival','bothClassic','lead'],
     ]) {

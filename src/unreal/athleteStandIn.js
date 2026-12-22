@@ -52,7 +52,6 @@ const GROOM_COLOR = Object.freeze({
 
 function originalGroomColor(head) {
   if (FACE[head.face] && hasRenderedHair(head.hair)) return HAIR_COLOR.black;
-  if (head.face === 'walter' && head.hair === 'layered-bob') return HAIR_COLOR.grey;
   if (head.face === 'omari' && head.hair === 'curly-fade') return HAIR_COLOR.brown;
   return GROOM_COLOR[head.hair] ?? HAIR_COLOR.black;
 }
@@ -70,7 +69,7 @@ export function standInAppearance(fighter) {
   if (hasFeminineBody(head.face)) face.gender = 'girl';
   else if (fighter?.gender === 'girl' && selectedFacialHair(fighter)) face.gender = 'boy';
   if (tone) face.skinTone = tone;
-  if (!FACE[head.face] && fighter?.athleteHairStyled !== true) return { ...face, emblem: EMBLEM };
+  if (usesPresetHair(fighter)) return { ...face, emblem: EMBLEM };
   const hairColor = HAIR_COLOR[head.hairColor] ?? originalGroomColor(head);
   return { ...face, hairStyle: HAIR_STYLE[head.hair], hairColor, emblem: EMBLEM };
 }

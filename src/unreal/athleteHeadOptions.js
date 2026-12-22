@@ -1,5 +1,6 @@
 import presetFronts from './athletePresetFronts.json' with { type: 'json' };
 import presetStanding from './athletePresetStanding.json' with { type: 'json' };
+import { hasFeminineBody } from './athleteBody.js';
 
 // The head choices of the Unreal athlete: face, hairstyle, hair colour and beard.
 // The site, the tests and the native layer builder all read the same list.
@@ -13,6 +14,11 @@ export const CUSTOMIZABLE_FACES = Object.freeze([
   Object.freeze({ id: 'original', label: 'Standard', base: Object.freeze({ hair: 'fringe', hairColor: 'black', beard: 'none' }) }),
   Object.freeze({ id: 'dean', label: 'Dean', base: Object.freeze({ hair: 'coil-buzz', hairColor: 'black', beard: 'stubble' }) }),
 ]);
+
+export const DEFAULT_ATHLETE_HEAD = Object.freeze({ face: 'original', hair: 'fringe', hairColor: 'black', beard: 'none' });
+
+const FEMALE_ONLY_HAIRS = new Set(['braided-updo', 'straight-bangs', 'messy-bob', 'layered-bob', 'curly-bob']);
+const hairAllowed = (face, hair) => !FEMALE_ONLY_HAIRS.has(hair) || hasFeminineBody(face);
 
 // The installed MetaHuman presets use their authored hair and facial hair. The separate list
 // keeps the native hair/gi layer builder limited to the renders it actually has.
@@ -29,7 +35,10 @@ export const PRESET_FACES = Object.freeze([
     ? Object.freeze({ base: `${prefix}/base.webp`, jacket: `${prefix}/jacket.webp` })
     : null;
   const standing = presetStanding.includes(id) ? `/assets/unreal-positions/standing/presets/${id}` : null;
-  return Object.freeze({ id, label, nativeHair, portrait: `${prefix}.webp`, front, standing });
+  // Walter's original portrait has a layered bob. Show the same cut as his profile instead.
+  const portrait = hairAllowed(id, nativeHair) ? `${prefix}.webp`
+    : `/assets/unreal-athlete/hairstyles/thumbs/${id}/${DEFAULT_ATHLETE_HEAD.hair}.webp`;
+  return Object.freeze({ id, label, nativeHair, portrait, front, standing });
 }));
 
 export const ATHLETE_FACES = Object.freeze([...CUSTOMIZABLE_FACES, ...PRESET_FACES]);
@@ -55,10 +64,15 @@ export const ATHLETE_HAIRS = Object.freeze([
 
 export const hasRenderedHair = (id) => RENDERED_HAIRS.some((hair) => hair.id === id);
 
+const SHARED_HAIRS = Object.freeze(ATHLETE_HAIRS.filter(({ id }) => !FEMALE_ONLY_HAIRS.has(id)));
+export const athleteHairsForFace = (face) => hasFeminineBody(face) ? ATHLETE_HAIRS : SHARED_HAIRS;
+
+export const canUsePresetHair = (face) => Boolean(face.nativeHair) && hairAllowed(face.id, face.nativeHair);
+
 // Before hairstyles were interchangeable, presets carried unrelated Standard/Dean
 // preferences in the same save. Keep their authored look until a player styles it.
 export function usesPresetHair(fighter) {
-  return Boolean(athleteFace(fighter?.athleteFace).nativeHair) && fighter?.athleteHairStyled !== true;
+  return fighter?.athleteHairStyled !== true && canUsePresetHair(athleteFace(fighter?.athleteFace));
 }
 
 // `swatch` is the colour of the button, not a value the renderer used.
@@ -74,10 +88,6 @@ export const ATHLETE_BEARDS = Object.freeze([
   Object.freeze({ id: 'stubble', label: 'Stubble' }),
 ]);
 
-// A new fighter, and every fighter saved before these choices existed, is the
-// athlete exactly as published before them.
-export const DEFAULT_ATHLETE_HEAD = Object.freeze({ face: 'original', hair: 'fringe', hairColor: 'black', beard: 'none' });
-
 // The fighter fields that hold the choices, in the order of the picture key.
 export const ATHLETE_HEAD_FIELDS = Object.freeze({ face: 'athleteFace', hair: 'athleteHair', hairColor: 'athleteHairColor', beard: 'athleteBeard' });
 
@@ -90,6 +100,15 @@ export function athleteHeadOf(fighter) {
   const head = {};
   for (const [part, field] of Object.entries(ATHLETE_HEAD_FIELDS)) {
     head[part] = known(part, fighter?.[field]) ? fighter[field] : DEFAULT_ATHLETE_HEAD[part];
+  }
+  // An unstyled preset can carry old preferences from another face. Use the
+  // default without pinning it as a custom style when the player switches faces.
+  const face = athleteFace(head.face);
+  if (face.nativeHair && !canUsePresetHair(face) && fighter?.athleteHairStyled !== true) {
+    head.hair = DEFAULT_ATHLETE_HEAD.hair;
+    head.hairColor = DEFAULT_ATHLETE_HEAD.hairColor;
+  } else if (!hairAllowed(head.face, head.hair)) {
+    head.hair = DEFAULT_ATHLETE_HEAD.hair;
   }
   return head;
 }

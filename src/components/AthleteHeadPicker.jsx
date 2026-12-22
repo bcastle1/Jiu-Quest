@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import {
-  ATHLETE_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, ATHLETE_HEAD_FIELDS,
-  athleteFace, athleteHeadOf, hasRenderedHair, usesPresetHair,
+  ATHLETE_FACES, ATHLETE_HAIR_COLORS,
+  athleteFace, athleteHairsForFace, athleteHeadFields, athleteHeadOf, canUsePresetHair, hasRenderedHair, usesPresetHair,
 } from '../unreal/athleteHeadOptions.js';
 import { athleteHairThumb, athleteHeadThumb } from '../unreal/athleteHeads.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
@@ -63,7 +63,7 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
         athleteHairColor: part === 'hairColor' ? id : chosenColor,
       });
     } else {
-      onChange({ [ATHLETE_HEAD_FIELDS[part]]: id });
+      onChange(athleteHeadFields({ ...fighter, athleteFace: id }));
     }
   };
   const facePicker = <PictureChoice label="Face" part="face" options={ATHLETE_FACES} value={head.face} onChoose={choose} thumb={athleteHeadThumb} />;
@@ -74,8 +74,8 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
   return (
     <div className="athlete-head-picker">
       {facePicker}
-      <PictureChoice label="Hair" part="hair" options={ATHLETE_HAIRS} value={hair} onChoose={choose} thumb={(id) => athleteHairThumb(head.face, id)} />
-      {face.nativeHair && !authored && (
+      <PictureChoice label="Hair" part="hair" options={athleteHairsForFace(face.id)} value={hair} onChoose={choose} thumb={(id) => athleteHairThumb(head.face, id)} />
+      {canUsePresetHair(face) && !authored && (
         <button type="button" className="secondary-button native-hair-reset" onClick={() => onChange({ athleteHairStyled: false })}>
           Restore original hairstyle
         </button>

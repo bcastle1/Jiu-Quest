@@ -242,6 +242,7 @@ function normalizeState(state) {
   const normalizedNpcs = rawNpcs.map((npc, index) => ({
     ...(fallback.npcs[index % fallback.npcs.length] ?? fallback.npcs[0]),
     ...npc,
+    ...((npc.athleteFace || npc.athleteHair) && athleteHeadFields(npc)),
     ...savedAthleteAppearance(npc),
     stance: normalizeStance(npc.stance),
   }));
