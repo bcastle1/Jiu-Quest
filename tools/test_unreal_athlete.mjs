@@ -452,7 +452,12 @@ try {
   await athleteReady(stageFigure());
   await fittedPatches(stageFigure(), 'phoenix');
   await look('Classic').click();
-  assert.equal(await stage().locator('.fighter-art-emblem[src="/assets/emblems/phoenix.png"]').count(), 2);
+  for (const portrait of ['.profile-main-fighter', '.stance-reference-fighter']) {
+    const figure = stage().locator(portrait);
+    for (const area of ['heart', 'lower-leg']) {
+      assert.equal(await figure.locator(`.fighter-art-emblem.${area}[src="/assets/emblems/phoenix.png"]`).count(), 1, portrait + ' ' + area);
+    }
+  }
   await look('Unreal athlete').click();
   await athleteReady(stageFigure());
   await fittedPatches(stageFigure(), 'phoenix');
