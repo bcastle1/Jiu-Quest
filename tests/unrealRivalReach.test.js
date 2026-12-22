@@ -16,7 +16,7 @@ import { resolveArenaClipPlayback, unrealClipMoveId, unrealClipStart } from '../
 //
 // This file walks every Arena state the game can reach with the game's own
 // outcome code (src/arena/outcome.js), its curriculum (src/data) and its rival
-// rule (chooseNpcMove, cut from src/App.jsx and run as written there), and works
+// rule (npcResponses, cut from src/App.jsx and run as written there), and works
 // FIGHTER_ONLY_CLIP_IDS (src/unreal/techniquePicture.js) out again. The search
 // allows more than the game does: it ignores scores and the round limit, the
 // player may use any curriculum technique, a rival may have any belt, and
@@ -30,20 +30,20 @@ const appLines = app.split(/\r?\n/);
 const clipIdOf = (move) => unrealClipMoveId(move.id);
 const ALL_CLIP_IDS = Object.freeze(allMoves.map(clipIdOf));
 
-// chooseNpcMove as src/App.jsx writes it, line for line: the rival's whole
+// npcResponses as src/App.jsx writes it, line for line: the rival's whole
 // rule. A change to it fails here, so whoever changes how the rival chooses
 // also looks at FIGHTER_ONLY_CLIP_IDS; the search below then says what the list
 // has to become.
 const RIVAL_RULE = Object.freeze([
-  'function chooseNpcMove(npc, position, opposingMove) {',
-  '  const known = allMoves.filter((move) => {',
+  'function npcResponses(npc, position, opposingMove, arenaMoves) {',
+  '  const known = arenaMoves.filter((move) => {',
   '    if (move.belt === "white") return true;',
   '    const beltRank = BELTS.indexOf(move.belt);',
   '    const npcRank = BELTS.indexOf(npc.belt);',
   '    return beltRank <= Math.max(1, npcRank + 1) && !move.preview;',
   '  });',
   '  const fitting = known.filter((move) => move.starts.includes(position) && isArenaCounterApplicable(move, { position }, opposingMove));',
-  '  return shuffle(fitting)[0] ?? starterMoves.find((move) => move.id === "protect-position");',
+  '  return fitting.length ? fitting : known.filter((move) => move.id === "protect-position");',
   '}',
 ]);
 
@@ -56,24 +56,11 @@ function cutFunction(firstLine) {
 }
 const rivalRule = cutFunction(RIVAL_RULE[0]);
 
-// The rival's rule, run as src/App.jsx writes it, with the names it uses bound
-// to what App.jsx imports them as (pinned below). App.jsx's `shuffle` puts the
-// fitting techniques in a random order, so any of them can come first:
-// rivalChoices tries each one first in turn.
-let shuffleOrder = (list) => list;
-const chooseNpcMove = rivalRule && new Function('allMoves', 'BELTS', 'isArenaCounterApplicable', 'starterMoves', 'shuffle', `${rivalRule.join('\n')}\nreturn chooseNpcMove;`)(allMoves, BELTS, isArenaCounterApplicable, starterMoves, (list) => shuffleOrder(list));
-
-// Every technique chooseNpcMove can return for this rival, in this position,
-// against the technique the player chose.
-function rivalChoices(npc, position, opposingMove) {
-  const chosen = new Set();
-  let fitting = 1;
-  for (let first = 0; first < fitting; first += 1) {
-    shuffleOrder = (list) => { fitting = Math.max(fitting, list.length); return [...list.slice(first), ...list.slice(0, first)]; };
-    chosen.add(chooseNpcMove(npc, position, opposingMove));
-  }
-  shuffleOrder = (list) => list;
-  return [...chosen];
+// Every response the game can shuffle to the front before it scores the exchange.
+// The clip reachability search covers the full catalog, since the admin can enable every move.
+const npcResponses = rivalRule && new Function('BELTS', 'isArenaCounterApplicable', `${rivalRule.join('\n')}\nreturn npcResponses;`)(BELTS, isArenaCounterApplicable);
+function rivalChoices(npc, position, opposingMove, arenaMoves = allMoves) {
+  return npcResponses(npc, position, opposingMove, arenaMoves);
 }
 
 // Every belt a rival can have. A belt BELTS does not name, or none, ranks like
@@ -96,7 +83,7 @@ function matchStarts() {
 
 // Every Arena state the game can reach from those starts, and what happens in
 // each. The player chooses any curriculum technique the Arena offers from the
-// player's position. The rival answers with any technique chooseNpcMove can
+// player's position. The rival answers with any technique npcResponses can
 // return, for any rival belt. Either side may win, the player only when the
 // player's counter applies (resolveCombatTurn). Each win is recorded as the
 // Arena records it, and leads on to the state resolveArenaOutcome gives.
@@ -153,23 +140,23 @@ const arena = () => (searched ??= searchArena());
 // order: what FIGHTER_ONLY_CLIP_IDS has to be.
 const neverAskedOfRival = () => ALL_CLIP_IDS.filter((id) => !arena().asked.opponent.has(id));
 
-test('the rival chooses by chooseNpcMove in src/App.jsx, line for line, and the search runs that very code', () => {
-  assert.ok(rivalRule, 'src/App.jsx defines chooseNpcMove(npc, position, opposingMove)');
+test('the rival chooses from npcResponses in src/App.jsx, line for line, and the search runs that very code', () => {
+  assert.ok(rivalRule, 'src/App.jsx defines npcResponses(npc, position, opposingMove, arenaMoves)');
   assert.deepEqual(rivalRule, [...RIVAL_RULE], 'the rival\'s rule changed: update RIVAL_RULE, then FIGHTER_ONLY_CLIP_IDS as the next tests say');
-  assert.equal(appLines.filter((line) => /\bfunction chooseNpcMove\b/.test(line)).length, 1, 'one definition');
-  // The rival chooses in one place only: each exchange, from the rival's own
-  // side, against the technique the player chose.
-  assert.equal(app.match(/\bchooseNpcMove\(/g).length, 2, 'the definition and one call');
+  assert.equal(appLines.filter((line) => /\bfunction npcResponses\b/.test(line)).length, 1, 'one definition');
+  // The Arena checks the same responses when offering a move and resolving the turn.
+  assert.equal(app.match(/\bnpcResponses\(/g).length, 3, 'the definition and two calls');
+  assert.match(app, /npcResponses\(npc, getPositionForSide\(from, "opponent"\), move, arenaMoves\)\.length > 0;/);
   assert.match(app, /const npcPosition = getPositionForSide\(combat, "opponent"\);/);
-  assert.match(app, /const playerMoveForTurn = allMoves\.find\(\(move\) => move\.id === combat\.selectedMoveId\);/);
-  assert.match(app, /const npcMoveForTurn = chooseNpcMove\(combat\.npc, npcPosition, playerMoveForTurn\);/);
+  assert.match(app, /const playerMoveForTurn = unlockedMoves\.find\(\(move\) => move\.id === combat\.selectedMoveId\);/);
+  assert.match(app, /const npcMoveForTurn = shuffle\(npcResponses\(combat\.npc, npcPosition, playerMoveForTurn, arenaMoves\)\)\[0\];/);
   // The names it uses are the curriculum's and the outcome code's, as imported here.
   const curriculumImport = /^import \{\r?\n((?:  [A-Za-z]+,\r?\n)+)\} from "\.\/data\/curriculum";\r?$/m.exec(app);
   assert.ok(curriculumImport, 'App.jsx imports the curriculum by name');
   const names = curriculumImport[1].split(/,\r?\n/).map((name) => name.trim()).filter(Boolean);
-  for (const name of ['allMoves', 'BELTS', 'starterMoves']) assert.ok(names.includes(name), `App.jsx imports ${name} from the curriculum`);
+  for (const name of ['allMoves', 'BELTS']) assert.ok(names.includes(name), `App.jsx imports ${name} from the curriculum`);
   assert.match(app, /^import \{ createArenaState, getPositionForSide, getArenaPositionLabel, isArenaCounterApplicable, resolveArenaOutcome \} from "\.\/arena\/outcome\.js";\r?$/m);
-  for (const name of ['allMoves', 'BELTS', 'starterMoves', 'isArenaCounterApplicable']) {
+  for (const name of ['allMoves', 'BELTS', 'isArenaCounterApplicable']) {
     assert.doesNotMatch(app, new RegExp(`\\b(?:const|let|var|function) ${name}\\b`), `App.jsx does not define its own ${name}`);
   }
   // shuffle returns every fitting technique in a random order, so any of them can come first.
@@ -204,12 +191,25 @@ test('the rival chooses by chooseNpcMove in src/App.jsx, line for line, and the 
   assert.deepEqual(ids(rivalChoices({ belt: 'black' }, 'not a position', doubleLeg)), ['protect-position']);
 });
 
+test('Arena restrictions apply to the rival and its last-resort defense, independently of player progress', () => {
+  const npc = { belt: 'black' };
+  const punch = allMoves.find((move) => move.id === 'basic-punch');
+  const toss = allMoves.find((move) => move.id === 'double-leg-takedown');
+  const protect = allMoves.find((move) => move.id === 'protect-position');
+  assert.deepEqual(rivalChoices(npc, 'standing', punch, [toss]), [toss]);
+  assert.deepEqual(rivalChoices(npc, 'standing', punch, []), []);
+  assert.deepEqual(rivalChoices(npc, 'mount-bottom', toss, [punch, toss]), []);
+  assert.deepEqual(rivalChoices(npc, 'mount-bottom', toss, [punch, toss, protect]), [protect]);
+  assert.deepEqual(rivalChoices(npc, 'unknown', toss, [punch, toss]), []);
+  assert.match(app, /if \(!playerMoveForTurn \|\| !npcMoveForTurn\) \{[^}]+phase: "selecting", selectedMoveId: null/);
+});
+
 test('every exchange is settled as resolveCombatTurn settles it: the player\'s counter rule, the winner, and the next state from resolveArenaOutcome', () => {
   // The player is offered a technique only where it starts, seen from the player's side.
   assert.match(arenaView, /^function startsFrom\(move, position\) \{\r?\n {2}return move\.id === "protect-position" \|\| move\.starts\?\.includes\(position\);\r?\n\}\r?$/m);
-  assert.match(arenaView, /const fittingMoves = learnedMoves\.filter\(\(move\) => startsFrom\(move, position\)\);/);
+  assert.match(arenaView, /const fittingMoves = unlockedMoves\.filter\(\(move\) => startsFrom\(move, position\) && canOpponentRespond\(move\)\);/);
   assert.match(arenaView, /const position = getPositionForSide\(combat, "fighter"\);/);
-  assert.match(app, /if \(!combat\.active \|\| combat\.phase === "ordering" \|\| !move\.starts\.includes\(getPositionForSide\(combat\)\)\) \{/);
+  assert.match(app, /if \(!combat\.active \|\| combat\.phase !== "selecting" \|\| !unlockedMoves\.includes\(move\) \|\| !move\.starts\.includes\(getPositionForSide\(combat\)\) \|\| !canOpponentRespond\(move\)\) \{/);
   assert.match(app, /if \(!move \|\| !move\.starts\.includes\(getPositionForSide\(current\)\)\) return \{ \.\.\.current, phase: "selecting", selectedMoveId: null \};/);
   // The player wins only where the player's counter applies; then either side can.
   assert.match(app, /const npcMove = npcMoveForTurn;/);
@@ -248,7 +248,7 @@ test('a match starts from Standing Start, Kneeling Start, any Position Start opt
   assert.match(arenaView, /onClick=\{\(\) => begin\("standing"\)\}><Play size=\{15\} \/>Standing Start<\/button>/);
   assert.match(arenaView, /onClick=\{\(\) => begin\("kneeling"\)\}>Kneeling Start<\/button>/);
   assert.match(arenaView, /onClick=\{\(\) => begin\(positionStart\)\}>Position Start<\/button>/);
-  assert.match(arenaView, /\{trainingStartPositions\.map\(\(position\) => <option key=\{position\} value=\{position\}>\{getArenaPositionLabel\(position\)\}<\/option>\)\}/);
+  assert.match(arenaView, /\{trainingStartPositions\.map\(\(position\) => <option key=\{position\} value=\{position\} disabled=\{!canStartFrom\(position\)\}>\{getArenaPositionLabel\(position\)\}<\/option>\)\}/);
   assert.match(arenaView, /onChange=\{\(event\) => setPositionStart\(event\.target\.value\)\}/);
   assert.match(arenaView, /const \[positionStart, setPositionStart\] = useState\('mount-bottom'\);/);
   assert.ok(positionStart.includes('mount-bottom'), 'the Position Start choice begins on one of its options');
@@ -299,7 +299,7 @@ test('each fighter-only technique is a preview, which the rival never uses, or s
     assert.ok(move, `${id} is a curriculum technique's clip id`);
     const start = unrealClipStart(move);
     if (move.preview) {
-      // chooseNpcMove leaves out every preview technique, for every rival belt.
+      // npcResponses leaves out every preview technique, for every rival belt.
       assert.equal(rivalOffers.has(id), false, `the rival is never offered the preview ${id}, anywhere`);
       reasons.preview.push(id);
       t.diagnostic(`${id}: The rival never uses preview techniques.`);
@@ -333,12 +333,13 @@ test('techniqueClipPerformers asks for the fighter alone for exactly those techn
 test('every technique\'s fighter clip can be seen: Training lists it, or the player wins with it from its clip start in the Arena', (t) => {
   // Training lists the techniques of the belt tab chosen, blue to black belt,
   // grouped by starting position, and plays the one opened.
-  assert.match(app, /const beltMoves = useMemo\(\r?\n {4}\(\) => moves\.filter\(\(move\) => move\.belt === selectedBelt\),/);
-  assert.match(app, /\{BELTS\.slice\(1\)\.map\(\(belt\) => \(/);
+  assert.match(app, /const beltMoves = trainingMoves\.filter\(move => move\.belt === selectedBelt\);/);
+  assert.match(app, /const trainingBelts = BELTS\.filter\(belt => trainingMoves\.some\(move => move\.belt === belt\)\);/);
+  assert.match(app, /\{trainingBelts\.map\(\(belt\) => \(/);
   assert.match(app, /const techniqueGroups = groupTechniques\(beltMoves, blueBeltPositionGroups\);/);
   assert.match(app, /\{group\.moves\.map\(\(move\) => \{/);
   assert.match(app, /onClick=\{\(\) => setSelectedMoveId\(move\.id\)\}/);
-  assert.match(app, /\(\) => allMoves\.find\(\(move\) => move\.id === selectedMoveId\) \?\? moves\[0\],/);
+  assert.match(app, /const selectedMove = preferredTechnique\(trainingMoves,/);
   assert.match(app, /const clipMoveId = unrealClipMoveId\(selectedMove\.id\);/);
   const listed = new Set(BELTS.slice(1).flatMap((belt) => groupTechniques(moves.filter((move) => move.belt === belt), blueBeltPositionGroups).flatMap((group) => group.moves)).map(clipIdOf));
   const wonByPlayer = arena().asked.fighter;

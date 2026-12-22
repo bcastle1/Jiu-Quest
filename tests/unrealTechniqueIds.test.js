@@ -247,14 +247,14 @@ test('the Arena records where each exchange started, seen from the winner, in th
   assert.match(app, /const winnerMove = exchangePlayerWins \? move : npcMove;/);
   assert.match(app, /const nextArenaState = resolveArenaOutcome\(current, winnerMove, exchangePlayerWins \? "fighter" : "opponent", \{ opposingMove: losingMove \}\);/);
   // The player is offered a technique where it starts, seen from the player's side ...
-  assert.match(app, /if \(!combat\.active \|\| combat\.phase === "ordering" \|\| !move\.starts\.includes\(getPositionForSide\(combat\)\)\) \{/);
+  assert.match(app, /if \(!combat\.active \|\| combat\.phase !== "selecting" \|\| !unlockedMoves\.includes\(move\) \|\| !move\.starts\.includes\(getPositionForSide\(combat\)\) \|\| !canOpponentRespond\(move\)\) \{/);
   assert.match(app, /if \(!move \|\| !move\.starts\.includes\(getPositionForSide\(current\)\)\) return \{ \.\.\.current, phase: "selecting", selectedMoveId: null \};/);
   // ... and the rival chooses one where it starts, seen from the rival's side,
-  // or falls back to Protect Your Position, which starts everywhere.
+  // or falls back to Protect Your Position only when enabled in the Arena.
   assert.match(app, /const npcPosition = getPositionForSide\(combat, "opponent"\);/);
-  assert.match(app, /const npcMoveForTurn = chooseNpcMove\(combat\.npc, npcPosition, playerMoveForTurn\);/);
+  assert.match(app, /const npcMoveForTurn = shuffle\(npcResponses\(combat\.npc, npcPosition, playerMoveForTurn, arenaMoves\)\)\[0\];/);
   assert.match(app, /const fitting = known\.filter\(\(move\) => move\.starts\.includes\(position\) && isArenaCounterApplicable\(move, \{ position \}, opposingMove\)\);/);
-  assert.match(app, /return shuffle\(fitting\)\[0\] \?\? starterMoves\.find\(\(move\) => move\.id === "protect-position"\);/);
+  assert.match(app, /return fitting\.length \? fitting : known\.filter\(\(move\) => move\.id === "protect-position"\);/);
 
   // Every start of every technique, won by either athlete: the winner stood
   // in that start, the result says so, and only the clip start asks for the clip.

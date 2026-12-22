@@ -1,0 +1,83 @@
+import { createHmac, pbkdf2, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+
+const derive = promisify(pbkdf2);
+const origins = new Set(['https://jiuquest.com', 'https://www.jiuquest.com']);
+const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
+const sessionDuration = 30 * 60 * 1000;
+const failures = new Map();
+
+export function validChanges(availability, catalog) {
+  return Boolean(isObject(availability) && Object.entries(availability).every(([id, values]) =>
+    Object.hasOwn(catalog, id) && isObject(values) && Object.entries(values).every(([surface, flag]) =>
+      catalog[id].includes(surface) && typeof flag === 'boolean')));
+}
+
+function signature(expires, secret) {
+  return createHmac('sha256', secret).update('jiuquest-moves:' + expires).digest('hex');
+}
+
+function signedIn(auth, secret) {
+  const match = /^Bearer (\d{13})\.([a-f0-9]{64})$/.exec(auth);
+  return match && Number(match[1]) > Date.now()
+    && timingSafeEqual(Buffer.from(signature(match[1], secret)), Buffer.from(match[2]));
+}
+
+// Keep repeated bad codes from consuming unbounded work on a warm function instance.
+async function login(code, ip, verifier, secret) {
+  const now = Date.now();
+  for (const [key, item] of failures) if (item.until <= now) failures.delete(key);
+  const bucket = failures.get(ip) ?? { count: 0, until: now + 60000 };
+  if (bucket.count >= 5 || failures.size >= 2000) return { status: 429 };
+  bucket.count++;
+  failures.set(ip, bucket);
+  if (typeof code !== 'string' || !code || code.length > 256) return { status: 401 };
+  const [salt, expected] = verifier.split(':');
+  const actual = await derive(code, salt, 600000, 32, 'sha256');
+  if (!timingSafeEqual(actual, Buffer.from(expected, 'hex'))) return { status: 401 };
+  failures.delete(ip);
+  const expires = now + sessionDuration;
+  return { status: 200, body: { token: expires + '.' + signature(expires, secret) } };
+}
+
+export function settingsHandler({ read, write, catalog, env = process.env }) {
+  return async function handler(req, res) {
+    const reply = (status, body = {}) => res.status(status).json(body);
+    const origin = req.headers.origin;
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (origins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Max-Age', '600');
+    } else if (req.method !== 'GET') return reply(403);
+    if (req.method === 'OPTIONS') return res.status(204).end();
+
+    try {
+      if (req.method === 'GET') return reply(200, (await read()).snapshot);
+      if (!['POST', 'PUT'].includes(req.method)) return reply(405);
+      if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'])) return reply(415);
+      if (Number(req.headers['content-length']) > 16384) return reply(413);
+      const secret = env.ADMIN_SESSION_KEY;
+      const verifier = env.ADMIN_CODE_VERIFIER;
+      if (!/^[a-f0-9]{64}$/.test(secret) || !/^[a-f0-9]{32}:[a-f0-9]{64}$/.test(verifier)) return reply(503);
+      if (req.method === 'POST') {
+        const ip = req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress;
+        const result = await login(req.body?.code, ip, verifier, secret);
+        return reply(result.status, result.body);
+      }
+      if (!signedIn(req.headers.authorization, secret)) return reply(401);
+      const { availability, version } = req.body ?? {};
+      if (!Number.isSafeInteger(version) || version < 0 || !validChanges(availability, catalog)) return reply(400);
+      const current = await read();
+      if (current.snapshot.version !== version) return reply(409);
+      const updated = { availability, version: version + 1 };
+      if (!(await write(updated, current.etag))) return reply(409);
+      return reply(200, updated);
+    } catch {
+      return reply(503);
+    }
+  };
+}

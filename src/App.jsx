@@ -41,11 +41,11 @@ import {
   beltColors,
   beltLabels,
   BELTS,
-  moves,
   positionLabels,
-  starterMoves,
 } from "./data/curriculum";
-import { verifyAdminCode } from "./adminCode.js";
+import PublishMoves from './components/PublishMoves.jsx';
+import { isMoveVisible, hipTossStudy, preferredTechnique, visibleBlueProgress } from './moveAvailability.js';
+import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
 import {
   clampProgress,
   createFighter,
@@ -348,17 +348,32 @@ function App() {
   }, []);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
   const [view, setView] = useState("dashboard");
-  const [selectedBelt, setSelectedBelt] = useState("blue");
-  const [trainingSession, setTrainingSession] = useState(() => selectTrainingSession(
-    null,
-    allMoves.find((move) => move.id === "rear-naked-choke") ?? moves[0],
-    shuffle,
-  ));
-  const { moveId: selectedMoveId, order: trainingOrder, result: trainingResult } = trainingSession;
-  const setSelectedMoveId = (moveId) => {
-    const move = allMoves.find((item) => item.id === moveId) ?? moves[0];
-    setTrainingSession((current) => selectTrainingSession(current, move, shuffle));
+  const [adminToken, setAdminToken] = useState(null);
+  const shared = useMoveAvailability(adminToken, () => setAdminGateOpen(true));
+  const availability = shared.snapshot?.availability;
+  const visibleMoves = useMemo(() => {
+    const forPage = surface => availability ? allMoves.filter(move => isMoveVisible(availability, move, surface)) : [];
+    return { training: forPage('training'), arena: forPage('arena'), insights: forPage('insights') };
+  }, [availability]);
+  const { training: trainingMoves, arena: arenaMoves, insights: insightsMoves } = visibleMoves;
+  const showStudy = availability && isMoveVisible(availability, hipTossStudy, 'training');
+  const [trainingSession, setTrainingSession] = useState(null);
+  const selectedMove = preferredTechnique(trainingMoves, trainingSession?.moveId ?? 'rear-naked-choke', allMoves.find(move => move.id === trainingSession?.moveId)?.belt ?? 'blue');
+  const selectedBelt = selectedMove?.belt;
+  const selectedMoveId = selectedMove?.id;
+  const trainingBelts = BELTS.filter(belt => trainingMoves.some(move => move.belt === belt));
+  const beltMoves = trainingMoves.filter(move => move.belt === selectedBelt);
+  const selectMove = move => {
+    if (move) setTrainingSession(current => selectTrainingSession(current, move, shuffle));
   };
+  const setSelectedMoveId = id => selectMove(trainingMoves.find(move => move.id === id));
+  const setSelectedBelt = belt => selectMove(trainingMoves.find(move => move.belt === belt));
+  useEffect(() => {
+    if (!selectedMove) setTrainingSession(null);
+    else if (trainingSession?.moveId !== selectedMove.id) selectMove(selectedMove);
+  }, [selectedMove, trainingSession?.moveId]);
+  const trainingOrder = trainingSession?.order ?? [];
+  const trainingResult = trainingSession?.result;
   const setTrainingOrder = (update) => {
     setTrainingSession((current) => updateTrainingOrder(current, selectedMoveId, update));
   };
@@ -366,7 +381,7 @@ function App() {
     setTrainingSession((current) => updateTrainingResult(current, selectedMoveId, result));
   };
   const [adminGateOpen, setAdminGateOpen] = useState(false);
-  const [adminAuthed, setAdminAuthed] = useState(false);
+  const adminAuthed = Boolean(adminToken);
   const [adminCode, setAdminCode] = useState("");
   const [adminCheckStatus, setAdminCheckStatus] = useState("idle");
   const adminCheckRef = useRef(null);
@@ -395,18 +410,17 @@ function App() {
   );
   const beltStatus = useMemo(() => getBeltStatus(fighter), [fighter]);
   const trainingTotals = useMemo(() => getTrainingTotals(fighter), [fighter]);
-  const selectedMove = useMemo(
-    () => allMoves.find((move) => move.id === selectedMoveId) ?? moves[0],
-    [selectedMoveId],
-  );
-  const beltMoves = useMemo(
-    () => moves.filter((move) => move.belt === selectedBelt),
-    [selectedBelt],
-  );
   const unlockedMoves = useMemo(
-    () => allMoves.filter((move) => isMoveUnlocked(fighter, move)),
-    [fighter],
+    () => arenaMoves.filter((move) => isMoveUnlocked(fighter, move)),
+    [fighter, arenaMoves],
   );
+  useEffect(() => {
+    if (combat.phase !== 'ordering') return;
+    const move = unlockedMoves.find(item => item.id === combat.selectedMoveId);
+    if (move && canOpponentRespond(move)) return;
+    setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [] }));
+    notify('Arena availability changed. Choose another technique.', 'info');
+  }, [arenaMoves, unlockedMoves, combat.phase, combat.selectedMoveId, notify]);
   const musicTracks = useMemo(() => {
     const tracks = store.adminSettings.music?.tracks;
     return Array.isArray(tracks) && tracks.length ? tracks : defaultMusicTracks;
@@ -639,14 +653,15 @@ function App() {
   };
 
   const runTrainingTest = () => {
+    if (!selectedMove || selectedMove.id !== trainingSession?.moveId) return;
     const ratio = correctRatio(trainingOrder, selectedMove.steps);
     if (ratio === 1) {
       const next = Math.min(50, (fighter.progress?.[selectedMove.id] ?? 0) + 1);
       updateProgress(selectedMove.id, next);
       setTrainingResult({
         tone: "success",
-        title: next >= 5 ? "Technique unlocked for combat." : "Clean rep logged.",
-        message: `${selectedMove.name} is now ${next}/50. ${Math.max(0, 5 - next)} more clean reps until arena unlock.`,
+        title: next === 5 && arenaMoves.includes(selectedMove) && selectedMove.type !== 'basic' ? "Technique unlocked for combat." : "Clean rep logged.",
+        message: `${selectedMove.name} is now ${next}/50.`,
       });
       setTrainingOrder(shuffle(selectedMove.steps));
       return;
@@ -683,23 +698,30 @@ function App() {
   const submitAdminCode = async (event) => {
     event.preventDefault();
     if (adminCheckRef.current) return;
-    const check = verifyAdminCode(adminCode.trim());
+    const check = adminSession(adminCode.trim());
     adminCheckRef.current = check;
     setAdminCheckStatus("checking");
-    const accepted = await check.catch(() => false);
+    const accepted = await check.catch(err => err.status === 401 ? null : false);
     if (adminCheckRef.current !== check) return;
     if (!accepted) {
       adminCheckRef.current = null;
-      setAdminCheckStatus("rejected");
+      setAdminCheckStatus(accepted === null ? "rejected" : "unavailable");
       return;
     }
-    setAdminAuthed(true);
+    setAdminToken(accepted);
     closeAdminGate();
     setView("admin");
-    notify("Admin controls opened for this device.");
+    notify("Admin controls opened.");
   };
 
+  const canOpponentRespond = (move, from = combat, npc = combat.npc) =>
+    npcResponses(npc, getPositionForSide(from, "opponent"), move, arenaMoves).length > 0;
+
   const startCombat = (npc = combat.npc, startPosition = fighter.startPose) => {
+    if (!unlockedMoves.some((move) => move.starts.includes(startPosition) && canOpponentRespond(move, startPosition, npc))) {
+      notify("No exchange is available from this position. Choose another start or check Arena move availability.", "info");
+      return;
+    }
     setCombat({
       ...createCombatState(npc),
       active: true,
@@ -715,7 +737,7 @@ function App() {
   };
 
   const chooseCombatMove = (move) => {
-    if (!combat.active || combat.phase === "ordering" || !move.starts.includes(getPositionForSide(combat))) {
+    if (!combat.active || combat.phase !== "selecting" || !unlockedMoves.includes(move) || !move.starts.includes(getPositionForSide(combat)) || !canOpponentRespond(move)) {
       notify("That technique is unavailable from your current position.", "error");
       return;
     }
@@ -740,8 +762,13 @@ function App() {
   const resolveCombatTurn = () => {
     if (!combat.active || combat.phase !== "ordering" || !combat.selectedMoveId) return;
     const npcPosition = getPositionForSide(combat, "opponent");
-    const playerMoveForTurn = allMoves.find((move) => move.id === combat.selectedMoveId);
-    const npcMoveForTurn = chooseNpcMove(combat.npc, npcPosition, playerMoveForTurn);
+    const playerMoveForTurn = unlockedMoves.find((move) => move.id === combat.selectedMoveId);
+    const npcMoveForTurn = shuffle(npcResponses(combat.npc, npcPosition, playerMoveForTurn, arenaMoves))[0];
+    if (!playerMoveForTurn || !npcMoveForTurn) {
+      setCombat((current) => ({ ...current, phase: "selecting", selectedMoveId: null, order: [] }));
+      notify("This exchange is no longer available. Choose another move or starting position.", "info");
+      return;
+    }
     const npcScoreForTurn = scoreNpc({
       npc: combat.npc,
       move: npcMoveForTurn,
@@ -751,7 +778,7 @@ function App() {
     const resolutionTimestamp = Date.now();
     setCombat((current) => {
       if (!current.active || current.phase !== "ordering" || !current.selectedMoveId) return current;
-      const move = allMoves.find((item) => item.id === current.selectedMoveId);
+      const move = unlockedMoves.find((item) => item.id === current.selectedMoveId);
       if (!move || !move.starts.includes(getPositionForSide(current))) return { ...current, phase: "selecting", selectedMoveId: null };
       const npcMove = npcMoveForTurn;
       const playerCounterApplies = isArenaCounterApplicable(move, current, npcMove, "fighter");
@@ -989,7 +1016,7 @@ function App() {
             fighters={store.fighters}
             beltStatus={beltStatus}
             trainingTotals={trainingTotals}
-            selectedMove={selectedMove}
+            trainingMoves={trainingMoves}
             setStore={setStore}
             createNewFighter={createNewFighter}
             deleteFighter={deleteFighter}
@@ -1011,8 +1038,23 @@ function App() {
           />
         )}
 
-        {view === "training" && (
+        {!shared.snapshot && ['training', 'combat', 'progress'].includes(view) && (
+          <section className="panel" role="status">
+            {shared.error ? <>Move settings are unavailable. <button className="secondary-button" onClick={shared.refresh}>Retry</button></> : 'Loading moves…'}
+          </section>
+        )}
+        {view === "training" && shared.snapshot && !selectedMove && (
+          <section className="panel training-sidebar">
+            <h1>Skill Development</h1>
+            <p>No drills are available right now.</p>
+            {showStudy && <HipTossStudy fighter={fighter} opponent={selectedOpponent} />}
+          </section>
+        )}
+        {view === "training" && selectedMove && trainingSession?.moveId === selectedMove.id && (
           <Training
+            trainingBelts={trainingBelts}
+            showStudy={showStudy}
+            arenaEnabled={arenaMoves.includes(selectedMove)}
             fighter={fighter}
             opponent={selectedOpponent}
             beltStatus={beltStatus}
@@ -1028,7 +1070,7 @@ function App() {
           />
         )}
 
-        {view === "combat" && (
+        {view === "combat" && shared.snapshot && (
           <CombatArena
             fighter={fighter}
             beltStatus={beltStatus}
@@ -1037,6 +1079,7 @@ function App() {
             npcs={store.npcs}
             onOpponentChange={id => setStore(current => ({ ...current, selectedOpponentId: id }))}
             unlockedMoves={unlockedMoves}
+            canOpponentRespond={canOpponentRespond}
             chooseCombatMove={chooseCombatMove}
             resolveCombatTurn={resolveCombatTurn}
             startCombat={startCombat}
@@ -1055,10 +1098,11 @@ function App() {
           />
         )}
 
-        {view === "progress" && <ProgressLab fighter={fighter} beltStatus={beltStatus} />}
+        {view === "progress" && shared.snapshot && <ProgressLab fighter={fighter} beltStatus={beltStatus} insightsMoves={insightsMoves} />}
 
         {view === "admin" && adminAuthed && (
           <AdminPanel
+            shared={shared}
             store={store}
             setStore={setStore}
             setView={setView}
@@ -1088,6 +1132,7 @@ function App() {
               <Shield size={18} />
               {adminCheckStatus === "checking" ? "Checking…" : "Open Admin"}
             </button>
+            {adminCheckStatus === "unavailable" && <p className="form-error" role="alert">Unable to check the code. Please try again shortly.</p>}
             {adminCheckStatus === "rejected" && (
               <p id="admin-code-error" className="form-error" role="alert">Code not accepted.</p>
             )}
@@ -1250,7 +1295,7 @@ function Dashboard({
   fighters,
   beltStatus,
   trainingTotals,
-  selectedMove,
+  trainingMoves,
   setStore,
   createNewFighter,
   deleteFighter,
@@ -1259,8 +1304,8 @@ function Dashboard({
   startCombat,
 }) {
   const featuredMoves = ["take-the-back-mount", "rear-naked-choke", "guillotine-choke"].map((id) =>
-    allMoves.find((move) => move.id === id),
-  );
+    trainingMoves.find((move) => move.id === id),
+  ).filter(Boolean);
 
   return (
     <section className="dashboard-grid">
@@ -1385,6 +1430,7 @@ function Dashboard({
 
         <div className="panel quest-list">
           <h2>Technique Pipeline</h2>
+          {!featuredMoves.length && <p>No featured techniques available.</p>}
           {featuredMoves.map((move) => (
             <button
               type="button"
@@ -1590,7 +1636,20 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
   );
 }
 
+function HipTossStudy({ fighter, opponent }) {
+  const hipToss = gameplayClipViews(unrealClipMoveId('hip-toss'))[0];
+  return hipToss?.viewer ? (
+    <a className="unreal-clip-full-view" href={hipToss.viewer + (hipToss.appearance?.(fighter, opponent)?.fragment ?? '')} target="_blank" rel="noopener">
+      Hip Toss · Extra 3D study <span aria-hidden="true">↗</span>
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  ) : null;
+}
+
 function Training({
+  trainingBelts,
+  showStudy,
+  arenaEnabled,
   fighter,
   opponent,
   beltStatus,
@@ -1624,23 +1683,17 @@ function Training({
   const showingFilm = movementPreview && clipMoveId === STRAIGHT_ARM_LOCK_CLIP_ID;
   const showingStudy = movementPreview && !showingFilm && gameplayClipViews(clipMoveId)[0]?.kind === 'film'
     && chooseTechniquePicture({ clipMoveId, engine: renderer, search: window.location.search, views: gameplayClipViews }).kind === 'clip';
-  // Hip Toss is a standalone study, with no scored lesson or Arena move.
-  const hipToss = gameplayClipViews(unrealClipMoveId('hip-toss'))[0];
+
 
   return (
     <section className="training-grid">
       <div className="panel training-sidebar">
         <h1>Skill Development</h1>
-        <p>Train the step order until the technique becomes combat-ready. Five clean reps unlock the move. Fifty reps caps the efficiency bonus.</p>
-        {hipToss?.viewer && (
-          <a className="unreal-clip-full-view" href={hipToss.viewer + (hipToss.appearance?.(fighter, opponent)?.fragment ?? '')} target="_blank" rel="noopener">
-            Hip Toss · Extra 3D study <span aria-hidden="true">↗</span>
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        )}
+        <p>Practice the steps in order. Five clean reps unlock eligible techniques in the Arena. The efficiency bonus stops at 50 reps.</p>
+        {showStudy && <HipTossStudy fighter={fighter} opponent={opponent} />}
         <div className="belt-tabs" role="group" aria-label="Belt">
-          {BELTS.slice(1).map((belt) => (
-            <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => setSelectedBelt(belt)}>
+          {trainingBelts.map((belt) => (
+            <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => selectedBelt !== belt && setSelectedBelt(belt)}>
               <span style={{ background: beltColors[belt] }} />
               {beltLabels[belt]}
             </button>
@@ -1732,7 +1785,7 @@ function Training({
         </div>
         {lockedFullPath && (
           <div className="soon-banner">
-            Purple, brown, and black belt full programs are coming soon. These three shadow moves can still be drilled and unlocked for experimental combat.
+            Purple, brown, and black belt full programs are coming soon. You can practice the preview moves here.
           </div>
         )}
       </div>
@@ -1745,7 +1798,7 @@ function Training({
           </span>
           <Gauge size={28} />
         </div>
-        <ProgressBar value={(selectedProgress / 5) * 100} label={selectedProgress >= 5 ? "Arena unlocked" : `${Math.max(0, 5 - selectedProgress)} clean reps to unlock`} />
+        <ProgressBar value={(selectedProgress / 5) * 100} label={!arenaEnabled ? "Training only · Hidden in Arena" : isMoveUnlocked(fighter, selectedMove) ? "Arena unlocked" : `${Math.max(0, 5 - selectedProgress)} clean reps to unlock`} />
         <div className="order-stack" role="list" aria-label={`${selectedMove.name} step order`}>
           {trainingOrder.map((step, index) => (
             <div key={`${step}-${index}`} className="order-card" role="listitem">
@@ -1789,9 +1842,9 @@ function Training({
   );
 }
 
-function ProgressLab({ fighter, beltStatus }) {
-  const learned = moves.filter((move) => (fighter.progress?.[move.id] ?? 0) >= 5);
-  const blueMoves = moves.filter((move) => move.belt === "blue" && !move.preview);
+function ProgressLab({ fighter, beltStatus, insightsMoves }) {
+  const blue = visibleBlueProgress(fighter, insightsMoves);
+  const previewCount = belt => insightsMoves.filter(move => move.belt === belt && move.preview).length;
   const currentBeltIndex = BELTS.indexOf(beltStatus.belt);
   return (
     <section className="progress-grid">
@@ -1799,13 +1852,13 @@ function ProgressLab({ fighter, beltStatus }) {
         <FighterProfileArt fighter={fighter} beltStatus={beltStatus} className="progress-profile-art" />
         <div>
           <h1>{fighter.name}'s Rank Path</h1>
-          <p>{beltStatus.next}</p>
+          <p>{blue.total === beltStatus.blueTotal ? beltStatus.next : 'Rank reflects the full curriculum. Progress below covers visible techniques.'}</p>
           <div className="profile-art-tags">
             <span>{fighter.country}</span>
             <span>{beltLabels[beltStatus.belt]}</span>
           </div>
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
-          <ProgressBar value={beltStatus.blueRatio * 100} label={`${beltStatus.learnedBlue}/${beltStatus.blueTotal} blue-belt techniques learned`} />
+          {blue.total > 0 && <ProgressBar value={blue.percent} label={`${blue.learned}/${blue.total} blue-belt techniques learned`} />}
         </div>
       </div>
       <div className="panel belt-roadmap">
@@ -1817,15 +1870,16 @@ function ProgressLab({ fighter, beltStatus }) {
               {belt === "white"
                 ? `${beltStatus.stripes}/4 stripes`
                 : belt === "blue"
-                  ? `${learned.filter((move) => move.belt === "blue").length}/${blueMoves.length} learned`
-                  : "3 shadow moves available"}
+                  ? blue.total ? `${blue.learned}/${blue.total} learned` : "No visible moves"
+                  : `${previewCount(belt)} preview moves`}
             </small>
           </div>
         ))}
       </div>
       <div className="panel progress-table">
         <h2>Technique Efficiency</h2>
-        {moves.map((move) => {
+        {!insightsMoves.length && <p>No techniques are currently shown in Insights.</p>}
+        {insightsMoves.map((move) => {
           const count = fighter.progress?.[move.id] ?? 0;
           return (
             <div key={move.id} className="progress-row" data-category={move.category} data-belt={move.belt}>
@@ -1852,7 +1906,7 @@ function ProgressLab({ fighter, beltStatus }) {
   );
 }
 
-function AdminPanel({ store, setStore, setView }) {
+function AdminPanel({ store, setStore, setView, shared }) {
   const [adminMode, setAdminMode] = useState("console");
   const music = store.adminSettings.music ?? defaultAdminSettings.music;
   const tracks = Array.isArray(music.tracks) && music.tracks.length ? music.tracks : defaultMusicTracks;
@@ -1967,7 +2021,7 @@ function AdminPanel({ store, setStore, setView }) {
       <div className="panel admin-hero">
         <div>
           <h1>Admin Console</h1>
-          <p>Tune rivals, music, move weighting, and scenario math without touching the code.</p>
+          <p>Publish move availability for everyone. Rival, music and scoring settings stay on this device.</p>
         </div>
         <div className="admin-actions">
           <button className="primary-button" onClick={() => setAdminMode("music")}>
@@ -1980,6 +2034,8 @@ function AdminPanel({ store, setStore, setView }) {
           </button>
         </div>
       </div>
+
+      <PublishMoves shared={shared} />
 
       <div className="panel">
         <h2>Algorithm Weights</h2>
@@ -2387,15 +2443,15 @@ function createCombatState(npc) {
   };
 }
 
-function chooseNpcMove(npc, position, opposingMove) {
-  const known = allMoves.filter((move) => {
+function npcResponses(npc, position, opposingMove, arenaMoves) {
+  const known = arenaMoves.filter((move) => {
     if (move.belt === "white") return true;
     const beltRank = BELTS.indexOf(move.belt);
     const npcRank = BELTS.indexOf(npc.belt);
     return beltRank <= Math.max(1, npcRank + 1) && !move.preview;
   });
   const fitting = known.filter((move) => move.starts.includes(position) && isArenaCounterApplicable(move, { position }, opposingMove));
-  return shuffle(fitting)[0] ?? starterMoves.find((move) => move.id === "protect-position");
+  return fitting.length ? fitting : known.filter((move) => move.id === "protect-position");
 }
 
 function scoreMove({ move, fighter, position, order, settings, belt }) {

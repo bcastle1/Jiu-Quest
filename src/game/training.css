@@ -16,9 +16,9 @@
 }
 .app-shell.jq-game .training-sidebar > p { font-size: 0.93rem; }
 
-/* Belt tabs: one row of four. */
+/* Wrap when the optional white belt drills are visible. */
 .app-shell.jq-game .belt-tabs {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(3.6rem, 1fr));
   gap: 4px;
   margin: 0.9rem 0;
 }

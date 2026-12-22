@@ -1,0 +1,175 @@
+.move-availability {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+  container-type: inline-size;
+}
+
+/* A wide slider elsewhere in the console must not push Insights off a phone. */
+@media (max-width: 980px) {
+  .admin-grid:has(.move-availability) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.move-availability h2 + p {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.availability-publish,
+.availability-publish > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.availability-publish p {
+  flex: 1 1 18rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.availability-publish [data-state="published"] { color: var(--green); }
+.availability-publish [data-state="draft"] { color: var(--gold-strong); }
+.availability-publish :is([data-state="failed"], [data-state="unavailable"], [data-state="expired"], [data-state="conflict"]) {
+  color: #ffa5ab;
+}
+@container (max-width: 34rem) {
+  .availability-publish > div { width: 100%; }
+  .availability-publish button { flex-grow: 1; }
+}
+
+.availability-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 24rem) minmax(7.2rem, 10rem);
+  gap: 0.6rem;
+}
+.availability-filters label { position: relative; }
+.availability-filters svg {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  translate: 0 -50%;
+  color: var(--subtle);
+  pointer-events: none;
+}
+.availability-filters input { padding-left: 2.25rem; }
+
+.availability-scroll {
+  max-height: clamp(15rem, 52vh, 34rem);
+  overflow: auto;
+  scroll-padding-top: 4rem;
+  scrollbar-color: var(--line-cool) var(--jq-well);
+  border: 1px solid var(--line);
+  border-radius: var(--jq-r-row);
+  background: var(--jq-well);
+}
+.availability-scroll table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  font-size: 0.95rem;
+}
+.availability-scroll th,
+.availability-scroll td {
+  padding: 0;
+  border-bottom: 1px solid var(--jq-hair);
+}
+.availability-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: clamp(3.3rem, 17%, 12rem);
+  background: var(--panel-strong);
+  border-bottom-color: var(--jq-line-plate);
+  color: var(--gold-strong);
+  font: 600 1.05rem/1.2 var(--display);
+}
+.availability-scroll th:first-child {
+  width: auto;
+  padding: 0.65rem 0.9rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.availability-scroll tbody th { font-weight: 500; }
+.availability-scroll small {
+  display: block;
+  color: var(--muted);
+  font: 0.8rem/1.25 system-ui, sans-serif;
+  margin-top: 0.2rem;
+}
+.availability-scroll small i {
+  display: inline-block;
+  margin-right: 0.4rem;
+  width: 1.1rem;
+  height: 0.4rem;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--line-cool);
+  vertical-align: 0.1em;
+}
+.availability-scroll td {
+  text-align: center;
+  color: var(--muted);
+}
+.availability-scroll td[colspan] { padding: 1.5rem 0.5rem; }
+.availability-scroll tbody tr:last-child > * { border-bottom: 0; }
+.availability-scroll tbody tr:is(:hover, :focus-within) { background: var(--panel-strong); }
+
+.availability-scroll button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: var(--jq-tap);
+  min-width: var(--jq-tap);
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: var(--jq-r-row);
+}
+.availability-scroll button span {
+  width: 1.6rem;
+  text-align: left;
+  font-size: 0.86rem;
+}
+.availability-scroll button i {
+  display: flex;
+  width: 40px;
+  padding: 3px;
+  background: var(--jq-well);
+  border: 1px solid var(--subtle);
+  border-radius: 20px;
+}
+.availability-scroll button i::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.availability-scroll [aria-checked="true"] { color: var(--gold-strong); }
+.availability-scroll [aria-checked="true"] i {
+  justify-content: end;
+  background: var(--gold);
+  border-color: var(--gold-strong);
+  color: var(--gold-ink);
+}
+
+@container (max-width: 34rem) {
+  .availability-filters { grid-template-columns: minmax(0, 1fr) 7.5rem; }
+  .availability-scroll th:first-child { padding: 0.65rem 0.5rem; }
+  .availability-scroll thead th { font-size: 0.94rem; }
+  .availability-scroll tbody th { font-size: 0.87rem; }
+  .availability-scroll button span,
+  .availability-scroll small span { display: none; }
+}
+@container (max-width: 20rem) {
+  .availability-filters { grid-template-columns: minmax(0, 1fr); }
+  .availability-scroll thead th:not(:first-child) { width: 3rem; }
+  .availability-scroll thead th { font-size: 0.86rem; }
+  .availability-scroll small { font-size: 0.74rem; }
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, BookOpen, Check, Play, RotateCcw, Shield, Swords, Trophy } from "lucide-react";
 import { TechniqueStep } from './TechniqueText.js';
-import { allMoves, beltLabels, trainingStartPositions } from "../data/curriculum.js";
+import { beltLabels, trainingStartPositions } from "../data/curriculum.js";
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
 import IllustratedTechnique from './IllustratedTechnique.jsx';
 import { usesIllustrations } from '../unreal/gameplayClips.js';
@@ -59,6 +59,7 @@ export default function CombatArenaView({
   setCombat,
   npcs,
   unlockedMoves,
+  canOpponentRespond,
   chooseCombatMove,
   resolveCombatTurn,
   startCombat,
@@ -86,15 +87,14 @@ export default function CombatArenaView({
   const opponent = combat.npc;
   const position = getPositionForSide(combat, "fighter");
   const positionLabel = getArenaPositionLabel(combat);
-  const selectedMove = allMoves.find((move) => move.id === combat.selectedMoveId);
-  const protectPosition = allMoves.find((move) => move.id === "protect-position");
-  const learnedMoves = [...new Map([...unlockedMoves, ...(protectPosition ? [protectPosition] : [])].map((move) => [move.id, move])).values()];
-  const fittingMoves = learnedMoves.filter((move) => startsFrom(move, position));
-  const unavailableMoves = learnedMoves.filter((move) => !startsFrom(move, position));
+  const selectedMove = unlockedMoves.find((move) => move.id === combat.selectedMoveId);
+  const fittingMoves = unlockedMoves.filter((move) => startsFrom(move, position) && canOpponentRespond(move));
+  const unavailableMoves = unlockedMoves.filter((move) => !startsFrom(move, position));
+  const canStartFrom = (start) => unlockedMoves.some((move) => startsFrom(move, start) && canOpponentRespond(move, start));
   const isOrdering = combat.active && combat.phase === "ordering";
   const canChoose = combat.active && combat.phase === "selecting";
   const isFinished = combat.phase === "finished" || combat.result?.finished === true;
-  const canStart = !combat.active || isFinished;
+  const canStart = !combat.active || isFinished || (canChoose && !fittingMoves.length);
   const selectedOrder = combat.order ?? [];
   const unityPlayback = resolveArenaUnityPlayback(combat.result);
   // The Unreal clip the settled exchange asks for. Every technique has a clip
@@ -313,7 +313,7 @@ export default function CombatArenaView({
           <h1>Grappling arena</h1>
           <p>Choose your technique. See who earns control.</p>
         </div>
-        <button type="button" className="ghost-button" title="Restart match" onClick={restart}>
+        <button type="button" className="ghost-button" title="Restart match" disabled={!canStartFrom(combat.startPosition ?? "standing")} onClick={restart}>
           <RotateCcw size={16} />Restart match
         </button>
       </div>
@@ -414,14 +414,14 @@ export default function CombatArenaView({
                 <select aria-label="Choose opponent" value={opponent.id} onChange={changeOpponent}>
                   {npcs.map((npc) => <option key={npc.id} value={npc.id}>{npc.name} · {beltLabels[npc.belt] ?? npc.belt}</option>)}
                 </select>
-                <button type="button" className="primary-button" onClick={() => begin("standing")}><Play size={15} />Standing Start</button>
-                <button type="button" className="secondary-button" onClick={() => begin("kneeling")}>Kneeling Start</button>
+                <button type="button" className="primary-button" disabled={!canStartFrom("standing")} onClick={() => begin("standing")}><Play size={15} />Standing Start</button>
+                <button type="button" className="secondary-button" disabled={!canStartFrom("kneeling")} onClick={() => begin("kneeling")}>Kneeling Start</button>
                 <label className="position-start-choice">Your starting position
                   <select aria-label="Your starting position" value={positionStart} onChange={(event) => setPositionStart(event.target.value)}>
-                    {trainingStartPositions.map((position) => <option key={position} value={position}>{getArenaPositionLabel(position)}</option>)}
+                    {trainingStartPositions.map((position) => <option key={position} value={position} disabled={!canStartFrom(position)}>{getArenaPositionLabel(position)}</option>)}
                   </select>
                 </label>
-                <button type="button" className="secondary-button" onClick={() => begin(positionStart)}>Position Start</button>
+                <button type="button" className="secondary-button" disabled={!canStartFrom(positionStart)} onClick={() => begin(positionStart)}>Position Start</button>
               </>
             ) : isOrdering ? (
               <>
@@ -448,7 +448,9 @@ export default function CombatArenaView({
             <div className="combat-group">
               <h3>Available from this position · {fittingMoves.length}</h3>
               {fittingMoves.map((move) => renderTechnique(move, true))}
-              {!fittingMoves.length && <p className="arena-help">No learned techniques start from this position. Train more responses to expand your options.</p>}
+              {!fittingMoves.length && <p className="arena-help">{unlockedMoves.length
+                ? "No exchange is available to both fighters here. Choose a different starting position or check Arena move availability."
+                : "No unlocked moves are enabled in the Arena. Check move availability or train a new technique."}</p>}
             </div>
             {unavailableMoves.length > 0 && <details className="unavailable-techniques">
               <summary>Other positions · {unavailableMoves.length}</summary>

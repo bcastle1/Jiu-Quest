@@ -1,4 +1,4 @@
-// This gate opens device-local settings on the static site.
+// Local development only. The published site checks the code on the settings service.
 export async function verifyAdminCode(code, verifier = import.meta.env.VITE_ADMIN_CODE_VERIFIER) {
   if (!code || !/^[a-f0-9]{32}:[a-f0-9]{64}$/.test(verifier)) return false;
   const [salt, expected] = verifier.split(":");
