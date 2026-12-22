@@ -10,16 +10,34 @@ export const MUSIC_INTENSITY_LEVELS = [1, 2, 3];
 export const SOUNDTRACK_ID = "soundtrack";
 export const SOUNDTRACK_TITLE = "JiuQuest soundtrack";
 
-// The soundtrack: the song each screen plays and how intense it is (1 low, 2 medium, 3 full).
-// Screens not named here play what the home screen plays.
+// Keep each chosen arrangement when a player carries a song to another screen.
+const MIX_LABELS = ["", "Low", "Medium", "Full"];
+const SONG_MIX = new Map([
+  ["fist-fight", 1],
+  ["in-the-storm", 2],
+  ["sneak-attack", 1],
+  ["binder", 1],
+  ["homebound", 1],
+  ["momentum-shift", 1],
+  ["time-crunch", 1],
+  ["clutch-kick", 1],
+  ["dreamscape", 1],
+  ["midnight", 1],
+  ["skunkworks", 1],
+  ["fight", 3],
+  ["recollect", 3],
+  ["working", 3],
+]);
+
+// Screens not named here use the home song.
 const PAGE_SOUNDTRACK = {
-  dashboard: { song: "fist-fight", level: 2 },
-  profile: { song: "in-the-storm", level: 3 },
-  training: { song: "sneak-attack", level: 1 },
-  grappling: { song: "sneak-attack", level: 1 },
-  combat: { song: "binder", level: 3 },
+  dashboard: "fist-fight",
+  profile: "in-the-storm",
+  training: "sneak-attack",
+  grappling: "clutch-kick",
+  combat: "time-crunch",
 };
-const HOME_PAGE = "dashboard";
+const pageSong = (view) => Object.hasOwn(PAGE_SOUNDTRACK, view) ? PAGE_SOUNDTRACK[view] : PAGE_SOUNDTRACK.dashboard;
 
 const TRACK_ID = /^[a-z0-9][a-z0-9-]{0,60}$/;
 const PACK_FILE = /^[a-z0-9][a-z0-9.-]{0,90}\.jqm$/;
@@ -46,12 +64,13 @@ function licensedTrack(entry, base) {
     urls[level] = `${base}${file}`;
   }
   const credit = typeof entry.credit === "string" ? entry.credit : "";
+  const mood = typeof entry.mood === "string" && entry.mood ? entry.mood : credit;
   return {
     id: `licensed-${id}`,
     song: id,
     title: title.trim(),
     bpm: Number(entry.bpm) || 0,
-    mood: typeof entry.mood === "string" && entry.mood ? entry.mood : credit,
+    mood: [mood, MIX_LABELS[SONG_MIX.get(id)]].filter(Boolean).join(" · "),
     credit,
     collection: typeof entry.collection === "string" ? entry.collection : "",
     licensed: true,
@@ -79,10 +98,12 @@ export function playerTrackList(licensedTracks, savedTracks) {
   return [...licensedTracks, ...savedTracks.filter((track) => track.playerEnabled !== false && !licensedIds.has(track.id))];
 }
 
-// How intense a screen is, whatever licensed song is playing on it.
+// Tracks without a chosen arrangement follow the screen's default intensity.
 export function pageMusicLevel(view) {
-  return (PAGE_SOUNDTRACK[view] ?? PAGE_SOUNDTRACK[HOME_PAGE]).level;
+  return SONG_MIX.get(pageSong(view)) ?? 1;
 }
+
+const licensedLevel = (track, view) => SONG_MIX.get(track.song) ?? pageMusicLevel(view);
 
 // The game's own synth pulse keeps the tempo it always had on each screen: fastest in the
 // Arena, on the beat in Training, slow everywhere else. (A hosted file has one level.)
@@ -94,9 +115,9 @@ export function pulseLevel(view) {
 // A song the build does not carry is replaced by the first one it does.
 export function pageMusic(view, licensedTracks) {
   if (!licensedTracks.length) return null;
-  const page = PAGE_SOUNDTRACK[view] ?? PAGE_SOUNDTRACK[HOME_PAGE];
-  const track = licensedTracks.find((candidate) => candidate.song === page.song) ?? licensedTracks[0];
-  return { track, level: page.level };
+  const song = pageSong(view);
+  const track = licensedTracks.find((candidate) => candidate.song === song) ?? licensedTracks[0];
+  return { track, level: licensedLevel(track, view) };
 }
 
 // Every song and level the soundtrack can ask for, once each: what to fetch ahead.
@@ -110,11 +131,9 @@ export function soundtrackMusic(licensedTracks) {
 // What should be playing on a screen.
 //   selectedId  the saved choice: SOUNDTRACK_ID, or the id of a song the player keeps everywhere
 //   pagePickId  a song picked for this screen only (it is forgotten when the screen changes)
-// A chosen licensed song plays at the screen's own level; one of the game's own tracks keeps
-// the levels it always had. Without licensed songs there is no soundtrack and the selected
-// saved track plays.
+// Licensed songs keep their mix. The game's own tracks keep their original pulse levels.
 export function resolveMusic({ view, licensedTracks, playerTracks, selectedId, pagePickId }) {
-  const levelFor = (track) => (track?.licensed ? pageMusicLevel(view) : pulseLevel(view));
+  const levelFor = (track) => (track?.licensed ? licensedLevel(track, view) : pulseLevel(view));
   const chosenId = pagePickId ?? (selectedId === SOUNDTRACK_ID ? null : selectedId);
   const chosen = chosenId ? playerTracks.find((track) => track.id === chosenId) : null;
   if (chosen) return { mode: "song", track: chosen, level: levelFor(chosen) };

@@ -51,13 +51,28 @@ function toneLoop(hz, loopSeconds) {
   for (let index = 0; index < total; index += 1) wav.writeInt16LE(Math.round(Math.sin(2 * Math.PI * hz * ((index / rate) - PREROLL)) * 12000), 44 + index * 2);
   return new Uint8Array(wav);
 }
-const SONGS = {
-  'fist-fight': { id: 'fist-fight', title: 'Fist Fight', loopSeconds: 2, tones: { 1: 220, 2: 330, 3: 440 } },
-  'in-the-storm': { id: 'in-the-storm', title: 'In The Storm', loopSeconds: 3, tones: { 1: 200, 2: 300, 3: 400 } },
-  'sneak-attack': { id: 'sneak-attack', title: 'Sneak Attack', loopSeconds: 2.5, tones: { 1: 240, 2: 360, 3: 480 } },
-  binder: { id: 'binder', title: 'Binder', loopSeconds: 4, tones: { 1: 250, 2: 375, 3: 500 } },
-};
-const SONG_LIST = Object.values(SONGS);
+// Each pitch names just one song and level. Keep the expected mixes independent of the app.
+function testSong(id, title, level, pitch, loopSeconds = 2) {
+  return { id, title, level, loopSeconds, tones: { 1: pitch, 2: pitch + 10, 3: pitch + 20 } };
+}
+const SONG_LIST = [
+  testSong('fist-fight', 'Fist Fight', 1, 200),
+  testSong('in-the-storm', 'In The Storm', 2, 230, 3),
+  testSong('sneak-attack', 'Sneak Attack', 1, 260, 2.5),
+  testSong('binder', 'Binder', 1, 290, 4),
+  testSong('homebound', 'Homebound', 1, 320),
+  testSong('momentum-shift', 'Momentum Shift', 1, 350),
+  testSong('time-crunch', 'Time Crunch', 1, 380, 3.5),
+  testSong('clutch-kick', 'Clutch Kick', 1, 410, 3),
+  testSong('dreamscape', 'Dreamscape', 1, 440),
+  testSong('midnight', 'Midnight', 1, 470),
+  testSong('skunkworks', 'Skunkworks', 1, 500),
+  testSong('fight', 'Fight', 3, 530),
+  testSong('recollect', 'Recollect', 3, 560),
+  testSong('working', 'Working', 3, 590),
+];
+const SONGS = Object.fromEntries(SONG_LIST.map((song) => [song.id, song]));
+const adaptive = testSong('adaptive', 'Adaptive', null, 620);
 const SONG_TITLES = SONG_LIST.map((song) => song.title);
 const packs = new Map();
 const testIndex = (songs, missing = []) => ({
@@ -68,7 +83,7 @@ const testIndex = (songs, missing = []) => ({
     files: Object.fromEntries([1, 2, 3].map((level) => [level, `${song.id}.${level}${missing.includes(`${song.id}.${level}`) ? '.missing' : ''}.jqm`])),
   })),
 });
-for (const song of SONG_LIST) for (const level of [1, 2, 3]) packs.set(`${song.id}.${level}.jqm`, encodeMusicPack(toneLoop(song.tones[level], song.loopSeconds), 1000 + level));
+for (const song of [...SONG_LIST, adaptive]) for (const level of [1, 2, 3]) packs.set(`${song.id}.${level}.jqm`, encodeMusicPack(toneLoop(song.tones[level], song.loopSeconds), 1000 + level));
 
 async function staticSite() {
   await stat(resolve(root, 'index.html'));
@@ -228,15 +243,18 @@ async function soundtrackFollowsTheScreens() {
   assert.deepEqual(await menuEntries(), [`*${SOUNDTRACK_TITLE}`, ...SONG_TITLES, ...SAVED_TRACKS], 'the soundtrack leads the menu and is selected, then the songs, then the saved tracks');
   await openMenu();
   assert.equal(await keepOption().isChecked(), true, 'a picked song is kept on every screen unless the player says otherwise');
+  const labels = await page.locator('.player-track-menu button em').allTextContents();
+  const mixes = [null, 'Low', 'Medium', 'Full'];
+  assert.deepEqual(labels.slice(1, SONG_LIST.length + 1).map((label) => label.split(' · ').at(-1)), SONG_LIST.map((song) => mixes[song.level]), 'the menu identifies the selected mix of each licensed song');
   await closeMenu();
 
   await turnMusicOn();
   let voices = await started(1, 'the home song starts');
-  assertVoice(voices[0], SONGS['fist-fight'], 2, clocks, 'home: Fist Fight, medium');
+  assertVoice(voices[0], SONGS['fist-fight'], 1, clocks, 'home: Fist Fight, low');
 
   await goTo('Profile');
   voices = await started(2, 'the profile song starts');
-  assertVoice(voices[1], SONGS['in-the-storm'], 3, clocks, 'profile: In The Storm, full');
+  assertVoice(voices[1], SONGS['in-the-storm'], 2, clocks, 'profile: In The Storm, medium');
   assert.ok(close(voices[0].stop, voices[1].start.when + SONG_FADE_OUT_SECONDS + 0.05), 'the song before it stops when its fade-out is over');
   await shows('In The Storm', 'profile');
 
@@ -244,27 +262,29 @@ async function soundtrackFollowsTheScreens() {
   voices = await started(3, 'the training song starts');
   assertVoice(voices[2], SONGS['sneak-attack'], 1, clocks, 'training: Sneak Attack, low');
   await goTo('Lab');
-  await page.waitForTimeout(350);
-  assert.equal((await sources()).length, 3, 'the Lab is part of training: the song carries on untouched');
+  voices = await started(4, 'the Lab song starts');
+  assertVoice(voices[3], SONGS['clutch-kick'], 1, clocks, 'Lab: Clutch Kick, low');
+  await shows('Clutch Kick', 'the Lab');
 
   await goTo('Arena');
-  voices = await started(4, 'the Arena song starts');
-  assertVoice(voices[3], SONGS.binder, 3, clocks, 'Arena: Binder, full');
+  voices = await started(5, 'the Arena song starts');
+  assertVoice(voices[4], SONGS['time-crunch'], 1, clocks, 'Arena: Time Crunch, low');
+  await shows('Time Crunch', 'the Arena');
   await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
   await page.waitForTimeout(350);
-  assert.equal((await sources()).length, 4, 'starting a match does not touch the Arena song');
+  assert.equal((await sources()).length, 5, 'starting a match does not touch the Arena song');
 
   // Home again, after the home song has had time to go round at least once: Fist Fight is
   // where it would have been had it played all along.
   await soon(page.waitForFunction(([startedAt, loopSeconds]) => window.__music.context.currentTime - startedAt > loopSeconds + 0.3, [clocks.get('fist-fight'), SONGS['fist-fight'].loopSeconds]), 'the home song has had time to go round');
   await goTo('Overview');
-  voices = await started(5, 'the home song comes back');
-  assertVoice(voices[4], SONGS['fist-fight'], 2, clocks, 'home again');
-  assert.ok(voices[4].start.when - clocks.get('fist-fight') > SONGS['fist-fight'].loopSeconds, 'by now the home song has gone round at least once');
+  voices = await started(6, 'the home song comes back');
+  assertVoice(voices[5], SONGS['fist-fight'], 1, clocks, 'home again');
+  assert.ok(voices[5].start.when - clocks.get('fist-fight') > SONGS['fist-fight'].loopSeconds, 'by now the home song has gone round at least once');
   await shows('Fist Fight', 'home again');
   await goTo('Insights');
   await page.waitForTimeout(350);
-  assert.equal((await sources()).length, 5, 'a screen the soundtrack does not name plays the home song: nothing changes');
+  assert.equal((await sources()).length, 6, 'a screen the soundtrack does not name plays the home song: nothing changes');
   const audio = await audioState();
   assert.deepEqual([audio.contexts, audio.state], [1, 'running'], 'one audio context carried all of it');
   assert.equal(audio.reachSpeakers, 1, 'and it is wired to the speakers, once: through the master volume');
@@ -284,21 +304,22 @@ async function pickedSongFollowsTheOption() {
   let clocks = new Map();
   await turnMusicOn();
   let voices = await started(1, 'the home song starts');
-  assertVoice(voices[0], SONGS['fist-fight'], 2, clocks, 'home');
+  assertVoice(voices[0], SONGS['fist-fight'], 1, clocks, 'home');
 
   // Kept on every screen (the option as it comes).
   await chooseTrack('Binder');
   voices = await started(2, 'the picked song starts');
-  assertVoice(voices[1], SONGS.binder, 2, clocks, 'a picked song plays at the screen\'s own level: medium at home');
+  assertVoice(voices[1], SONGS.binder, 1, clocks, 'Binder plays at low intensity');
   await shows('Binder', 'picked');
   assert.deepEqual(await savedMusic(), { selected: 'licensed-binder', keep: undefined });
-  await goTo('Training');
-  voices = await started(3, 'the picked song changes level');
-  assertVoice(voices[2], SONGS.binder, 1, clocks, 'the same song in training, low');
-  assert.ok(close(voices[1].stop, voices[2].start.when + MUSIC_FADE_SECONDS + 0.05), 'two levels of one song crossfade over the level fade');
-  await goTo('Arena');
-  voices = await started(4, 'the picked song changes level again');
-  assertVoice(voices[3], SONGS.binder, 3, clocks, 'the same song in the Arena, full');
+  for (const view of ['Profile', 'Training', 'Lab', 'Arena']) {
+    await goTo(view);
+    await shows('Binder', view);
+    await page.waitForTimeout(300);
+    voices = await sources();
+    assert.equal(voices.length, 2, `Binder keeps its low mix without restarting on ${view}`);
+    assert.equal(voices[1].stop, null, 'the picked song keeps playing');
+  }
   assert.deepEqual((await menuEntries()).filter((entry) => entry.startsWith('*')), ['*Binder'], 'the menu marks the picked song');
 
   // It is still the choice after a reload.
@@ -307,7 +328,7 @@ async function pickedSongFollowsTheOption() {
   clocks = new Map();
   await turnMusicOn();
   voices = await started(1, 'the picked song starts after a reload');
-  assertVoice(voices[0], SONGS.binder, 2, clocks, 'after a reload');
+  assertVoice(voices[0], SONGS.binder, 1, clocks, 'after a reload');
 
   // Switching the option off: the song stays for this screen, and the soundtrack is back on the next.
   await setKeep(false);
@@ -317,37 +338,38 @@ async function pickedSongFollowsTheOption() {
   assert.deepEqual(await savedMusic(), { selected: 'soundtrack', keep: false });
   await goTo('Profile');
   voices = await started(2, 'the soundtrack comes back on the next screen');
-  assertVoice(voices[1], SONGS['in-the-storm'], 3, clocks, 'profile, back on the soundtrack');
+  assertVoice(voices[1], SONGS['in-the-storm'], 2, clocks, 'profile, back on the soundtrack');
   assert.deepEqual((await menuEntries()).filter((entry) => entry.startsWith('*')), [`*${SOUNDTRACK_TITLE}`]);
 
   // With the option off, a pick lasts until the screen changes, and is not saved as the choice.
   await chooseTrack('Sneak Attack');
   voices = await started(3, 'a song picked for this screen starts');
-  assertVoice(voices[2], SONGS['sneak-attack'], 3, clocks, 'picked on the profile screen, full');
+  assertVoice(voices[2], SONGS['sneak-attack'], 1, clocks, 'picked on the profile screen, low');
   assert.deepEqual(await savedMusic(), { selected: 'soundtrack', keep: false });
   assert.deepEqual((await menuEntries()).filter((entry) => entry.startsWith('*')), ['*Sneak Attack']);
   await goTo('Arena');
   voices = await started(4, 'the Arena song takes over');
-  assertVoice(voices[3], SONGS.binder, 3, clocks, 'the Arena, back on the soundtrack');
+  assertVoice(voices[3], SONGS['time-crunch'], 1, clocks, 'the Arena, back on the soundtrack');
   // Coming back to the screen where the pick was made does not bring it back.
   await goTo('Profile');
   voices = await started(5, 'the profile song plays');
-  assertVoice(voices[4], SONGS['in-the-storm'], 3, clocks, 'profile again: its own song, not the earlier pick');
+  assertVoice(voices[4], SONGS['in-the-storm'], 2, clocks, 'profile again: its own song, not the earlier pick');
 
   // Switching the option on while a pick is playing makes that song the choice everywhere.
   await chooseTrack('Fist Fight');
   voices = await started(6, 'another pick starts');
-  assertVoice(voices[5], SONGS['fist-fight'], 3, clocks, 'another pick on the profile screen, full');
+  assertVoice(voices[5], SONGS['fist-fight'], 1, clocks, 'another pick on the profile screen, low');
   await setKeep(true);
   assert.deepEqual(await savedMusic(), { selected: 'licensed-fist-fight', keep: true });
   await goTo('Training');
-  voices = await started(7, 'the kept song changes level');
-  assertVoice(voices[6], SONGS['fist-fight'], 1, clocks, 'the kept song in training');
+  await shows('Fist Fight', 'the kept song in training');
+  await page.waitForTimeout(300);
+  assert.equal((await sources()).length, 6, 'the kept song plays through the screen change');
 
   // The soundtrack entry puts the game back in charge.
   await chooseTrack(SOUNDTRACK_TITLE);
-  voices = await started(8, 'the soundtrack is chosen again');
-  assertVoice(voices[7], SONGS['sneak-attack'], 1, clocks, 'training on the soundtrack');
+  voices = await started(7, 'the soundtrack is chosen again');
+  assertVoice(voices[6], SONGS['sneak-attack'], 1, clocks, 'training on the soundtrack');
   assert.deepEqual(await savedMusic(), { selected: 'soundtrack', keep: true });
 
   // A saved track can be the kept song too: it replaces the licensed voices, and survives a reload.
@@ -363,7 +385,26 @@ async function pickedSongFollowsTheOption() {
   await context.close();
 }
 
-// ---- The track menu a build with licensed music has: nine rows and the option, by keyboard and by touch ----
+// A song outside the curated list still crossfades between the levels of the two screens.
+async function unassignedSongFollowsScreenIntensity() {
+  const context = await open(testIndex([adaptive]));
+  const clocks = new Map();
+  await shows(adaptive.title, 'the first licensed song is the fallback');
+  await chooseTrack(adaptive.title);
+  await turnMusicOn();
+  let voices = await started(1, 'the unassigned song starts');
+  assertVoice(voices[0], adaptive, 1, clocks, 'low at home');
+  await goTo('Profile');
+  voices = await started(2, 'the same song changes level');
+  assertVoice(voices[1], adaptive, 2, clocks, 'medium in profile');
+  assert.ok(close(voices[0].stop, voices[1].start.when + MUSIC_FADE_SECONDS + 0.05), 'two levels of one song crossfade over the level fade');
+  await goTo('Training');
+  voices = await started(3, 'the same song returns to low');
+  assertVoice(voices[2], adaptive, 1, clocks, 'low in training');
+  await context.close();
+}
+
+// ---- The complete track menu and the keep option, by keyboard and by touch ----
 async function soundtrackMenuWorks(size) {
   const context = await open(testIndex(SONG_LIST), { size });
   await shows('Fist Fight', 'on the home screen');
@@ -432,12 +473,26 @@ async function soundtrackMenuWorks(size) {
     // A row chosen with Enter closes the menu, names the song on the button and keeps focus there.
     await page.keyboard.press('Enter');
     await page.locator('.player-track-menu').waitFor();
-    for (let index = 0; index < 5; index += 1) await page.keyboard.press('Tab');
+    for (let index = 0; index <= rows.indexOf('Binder'); index += 1) await page.keyboard.press('Tab');
     assert.equal(await focused(), 'row: Binder');
     await page.keyboard.press('Enter');
     await page.locator('.player-track-menu').waitFor({ state: 'detached' });
     await shows('Binder', 'picked by keyboard');
     assert.equal(await focused(), 'the music button');
+  }
+  // Pick two later tracks inside the scrolling list. The sticky option must leave them usable.
+  const clocks = new Map();
+  for (const [index, song] of [SONGS.skunkworks, SONGS.working].entries()) {
+    await press(trackButton());
+    const row = page.locator('.player-track-menu button').nth(rows.indexOf(song.title));
+    await row.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+    await optionInView(`selecting ${song.title}`);
+    await press(row);
+    await shows(song.title, size.name);
+    if (index === 0) await press(musicToggle());
+    const voices = await started(index + 1, `${song.title} starts`);
+    assertVoice(voices[index], song, song.level, clocks, `${size.name}: ${song.title}`);
+    assert.equal((await savedMusic()).selected, `licensed-${song.id}`);
   }
   measurements.push({ check: 'track menu with the soundtrack', size: size.name, rows: rows.length });
   await context.close();
@@ -445,7 +500,7 @@ async function soundtrackMenuWorks(size) {
 
 // ---- A pack that cannot be fetched ----
 async function missingPackTurnsMusicOff() {
-  const context = await open(testIndex(SONG_LIST, ['fist-fight.2']), { expectMissing: ['.missing.jqm'] });
+  const context = await open(testIndex(SONG_LIST, ['fist-fight.1']), { expectMissing: ['.missing.jqm'] });
   // The failure can arrive before the switch is read, so only the press is made here.
   await musicToggle().click();
   const notice = page.locator('.app-feedback.error');
@@ -463,6 +518,7 @@ async function shippedSongsLoad() {
   if (!shipped.length) return 'This build carries no licensed music, so only the test tones were played.';
   const context = await open(undefined);
   const home = pageMusic('dashboard', shipped);
+  const lab = pageMusic('grappling', shipped);
   const arena = pageMusic('combat', shipped);
   await shows(home.track.title, 'on the home screen');
   assert.deepEqual(await menuEntries(), [`*${SOUNDTRACK_TITLE}`, ...shipped.map((track) => track.title), ...SAVED_TRACKS]);
@@ -475,14 +531,21 @@ async function shippedSongsLoad() {
   let voices = await started(1, `${home.track.title} starts`);
   fits(voices[0], home.track, home.track.title);
   assert.ok(close(voices[0].start.offset, home.track.prerollSeconds));
-  await goTo('Arena');
-  voices = await started(2, `${arena.track.title} starts`);
-  fits(voices[1], arena.track, arena.track.title);
-  await shows(arena.track.title, 'the Arena');
-  measurements.push({ check: 'shipped songs', home: home.track.title, arena: arena.track.title, decodedSeconds: voices.map((voice) => Number(voice.start.seconds.toFixed(3))) });
+  let previous = home;
+  for (const [view, music] of [['Lab', lab], ['Arena', arena]]) {
+    await goTo(view);
+    await shows(music.track.title, view);
+    // A partial build may use the same fallback song on consecutive screens.
+    if (music.track.id !== previous.track.id || music.level !== previous.level) {
+      voices = await started(voices.length + 1, `${music.track.title} starts`);
+    }
+    fits(voices.at(-1), music.track, music.track.title);
+    previous = music;
+  }
+  measurements.push({ check: 'shipped songs', home: home.track.title, lab: lab.track.title, arena: arena.track.title, decodedSeconds: voices.map((voice) => Number(voice.start.seconds.toFixed(3))) });
   await musicToggle().click();
   await context.close();
-  return `The licensed songs in this build load: ${home.track.title} on the home screen and ${arena.track.title} in the Arena each loop the region their index names.`;
+  return `The shipped songs loop over their indexed regions. Home plays ${home.track.title}, the Lab plays ${lab.track.title} and the Arena plays ${arena.track.title}.`;
 }
 
 try {
@@ -494,13 +557,16 @@ try {
   checks.push('Without licensed music the player is offered the saved tracks; the chosen one keeps playing, from where it was, across Arena, Training, Lab, Profile and Overview, and stops when music is turned off.');
 
   await soundtrackFollowsTheScreens();
-  checks.push('With licensed music the soundtrack is selected: home plays Fist Fight at medium, the profile In The Storm at full, Training and the Lab Sneak Attack at low and the Arena Binder at full, each crossfading in on one audio context; a song the player comes back to starts at the place it would have reached.');
+  checks.push('Home plays Fist Fight at low, Profile plays In The Storm at medium, Training plays Sneak Attack at low, the Lab plays Clutch Kick at low and the Arena plays Time Crunch at low. Each song crossfades in on one audio context and keeps its place when the player returns.');
 
   await pickedSongFollowsTheOption();
-  checks.push('A picked song plays on every screen at that screen\'s level and survives a reload; with the option switched off it lasts until the screen changes and is not saved; switching the option carries the playing song over; the soundtrack entry and a saved track can be chosen too.');
+  checks.push('A picked song keeps its mix on every screen and survives a reload. With the option switched off it lasts until the screen changes. Switching the option carries the playing song over. Players can also choose the soundtrack or a saved track.');
+
+  await unassignedSongFollowsScreenIntensity();
+  checks.push('A licensed song without a fixed mix crossfades between screen intensities and keeps its place.');
 
   for (const size of [DESKTOP, PHONE]) await soundtrackMenuWorks(size);
-  checks.push('The track menu with the soundtrack lists every row and keeps the keep-my-song option in view; by keyboard Tab walks the rows then the option, Space switches it without closing the menu, Escape returns focus to the music button and Enter picks a row; at 390 pixels by touch the menu stays inside the screen, a tap switches the option and a tap on the last row picks it.');
+  checks.push('All 14 licensed tracks show their mixes. Tab walks the rows and the keep option, Space switches it, Escape restores focus and Enter picks a song. At 390 pixels the menu stays on screen and a tap can pick the last row. Desktop and phone both play Skunkworks at low and Working at full.');
 
   await missingPackTurnsMusicOff();
   checks.push('A first song that cannot be fetched shows a message and turns the music switch off.');

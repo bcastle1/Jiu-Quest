@@ -12,16 +12,20 @@ header starts and stops it.
 
 ## The soundtrack
 
-When a build carries licensed songs, the game has a soundtrack: each screen plays its own
-song at its own intensity. The table is `PAGE_SOUNDTRACK` in `src/audio/musicLibrary.js`.
+When a build carries licensed songs, each screen has a default song. In
+`src/audio/musicLibrary.js`, `PAGE_SOUNDTRACK` sets the song and `SONG_MIX` sets its intensity.
 
 | Screen | Song | Intensity |
 |---|---|---|
-| Overview (home) | Fist Fight | medium |
-| Profile and fighter creation | In The Storm | full |
-| Training and the Lab | Sneak Attack | low |
-| Arena | Binder | full |
-| Any other screen | the home song | medium |
+| Overview (home) | Fist Fight | low |
+| Profile and fighter creation | In The Storm | medium |
+| Training | Sneak Attack | low |
+| Lab | Clutch Kick | low |
+| Arena | Time Crunch | low |
+| Any other screen | the home song | low |
+
+The menu also offers Binder, Homebound, Momentum Shift, Dreamscape, Midnight and
+Skunkworks at low intensity, plus Fight, Recollect and Working at full intensity.
 
 A change of screen crossfades to the next song. A song the player comes back to starts at
 the place it would have reached had it played all along, so it never restarts. A build
@@ -33,8 +37,9 @@ The track menu in the header lists the soundtrack, the licensed songs and the ga
 tracks.
 
 - **JiuQuest soundtrack** puts the game in charge: a song for each page.
-- **A song** plays in place of the soundtrack. A licensed song plays at the intensity of
-  the screen the player is on. The game's own tracks keep the levels they always had (they
+- **A song** plays in place of the soundtrack. A licensed song keeps the mix shown
+  in the menu across screens. A future track without a mix in `SONG_MIX` follows
+  the screen's intensity. The game's own tracks keep the levels they always had (they
   set the tempo of the synth pulse): full in the Arena, medium in Training, low elsewhere.
 - **Keep my song on every page** decides how long a picked song lasts. Ticked (the way it
   comes), the song plays on every screen and is saved as the player's choice. Unticked,
@@ -80,13 +85,14 @@ The originals stay on the owner's computer, outside the repository.
    silence. The tool mixes the tail back onto the start of the loop, which makes the loop
    seamless, and writes one MP3 per intensity holding the last half second of the loop,
    the loop, and its first half second. It checks every loop point and reports the result.
-2. **Pack the songs the site should carry.** `node tools/pack_licensed_music.mjs --from <prepared folder> --songs fist-fight,in-the-storm,sneak-attack,binder --collection "Hyper Action"`
-   This writes the packs and `index.json` into `public/assets/audio/licensed/`, wherever it
-   is run from. The folder then holds exactly the songs named: packs of other songs are
-   removed. The songs appear in the track menu in the order given. A song the soundtrack
-   names must keep its id (the name of its prepared folder).
-3. **Publish.** Replace the contents of the `packs` folder in the private music repository
-   with the contents of that folder. The next deploy carries them.
+2. **Pack each collection separately.** `node tools/pack_licensed_music.mjs --from <prepared folder> --songs <comma-separated ids> --collection "<name>" --out <separate staging folder>`
+   The tool removes other packs from its output folder. Use a different staging folder for
+   each collection. Preserve the song IDs that the soundtrack and saved choices use.
+3. **Check the full library.** Combine the packs and the tracks from their indexes under
+   `public/assets/audio/licensed/`. Keep one `index.json` in menu order. Run
+   `node tools/check_licensed_music.mjs` and confirm every intended song is listed.
+4. **Publish.** Update the private music repository's `packs` folder with that full
+   library. The next site deployment carries it.
 
 ## How the game plays a licensed song
 
@@ -125,5 +131,5 @@ list into the bundle. Only songs whose three packs are present are listed.
 - `tools/test_music_engine.mjs`: the built site in a browser, muted, with test tones packed
   the same way as licensed songs and carrying the ids the soundtrack names. It also works
   the track menu by keyboard and, at a phone size, by touch. When the build
-  carries licensed music, its own home and Arena songs are loaded and checked too. Nobody
+  carries licensed music, its own home, Lab and Arena songs are loaded and checked too. Nobody
   listens in these checks: they measure loop regions and timing, not how the music sounds.

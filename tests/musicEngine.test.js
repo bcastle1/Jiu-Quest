@@ -67,12 +67,14 @@ const entry = (patch = {}) => {
     ...patch,
   };
 };
-// The four songs the soundtrack names, as a build would carry them.
+// Page defaults plus a track that players can keep across pages.
 const SOUNDTRACK_SONGS = [
   entry(),
   entry({ id: 'in-the-storm', title: 'In The Storm', loopSeconds: 82 }),
   entry({ id: 'sneak-attack', title: 'Sneak Attack', loopSeconds: 82 }),
   entry({ id: 'binder', title: 'Binder', loopSeconds: 89.6 }),
+  entry({ id: 'clutch-kick', title: 'Clutch Kick' }),
+  entry({ id: 'time-crunch', title: 'Time Crunch' }),
 ];
 const soundtrack = () => licensedTracksFrom({ tracks: SOUNDTRACK_SONGS });
 
@@ -84,7 +86,7 @@ test('a licensed index becomes tracks the player can pick', () => {
     song: 'fist-fight',
     title: 'Fist Fight',
     bpm: 128,
-    mood: 'Ovani Sound: Hyper Action',
+    mood: 'Ovani Sound: Hyper Action · Low',
     credit: 'Ovani Sound',
     collection: 'Hyper Action Music Pack Vol. 2',
     licensed: true,
@@ -144,24 +146,48 @@ test('licensed tracks lead the player list; hidden saved tracks stay hidden', ()
 test('each screen has its song and intensity', () => {
   const licensed = soundtrack();
   const on = (view) => { const music = pageMusic(view, licensed); return [music.track.title, music.level]; };
-  assert.deepEqual(on('dashboard'), ['Fist Fight', 2], 'home: Fist Fight, medium');
-  assert.deepEqual(on('profile'), ['In The Storm', 3], 'profile and fighter creation: In The Storm, full');
+  assert.deepEqual(on('dashboard'), ['Fist Fight', 1]);
+  assert.deepEqual(on('profile'), ['In The Storm', 2]);
   assert.deepEqual(on('training'), ['Sneak Attack', 1], 'training: Sneak Attack, low');
-  assert.deepEqual(on('grappling'), ['Sneak Attack', 1], 'the Lab is part of training');
-  assert.deepEqual(on('combat'), ['Binder', 3], 'the Arena: Binder, full');
+  assert.deepEqual(on('grappling'), ['Clutch Kick', 1], 'Lab');
+  assert.deepEqual(on('combat'), ['Time Crunch', 1], 'Arena');
   // Screens the soundtrack does not name play what home plays.
-  assert.deepEqual(on('progress'), ['Fist Fight', 2]);
-  assert.deepEqual(on('admin'), ['Fist Fight', 2]);
-  assert.deepEqual(['dashboard', 'profile', 'training', 'grappling', 'combat', 'progress'].map(pageMusicLevel), [2, 3, 1, 1, 3, 2]);
+  assert.deepEqual(on('progress'), ['Fist Fight', 1]);
+  assert.deepEqual(on('admin'), ['Fist Fight', 1]);
+  assert.deepEqual(['dashboard', 'profile', 'training', 'grappling', 'combat', 'progress'].map(pageMusicLevel), [1, 2, 1, 1, 1, 1]);
   // What to fetch ahead: each song and level once.
-  assert.deepEqual(soundtrackMusic(licensed).map((music) => `${music.track.song}:${music.level}`), ['fist-fight:2', 'in-the-storm:3', 'sneak-attack:1', 'binder:3']);
+  assert.deepEqual(soundtrackMusic(licensed).map((music) => `${music.track.song}:${music.level}`),
+    ['fist-fight:1', 'in-the-storm:2', 'sneak-attack:1', 'clutch-kick:1', 'time-crunch:1']);
+});
+
+test('saved and temporary picks keep the mix shown in the player library on every screen', () => {
+  const groups = [
+    [1, 'Low', ['binder', 'fist-fight', 'homebound', 'momentum-shift', 'sneak-attack', 'time-crunch', 'clutch-kick', 'dreamscape', 'midnight', 'skunkworks']],
+    [2, 'Medium', ['in-the-storm']],
+    [3, 'Full', ['fight', 'recollect', 'working']],
+  ];
+  for (const [level, label, songs] of groups) {
+    for (const song of songs) {
+      const licensedTracks = licensedTracksFrom({ tracks: [entry({ id: song })] });
+      const [track] = licensedTracks;
+      assert.ok(track.mood.endsWith(' · ' + label), song);
+      for (const view of ['dashboard', 'profile', 'training', 'grappling', 'combat']) {
+        const settings = { view, licensedTracks, playerTracks: licensedTracks };
+        assert.equal(resolveMusic({ ...settings, selectedId: track.id }).level, level, song);
+        assert.equal(resolveMusic({ ...settings, selectedId: SOUNDTRACK_ID, pagePickId: track.id }).level, level, song);
+      }
+    }
+  }
+  const other = licensedTracksFrom({ tracks: [entry({ id: 'extra' })] });
+  assert.equal(pageMusic('profile', other).level, 2);
+  assert.equal(pageMusic('combat', other).level, 1);
 });
 
 test('a build that lacks one of the soundtrack songs plays its first song there; a build with none has no soundtrack', () => {
   const partial = licensedTracksFrom({ tracks: [entry(), entry({ id: 'binder', title: 'Binder' })] });
   assert.equal(pageMusic('profile', partial).track.title, 'Fist Fight');
-  assert.equal(pageMusic('profile', partial).level, 3);
-  assert.equal(pageMusic('combat', partial).track.title, 'Binder');
+  assert.equal(pageMusic('profile', partial).level, 1);
+  assert.equal(pageMusic('combat', partial).track.title, 'Fist Fight');
   assert.equal(pageMusic('dashboard', []), null);
   assert.deepEqual(soundtrackMusic([]), []);
 });
@@ -171,10 +197,10 @@ test('the soundtrack plays unless the player picked a song, for every screen or 
   const playerTracks = playerTrackList(licensed, defaultMusicTracks);
   const playing = (settings) => { const music = resolveMusic({ licensedTracks: licensed, playerTracks, ...settings }); return [music.mode, music.track.title, music.level]; };
   // The soundtrack is selected: each screen plays its own song.
-  assert.deepEqual(playing({ view: 'dashboard', selectedId: SOUNDTRACK_ID, pagePickId: null }), ['soundtrack', 'Fist Fight', 2]);
-  assert.deepEqual(playing({ view: 'combat', selectedId: SOUNDTRACK_ID, pagePickId: null }), ['soundtrack', 'Binder', 3]);
-  // A song kept for every screen plays everywhere, at each screen's own intensity.
-  assert.deepEqual(playing({ view: 'dashboard', selectedId: 'licensed-binder', pagePickId: null }), ['song', 'Binder', 2]);
+  assert.deepEqual(playing({ view: 'dashboard', selectedId: SOUNDTRACK_ID, pagePickId: null }), ['soundtrack', 'Fist Fight', 1]);
+  assert.deepEqual(playing({ view: 'combat', selectedId: SOUNDTRACK_ID, pagePickId: null }), ['soundtrack', 'Time Crunch', 1]);
+  // A song kept for every screen stays at the chosen intensity.
+  assert.deepEqual(playing({ view: 'dashboard', selectedId: 'licensed-binder', pagePickId: null }), ['song', 'Binder', 1]);
   assert.deepEqual(playing({ view: 'training', selectedId: 'licensed-binder', pagePickId: null }), ['song', 'Binder', 1]);
   // One of the game's own tracks keeps the levels it always had: full in the Arena, medium
   // in Training, low everywhere else (they set the tempo of the synth pulse).
@@ -183,9 +209,9 @@ test('the soundtrack plays unless the player picked a song, for every screen or 
   assert.deepEqual(playing({ view: 'profile', selectedId: 'dojo-pulse', pagePickId: null }), ['song', 'Dojo Pulse', 1]);
   assert.deepEqual(['dashboard', 'profile', 'training', 'grappling', 'combat', 'progress', 'admin'].map(pulseLevel), [1, 1, 2, 1, 3, 1, 1]);
   // A song picked for this screen wins over the soundtrack while it lasts.
-  assert.deepEqual(playing({ view: 'profile', selectedId: SOUNDTRACK_ID, pagePickId: 'licensed-sneak-attack' }), ['song', 'Sneak Attack', 3]);
+  assert.deepEqual(playing({ view: 'profile', selectedId: SOUNDTRACK_ID, pagePickId: 'licensed-sneak-attack' }), ['song', 'Sneak Attack', 1]);
   // A pick that no longer exists falls back to the soundtrack.
-  assert.deepEqual(playing({ view: 'profile', selectedId: 'gone', pagePickId: null }), ['soundtrack', 'In The Storm', 3]);
+  assert.deepEqual(playing({ view: 'profile', selectedId: 'gone', pagePickId: null }), ['soundtrack', 'In The Storm', 2]);
 });
 
 test('without licensed music the selected saved track plays, as before', () => {
@@ -333,7 +359,7 @@ function fakeAudio() {
   return { log, Context };
 }
 
-const SONG_NUMBER = { 'fist-fight': 1, 'in-the-storm': 2, 'sneak-attack': 3, binder: 4 };
+const SONG_NUMBER = { 'fist-fight': 1, 'in-the-storm': 2, 'sneak-attack': 3, binder: 4, 'clutch-kick': 5, 'time-crunch': 6 };
 const song = (id) => soundtrack().find((track) => track.song === id);
 // Each pack unpacks to [song number, level, ...], so a test can tell what was decoded.
 function packServer({ failing = [], held = [] } = {}) {
@@ -576,15 +602,15 @@ test('songs fetched ahead are not fetched again when their screen opens', async 
   const { log, Context } = fakeAudio();
   const server = packServer({ failing: ['sneak-attack.1'] });
   const engine = createMusicEngine({ AudioContextClass: Context, fetchImpl: server.fetchImpl });
-  engine.play(song('fist-fight'), { intensity: 2 });
+  engine.play(song('fist-fight'), { intensity: 1 });
   await engine.preload(soundtrackMusic(soundtrack()));
   await settle();
-  assert.deepEqual(server.requests, ['fist-fight.2', 'in-the-storm.3', 'sneak-attack.1', 'binder.3'], 'one after another, and a failure does not stop the rest');
-  assert.deepEqual(decoded(log), ['1.2'], 'fetching ahead decodes and plays nothing');
-  engine.play(song('binder'), { intensity: 3 });
+  assert.deepEqual(server.requests, ['fist-fight.1', 'in-the-storm.2', 'sneak-attack.1', 'clutch-kick.1', 'time-crunch.1'], 'one after another, and a failure does not stop the rest');
+  assert.deepEqual(decoded(log), ['1.1'], 'fetching ahead decodes and plays nothing');
+  engine.play(song('time-crunch'), { intensity: 1 });
   await settle();
-  assert.deepEqual(decoded(log), ['1.2', '4.3']);
-  assert.equal(server.requests.length, 4);
+  assert.deepEqual(decoded(log), ['1.1', '6.1']);
+  assert.equal(server.requests.length, 5);
 });
 
 test('a next song that failed is tried again by itself, a few times, while it is still wanted', async () => {
