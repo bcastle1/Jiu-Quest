@@ -397,6 +397,16 @@ async function exchange(page, move, unity, own = true, start = arenaStart(move))
   return { headline, performer, technique, won: technique === move, stanceBox, unityMark };
 }
 
+// Sample the first play event. By the time Playwright reads the outcome
+// and identifies the winner, the video can already be several frames ahead.
+export async function observeArenaClipStarts(page) {
+  await page.evaluate(selector => {
+    document.addEventListener('play', ({ target }) => {
+      if (target.matches(selector)) target.dataset.firstMediaTime ??= String(target.currentTime);
+    }, true);
+  }, `${MAT} .unreal-clip-stage[data-kind="technique"] video`);
+}
+
 // Plays exchanges until `want` says to stop, calling `onWin` for each exchange
 // the technique wins (by either athlete). Every match starts in `startAt` (a
 // position id; by default the technique's clip start). The player chooses the
@@ -408,6 +418,7 @@ export async function playArena(page, { base, search = '', moveId, cap = 150, wa
   if (startAt !== undefined) assert.ok(move.starts.includes(startAt), `${move.name} starts in ${startAt}`);
   page.on('dialog', (dialog) => dialog.accept());
   await page.goto(`${base}/${search}`);
+  await observeArenaClipStarts(page);
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
   const seen = { fighter: 0, opponent: 0, exchanges: 0, headlines: [] };
   while (seen.exchanges < cap && !want(seen)) {
@@ -434,9 +445,11 @@ export async function checkArenaWin(page, { win, moveId, views, unity, title }) 
   await page.locator(`${MAT} .unreal-clip-stage[data-kind="technique"][data-performer="${win.performer}"][data-move="${moveId}"]`).waitFor({ timeout: 10000 });
   const first = await clipState(page, MAT);
   assert.equal(first.mark, null, 'a new win is a new video, not the last one carried over');
-  assert.ok(first.time < 0.3 && !first.ended, `the clip starts again from frame 0 (${first.time})`);
+  assert.equal(first.ended, false);
   await stage.scrollIntoViewIfNeeded();
   await untilPlaying(page, MAT, clip.video);
+  const start = await stage.locator('video').getAttribute('data-first-media-time');
+  assert.ok(start !== null && Number(start) < 0.3, `the clip starts again from frame 0 (${start})`);
   const state = await clipState(page, MAT);
   assert.deepEqual([state.path, state.camera], [clip.video, clip.camera]);
   checkLabels(state, { clip, title, performer: win.performer });
