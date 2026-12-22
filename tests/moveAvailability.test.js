@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
-import { arenaModes, defaultArenaSeconds, maxArenaSeconds, validArenaSeconds } from '../src/arenaModes.js';
+import {
+  arenaModes, defaultArenaMode, defaultArenaSeconds, maxArenaSeconds, validArenaMode, validArenaSeconds,
+} from '../src/arenaModes.js';
 import { moves, allMoves, starterMoves } from '../src/data/curriculum.js';
 import {
   availabilityCatalog, moveSurfaces, hipTossStudy, preferredTechnique,
@@ -103,10 +105,10 @@ test('shared settings enforce authentication, field validation and concurrent pu
   assert.equal(fixture.writes, 0);
   const simultaneous = await Promise.all([send('PUT', draft, token), send('PUT', draft, token)]);
   assert.deepEqual(simultaneous.map(r => r.status).sort(), [200, 409]);
-  assert.deepEqual((await send('GET')).body, { ...draft, version: 1, arenaSeconds: defaultArenaSeconds });
+  assert.deepEqual((await send('GET')).body, { ...draft, version: 1, arenaSeconds: defaultArenaSeconds, defaultArenaMode });
   assert.equal((await send('PUT', draft, token)).status, 409);
   assert.equal((await send('PUT', { version: 1, availability: {} }, token)).status, 200);
-  assert.deepEqual((await send('GET')).body, { version: 2, availability: {}, arenaSeconds: defaultArenaSeconds });
+  assert.deepEqual((await send('GET')).body, { version: 2, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode });
   assert.equal(fixture.writes, 2);
 });
 
@@ -117,7 +119,7 @@ test('Arena timers default on legacy saves and publish only complete, valid mode
   const fixture = settingsFixture();
   const { code, send } = fixture;
   const initial = (await send('GET')).body;
-  assert.deepEqual(initial, { version: 0, availability: {}, arenaSeconds: defaultArenaSeconds });
+  assert.deepEqual(initial, { version: 0, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode });
   const { token } = (await send('POST', { code })).body;
   const draft = { ...initial, arenaSeconds: { easy: 120, traditional: 27, legendary: 1 } };
   assert.equal((await send('PUT', draft)).status, 401);
@@ -138,7 +140,36 @@ test('Arena timers default on legacy saves and publish only complete, valid mode
   const legacyEdit = { version: 1, availability: { 'basic-punch': { arena: true } } };
   const response = await send('PUT', legacyEdit, token);
   assert.equal(response.status, 200);
-  assert.deepEqual(response.body, { ...legacyEdit, version: 2, arenaSeconds: draft.arenaSeconds });
+  assert.deepEqual(response.body, { ...legacyEdit, version: 2, arenaSeconds: draft.arenaSeconds, defaultArenaMode });
   assert.deepEqual((await send('GET')).body, response.body);
   assert.equal(fixture.writes, 2);
+});
+
+test('Arena starts on Easy until an admin publishes a mode, which older clients preserve', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const initial = (await send('GET')).body;
+  assert.equal(initial.defaultArenaMode, 'easy');
+  const draft = { ...initial, defaultArenaMode: 'legendary' };
+  assert.equal((await send('PUT', draft)).status, 401);
+  const { token } = (await send('POST', { code })).body;
+  for (const mode of [null, false, 0, [], ['easy'], {}, '', 'Easy', 'hard', 'constructor']) {
+    assert.equal(validArenaMode(mode), false);
+    assert.equal((await send('PUT', { ...draft, defaultArenaMode: mode }, token)).status, 400);
+  }
+  assert.equal(fixture.writes, 0);
+  const published = await send('PUT', draft, token);
+  assert.equal(published.status, 200);
+  assert.deepEqual(published.body, { ...draft, version: 1 });
+  assert.deepEqual((await send('GET')).body, published.body);
+  assert.equal((await send('PUT', initial, token)).status, 409);
+
+  const legacyEdit = { version: 1, availability: {}, arenaSeconds: { easy: 45, traditional: 25, legendary: 15 } };
+  const preserved = await send('PUT', legacyEdit, token);
+  assert.equal(preserved.status, 200);
+  assert.deepEqual(preserved.body, { ...legacyEdit, version: 2, defaultArenaMode: 'legendary' });
+  const changed = await send('PUT', { version: 2, availability: {}, defaultArenaMode: 'traditional' }, token);
+  assert.equal(changed.status, 200);
+  assert.deepEqual(changed.body, { ...legacyEdit, version: 3, defaultArenaMode: 'traditional' });
+  assert.deepEqual((await send('GET')).body, changed.body);
 });

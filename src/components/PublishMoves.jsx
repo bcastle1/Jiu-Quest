@@ -15,7 +15,7 @@ const messages = {
 };
 
 export default function PublishMoves({ shared }) {
-  const { snapshot, arenaSeconds, error, refresh, publish } = shared;
+  const { snapshot, arenaSeconds, defaultArenaMode, error, refresh, publish } = shared;
   const [draft, setDraft] = useState(null);
   const [status, setStatus] = useState('');
   const busy = status === 'saving' || status === 'loading';
@@ -32,7 +32,7 @@ export default function PublishMoves({ shared }) {
       if (changed) changes.add(key);
       else changes.delete(key);
       if (!changes.size) return null;
-      const base = current ?? { version: snapshot.version, availability: snapshot.availability, arenaSeconds };
+      const base = current ?? { version: snapshot.version, availability: snapshot.availability, arenaSeconds, defaultArenaMode };
       return { ...base, ...update(base), changes };
     });
   }
@@ -48,11 +48,18 @@ export default function PublishMoves({ shared }) {
       base => ({ arenaSeconds: { ...base.arenaSeconds, [mode]: seconds } }));
   }
 
+  function editDefault(mode) {
+    updateDraft('defaultArenaMode', mode !== defaultArenaMode, () => ({ defaultArenaMode: mode }));
+  }
+
   async function save() {
     if (!draft || disabled || invalid) return;
     setStatus('saving');
     try {
-      await publish({ version: draft.version, availability: draft.availability, arenaSeconds: times });
+      await publish({
+        version: draft.version, availability: draft.availability,
+        arenaSeconds: times, defaultArenaMode: draft.defaultArenaMode,
+      });
       setDraft(null);
       setStatus('published');
     } catch (reason) {
@@ -108,10 +115,17 @@ export default function PublishMoves({ shared }) {
   return (
     <section className="panel move-availability" aria-label="Shared game settings">
       <div>
-        <h2 id="arena-timers">Arena timers</h2>
-        <p>Set the seconds players have to order each technique. Changes apply to the next technique they choose.</p>
+        <h2 id="arena-timers">Arena mode and timers</h2>
+        <p>Choose the mode players see when they enter the Arena and the seconds they have to order each technique. Players can switch modes before their first technique.</p>
       </div>
       <div className="arena-timer-fields" role="group" aria-labelledby="arena-timers">
+        <label className="arena-default-mode">
+          Default Arena mode
+          <select disabled={disabled} value={draft?.defaultArenaMode ?? defaultArenaMode}
+            onChange={event => editDefault(event.target.value)}>
+            {arenaModes.map(mode => <option key={mode} value={mode}>{arenaModeLabels[mode]}</option>)}
+          </select>
+        </label>
         {arenaModes.map(mode => (
           <label key={mode}>
             {arenaModeLabels[mode]}

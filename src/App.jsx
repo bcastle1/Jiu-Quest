@@ -387,7 +387,14 @@ function App() {
   const [musicOn, setMusicOn] = useState(false);
   const selectedOpponent = store.npcs.find(npc => npc.id === store.selectedOpponentId) ?? store.npcs[0];
   const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
-  const [arenaMode, setArenaMode] = useState("traditional");
+  const arenaMode = combat.arenaMode ?? shared.defaultArenaMode;
+
+  // A fresh visit uses the published default. A match in progress keeps its mode.
+  useEffect(() => {
+    if (view !== "combat" && !combat.active && combat.arenaMode) {
+      setCombat(current => ({ ...current, arenaMode: null }));
+    }
+  }, [view, combat.active, combat.arenaMode]);
   const musicEngineRef = useRef(null);
   const musicSettingsRef = useRef(null);
   const musicEngine = () => {
@@ -734,6 +741,7 @@ function App() {
     setCombat({
       ...createCombatState(npc),
       active: true,
+      arenaMode: view === "combat" ? arenaMode : shared.defaultArenaMode,
       phase: "selecting",
       ...createArenaState(startPosition),
       startPosition,
@@ -1095,7 +1103,7 @@ function App() {
             setCombat={setCombat}
             arenaMode={arenaMode}
             arenaSeconds={shared.arenaSeconds}
-            onModeChange={setArenaMode}
+            onModeChange={mode => setCombat(current => ({ ...current, arenaMode: mode }))}
             npcs={store.npcs}
             onOpponentChange={id => setStore(current => ({ ...current, selectedOpponentId: id }))}
             unlockedMoves={unlockedMoves}
@@ -2043,7 +2051,7 @@ function AdminPanel({ store, setStore, setView, shared }) {
       <div className="panel admin-hero">
         <div>
           <h1>Admin Console</h1>
-          <p>Publish Arena timers and move availability for everyone. Rival, music and scoring settings stay on this device.</p>
+          <p>Publish the default Arena mode, timers and move availability for everyone. Rival, music and scoring settings stay on this device.</p>
         </div>
         <div className="admin-actions">
           <button className="primary-button" onClick={() => setAdminMode("music")}>
@@ -2440,6 +2448,7 @@ Create an original instrumental JiuQuest background track for a Brazilian jiu-ji
 function createCombatState(npc) {
   return {
     npc,
+    arenaMode: null,
     arenaKey: chooseArenaKey(npc?.belt),
     active: false,
     phase: "idle",

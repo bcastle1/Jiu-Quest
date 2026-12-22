@@ -1,6 +1,6 @@
 import { createHmac, pbkdf2, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { defaultArenaSeconds, validArenaSeconds } from '../src/arenaModes.js';
+import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from '../src/arenaModes.js';
 
 const derive = promisify(pbkdf2);
 const origins = new Set(['https://jiuquest.com', 'https://www.jiuquest.com']);
@@ -14,9 +14,13 @@ export function validChanges(availability, catalog) {
       catalog[id].includes(surface) && typeof flag === 'boolean')));
 }
 
-// Existing saves and move-only clients predate the Arena clocks.
+// Existing saves and older clients may lack one or both Arena settings.
 function storedArenaSeconds(snapshot) {
   return validArenaSeconds(snapshot.arenaSeconds) ? snapshot.arenaSeconds : defaultArenaSeconds;
+}
+
+function storedDefaultArenaMode(snapshot) {
+  return validArenaMode(snapshot.defaultArenaMode) ? snapshot.defaultArenaMode : defaultArenaMode;
 }
 
 function signature(expires, secret) {
@@ -64,7 +68,11 @@ export function settingsHandler({ read, write, catalog, env = process.env }) {
     try {
       if (req.method === 'GET') {
         const { snapshot } = await read();
-        return reply(200, { ...snapshot, arenaSeconds: storedArenaSeconds(snapshot) });
+        return reply(200, {
+          ...snapshot,
+          arenaSeconds: storedArenaSeconds(snapshot),
+          defaultArenaMode: storedDefaultArenaMode(snapshot),
+        });
       }
       if (!['POST', 'PUT'].includes(req.method)) return reply(405);
       if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'])) return reply(415);
@@ -78,12 +86,18 @@ export function settingsHandler({ read, write, catalog, env = process.env }) {
         return reply(result.status, result.body);
       }
       if (!signedIn(req.headers.authorization, secret)) return reply(401);
-      const { availability, arenaSeconds, version } = req.body ?? {};
+      const { availability, arenaSeconds, defaultArenaMode: mode, version } = req.body ?? {};
       if (!Number.isSafeInteger(version) || version < 0 || !validChanges(availability, catalog)) return reply(400);
       if (arenaSeconds !== undefined && !validArenaSeconds(arenaSeconds)) return reply(400);
+      if (mode !== undefined && !validArenaMode(mode)) return reply(400);
       const current = await read();
       if (current.snapshot.version !== version) return reply(409);
-      const updated = { availability, arenaSeconds: arenaSeconds ?? storedArenaSeconds(current.snapshot), version: version + 1 };
+      const updated = {
+        availability,
+        arenaSeconds: arenaSeconds ?? storedArenaSeconds(current.snapshot),
+        defaultArenaMode: mode ?? storedDefaultArenaMode(current.snapshot),
+        version: version + 1,
+      };
       if (!(await write(updated, current.etag))) return reply(409);
       return reply(200, updated);
     } catch {

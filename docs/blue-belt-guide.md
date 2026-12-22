@@ -12,6 +12,6 @@ Equivalent technique IDs retain saved repetitions. New variations and the split 
 
 Arena position starts make each guide setup reachable. Standing headlock, rear clinch, standing over guard, and the back-take intermediate setup preserve both players' roles. Their existing reference images are explicitly labeled as general references because exact setup artwork is unavailable. Unsupported variations do not reuse unrelated animation clips.
 
-Before choosing the first technique, select an Arena mode. Easy gives 30 seconds, Traditional gives 20 seconds and Legendary gives 10 seconds by default. The timer starts when you choose each technique and applies equally to guide and basic moves. You can submit early or let the game submit the displayed order when time runs out. Admin can change the time for each mode.
+The Arena opens in Easy unless an admin has selected a different default. You can change modes before choosing your first technique. Easy gives 30 seconds, Traditional gives 20 seconds and Legendary gives 10 seconds by default. The timer starts when you choose each technique and applies equally to guide and basic moves. You can submit early or let the game submit the displayed order when time runs out. Admin can change the time for each mode.
 
 Validation includes source comparison, rich-text rendering and escaping, progress compatibility, starting-position reachability, actor-relative outcomes, all-technique browser text/bold/numbering checks, and responsive layout checks. The production workflow retains the complete Unity and mobile browser gate.

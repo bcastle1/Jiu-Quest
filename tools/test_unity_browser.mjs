@@ -454,6 +454,9 @@ try {
   assert.match(await page.locator('.snapshot-position').innerText(), /On your back, opponent standing/);
   await page.goto(`${base}/?engine=snapshot`);
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
+  const arenaModes = page.getByRole('group', { name: 'Arena mode', exact: true });
+  await arenaModes.getByRole('button', { name: 'Easy 30s', exact: true, pressed: true }).waitFor();
+  await arenaModes.getByRole('button', { name: 'Traditional 20s', exact: true }).click();
   await page.getByLabel('Your starting position', { exact: true }).selectOption('mount-bottom');
   await page.getByRole('button', { name: 'Position Start', exact: true }).click();
   await page.getByRole('button', { name: /Trap and Roll Escape standard escape/ }).click();

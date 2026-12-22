@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, BookOpen, Check, Play, RotateCcw, Shield, Swords, Trophy } from "lucide-react";
 import { TechniqueStep } from './TechniqueText.js';
-import { arenaModes, arenaModeLabels, defaultArenaSeconds } from '../arenaModes.js';
+import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { beltLabels, trainingStartPositions } from "../data/curriculum.js";
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
 import IllustratedTechnique from './IllustratedTechnique.jsx';
@@ -58,7 +58,7 @@ export default function CombatArenaView({
   beltStatus,
   combat,
   setCombat,
-  arenaMode = "traditional",
+  arenaMode = defaultArenaMode,
   arenaSeconds = defaultArenaSeconds,
   onModeChange,
   npcs,
