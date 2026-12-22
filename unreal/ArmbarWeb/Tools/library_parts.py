@@ -38,18 +38,32 @@ def clothing(rig):
             collar = np.clip((-z-2)/3.5, 0, 1)*np.exp(-(x/6.7)**4)
             roll = np.interp(y, [-12,-9.6,-7.7,-5.9,-4.1,-2], [0,.28,1.39,.86,.46,0])
             p -= (roll * collar)[:,None] * bind[None,:3,2] / 100
+            # Raise the rolled edge above the shoulder panel, feathering
+            # the lift into the front lapels and the outer back.
+            lip = np.clip((y + 7.5) / 3.3, 0, 1) * np.clip((6 - z) / 4, 0, 1)
+            lip *= np.clip((10 - np.hypot(x, z)) / 2, 0, 1)
+            p += (.012 * lip)[:, None] * bind[None, :3, 1]
             p, n, j, w = smooth_jacket(p, n, j, w, tri)
         if key in ("jacket", "pants"):
             for emblem in PATCHES:
                 patches[emblem].append(_patch(p, n, j, w, tri, 0, key == "jacket", emblem))
         elif key == "body":
-            head, inverse, _ = _head(rig, 0)
+            head, inverse, bind = _head(rig, 0)
             local = p @ inverse[:3, :3].T + inverse[:3, 3]
             weight = np.where(j == head, w, 0).sum(axis=1)
             cut = (weight >= .025) & (local[:, 1] > -.049 + .10 * local[:, 2])
             cut |= (weight > .25) & (local[:, 1] > -.079) & (local[:, 2] > .045)
             tri = tri[~cut[tri].all(axis=1)]
             rgba[:, :3] = np.clip(rgba[:, :3] * (160 / np.median(rgba[:, :3], axis=0)), 0, 255)
+            # Tuck the torso's cut edge under the portrait. The portrait
+            # texture includes shade under the jaw. Match it on the neck
+            # and fade back into the original chest above the lapel opening.
+            x, y, z = local.T
+            neck = np.clip((y + .112) / .047, 0, 1) * np.clip((.10 - np.hypot(x, z)) / .025, 0, 1)
+            inset = neck * np.clip((y + .080) / .04, 0, 1)
+            p -= (.22 * inset)[:, None] * local[:, [0, 2]] @ bind[:3, [0, 2]].T
+            shade = np.array([116, 112, 124]) + .15 * (rgba[:, :3].astype(float) - 160)
+            rgba[:, :3] = np.rint(rgba[:, :3] + neck[:, None] * (shade - rgba[:, :3]))
         elif key == "belt":
             rgba[:, :3] = np.clip(rgba[:, :3].mean(axis=1, keepdims=True) * 4, 0, 255)
         else:

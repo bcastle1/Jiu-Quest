@@ -81,38 +81,64 @@ def _surface(direction):
     return result
 
 
-def _taper_nape(v, indices, rig):
-    # Imported portraits end with a rigid, flared neck stump. Curve its back
-    # inward under the collar and transfer the lower rings to the neck joint.
-    _, _, bind = _head(rig, 0)
+def _fit_neck(v, indices, rig):
+    """Fit the portrait in head-local cm, then skin it into the jacket opening."""
+    head, _, bind = _head(rig, 0)
     axes = [0, 2, 1]
     p = (v["position"][:, axes] - bind[:3, 3] * 100) @ bind[:3, :3]
     x, y, z = p.T
+
     def fade(a, b, value):
         t = np.clip((value - a) / (b - a), 0, 1)
         return t*t*(3-2*t)
-    rear = fade(-1.8, -5.4, z) * fade(8.0, 4.1, abs(x)) * fade(1.0, -1.4, y)
-    # Blend into the collar before the last ring, including the bent finish
-    # of Hip Toss. Keep the ears, jaw, scalp and eyes on the skull.
-    envelope = np.interp(y, [-8, -5.6, -4.5, -3.5, -2.0, -.5, 1],
-                         [-4.6, -6.0, -7.15, -7.85, -8.42, -8.82, -8.95])
-    limit = envelope + .061*x*x
-    p[:, 2] += rear * np.maximum(limit - z, 0)
-    mask = rear > 0
-    v["position"][mask] = (p[mask] @ bind[:3, :3].T + bind[:3, 3]*100)[:, axes]
-    t = (.65*rear*fade(-1, -6, y))[mask]
-    v["joints"][mask, 1] = 53
-    v["weights"][mask, 0] = 1-t
-    v["weights"][mask, 1] = t
+
+    # The portrait cut slopes up at the back. Follow it all the way around
+    # the sides, keeping the chin, ears, eyes and hair on the skull.
+    rear = fade(1.5, -5, z)
+    throat = fade(4.5, .2, z)
+    depth = -y + rear * 1.5
+    amount = fade(.35, 6.2, depth) * throat
+    fit = throat * fade(.35 - 1.6 * rear, 2.65 - 2.25 * rear, depth)
+    mask = (fit > 0) & (v["joints"][:, 0] == head)
+
+    # Fold the flared base inside the ~7 cm inner lip and carry it past
+    # the body's first intact ring. The gi widens below this point.
+    radius = np.hypot(x, z)
+    limit = np.interp(depth, [-1, 0, 1.5, 3.5, 5.5, 7.2], [9.4, 8.75, 7.94, 6.65, 5.6, 4.75])
+    scale = 1 - fit * np.maximum(0, 1 - limit / np.maximum(radius, .01))
+    x *= scale
+    z *= scale
+    y -= (1.0 + 1.55 * rear) * amount
+
+    # Soften the bend where the nape meets the skull. UV seams must move
+    # together or the lower resolution heads split when they turn.
     tri = indices.reshape(-1, 3)
-    a,b,c = v["position"][tri].transpose(1,0,2)
+    _, welded = np.unique(np.round(p, 4), axis=0, return_inverse=True)
+    source = welded[tri.ravel()]
+    neighbor = tri[:, [1, 2, 0]].ravel()
+    count = np.bincount(source)[welded]
+    soften = .48 * fade(-.9, 1.5, depth) * fade(6.5, 4.5, depth) * fade(.5, -4, z)
+    for _ in range(2):
+        total = np.zeros_like(p)
+        np.add.at(total, source, p[neighbor])
+        p += soften[:, None] * (total[welded] / count[:, None] - p)
+    v["position"][mask] = (p[mask] @ bind[:3, :3].T + bind[:3, 3]*100)[:, axes]
+
+    # Match the collar's transition from head to neck and upper spine.
+    follow = amount * (.92 + .06 * rear)
+    spine = follow * (.23 + .27 * rear) * fade(-1, -8, y)
+    v["joints"][mask, 1:3] = (53, 4)
+    v["weights"][mask, :3] = np.column_stack((1-follow, follow-spine, spine))[mask]
+
+    # Rebuild the shading across the curve, averaging duplicate UV vertices.
+    a, b, c = v["position"][tri].transpose(1, 0, 2)
+    face = np.cross(c-a, b-a)
     normals = np.zeros_like(v["normal"])
-    face = np.cross(c-a,b-a)
     for corner in tri.T:
-        np.add.at(normals, corner, face)
-    fresh = _unit(normals)
-    amount = rear[mask,None] * .88
-    v["normal"][mask] = _unit((1-amount)*v["normal"][mask] + amount*fresh[mask])
+        np.add.at(normals, welded[corner], face)
+    fresh = _unit(normals[welded[mask]])
+    blend = fit[mask, None]
+    v["normal"][mask] = _unit((1-blend)*v["normal"][mask] + blend*fresh)
     return v, indices
 
 
@@ -135,7 +161,7 @@ def _face(rig, model):
     factor = blend[:, None]
     p = p * (1 - factor) + (CENTRE + _surface(direction)) * factor
     n = _unit(n * (1 - factor) + _unit(direction / RADII) * factor)
-    return _taper_nape(*_rigid(rig, p, n, rgba, tri, eyes), rig)
+    return _fit_neck(*_rigid(rig, p, n, rgba, tri, eyes), rig)
 
 
 def _cap(style):
