@@ -11,11 +11,12 @@ import numpy as np
 from scipy import sparse
 from scipy.ndimage import gaussian_filter1d
 
-from gi_elbows import ARMS
+from gi_bends import ARMS, LEGS
 from library_motion import unit
 from pack_armbar import AXES
 
 
+CLOTH_SLOTS = {slot for chain in ARMS + LEGS for slot in chain[1:-1]}
 PAIRS = tuple(product((0, 1), (2, 3)))
 BANDS = (0, 12, 19, 27, 34, 41, 47, 53, 59, 66)
 CLEARANCE = .32  # cm between the two fabric surfaces at the target pose
@@ -112,7 +113,7 @@ class Sleeve:
     def apply(self, actor, delta):
         # Interpolate along the rest X axis so both adjacent matrices agree
         # on their shared pivot. Translate each palm and all its digits as a
-        # rigid unit. Three unweighted fingertip leaves control the elbow.
+        # rigid unit, excluding the end markers used by both garments.
         actor[:, self.root - 1, :, 3] += delta[:, 0]
         for i in (0, 1):
             a, b = self.pivots[i:i+2, 0]
@@ -121,7 +122,7 @@ class Sleeve:
             joint[:, :, 0] += slope
             joint[:, :, 3] += delta[:, i] - a * slope
         helpers = self.chain[1:-1]
-        hand = [i for i in range(self.root+2, self.root+23) if i not in helpers]
+        hand = [i for i in range(self.root+2, self.root+23) if i not in CLOTH_SLOTS]
         actor[:, :, :, 3][:, hand] += delta[:, 2, None, :]
         actor[:, :, :, 3][:, helpers] += delta[:, 1, None, :]
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { ATHLETE_FACES } from '../src/unreal/athleteHeadOptions.js';
 import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import { animationCastVariant } from '../src/unreal/animationCast.js';
-import { fitFace, fitLegacyElbows, prepareCast, unpackGlb, jsonGlb } from './animation_cast_models.mjs';
+import { fitFace, fitLegacyElbows, fitLegacyKnees, prepareCast, unpackGlb, jsonGlb } from './animation_cast_models.mjs';
 import { fitLegacyShoulders } from './legacy_shoulders.mjs';
 
 const root = fileURLToPath(new URL('../public/', import.meta.url));
@@ -52,6 +52,7 @@ export default function animationCastModels() {
       const url = motion + name;
       const source = unpackGlb(fitLegacyShoulders(read(models.get(name))));
       fitLegacyElbows(source);
+      fitLegacyKnees(source);
       const { template } = prepareCast(source, posix.relative('/animations/bjj/',url), null);
       fitted.set(name, { url, source, alias: jsonGlb(template) });
     }

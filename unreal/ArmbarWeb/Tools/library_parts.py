@@ -6,7 +6,7 @@ import struct
 import numpy as np
 
 from gi_cuffs import fit_cuffs
-from gi_elbows import ARMS, sleeve_weights
+from gi_bends import ARMS, LEGS, knee_weights, sleeve_weights
 from jacket_back import smooth_jacket
 from library_heads import SKIN_MIDTONE, head_parts
 from library_style import _block, _head, _patch
@@ -94,8 +94,8 @@ def build_wardrobe(rig, inventory):
     DIR.mkdir(parents=True, exist_ok=True)
     PUBLIC.mkdir(parents=True, exist_ok=True)
     stage = []
-    reserved = [slot for chain in ARMS for slot in chain[1:-1]]
-    jacket = jacket_faces = None
+    reserved = [slot for chain in ARMS + LEGS for slot in chain[1:-1]]
+    jacket = jacket_faces = pants = None
     for group in (clothing(rig), head_parts(rig)):
         for name, v, tri in group:
             tri = np.ascontiguousarray(tri, dtype="<u4").ravel()
@@ -104,20 +104,23 @@ def build_wardrobe(rig, inventory):
             if v["joints"].max() > 66 or not np.allclose(v["weights"].sum(1), 1, atol=.001):
                 raise ValueError(name + " joint weights")
             if np.any(np.isin(v["joints"], reserved) & (v["weights"] > 0)):
-                raise ValueError(name + " uses a sleeve control slot")
+                raise ValueError(name + " uses a cloth control slot")
             # Keep the original sampling mesh for shoulder clearance and
-            # framing. The sleeve controls are populated after those passes.
+            # framing. The cloth controls are populated after those passes.
             if name in ("body", "jacket", "pants", "belt", "hair-curly-bob", "face-original", "hair-updo-buns"):
                 stage.append(v)
             if name == "jacket":
                 jacket = v = v.copy()
                 jacket_faces = tri.reshape(-1, 3)
                 sleeve_weights(rig, v["position"][:, 0], v["joints"], v["weights"])
+            elif name == "pants":
+                pants = v = v.copy()
+                knee_weights(rig, v["position"], v["joints"], v["weights"])
             data = struct.pack("<II", len(v), len(tri)) + v.tobytes() + tri.tobytes()
             (DIR / (name + ".part")).write_bytes(data)
             inventory[name] = publish(name, data)
-    if jacket is None:
-        raise ValueError("Missing gi jacket")
+    if jacket is None or pants is None:
+        raise ValueError("Missing gi jacket or pants")
     # The camera includes the full silhouette of both athletic roles.
     samples = np.concatenate(stage)
     pair = []
@@ -126,4 +129,4 @@ def build_wardrobe(rig, inventory):
         joints = v["joints"]
         v["joints"] = np.where(joints < 65, joints + actor*65, joints + 65 + 2*actor)
         pair.append(v)
-    return np.concatenate(pair), jacket, jacket_faces
+    return np.concatenate(pair), jacket, jacket_faces, pants

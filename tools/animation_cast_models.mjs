@@ -81,35 +81,40 @@ function bindPose(source, doc, skin) {
 }
 
 // Fit the shared browser copy before making Classic and personalized wrappers.
-// The paired GLBs have different rest orientations. Project along the straight
-// sleeve so every vertex around an elbow ring has the same bend response.
-export function fitLegacyElbows(source) {
+// The paired GLBs have different rest orientations. Measure along each limb
+// in bind space, in metres from its joint. The outer limits feather the fit
+// back to the authored cloth before the shoulder, hips or cuffs.
+function fitGarmentBend(source, garment, chain, [start, from, to, end]) {
   const { doc } = source;
-  for (const jacket of doc.nodes.filter(node => node.name?.endsWith('GiJacket'))) {
-    const { jointIndex, origin } = bindPose(source, doc, doc.skins[jacket.skin]);
-    const attr = doc.meshes[jacket.mesh].primitives[0].attributes;
+  for (const node of doc.nodes.filter(node => node.name?.endsWith(garment))) {
+    const { jointIndex, origin } = bindPose(source, doc, doc.skins[node.skin]);
+    const attr = doc.meshes[node.mesh].primitives[0].attributes;
     const pos = accessor(source, attr.POSITION, 3), joints = accessor(source, attr.JOINTS_0, 4);
     const weights = accessor(source, attr.WEIGHTS_0, 4), point = new Vector3();
-    if (doc.accessors[attr.WEIGHTS_0].componentType !== 5126) throw Error('Expected float sleeve weights');
+    if (doc.accessors[attr.WEIGHTS_0].componentType !== 5126) throw Error('Expected float garment weights');
     for (const side of ['l', 'r']) {
-      const upper = jointIndex('upperarm_' + side), lower = jointIndex('lowerarm_' + side);
-      const elbow = origin(lower), axis = origin(jointIndex('hand_' + side)).sub(origin(upper)).normalize();
+      const [upper, lower, tip] = chain.map(name => jointIndex(name + '_' + side));
+      const pivot = origin(lower), axis = origin(tip).sub(origin(upper)).normalize();
       for (let i = 0; i < pos.count; i++) {
-        const d = point.set(pos.get(i,0), pos.get(i,1), pos.get(i,2)).sub(elbow).dot(axis);
-        if (d <= -.11 || d >= .08) continue;
-        // Retain the original fit at either end of the band, clear of both
-        // the shoulder and cuff. No additional bones or animation tracks.
-        let forearm = 0;
+        const d = point.set(pos.get(i,0), pos.get(i,1), pos.get(i,2)).sub(pivot).dot(axis);
+        if (d <= start || d >= end) continue;
+        // Both legs occupy this band. A few inner knee vertices have a
+        // stray weight from the opposite calf. Keep only the owning limb.
+        let above = 0, below = 0;
         for (let k = 0; k < 4; k++) {
           const bone = joints.get(i,k), w = weights.get(i,k);
-          if (bone === lower) forearm += w;
-          else if (bone !== upper && w) throw Error('Unexpected bone at sleeve elbow');
+          if (bone === upper) above += w;
+          if (bone === lower) below += w;
         }
-        const fade = MathUtils.smoothstep(d,-.11,-.085) * MathUtils.smoothstep(-d,-.08,-.075);
-        const b = MathUtils.lerp(forearm, MathUtils.smoothstep(d,-.085,.075), fade);
+        if (above + below < .5) continue;
+        if (above + below < .99) throw Error('Ambiguous garment weights at ' + node.name);
+        const fade = MathUtils.smoothstep(d,start,from) * MathUtils.smoothstep(-d,-end,-to);
+        const b = MathUtils.lerp(below, MathUtils.smoothstep(d,from,to), fade);
         // Unity expects the largest influence first.
         joints.set(i,0,b > .5 ? lower : upper);
         joints.set(i,1,b > .5 ? upper : lower);
+        joints.set(i,2,0);
+        joints.set(i,3,0);
         weights.set(i,0,Math.max(b,1-b));
         weights.set(i,1,Math.min(b,1-b));
         weights.set(i,2,0);
@@ -117,6 +122,16 @@ export function fitLegacyElbows(source) {
       }
     }
   }
+}
+
+export function fitLegacyElbows(source) {
+  fitGarmentBend(source, 'GiJacket', ['upperarm','lowerarm','hand'], [-.11,-.085,.075,.08]);
+}
+
+export function fitLegacyKnees(source) {
+  // The wider trouser leg needs more room to turn. Bias the blend slightly
+  // toward the thigh so the planted knee in Double Leg stays above the mat.
+  fitGarmentBend(source, 'GiPantsMesh', ['thigh','calf','foot'], [-.175,-.14,.11,.145]);
 }
 
 function fitAthleteSkin(source, doc, body, append) {

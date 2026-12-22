@@ -94,13 +94,15 @@ def main():
     assert [skin["name"] for skin in full["skins"]] == ["Upper", "Lower"]
     assert len(full["meshes"]) == len(old["meshes"]) - 2
     # Keep the original export as the reference for every untouched channel.
-    # The mounted study supplies the arms, their stretch bases and cloth joints.
+    # The mounted study supplies the arms, their stretch bases and the
+    # sleeve and pant leg controls. Check all 130 final transforms together.
     fitted = set()
     if opening.keys() - tracks.keys():
         for role in ("Upper", "Lower"):
             for side in ("l", "r"):
                 for bone in ("clavicle", "upperarm", "lowerarm", "hand",
-                             "index_04_leaf", "middle_04_leaf", "pinky_04_leaf"):
+                             "index_04_leaf", "middle_04_leaf", "pinky_04_leaf",
+                             "ring_04_leaf", "thumb_04_leaf", "ball_leaf"):
                     name = f"{role}_{bone}_{side}"
                     for path in ("rotation", "translation"):
                         fitted.add((name, path))

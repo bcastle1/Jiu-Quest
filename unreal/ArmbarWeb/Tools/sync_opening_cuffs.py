@@ -1,12 +1,12 @@
-"""Fit the gi sleeves and cuffs in the 80-frame opening. Run after exporting Local/armbar.glb."""
+"""Fit the gi sleeves, knees and cuffs in the 80-frame opening after exporting Local/armbar.glb."""
 import json
 import struct
 
 import numpy as np
 
 from gi_cuffs import fit_cuffs
-from gi_elbows import sleeve_weights
-from pack_armbar import Armbar, ROOT
+from gi_bends import knee_weights, sleeve_weights
+from pack_armbar import AXES, Armbar, ROOT
 
 OPENING = ROOT.parents[1] / "public/assets/orbit/straight-arm-lock-opening.glb"
 
@@ -39,6 +39,8 @@ def fitted(rig, name, key):
     if key == "jacket":
         # sync_opening.mjs keys the same elbow controls as the mounted study.
         sleeve_weights(rig, p[:, 0] * 100, j, w)
+    elif key == "pants":
+        knee_weights(rig, p[:, AXES] * 100, j, w)
     result = {"POSITION": p, "NORMAL": n, "JOINTS_0": j, "WEIGHTS_0": w}
     for i, attr in enumerate(uv):
         result[attr] = surface[:, 2*i:2*i+2]

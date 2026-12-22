@@ -1,4 +1,4 @@
-// Apply the mounted study to the textured 80-frame opening, including its sleeve controls.
+// Apply the mounted study to the textured 80-frame opening, including sleeve and knee controls.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -99,7 +99,8 @@ function keys(node, path, values) {
   if (changed) (output || track(node, path)).set(data);
 }
 
-const controls = [12, 16, 20, 36, 40, 44];
+const sleeves = [12, 16, 20, 36, 40, 44];
+const knees = new Map([[24, 56], [28, 56], [59, 56], [48, 61], [52, 61], [64, 61]]);
 const parentOf = node => doc.nodes.findIndex(n => n.children?.includes(node));
 
 for (const [actor, skin] of doc.skins.entries()) {
@@ -132,11 +133,16 @@ for (const [actor, skin] of doc.skins.entries()) {
     if (!old.children.length) delete old.children;
     doc.nodes[skin.joints[ancestor]].children.push(child);
   }
-  // The six unused fingertip markers now drive the elbow cloth. Keep them
-  // out of the personalized wrist scale and retain all original joint IDs.
-  for (const index of controls) {
+  // Keep the cloth controls independent of personalized hand scaling and
+  // toe movement while retaining the original joint IDs.
+  for (const index of [...sleeves, ...knees.keys()]) {
     assert.match(doc.nodes[skin.joints[index]].name, /_leaf_/);
     attach(index, 0);
+  }
+  // Center the interpolation on the knee instead of the former leaf pivot.
+  for (const [joint, calf] of knees) {
+    rest.copyWithin(16 * joint, 16 * calf, 16 * (calf + 1));
+    bind[joint].copy(bind[calf]);
   }
   // The two sleeve sections compress independently. Express both and the
   // hand in the same rigid frame so one stretch cannot pull the next joint
@@ -176,6 +182,11 @@ for (const [actor, skin] of doc.skins.entries()) {
     keys(outer, 'translation', position);
     keys(outer, 'rotation', parts.map(p => p.rotation));
     keys(outer, 'scale', parts.map(p => p.scale));
+    if (knees.has(joint) && basis < 0) {
+      // Static previews can display the model before the first mixer update.
+      doc.nodes[node].translation = position[0].toArray();
+      doc.nodes[node].rotation = parts[0].rotation.toArray();
+    }
   }
 }
 

@@ -5,7 +5,7 @@ import struct
 
 import numpy as np
 
-from gi_elbows import compress_on_mat, sleeve_rotations
+from gi_bends import ARMS, LEGS, cloth_rotations, compress_on_mat, fit_posted_hands
 from pack_armbar import Armbar, ROOT, FPS, AXES
 from technique_cuffs import fit_limb_pivots
 from technique_shoulders import fit_shoulders
@@ -121,7 +121,7 @@ def main():
     from library_parts import build_wardrobe, publish
     rig = Armbar(ROOT / "Local/armbar.glb")
     inventory = {}
-    samples, jacket, faces = build_wardrobe(rig, inventory)
+    samples, jacket, faces, pants = build_wardrobe(rig, inventory)
     sleeves = PairedSleeves(rig, jacket, faces)
     print(f"Packed {len(inventory)} wardrobe parts", flush=True)
     for row in write_index() + [dict(slug=MOUNT)]:
@@ -135,9 +135,13 @@ def main():
         if slug != MOUNT:
             fit_limb_pivots(rig, palette)
         yaw, pitch, track = camera(rig, samples, palette, slug)
-        sleeve_rotations(rig, palette)
-        compress_on_mat(palette, jacket)
+        cloth_rotations(rig, palette, ARMS)
+        compress_on_mat(palette, jacket, ARMS)
         sleeves.fit(palette)
+        # Use the fitted wrists to check knee clearance after sleeve contact.
+        cloth_rotations(rig, palette, LEGS)
+        compress_on_mat(palette, pants, LEGS)
+        fit_posted_hands(rig, palette)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,
