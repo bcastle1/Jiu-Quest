@@ -33,6 +33,9 @@ function savedAthleteAppearance(fighter) {
   };
 }
 
+// Older saves include a copy of the built-in library alongside custom tracks.
+const retiredMusicIds = new Set(["power-clash", "paradise-circuit", "dojo-pulse"]);
+
 export const defaultMusicTracks = [
   {
     id: "ascension-gate",
@@ -43,36 +46,6 @@ export const defaultMusicTracks = [
     url: "/assets/audio/ascension-gate.wav",
     playerEnabled: true,
     notes: "Original instrumental loop for JiuQuest. No singing, no lyrics, no copied melody, and no recognizable beat pattern from the source file.",
-  },
-  {
-    id: "power-clash",
-    title: "Power Clash",
-    bpm: 145,
-    mood: "Aggressive arena boss-fight rhythm",
-    source: "Generated from broad energy reference: 01 Boom Boom Pow.mp3",
-    url: "/assets/audio/power-clash.wav",
-    playerEnabled: true,
-    notes: "Original instrumental loop for JiuQuest. No singing, no lyrics, no copied melody, and no recognizable beat pattern from the source file.",
-  },
-  {
-    id: "paradise-circuit",
-    title: "Paradise Circuit",
-    bpm: 138,
-    mood: "Bright cyber build with combat drop",
-    source: "Generated from broad energy reference: 03 Paradise.mp3",
-    url: "/assets/audio/paradise-circuit.wav",
-    playerEnabled: true,
-    notes: "Original instrumental loop for JiuQuest. No singing, no lyrics, no copied melody, and no recognizable beat pattern from the source file.",
-  },
-  {
-    id: "dojo-pulse",
-    title: "Dojo Pulse",
-    bpm: 132,
-    mood: "Focused training pulse",
-    source: "Procedural synth",
-    url: "",
-    playerEnabled: true,
-    notes: "Default mat-room training loop. Instrumental only; no singing or lyrical vocals.",
   },
 ];
 
@@ -326,7 +299,8 @@ function normalizeState(state) {
         ...defaultAdminSettings.music,
         ...rawMusic,
         activeTrackId,
-        tracks: normalizedTracks,
+        // Resolve old title-based selections first so repairedSelection can restore the soundtrack.
+        tracks: normalizedTracks.filter((track) => !retiredMusicIds.has(track.id)),
       },
     },
   };

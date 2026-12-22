@@ -22,10 +22,11 @@ When a build carries licensed songs, each screen has a default song. In
 | Training | Sneak Attack | low |
 | Lab | Clutch Kick | low |
 | Arena | Time Crunch | low |
+| Insights | Working | full |
 | Any other screen | the home song | low |
 
 The menu also offers Binder, Homebound, Momentum Shift, Dreamscape, Midnight and
-Skunkworks at low intensity, plus Fight, Recollect and Working at full intensity.
+Skunkworks at low intensity, plus Fight and Recollect at full intensity.
 
 A change of screen crossfades to the next song. A song the player comes back to starts at
 the place it would have reached had it played all along, so it never restarts. A build
@@ -131,5 +132,5 @@ list into the bundle. Only songs whose three packs are present are listed.
 - `tools/test_music_engine.mjs`: the built site in a browser, muted, with test tones packed
   the same way as licensed songs and carrying the ids the soundtrack names. It also works
   the track menu by keyboard and, at a phone size, by touch. When the build
-  carries licensed music, its own home, Lab and Arena songs are loaded and checked too. Nobody
+  carries licensed music, its own home, Lab, Arena and Insights songs are loaded and checked too. Nobody
   listens in these checks: they measure loop regions and timing, not how the music sounds.

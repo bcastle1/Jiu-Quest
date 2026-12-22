@@ -69,6 +69,24 @@ test("failed recovery backup never overwrites the original unreadable data", () 
   assert.equal(values.get("jiuquest:v1"), damaged);
 });
 
+test("older music libraries drop retired tracks and preserve custom tracks and preferences", () => {
+  const custom = { id: "track-123", title: "My Loop", url: "/loop.wav" };
+  const titles = ["Power Clash", "Paradise Circuit", "Dojo Pulse"];
+  const records = ["power-clash", "paradise-circuit", "dojo-pulse"].map((id, i) => ({ id, title: titles[i] }));
+  for (const previous of [titles, records]) {
+    const music = { tracks: [...previous, custom], activeTrackId: custom.id, keepSongAcrossPages: true, volume: 0.2 };
+    values.set("jiuquest:v1", JSON.stringify({ adminSettings: { music } }));
+    const state = loadState();
+    assert.equal(saveState(state).ok, true);
+    const saved = loadState().adminSettings.music;
+    assert.deepEqual(saved.tracks.map((track) => track.id), [custom.id, "ascension-gate"]);
+    assert.equal(saved.tracks[0].url, custom.url);
+    assert.equal(saved.activeTrackId, custom.id);
+    assert.equal(saved.keepSongAcrossPages, true);
+    assert.equal(saved.volume, 0.2);
+  }
+});
+
 test("malformed collection entries do not discard the valid fighter or progress", () => {
   values.set("jiuquest:v1", JSON.stringify({
     selectedFighterId: "existing",

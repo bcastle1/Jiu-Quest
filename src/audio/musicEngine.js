@@ -332,7 +332,7 @@ export function createMusicEngine(options = {}) {
     gain.gain.value = volume;
     gain.connect(audioContext.destination);
     const bpm = Math.max(90, Math.min(180, Number(playing.track?.bpm) || 132));
-    const root = playing.track?.id === "paradise-circuit" ? 123.47 : playing.track?.id === "power-clash" ? 98 : 110;
+    const root = 110;
     playing.beatSeconds = 60 / bpm;
     playing.gain = gain;
     playing.oscillators = [root, root * 1.334, root * 2].map((frequency, index) => {

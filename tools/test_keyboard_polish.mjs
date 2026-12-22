@@ -31,8 +31,9 @@ const SIZES = [
   { name: 'desktop', touch: false, options: { viewport: { width: 1440, height: 900 } } },
   { name: 'phone', touch: true, options: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
 ];
-// The tracks a new player is offered, in menu order. The first is the one playing.
-const TRACKS = defaultMusicTracks.filter((track) => track.playerEnabled !== false).map((track) => track.title);
+// Include a saved custom track so the keyboard can choose a different song even without licensed music.
+const MENU_TRACKS = [...defaultMusicTracks, { id: 'custom-loop', title: 'Custom Loop', url: '' }];
+const TRACKS = MENU_TRACKS.filter((track) => track.playerEnabled !== false).map((track) => track.title);
 // What the static server below was asked for, by path. Cleared before each font check.
 const served = new Map();
 let browser, server, page, size, base;
@@ -137,10 +138,13 @@ const emptySpot = () => page.evaluate(() => {
 
 async function trackMenu() {
   const context = await open(size.options);
+  await page.addInitScript((tracks) => {
+    localStorage.setItem('jiuquest:v1', JSON.stringify({ adminSettings: { music: { tracks } } }));
+  }, MENU_TRACKS);
   await page.goto(`${base}/`);
   await trigger().waitFor();
   await watchMenu();
-  assert.ok(TRACKS.length >= 2, 'a new player is offered more than one track');
+  assert.ok(TRACKS.length >= 2, 'the keyboard fixture offers more than one track');
   assert.equal((await trigger().locator('span').textContent()).trim(), TRACKS[0]);
   assert.equal(await menu().count(), 0, 'the menu starts closed');
   assert.equal(await trigger().getAttribute('aria-expanded'), 'false');

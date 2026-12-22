@@ -283,8 +283,9 @@ async function soundtrackFollowsTheScreens() {
   assert.ok(voices[5].start.when - clocks.get('fist-fight') > SONGS['fist-fight'].loopSeconds, 'by now the home song has gone round at least once');
   await shows('Fist Fight', 'home again');
   await goTo('Insights');
-  await page.waitForTimeout(350);
-  assert.equal((await sources()).length, 6, 'a screen the soundtrack does not name plays the home song: nothing changes');
+  voices = await started(7, 'the Insights song starts');
+  assertVoice(voices[6], SONGS.working, 3, clocks, 'Insights plays Working at full intensity');
+  await shows('Working', 'Insights');
   const audio = await audioState();
   assert.deepEqual([audio.contexts, audio.state], [1, 'running'], 'one audio context carried all of it');
   assert.equal(audio.reachSpeakers, 1, 'and it is wired to the speakers, once: through the master volume');
@@ -312,7 +313,7 @@ async function pickedSongFollowsTheOption() {
   assertVoice(voices[1], SONGS.binder, 1, clocks, 'Binder plays at low intensity');
   await shows('Binder', 'picked');
   assert.deepEqual(await savedMusic(), { selected: 'licensed-binder', keep: undefined });
-  for (const view of ['Profile', 'Training', 'Lab', 'Arena']) {
+  for (const view of ['Profile', 'Training', 'Lab', 'Arena', 'Insights']) {
     await goTo(view);
     await shows('Binder', view);
     await page.waitForTimeout(300);
@@ -382,6 +383,22 @@ async function pickedSongFollowsTheOption() {
   assert.deepEqual((await elements()).map((entry) => [entry.plays, entry.paused]), [[1, false]], 'it keeps playing in the Arena');
   await reload();
   assert.equal(await trackShown(), SAVED_TRACKS[0], 'a saved track the player chose stays chosen');
+
+  // Returning players have the previous library stored on the device.
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem('jiuquest:v1'));
+    const music = state.adminSettings.music;
+    music.tracks.push({ id: 'power-clash', title: 'Power Clash' }, 'Paradise Circuit', 'Dojo Pulse');
+    music.activeTrackId = 'power-clash';
+    localStorage.setItem('jiuquest:v1', JSON.stringify(state));
+  });
+  await reload();
+  await shows('Fist Fight', 'a removed selection returns to the soundtrack');
+  assert.deepEqual(await menuEntries(), [`*${SOUNDTRACK_TITLE}`, ...SONG_TITLES, 'Ascension Gate']);
+  assert.equal((await savedMusic()).selected, 'soundtrack');
+  await goTo('Insights');
+  await shows('Working', 'Insights after restoring a previous save');
+  assert.equal(await musicToggle().getAttribute('aria-pressed'), 'false', 'navigation respects music off');
   await context.close();
 }
 
@@ -520,6 +537,7 @@ async function shippedSongsLoad() {
   const home = pageMusic('dashboard', shipped);
   const lab = pageMusic('grappling', shipped);
   const arena = pageMusic('combat', shipped);
+  const insights = pageMusic('progress', shipped);
   await shows(home.track.title, 'on the home screen');
   assert.deepEqual(await menuEntries(), [`*${SOUNDTRACK_TITLE}`, ...shipped.map((track) => track.title), ...SAVED_TRACKS]);
   await turnMusicOn();
@@ -532,7 +550,7 @@ async function shippedSongsLoad() {
   fits(voices[0], home.track, home.track.title);
   assert.ok(close(voices[0].start.offset, home.track.prerollSeconds));
   let previous = home;
-  for (const [view, music] of [['Lab', lab], ['Arena', arena]]) {
+  for (const [view, music] of [['Lab', lab], ['Arena', arena], ['Insights', insights]]) {
     await goTo(view);
     await shows(music.track.title, view);
     // A partial build may use the same fallback song on consecutive screens.
@@ -542,10 +560,10 @@ async function shippedSongsLoad() {
     fits(voices.at(-1), music.track, music.track.title);
     previous = music;
   }
-  measurements.push({ check: 'shipped songs', home: home.track.title, lab: lab.track.title, arena: arena.track.title, decodedSeconds: voices.map((voice) => Number(voice.start.seconds.toFixed(3))) });
+  measurements.push({ check: 'shipped songs', home: home.track.title, lab: lab.track.title, arena: arena.track.title, insights: insights.track.title, decodedSeconds: voices.map((voice) => Number(voice.start.seconds.toFixed(3))) });
   await musicToggle().click();
   await context.close();
-  return `The shipped songs loop over their indexed regions. Home plays ${home.track.title}, the Lab plays ${lab.track.title} and the Arena plays ${arena.track.title}.`;
+  return `The shipped songs loop over their indexed regions. Home plays ${home.track.title}, the Lab plays ${lab.track.title}, the Arena plays ${arena.track.title} and Insights plays ${insights.track.title}.`;
 }
 
 try {
@@ -557,7 +575,7 @@ try {
   checks.push('Without licensed music the player is offered the saved tracks; the chosen one keeps playing, from where it was, across Arena, Training, Lab, Profile and Overview, and stops when music is turned off.');
 
   await soundtrackFollowsTheScreens();
-  checks.push('Home plays Fist Fight at low, Profile plays In The Storm at medium, Training plays Sneak Attack at low, the Lab plays Clutch Kick at low and the Arena plays Time Crunch at low. Each song crossfades in on one audio context and keeps its place when the player returns.');
+  checks.push('Home plays Fist Fight at low, Profile plays In The Storm at medium, Training plays Sneak Attack at low, the Lab plays Clutch Kick at low, the Arena plays Time Crunch at low and Insights plays Working at full. Each song crossfades in on one audio context and keeps its place when the player returns.');
 
   await pickedSongFollowsTheOption();
   checks.push('A picked song keeps its mix on every screen and survives a reload. With the option switched off it lasts until the screen changes. Switching the option carries the playing song over. Players can also choose the soundtrack or a saved track.');

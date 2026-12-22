@@ -36,6 +36,7 @@ const PAGE_SOUNDTRACK = {
   training: "sneak-attack",
   grappling: "clutch-kick",
   combat: "time-crunch",
+  progress: "working",
 };
 const pageSong = (view) => Object.hasOwn(PAGE_SOUNDTRACK, view) ? PAGE_SOUNDTRACK[view] : PAGE_SOUNDTRACK.dashboard;
 

@@ -239,16 +239,6 @@ const sourceReferenceTracks = [
     source: "C:/Users/Owner/Desktop/01 Believer.mp3",
     instruction: "Use only broad energy, tension, and pacing as reference. Do not copy the melody, lyrics, vocal sound, or beat pattern.",
   },
-  {
-    label: "Power Clash",
-    source: "C:/Users/Owner/Desktop/01 Boom Boom Pow.mp3",
-    instruction: "Use only broad club/combat intensity as reference. Do not copy the hook, lyrics, vocal sound, or beat pattern.",
-  },
-  {
-    label: "Paradise Circuit",
-    source: "C:/Users/Owner/Desktop/03 Paradise.mp3",
-    instruction: "Use only broad uplifting build energy as reference. Do not copy the melody, lyrics, vocal sound, or beat pattern.",
-  },
 ];
 
 const musicWorkflowSteps = [
