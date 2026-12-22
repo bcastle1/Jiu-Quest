@@ -37,9 +37,9 @@
   transform: none;
 }
 
-/* 3. Hover lift: mouse only, never on the card that holds a picture. */
+/* 3. Hover lift for mouse input only. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .app-shell.jq-game .mode-card:not(.unreal-preview-card):hover { transform: translateY(-2px); }
+  .app-shell.jq-game .mode-card:hover { transform: translateY(-2px); }
   .app-shell.jq-game .mode-card > svg,
   .app-shell.jq-game .quest-row::after {
     transition: transform 180ms var(--jq-ease);
@@ -79,7 +79,7 @@
   .app-shell.jq-game .ghost-button,
   .app-shell.jq-game .danger-button,
   .app-shell.jq-game .icon-button,
-  .app-shell.jq-game .mode-card:not(.unreal-preview-card),
+  .app-shell.jq-game .mode-card,
   .app-shell.jq-game .move-row,
   .app-shell.jq-game .quest-row,
   .app-shell.jq-game .combat-group button,
@@ -109,7 +109,7 @@
   .app-shell.jq-game .ghost-button:not(:disabled):active,
   .app-shell.jq-game .danger-button:not(:disabled):active,
   .app-shell.jq-game .icon-button:not(:disabled):active,
-  .app-shell.jq-game .mode-card:not(.unreal-preview-card):active,
+  .app-shell.jq-game .mode-card:active,
   .app-shell.jq-game .move-row:active,
   .app-shell.jq-game .quest-row:active,
   .app-shell.jq-game .combat-group button:not(:disabled):active,

@@ -546,8 +546,7 @@
 }
 
 .app-shell .mode-card.skill,
-.app-shell .mode-card.combat,
-.app-shell .mode-card.unreal-preview-card {
+.app-shell .mode-card.combat {
   border-color: var(--line);
 }
 
@@ -591,11 +590,6 @@
   border-color: #a8524f;
   background: linear-gradient(145deg, #3a1c1b, #14161b);
   color: #ffb3ad;
-}
-
-.app-shell .unreal-preview-card-thumb {
-  border-color: var(--gold-deep);
-  border-radius: 10px 3px;
 }
 
 .app-shell .showcase-card {

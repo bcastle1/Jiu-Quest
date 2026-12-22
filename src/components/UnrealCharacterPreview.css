@@ -476,20 +476,3 @@ body:has(.unreal-preview-page) {
     font-size: 11px;
   }
 }
-
-/* Overview entry point. It reuses the mode-card layout so it follows every breakpoint. */
-.mode-card.unreal-preview-card {
-  grid-column: 1 / -1;
-  border-color: var(--line);
-  text-decoration: none;
-}
-
-.unreal-preview-card-thumb {
-  display: block;
-  width: 3.4rem;
-  height: 3.4rem;
-  border: 1px solid #222e3a;
-  border-radius: var(--radius);
-  background: #000;
-  object-fit: cover;
-}

@@ -183,28 +183,6 @@
 /* The mark is an icon (M24). The old list number stays in the DOM and is hidden here. */
 .app-shell.jq-game .mode-mark .mode-mark-number { display: none; }
 .app-shell.jq-game .mode-mark svg { width: 1.5rem; height: 1.5rem; }
-.app-shell.jq-game .mode-card.unreal-preview-card {
-  min-height: 4rem;
-  padding: 0.5rem 1.1rem;
-  border-color: #2c3a48;
-  background: var(--jq-control-fill);
-}
-.app-shell.jq-game .unreal-preview-card:hover { border-color: var(--jq-gold); }
-/* The preview card holds an athlete picture, so it gets no press transform
-   (section 7). It is a link, so the base button press filter does not reach it. */
-.app-shell.jq-game .mode-card.unreal-preview-card:active { border-color: #e8c27a; }
-.app-shell.jq-game .mode-card.unreal-preview-card strong {
-  font-size: 1.2rem;
-  font-style: normal;
-  font-weight: 600 !important;
-}
-.app-shell.jq-game .unreal-preview-card-thumb {
-  width: 2.8rem;
-  height: 2.8rem;
-  border: 1px solid #222e3a;
-  border-radius: 8px 2px 8px 2px;
-}
-
 /* Carry each illustration's palette into its frame. */
 .app-shell.jq-game .showcase-card:nth-child(1) { --foil: #fa835e; }
 .app-shell.jq-game .showcase-card:nth-child(2) { --foil: #c687ff; }
@@ -463,7 +441,6 @@
   .app-shell.jq-game .mode-card.skill .mode-mark,
   .app-shell.jq-game .mode-card.combat .mode-mark { width: 2.2rem; height: 2.2rem; }
   .app-shell.jq-game .mode-card strong { font-size: 1.3rem; overflow-wrap: normal; }
-  .app-shell.jq-game .mode-card.unreal-preview-card { min-height: 56px; }
   /* The sentence repeats what the two mode tiles say and costs about 65px. */
   .app-shell.jq-game .hero-content p { display: none; }
 }

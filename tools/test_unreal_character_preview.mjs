@@ -177,22 +177,20 @@ try {
   await page.goto(`${base}${UNREAL_PREVIEW_PATH}&still=unknown`); await shown(UNREAL_CHARACTER_RENDERS[0]);
   checks.push('The direct studio URL, history, refresh, unknown selection fallback, full-size still, video playback, pause and seek all work.');
 
-  await page.goto(base);
-  const card = page.getByRole('link', { name: /^Unreal Character Preview/ });
-  await card.waitFor();
-  assert.equal(await card.getAttribute('href'), UNREAL_PREVIEW_PATH);
-  await page.waitForFunction(() => { const thumb = document.querySelector('.unreal-preview-card img'); return thumb?.complete && thumb.naturalWidth === 224; });
-  await capture('overview-desktop');
-  await page.setViewportSize({ width: 320, height: 740 });
-  assert.equal(await fits(), true, 'Overview with the preview card must fit a 320-pixel viewport.');
-  assert.ok((await card.boundingBox()).height >= 44);
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await card.click(); await previewReady();
-  assert.equal(new URL(page.url()).searchParams.get('preview'), 'unreal');
   await page.getByRole('link', { name: /^Return to JiuQuest/ }).click();
   await page.getByRole('button', { name: 'Training', exact: true }).waitFor();
   assert.equal(new URL(page.url()).searchParams.has('preview'), false);
-  checks.push('The Overview card opens the preview, fits a 320-pixel viewport, and Return to JiuQuest reopens the game.');
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: width === 320 ? 740 : 1000 });
+    await page.locator('.mode-cards .skill').waitFor();
+    await page.locator('.mode-cards .combat').waitFor();
+    await page.locator('.showcase-strip').waitFor();
+    assert.equal(await page.locator('a[href*="preview=unreal"]').count(), 0);
+    assert.equal(await page.getByText(/Unreal Character Preview/i).count(), 0);
+    assert.equal(await fits(), true, 'Overview must fit the viewport.');
+    await capture(width === 320 ? 'overview-phone' : 'overview-desktop');
+  }
+  checks.push('Return to JiuQuest opens the Overview with both game modes and the fighter showcase, without a gallery link on desktop or phone.');
   await desktop.close();
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }, { width: 844, height: 390 }]) {

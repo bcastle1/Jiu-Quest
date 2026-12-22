@@ -1,37 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
 import {
   UNREAL_CHARACTER_RENDERS,
   UNREAL_PREVIEW_AHEAD,
-  UNREAL_PREVIEW_ASSET_ROOT,
-  UNREAL_PREVIEW_PATH,
   UNREAL_PREVIEW_SHOWN,
   findUnrealRender,
   unrealRenderUrl,
 } from '../unreal/characterPreview.js';
 import './UnrealCharacterPreview.css';
-
-// Overview entry point. A plain link: opening the preview is a full navigation,
-// so the game is not left mounted behind it.
-export function UnrealPreviewCard() {
-  return (
-    <a className="mode-card unreal-preview-card" href={UNREAL_PREVIEW_PATH}>
-      <img
-        className="unreal-preview-card-thumb"
-        src={`${UNREAL_PREVIEW_ASSET_ROOT}/card-thumb.webp`}
-        alt=""
-        width="224"
-        height="224"
-        decoding="async"
-      />
-      <span>
-        <strong>Unreal Character Preview</strong>
-        <small>View fighter stills and a studio clip</small>
-      </span>
-      <ChevronRight size={28} aria-hidden="true" />
-    </a>
-  );
-}
 
 function selectedIdFromUrl() {
   return findUnrealRender(new URLSearchParams(window.location.search).get('still')).id;

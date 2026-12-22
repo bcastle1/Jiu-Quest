@@ -65,7 +65,7 @@ import TrainingPositionReference from "./components/TrainingPositionReference.js
 import ArenaFaceoff from "./components/ArenaFaceoff.jsx";
 import GrapplingStage from "./components/GrapplingStage.jsx";
 import UnityCombatPreview from "./components/UnityCombatPreview.jsx";
-import UnrealCharacterPreview, { UnrealPreviewCard } from "./components/UnrealCharacterPreview.jsx";
+import UnrealCharacterPreview from "./components/UnrealCharacterPreview.jsx";
 import UnrealAthlete, { FighterLookPicker, UnrealAthleteStage } from "./components/UnrealAthlete.jsx";
 import AthleteHeadPicker from "./components/AthleteHeadPicker.jsx";
 import { isUnityEnabled, resolveUnityMove } from "./unity/bridge.js";
@@ -1426,7 +1426,6 @@ function Dashboard({
             </span>
             <ChevronRight size={28} />
           </button>
-          <UnrealPreviewCard />
         </div>
         <div className="showcase-strip" aria-label="Example JiuQuest fighter styles">
           {showcaseFighters.map((item) => (
