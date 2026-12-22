@@ -6,14 +6,16 @@
   import { createRoot } from 'react-dom/client';
   import { AdminPanel } from '/src/App.jsx?standing-editor-test';
   import { loadState, saveState } from '/src/storage.js';
+  import { useMoveAvailability } from '/src/useMoveAvailability.js';
   import '/src/styles.css';
   import '/src/premium.css';
   import '/src/game/index.css';
 
   function EditorFixture() {
     const [store, setStore] = useState(loadState);
+    const shared = useMoveAvailability();
     useEffect(() => { saveState(store); }, [store]);
-    return createElement(AdminPanel, { store, setStore, setView() {} });
+    return createElement(AdminPanel, { store, setStore, shared, setView() {} });
   }
   createRoot(document.getElementById('root')).render(createElement(EditorFixture));
 </script>
