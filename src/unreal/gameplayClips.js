@@ -69,6 +69,12 @@ const studies = new Map(studyMedia.map(({ slug, fps, frames, width, height, post
 studies.set(STRAIGHT_ARM_LOCK_CLIP_ID, mountedStudy.map(media =>
   studyTake('straight-armlock-mount', STRAIGHT_ARM_LOCK_CLIP_ID, media)));
 
+// This paired RotoEdge library also defines the initial move switches. Explicit
+// renderer previews cannot add legacy footage to the default catalog.
+export function hasRotoEdgeAnimation(move) {
+  return Boolean(studies.get(unrealClipMoveId(move.id))?.length);
+}
+
 // Explicit renderer previews keep access to the original transport and art.
 // Normal play uses only fitted films, with an illustration for every other move.
 export function usesIllustrations(search = globalThis.location?.search) {

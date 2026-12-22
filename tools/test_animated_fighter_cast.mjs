@@ -1,5 +1,6 @@
 // Exercise the shipped Unity WebGL player with real character assets through both Training
 // and Arena. The rival's win comes from a normal exchange resolved by the game.
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -19,6 +20,7 @@ const browser = await chromium.launch({
 try {
   await mkdir(artifacts, { recursive: true });
   const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, reducedMotion: 'reduce' });
+  await enableFullCurriculum(context);
   const progress = { 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50, 'trap-roll-escape': 50 };
   const fighters = ['tuya', 'omari', 'classic'].map(id => ({
     id, name: 'Cast ' + id, look: id === 'classic' ? 'classic' : 'unreal', athleteFace: id,

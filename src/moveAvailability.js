@@ -1,15 +1,6 @@
 import { allMoves } from './data/curriculum.js';
-import studies from './unreal/techniqueStudies.json' with { type: 'json' };
-import mountedStudy from './unreal/mountedStudy.json' with { type: 'json' };
-
-// These two published manifests are the paired RotoEdge library. Legacy Unity
-// animations and illustrations have no bearing on the default move list.
-const animatedMoves = new Set(studies.map(study => study.slug));
-if (mountedStudy.length) animatedMoves.add('straight-armlock-mount');
-
-export function hasRotoEdgeAnimation(move) {
-  return animatedMoves.has(move.id);
-}
+import { hasRotoEdgeAnimation } from './unreal/gameplayClips.js';
+export { hasRotoEdgeAnimation };
 
 export const hipTossStudy = { id: 'hip-toss', name: 'Hip Toss', study: true };
 export const availabilityCatalog = [...allMoves, hipTossStudy];

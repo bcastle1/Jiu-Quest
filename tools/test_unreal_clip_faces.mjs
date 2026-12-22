@@ -1,5 +1,6 @@
 // Check the white player's face through Fighter Creator, Training, and the real video transport.
 // Run against a local release build or set JIUQUEST_PREVIEW_URL to the deployed build.
+import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -49,6 +50,7 @@ await mkdir(artifacts, { recursive: true });
 try {
   for (const width of [1440, 390]) {
     const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, reducedMotion: 'reduce' });
+    await enableFullCurriculum(context);
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
