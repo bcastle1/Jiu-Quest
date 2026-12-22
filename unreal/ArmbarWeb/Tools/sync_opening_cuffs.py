@@ -37,7 +37,8 @@ def fitted(rig, name, key):
             or tri.min() < 0 or tri.max() >= len(p) or tri.max() >= 65535):
         raise ValueError(f"Invalid skin or faces on {name}")
     if key == "jacket":
-        sleeve_weights(rig, p[:, 0] * 100, j, w, helpers=False)
+        # sync_opening.mjs keys the same elbow controls as the mounted study.
+        sleeve_weights(rig, p[:, 0] * 100, j, w)
     result = {"POSITION": p, "NORMAL": n, "JOINTS_0": j, "WEIGHTS_0": w}
     for i, attr in enumerate(uv):
         result[attr] = surface[:, 2*i:2*i+2]

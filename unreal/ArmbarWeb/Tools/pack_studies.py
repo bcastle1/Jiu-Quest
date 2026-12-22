@@ -116,11 +116,13 @@ def write_index():
 
 
 def main():
+    from gi_contact import PairedSleeves
     from library_style import add_eyes
     from library_parts import build_wardrobe, publish
     rig = Armbar(ROOT / "Local/armbar.glb")
     inventory = {}
-    samples, jacket = build_wardrobe(rig, inventory)
+    samples, jacket, faces = build_wardrobe(rig, inventory)
+    sleeves = PairedSleeves(rig, jacket, faces)
     print(f"Packed {len(inventory)} wardrobe parts", flush=True)
     for row in write_index() + [dict(slug=MOUNT)]:
         slug = row["slug"]
@@ -135,6 +137,7 @@ def main():
         yaw, pitch, track = camera(rig, samples, palette, slug)
         sleeve_rotations(rig, palette)
         compress_on_mat(palette, jacket)
+        sleeves.fit(palette)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

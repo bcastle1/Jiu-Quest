@@ -1,9 +1,8 @@
-// Update the separate 80-frame orbit view from the mounted study. The two
-// players share the bind pose and clock. Only the arm chains need new keys.
+// Apply the mounted study to the textured 80-frame opening, including its sleeve controls.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import { unpackGlb, jsonGlb } from '../../../tools/animation_cast_models.mjs';
 import assets from '../../../src/unreal/studyAssets.json' with { type: 'json' };
 
@@ -42,6 +41,67 @@ function track(node, path) {
   return values;
 }
 
+// glTF has no shear channel. Rotate the local axes to diagonalize the
+// stretch, then undo that change of basis in the child joint. A one-sided
+// Jacobi SVD seeded by the previous frame keeps equivalent axes from
+// jumping when two singular values coincide or a sleeve relaxes.
+function split(matrix, axes) {
+  const linear = new Matrix3().setFromMatrix4(matrix);
+  const columns = axes.map(v => v.clone().applyMatrix3(linear));
+  for (let sweep = 0; sweep < 12; sweep++) {
+    let done = true;
+    for (const [i, j] of [[0, 1], [1, 2], [0, 2]]) {
+      const a = columns[i], b = columns[j], dot = a.dot(b);
+      if (Math.abs(dot) < 1e-6) continue;
+      done = false;
+      const delta = (b.lengthSq() - a.lengthSq()) / (2 * dot);
+      const t = (delta < 0 ? -1 : 1) / (Math.abs(delta) + Math.hypot(1, delta));
+      const c = 1 / Math.hypot(1, t), s = t * c;
+      for (const basis of [columns, axes]) {
+        const x = basis[i].clone();
+        basis[i].multiplyScalar(c).addScaledVector(basis[j], -s);
+        basis[j].multiplyScalar(c).addScaledVector(x, s);
+      }
+    }
+    if (done) break;
+  }
+  const scale = new Vector3(...columns.map(v => v.length()));
+  const left = new Matrix4().makeBasis(...columns.map(v => v.normalize()));
+  const right = new Matrix4().makeBasis(...axes).transpose();
+  const check = left.clone().scale(scale).multiply(right);
+  assert.ok(left.determinant() > .99999 && check.elements.slice(0, 12).every(
+    (x, i) => Math.abs(x - matrix.elements[i]) < 1e-5), 'Invalid sleeve deformation');
+  return {
+    rotation: new Quaternion().setFromRotationMatrix(left).normalize(), scale,
+    counter: new Quaternion().setFromRotationMatrix(right).normalize(),
+  };
+}
+
+function keys(node, path, values) {
+  const width = path === 'rotation' ? 4 : 3;
+  const initial = doc.nodes[node][path] ?? (path === 'scale' ? [1, 1, 1] : [0, 0, 0, 1]);
+  const existing = animation.channels.find(c => c.target.node === node && c.target.path === path);
+  const output = existing && track(node, path);
+  const data = new Float32Array(count * width);
+  let changed = false;
+  for (let f = 0; f < count; f++) {
+    const value = values[f];
+    if (path === 'rotation' && f && values[f - 1].dot(value) < 0) {
+      value.set(-value.x, -value.y, -value.z, -value.w);
+    }
+    value.toArray(data, f * width);
+    const previous = output ? output.subarray(f * width, (f + 1) * width) : initial;
+    const sign = path === 'rotation' && value.dot(new Quaternion().fromArray(previous)) < 0 ? -1 : 1;
+    for (let i = 0; i < width; i++) {
+      if (Math.abs(data[f * width + i] - previous[i] * sign) > 1e-6) changed = true;
+    }
+  }
+  if (changed) (output || track(node, path)).set(data);
+}
+
+const controls = [12, 16, 20, 36, 40, 44];
+const parentOf = node => doc.nodes.findIndex(n => n.children?.includes(node));
+
 for (const [actor, skin] of doc.skins.entries()) {
   const inv = doc.accessors[skin.inverseBindMatrices];
   const at = offset + (doc.bufferViews[inv.bufferView].byteOffset || 0) + (inv.byteOffset || 0);
@@ -58,21 +118,64 @@ for (const [actor, skin] of doc.skins.entries()) {
       0, 0, 0, 1
     ).multiply(bind[joint]);
   }
-  // Recompute the local elbow keys against the moved arm to keep the whole
-  // forearm and the grip stationary in world space.
-  for (const clav of [5, 29]) {
-    for (const joint of [clav, clav + 1, clav + 2]) {
-      const parent = joint === clav ? 4 : joint - 1;
-      const node = skin.joints[joint];
-      assert.ok(doc.nodes[skin.joints[parent]].children.includes(node));
-      const rotations = track(node, 'rotation');
-      const translations = track(node, 'translation');
-      for (let f = 0; f < count; f++) {
-        const local = world(f, parent).invert().multiply(world(f, joint));
-        new Quaternion().setFromRotationMatrix(local).normalize().toArray(rotations, f * 4);
-        new Vector3().setFromMatrixPosition(local).toArray(translations, f * 3);
-      }
+  assert.equal(bind.length, 65);
+  function attach(joint, ancestor) {
+    let child = skin.joints[joint];
+    let parent = parentOf(child);
+    if (doc.nodes[parent].name === doc.nodes[child].name + '_sleeve_basis') {
+      child = parent;
+      parent = parentOf(child);
     }
+    if (parent === skin.joints[ancestor]) return;
+    const old = doc.nodes[parent];
+    old.children = old.children.filter(i => i !== child);
+    if (!old.children.length) delete old.children;
+    doc.nodes[skin.joints[ancestor]].children.push(child);
+  }
+  // The six unused fingertip markers now drive the elbow cloth. Keep them
+  // out of the personalized wrist scale and retain all original joint IDs.
+  for (const index of controls) {
+    assert.match(doc.nodes[skin.joints[index]].name, /_leaf_/);
+    attach(index, 0);
+  }
+  // The two sleeve sections compress independently. Express both and the
+  // hand in the same rigid frame so one stretch cannot pull the next joint
+  // out of its grip during interpolation.
+  for (const clavicle of [5, 29]) {
+    attach(clavicle + 2, clavicle);
+    attach(clavicle + 3, clavicle);
+  }
+  for (const [joint, node] of skin.joints.entries()) {
+    const name = doc.nodes[node].name + '_sleeve_basis';
+    let parent = parentOf(node), basis = -1;
+    if (doc.nodes[parent]?.name === name) {
+      basis = parent;
+      parent = parentOf(basis);
+    }
+    const index = skin.joints.indexOf(parent);
+    assert.ok(index >= 0 || joint === 0);
+    const local = Array.from({ length: count }, (_, f) => {
+      const target = world(f, joint);
+      return index < 0 ? target : world(f, index).invert().multiply(target);
+    });
+    const axes = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
+    const parts = local.map(m => split(m, axes));
+    const position = local.map(m => new Vector3().setFromMatrixPosition(m));
+    if (basis < 0 && parts.some(p => p.counter.angleTo(new Quaternion()) > 1e-6)) {
+      assert.ok(parent >= 0);
+      basis = doc.nodes.push({ name, children: [node] }) - 1;
+      const siblings = doc.nodes[parent].children;
+      siblings[siblings.indexOf(node)] = basis;
+    }
+    if (basis >= 0) {
+      keys(node, 'translation', local.map(() => new Vector3()));
+      keys(node, 'rotation', parts.map(p => p.counter));
+      keys(node, 'scale', local.map(() => new Vector3(1, 1, 1)));
+    }
+    const outer = basis >= 0 ? basis : node;
+    keys(outer, 'translation', position);
+    keys(outer, 'rotation', parts.map(p => p.rotation));
+    keys(outer, 'scale', parts.map(p => p.scale));
   }
 }
 

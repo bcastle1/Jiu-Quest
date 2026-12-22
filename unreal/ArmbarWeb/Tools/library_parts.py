@@ -95,7 +95,7 @@ def build_wardrobe(rig, inventory):
     PUBLIC.mkdir(parents=True, exist_ok=True)
     stage = []
     reserved = [slot for chain in ARMS for slot in chain[1:-1]]
-    jacket = None
+    jacket = jacket_faces = None
     for group in (clothing(rig), head_parts(rig)):
         for name, v, tri in group:
             tri = np.ascontiguousarray(tri, dtype="<u4").ravel()
@@ -111,6 +111,7 @@ def build_wardrobe(rig, inventory):
                 stage.append(v)
             if name == "jacket":
                 jacket = v = v.copy()
+                jacket_faces = tri.reshape(-1, 3)
                 sleeve_weights(rig, v["position"][:, 0], v["joints"], v["weights"])
             data = struct.pack("<II", len(v), len(tri)) + v.tobytes() + tri.tobytes()
             (DIR / (name + ".part")).write_bytes(data)
@@ -125,4 +126,4 @@ def build_wardrobe(rig, inventory):
         joints = v["joints"]
         v["joints"] = np.where(joints < 65, joints + actor*65, joints + 65 + 2*actor)
         pair.append(v)
-    return np.concatenate(pair), jacket
+    return np.concatenate(pair), jacket, jacket_faces
