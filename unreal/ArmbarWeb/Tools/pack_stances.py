@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
+from gi_elbows import sleeve_rotations
 from library_parts import publish
 from library_style import add_eyes
 from pack_armbar import Armbar, ROOT, FPS, VERTEX
@@ -56,6 +57,7 @@ def main():
         pair = add_eyes(rig, np.concatenate([lead,other],axis=1), detailed=True)
         clip = np.ascontiguousarray(np.concatenate([pose,pair[:,130:132]],axis=1),dtype="<f4")
         clip[:,65:,1,3] += DISTANCE
+        sleeve_rotations(rig, clip)
         if name in angles:
             cards[name] = card_view(v,clip[0],angles[name])
         files[name] = publish("stance-" + name, clip.tobytes())

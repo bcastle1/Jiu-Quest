@@ -1,7 +1,7 @@
 // Give one actor a photographed head on their existing animated head joint.
 // The wrapper shares the original GLB and face asset as external binary buffers,
-// including their untouched animation, skin weights, materials and textures.
-import { Matrix4, Vector3 } from 'three';
+// including their animation, fitted skin weights, materials and textures.
+import { MathUtils, Matrix4, Vector3 } from 'three';
 import { animationSkinTone } from '../src/unreal/animationCast.js';
 
 export function unpackGlb(bytes) {
@@ -22,12 +22,18 @@ function accessor(source, id, components) {
   const { doc, bytes, offset } = source, a = doc.accessors[id], v = doc.bufferViews[a.bufferView];
   const unit = {5121:1, 5123:2, 5125:4, 5126:4}[a.componentType];
   const start = offset + (v.byteOffset || 0) + (a.byteOffset || 0);
+  const address = (vertex, axis) => start + vertex * (v.byteStride || unit * components) + axis * unit;
   function get(vertex, axis = 0) {
-    const at = start + vertex * (v.byteStride || unit * components) + axis * unit;
+    const at = address(vertex, axis);
     if (a.componentType === 5126) return bytes.readFloatLE(at);
     return bytes.readUIntLE(at, unit);
   }
-  return { get, count: a.count, unit };
+  function set(vertex, axis, value) {
+    const at = address(vertex, axis);
+    if (a.componentType === 5126) bytes.writeFloatLE(value, at);
+    else bytes.writeUIntLE(value, at, unit);
+  }
+  return { get, set, count: a.count, unit };
 }
 
 function trimBody(source, body, bone) {
@@ -61,8 +67,7 @@ function rolePrefix(role, orbit) {
   return orbit ? (role==='lead' ? 'Upper' : 'Lower') : (role==='lead' ? 'JQ_Attacker_' : 'JQ_Defender_');
 }
 
-function fitAthleteSkin(source, doc, body, append) {
-  const skin = doc.skins[body.skin];
+function bindPose(source, doc, skin) {
   const original = accessor(source, skin.inverseBindMatrices, 16);
   const inverseBinds = skin.joints.map((_,i) =>
     new Matrix4().fromArray(Array.from({length:16}, (_,c) => original.get(i,c))));
@@ -72,6 +77,51 @@ function fitAthleteSkin(source, doc, body, append) {
     return i;
   };
   const origin = i => new Vector3().setFromMatrixPosition(inverseBinds[i].clone().invert());
+  return { inverseBinds, jointIndex, origin };
+}
+
+// Fit the shared browser copy before making Classic and personalized wrappers.
+// The paired GLBs have different rest orientations. Project along the straight
+// sleeve so every vertex around an elbow ring has the same bend response.
+export function fitLegacyElbows(source) {
+  const { doc } = source;
+  for (const jacket of doc.nodes.filter(node => node.name?.endsWith('GiJacket'))) {
+    const { jointIndex, origin } = bindPose(source, doc, doc.skins[jacket.skin]);
+    const attr = doc.meshes[jacket.mesh].primitives[0].attributes;
+    const pos = accessor(source, attr.POSITION, 3), joints = accessor(source, attr.JOINTS_0, 4);
+    const weights = accessor(source, attr.WEIGHTS_0, 4), point = new Vector3();
+    if (doc.accessors[attr.WEIGHTS_0].componentType !== 5126) throw Error('Expected float sleeve weights');
+    for (const side of ['l', 'r']) {
+      const upper = jointIndex('upperarm_' + side), lower = jointIndex('lowerarm_' + side);
+      const elbow = origin(lower), axis = origin(jointIndex('hand_' + side)).sub(origin(upper)).normalize();
+      for (let i = 0; i < pos.count; i++) {
+        const d = point.set(pos.get(i,0), pos.get(i,1), pos.get(i,2)).sub(elbow).dot(axis);
+        if (d <= -.11 || d >= .08) continue;
+        // Retain the original fit at either end of the band, clear of both
+        // the shoulder and cuff. No additional bones or animation tracks.
+        let forearm = 0;
+        for (let k = 0; k < 4; k++) {
+          const bone = joints.get(i,k), w = weights.get(i,k);
+          if (bone === lower) forearm += w;
+          else if (bone !== upper && w) throw Error('Unexpected bone at sleeve elbow');
+        }
+        const fade = MathUtils.smoothstep(d,-.11,-.085) * MathUtils.smoothstep(-d,-.08,-.075);
+        const b = MathUtils.lerp(forearm, MathUtils.smoothstep(d,-.085,.075), fade);
+        // Unity expects the largest influence first.
+        joints.set(i,0,b > .5 ? lower : upper);
+        joints.set(i,1,b > .5 ? upper : lower);
+        weights.set(i,0,Math.max(b,1-b));
+        weights.set(i,1,Math.min(b,1-b));
+        weights.set(i,2,0);
+        weights.set(i,3,0);
+      }
+    }
+  }
+}
+
+function fitAthleteSkin(source, doc, body, append) {
+  const skin = doc.skins[body.skin];
+  const { inverseBinds, jointIndex, origin } = bindPose(source, doc, skin);
 
   // GLBs use different rest axes. Measure the lateral, vertical and depth
   // directions on this actor before fitting the skin, jacket, pants and belt.

@@ -5,6 +5,7 @@ import struct
 
 import numpy as np
 
+from gi_elbows import compress_on_mat, sleeve_rotations
 from pack_armbar import Armbar, ROOT, FPS, AXES
 from technique_cuffs import fit_limb_pivots
 from technique_shoulders import fit_shoulders
@@ -119,7 +120,7 @@ def main():
     from library_parts import build_wardrobe, publish
     rig = Armbar(ROOT / "Local/armbar.glb")
     inventory = {}
-    samples = build_wardrobe(rig, inventory)
+    samples, jacket = build_wardrobe(rig, inventory)
     print(f"Packed {len(inventory)} wardrobe parts", flush=True)
     for row in write_index() + [dict(slug=MOUNT)]:
         slug = row["slug"]
@@ -132,6 +133,8 @@ def main():
         if slug != MOUNT:
             fit_limb_pivots(rig, palette)
         yaw, pitch, track = camera(rig, samples, palette, slug)
+        sleeve_rotations(rig, palette)
+        compress_on_mat(palette, jacket)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,
