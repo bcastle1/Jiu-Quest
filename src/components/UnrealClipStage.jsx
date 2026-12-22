@@ -73,6 +73,35 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   // The film of a whole technique (src/unreal/gameplayClips.js): one directed
   // shot, so it names no camera, and its note says how it was made.
   const film = clip?.kind === 'film';
+  const cast = clip?.appearance?.(fighter, opponent);
+  const scene = cast ? clip.video + cast.fragment : null;
+  const canvasRef = useRef(null);
+  const [rendered, setRendered] = useState(null);
+  const status = !scene ? 'fallback' : rendered?.scene === scene ? rendered.status : 'loading';
+  const wardrobe = status === 'fallback' ? UNREAL_CLIP_LOOK : cast;
+  useEffect(() => {
+    const canvas = canvasRef.current, video = videoRef.current;
+    if (!scene || !canvas || !video) return undefined;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    let timer;
+    const fallbackToFilm = () => {
+      if (signal.aborted) return;
+      setRendered({ scene, status: 'fallback' });
+      controller.abort();
+    };
+    canvas.addEventListener('webglcontextlost', fallbackToFilm, { signal });
+    timer = setTimeout(fallbackToFilm, 15000);
+    const load = async () => {
+      const { mountStudy } = await clip.loadPlayer();
+      if (signal.aborted) return;
+      await mountStudy({ canvas, video, slug: clip.slug, cast: cast.pair, opponentWins: performerSide === 'opponent', signal });
+      clearTimeout(timer);
+      if (!signal.aborted) setRendered({ scene, status: 'ready' });
+    };
+    load().catch(fallbackToFilm);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [scene]);
   const rate = CLIP_SPEEDS.includes(chosenRate) ? chosenRate : state.rate;
   const chosenFace = selectedAnimationFace(fighter);
   const whiteFit = hasFeminineBody(chosenFace);
@@ -81,11 +110,11 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   const whiteTone = chosenFace && selectedAthleteSkinTone(fighter);
   const blueTone = rivalFace && selectedAthleteSkinTone(opponent);
   const facialHair = chosenFace && selectedFacialHair(fighter);
-  const appearanceTrack = (chosenFace || blueFit || blueTone) && clipFaceTrack(clip);
+  const appearanceTrack = status === 'fallback' && (chosenFace || blueFit || blueTone) && clipFaceTrack(clip);
   const castKey = appearanceTrack ? [clip.video, chosenFace, whiteFit, blueFit, whiteTone, blueTone, facialHair].join('|') : null;
   const [settledFace, setSettledFace] = useState(null);
   const waitingForFace = Boolean(castKey && settledFace !== castKey);
-  const playing = shouldPlay(state) && !orbitOpen && !waitingForFace;
+  const playing = shouldPlay(state) && status !== 'loading' && !orbitOpen && !waitingForFace;
 
   useEffect(() => {
     const query = reducedMotionQuery();
@@ -164,7 +193,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   const opponentName = opponent?.name || 'Opponent';
   const performerName = performerSide === 'opponent' ? opponentName : fighterName;
   const clipLabel = film ? 'Technique animation' : 'Unreal Engine clip';
-  const performs = (side) => (side === performerSide ? ' · performs the technique' : '');
+  const performs = (side) => (side === performerSide ? ' Â· performs the technique' : '');
   const face = transportFace(state);
   const lastFrame = clip.frames - 1;
   const noteId = `${id}-note`;
@@ -242,13 +271,22 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             playsInline
             disableRemotePlayback
             preload="auto"
-            aria-label={film ? `${title}. ${performerName} performs the whole technique, from start to finish. ${fighterName} in the white gi and ${opponentName} in the navy gi.` : `${title}. ${performerName} performs the technique. ${fighterName} in the white gi and ${opponentName} in the navy gi, seen from the ${clip.camera}.`}
+            aria-label={film ? `${title}. ${performerName} performs the whole technique, from start to finish. ${fighterName} in the ${wardrobe.fighter.gi} gi and ${opponentName} in the ${wardrobe.opponent.gi} gi.` : `${title}. ${performerName} performs the technique. ${fighterName} in the white gi and ${opponentName} in the navy gi, seen from the ${clip.camera}.`}
             onLoadedData={loaded}
             onEnded={() => dispatch({ type: 'ended', lastFrame })}
             onError={failedView}
           />
+          {scene && status !== 'fallback' && (
+            <canvas
+              key={scene}
+              ref={canvasRef}
+              className="study-cast-canvas"
+              aria-hidden="true"
+            />
+          )}
+          {status === 'loading' && <div className="technique-face-loading" role="status">Fitting fighters…</div>}
           {appearanceTrack && <TechniqueFaceCanvas key={castKey} face={chosenFace} whiteTone={whiteTone} blueTone={blueTone} facialHair={facialHair} whiteFit={whiteFit} blueFit={blueFit} track={appearanceTrack} clip={clip} videoRef={videoRef} castKey={castKey} onSettled={setSettledFace} />}
-          {waitingForFace && <div className="technique-face-loading" role="status">Loading your fighter…</div>}
+          {waitingForFace && <div className="technique-face-loading" role="status">Loading your fighterâ€¦</div>}
         </div>
         <div className="unreal-clip-controls">
           <button type="button" className="unreal-clip-play" onClick={press}>
@@ -270,12 +308,12 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
           {film && clip.viewer && (
             <a
               className="unreal-clip-full-view"
-              href={study && clip.moveId === STRAIGHT_ARM_LOCK_CLIP_ID ? '/armbar/' : clip.viewer}
+              href={(study && clip.moveId === STRAIGHT_ARM_LOCK_CLIP_ID ? '/armbar/' : clip.viewer) + (cast?.fragment ?? '')}
               target="_blank"
               rel="noopener"
               title={`Open ${title} in a new tab. The first download is about ${clip.viewerMB} MB.`}
             >
-              Full 3D · Unreal 5.9 <span aria-hidden="true">↗</span>
+              Full 3D Â· Unreal 5.9 <span aria-hidden="true">â†—</span>
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           )}
@@ -303,9 +341,9 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
           )}
         </div>
         <div className="unreal-clip-legend">
-          <span data-side="fighter"><i style={{ background: UNREAL_CLIP_LOOK.fighter.swatch }} aria-hidden="true" />{fighterName} (you): {UNREAL_CLIP_LOOK.fighter.gi} gi{performs('fighter')}</span>
-          <span data-side="opponent"><i style={{ background: UNREAL_CLIP_LOOK.opponent.swatch }} aria-hidden="true" />{opponentName}: {UNREAL_CLIP_LOOK.opponent.gi} gi{performs('opponent')}</span>
-          <small>{appearanceTrack ? 'Gi colors are fixed in this clip.' : 'Athletes and colors are fixed in this clip.'}</small>
+          <span data-side="fighter"><i style={{ background: wardrobe.fighter.swatch }} aria-hidden="true" />{fighterName} (you): {wardrobe.fighter.gi} gi{performs('fighter')}</span>
+          <span data-side="opponent"><i style={{ background: wardrobe.opponent.swatch }} aria-hidden="true" />{opponentName}: {wardrobe.opponent.gi} gi{performs('opponent')}</span>
+          <small>{status !== 'fallback' ? 'Selected fighters' : appearanceTrack ? 'Gi colors are fixed in this clip.' : 'Athletes and colors are fixed in this clip.'}</small>
         </div>
       </div>
       <p className="unreal-clip-note" id={noteId}>{clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : ''}{techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion: state.reducedMotion, film })}</p>

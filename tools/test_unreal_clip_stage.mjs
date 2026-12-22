@@ -29,7 +29,7 @@ import { findUnrealClip, unrealClipViews } from '../src/unreal/techniqueClips.js
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 import legHookTakedownTrainingClip from '../src/unreal/legHookTakedownTrainingClip.js';
 import { isOwnerPublishedDraft, techniqueClipReady } from '../src/unreal/techniquePicture.js';
-import { CARD, MAT, TECHNIQUE_IDS, arenaStart, checkArenaWin, checkTraining, curriculumMove, inTraining, openTrainingTechnique, playArena, techniqueStage, watchUnity } from './unreal_technique_checks.mjs';
+import { CARD, MAT, TECHNIQUE_IDS, arenaStart, checkArenaWin, checkStudyFrame, checkStudyViewer, checkTraining, curriculumMove, inTraining, openTrainingTechnique, playArena, techniqueStage, watchUnity } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
 import { seedRivalStance, selectStandingStill, waitForMovingStance, watchStandingLoop } from './standing_animation_browser.mjs';
 
@@ -329,7 +329,11 @@ try {
     assert.equal(await player.getAttribute('data-camera'), 'film');
     assert.equal(await player.locator('video').getAttribute('src'), gameplayClipViews(moveId)[0].video);
     const viewer = moveId === 'straight_armlock_mount' ? '/armbar/' : `/armbar/?technique=${curriculumMove(moveId).id}&performer=fighter`;
-    assert.equal(await player.locator('.unreal-clip-full-view').getAttribute('href'), viewer);
+    const pair = await checkStudyViewer(page, CARD, viewer);
+    if (moveId === 'guillotine_choke') {
+      await player.scrollIntoViewIfNeeded();
+      await checkStudyFrame(page, CARD, pair, 'fighter');
+    }
     assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Full technique');
   }
   await lesson.close();

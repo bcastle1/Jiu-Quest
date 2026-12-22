@@ -11,11 +11,12 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { trainingStartPositions } from '../src/data/curriculum.js';
+import { defaultNpcs } from '../src/storage.js';
 import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 import { techniqueClipReady } from '../src/unreal/techniquePicture.js';
 import {
-  CARD, MAT, checkArenaWin, checkLegend, checkTraining, checkTrainingReducedMotion,
+  CARD, MAT, checkArenaWin, checkLegend, checkStudyFrame, checkStudyViewer, checkTraining, checkTrainingReducedMotion,
   clipState, curriculumMove, fits, legendLines, openTrainingTechnique, playArena, techniqueStage, watchUnity,
 } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
@@ -37,7 +38,7 @@ const openingWinnerPictures = {};
 const pageErrors = [], consoleErrors = [], failedResponses = [];
 const report = {
   startedAtUtc: new Date().toISOString(), status: 'running', moveId: MOVE,
-  scope: 'The 321-frame film and its interactive 3D opening in desktop Chromium and emulated phone layouts. Arena uses local test progress and seeded random draws. The game resolves every exchange.',
+  scope: 'The personalized 3D cast, 321-frame fallback film and interactive opening in desktop Chromium and emulated phone layouts. Arena uses local test progress and seeded random draws. The game resolves every exchange.',
 };
 let expectedMissingPath, modelRequests, fullViewRequests;
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary' };
@@ -103,11 +104,19 @@ async function verifyMedia(base) {
   media.push({ kind: 'opening-model', path: OPENING_MODEL, bytes: bytes.length, sha256 });
 }
 
-async function open(options = {}, arena = false) {
+async function open(options = {}, arena = false, fallback = false) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
   if (arena) {
     // A returning test player, with deterministic randomness. Outcomes still
     // come from the real game's rules and are exercised through its controls.
+    const player = { id: 'armbar-review', name: 'Armbar Review', look: 'unreal', athleteFace: 'aera', matches: 1000, progress: { [move.id]: 50 } };
+    const saved = { selectedFighterId: player.id, fighters: [player] };
+    if (!fallback) {
+      // Use distinct saved faces and non-default jackets to expose role reversals.
+      Object.assign(player, { giTop: '#b61f2b', giPants: '#1d7d68', emblem: 'none' });
+      saved.npcs = [{ ...defaultNpcs[0], look: 'unreal', athleteFace: 'tuya', giTop: '#7d52ff', giPants: '#151922', emblem: 'phoenix' }];
+      saved.selectedOpponentId = saved.npcs[0].id;
+    }
     await context.addInitScript(({ saved }) => {
       if (!sessionStorage.getItem('armbar-seeded')) {
         sessionStorage.setItem('armbar-seeded', '1');
@@ -120,7 +129,7 @@ async function open(options = {}, arena = false) {
         value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
         return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
       };
-    }, { saved: JSON.stringify({ selectedFighterId: 'armbar-review', fighters: [{ id: 'armbar-review', name: 'Armbar Review', look: 'unreal', athleteFace: 'aera', matches: 1000, progress: { [move.id]: 50 } }] }) });
+    }, { saved: JSON.stringify(saved) });
   }
   page = await context.newPage();
   modelRequests = 0;
@@ -205,7 +214,7 @@ async function studyControls(label, touch = false) {
   await verifyDecoded(CARD, clip);
   assert.equal(await stage.getByRole('group', { name: 'Camera view', exact: true }).count(), 0, 'The film is one directed shot: no camera buttons');
   const fullView = stage.getByRole('link', { name: 'Full 3D · Unreal 5.9 (opens in a new tab)', exact: true });
-  assert.equal(await fullView.getAttribute('href'), '/armbar/');
+  const pair = await checkStudyViewer(page, CARD, '/armbar/');
   assert.equal(await fullView.getAttribute('target'), '_blank');
   assert.match(await fullView.getAttribute('rel'), /\bnoopener\b/);
   const sizeMB = Math.ceil(Object.values(viewerFiles).reduce((sum, file) => sum + file.bytes, 0) / 1_000_000);
@@ -222,6 +231,7 @@ async function studyControls(label, touch = false) {
     const state = await clipState(page, CARD);
     assert.deepEqual([state.rate, state.defaultRate], [rate, rate]);
   }
+  let early;
   for (const fraction of [0.2, 0.5, 0.9]) {
     await slider.scrollIntoViewIfNeeded();
     const box = await slider.boundingBox();
@@ -236,6 +246,14 @@ async function studyControls(label, touch = false) {
     const state = await clipState(page, CARD);
     assert.ok(Math.abs(state.frame / (clip.frames - 1) - fraction) < 0.07, `${label}: the scrubber reaches the requested part of the technique`);
     assert.ok(Math.abs(state.time - (state.frame + 0.5) / clip.fps) <= 1 / clip.fps, `${label}: the picture follows the scrubber`);
+    const cast = await checkStudyFrame(page, CARD, pair, 'fighter', state.frame);
+    if (fraction === 0.2) {
+      early = await canvasSample(cast, label + '-cast-start');
+      assert.ok(Math.max(...early) - Math.min(...early) > 45, 'The personalized scene draws visible geometry');
+    } else if (fraction === 0.9) {
+      const finish = await canvasSample(cast, label + '-cast-finish');
+      assert.ok(pictureDifference(early, finish) > 1, 'Scrubbing changes the rendered 3D pose');
+    }
     await capture(`${label}-phase-${Math.round(fraction * 100)}`);
   }
   checks.push(`${label}: half and normal speed set their playback rates; the scrubber holds the film still at 20%, 50% and 90% of the technique.`);
@@ -401,10 +419,10 @@ async function checkArenaOpening(side) {
   });
 }
 
-async function opponentArena(base, unity, layout) {
+async function opponentArena(base, unity, layout, fallback = false) {
   const start = getPositionForSide(createArenaState(move.starts[0]), 'opponent');
   assert.ok(trainingStartPositions.includes(start), 'The Arena offers the player position that puts the opponent in top mount');
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/${fallback ? '?studies=off' : ''}`);
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
   page.on('dialog', (dialog) => dialog.accept());
   const headlines = [];
@@ -431,21 +449,42 @@ async function opponentArena(base, unity, layout) {
     const win = { performer: 'opponent', headline, unityMark, stanceBox: null };
     await checkArenaWin(page, { win, moveId: MOVE, views, unity, title: move.name });
     await verifyDecoded(MAT, views.opponent[0]);
-    await checkWinner('opponent', 'Ryu Tanaka', headline);
-    await capture(`${layout}-arena-opponent-mounted-armbar`);
-    if (layout === 'desktop') await checkArenaOpening('opponent');
-    await checkArenaPlayerFace('opponent');
+    await checkWinner('opponent', 'Ryu Tanaka', headline, fallback);
+    if (fallback) {
+      await checkArenaPlayerFace('opponent');
+    } else {
+      await capture(`${layout}-arena-opponent-mounted-armbar`);
+      if (layout === 'desktop') await checkArenaOpening('opponent');
+    }
     return { attempts: attempt, start, headline };
   }
   assert.fail(`The real opponent did not win the Straight Arm Lock in 150 bottom-mount exchanges: ${JSON.stringify(headlines)}`);
 }
 
-async function checkWinner(side, name, headline) {
+async function checkWinner(side, name, headline, fallback = false) {
   const stage = techniqueStage(page, MAT);
   assert.equal(await stage.locator('a[href="/armbar/"]').count(), 0, 'The fixed-athlete viewer stays out of Arena replays');
   assert.ok(headline.includes(name), 'The result names the winning athlete');
   assert.ok((await stage.locator(`.unreal-clip-legend [data-side="${side}"]`).innerText()).includes(name), 'The film legend identifies the same athlete in the winning role');
   assert.ok((await stage.locator('video').getAttribute('aria-label')).includes(name), 'The video identifies the winning athlete to screen readers');
+  if (fallback) {
+    assert.equal(await stage.locator('.study-cast-canvas[data-ready="true"]').count(), 0);
+    return;
+  }
+  const pair = await checkStudyViewer(page, MAT, `/armbar/?technique=straight-armlock-mount&performer=${side}`);
+  assert.deepEqual(pair.map(look => look.split('.')[0]), ['aera', 'tuya']);
+  assert.deepEqual(pair.map(look => look.split('.')[8]), ['b61f2b', '7d52ff']);
+  await checkStudyFrame(page, MAT, pair, side);
+  // The Arena has no slider. Seek the real video clock to inspect the live
+  // canvas at the same instants as the face-track fallback below.
+  const frame = side === 'fighter' ? 24 : 100;
+  await stage.locator('video').evaluate(async (video, time) => {
+    video.pause();
+    const decoded = new Promise(resolve => video.addEventListener('seeked', resolve, { once: true }));
+    video.currentTime = time;
+    await decoded;
+  }, (frame + 0.5) / FILM.fps);
+  await checkStudyFrame(page, MAT, pair, side, frame);
 }
 
 async function checkArenaPlayerFace(side) {
@@ -521,16 +560,34 @@ try {
         if (layout === 'desktop' && win.performer === 'fighter' && win.count === 1) {
           await checkArenaOpening('fighter');
         }
-        if (win.performer === 'fighter' && win.count === 1) await checkArenaPlayerFace('fighter');
       },
     });
     await context.close();
     context = await open(options, true);
     const opponent = await opponentArena(base, watchUnity(page), layout);
     await context.close();
-    report.arena[layout] = { fighter, opponent };
+    // Preserve the exact registered-face pixel comparisons on both fallback
+    // takes. Reuse the original roster, fixtures and real scoring rules.
+    context = await open(options, true, true);
+    const fallbackUnity = watchUnity(page);
+    const fallbackFighter = await playArena(page, {
+      base, search: '?studies=off', moveId: MOVE, unity: fallbackUnity, want: seen => seen.fighter >= 1,
+      onWin: async win => {
+        if (win.performer !== 'fighter') return;
+        await checkArenaWin(page, { win, moveId: MOVE, views, unity: fallbackUnity, title: move.name });
+        await verifyDecoded(MAT, views.fighter[0]);
+        await checkWinner('fighter', 'Armbar Review', win.headline, true);
+        await checkArenaPlayerFace('fighter');
+      },
+    });
+    await context.close();
+    context = await open(options, true, true);
+    const fallbackOpponent = await opponentArena(base, watchUnity(page), layout, true);
+    await context.close();
+    report.arena[layout] = { fighter, opponent, fallbackFighter, fallbackOpponent };
   }
   checks.push('Both desktop and phone Arena show the full frame on two separate fighter wins and a rival win. Each playback starts from its first frame.');
+  checks.push('Both winner assignments use the saved 3D cast and their own jackets. The film fallback preserves the registered player face in both takes.');
   assert.ok(pictureDifference(openingWinnerPictures.fighter, openingWinnerPictures.opponent) > 1, 'Switching the winner changes the rendered athletes at the identical pose');
   checks.push('The Arena opens the 3D scene for either winner, displays their different uniform assignments at the same pose, and returns to their film.');
 

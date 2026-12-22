@@ -1576,9 +1576,9 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
               ))}
             </select>
           </Field>
-          {!unrealLook && <Field label="Patch Emblem">
+          <Field label="Patch Emblem">
             <ImageSelect
-              value={fighter.emblem}
+              value={fighter.emblem ?? "lion"}
               options={customizationOptions.emblems}
               onChange={(emblem) => updateFighter({ emblem })}
               getImage={(emblem) => emblemAssets[emblem] ?? emblemAssets.triangle}
@@ -1586,7 +1586,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
               getMeta={(emblem) => (emblem === "none" ? "No patch emblem" : `${titleCase(emblem)} patch`)}
               compact
             />
-          </Field>}
+          </Field>
         </div>
 
         <div className="button-row">
@@ -1647,7 +1647,7 @@ function Training({
         <h1>Skill Development</h1>
         <p>Train the step order until the technique becomes combat-ready. Five clean reps unlock the move. Fifty reps caps the efficiency bonus.</p>
         {hipToss?.viewer && (
-          <a className="unreal-clip-full-view" href={hipToss.viewer} target="_blank" rel="noopener">
+          <a className="unreal-clip-full-view" href={hipToss.viewer + (hipToss.appearance?.(fighter, opponent)?.fragment ?? '')} target="_blank" rel="noopener">
             Hip Toss · Extra 3D study <span aria-hidden="true">↗</span>
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
@@ -1717,7 +1717,7 @@ function Training({
             ) : showingStudy ? (
               <span>
                 <h3>Full technique</h3>
-                <p>Follow the athlete in white. Slow down or drag the timeline to study each step.</p>
+                <p>Follow {fighter.name || 'your fighter'}. Slow down or drag the timeline to study each step.</p>
               </span>
             ) : (
               <span>
@@ -2146,16 +2146,6 @@ function AdminPanel({ store, setStore, setView }) {
                     ))}
                   </select>
                 </label>
-                <label className="npc-field">
-                  <span>Patch</span>
-                  <select value={npc.emblem ?? "triangle"} onChange={(event) => updateNpc(npc.id, { emblem: event.target.value })}>
-                    {customizationOptions.emblems.map((emblem) => (
-                      <option key={emblem} value={emblem}>
-                        {emblem}
-                      </option>
-                    ))}
-                  </select>
-                </label>
                 <div className="npc-field npc-swatch-field">
                   <span>Skin</span>
                   <SwatchInput options={customizationOptions.skinTones} value={npc.skinTone} onChange={(skinTone) => updateNpc(npc.id, { skinTone })} label="NPC skin tone" />
@@ -2166,6 +2156,14 @@ function AdminPanel({ store, setStore, setView }) {
                 </div>
                 <ClassicFacialHairPicker fighter={npc} onChange={(patch) => updateNpc(npc.id, patch)} />
               </>}
+              <label className="npc-field">
+                <span>Patch</span>
+                <select value={npc.emblem ?? "phoenix"} onChange={(event) => updateNpc(npc.id, { emblem: event.target.value })}>
+                  {customizationOptions.emblems.map((emblem) => (
+                    <option key={emblem} value={emblem}>{titleCase(emblem)}</option>
+                  ))}
+                </select>
+              </label>
               <div className="npc-field npc-swatch-field">
                 <span>Gi Jacket</span>
                 <SwatchInput options={customizationOptions.giColors} value={npc.giTop} onChange={(giTop) => updateNpc(npc.id, { giTop })} label="NPC gi jacket" />

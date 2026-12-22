@@ -98,6 +98,13 @@ const selectTake = `
   document.getElementById('study-film').href = study ? '/assets/unreal-studies/' + slug + '-' + side + '.mp4' : films[side];
   window.ueExtraArgs = ['-JQTake=' + slug];
   if (blue) window.ueExtraArgs.push('-JQBlue');
+  // The fragment stays local to this tab. Never accept raw command-line
+  // arguments or paths. Wardrobe parts must exist in the packaged catalog.
+  const cast = new URLSearchParams(location.hash.slice(1)).get('cast')?.split('~');
+  const spec = /^(?:[a-z0-9-]{1,32}\\.){4}[a-f0-9]{6}\\.[0-4](?:\\.[a-f0-9]{6}){5}$/;
+  if (cast?.length === 2 && cast.every(look => spec.test(look))) {
+    window.ueExtraArgs.push('-JQPlayer=' + cast[0], '-JQRival=' + cast[1]);
+  }
 })();
 `;
 let html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');

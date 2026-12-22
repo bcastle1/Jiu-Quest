@@ -1,0 +1,278 @@
+"""Modular JiuQuest heads, grooms and facial hair for the two-player rig.
+
+Each mesh is in the first player's rest pose, using his local joint indices.
+The two eye matrices follow the skeleton. Only the face uses the alpha channel
+as a tint mask. Its eye vertices are tagged 254 so the skin tint skips them.
+"""
+
+import numpy as np
+from PIL import Image
+
+from library_style import ASSETS, _block, _head
+from pack_armbar import Armbar
+
+
+ATHLETES = ASSETS / "unreal-athlete"
+FACES = ATHLETES / "animated-heads"
+BEARDS = ATHLETES / "facial-hair-geometry"
+
+# The card sections on these heads are the roster's authored donor grooms.
+# Shaved has no part. The four close cuts use the fitted scalp surface.
+GROOMS = {
+    "fringe": "original", "curly-fade": "omari", "swept-up": "orlando",
+    "afro-fade": "trey", "curly-bob": "tuya", "brush-cut": "victor",
+    "layered-bob": "vivian", "messy-bob": "aera", "updo-buns": "aoi",
+    "twisted-braids": "cameron", "short-casual": "bruce",
+    "straight-bangs": "celeste", "braided-updo": "jelena",
+}
+CLOSE_CUTS = ("skin-fade", "coily-fade", "coil-buzz", "360-waves")
+CENTRE = np.array([0, .071, .014])
+RADII = np.array([.087, .117, .105])
+
+
+def _unit(v):
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-8)
+
+
+def _primitive(model, q):
+    attrs = q["attributes"]
+    return (model.array(attrs["POSITION"]), model.array(attrs["NORMAL"]),
+            model.array(attrs["TEXCOORD_0"]), model.array(q["indices"]).reshape(-1, 3))
+
+
+def _rigid(rig, p, n, colors, tri, eyes=None):
+    head, _, bind = _head(rig, 0)
+    j = np.zeros((len(p), 4), dtype="<u2")
+    w = np.zeros((len(p), 4), dtype="<f4")
+    j[:, 0], w[:, 0] = head, 1
+    first_eye = len(rig.doc["skins"][0]["joints"])
+    if eyes is not None:
+        j[eyes, 0] = first_eye + (p[eyes, 0] > 0).astype(int)
+    if colors.ndim == 1:
+        grey = np.rint(np.clip(colors - np.median(colors[np.unique(tri)]) + 128, 55, 201))
+        colors = np.column_stack((grey, grey, grey, np.full(len(p), 255)))
+    v, idx = _block(p @ bind[:3, :3].T + bind[:3, 3], n @ bind[:3, :3].T,
+                    colors, j, w, tri)
+    if eyes is not None:
+        v["rgba"][v["joints"][:, 0] >= first_eye, 3] = 254
+    return v, idx
+
+
+def _line(phi):
+    """Height of the common hairline from the forehead around to the nape."""
+    return np.interp(abs(phi), [0, .40, .64, .90, 1.15, 1.26, 1.53, 1.85, 2.09, 2.43, np.pi],
+                     [.126, .130, .125, .114, .079, .082, .092, .088, .054, .026, .016])
+
+
+def _scalp(p):
+    # Leave the face, ears and jaws intact. Blend into the same crown across
+    # the entire cast, so any haircut can be applied to any of the faces.
+    local = (p - CENTRE) / RADII
+    local[:, 1] *= np.where(local[:, 1] < 0, RADII[1] / .220, 1)
+    line = _line(np.arctan2(local[:, 0], local[:, 2]))
+    blend = np.clip((p[:, 1] - line + .024) / .021, 0, 1)
+    blend *= blend * (3 - 2 * blend)
+    return _unit(local), np.linalg.norm(local, axis=1), blend
+
+
+def _surface(direction):
+    result = direction * RADII
+    result[:, 1] = np.where(direction[:, 1] < 0, direction[:, 1] * .220, result[:, 1])
+    return result
+
+
+def _taper_nape(v, indices, rig):
+    # Imported portraits end with a rigid, flared neck stump. Curve its back
+    # inward under the collar and transfer the lower rings to the neck joint.
+    _, _, bind = _head(rig, 0)
+    axes = [0, 2, 1]
+    p = (v["position"][:, axes] - bind[:3, 3] * 100) @ bind[:3, :3]
+    x, y, z = p.T
+    def fade(a, b, value):
+        t = np.clip((value - a) / (b - a), 0, 1)
+        return t*t*(3-2*t)
+    rear = fade(-1.8, -5.4, z) * fade(8.0, 4.1, abs(x)) * fade(1.0, -1.4, y)
+    # Blend into the collar before the last ring, including the bent finish
+    # of Hip Toss. Keep the ears, jaw, scalp and eyes on the skull.
+    envelope = np.interp(y, [-8, -5.6, -4.5, -3.5, -2.0, -.5, 1],
+                         [-4.6, -6.0, -7.15, -7.85, -8.42, -8.82, -8.95])
+    limit = envelope + .061*x*x
+    p[:, 2] += rear * np.maximum(limit - z, 0)
+    mask = rear > 0
+    v["position"][mask] = (p[mask] @ bind[:3, :3].T + bind[:3, 3]*100)[:, axes]
+    t = (.65*rear*fade(-1, -6, y))[mask]
+    v["joints"][mask, 1] = 53
+    v["weights"][mask, 0] = 1-t
+    v["weights"][mask, 1] = t
+    tri = indices.reshape(-1, 3)
+    a,b,c = v["position"][tri].transpose(1,0,2)
+    normals = np.zeros_like(v["normal"])
+    face = np.cross(c-a,b-a)
+    for corner in tri.T:
+        np.add.at(normals, corner, face)
+    fresh = _unit(normals)
+    amount = rear[mask,None] * .88
+    v["normal"][mask] = _unit((1-amount)*v["normal"][mask] + amount*fresh[mask])
+    return v, indices
+
+
+def _face(rig, model):
+    q = model.doc["meshes"][0]["primitives"][0]
+    p, n, uv, tri = _primitive(model, q)
+    rgba = model.colors(q, len(p))
+    eyes = uv[:, 1] > .88
+    direction, _, blend = _scalp(p)
+    blend[eyes] = 0
+    # The source atlas bakes a shadow and roots into the scalp below the cards.
+    # Replace that pigment with the face's own skin for the shaved selection.
+    cheeks = (~eyes & (p[:, 2] > .078) & (np.abs(p[:, 0]) > .021)
+              & (p[:, 1] < .029) & (p[:, 1] > .003))
+    skin = np.median(rgba[cheeks, :3], axis=0)
+    pigment = np.clip((skin.mean() - rgba[:, :3].mean(axis=1)) / 65, 0, 1)
+    fade = np.minimum(1, blend * 1.4)[:, None]
+    scalp = skin + (rgba[:, :3] - skin) * (.16 * (1 - pigment[:, None]))
+    rgba[:, :3] = np.clip(rgba[:, :3] * (1 - fade) + scalp * fade, 0, 255)
+    factor = blend[:, None]
+    p = p * (1 - factor) + (CENTRE + _surface(direction)) * factor
+    n = _unit(n * (1 - factor) + _unit(direction / RADII) * factor)
+    return _taper_nape(*_rigid(rig, p, n, rgba, tri, eyes), rig)
+
+
+def _cap(style):
+    """A continuous root layer under the grooms, or a textured close crop."""
+    close = style in CLOSE_CUTS
+    rows, columns = (40, 96) if close else (14, 56)
+    i, j = np.mgrid[1:rows + 1, :columns]
+    phi = (j.ravel() / columns - .5) * (2 * np.pi)
+    line = _line(phi) - CENTRE[1]
+    theta = (i.ravel() / rows) * np.arccos(line / np.where(line > 0, RADII[1], .220))
+    direction = np.column_stack((np.sin(phi) * np.sin(theta), np.cos(theta),
+                                 np.cos(phi) * np.sin(theta)))
+    direction = np.vstack(([0, 1, 0], direction))
+    ring = np.arange(rows * columns).reshape(rows, columns) + 1
+    right = np.roll(ring, -1, axis=1)
+    tri = np.concatenate((np.column_stack((np.zeros(columns, dtype=int), ring[0], right[0])),
+                          np.stack((ring[:-1], ring[1:], right[:-1]), axis=-1).reshape(-1, 3),
+                          np.stack((right[:-1], ring[1:], right[1:]), axis=-1).reshape(-1, 3)))
+    n = _unit(direction / RADII)
+    p = _surface(direction) + CENTRE
+    y = direction[:, 1]
+    noise = np.random.default_rng(1093).uniform(-1, 1, len(p))
+    shade = 112 + y * 24 + noise * 10
+    thickness = .0018
+    if style == "360-waves":
+        ripple = np.sin(64 * np.arccos(y) + 1.3 * np.sin(12 * direction[:, 0]))
+        thickness = .0032 + .00085 * ripple
+        shade += ripple * 22
+    elif style in ("coil-buzz", "coily-fade"):
+        curl = np.sin(p[:, 0] * 412) * np.sin(p[:, 2] * 465) + .8 * noise
+        high = np.clip((y - .11) * 1.7, 0, 1)
+        thickness = .0046 + .0016 * curl
+        if style == "coily-fade":
+            thickness = .0018 + high * (.012 + .0032 * curl)
+            shade += 29 * (1 - high)
+        shade += curl * 22
+    elif style == "skin-fade":
+        high = np.clip((y - .16) * 1.65, 0, 1)
+        thickness = .0014 + high * (.005 + .0005 * noise)
+        shade += 42 * (1 - high)
+    return p + n * np.asarray(thickness).reshape(-1, 1), n, shade, tri
+
+
+def _cards(model, q, donor):
+    # Each section of a multi-part groom has its own alpha atlas. Sample
+    # interior points instead of corners, which are transparent on most cards.
+    p, n, uv, tri = _primitive(model, q)
+    material = model.doc["materials"][q["material"]]["pbrMetallicRoughness"]
+    texture = model.doc["textures"][material["baseColorTexture"]["index"]]
+    atlas = model.image(texture["source"])
+    h, w = atlas.shape[:2]
+    points = uv[tri]
+    sample = .5 * (points + points.mean(axis=1, keepdims=True))
+    x, y = (sample * [w, h]).astype(int).transpose(2, 0, 1)
+    alpha = atlas[y % h, x % w, 3].mean(axis=1)
+    keep = alpha >= 24
+    ids, tri = np.unique(tri[keep].ravel(), return_inverse=True)
+    tri = tri.reshape(-1, 3)
+    p, n = p[ids], n[ids]
+    density = np.zeros(len(p))
+    np.maximum.at(density, tri, alpha[keep, None])
+
+    # Move the roots by the donor's measured scalp displacement. Outer curls,
+    # braids and flyaways keep their distance from those roots.
+    axis, radius, blend = _scalp(donor)
+    selected = (blend > .9) & (radius > .65)
+    axis, radius = axis[selected], radius[selected]
+    direction, _, _ = _scalp(p)
+    for start in range(0, len(p), 512):
+        sl = slice(start, start + 512)
+        score = direction[sl] @ axis.T
+        influence = np.maximum(score - .945, 0) ** 2
+        correction = (influence @ (1 - radius)) / np.maximum(influence.sum(axis=1), 1e-5)
+        p[sl] += _surface(direction[sl]) * correction[:, None]
+
+    # Keep long sections clear of the shoulders and raised lapels on the mat.
+    for dim, edge, span in ((1, -.010, .058), (2, -.116, .067)):
+        d = p[:, dim] - edge
+        p[:, dim] = edge + np.where(d < 0, span * np.tanh(d / span), d)
+    shade = 119 + 28 * np.clip(p[:, 1] / .20, 0, 1) - .10 * density
+    return p, n, shade, np.concatenate((tri, tri[:, ::-1]))
+
+
+def _haircut(rig, style):
+    pieces = [_cap(style)]
+    if style in GROOMS:
+        model = Armbar(FACES / (GROOMS[style] + ".glb"))
+        skin, *cards = model.doc["meshes"][0]["primitives"]
+        donor = model.array(skin["attributes"]["POSITION"])
+        pieces.extend(_cards(model, layer, donor) for layer in cards)
+    p, n, shade, tri = zip(*pieces)
+    offsets = np.cumsum([0] + [len(v) for v in p])
+    triangles = np.concatenate([t + i for t, i in zip(tri, offsets)])
+    return _rigid(rig, np.concatenate(p), np.concatenate(n), np.concatenate(shade), triangles)
+
+
+def _beards(rig, face):
+    folder = BEARDS / face
+    if not folder.is_dir():
+        return
+    model = Armbar(BEARDS / (face + ".glb"))
+    p, n, uv, tri = _primitive(model, model.doc["meshes"][0]["primitives"][0])
+    # Lower-detail presets have relatively large jaw triangles. Split their
+    # edges once to preserve the upper lip and corners of the moustache.
+    if len(tri) < 3000:
+        edges = np.stack((tri, np.roll(tri, -1, axis=1)), axis=-1)
+        unique, mid = np.unique(np.sort(edges.reshape(-1, 2), axis=1), axis=0, return_inverse=True)
+        ab, bc, ca = (mid.reshape(-1, 3) + len(p)).T
+        a, b, c = tri.T
+        tri = np.vstack([np.column_stack(t) for t in
+                         ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))])
+        p, n, uv = (np.vstack((arr, arr[unique].mean(axis=1))) for arr in (p, n, uv))
+        n = _unit(n)
+    for path in sorted(folder.glob("*.png")):
+        with Image.open(path) as image:
+            pixels = np.asarray(image.convert("RGBA"))
+        h, w = pixels.shape[:2]
+        x, y = (uv * [w, h]).astype(int).T
+        color = pixels[y.clip(0, h - 1), x.clip(0, w - 1)].astype(float)
+        coverage = color[:, 3]
+        alpha = coverage[tri].mean(axis=1)
+        threshold = 39
+        if path.stem == "stubble":
+            # Sparse follicles stay distinct on the opaque material.
+            threshold = 43 + np.random.default_rng(230).uniform(0, 95, len(alpha))
+        chosen = tri[alpha > threshold]
+        lift = .0025 if path.stem == "short-beard" else .00065
+        positions = p + n * (coverage[:, None] / 255) * lift
+        shade = .31 * color[:, :3].mean(axis=1) - .18 * coverage
+        v, idx = _rigid(rig, positions, n, shade, chosen)
+        yield "beard-" + face + "-" + path.stem, v, idx
+
+
+def head_parts(rig):
+    """Yield (part name, VERTEX array, flat uint32 indices) in local joint order."""
+    for source in sorted(FACES.glob("*.glb")):
+        yield "face-" + source.stem, *_face(rig, Armbar(source))
+        yield from _beards(rig, source.stem)
+    for style in (*GROOMS, *CLOSE_CUTS):
+        yield "hair-" + style, *_haircut(rig, style)

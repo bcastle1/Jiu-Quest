@@ -7,6 +7,7 @@ import { allMoves, moves, trainingStartPositions } from '../src/data/curriculum.
 import { TECHNIQUE_OPENING_CAMERA } from '../src/unreal/techniquePicture.js';
 import { unrealClipMoveId, unrealClipStart } from '../src/unreal/techniqueIds.js';
 import { techniqueNote } from '../src/unreal/clipPlayback.js';
+import { studyPair } from '../src/unreal/studyCast.js';
 
 export const CARD = '.training-animation-card';
 export const MAT = '.mat-window';
@@ -62,6 +63,50 @@ export function openingView(moveId, views) {
 
 export const techniqueStage = (page, scope) => page.locator(`${scope} .unreal-clip-stage[data-kind="technique"]`);
 
+// The full viewer always receives the saved pair in roster order. Only the
+// motion role changes when the rival wins an exchange.
+export async function checkStudyViewer(page, scope, path) {
+  const [fighter, opponent] = await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('jiuquest:v1'));
+    return [
+      saved.fighters.find(item => item.id === saved.selectedFighterId) ?? saved.fighters[0],
+      saved.npcs.find(item => item.id === saved.selectedOpponentId) ?? saved.npcs[0],
+    ];
+  });
+  const pair = studyPair(fighter, opponent);
+  const link = techniqueStage(page, scope).locator('.unreal-clip-full-view');
+  assert.equal(await link.getAttribute('href'), path + '#cast=' + pair.join('~'));
+  return pair;
+}
+
+const jacketColors = new Map([
+  ['f8fbff', 'white'], ['112a58', 'navy'], ['151922', 'black'], ['7f8794', 'gray'],
+  ['b61f2b', 'red'], ['7d52ff', 'purple'], ['1d7d68', 'green'],
+]);
+
+export async function checkStudyFrame(page, scope, pair, performer, frame) {
+  const stage = techniqueStage(page, scope);
+  const precise = frame === undefined ? '' : `[data-frame="${frame}"]`;
+  const canvas = stage.locator(`canvas.study-cast-canvas[data-ready="true"]${precise}`);
+  await canvas.waitFor({ state: 'visible', timeout: 45000 });
+  const rendered = await canvas.evaluate(element => ({
+    lead: element.dataset.lead, other: element.dataset.other, frame: Number(element.dataset.frame),
+    displayed: element.width > 0 && element.height > 0 && Number(getComputedStyle(element).opacity) > 0,
+  }));
+  assert.equal(rendered.displayed, true, 'The live 3D canvas is visible over the fallback film');
+  assert.ok(Number.isInteger(rendered.frame) && rendered.frame >= 0);
+  if (frame !== undefined) assert.equal(rendered.frame, frame, 'The cast holds the requested film frame');
+  const faces = pair.map(look => look.split('.')[0]);
+  assert.deepEqual([rendered.lead, rendered.other], performer === 'opponent' ? faces.reverse() : faces,
+    'The winner performs the technique and the partner receives it');
+  const state = await clipState(page, scope);
+  for (const [index, line] of [state.fighterLine, state.opponentLine].entries()) {
+    const jacket = jacketColors.get(pair[index].split('.')[8]) ?? 'custom';
+    assert.ok(line.toLowerCase().includes(jacket + ' gi'), `The legend identifies the saved ${jacket} gi (${line})`);
+  }
+  return canvas;
+}
+
 // Every request for a Unity file the page makes, so a check can say none was made.
 export function watchUnity(page) {
   const urls = [];
@@ -82,6 +127,7 @@ export const clipState = (page, scope) => techniqueStage(page, scope).evaluate((
   const text = (selector) => stage.querySelector(selector)?.textContent.trim() ?? null;
   return {
     move: stage.dataset.move, performer: stage.dataset.performer, camera: stage.dataset.camera, endedAttr: stage.dataset.ended,
+    castEnabled: new URLSearchParams(location.search).get('studies') !== 'off',
     label: stage.getAttribute('aria-label'), describedBy: stage.getAttribute('aria-describedby'), noteId: note?.id ?? null, note: note?.textContent ?? null,
     kicker: text('.unreal-clip-heading span'), title: text('.unreal-clip-heading strong'), tag: text('.unreal-clip-draft'),
     fighterLine: text('.unreal-clip-legend [data-side="fighter"]'), opponentLine: text('.unreal-clip-legend [data-side="opponent"]'),
@@ -165,7 +211,11 @@ function checkLabels(state, { clip, title, performer, reducedMotion = false }) {
     : /Pre-rendered video\. Animated visual reference\. .*Playback does not award points or training repetitions\./);
   assert.equal(state.describedBy, state.noteId, 'the region is described by its note');
   const [performs, other] = performer === 'opponent' ? [state.opponentLine, state.fighterLine] : [state.fighterLine, state.opponentLine];
-  if (film) {
+  if (film && state.castEnabled) {
+    const jacket = /\b(?:white|navy|black|gray|red|purple|green|custom) gi\b/i;
+    assert.match(state.fighterLine, jacket);
+    assert.match(state.opponentLine, jacket);
+  } else if (film) {
     assert.match(state.fighterLine, /white gi/i);
     assert.match(state.opponentLine, /navy gi/i);
   }
@@ -277,6 +327,10 @@ export async function checkTrainingReducedMotion(page, { base, moveId, views, ch
   await page.waitForTimeout(700);
   const state = await clipState(page, CARD);
   assert.deepEqual([state.paused, state.time, state.face, state.frame], [true, 0, 'Play', 0], 'reduced motion waits on frame 0');
+  if (clip.kind === 'film' && state.castEnabled) {
+    const pair = await checkStudyViewer(page, CARD, clip.moveId === 'straight_armlock_mount' ? '/armbar/' : clip.viewer);
+    await checkStudyFrame(page, CARD, pair, 'fighter', 0);
+  }
   checkLabels(state, { clip, title: move.name, performer: 'fighter', reducedMotion: true });
   assert.match(state.note, /Reduced motion is on; press Play when ready\.$/);
   await techniqueStage(page, CARD).getByRole('button', { name: 'Play', exact: true }).click();

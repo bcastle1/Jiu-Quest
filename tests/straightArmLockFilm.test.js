@@ -77,7 +77,7 @@ test('the film is headed as the full technique, is studied like any technique cl
   const stage = source('src/components/UnrealClipStage.jsx');
   assert.match(stage, /const film = clip\?\.kind === 'film';/);
   // One directed shot: the spoken label names no camera.
-  assert.match(stage, /aria-label=\{film \? `\$\{title\}\. \$\{performerName\} performs the whole technique, from start to finish\. \$\{fighterName\} in the white gi and \$\{opponentName\} in the navy gi\.` : /);
+  assert.match(stage, /aria-label=\{film \? `\$\{title\}\. \$\{performerName\} performs the whole technique, from start to finish\. \$\{fighterName\} in the \$\{wardrobe\.fighter\.gi\} gi and \$\{opponentName\} in the \$\{wardrobe\.opponent\.gi\} gi\.` : /);
   // Training offers the speeds and the scrubber, as for every technique clip.
   assert.match(stage, /\{study && \(\s*<div className="unreal-clip-speeds" role="group" aria-label="Playback speed">/);
   assert.match(stage, /\{study && \(\s*<input\s+className="unreal-clip-scrubber"/);

@@ -1,15 +1,15 @@
 {
   "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.js": {
     "bytes": 278522,
-    "sha256": "6bc4b9b69e4cd8c3be3c130695cc1860f9a1bb8cd14cc2f21f699d5e5588140f"
+    "sha256": "53131f41bf3d300cf46048485892349aeddbfadf71c2a7036613adeaed8aca10"
   },
   "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.wasm.gz.bin": {
-    "bytes": 40884359,
-    "sha256": "e673182961629a794b1247e7900865588544030593c2b0e4fd0030c6d9bf5f1c"
+    "bytes": 40886171,
+    "sha256": "897490ac90c4792d93653420eed188b823f729c1845152a48899350e364e36c9"
   },
   "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak": {
-    "bytes": 32385297,
-    "sha256": "dc1847ba7f6ef51fb5078b787fb2d9d33293ce8d4853f42e86039a074088ebf1"
+    "bytes": 35056905,
+    "sha256": "e0aaa8a3509fef8c3b65f9359b69be0bf178c78eb1757d1bce0aa7f9ab5fe74b"
   },
   "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.ucas": {
     "bytes": 16003376,
@@ -57,7 +57,7 @@
   },
   "wasm-cache.json": {
     "bytes": 2786,
-    "sha256": "b952981cfe24e4c5e0ef39cc92ed029e4344544cda91b4660a09616d092bb980"
+    "sha256": "e7110c3113411e6f0f7e7d9f1d4067066e7fcd0369923c7c64eb9f27d3fc70d1"
   },
   "UECommandLine.txt": {
     "bytes": 48,
@@ -69,7 +69,7 @@
   },
   "wasm-manifest.json": {
     "bytes": 2717,
-    "sha256": "6d99fab85a71e135d49cc7dfd5d2b0b44fa5f7061f4eca093e51cc86e54012e8"
+    "sha256": "b550cfdb2732cba195bdd571f0329ecde3062683a3b21d2fc536e33fcef43ecf"
   },
   "wasm-tiers.json": {
     "bytes": 211,
@@ -120,7 +120,7 @@
     "sha256": "b90663f6736b78073f275f4da462cadc2da8851d788e558c10e7691aa8ee81d7"
   },
   "index.html": {
-    "bytes": 26272,
-    "sha256": "56379df9bf694d7fdc934f16ea6161fa124cff6298203f8ea090e43996962310"
+    "bytes": 26515,
+    "sha256": "c56e492dbb406b36cd1721588caefee256395e6a2cc6edc07c15eeffd0f66fa6"
   }
 }

@@ -7,7 +7,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "double-ankle-sweep",
@@ -17,7 +17,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "double-leg-takedown",
@@ -27,7 +27,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "elevator-sweep",
@@ -37,7 +37,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "guillotine-choke",
@@ -47,7 +47,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "headlock-escape-2",
@@ -57,7 +57,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "hip-toss",
@@ -77,7 +77,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "kimura-guard",
@@ -87,7 +87,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "purple-omoplata",
@@ -97,7 +97,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "rear-naked-choke",
@@ -107,7 +107,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "rear-takedown",
@@ -117,7 +117,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "standing-headlock-defense",
@@ -127,7 +127,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "straight-armlock-guard",
@@ -137,7 +137,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "trap-roll-escape",
@@ -157,7 +157,7 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   },
   {
     "slug": "triangle-choke",
@@ -167,6 +167,6 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": false
+    "styled": true
   }
 ]

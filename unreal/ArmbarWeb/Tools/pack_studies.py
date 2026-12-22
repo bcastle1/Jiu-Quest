@@ -5,13 +5,12 @@ import struct
 
 import numpy as np
 
-from pack_armbar import Armbar, ROOT, FPS, AXES, VERTEX
+from pack_armbar import Armbar, ROOT, FPS, AXES
 
 REPO = ROOT.parents[1]
 MOTIONS = ROOT / "Local/motions"
 DATA = ROOT / "Content/Playback"
 MOUNT = "straight-armlock-mount"
-STYLED = {"hip-toss", "trap-roll-escape"}
 TITLES = {
     MOUNT: "Straight Arm Lock",
     "hip-toss": "Hip Toss",
@@ -106,7 +105,7 @@ def camera(asset, vertices, motion, slug):
 def write_index():
     takes = json.loads((MOTIONS / "index.json").read_text(encoding="utf8"))
     studies = [dict(slug=t["slug"], title=TITLES[t["slug"]], frames=t["frames"], fps=FPS,
-                    width=1280, height=720, poster=True, styled=t["slug"] in STYLED)
+                    width=1280, height=720, poster=True, styled=True)
                for t in takes]
     (REPO / "src/unreal/techniqueStudies.json").write_text(
         json.dumps(studies, indent=2) + "\n", encoding="utf8", newline="\n")
@@ -114,36 +113,29 @@ def write_index():
 
 
 def main():
-    from library_style import geometry, add_eyes
-    DATA.mkdir(parents=True, exist_ok=True)
+    from library_style import add_eyes
+    from library_parts import build_wardrobe, publish
     rig = Armbar(ROOT / "Local/armbar.glb")
-    studies = write_index() + [dict(slug=MOUNT, styled=False)]
-    for detailed, file in [(False, "uniform.geo"), (True, "styled.geo")]:
-        v, indices = geometry(rig, detailed=detailed, swap=False, eye_joints=True)
-        reverse, other = geometry(rig, detailed=detailed, swap=True, eye_joints=True)
-        if v.dtype != VERTEX or not np.array_equal(indices, other) or len(v) != len(reverse):
-            raise ValueError("The two roles require identical topology")
-        indices = indices.astype("<u4", copy=False).ravel()
-        with (DATA / file).open("wb") as stream:
-            stream.write(v.tobytes())
-            stream.write(indices.tobytes())
-            stream.write(reverse["rgba"].tobytes())
-        for row in studies:
-            if row["styled"] != detailed:
-                continue
-            slug = row["slug"]
-            motion = rig.palette() if slug == MOUNT else np.load(MOTIONS / (slug + ".npy"), allow_pickle=False)
-            palette = np.ascontiguousarray(add_eyes(rig, motion, detailed=detailed), dtype="<f4")
-            if v["joints"].max() >= palette.shape[1] or not np.isfinite(palette).all():
-                raise ValueError(f"Invalid joint data in {slug}")
-            yaw, pitch, track = camera(rig, v, palette, slug)
-            with (DATA / (slug + ".take")).open("wb") as stream:
-                stream.write(struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,
-                             len(v), len(indices), palette.shape[1], TITLES[slug].encode("ascii"),
-                             yaw, pitch, detailed))
-                stream.write(track.tobytes())
-                stream.write(palette.tobytes())
-            print(f"{slug} {len(palette)} frames", flush=True)
+    inventory = {}
+    samples = build_wardrobe(rig, inventory)
+    print(f"Packed {len(inventory)} wardrobe parts", flush=True)
+    for row in write_index() + [dict(slug=MOUNT)]:
+        slug = row["slug"]
+        motion = rig.palette() if slug == MOUNT else np.load(MOTIONS / (slug + ".npy"), allow_pickle=False)
+        palette = np.ascontiguousarray(add_eyes(rig, motion, detailed=True), dtype="<f4")
+        if palette.shape[1] != 134 or samples["joints"].max() >= palette.shape[1] or not np.isfinite(palette).all():
+            raise ValueError(f"Invalid joint data in {slug}")
+        yaw, pitch, track = camera(rig, samples, palette, slug)
+        # Geometry mode 2 assembles the selected parts at runtime. Fixed
+        # topology counts are unused in this mode.
+        header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,
+                             3, 3, palette.shape[1], TITLES[slug].encode("ascii"), yaw, pitch, 2)
+        data = header + track.tobytes() + palette.tobytes()
+        (DATA / (slug + ".take")).write_bytes(data)
+        inventory["take-" + slug] = publish("take-" + slug, data)
+        print(f"{slug} {len(palette)} frames", flush=True)
+    (REPO / "src/unreal/studyAssets.json").write_text(
+        json.dumps(inventory, indent=2, sort_keys=True) + "\n", encoding="utf8", newline="\n")
 
 
 if __name__ == "__main__":

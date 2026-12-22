@@ -40,5 +40,6 @@ private:
     int32 BoneCount = 0;
     int32 DisplayFrame = INDEX_NONE;
 
+    bool Dress(const FString& Folder, bool bBlue);
     void Skin(int32 Frame, int32 Index, FVector3f& P, FVector3f& N) const;
 };

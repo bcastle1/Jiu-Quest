@@ -312,6 +312,8 @@ async function styleRival(roster) {
     const look = editor.getByRole('combobox', { name: 'Fighter look', exact: true });
     assert.equal(await look.inputValue(), 'classic', 'an existing rival starts in the classic editor');
     await look.selectOption('unreal');
+    const patch = editor.getByRole('combobox', { name: 'Patch', exact: true });
+    await patch.selectOption('phoenix');
     const pick = (group, name) => editor.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true });
     await pick('Face', faceName('isaiah')).click();
     await pick('Skin Tone', 'Skin Tone: Deep').click();
@@ -330,6 +332,7 @@ async function styleRival(roster) {
     await preview.locator('.unreal-athlete-hair').evaluate((image) => image.decode());
     await look.selectOption('classic');
     assert.equal(await editor.locator('.athlete-head-picker').count(), 0);
+    assert.equal(await patch.inputValue(), 'phoenix');
     await look.selectOption('unreal');
     await preview.locator('.unreal-athlete-hair').evaluate((image) => image.decode());
     await page.reload();
@@ -338,7 +341,7 @@ async function styleRival(roster) {
     assert.ok(await fits(), 'the NPC appearance editor fits the phone viewport');
     const result = await savedState();
     const [rival] = result.npcs;
-    assert.deepEqual([rival.look, rival.athleteFace, rival.athleteHair, rival.athleteHairColor, rival.belt], ['unreal', 'isaiah', 'twisted-braids', 'blond', 'blue']);
+    assert.deepEqual([rival.look, rival.athleteFace, rival.athleteHair, rival.athleteHairColor, rival.belt, rival.emblem], ['unreal', 'isaiah', 'twisted-braids', 'blond', 'blue', 'phoenix']);
     return result;
   } finally {
     await context.close();

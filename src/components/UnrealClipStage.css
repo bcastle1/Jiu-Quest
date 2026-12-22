@@ -449,3 +449,13 @@
 }
 
 .stance-loading { position: absolute; inset: 0; display: grid; place-items: center; color: white; }
+
+.unreal-clip-viewport .study-cast-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  background: #263745;
+}

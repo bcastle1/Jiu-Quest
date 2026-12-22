@@ -1,3 +1,4 @@
+import { studyPair } from './studyCast.js';
 import { unrealClipViews } from './techniqueClips.js';
 import { unrealClipMoveId } from './techniqueIds.js';
 import filmMedia from './straightArmLockFilm.json' with { type: 'json' };
@@ -11,11 +12,27 @@ export const STRAIGHT_ARM_LOCK_CLIP_ID = 'straight_armlock_mount';
 
 const viewerUrl = (slug, performerSide) => `/armbar/?technique=${slug}&performer=${performerSide}`;
 
-// Both takes use Rotoedge’s paired motion. The winning athlete wears white in
-// the fighter take and navy in the opponent take. The publisher gives each
-// video and its first-frame poster a content-addressed URL.
+const jackets = new Map([
+  ['f8fbff', 'white'], ['112a58', 'navy'], ['151922', 'black'], ['7f8794', 'gray'],
+  ['b61f2b', 'red'], ['7d52ff', 'purple'], ['1d7d68', 'green'],
+]);
+
+function appearance(fighter, opponent) {
+  if (new URLSearchParams(globalThis.location?.search).get('studies') === 'off') return null;
+  const pair = studyPair(fighter, opponent);
+  const [player, rival] = pair.map(spec => {
+    const jacket = spec.split('.')[8];
+    return { gi: jackets.get(jacket) ?? 'custom', swatch: '#' + jacket };
+  });
+  return { pair, fragment: '#cast=' + pair.join('~'), fighter: player, opponent: rival };
+}
+
+const loadPlayer = () => import('./studyPlayer.js');
+
+// The two offline films are the playback clocks and the low-capability fallback.
+// The skinned scene follows that clock with the selected pair in either role.
 const films = filmMedia.map((media) => Object.freeze({
-  ...media,
+  ...media, slug: 'straight-armlock-mount', appearance, loadPlayer,
   moveId: STRAIGHT_ARM_LOCK_CLIP_ID,
   kind: 'film',
   camera: 'film',
@@ -32,7 +49,7 @@ const studies = new Map(studyMedia.map(({ slug, fps, frames, width, height, post
   const takes = ['fighter', 'opponent'].map((performerSide) => {
     const path = `/assets/unreal-studies/${slug}-${performerSide}`;
     return Object.freeze({
-      moveId, performerSide, fps, frames, width, height, durationSeconds: frames / fps,
+      slug, appearance, loadPlayer, moveId, performerSide, fps, frames, width, height, durationSeconds: frames / fps,
       kind: 'film', camera: 'film', loops: false,
       video: `${path}.mp4`, poster: poster ? `${path}.webp` : undefined,
       viewerMB, viewer: viewerUrl(slug, performerSide),

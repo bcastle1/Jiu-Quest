@@ -1,0 +1,93 @@
+"""Shared skeletal wardrobe for the Unreal game and inline player."""
+import gzip
+import hashlib
+import struct
+
+import numpy as np
+
+from jacket_back import smooth_jacket
+from library_heads import head_parts
+from library_style import _block, _head, _patch
+from pack_armbar import ROOT, VERTEX
+
+DIR = ROOT / "Content/Playback/Wardrobe"
+PUBLIC = ROOT.parents[1] / "public/assets/study-cast"
+PATCHES = ("triangle", "lion", "phoenix", "mountain", "star", "wave")
+
+
+def clothing(rig):
+    names = {"GiJacket": "jacket", "GiPantsMesh": "pants", "Belt": "belt", "Body": "body"}
+    names.update({f"BeltStripe_{i}": f"stripe-{i}" for i in range(1, 5)})
+    patches = {key: [] for key in PATCHES}
+    for node in rig.doc["nodes"]:
+        if "mesh" not in node or node["skin"] != 0:
+            continue
+        key = names.get(node["name"].removeprefix("Upper"))
+        if not key:
+            continue
+        q, = rig.doc["meshes"][node["mesh"]]["primitives"]
+        p, n, j, w = [rig.array(q["attributes"][name]).copy()
+                      for name in ("POSITION", "NORMAL", "JOINTS_0", "WEIGHTS_0")]
+        rgba = rig.colors(q, len(p))
+        tri = rig.array(q["indices"]).reshape(-1, 3)
+        if key == "jacket":
+            # Round the nape of the gi into the shoulder panel. The rear
+            # collar used to turn inward and leave a hollow above the back.
+            _, inverse, bind = _head(rig, 0)
+            x, y, z = (p @ inverse[:3,:3].T + inverse[:3,3]).T * 100
+            collar = np.clip((-z-2)/3.5, 0, 1)*np.exp(-(x/6.7)**4)
+            roll = np.interp(y, [-12,-9.6,-7.7,-5.9,-4.1,-2], [0,.28,1.39,.86,.46,0])
+            p -= (roll * collar)[:,None] * bind[None,:3,2] / 100
+            p, n, j, w = smooth_jacket(p, n, j, w, tri)
+        if key in ("jacket", "pants"):
+            for emblem in PATCHES:
+                patches[emblem].append(_patch(p, n, j, w, tri, 0, key == "jacket", emblem))
+        elif key == "body":
+            head, inverse, _ = _head(rig, 0)
+            local = p @ inverse[:3, :3].T + inverse[:3, 3]
+            weight = np.where(j == head, w, 0).sum(axis=1)
+            cut = (weight >= .025) & (local[:, 1] > -.049 + .10 * local[:, 2])
+            cut |= (weight > .25) & (local[:, 1] > -.079) & (local[:, 2] > .045)
+            tri = tri[~cut[tri].all(axis=1)]
+            rgba[:, :3] = np.clip(rgba[:, :3] * (160 / np.median(rgba[:, :3], axis=0)), 0, 255)
+        elif key == "belt":
+            rgba[:, :3] = np.clip(rgba[:, :3].mean(axis=1, keepdims=True) * 4, 0, 255)
+        else:
+            rgba[:, :3] = (245, 232, 213)
+        yield key, *_block(p, n, rgba, j, w, tri)
+    for emblem, ((v1, i1), (v2, i2)) in patches.items():
+        yield "patch-" + emblem, np.concatenate((v1, v2)), np.concatenate((i1, i2 + len(v1)))
+
+
+def publish(name, data):
+    packed = gzip.compress(data, compresslevel=6, mtime=0)
+    filename = name + "-" + hashlib.sha256(packed).hexdigest()[:12] + ".gz.bin"
+    (PUBLIC / filename).write_bytes(packed)
+    return filename
+
+
+def build_wardrobe(rig, inventory):
+    DIR.mkdir(parents=True, exist_ok=True)
+    PUBLIC.mkdir(parents=True, exist_ok=True)
+    stage = []
+    for group in (clothing(rig), head_parts(rig)):
+        for name, v, tri in group:
+            tri = np.ascontiguousarray(tri, dtype="<u4").ravel()
+            if name in inventory or v.dtype != VERTEX or not len(v) or not len(tri) or tri.max() >= len(v):
+                raise ValueError(name)
+            if v["joints"].max() > 66 or not np.allclose(v["weights"].sum(1), 1, atol=.001):
+                raise ValueError(name + " joint weights")
+            data = struct.pack("<II", len(v), len(tri)) + v.tobytes() + tri.tobytes()
+            (DIR / (name + ".part")).write_bytes(data)
+            inventory[name] = publish(name, data)
+            if name in ("body", "jacket", "pants", "belt", "hair-curly-bob", "face-original", "hair-updo-buns"):
+                stage.append(v)
+    # The camera includes the full silhouette of both athletic roles.
+    samples = np.concatenate(stage)
+    pair = []
+    for actor in range(2):
+        v = samples.copy()
+        joints = v["joints"]
+        v["joints"] = np.where(joints < 65, joints + actor*65, joints + 65 + 2*actor)
+        pair.append(v)
+    return np.concatenate(pair)

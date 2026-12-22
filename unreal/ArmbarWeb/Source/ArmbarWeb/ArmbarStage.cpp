@@ -130,7 +130,7 @@ void AArmbarStage::BeginPlay()
         for (const TCHAR C : Take)
             if (!FChar::IsAlnum(C) && C != '-') { Failure = TEXT("Invalid take."); return; }
     }
-    const FString Name = bStudy ? Take + TEXT(".take") : FString(TEXT("armbar.bin"));
+    const FString Name = bStudy ? Take + TEXT(".take") : FString(TEXT("straight-armlock-mount.take"));
     if (!Clip.Load(FPaths::ProjectContentDir() / TEXT("Playback") / Name,
                    FParse::Param(FCommandLine::Get(), TEXT("JQBlue"))))
     {

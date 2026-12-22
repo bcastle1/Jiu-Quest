@@ -284,7 +284,12 @@ try {
   assert.equal(await look('Unreal athlete').getAttribute('aria-pressed'), 'true');
   assert.equal(await look('Classic').getAttribute('aria-pressed'), 'false');
   await athleteReady(stageFigure());
-  assert.deepEqual(await formLabels(), { fields: ['Name', 'Country', 'Start Position', 'Fighting Stance', 'Aura'], swatches: ['Hair Color', 'Skin Tone', 'Gi Jacket', 'Gi Pants'] });
+  assert.deepEqual(await formLabels(), { fields: ['Name', 'Country', 'Start Position', 'Fighting Stance', 'Aura', 'Patch Emblem'], swatches: ['Hair Color', 'Skin Tone', 'Gi Jacket', 'Gi Pants'] });
+  const patchField = page.locator('.builder-panel .field').filter({ hasText: 'Patch Emblem' });
+  await patchField.locator('.image-select-trigger').click();
+  assert.deepEqual(await patchField.locator('.image-select-menu strong').allTextContents(),
+    ['No Patch', 'Triangle', 'Lion', 'Wave', 'Star', 'Phoenix', 'Mountain']);
+  await patchField.getByRole('option').filter({ hasText: 'No Patch' }).click();
   // The athlete's own head choices (tools/test_unreal_athlete_heads.mjs checks them) stand in for the classic ones.
   assert.match(await page.locator('.fighter-look-note').innerText(), /face, hair and beard/);
   assert.equal(await page.locator('.athlete-head-picker').count(), 1);
@@ -394,12 +399,13 @@ try {
   // Saved on the device, and still there after a reload.
   await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) ?? '{}').fighters?.[0]?.look === 'unreal', STORAGE_KEY);
   const first = (await savedState()).fighters[0];
-  assert.deepEqual([first.look, first.giTop, first.giPants], ['unreal', NAVY, BLACK]);
+  assert.deepEqual([first.look, first.giTop, first.giPants, first.emblem], ['unreal', NAVY, BLACK, 'none']);
   await page.reload();
   await nav('Profile');
   await athleteReady(stageFigure());
   assert.equal(await look('Unreal athlete').getAttribute('aria-pressed'), 'true');
   assert.equal(await swatch('Gi Pants', BLACK).getAttribute('aria-pressed'), 'true');
+  assert.equal(await patchField.locator('.image-select-trigger strong').textContent(), 'No Patch');
   assert.ok(near((await painted(stageFigure(), 'after reload')).thigh, black.thigh, 6));
   checks.push('The look and gi colors are saved on the device and return after a reload.');
 

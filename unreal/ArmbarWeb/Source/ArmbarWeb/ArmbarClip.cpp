@@ -50,22 +50,32 @@ bool FArmbarClip::Load(const FString& File, bool bBlue)
         Framing.SetNumUninitialized(H.Frames);
         FMemory::Memcpy(Framing.GetData(), Data + sizeof(Take), CameraBytes);
         Motion = Data + sizeof(Take) + CameraBytes;
-        const FString Geo = FPaths::GetPath(File) / (Take.Detailed ? TEXT("styled.geo") : TEXT("uniform.geo"));
-        if (!FFileHelper::LoadFileToArray(Geometry, *Geo) ||
-            Geometry.Num() != VertexBytes + IndexBytes + 4LL * H.Vertices) return false;
-        Data = Geometry.GetData();
-        if (bBlue) Alternate = Data + VertexBytes + IndexBytes;
+        if (Take.Detailed == 2)
+        {
+            if (H.Bones != 134 || !Dress(FPaths::GetPath(File) / TEXT("Wardrobe"), bBlue)) return false;
+        }
+        else
+        {
+            const FString Geo = FPaths::GetPath(File) / (Take.Detailed ? TEXT("styled.geo") : TEXT("uniform.geo"));
+            if (!FFileHelper::LoadFileToArray(Geometry, *Geo) ||
+                Geometry.Num() != VertexBytes + IndexBytes + 4LL * H.Vertices) return false;
+            Data = Geometry.GetData();
+            if (bBlue) Alternate = Data + VertexBytes + IndexBytes;
+        }
     }
     else
     {
         if (int64(sizeof(H)) + VertexBytes + IndexBytes + PoseBytes != Bytes.Num()) return false;
         Motion = Data + VertexBytes + IndexBytes;
     }
-    Rest.SetNumUninitialized(H.Vertices);
-    Triangles.SetNumUninitialized(H.Indices);
+    if (Rest.IsEmpty())
+    {
+        Rest.SetNumUninitialized(H.Vertices);
+        Triangles.SetNumUninitialized(H.Indices);
+        FMemory::Memcpy(Rest.GetData(), Data, VertexBytes);
+        FMemory::Memcpy(Triangles.GetData(), Data + VertexBytes, IndexBytes);
+    }
     Poses.SetNumUninitialized(H.Frames * H.Bones);
-    FMemory::Memcpy(Rest.GetData(), Data, VertexBytes);
-    FMemory::Memcpy(Triangles.GetData(), Data + VertexBytes, IndexBytes);
     FMemory::Memcpy(Poses.GetData(), Motion, PoseBytes);
 
     for (int32 Index : Triangles)
@@ -78,7 +88,7 @@ bool FArmbarClip::Load(const FString& File, bool bBlue)
             for (float Value : Row)
                 if (!FMath::IsFinite(Value)) return false;
     }
-    Colors.Reserve(H.Vertices);
+    Colors.Reserve(Rest.Num());
     for (const FVertex& V : Rest)
     {
         float Sum = 0;

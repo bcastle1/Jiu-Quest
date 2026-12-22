@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import test from 'node:test';
+import { moves } from '../src/data/curriculum.js';
+import { createFighter, customizationOptions, defaultNpcs } from '../src/storage.js';
+import { ATHLETE_FACES } from '../src/unreal/athleteHeadOptions.js';
+import { FACIAL_HAIR_STYLES } from '../src/unreal/facialHair.js';
+import { studyLook, studyPair } from '../src/unreal/studyCast.js';
+
+test('a direct visit uses the pilot pair, in roster order', () => {
+  assert.deepEqual(studyPair(), [
+    'original.fringe.none.lion.08090d.0.d99b71.17151a.f8fbff.f8fbff.d99b71',
+    'tuya.curly-bob.none.phoenix.8b3ffc.0.b47a52.3b251b.112a58.112a58.b47a52',
+  ]);
+});
+
+test('a saved pair keeps distinct outfits, head settings and earned or assigned rank', () => {
+  const lessons = moves.filter(move => move.belt === 'blue' && !move.preview);
+  const learned = count => Object.fromEntries(lessons.slice(0, count).map(move => [move.id, 5]));
+  const fighter = createFighter({
+    look: 'unreal', athleteFace: 'mateo', athleteHairStyled: true, athleteHair: 'shaved',
+    athleteFacialHair: 'goatee', athleteHairColor: 'blond', athleteSkinTone: '#3D241B',
+    giTop: '#7D52FF', giPants: '#151922', emblem: 'none',
+    progress: learned(Math.ceil(lessons.length / 2)),
+  });
+  const rival = {
+    look: 'unreal', athleteFace: 'tuya', athleteHair: 'fringe', athleteHairStyled: false,
+    athleteHairColor: 'grey', athleteFacialHair: 'stubble', emblem: 'wave',
+    giTop: '#1D7D68', giPants: '#B61F2B', belt: 'brown', stripes: 4,
+  };
+  assert.deepEqual(studyPair(fighter, rival), [
+    'mateo.shaved.goatee.none.f8fbff.2.724a32.c9a567.7d52ff.151922.905f3a',
+    'tuya.curly-bob.none.wave.8b5a32.4.b47a52.3b251b.1d7d68.b61f2b.b47a52',
+  ]);
+  const promoted = { ...fighter, progress: learned(lessons.length) };
+  assert.deepEqual(studyLook(promoted).split('.').slice(4, 6), ['2368ff', '0']);
+});
+
+test('Classic and legacy rivals use their own hair, skin, emblem and stripe choices', () => {
+  assert.equal(studyLook(defaultNpcs[1], 'opponent'),
+    'tuya.twisted-braids.none.lion.f8fbff.2.a86b4d.3b251b.f8fbff.151922.b47a52');
+  const classic = createFighter({ look: 'classic', hairStyle: 'bald', classicFacialHair: 'moustache', athleteFace: 'vivian' });
+  assert.deepEqual(studyLook(classic).split('.').slice(0, 4), ['original', 'shaved', 'moustache', 'triangle']);
+  for (const emblem of customizationOptions.emblems) {
+    assert.equal(studyLook({ ...classic, emblem }).split('.')[3], emblem);
+  }
+  assert.equal(studyLook({ ...classic, emblem: undefined }, 'opponent').split('.')[3], 'phoenix');
+});
+
+test('beards follow the available 3D face geometry, including legacy stubble', () => {
+  const assets = new URL('../public/assets/unreal-athlete/facial-hair-geometry/', import.meta.url);
+  for (const { id: face } of ATHLETE_FACES) {
+    for (const { id: style } of FACIAL_HAIR_STYLES) {
+      const take = studyLook({ look: 'unreal', athleteFace: face, athleteFacialHair: style });
+      const available = existsSync(new URL(`${face}.glb`, assets)) && existsSync(new URL(`${face}/${style}.png`, assets));
+      assert.equal(take.split('.')[2], available ? style : 'none', `${face} / ${style}`);
+    }
+  }
+  const legacy = { look: 'unreal', athleteFace: 'dean', athleteBeard: 'stubble' };
+  assert.equal(studyLook(legacy).split('.')[2], 'stubble');
+  assert.equal(studyLook({ ...legacy, athleteFacialHair: 'none' }).split('.')[2], 'none');
+});
+
+test('unrecognized saved appearance values cannot insert viewer fields', () => {
+  const look = studyLook({
+    look: 'unreal', name: 'Private name', athleteFace: '../x', athleteHair: 'x.y', athleteFacialHair: 'x.y',
+    athleteHairColor: '#fff', athleteSkinTone: 'invalid', belt: 'constructor', stripes: 99,
+    giTop: '#1.2', giPants: 'url()', emblem: '../lion',
+  });
+  assert.equal(look, 'original.fringe.none.none.f8fbff.4.d99b71.17151a.f8fbff.f8fbff.d99b71');
+});
