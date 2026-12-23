@@ -20,7 +20,9 @@ jobs:
     # Two Linux hosted runs missed that gate; retain those results while
     # evaluating this explicit Windows test environment, with renderer metadata.
     runs-on: windows-2025
-    timeout-minutes: 90
+    # The full browser suite can exceed 90 minutes on hosted Windows runners.
+    # Individual tests retain their own time limits, including Unity startup.
+    timeout-minutes: 150
     outputs:
       source_commit: ${{ steps.source.outputs.commit }}
     steps:
