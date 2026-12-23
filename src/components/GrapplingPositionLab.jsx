@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ArrowLeftRight, Check, Compass, Info, RotateCcw } from 'lucide-react';
 import GrapplingSnapshotStage from './GrapplingSnapshotStage.jsx';
 import { createArenaState, getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
@@ -10,6 +10,8 @@ import sideControl from '../assets/position-lab/05-side-control.webp';
 import mount from '../assets/position-lab/06-mount.webp';
 import backControl from '../assets/position-lab/07-back-control.webp';
 import turtle from '../assets/position-lab/08-turtle-control.webp';
+import silhouettes from '../assets/position-lab/silhouettes.json' with { type: 'json' };
+import { studioUrl } from '../unreal/studioTexture.js';
 import './GrapplingPositionLab.css';
 
 const POSITIONS = [
@@ -68,10 +70,13 @@ function roleDescription(position, side) {
   return `${subject} ${side === 'fighter' ? 'are' : 'is'} on top.`;
 }
 
-// The finished WebPs already include both athletes. The classic renderer's
-// hair, patch and color masks only fit its own artwork.
+// Keep the athletes and their grips on the original 1448 × 1086 grid. The
+// floor shadows share that grid so they stay under the same contact points.
 function PositionImage({ position, state, fighter, opponent, beltStatus }) {
   const [failed, setFailed] = useState(false);
+  const [studioFailed, setStudioFailed] = useState(false);
+  const id = useId();
+  const { path, shadows } = silhouettes[position.id];
   const snapshot = getArenaSnapshot(state);
   const playerLeads = snapshot.leadSide === 'fighter';
   if (failed) {
@@ -81,8 +86,33 @@ function PositionImage({ position, state, fighter, opponent, beltStatus }) {
   return (
     <figure className="grappling-snapshot-stage compact" data-position={snapshot.key}
       data-top-side={snapshot.topSide ?? 'neutral'} data-control-side={snapshot.controlSide ?? 'neutral'}>
-      <img className="position-lab-image" src={position.image} width={1448} height={1086}
-        alt={`${position.name}. ${position.detail}.`} onError={() => setFailed(true)} />
+      <div className="position-lab-scene" data-view={position.id}
+        data-setting={studioFailed ? 'original' : 'indoor-dojo'}>
+        {!studioFailed && <div className="position-lab-studio" aria-hidden="true">
+          <img className="position-lab-wall" src={studioUrl} alt="" onError={() => setStudioFailed(true)} />
+          <div className="position-lab-floor" style={{ backgroundImage: `url(${studioUrl})` }} />
+        </div>}
+        <div className="position-lab-pair">
+          {!studioFailed && <svg viewBox="0 0 1448 1086" aria-hidden="true">
+            <defs>
+              <clipPath id={id} clipPathUnits="objectBoundingBox">
+                <path clipRule="evenodd" transform={`scale(${1 / 1448} ${1 / 1086})`} d={path} />
+              </clipPath>
+              <filter id={`${id}-soft`} colorInterpolationFilters="sRGB" x="-20%" y="-50%" width="140%" height="200%">
+                <feGaussianBlur stdDeviation="12" />
+              </filter>
+            </defs>
+            <g fill="#101726" filter={`url(#${id}-soft)`}>
+              {shadows.map(([cx, cy, rx, ry, angle, opacity], i) =>
+                <ellipse key={i} cx={cx} cy={cy} rx={rx} ry={ry} opacity={opacity}
+                  transform={`rotate(${angle} ${cx} ${cy})`} />)}
+            </g>
+          </svg>}
+          <img className="position-lab-image" src={position.image} width={1448} height={1086}
+            style={studioFailed ? undefined : { clipPath: `url(#${id})` }}
+            alt={`${position.name}. ${position.detail}.`} onError={() => setFailed(true)} />
+        </div>
+      </div>
       <figcaption className="snapshot-caption">
         <div className="snapshot-position">
           <span>{getArenaPositionLabel(state)}</span>

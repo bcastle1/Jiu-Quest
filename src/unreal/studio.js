@@ -1,8 +1,8 @@
 import * as THREE from 'three';
+import { studioUrl } from './studioTexture.js';
 
 // Orthographic renders of DojoStage.cs. The first three strips are the sign,
 // belt display and opposite wall. The square below them is the empty mat.
-const studioUrl = '/assets/arena/dojo/studio-95cf8ea0b1e1.webp';
 const wallRows = 468;
 const atlasHeight = wallRows * 3 + 1536;
 

@@ -17,6 +17,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { HELD_UNREAL_POSITION_STILLS, findUnrealPositionStill } from '../src/unreal/positionStills.js';
+import { studioUrl } from '../src/unreal/studioTexture.js';
 import { defaultNpcs } from '../src/storage.js';
 import { runnerNetwork } from './runner_network.mjs';
 import { selectStandingStill } from './standing_animation_browser.mjs';
@@ -116,8 +117,8 @@ async function overviewFaceoff() {
   assert.equal(await video.getAttribute('poster'), '/assets/home/faceoff-poster.webp');
 }
 
-// The Lab uses a finished image independently of the Training and Arena stills.
-async function labStandingPicture() {
+// Each Lab pose keeps its own athletes, framed against the same studio as the player.
+async function labStudioPictures() {
   await nav('Lab');
   const viewer = page.locator('.position-lab-viewer');
   const picture = viewer.getByRole('img', { name: 'Standing. Balanced grips.', exact: true });
@@ -125,6 +126,25 @@ async function labStandingPicture() {
   await picture.evaluate(image => image.decode());
   assert.match(await picture.getAttribute('src'), /\/01-standing(?:-[\w-]+)?\.webp$/);
   assert.equal(await viewer.locator('.unreal-position-still, canvas.snapshot-canvas').count(), 0);
+  const options = page.locator('.position-lab-option');
+  assert.equal(await options.count(), 8);
+  const scene = viewer.locator('.position-lab-scene[data-setting="indoor-dojo"]');
+  const seen = new Set();
+  for (const option of await options.all()) {
+    await option.click();
+    const wall = scene.locator('.position-lab-wall');
+    await wall.evaluate(image => image.decode());
+    assert.equal(await wall.getAttribute('src'), studioUrl);
+    assert.ok((await scene.locator('.position-lab-floor').evaluate(el => getComputedStyle(el).backgroundImage)).includes(studioUrl));
+    const pair = scene.locator('.position-lab-image');
+    await pair.evaluate(image => image.decode());
+    assert.match(await pair.evaluate(image => getComputedStyle(image).clipPath), /^url\(/);
+    assert.ok(await scene.locator('clipPath path').evaluate(path => path.getTotalLength() > 0));
+    seen.add(await scene.getAttribute('data-view'));
+  }
+  assert.equal(seen.size, 8);
+  await viewer.locator('.position-lab-reset').click();
+  await picture.waitFor();
 }
 
 // The stage inside `scope` has settled on one picture and painted it.
@@ -273,7 +293,7 @@ async function stillShown(base) {
   // ---- Overview teaser and the Lab ----
   await nav('Overview');
   await overviewFaceoff();
-  await labStandingPicture();
+  await labStudioPictures();
   checks.push('Scenario Readiness shows the faceoff video and the Lab loads the standing grip exchange artwork.');
 
   // ---- Arena, with position pictures instead of the Unity player ----
@@ -375,7 +395,7 @@ async function stillHeldBack(base) {
   assert.match(await stage.locator('.snapshot-position').innerText(), /General reference · exact setup not pictured$/);
   await nav('Overview');
   await overviewFaceoff();
-  await labStandingPicture();
+  await labStudioPictures();
   checks.push('With the standing still held back, Training shows the classic picture, the Lab loads its own artwork and Scenario Readiness offers the faceoff video.');
 
   // ---- Arena, with position pictures instead of the Unity player ----
