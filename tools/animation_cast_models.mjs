@@ -1,7 +1,7 @@
 // Give one actor a photographed head on their existing animated head joint.
 // The wrapper shares the original GLB and face asset as external binary buffers,
 // including their animation, fitted skin weights, materials and textures.
-import { MathUtils, Matrix4, Vector3 } from 'three';
+import { Box3, MathUtils, Matrix4, Vector3 } from 'three';
 import { animationSkinTone } from '../src/unreal/animationCast.js';
 
 export function unpackGlb(bytes) {
@@ -132,6 +132,93 @@ export function fitLegacyKnees(source) {
   // The wider trouser leg needs more room to turn. Bias the blend slightly
   // toward the thigh so the planted knee in Double Leg stays above the mat.
   fitGarmentBend(source, 'GiPantsMesh', ['thigh','calf','foot'], [-.175,-.14,.11,.145]);
+}
+
+// Mark whole sleeve panels, including the lining at the base of the neck.
+// Never round-trip their shoulder vertices through the other bind pose.
+const sleevesByOpening = new WeakMap();
+function openingSleeves(opening, { pos, indices }) {
+  if (sleevesByOpening.has(opening)) return sleevesByOpening.get(opening);
+  const parent = Uint32Array.from({length: pos.count}, (_, i) => i);
+  function root(i) {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+    return i;
+  }
+  for (let t = 0; t < indices.count; t += 3) {
+    const panel = root(indices.get(t));
+    parent[root(indices.get(t+1))] = panel;
+    parent[root(indices.get(t+2))] = panel;
+  }
+  const sleeves = new Set();
+  for (let i = 0; i < pos.count; i++) if (Math.abs(pos.get(i)) > .5) sleeves.add(root(i));
+  const mask = Uint8Array.from(parent, (_, i) => Number(sleeves.has(root(i))));
+  sleevesByOpening.set(opening, mask);
+  return mask;
+}
+
+// The legacy clips share the opening's jacket and upper chest vertex order,
+// but each fighter has a different bind pose. Transfer the fitted neckline
+// through the upper spine, keeping the full head for Classic and trimBody.
+export function fitLegacyCollars(source, opening) {
+  function part(model, name) {
+    const { doc } = model, node = doc.nodes.find(n => n.name === name);
+    const skin = doc.skins[node.skin], primitive = doc.meshes[node.mesh].primitives[0];
+    const attrs = primitive.attributes;
+    const { inverseBinds, jointIndex } = bindPose(model, doc, skin);
+    return {
+      spine: inverseBinds[jointIndex('spine_03')],
+      indices: accessor(model, primitive.indices, 1),
+      bones: skin.joints.map(id => doc.nodes[id].name.replace(/^Upper_/, '')),
+      bounds: doc.accessors[attrs.POSITION], pos: accessor(model, attrs.POSITION, 3),
+      joints: accessor(model, attrs.JOINTS_0, 4), weights: accessor(model, attrs.WEIGHTS_0, 4),
+    };
+  }
+  const point = new Vector3(), previous = new Vector3();
+  for (const garment of ['GiJacket', 'Body']) {
+    const ref = part(opening, 'Upper' + garment);
+    const jacket = garment === 'GiJacket';
+    const sleeves = jacket && openingSleeves(opening, ref);
+    for (const prefix of ['JQ_Attacker_', 'JQ_Defender_']) {
+      const target = part(source, prefix + garment);
+      if (ref.bones.some((name,i) => name !== target.bones[i])) throw Error('Incompatible collar skeleton');
+      const bind = target.spine.clone().invert().multiply(ref.spine);
+      const box = new Box3();
+      for (let i = 0; i < target.pos.count; i++) {
+        previous.set(target.pos.get(i), target.pos.get(i,1), target.pos.get(i,2));
+        const x = ref.pos.get(i), y = ref.pos.get(i,1), z = ref.pos.get(i,2);
+        // Opening coordinates are Y-up metres. Its extra cuff rings are
+        // appended after the original body and never enter the neckline.
+        const inside = jacket ? !sleeves[i] && Math.abs(x) < .12 && y > 1.28 && z > -.39
+          : Math.abs(x) < .08 && y > 1.24 && y < 1.495 && z > -.34;
+        if (inside) {
+          point.set(x,y,z).applyMatrix4(bind);
+          const distance = point.distanceTo(previous);
+          if (distance > .04) throw Error('Incompatible collar geometry');
+          // Preserve the original floats where the difference is rounding noise.
+          if (distance > .000001) {
+            for (let k = 0; k < 3; k++) target.pos.set(i,k,point.getComponent(k));
+          }
+          if (jacket) {
+            // Keep Unity's largest influence first.
+            const order = [0,1,2,3].sort((a,b) => ref.weights.get(i,b) - ref.weights.get(i,a));
+            order.forEach((slot,k) => {
+              target.joints.set(i,k,ref.joints.get(i,slot));
+              target.weights.set(i,k,ref.weights.get(i,slot));
+            });
+          }
+          previous.set(target.pos.get(i), target.pos.get(i,1), target.pos.get(i,2));
+        }
+        box.expandByPoint(previous);
+      }
+      target.bounds.min = box.min.toArray();
+      target.bounds.max = box.max.toArray();
+    }
+  }
+  // The collar can be the highest point of a jacket. Publish the updated
+  // bounds in the GLB as well as the Classic and custom wrappers.
+  const bytes = Buffer.concat([jsonGlb(source.doc), source.bytes.subarray(source.offset - 8)]);
+  bytes.writeUInt32LE(bytes.length, 8);
+  return unpackGlb(bytes);
 }
 
 function fitAthleteSkin(source, doc, body, append) {

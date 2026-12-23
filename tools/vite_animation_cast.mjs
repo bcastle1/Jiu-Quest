@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { ATHLETE_FACES } from '../src/unreal/athleteHeadOptions.js';
 import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import { animationCastVariant } from '../src/unreal/animationCast.js';
-import { fitFace, fitLegacyElbows, fitLegacyKnees, prepareCast, unpackGlb, jsonGlb } from './animation_cast_models.mjs';
+import { fitFace, fitLegacyCollars, fitLegacyElbows, fitLegacyKnees, prepareCast, unpackGlb, jsonGlb } from './animation_cast_models.mjs';
 import { fitLegacyShoulders } from './legacy_shoulders.mjs';
 
 const root = fileURLToPath(new URL('../public/', import.meta.url));
@@ -46,11 +46,14 @@ export default function animationCastModels() {
   // Three.js URLs. Leave the Unity release archive and its inputs immutable.
   const motion = '/animations/'+version+'/Bjj/';
   const fitted = new Map();
+  let opening;
   function model(name) {
-    if (name === 'opening.glb') return { url: models.get(name), source: unpackGlb(read(models.get(name))) };
+    if (!opening) opening = unpackGlb(read(models.get('opening.glb')));
+    if (name === 'opening.glb') return { url: models.get(name), source: opening };
     if (!fitted.has(name)) {
       const url = motion + name;
-      const source = unpackGlb(fitLegacyShoulders(read(models.get(name))));
+      const clip = unpackGlb(fitLegacyShoulders(read(models.get(name))));
+      const source = fitLegacyCollars(clip, opening);
       fitLegacyElbows(source);
       fitLegacyKnees(source);
       const { template } = prepareCast(source, posix.relative('/animations/bjj/',url), null);
@@ -132,7 +135,7 @@ export default function animationCastModels() {
     closeBundle() {
       if (!dist) return;
       // Offsets must describe the exact bytes Vite copied into this release.
-      sourceDir = dist; prepared.clear(); faces.clear(); collars.clear(); fitted.clear();
+      sourceDir = dist; opening = null; prepared.clear(); faces.clear(); collars.clear(); fitted.clear();
       function write(url, bytes) {
         const file = resolve(dist,'.'+url);
         mkdirSync(dirname(file),{recursive:true}); writeFileSync(file,bytes);

@@ -9,7 +9,7 @@ import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
 
 const load = key => gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + assets[key], import.meta.url)));
 
-test('the orbit view matches the mounted knee cloth and arm fit for both athletes', async () => {
+test('the orbit view matches the mounted collar, knee cloth and arm fit for both athletes', async () => {
   const { doc, bytes, offset } = unpackGlb(readFileSync(
     new URL('../public/assets/orbit/straight-arm-lock-opening.glb', import.meta.url)));
   // Let Three.js load the shipped skeleton and clips without a browser image decoder.
@@ -30,6 +30,22 @@ test('the orbit view matches the mounted knee cloth and arm fit for both athlete
   const frames = motion.readUInt32LE(8), stride = motion.readUInt32LE(24);
   const joints = [24, 28, 59, 48, 52, 64];
   const players = ['Upper', 'Lower'].map(role => scene.getObjectByName(role + 'GiPantsMesh'));
+  const jacket = load('jacket');
+  for (const role of ['Upper', 'Lower']) {
+    const { position, skinIndex, skinWeight } = scene.getObjectByName(role + 'GiJacket').geometry.attributes;
+    // Both inner lips and the two seams should land on the same chest
+    // landmarks when returning from the orbit view to the technique.
+    for (const i of [3443, 3465, 3478, 3756, 3786, 3798]) {
+      const at = 8 + 52 * i;
+      for (const [k, axis] of [0, 2, 1].entries()) {
+        assert.ok(Math.abs(100 * position.getComponent(i, axis) - jacket.readFloatLE(at + k * 4)) < .001);
+      }
+      for (let k = 0; k < 4; k++) {
+        assert.equal(skinIndex.getComponent(i, k), jacket.readUInt16LE(at + 28 + k * 2));
+        assert.ok(Math.abs(skinWeight.getComponent(i, k) - jacket.readFloatLE(at + 36 + k * 4)) < 1e-5);
+      }
+    }
+  }
   for (const { geometry, skeleton } of players) {
     const { skinIndex, skinWeight } = geometry.attributes;
     assert.equal(skinIndex.count, pants.readUInt32LE(0));

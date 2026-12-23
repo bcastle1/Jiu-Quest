@@ -7,6 +7,7 @@ import numpy as np
 
 from gi_cuffs import fit_cuffs
 from gi_bends import ARMS, LEGS, knee_weights, sleeve_weights
+from gi_collar import fit_collar
 from jacket_back import smooth_jacket
 from library_heads import SKIN_MIDTONE, head_parts
 from library_style import _block, _head, _patch
@@ -109,8 +110,11 @@ def build_wardrobe(rig, inventory):
             # framing. The cloth controls are populated after those passes.
             if name in ("body", "jacket", "pants", "belt", "hair-curly-bob", "face-original", "hair-updo-buns"):
                 stage.append(v)
+            if name in ("jacket", "body"):
+                v = v.copy()
+                fit_collar(name, v["position"], v["joints"], v["weights"], tri)
             if name == "jacket":
-                jacket = v = v.copy()
+                jacket = v
                 jacket_faces = tri.reshape(-1, 3)
                 sleeve_weights(rig, v["position"][:, 0], v["joints"], v["weights"])
             elif name == "pants":

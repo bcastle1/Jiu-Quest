@@ -22,7 +22,7 @@ python unreal/ArmbarWeb/Tools/library_motion.py --archives $Archives
 python unreal/ArmbarWeb/Tools/pack_studies.py
 python unreal/ArmbarWeb/Tools/sync_opening_cuffs.py
 node unreal/ArmbarWeb/Tools/sync_opening.mjs
-node --test tests/studySleeveContact.test.js tests/studyCuffs.test.js tests/studyBends.test.js tests/openingKnees.test.js tests/legacyBends.test.js tests/techniqueShoulders.test.js
+node --test tests/studyCollar.test.js tests/studySleeveContact.test.js tests/studyCuffs.test.js tests/studyBends.test.js tests/openingKnees.test.js tests/legacyBends.test.js tests/techniqueShoulders.test.js
 ~~~
 
 `library_motion.py` reads paired FBX tracks, selects the newest version of each take and fits both athletes at 24 fps. It writes synchronized transforms and an index to `Local/motions`.
@@ -32,7 +32,9 @@ After fitting shoulders, cuffs and elbows, the packer checks the four opposing s
 
 Three intermediate rotations per knee keep the front of the pant leg round while the fabric folds behind it. These controls use free ring finger, thumb and toe end markers on each side. Apply them after fitting the sleeves, then check the mat and planted wrists. Rebuild the stance clips with `pack_stances.py` whenever the garment weights or controls change.
 
-Run both opening tools before building the personalized cast. `sync_opening_cuffs.py` applies the matching sleeve and trouser weights. `sync_opening.mjs` copies the first 80 frames of the mounted armbar to the orbit model.
+`gi_collar.py` fits the front lapels and exposed chest once in the bind pose. Stances, techniques and Unreal captures use the fitted wardrobe directly. Only the cropped body needs the throat extended under a separate portrait.
+
+Run both opening tools before building the personalized cast. `sync_opening_cuffs.py` applies the matching collar, sleeve and trouser fit to the full body. `sync_opening.mjs` copies the first 80 frames of the mounted armbar to the orbit model.
 
 After building the Unreal Editor target, put FFmpeg and ffprobe on `PATH` and render the web films from the repository root. Start with an empty `Local/Films` when the motion or wardrobe has changed.
 

@@ -42,8 +42,8 @@ const pictures = [
     "width": 480,
     "height": 600,
     "bytes": 19210,
-    "sha256": "da3866bd6335256551ebe042de8a87c6057e4bbe3ad255748296a468dfd4441f",
-    "sourceSha256": "b808b9725aea73d0caf98cad9c04af3faeb23e425845007818951320fc15bebc"
+    "sha256": "f553cab8a6adbbe3509cb67b3e1b46ca88a83a62fac0e08ad22344a6b005d4c6",
+    "sourceSha256": "95bc31207481dd2c0be740a1aefe4bcef5a6cc378320200537e895efbf1545e0"
   }
 ];
 

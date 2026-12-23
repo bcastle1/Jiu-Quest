@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { fitLegacyElbows, fitLegacyKnees, unpackGlb } from '../tools/animation_cast_models.mjs';
+import { gunzipSync } from 'node:zlib';
+import { Box3, Matrix4, Vector3 } from 'three';
+import { fitLegacyCollars, fitLegacyElbows, fitLegacyKnees, unpackGlb } from '../tools/animation_cast_models.mjs';
 import manifest from '../public/animations/bjj/manifest.json' with { type: 'json' };
+import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
 
 function attribute({ bytes, doc, offset }, index) {
   const a = doc.accessors[index], view = doc.bufferViews[a.bufferView];
   const Type = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType];
   const start = bytes.byteOffset + offset + (a.byteOffset || 0) + (view.byteOffset || 0);
   assert.equal(view.byteStride, undefined);
-  return new Type(bytes.buffer, start, a.count * (a.type === 'SCALAR' ? 1 : 4));
+  const width = { SCALAR: 1, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type];
+  return new Type(bytes.buffer, start, a.count * width);
 }
 
 function checkBend(fit, garment, bones, minCrossings, maxJump) {
@@ -71,4 +75,79 @@ test('each paired clip distributes the bend over adjacent sleeve rings on all fo
 
 test('all paired trouser knees bend smoothly without pulling on the opposite leg', () => {
   checkBend(fitLegacyKnees, 'GiPantsMesh', ['thigh', 'calf'], 70, .19);
+});
+
+// Independently flood the published study jacket from both forearms to the
+// shoulder seams. The legacy, orbit and study jackets share vertex order.
+function studySleeves() {
+  const data = gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + assets.jacket, import.meta.url)));
+  const count = data.readUInt32LE(0), neighbors = Array.from({length: count}, () => []);
+  const sleeves = new Set();
+  for (let i = 0; i < count; i++) if (Math.abs(data.readFloatLE(8 + 52*i)) > 50) sleeves.add(i);
+  for (let p = 8 + count*52; p < data.length; p += 12) {
+    const a = data.readUInt32LE(p), b = data.readUInt32LE(p+4), c = data.readUInt32LE(p+8);
+    neighbors[a].push(b); neighbors[b].push(c); neighbors[c].push(a);
+  }
+  for (const v of sleeves) for (const next of neighbors[v]) sleeves.add(next);
+  assert.equal(sleeves.size, 7980);
+  return sleeves;
+}
+
+test('each legacy pair wears the fitted opening collar without changing sleeves, head or motion', () => {
+  const sleeves = studySleeves();
+  const opening = unpackGlb(readFileSync(new URL('../public/assets/orbit/straight-arm-lock-opening.glb', import.meta.url)));
+  function part(model, name) {
+    const node = model.doc.nodes.find(n => n.name === name);
+    const attrs = model.doc.meshes[node.mesh].primitives[0].attributes;
+    const binds = attribute(model, model.doc.skins[node.skin].inverseBindMatrices);
+    return {
+      spine: new Matrix4().fromArray(binds, 4 * 16),
+      bounds: model.doc.accessors[attrs.POSITION], positions: attribute(model, attrs.POSITION),
+      joints: attribute(model, attrs.JOINTS_0), weights: attribute(model, attrs.WEIGHTS_0),
+    };
+  }
+  for (const [move, path] of Object.entries(manifest.animations)) {
+    const raw = readFileSync(new URL('../public' + path, import.meta.url));
+    const original = unpackGlb(raw), fitted = fitLegacyCollars(unpackGlb(Buffer.from(raw)), opening);
+    const before = raw.subarray(original.offset), after = fitted.bytes.subarray(fitted.offset);
+    assert.equal(fitted.bytes.readUInt32LE(8), fitted.bytes.length);
+    for (const role of ['JQ_Attacker_', 'JQ_Defender_']) for (const name of ['GiJacket', 'Body']) {
+      const ref = part(opening, 'Upper' + name), target = part(fitted, role + name);
+      const toReference = ref.spine.clone().invert().multiply(target.spine);
+      const point = new Vector3(), expected = new Vector3(), bounds = new Box3();
+      const jacket = name === 'GiJacket';
+      let moved = 0;
+      for (let i = 0; i < target.bounds.count; i++) {
+        bounds.expandByPoint(point.fromArray(target.positions, i * 3));
+        // Keep all 7,980 sleeve vertices in the final exact byte comparison.
+        if (jacket && sleeves.has(i)) continue;
+        expected.fromArray(ref.positions, i * 3);
+        const { x, y, z } = expected;
+        if (jacket ? Math.abs(x) >= .12 || y <= 1.28 || z <= -.39
+          : Math.abs(x) >= .08 || y <= 1.24 || y >= 1.495 || z <= -.34) continue;
+        assert.ok(point.applyMatrix4(toReference).distanceTo(expected) < .000002, move);
+        if (jacket) {
+          const slots = [0,1,2,3].map(k => i*4+k).sort((a,b) => ref.weights[b]-ref.weights[a]);
+          for (let k = 0; k < 4; k++) {
+            assert.equal(target.joints[i*4+k], ref.joints[slots[k]]);
+            assert.equal(target.weights[i*4+k], ref.weights[slots[k]]);
+          }
+          if (i === 3443 || i === 3756) assert.ok(y > 1.48 && y < 1.49);
+        }
+        // Undo only the permitted neckline ranges for a byte-level comparison.
+        function restore(field, width) {
+          const size = width * field.BYTES_PER_ELEMENT;
+          const start = field.byteOffset - after.byteOffset + i * size;
+          if (field === target.positions && !before.subarray(start,start+size).equals(after.subarray(start,start+size))) moved++;
+          before.copy(after, start, start, start+size);
+        }
+        restore(target.positions,3);
+        if (jacket) { restore(target.joints,4); restore(target.weights,4); }
+      }
+      assert.ok(jacket ? moved >= 1138 && moved <= 1144 : moved > 200, move + ' ' + name + ' moved ' + moved);
+      assert.deepEqual(target.bounds.min, bounds.min.toArray());
+      assert.deepEqual(target.bounds.max, bounds.max.toArray());
+    }
+    assert.ok(after.equals(before), move + ' changed outside the neckline');
+  }
 });
