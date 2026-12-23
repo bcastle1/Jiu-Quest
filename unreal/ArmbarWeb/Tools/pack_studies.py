@@ -8,7 +8,7 @@ import numpy as np
 from gi_bends import ARMS, LEGS, cloth_rotations, compress_on_mat, fit_posted_hands
 from pack_armbar import Armbar, ROOT, FPS, AXES
 from rotoedge import MOUNT, study_index
-from technique_cuffs import fit_limb_pivots
+from technique_cuffs import fit_limb_pivots, share_wrist_twist
 from technique_neck import fit_necks
 from technique_shoulders import fit_shoulders
 
@@ -106,12 +106,13 @@ def main():
     grip_surfaces = {}
     samples, jacket, faces, pants = build_wardrobe(rig, inventory, grip_surfaces=grip_surfaces)
     sleeves = PairedSleeves(rig, jacket, faces)
-    hair = PairedHair(DATA / "Wardrobe", sleeves.sleeves)
+    hair = PairedHair(DATA / "Wardrobe", sleeves.sleeves, grip_surfaces["dressed-body"])
     grips = Grips(rig, sleeves, DATA / "Wardrobe", grip_surfaces)
     upper = PairedSleeves(rig, grip_surfaces["upper-sleeves"], faces)
-    sleeve_grips = Grips(rig, upper, DATA / "Wardrobe")
+    contact = {"body": grip_surfaces["dressed-body"]}
+    sleeve_grips = Grips(rig, upper, DATA / "Wardrobe", contact)
     draped = PairedSleeves(rig, grip_surfaces["draped"], faces)
-    cloth_grips = Grips(rig, draped, DATA / "Wardrobe")
+    cloth_grips = Grips(rig, draped, DATA / "Wardrobe", contact)
     print(f"Packed {len(inventory)} wardrobe parts", flush=True)
     for row in studies + [dict(slug=MOUNT, title="Straight Arm Lock")]:
         slug = row["slug"]
@@ -140,7 +141,7 @@ def main():
         if slug == "guillotine-defense":
             # The lower hand slides along the wearer's jacket as the hips
             # turn. Use the final hem weights and shoulder blend here.
-            dressed = Grips(rig, sleeves, DATA / "Wardrobe")
+            dressed = Grips(rig, sleeves, DATA / "Wardrobe", contact)
             dressed.finish(palette[153:176], precise=True, posture=True)
         # Check both hands, both sleeves and mat clearance against the
         # finished folds once the path of the grip has been established.
@@ -154,6 +155,7 @@ def main():
         cloth_grips.finish(palette, opening=slug == MOUNT, precise=True, posture=True,
                            fish_hook=slug == "elbow-escape-fish-hook")
         hair.fit(palette, slug)
+        share_wrist_twist(rig, palette, slug)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

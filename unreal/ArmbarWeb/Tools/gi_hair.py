@@ -82,7 +82,7 @@ def samples(v, n=700, hair=False):
     return v[np.unique(np.concatenate(idx))]
 
 
-def pieces(folder):
+def pieces(folder, body=None):
     g = {}
 
     def add(name, v, t, mask, groups=None):
@@ -94,6 +94,9 @@ def pieces(folder):
             cells.append(unique(v[ids]))
 
     v, t = mesh(folder, "body")
+    if body is not None:
+        # Sample the same contact skin as the grip solver, before the cuff pass.
+        v = body
     x, y, z = v["position"][t].mean(1).T
     for k, sign in enumerate((1, -1)):
         section = np.searchsorted([64, 70, 75, 80, 84, 88], sign * x)
@@ -218,7 +221,7 @@ def contact_library():
 
 
 class Bounds:
-    def __init__(self, folder, sleeves):
+    def __init__(self, folder, sleeves, body=None):
         self.sleeves = sleeves
         lib = contact_library()
         self.native = lib.planes
@@ -241,7 +244,7 @@ class Bounds:
         ]
         self.native.restype = ct.c_int
         self.lips = mesh(folder, "jacket")[0][[3443, 3756]]
-        groups = pieces(folder)
+        groups = pieces(folder, body)
         self.rows = [v for g in groups.values() for v in g]
         idx = {}
         self.count = len(self.rows)
@@ -785,8 +788,8 @@ def restore(b, m, d):
 
 
 class PairedHair:
-    def __init__(self, folder, sleeves):
-        self.contact = Bounds(folder, sleeves)
+    def __init__(self, folder, sleeves, body=None):
+        self.contact = Bounds(folder, sleeves, body)
 
     def fit(self, track, slug):
         src = track.copy()

@@ -4,6 +4,7 @@ import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { Ray, Vector3 } from 'three';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
+import stances from '../src/unreal/stanceAssets.json' with { type: 'json' };
 
 // Use the same 52-byte vertices and indexed triangles as the two players.
 // In local centimetres, z runs from the wrist or ankle toward the elbow or knee.
@@ -71,5 +72,90 @@ for (const [name, arm, side, bone] of [
       }
       assert.ok(overlap, `open seam behind the hem at angle ${angle}`);
     }
+  });
+}
+
+// The transition used to be checked only in the bind pose. Look at the
+// skin crossing the join in motion, including both ends of every short edge.
+const fileBytes = file => gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + file, import.meta.url)));
+const skin = fileBytes(assets.body);
+for (const [joint, side] of [[8,1], [32,-1], [57,1], [62,-1]]) {
+  const arm = joint < 55;
+  const label = (side === 1 ? 'left ' : 'right ') + (arm ? 'wrist' : 'ankle');
+  test(label + ' retains width and blends into the cuff in every take and stance', () => {
+    const cut = arm ? .32 : 3.4;
+    const vertices = new Map(), active = new Set(), ring = new Set(), edges = [];
+    const count = skin.readUInt32LE(0);
+    for (let i = 0; i < count; i++) {
+      const p = 8 + i * 52;
+      const x = skin.readFloatLE(p), y = skin.readFloatLE(p+4), z = skin.readFloatLE(p+8);
+      const d = arm ? 70.649 - side*x : z - 5.647;
+      if (d < cut-1.5 || d > cut+6 || (!arm && side*x <= 0)) continue;
+      const links = [];
+      for (let k = 0; k < 4; k++) {
+        const bone = skin.readUInt16LE(p+28+2*k), w = skin.readFloatLE(p+36+4*k);
+        if (w) links.push({ offset:12*bone, w });
+      }
+      vertices.set(i, { x,y,z,d,links, point:new Vector3() });
+    }
+    for (let i = 8 + 52*count; i < skin.length; i += 12) {
+      for (let k = 0; k < 3; k++) {
+        const a = vertices.get(skin.readUInt32LE(i+4*k));
+        const b = vertices.get(skin.readUInt32LE(i+4*((k+1)%3)));
+        if (!a || !b || Math.max(a.d,b.d) < cut-.01) continue;
+        const len2 = (a.x-b.x)**2 + (a.y-b.y)**2 + (a.z-b.z)**2;
+        active.add(a);
+        active.add(b);
+        edges.push({a,b,len2});
+      }
+    }
+    for (const v of active) {
+      if (Math.abs(v.d-cut) < .005) ring.add(v);
+      assert.ok(Math.abs(v.links.reduce((sum,l) => sum+l.w,0)-1) < 1e-5);
+    }
+    assert.ok(ring.size > 35 && edges.length > 400);
+    const center = new Vector3();
+    function radius2() {
+      center.set(0,0,0);
+      for (const v of ring) center.add(v.point);
+      center.multiplyScalar(1/ring.size);
+      let sum = 0;
+      for (const v of ring) sum += center.distanceToSquared(v.point);
+      return sum / ring.size;
+    }
+    for (const v of ring) v.point.set(v.x, v.y, v.z);
+    const width = radius2();
+    function check(name, bytes, offset, stride) {
+      const poses = new Float32Array(bytes.buffer, bytes.byteOffset+offset, (bytes.length-offset)/4);
+      for (let row = 0; row < poses.length; row += stride*12) {
+        for (let actor = 0; actor < (stride === 134 ? 2 : 1); actor++) {
+          const base = row + actor*65*12;
+          for (const { x,y,z,links,point } of active) {
+            point.set(0,0,0);
+            for (const { offset,w } of links) {
+              const i = base + offset;
+              point.x += w*(poses[i]*x + poses[i+1]*y + poses[i+2]*z + poses[i+3]);
+              point.y += w*(poses[i+4]*x + poses[i+5]*y + poses[i+6]*z + poses[i+7]);
+              point.z += w*(poses[i+8]*x + poses[i+9]*y + poses[i+10]*z + poses[i+11]);
+            }
+            if (!(point.z > -3)) assert.fail(name + ' ' + label + ' reached the mat');
+          }
+          const ratio = Math.sqrt(radius2()/width);
+          if (!(ratio > .48 && ratio < 1.25)) {
+            assert.fail(`${name} frame ${row/(stride*12)} actor ${actor} ${label} width ratio ${ratio}`);
+          }
+          for (const {a,b,len2} of edges) {
+            if (!(a.point.distanceToSquared(b.point) <= (arm ? 4 : 2.56)*len2 + 1e-8)) {
+              assert.fail(`${name} frame ${row/(stride*12)} actor ${actor} ${label} stretches at the join`);
+            }
+          }
+        }
+      }
+    }
+    for (const [name,file] of Object.entries(assets)) if (name.startsWith('take-')) {
+      const data = fileBytes(file);
+      check(name, data, 104+16*data.readUInt32LE(8), 134);
+    }
+    for (const [name,file] of Object.entries(stances.files)) check(name,fileBytes(file),0,67);
   });
 }

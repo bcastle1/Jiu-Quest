@@ -1,7 +1,7 @@
 // Give one actor a photographed head on their existing animated head joint.
 // The wrapper shares the original GLB and face asset as external binary buffers,
 // including their animation, fitted skin weights, materials and textures.
-import { Box3, MathUtils, Matrix4, Vector3 } from 'three';
+import { Box3, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 import { animationSkinTone } from '../src/unreal/animationCast.js';
 
 export function unpackGlb(bytes) {
@@ -327,6 +327,157 @@ export function fitLegacyShouldersAndHips(source, opening) {
     }
   }
   return withUpdatedBounds(source);
+}
+
+// A linear blend of rotations over 120 degrees loses half the joint width
+// or more. Only those clips need a halfway turn. Add a sibling of the hand
+// or foot at its pivot, leaving the performed tracks and grips unchanged.
+function cuffTurns(source, doc, data, skin) {
+  const clip = doc.animations[0], turns = new Map();
+  const bind = doc.accessors[skin.inverseBindMatrices];
+  const matrices = [data[bind.bufferView]];
+  for (const tip of [8, 32, 57, 62]) {
+    const id = skin.joints[tip], node = doc.nodes[id];
+    const channel = clip.channels.find(c => c.target.node === id && c.target.path === 'rotation');
+    const sampler = clip.samplers[channel.sampler], track = accessor(source, sampler.output, 4);
+    const rest = new Quaternion().fromArray(node.rotation).normalize();
+    const keys = Array.from({length:track.count}, (_,i) =>
+      new Quaternion(track.get(i),track.get(i,1),track.get(i,2),track.get(i,3)).normalize());
+    if (!keys.some(q => q.angleTo(rest) > 2*Math.PI/3)) continue;
+    const helper = doc.nodes.push({ name:node.name + '_cuff', rotation:node.rotation, translation:node.translation }) - 1;
+    doc.nodes[skin.joints[tip-1]].children.push(helper);
+    turns.set(tip, skin.joints.push(helper) - 1);
+    matrices.push(matrices[0].subarray(tip*64,(tip+1)*64));
+    const values = new Float32Array(keys.flatMap(q => rest.clone().slerp(q,.5).toArray()));
+    const bufferView = doc.bufferViews.push({buffer:0}) - 1;
+    data.push(Buffer.from(values.buffer));
+    const output = doc.accessors.push({bufferView, componentType:5126, count:keys.length, type:'VEC4'}) - 1;
+    const index = clip.samplers.push({...sampler,output}) - 1;
+    clip.channels.push({sampler:index,target:{node:helper,path:'rotation'}});
+  }
+  bind.count = skin.joints.length;
+  data[bind.bufferView] = Buffer.concat(matrices);
+  return turns;
+}
+
+function cuffWeights(ref, target, i, turns) {
+  const influences = [0,1,2,3].map(k => ({joint:ref.joints.get(i,k), weight:ref.weights.get(i,k)}));
+  const b = influences.find(v => v.weight && turns.has(v.joint));
+  const a = b && influences.find(v => v.weight && v.joint === b.joint - 1);
+  if (a) {
+    // Split the two weights at their midpoint. Keep every digit influence.
+    const small = a.weight < b.weight ? a : b;
+    const large = small === a ? b : a;
+    large.weight -= small.weight;
+    small.weight *= 2;
+    small.joint = turns.get(b.joint);
+  }
+  influences.sort((a,b) => b.weight - a.weight).forEach(({joint,weight},k) => {
+    target.joints.set(i,k,joint);
+    target.weights.set(i,k,weight);
+  });
+}
+
+// The opening extends the cut skin along each forearm and shin. Its added
+// rings need longer body streams, new triangles and the same lining shadows
+// for each actor. Keep the legacy materials, skeletons and animation views.
+function extendLegacyCuffs(source, opening) {
+  const { bytes, offset } = source, doc = structuredClone(source.doc), turns = new Map();
+  const data = doc.bufferViews.map(v => bytes.subarray(offset + (v.byteOffset || 0),
+    offset + (v.byteOffset || 0) + v.byteLength));
+  function stream(id) {
+    const a = opening.doc.accessors[id], v = opening.doc.bufferViews[a.bufferView];
+    if (v.byteStride || a.byteOffset) throw Error('Expected a packed opening stream');
+    const start = opening.offset + (v.byteOffset || 0);
+    return opening.bytes.subarray(start, start + v.byteLength);
+  }
+  function primitive(gltf, name) {
+    const node = gltf.nodes.find(n => n.name === name);
+    return gltf.meshes[node.mesh].primitives[0];
+  }
+  for (const name of ['Body', 'GiJacket', 'GiPantsMesh']) {
+    const ref = primitive(opening.doc, 'Upper' + name);
+    const shadow = ref.attributes.COLOR_0;
+    const bufferView = doc.bufferViews.push({ buffer:0, target:34962 }) - 1;
+    data.push(stream(shadow));
+    const color = doc.accessors.push({ ...opening.doc.accessors[shadow], bufferView }) - 1;
+    for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
+      const target = primitive(doc, role + name);
+      if (name === 'Body') {
+        const actor = doc.nodes.find(n => n.name === role + name);
+        turns.set(role, cuffTurns(source, doc, data, doc.skins[actor.skin]));
+        const indices = doc.accessors[target.indices];
+        const triangles = opening.doc.accessors[ref.indices];
+        if (indices.componentType !== triangles.componentType) throw Error('Incompatible body indices');
+        indices.count = triangles.count;
+        data[indices.bufferView] = stream(ref.indices);
+        for (const [key,id] of Object.entries(target.attributes)) {
+          const a = doc.accessors[id], r = opening.doc.accessors[ref.attributes[key]];
+          if (a.type !== r.type || a.componentType !== r.componentType || a.count >= r.count ||
+              a.byteOffset || doc.bufferViews[a.bufferView].byteStride) throw Error('Incompatible body stream ' + key);
+          const original = data[a.bufferView];
+          data[a.bufferView] = Buffer.concat([original, stream(ref.attributes[key]).subarray(original.length)]);
+          a.count = r.count;
+        }
+      }
+      target.attributes.COLOR_0 = color;
+    }
+  }
+
+  // Preserve accessor IDs and re-align all binary views, including images.
+  let length = 0;
+  for (const [i,v] of doc.bufferViews.entries()) {
+    v.byteOffset = length;
+    v.byteLength = data[i].length;
+    length += (v.byteLength + 3) & ~3;
+  }
+  doc.buffers[0].byteLength = length;
+  const binary = Buffer.alloc(8 + length);
+  binary.writeUInt32LE(length);
+  binary.write('BIN\0',4);
+  data.forEach((chunk,i) => chunk.copy(binary, 8 + doc.bufferViews[i].byteOffset));
+  return { doc, bytes:binary, offset:8, turns };
+}
+
+export function fitLegacyCuffs(source, opening) {
+  const fitted = extendLegacyCuffs(source, opening);
+  const point = new Vector3(), normal = new Vector3(), tangent = new Vector3();
+  const read = (v, field, i) => v.set(field.get(i), field.get(i,1), field.get(i,2));
+  for (const name of ['Body', 'GiJacket', 'GiPantsMesh']) {
+    const ref = garmentPart(opening, 'Upper' + name);
+    for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
+      const target = garmentPart(fitted, role + name);
+      if (target.pos.count !== ref.pos.count || ref.bones.some((n,i) => n !== target.bones[i])) {
+        throw Error('Incompatible cuff rig on ' + role + name);
+      }
+      const originalCount = garmentPart(source, role + name).pos.count;
+      const bind = target.spine.clone().invert().multiply(ref.spine);
+      const bounds = new Box3();
+      for (let i = 0; i < ref.pos.count; i++) {
+        read(point, ref.pos, i);
+        // Y-up metres in the opening. Stop before the fingers and toes.
+        const x = Math.abs(point.x), y = point.y;
+        if (i >= originalCount || (x > .50 && x < .75) || (y > .01 && y < .27)) {
+          point.applyMatrix4(bind);
+          read(normal, ref.normal, i).transformDirection(bind);
+          read(tangent, ref.tangent, i).transformDirection(bind).projectOnPlane(normal).normalize();
+          for (let k = 0; k < 3; k++) {
+            target.pos.set(i,k,point.getComponent(k));
+            target.normal.set(i,k,normal.getComponent(k));
+            target.tangent.set(i,k,tangent.getComponent(k));
+          }
+          // Only the opening has intermediate cloth controls at the elbows
+          // and knees. Transfer the single-bone rims, keeping legacy bends.
+          if (name === 'Body') cuffWeights(ref, target, i, fitted.turns.get(role));
+          else if (ref.weights.get(i) === 1) transferWeights(ref, target, i);
+        }
+        bounds.expandByPoint(read(point, target.pos, i));
+      }
+      target.bounds.min = bounds.min.toArray();
+      target.bounds.max = bounds.max.toArray();
+    }
+  }
+  return withUpdatedBounds(fitted);
 }
 
 function fitAthleteSkin(source, doc, body, append) {

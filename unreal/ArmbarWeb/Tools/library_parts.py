@@ -5,7 +5,7 @@ import struct
 
 import numpy as np
 
-from gi_cuffs import fit_cuffs
+from gi_cuffs import blend_cuff_skin, fit_cuffs
 from gi_bends import ARMS, LEGS, knee_weights, sleeve_weights
 from gi_hips import hem_weights, hip_weights
 from gi_shoulders import blend_shoulders
@@ -141,6 +141,13 @@ def build_wardrobe(rig, inventory, *, grip_surfaces=None):
                 pants = v = v.copy()
                 knee_weights(rig, v["position"], v["joints"], v["weights"])
                 hip_weights(rig, v["position"], v["joints"], v["weights"])
+            elif name == "body":
+                # Freeze both the framing mesh and dressed contact surface
+                # before smoothing the visible wrist and ankle weights.
+                if grip_surfaces is not None:
+                    grip_surfaces["dressed-body"] = v
+                    v = v.copy()
+                blend_cuff_skin(rig, v["position"], v["joints"], v["weights"])
             data = struct.pack("<II", len(v), len(tri)) + v.tobytes() + tri.tobytes()
             (DIR / (name + ".part")).write_bytes(data)
             inventory[name] = publish(name, data)

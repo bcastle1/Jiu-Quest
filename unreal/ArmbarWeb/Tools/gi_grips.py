@@ -405,7 +405,10 @@ class Grips:
         # of a deep contact. Resolve those folds after the path is stable.
         core, hands = pieces(folder, neutral)
         self.core = Surface(core)
-        self.dressed = Surface(pieces(folder)[0]) if neutral else self.core
+        if neutral and "dressed-body" in neutral:
+            self.dressed = Surface(pieces(folder, {"body": neutral["dressed-body"]})[0])
+        else:
+            self.dressed = self.core
         self.moving = [
             bool((np.isin(group["joints"], [5, 6, 29, 30]) & (group["weights"] > 0)).any()) for group in core
         ]

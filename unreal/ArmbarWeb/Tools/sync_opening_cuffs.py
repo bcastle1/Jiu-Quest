@@ -4,7 +4,7 @@ import struct
 
 import numpy as np
 
-from gi_cuffs import fit_cuffs
+from gi_cuffs import blend_cuff_skin, fit_cuffs
 from gi_bends import knee_weights, sleeve_weights
 from gi_hips import hem_weights, hip_weights
 from gi_shoulders import blend_shoulders
@@ -66,6 +66,8 @@ def fitted(rig, name, key):
         hip_weights(rig, rest, j, w)
         inset = depth != rest[:, 1]
         p[inset, AXES[1]] = rest[inset, 1] / 100
+    if key == "body":
+        blend_cuff_skin(rig, p[:, AXES] * 100, j, w)
     result = {"POSITION": p, "NORMAL": n, "JOINTS_0": j, "WEIGHTS_0": w}
     for i, attr in enumerate(uv):
         result[attr] = surface[:, 2*i:2*i+2]

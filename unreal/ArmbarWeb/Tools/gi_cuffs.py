@@ -5,6 +5,8 @@ the hand or foot pivot towards the elbow or knee, positive inside the gi.
 """
 import numpy as np
 
+from pack_armbar import AXES
+
 
 def _smooth(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
@@ -142,3 +144,36 @@ def fit_cuffs(rig, key, p, n, j, w, colors, tri):
         else:
             _cloth(mesh, origin, axes, joint, arm)
     return mesh
+
+
+def blend_cuff_skin(rig, position, joints, weights):
+    """Share the turn across the source skin and its extension, in Z-up cm."""
+    inverse = rig.array(rig.doc["skins"][0]["inverseBindMatrices"])
+    bind = np.linalg.inv(inverse.reshape(-1, 4, 4).transpose(0, 2, 1))[:, AXES, 3] * 100
+    for joint in (8, 32, 57, 62):
+        arm = joint < 55
+        delta = position - bind[joint]
+        depth = -np.sign(bind[joint, 0]) * delta[:, 0] if arm else delta[:, 2]
+        radius = np.linalg.norm(delta[:, [2, 1] if arm else [0, 1]], axis=1)
+        end, span = (4, 7.5) if arm else (10.5, 15)
+        inner, outer = (3.3, 4.5) if arm else (5.3, 7.5)
+        use = (depth > -3) & (depth < end + 2) & (radius < outer)
+        d = depth[use]
+        # Use one rotation weight around each cross-section. Feather into
+        # the palm or instep and retain independent motion of the digits.
+        curve = np.clip((end - d) / span, 0, 1)
+        fade = _smooth(-3, -.5 if arm else -1, d)
+        fade *= 1 - _smooth(inner, outer, radius[use])
+
+        bones, w = joints[use], weights[use]
+        pair = (bones == joint) | (bones == joint - 1)
+        mass = (w * pair).sum(axis=1)
+        original = (w * (bones == joint)).sum(axis=1)
+        distal = original + fade * (mass * curve - original)
+        free = pair | (w == 0)
+        if (free.sum(axis=1) < 2).any():
+            raise ValueError("No room for wrist or ankle weights")
+        slots = np.arange(len(w))[:, None], np.argsort(~free, axis=1)[:, :2]
+        bones[slots] = [joint - 1, joint]
+        w[slots] = np.column_stack((mass - distal, distal))
+        joints[use], weights[use] = bones, w
