@@ -18,7 +18,7 @@ import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 import { techniqueClipReady } from '../src/unreal/techniquePicture.js';
 import {
   CARD, MAT, checkArenaWin, checkLegend, checkStudyFrame, checkStudyViewer, checkTraining, checkTrainingReducedMotion,
-  clipState, curriculumMove, fits, legendLines, observeArenaClipStarts, openTrainingTechnique, playArena, techniqueStage, watchUnity,
+  clipState, curriculumMove, fits, legendLines, openTrainingTechnique, playArena, techniqueStage, watchUnity,
 } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
 import { assertPlayerPixels, seekPausedFrame } from './clip_face_browser_checks.mjs';
@@ -431,7 +431,6 @@ async function opponentArena(base, unity, layout, fallback = false) {
   const start = getPositionForSide(createArenaState(move.starts[0]), 'opponent');
   assert.ok(trainingStartPositions.includes(start), 'The Arena offers the player position that puts the opponent in top mount');
   await page.goto(`${base}/${fallback ? '?studies=off' : ''}`);
-  await observeArenaClipStarts(page);
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
   page.on('dialog', (dialog) => dialog.accept());
   const headlines = [];
