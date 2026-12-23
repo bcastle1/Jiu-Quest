@@ -1,4 +1,4 @@
-"""Fit the legacy shoulder caps to their registered native wardrobe poses.
+"""Fit the legacy shoulders and torso to their registered native wardrobe poses.
 
 Run with the private layers directory produced by build_stance_wardrobe.py.
 Only the sampled inverse fields and lookup table enter the web distribution.
@@ -22,24 +22,28 @@ def ramp(start, end, value):
 
 
 def shoulder_field(actors):
-    """Project the shoulder roll in each camera, holding head, elbow and wrist."""
+    """Project the shoulder roll and belt taper, holding head, elbow and wrist."""
     field = np.zeros((*X.shape, 2))
+    torso = np.zeros_like(field)
     clearance = np.ones(X.shape)
     for actor in actors.values():
         j = {key: np.asarray(point[:2]) for key, point in actor["joints"].items()}
         arms = [j["upperarm_l"], j["upperarm_r"]]
-        size = np.linalg.norm(np.mean(arms, axis=0) - j["pelvis"])
+        spine = np.mean(arms, axis=0) - j["pelvis"]
+        size = np.linalg.norm(spine)
         neck = j["neck_01"]
 
         def distance(point):
             return np.hypot(X - point[0], Y - point[1]) / size
 
         across = (X - neck[0]) / size
-        free = ramp(.05, .39, np.abs(across)) * ramp(.24, .45, distance(j["head"]))
+        exposed = ramp(.24, .45, distance(j["head"]))
+        free = ramp(.05, .39, np.abs(across)) * exposed
         for side in ("l", "r"):
             # A raised hand can project over the other fighter's sleeve.
             clearance *= ramp(.16, .38, distance(j["hand_" + side]))
             free *= ramp(.10, .35, distance(j["lowerarm_" + side]))
+            exposed *= ramp(.12, .34, distance(j["lowerarm_" + side]))
         # In profile the projected shoulders can coincide. Use the stronger
         # influence at each sample so the two sleeves never double the drop.
         for arm in arms:
@@ -49,7 +53,24 @@ def shoulder_field(actors):
             take = drop > -field[:, :, 1]
             field[take, 0] = .31 * np.sign(across[take]) * drop[take]
             field[take, 1] = -drop[take]
-    field *= clearance[:, :, None]
+
+        # Work perpendicular to each projected spine so the belt still sits
+        # squarely on a leaning athlete. Return to the original hem below it.
+        up = spine / size
+        lateral = np.array([-up[1], up[0]])
+        dx, dy = X - j["spine_01"][0], Y - j["spine_01"][1]
+        height = (dx * up[0] + dy * up[1]) / size
+        width = dx * lateral[0] + dy * lateral[1]
+        waist = ramp(-.40, -.07, height) * (1 - ramp(.09, .80, height))
+        chest = ramp(.47, .78, height) * (1 - ramp(.86, 1.20, height))
+        # The inverse field samples outwards at the belt and slightly
+        # inwards over the ribcage. Keep the collar and the sleeves free.
+        taper = width * (.18 * waist - .035 * chest)
+        taper *= exposed * (1 - ramp(.43, .70, abs(width) / size))
+        torso += taper[:, :, None] * lateral
+    # Preserve the shoulder cap where one arm projects over the ribs.
+    torso *= (1 - ramp(5, 15, -field[:, :, 1:2]))
+    field = (field + torso) * clearance[:, :, None]
     # Soften changes of direction where a forearm crosses the upper sleeve.
     for axis in (0, 1):
         field = np.apply_along_axis(lambda row: np.convolve(row, [1, 4, 6, 4, 1], "same") / 16, axis, field)
@@ -95,7 +116,7 @@ def build(layers):
         tile = encode(field, .25)
         x, y = i % cols * w, i // cols * h
         atlas[y:y+h, x:x+w] = tile
-        iy, ix = np.where(tile[:, :, 1] != 128)
+        iy, ix = np.where(np.any(tile[:, :, :2] != 128, axis=2))
         box = [int(n) for n in (ix.min()-1, iy.min()-1, ix.max()+1, iy.max()+1)]
         index[name] = [x, y, *[n * STEP for n in box]]
     Image.fromarray(atlas).save(OUTPUT / "standingShoulders.png", optimize=True)

@@ -1,4 +1,4 @@
-"""Fit the gi collar, sleeves, knees and cuffs in the 80-frame opening from Local/armbar.glb."""
+"""Fit the gi, belt and cuffs in the 80-frame opening from Local/armbar.glb."""
 import json
 import struct
 
@@ -6,6 +6,7 @@ import numpy as np
 
 from gi_cuffs import blend_cuff_skin, fit_cuffs
 from gi_bends import knee_weights, sleeve_weights
+from gi_torso import fit_torso
 from gi_hips import hem_weights, hip_weights
 from gi_shoulders import blend_shoulders
 from gi_collar import fit_collar, fit_side_collar
@@ -69,6 +70,14 @@ def fitted(rig, name, key):
         p[inset, AXES[1]] = rest[inset, 1] / 100
     if key == "body":
         blend_cuff_skin(rig, p[:, AXES] * 100, j, w)
+    if key in ("jacket", "pants", "belt"):
+        rest = p[:, AXES] * 100
+        adjusted = rest.copy()
+        normals = n[:, AXES].copy()
+        fit_torso(key, adjusted, normals, tri)
+        changed = (adjusted != rest).any(axis=1)
+        p[changed] = adjusted[changed][:, AXES] / 100
+        n[:, AXES] = normals
     result = {"POSITION": p, "NORMAL": n, "JOINTS_0": j, "WEIGHTS_0": w}
     for i, attr in enumerate(uv):
         result[attr] = surface[:, 2*i:2*i+2]
@@ -92,13 +101,13 @@ def sync(rig, opening):
     # Each actor references the same bind-space streams but retains its own
     # skeleton, motion, textures and materials.
     views = [opening.view(i) for i in range(len(doc["bufferViews"]))]
-    for name, key in [("Body", "body"), ("GiJacket", "jacket"), ("GiPantsMesh", "pants")]:
+    for name, key in [("Body", "body"), ("GiJacket", "jacket"), ("GiPantsMesh", "pants"), ("Belt", "belt")]:
         upper, lower = (primitive(opening, player + name) for player in ("Upper", "Lower"))
         attrs = upper["attributes"]
         if attrs != lower["attributes"] or upper["indices"] != lower["indices"]:
             raise ValueError(f"Expected shared opening geometry for {name}")
         arrays = fitted(rig, name, key)
-        if "COLOR_0" not in attrs:
+        if key != "belt" and "COLOR_0" not in attrs:
             attrs["COLOR_0"] = lower["attributes"]["COLOR_0"] = len(doc["accessors"])
             doc["accessors"].append({"bufferView": len(views), "componentType": 5121,
                                      "normalized": True, "type": "VEC4"})

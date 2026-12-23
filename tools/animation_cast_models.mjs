@@ -277,7 +277,7 @@ export function fitLegacyCollars(source, opening) {
 }
 
 // Apply after the neckline and upper-arm shape. Transfer both sides of the
-// armhole seam, the jacket hem and trouser seat in each actor's bind frame.
+// armhole seam, the jacket, belt and trouser seat in each actor's bind frame.
 // The legacy elbows and knees retain their original two-joint chains.
 export function fitLegacyShouldersAndHips(source, opening) {
   const read = (v, field, i) => v.set(field.get(i), field.get(i,1), field.get(i,2));
@@ -285,7 +285,7 @@ export function fitLegacyShouldersAndHips(source, opening) {
     for (let k = 0; k < 3; k++) field.set(i,k,v.getComponent(k));
   }
   const point = new Vector3(), original = new Vector3(), normal = new Vector3(), tangent = new Vector3();
-  for (const name of ['GiJacket','GiPantsMesh']) {
+  for (const name of ['GiJacket','GiPantsMesh','Belt']) {
     const ref = garmentPart(opening, 'Upper' + name), jacket = name === 'GiJacket';
     const sleeves = jacket && openingSleeves(opening, ref);
     for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
@@ -298,23 +298,32 @@ export function fitLegacyShouldersAndHips(source, opening) {
       for (let i = 0; i < target.pos.count; i++) {
         read(point, ref.pos, i);
         const x = Math.abs(point.x), { y, z } = point;
-        if (!jacket) {
-          if (y > .74 && y < 1.04) {
-            const inset = point.applyMatrix4(bind).distanceTo(read(original, target.pos, i));
-            if (inset > .012) throw Error('Incompatible trouser seat');
-            if (inset > 1e-6) write(point, target.pos, i);
+        // Copy the fitted surfaces once, including the folds over the belt.
+        // The hanging stripes are below the fitted band. Keep the original
+        // joint weights so the belt and jacket follow each legacy waist.
+        const torso = y > .83 && y < 1.33 && x < .24 && !sleeves?.[i];
+        if (torso || (name === 'GiPantsMesh' && y > .74 && y < 1.04)) {
+          const inset = point.applyMatrix4(bind).distanceTo(read(original, target.pos, i));
+          if (inset > (torso ? .045 : .012)) throw Error('Incompatible ' + name + ' geometry');
+          if (inset > 1e-6) write(point, target.pos, i);
+          if (torso) {
+            read(normal, ref.normal, i).transformDirection(bind);
+            read(tangent, ref.tangent, i).transformDirection(bind).projectOnPlane(normal).normalize();
+            write(normal, target.normal, i);
+            write(tangent, target.tangent, i);
           }
-          bounds.expandByPoint(read(original, target.pos, i));
         }
+        bounds.expandByPoint(read(original, target.pos, i));
+        if (name === 'Belt') continue;
         // The underarm extends behind the lapel. Follow the connected sleeve
         // all the way in and include the overlapping chest panel beside it.
         if (jacket && x < .33 && (sleeves[i] || (x > .12 && y > 1.26 && z < -.27))) {
-          if (point.applyMatrix4(bind).distanceTo(read(original, target.pos, i)) > .001) {
+          if (!torso && point.applyMatrix4(bind).distanceTo(original) > .001) {
             throw Error('Incompatible shoulder geometry');
           }
           // The shaped upper arm already has the fitted normal and UV tangent.
           // Its skin weights still need to follow the rest of the shoulder.
-          if (!sleeves[i] || x <= .13) {
+          if (!torso && (!sleeves[i] || x <= .13)) {
             read(normal, ref.normal, i).transformDirection(bind);
             read(tangent, target.tangent, i).projectOnPlane(normal).normalize();
             write(normal, target.normal, i);
@@ -323,10 +332,8 @@ export function fitLegacyShouldersAndHips(source, opening) {
         } else if (y < .69 || y > .962) continue;
         transferWeights(ref, target, i);
       }
-      if (!jacket) {
-        target.bounds.min = bounds.min.toArray();
-        target.bounds.max = bounds.max.toArray();
-      }
+      target.bounds.min = bounds.min.toArray();
+      target.bounds.max = bounds.max.toArray();
     }
   }
   return withUpdatedBounds(source);

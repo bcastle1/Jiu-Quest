@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { beltColors } from '../data/curriculum.js';
 import { FIGHTER_LOOKS, UNREAL_ATHLETE, emblemAssets, patchEdge, unrealAthleteColors } from '../unreal/athlete.js';
-import { hasFeminineBody } from '../unreal/athleteBody.js';
+import { frontTorsoField, hasFeminineBody } from '../unreal/athleteBody.js';
 import { UNREAL_ATHLETE_FLOOR, UNREAL_ATHLETE_FLOOR_STYLE } from '../unreal/athleteFloor.js';
 import { PUBLISHED_ATHLETE_PICTURE as PUBLISHED_PICTURE, athleteHeadPicture } from '../unreal/athleteHeads.js';
 import FrontAppearance from './FrontAppearance.jsx';
@@ -101,11 +101,8 @@ function PresetPortrait({ picture, name, className }) {
   );
 }
 
-function JacketPatch({ picture, jacketColor, emblem = 'lion' }) {
+function JacketPatch({ fitted, jacketColor, emblem = 'lion' }) {
   if (emblem === 'none' || !Object.hasOwn(emblemAssets, emblem)) return null;
-  // The old figure stays on screen while the next face loads. Use the visible
-  // picture's body so the patch moves with the jacket in the same frame.
-  const fitted = hasFeminineBody(picture.key?.split('/')[0]);
   return (
     <span
       className={`athlete-gi-patch${fitted ? ' fitted' : ''}`}
@@ -120,9 +117,12 @@ function JacketPatch({ picture, jacketColor, emblem = 'lion' }) {
 }
 
 function LayeredAthlete({ fighter, belt, className, label, wanted }) {
+  const torso = useId();
   const { shown, changing, attempt } = useAthletePicture(wanted);
   // Until the first picture is decided, the wanted one loads in place, unseen.
   const picture = shown ?? wanted;
+  // Keep the fit and emblem registered to the visible body during a face change.
+  const fitted = hasFeminineBody(picture.key?.split('/')[0]);
   // The files this athlete's own <img> elements have finished with. The first
   // time the athlete shows, its base and its head must be in the page, not only
   // in the browser's cache: a cache that has to ask the server again would let
@@ -153,12 +153,22 @@ function LayeredAthlete({ fighter, belt, className, label, wanted }) {
       style={{ backgroundImage: `url(${layerUrl(name)})`, backgroundColor: colors[name] }}
     />
   );
-  return (
+  return (<>
+    <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
+      <filter id={torso} x="0" y="0" width="1" height="1" filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
+        <feImage href={frontTorsoField(fitted)} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="torso" />
+        <feDisplacementMap in="SourceGraphic" in2="torso" xChannelSelector="R" yChannelSelector="G" scale=".08" result="fit" />
+        {/* Smooth the pixel steps on the displaced cloth only. Leave the face and feet at native sharpness. */}
+        <feConvolveMatrix in="fit" x=".08" y=".14" width=".84" height=".36" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="cloth" />
+        <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="cloth" /></feMerge>
+      </filter>
+    </svg>
     <span
       className={`unreal-athlete ${revealed ? 'is-ready' : ''} ${changing ? 'is-changing' : ''} ${className}`.replace(/\s+/g, ' ').trim()}
       role="img"
       aria-label={label ?? `${fighter?.name || 'Fighter'}, Unreal athlete`}
       data-head={picture.key ?? 'published'}
+      style={{ filter: `url("#${torso}")` }}
     >
       {/* A file that fails here settles too, so nothing can hide the athlete for good. */}
       <img key={`base-${attempt}`} src={picture.base} alt="" width={UNREAL_ATHLETE.width} height={UNREAL_ATHLETE.height} draggable={false} onLoad={settle('base')} onError={settle('base')} />
@@ -167,10 +177,10 @@ function LayeredAthlete({ fighter, belt, className, label, wanted }) {
       {layer('jacket')}
       {layer('pants')}
       {layer('belt')}
-      <JacketPatch picture={picture} emblem={fighter?.emblem} jacketColor={colors.jacket} />
+      <JacketPatch fitted={fitted} emblem={fighter?.emblem} jacketColor={colors.jacket} />
       {picture.hair && <img key={`hair-${attempt}`} className="unreal-athlete-hair" src={picture.hair.url} alt="" style={picture.hair.style} draggable={false} onLoad={settle('hair')} onError={settle('hair')} />}
     </span>
-  );
+  </>);
 }
 
 // The large stage used by the Fighter Creator and the rank path. The athlete

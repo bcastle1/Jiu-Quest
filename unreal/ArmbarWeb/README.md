@@ -22,7 +22,7 @@ python unreal/ArmbarWeb/Tools/library_motion.py --archives $Archives
 python unreal/ArmbarWeb/Tools/pack_studies.py
 python unreal/ArmbarWeb/Tools/sync_opening_cuffs.py
 node unreal/ArmbarWeb/Tools/sync_opening.mjs
-node --test tests/studyHandContact.test.js tests/studyCollar.test.js tests/studySleeveContact.test.js tests/studyHips.test.js tests/legacyShoulderHipBlend.test.js tests/studyCuffs.test.js tests/legacyCuffs.test.js tests/studyBends.test.js tests/openingKnees.test.js tests/legacyBends.test.js tests/techniqueShoulders.test.js
+node --test tests/studyHandContact.test.js tests/studyCollar.test.js tests/studySleeveContact.test.js tests/studyHips.test.js tests/studyTorso.test.js tests/legacyShoulderHipBlend.test.js tests/studyCuffs.test.js tests/legacyCuffs.test.js tests/studyBends.test.js tests/openingKnees.test.js tests/legacyBends.test.js tests/techniqueShoulders.test.js
 ~~~
 
 `library_motion.py` reads paired FBX tracks, selects the newest version of each take and fits both athletes at 24 fps. It writes synchronized transforms and an index to `Local/motions`.
@@ -33,6 +33,8 @@ After fitting shoulders, cuffs and elbows, the packer checks the four opposing s
 The final neck pass measures each head against its own moving chest, including during rolls and inversions. It preserves the turn toward the partner, softens excessive forward, backward and side bending, and keeps the chin above both moving lapels. The two guillotine holds also need space under the wrapping arm. After this pass, the packer aims both pairs of eyes again and checks the hands against the dressed athletes. Run the collar and hand tests after changing these tracks, then refresh the opening, films, masks and Full 3D package.
 
 The upper sleeves widen gradually over the shoulders and biceps, tapering to the existing elbow. A final contact pass fits the grips to that surface. After a sleeve change, run `node tools/render_stance_cards.mjs` to refresh the five stance pictures. Run `node --test tests/studyUpperArms.test.js tests/legacyUpperArms.test.js` to compare shoulder and upper arm widths to the elbows in the shared jacket and the legacy clips.
+
+`gi_torso.py` shapes the jacket, waistband and double belt wrap together in the shared rest pose. The fabric gathers above the belt and returns to the full chest and hip widths. The separate sleeves, chest patch, collar, rank stripes and lower belt ends keep their original fit. The opening export applies the same fit from the source model, and the browser build transfers it to both athletes in the older clips. Run `node tools/render_stance_cards.mjs` and refresh the paired films, masks and Full 3D package after a change.
 
 The wardrobe uses the overlap between the sleeve and torso to blend their skin weights and surface normals. The paired contact solver keeps its original sleeve surface so a new cloth fit preserves the grips. The jacket hem and trousers turn together at the hips, with the front hem supported under the belt. The orbit export applies the same fits in bind space. Vite transfers them from that export into the 16 older browser clips when it builds Classic and custom appearances.
 

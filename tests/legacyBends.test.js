@@ -154,7 +154,8 @@ test('each legacy pair wears the fitted opening collar without changing sleeves,
         restore(target.positions,3);
         if (jacket) { restore(target.joints,4); restore(target.weights,4); }
       }
-      assert.ok(jacket ? moved >= 1353 && moved <= 1359 : moved > 200, move + ' ' + name + ' moved ' + moved);
+      // The open V now includes the first folds of the tapered front panels.
+      assert.ok(jacket ? moved === 1374 : moved > 200, move + ' ' + name + ' moved ' + moved);
       assert.deepEqual(target.bounds.min, bounds.min.toArray());
       assert.deepEqual(target.bounds.max, bounds.max.toArray());
     }
