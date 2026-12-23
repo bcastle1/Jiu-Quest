@@ -171,6 +171,21 @@ function garmentPart(model, name) {
   };
 }
 
+function transferWeights(ref, target, i) {
+  // Unity expects the largest influence first.
+  const order = [0,1,2,3].sort((a,b) => ref.weights.get(i,b) - ref.weights.get(i,a));
+  order.forEach((slot,k) => {
+    target.joints.set(i,k,ref.joints.get(i,slot));
+    target.weights.set(i,k,ref.weights.get(i,slot));
+  });
+}
+
+function withUpdatedBounds(source) {
+  const bytes = Buffer.concat([jsonGlb(source.doc), source.bytes.subarray(source.offset - 8)]);
+  bytes.writeUInt32LE(bytes.length, 8);
+  return unpackGlb(bytes);
+}
+
 // Copy the shaped sleeve from the orbit export into each legacy bind pose.
 // Keep the original elbow weights and wrist lining in these two-bone rigs.
 export function fitLegacyUpperArms(source, opening) {
@@ -201,9 +216,7 @@ export function fitLegacyUpperArms(source, opening) {
     target.bounds.min = box.min.toArray();
     target.bounds.max = box.max.toArray();
   }
-  const bytes = Buffer.concat([jsonGlb(source.doc),source.bytes.subarray(source.offset - 8)]);
-  bytes.writeUInt32LE(bytes.length,8);
-  return unpackGlb(bytes);
+  return withUpdatedBounds(source);
 }
 
 // The legacy clips share the opening's jacket and upper chest vertex order,
@@ -235,14 +248,7 @@ export function fitLegacyCollars(source, opening) {
           if (distance > .000001) {
             for (let k = 0; k < 3; k++) target.pos.set(i,k,point.getComponent(k));
           }
-          if (jacket) {
-            // Keep Unity's largest influence first.
-            const order = [0,1,2,3].sort((a,b) => ref.weights.get(i,b) - ref.weights.get(i,a));
-            order.forEach((slot,k) => {
-              target.joints.set(i,k,ref.joints.get(i,slot));
-              target.weights.set(i,k,ref.weights.get(i,slot));
-            });
-          }
+          if (jacket) transferWeights(ref, target, i);
           previous.set(target.pos.get(i), target.pos.get(i,1), target.pos.get(i,2));
         }
         box.expandByPoint(previous);
@@ -253,9 +259,63 @@ export function fitLegacyCollars(source, opening) {
   }
   // The collar can be the highest point of a jacket. Publish the updated
   // bounds in the GLB as well as the Classic and custom wrappers.
-  const bytes = Buffer.concat([jsonGlb(source.doc), source.bytes.subarray(source.offset - 8)]);
-  bytes.writeUInt32LE(bytes.length, 8);
-  return unpackGlb(bytes);
+  return withUpdatedBounds(source);
+}
+
+// Apply after the neckline and upper-arm shape. Transfer both sides of the
+// armhole seam, the jacket hem and trouser seat in each actor's bind frame.
+// The legacy elbows and knees retain their original two-joint chains.
+export function fitLegacyShouldersAndHips(source, opening) {
+  const read = (v, field, i) => v.set(field.get(i), field.get(i,1), field.get(i,2));
+  function write(v, field, i) {
+    for (let k = 0; k < 3; k++) field.set(i,k,v.getComponent(k));
+  }
+  const point = new Vector3(), original = new Vector3(), normal = new Vector3(), tangent = new Vector3();
+  for (const name of ['GiJacket','GiPantsMesh']) {
+    const ref = garmentPart(opening, 'Upper' + name), jacket = name === 'GiJacket';
+    const sleeves = jacket && openingSleeves(opening, ref);
+    for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
+      const target = garmentPart(source, role + name);
+      if (ref.pos.count < target.pos.count || ref.bones.some((n,i) => n !== target.bones[i])) {
+        throw Error('Incompatible garment rig for ' + role + name);
+      }
+      const bind = target.spine.clone().invert().multiply(ref.spine);
+      const bounds = new Box3();
+      for (let i = 0; i < target.pos.count; i++) {
+        read(point, ref.pos, i);
+        const x = Math.abs(point.x), { y, z } = point;
+        if (!jacket) {
+          if (y > .74 && y < 1.04) {
+            const inset = point.applyMatrix4(bind).distanceTo(read(original, target.pos, i));
+            if (inset > .012) throw Error('Incompatible trouser seat');
+            if (inset > 1e-6) write(point, target.pos, i);
+          }
+          bounds.expandByPoint(read(original, target.pos, i));
+        }
+        // The underarm extends behind the lapel. Follow the connected sleeve
+        // all the way in and include the overlapping chest panel beside it.
+        if (jacket && x < .33 && (sleeves[i] || (x > .12 && y > 1.26 && z < -.27))) {
+          if (point.applyMatrix4(bind).distanceTo(read(original, target.pos, i)) > .001) {
+            throw Error('Incompatible shoulder geometry');
+          }
+          // The shaped upper arm already has the fitted normal and UV tangent.
+          // Its skin weights still need to follow the rest of the shoulder.
+          if (!sleeves[i] || x <= .13) {
+            read(normal, ref.normal, i).transformDirection(bind);
+            read(tangent, target.tangent, i).projectOnPlane(normal).normalize();
+            write(normal, target.normal, i);
+            write(tangent, target.tangent, i);
+          }
+        } else if (y < .69 || y > .962) continue;
+        transferWeights(ref, target, i);
+      }
+      if (!jacket) {
+        target.bounds.min = bounds.min.toArray();
+        target.bounds.max = bounds.max.toArray();
+      }
+    }
+  }
+  return withUpdatedBounds(source);
 }
 
 function fitAthleteSkin(source, doc, body, append) {

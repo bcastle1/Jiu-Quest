@@ -6,6 +6,8 @@ import numpy as np
 
 from gi_cuffs import fit_cuffs
 from gi_bends import knee_weights, sleeve_weights
+from gi_hips import hem_weights, hip_weights
+from gi_shoulders import blend_shoulders
 from gi_collar import fit_collar
 from gi_upper_arms import fit_upper_arms
 from pack_armbar import AXES, Armbar, ROOT
@@ -52,9 +54,17 @@ def fitted(rig, name, key):
         if key == "jacket":
             normals = n[:, AXES].copy()
             fit_upper_arms(adjusted, normals, tri)
+            blend_shoulders(adjusted, normals, j, w, tri)
+            hem_weights(rig, adjusted, j, w)
             n[:, AXES] = normals
         changed = (adjusted != rest).any(axis=1)
         p[changed] = adjusted[changed][:, AXES] / 100
+    elif key == "pants":
+        rest = p[:, AXES] * 100
+        depth = rest[:, 1].copy()
+        hip_weights(rig, rest, j, w)
+        inset = depth != rest[:, 1]
+        p[inset, AXES[1]] = rest[inset, 1] / 100
     result = {"POSITION": p, "NORMAL": n, "JOINTS_0": j, "WEIGHTS_0": w}
     for i, attr in enumerate(uv):
         result[attr] = surface[:, 2*i:2*i+2]

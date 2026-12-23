@@ -7,6 +7,8 @@ import numpy as np
 
 from gi_cuffs import fit_cuffs
 from gi_bends import ARMS, LEGS, knee_weights, sleeve_weights
+from gi_hips import hem_weights, hip_weights
+from gi_shoulders import blend_shoulders
 from gi_collar import fit_collar
 from gi_upper_arms import fit_upper_arms
 from jacket_back import smooth_jacket
@@ -125,10 +127,14 @@ def build_wardrobe(rig, inventory, *, grip_surfaces=None):
                 v = jacket.copy()
                 fit_upper_arms(v["position"], v["normal"], jacket_faces)
                 if grip_surfaces is not None:
-                    grip_surfaces["upper-sleeves"] = v
+                    # Retain the contact surface the hand tracks were solved on.
+                    grip_surfaces["upper-sleeves"] = v.copy()
+                blend_shoulders(v["position"], v["normal"], v["joints"], v["weights"], jacket_faces)
+                hem_weights(rig, v["position"], v["joints"], v["weights"])
             elif name == "pants":
                 pants = v = v.copy()
                 knee_weights(rig, v["position"], v["joints"], v["weights"])
+                hip_weights(rig, v["position"], v["joints"], v["weights"])
             data = struct.pack("<II", len(v), len(tri)) + v.tobytes() + tri.tobytes()
             (DIR / (name + ".part")).write_bytes(data)
             inventory[name] = publish(name, data)

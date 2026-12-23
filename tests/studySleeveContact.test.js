@@ -21,7 +21,8 @@ function jacket() {
       const weight = data.readFloatLE(p + 36 + 4 * j);
       if (weight) joints.push({ weight, offset: 12 * data.readUInt16LE(p + 28 + 2 * j) });
     }
-    return { x: data.readFloatLE(p), y: data.readFloatLE(p + 4), z: data.readFloatLE(p + 8), joints };
+    const normal = new Vector3(data.readFloatLE(p + 12), data.readFloatLE(p + 16), data.readFloatLE(p + 20));
+    return { x: data.readFloatLE(p), y: data.readFloatLE(p + 4), z: data.readFloatLE(p + 8), joints, normal };
   });
   const parent = vertices.map((_, i) => i);
   function root(i) {
@@ -35,14 +36,50 @@ function jacket() {
     parent[root(b)] = root(c);
     faces.push([a, b, c]);
   }
-  return [1, -1].map(side => {
+  const sides = [1, -1].map(side => {
     const panels = new Set();
     vertices.forEach(({ x }, i) => {
       if (side * x > 50) panels.add(root(i));
     });
     return faces.filter(([i]) => panels.has(root(i))).map(face => face.map(i => vertices[i]));
   });
+  return { vertices, sides };
 }
+
+test('each sleeve blends into the shoulder across the inner seam and outer fabric', () => {
+  const { vertices, sides } = jacket();
+  for (const faces of sides) {
+    const sleeve = new Set(faces.flat());
+    // The tubes overlap the torso. The steepest change used to be on
+    // the inside, where an edge lost 59% of its spine weight in 1 cm.
+    for (const face of faces) for (let i = 0; i < 3; i++) {
+      const a = face[i], b = face[(i + 1) % 3];
+      if (Math.max(Math.abs(a.x), Math.abs(b.x)) > 33) continue;
+      const length = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+      let lost = 0;
+      for (const { offset, weight } of a.joints) {
+        const other = b.joints.find(j => j.offset === offset);
+        lost += Math.max(0, weight - (other?.weight ?? 0));
+      }
+      assert.ok(lost <= .18 * length + 1e-5, 'abrupt shoulder weight change');
+    }
+    const onBack = v => v.z > 132 && v.y < -39 && v.normal.y < -.45 && Math.abs(v.x) > 12;
+    const back = vertices.filter(v => !sleeve.has(v) && onBack(v));
+    const alignment = [];
+    for (const a of sleeve) {
+      if (!onBack(a)) continue;
+      for (const b of back) {
+        if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 < 1.7 ** 2) {
+          alignment.push(a.normal.dot(b.normal));
+        }
+      }
+    }
+    // Adjacent panels should catch the same light through the join.
+    assert.ok(alignment.length > 50);
+    alignment.sort((a, b) => a - b);
+    assert.ok(alignment[Math.floor(alignment.length / 2)] > .94);
+  }
+});
 
 // Partition triangles once in bind space. Refit the boxes to the skinned
 // vertices each frame, so the narrow test only sees close patches of cloth.
@@ -141,7 +178,7 @@ function intersect(a, b) {
 }
 
 test('opposing gi sleeves stay separate through every paired technique', () => {
-  const sides = jacket();
+  const { sides } = jacket();
   const lead = sides.map(sleeve), partner = sides.map(sleeve);
   const takes = Object.keys(assets).filter(id => id.startsWith('take-'));
   assert.ok(takes.length >= 18);

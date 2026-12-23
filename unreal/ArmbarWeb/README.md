@@ -22,7 +22,7 @@ python unreal/ArmbarWeb/Tools/library_motion.py --archives $Archives
 python unreal/ArmbarWeb/Tools/pack_studies.py
 python unreal/ArmbarWeb/Tools/sync_opening_cuffs.py
 node unreal/ArmbarWeb/Tools/sync_opening.mjs
-node --test tests/studyHandContact.test.js tests/studyCollar.test.js tests/studySleeveContact.test.js tests/studyCuffs.test.js tests/studyBends.test.js tests/openingKnees.test.js tests/legacyBends.test.js tests/techniqueShoulders.test.js
+node --test tests/studyHandContact.test.js tests/studyCollar.test.js tests/studySleeveContact.test.js tests/studyHips.test.js tests/legacyShoulderHipBlend.test.js tests/studyCuffs.test.js tests/studyBends.test.js tests/openingKnees.test.js tests/legacyBends.test.js tests/techniqueShoulders.test.js
 ~~~
 
 `library_motion.py` reads paired FBX tracks, selects the newest version of each take and fits both athletes at 24 fps. It writes synchronized transforms and an index to `Local/motions`.
@@ -31,6 +31,8 @@ node --test tests/studyHandContact.test.js tests/studyCollar.test.js tests/study
 After fitting shoulders, cuffs and elbows, the packer checks the four opposing sleeve pairs together. It compresses cloth near contact and adjusts shoulder, elbow and wrist paths through the hold. The hand fit then adjusts the knuckles, separates adjacent fingers and curls the fingertips toward the other athlete's gi. It refines each wrist against the posed sleeve, torso, pants, belt, skin and face meshes. The elbows and shoulders follow each grip across the take. Eye tracks, leg motion and camera timing stay intact. The hand regression checks the packed skin triangles against the opposing athlete and requires sustained sleeve contact in Hip Toss. The sleeve regression test checks the published triangles at every frame, including the inside of each cuff.
 
 The upper sleeves widen gradually over the shoulders and biceps, tapering to the existing elbow. A final contact pass fits the grips to that surface. After a sleeve change, run `node tools/render_stance_cards.mjs` to refresh the five stance pictures. Run `node --test tests/studyUpperArms.test.js tests/legacyUpperArms.test.js` to compare shoulder and upper arm widths to the elbows in the shared jacket and the legacy clips.
+
+The wardrobe uses the overlap between the sleeve and torso to blend their skin weights and surface normals. The paired contact solver keeps its original sleeve surface so a new cloth fit preserves the grips. The jacket hem and trousers turn together at the hips, with the front hem supported under the belt. The orbit export applies the same fits in bind space. Vite transfers them from that export into the 16 older browser clips when it builds Classic and custom appearances.
 
 Three intermediate rotations per knee keep the front of the pant leg round while the fabric folds behind it. These controls use free ring finger, thumb and toe end markers on each side. Apply them after fitting the sleeves, then check the mat and planted wrists. Rebuild the stance clips with `pack_stances.py` whenever the garment weights or controls change.
 
