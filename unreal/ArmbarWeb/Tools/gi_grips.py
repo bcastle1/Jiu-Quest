@@ -764,7 +764,8 @@ class Grips:
             jac[:, 1] = -jac[:, 2]
             rows.add(f, abs(wrist[0] - elbow[0]) * (0.40 - volume[f]), (k, jac))
 
-    def finish(self, palette, opening=False, *, precise=False, posture=False, dressed=False):
+    def finish(self, palette, opening=False, *, precise=False, posture=False, dressed=False,
+               fish_hook=False):
         """Check contacts after the last arm move, including the wearer's cuffs."""
         from scipy.ndimage import maximum_filter1d
 
@@ -783,6 +784,16 @@ class Grips:
             rows.precise = precise
             rows.frames = frames
             rows.residual = np.zeros(n)
+            if fish_hook:
+                # Through the hip switch, keep the lead forearm behind the
+                # partner's nape. Its midpoint follows both ends equally.
+                f = np.flatnonzero((frames >= 150) & (frames <= 231))
+                elbow = trial[f, 7, 1] @ np.r_[self.sleeves[0].pivots[1], 1.]
+                wrist = trial[f, 8, 1] @ np.r_[self.sleeves[0].pivots[2], 1.]
+                head = trial[f, 119, 1] @ [0., -34.4, 157., 1.]
+                jac = np.zeros((len(f), 4, 3))
+                jac[:, 1:3, 1] = -.5
+                rows.add(f, .5 * (elbow + wrist) - head + 8.4, (0, jac))
             arms = self.sleeve_shapes(trial)
             hands = self.hand_shapes(trial)
             core = []

@@ -8,6 +8,7 @@ import numpy as np
 from gi_cuffs import fit_cuffs
 from gi_bends import ARMS, LEGS, knee_weights, sleeve_weights
 from gi_collar import fit_collar
+from gi_upper_arms import fit_upper_arms
 from jacket_back import smooth_jacket
 from library_heads import SKIN_MIDTONE, head_parts
 from library_style import _block, _head, _patch
@@ -119,6 +120,12 @@ def build_wardrobe(rig, inventory, *, grip_surfaces=None):
                 jacket = v
                 jacket_faces = tri.reshape(-1, 3)
                 sleeve_weights(rig, v["position"][:, 0], v["joints"], v["weights"])
+                # Keep the initial contact solve on the original cloth. A
+                # second pass fits the hand to the finished sleeve surface.
+                v = jacket.copy()
+                fit_upper_arms(v["position"], v["normal"], jacket_faces)
+                if grip_surfaces is not None:
+                    grip_surfaces["upper-sleeves"] = v
             elif name == "pants":
                 pants = v = v.copy()
                 knee_weights(rig, v["position"], v["joints"], v["weights"])

@@ -5,45 +5,45 @@ const pictures = [
     "src": "/assets/unreal-stances/wrestling.webp",
     "width": 480,
     "height": 600,
-    "bytes": 20614,
-    "sha256": "5c755c2c982262c205b2797b541934e6ee835f375681b22df3b3fbd9a98ce1e0",
-    "sourceSha256": "0467ab15d1a5b80cf0700e5dd9ceccb6c61bdde630b9c51d8d0bd76290fea72e"
+    "bytes": 20490,
+    "sha256": "fe1b1cd0d714a292a76e919b03d4733715c771c4a43c36e314d156ec10256f07",
+    "sourceSha256": "ae1ba2d0dfd3bce61cd492899fb80d0f60ffb167e03564141b87d805aed46157"
   },
   {
     "stance": "boxer shell",
     "src": "/assets/unreal-stances/boxing.webp",
     "width": 480,
     "height": 600,
-    "bytes": 20044,
-    "sha256": "2285d433daff6b68812fb854dc49df9931d7ed289243835b0820c773a8750137",
-    "sourceSha256": "c79a560e4349aa1d817b49af73759334af2755789f48ce3b44423c7fc65c1ff0"
+    "bytes": 20130,
+    "sha256": "40272e85fb646952dcf5b9ddb64ce75324118e2afb465a61a1fb41c728c65dff",
+    "sourceSha256": "7628cfeecf871b06bd49a2c8e9a26977a62a42473a7f117b1d0e2844587825bc"
   },
   {
     "stance": "karate stance",
     "src": "/assets/unreal-stances/karate.webp",
     "width": 480,
     "height": 600,
-    "bytes": 22888,
-    "sha256": "27d258a69121789f8c3db99d49fbd1bcdd1d2e2489e000dd0649725e85370cb5",
-    "sourceSha256": "57da8647c1c2a62c1b5eedb747c1e01fb30a7dff732f26f59e0691c56f55c9db"
+    "bytes": 22432,
+    "sha256": "e2652a5f85f30d8d5351d091cc3dc06ead3a750b37a3d01a74a3fae84aa36636",
+    "sourceSha256": "16904d418f054b233ef045604e349b96fed378349b408a96fcd492eea8f2f0c5"
   },
   {
     "stance": "muay thai guard",
     "src": "/assets/unreal-stances/muay-thai.webp",
     "width": 480,
     "height": 600,
-    "bytes": 19946,
-    "sha256": "0b4a2efb3c4cb48922a838fcc031cdc26b3c5bde598be09a97a22bc3e9373398",
-    "sourceSha256": "d9def6db9f9d7549a99527f58799ac0b5b45270b1b2b4fd5be573348ed9176cc"
+    "bytes": 19870,
+    "sha256": "1ecc158bfd54a09650954a44b9c1de4c78e16727a855b965dbc1f57cf3ef2cbb",
+    "sourceSha256": "c70fad7453ec03fae11f595e254052bd7d1bd449a63a35d5a8b74b0696101cda"
   },
   {
     "stance": "sambo crouch",
     "src": "/assets/unreal-stances/sambo.webp",
     "width": 480,
     "height": 600,
-    "bytes": 19210,
-    "sha256": "f553cab8a6adbbe3509cb67b3e1b46ca88a83a62fac0e08ad22344a6b005d4c6",
-    "sourceSha256": "95bc31207481dd2c0be740a1aefe4bcef5a6cc378320200537e895efbf1545e0"
+    "bytes": 19088,
+    "sha256": "a01c2a442a75b54857a29160b63006007d4c372f0c1e71ea7ee7e573813e32f9",
+    "sourceSha256": "2a8e712f9426abb8523039a439a7118d71941a18fd5ae285a701e2a6fe50adf7"
   }
 ];
 

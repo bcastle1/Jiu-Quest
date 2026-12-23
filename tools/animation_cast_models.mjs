@@ -135,7 +135,7 @@ export function fitLegacyKnees(source) {
 }
 
 // Mark whole sleeve panels, including the lining at the base of the neck.
-// Never round-trip their shoulder vertices through the other bind pose.
+// Fit the neckline and the upper sleeves independently where they overlap.
 const sleevesByOpening = new WeakMap();
 function openingSleeves(opening, { pos, indices }) {
   if (sleevesByOpening.has(opening)) return sleevesByOpening.get(opening);
@@ -156,30 +156,67 @@ function openingSleeves(opening, { pos, indices }) {
   return mask;
 }
 
+function garmentPart(model, name) {
+  const { doc } = model, node = doc.nodes.find(n => n.name === name);
+  const skin = doc.skins[node.skin], primitive = doc.meshes[node.mesh].primitives[0];
+  const attrs = primitive.attributes;
+  const { inverseBinds, jointIndex } = bindPose(model, doc, skin);
+  return {
+    spine: inverseBinds[jointIndex('spine_03')],
+    indices: accessor(model, primitive.indices, 1),
+    bones: skin.joints.map(id => doc.nodes[id].name.replace(/^Upper_/, '')),
+    bounds: doc.accessors[attrs.POSITION], pos: accessor(model, attrs.POSITION, 3),
+    normal: accessor(model, attrs.NORMAL, 3), tangent: accessor(model, attrs.TANGENT, 4),
+    joints: accessor(model, attrs.JOINTS_0, 4), weights: accessor(model, attrs.WEIGHTS_0, 4),
+  };
+}
+
+// Copy the shaped sleeve from the orbit export into each legacy bind pose.
+// Keep the original elbow weights and wrist lining in these two-bone rigs.
+export function fitLegacyUpperArms(source, opening) {
+  const ref = garmentPart(opening, 'UpperGiJacket'), sleeves = openingSleeves(opening, ref);
+  const point = new Vector3(), previous = new Vector3(), normal = new Vector3(), tangent = new Vector3();
+  const read = (point, stream, i) => point.set(stream.get(i), stream.get(i,1), stream.get(i,2));
+  for (const prefix of ['JQ_Attacker_', 'JQ_Defender_']) {
+    const target = garmentPart(source, prefix + 'GiJacket');
+    const bind = target.spine.clone().invert().multiply(ref.spine);
+    const box = new Box3();
+    for (let i = 0; i < target.pos.count; i++) {
+      read(previous, target.pos, i);
+      const d = Math.abs(ref.pos.get(i));
+      if (sleeves[i] && d > .13 && d < .455) {
+        read(point, ref.pos, i).applyMatrix4(bind);
+        if (point.distanceTo(previous) > .03) throw Error('Incompatible upper sleeve');
+        read(normal, ref.normal, i).transformDirection(bind);
+        read(tangent, ref.tangent, i).transformDirection(bind).projectOnPlane(normal).normalize();
+        for (let k = 0; k < 3; k++) {
+          target.pos.set(i,k,point.getComponent(k));
+          target.normal.set(i,k,normal.getComponent(k));
+          target.tangent.set(i,k,tangent.getComponent(k));
+        }
+        read(previous, target.pos, i);
+      }
+      box.expandByPoint(previous);
+    }
+    target.bounds.min = box.min.toArray();
+    target.bounds.max = box.max.toArray();
+  }
+  const bytes = Buffer.concat([jsonGlb(source.doc),source.bytes.subarray(source.offset - 8)]);
+  bytes.writeUInt32LE(bytes.length,8);
+  return unpackGlb(bytes);
+}
+
 // The legacy clips share the opening's jacket and upper chest vertex order,
 // but each fighter has a different bind pose. Transfer the fitted neckline
 // through the upper spine, keeping the full head for Classic and trimBody.
 export function fitLegacyCollars(source, opening) {
-  function part(model, name) {
-    const { doc } = model, node = doc.nodes.find(n => n.name === name);
-    const skin = doc.skins[node.skin], primitive = doc.meshes[node.mesh].primitives[0];
-    const attrs = primitive.attributes;
-    const { inverseBinds, jointIndex } = bindPose(model, doc, skin);
-    return {
-      spine: inverseBinds[jointIndex('spine_03')],
-      indices: accessor(model, primitive.indices, 1),
-      bones: skin.joints.map(id => doc.nodes[id].name.replace(/^Upper_/, '')),
-      bounds: doc.accessors[attrs.POSITION], pos: accessor(model, attrs.POSITION, 3),
-      joints: accessor(model, attrs.JOINTS_0, 4), weights: accessor(model, attrs.WEIGHTS_0, 4),
-    };
-  }
   const point = new Vector3(), previous = new Vector3();
   for (const garment of ['GiJacket', 'Body']) {
-    const ref = part(opening, 'Upper' + garment);
+    const ref = garmentPart(opening, 'Upper' + garment);
     const jacket = garment === 'GiJacket';
     const sleeves = jacket && openingSleeves(opening, ref);
     for (const prefix of ['JQ_Attacker_', 'JQ_Defender_']) {
-      const target = part(source, prefix + garment);
+      const target = garmentPart(source, prefix + garment);
       if (ref.bones.some((name,i) => name !== target.bones[i])) throw Error('Incompatible collar skeleton');
       const bind = target.spine.clone().invert().multiply(ref.spine);
       const box = new Box3();

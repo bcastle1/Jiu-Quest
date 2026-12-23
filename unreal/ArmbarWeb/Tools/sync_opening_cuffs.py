@@ -7,6 +7,7 @@ import numpy as np
 from gi_cuffs import fit_cuffs
 from gi_bends import knee_weights, sleeve_weights
 from gi_collar import fit_collar
+from gi_upper_arms import fit_upper_arms
 from pack_armbar import AXES, Armbar, ROOT
 
 OPENING = ROOT.parents[1] / "public/assets/orbit/straight-arm-lock-opening.glb"
@@ -48,6 +49,10 @@ def fitted(rig, name, key):
         rest = p[:, AXES] * 100
         adjusted = rest.copy()
         fit_collar(key, adjusted, j, w, tri, cropped=False)
+        if key == "jacket":
+            normals = n[:, AXES].copy()
+            fit_upper_arms(adjusted, normals, tri)
+            n[:, AXES] = normals
         changed = (adjusted != rest).any(axis=1)
         p[changed] = adjusted[changed][:, AXES] / 100
     result = {"POSITION": p, "NORMAL": n, "JOINTS_0": j, "WEIGHTS_0": w}

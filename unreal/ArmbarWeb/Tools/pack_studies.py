@@ -105,6 +105,8 @@ def main():
     samples, jacket, faces, pants = build_wardrobe(rig, inventory, grip_surfaces=grip_surfaces)
     sleeves = PairedSleeves(rig, jacket, faces)
     grips = Grips(rig, sleeves, DATA / "Wardrobe", grip_surfaces)
+    upper = PairedSleeves(rig, grip_surfaces["upper-sleeves"], faces)
+    sleeve_grips = Grips(rig, upper, DATA / "Wardrobe")
     print(f"Packed {len(inventory)} wardrobe parts", flush=True)
     for row in studies + [dict(slug=MOUNT, title="Straight Arm Lock")]:
         slug = row["slug"]
@@ -127,6 +129,9 @@ def main():
         compress_on_mat(palette, pants, LEGS)
         fit_posted_hands(rig, palette)
         grips.fit(palette, slug)
+        # Keep the chosen side of each hold and the existing finger curl.
+        sleeve_grips.finish(palette, opening=slug == MOUNT, precise=True,
+                            fish_hook=slug == "elbow-escape-fish-hook")
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,
