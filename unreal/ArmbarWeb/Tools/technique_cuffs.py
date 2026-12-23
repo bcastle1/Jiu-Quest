@@ -104,3 +104,25 @@ def share_wrist_twist(rig, palette, slug):
             rotated -= pressure[:, None, None] * (rotated @ (np.eye(3) - np.outer(axis, axis)))
             palette[used, wrist - 1, :, 3] = arm[used, :, 3] + (basis - rotated) @ b
             palette[used, wrist - 1, :, :3] = rotated
+
+
+def fit_cuff_contacts(palette, slug, sleeves):
+    """Settle the final rolled cuff against the hair or the free hand."""
+    frame = np.arange(len(palette))
+    left = sleeves[0]
+    if slug == "rear-naked-choke":
+        # During the chin tuck the left sleeve rests against the partner's
+        # temple. Ease the fabric inward without moving the wrist or elbow.
+        elbow, wrist = left.pivots[1:]
+        axis = unit(wrist - elbow)
+        pressure = .12 * np.exp(-.5 * ((frame - 98) / 12.) ** 4)
+        arm = palette[:, left.root + 1]
+        radial = arm[:, :, :3].astype(float) @ (np.eye(3) - np.outer(axis, axis))
+        change = pressure[:, None, None] * radial
+        arm[:, :, :3] -= change
+        arm[:, :, 3] += change @ wrist
+    elif slug == "double-leg-takedown":
+        # Lift the fingertips past the other cuff at the end of the drive.
+        delta = np.zeros((len(palette), 3, 3))
+        delta[:, 2] = np.exp(-.5 * ((frame - 196) / 1.5) ** 2)[:, None] * [0., .224, .112]
+        left.apply(palette[:, :65], delta)

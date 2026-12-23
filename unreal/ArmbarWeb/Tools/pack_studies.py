@@ -8,7 +8,7 @@ import numpy as np
 from gi_bends import ARMS, LEGS, cloth_rotations, compress_on_mat, fit_posted_hands
 from pack_armbar import Armbar, ROOT, FPS, AXES
 from rotoedge import MOUNT, study_index
-from technique_cuffs import fit_limb_pivots, share_wrist_twist
+from technique_cuffs import fit_cuff_contacts, fit_limb_pivots, share_wrist_twist
 from technique_neck import fit_necks
 from technique_shoulders import fit_shoulders
 
@@ -156,6 +156,7 @@ def main():
                            fish_hook=slug == "elbow-escape-fish-hook")
         hair.fit(palette, slug)
         share_wrist_twist(rig, palette, slug)
+        fit_cuff_contacts(palette, slug, sleeves.sleeves)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

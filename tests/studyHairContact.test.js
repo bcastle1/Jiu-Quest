@@ -192,13 +192,15 @@ test('posed hair clears both gis, hands and feet through every technique', () =>
           id + ' frame ' + f + ' actor ' + actor + ' displaced the hair pivot');
       }
 
-      // Rotate the second cut and also keep every frame around the two
-      // tightest contacts, the guillotine turn and the step over the head.
+      // Sample every frame through both choke contacts and the step over
+      // the head. The rolled sleeve can catch even short hair at the temple.
       const close = (id === 'take-guillotine-defense' && f >= 154 && f <= 179)
+        || (id === 'take-rear-naked-choke' && f >= 86 && f <= 113)
         || (id === 'take-straight-armlock-mount' && f >= 200 && f <= 244);
       const elbowEscape = id === 'take-elbow-escape-fish-hook' && f === 155;
       if (f % 8 && f !== frames-1 && !close && !elbowEscape) continue;
       const sweep = (id === 'take-guillotine-defense' && f === 164)
+        || (id === 'take-rear-naked-choke' && f === 103)
         || (id === 'take-straight-armlock-mount' && (f === 212 || f === 231));
       if (sweep) sweeps++;
       const cuts = sweep ? hair : [hair[sample++ % hair.length]];
@@ -239,5 +241,5 @@ test('posed hair clears both gis, hands and feet through every technique', () =>
     }
   }
   assert.ok(sample >= hair.length);
-  assert.equal(sweeps, 3);
+  assert.equal(sweeps, 4);
 });

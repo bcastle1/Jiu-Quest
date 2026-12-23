@@ -273,12 +273,15 @@ test('the wrist follows the forearm without folding the hand back into its sleev
   }
 });
 
-test('exposed hands clear the wearer’s lower jacket through the hip turn', () => {
+test('exposed hands clear the wearer’s hem and opposite sleeve throughout every technique', () => {
   const skin = triangles('body');
   const hands = [1, -1].map(side =>
     mesh(skin.filter(t => t.points.some(v => v.bind[0] * side > 65.8)), true));
   // Keep the cuff lining out of this check. It wraps the skin intentionally.
-  const hem = mesh(triangles('jacket').filter(t =>
+  const jacket = triangles('jacket');
+  const opposite = [1, -1].map(side =>
+    mesh(jacket.filter(t => t.points.every(v => v.bind[0] * side < -30))));
+  const hem = mesh(jacket.filter(t =>
     t.points.every(v => Math.abs(v.bind[0]) < 21 && v.bind[2] < 116)));
   let version = 0;
   for (const id of Object.keys(assets).filter(key => key.startsWith('take-'))) {
@@ -290,6 +293,9 @@ test('exposed hands clear the wearer’s lower jacket through the hip turn', () 
       version++;
       for (const [side, hand] of hands.entries()) {
         hand.skin(pose);
+        opposite[side].skin(pose);
+        assert.ok(!meets(hand, opposite[side], version),
+          `${id} frame ${f} actor ${actor} hand ${side} crossed the opposite sleeve`);
         assert.ok(!meets(hand, hem, version), `${id} frame ${f} actor ${actor} hand ${side} crossed the hem`);
       }
     }

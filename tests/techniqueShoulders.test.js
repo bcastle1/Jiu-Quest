@@ -82,5 +82,5 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
       assert.ok(change > .3 && change < 4.5, slug + ' role ' + actor + ' drop change ' + change);
     }
   }
-  assert.equal(tracks.digest('hex'), '984d6e17898a824d31d144c01f8cb3c5411cda0e6b9a5979338a053486301f22');
+  assert.equal(tracks.digest('hex'), 'f851d96eaa1e388dc24213127e5de4a5bdf1981149b9a7f0a4cafc2d17ab2053');
 });
