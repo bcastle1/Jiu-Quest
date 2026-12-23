@@ -155,7 +155,14 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     video.muted = true;
     if (!playing) { video.pause(); return; }
     // A browser may refuse to start a video nobody asked for. Then wait for Play.
-    video.play()?.catch((error) => { if (error?.name === 'NotAllowedError') dispatch({ type: 'refused' }); });
+    const play = () => video.play()?.catch((error) => { if (error?.name === 'NotAllowedError') dispatch({ type: 'refused' }); });
+    if (canvasRef.current && !state.explicit && video.currentTime === 0) {
+      // Present the first 3D frame before the video clock advances. Uploading
+      // the studio on the first paint can take several frames on slower GPUs.
+      let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(play); });
+      return () => cancelAnimationFrame(frame);
+    }
+    play();
   }, [playing, state.run, clip?.video]);
 
   useEffect(() => {
