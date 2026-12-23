@@ -87,7 +87,7 @@ const jacketColors = new Map([
 export async function checkStudyFrame(page, scope, pair, performer, frame) {
   const stage = techniqueStage(page, scope);
   const precise = frame === undefined ? '' : `[data-frame="${frame}"]`;
-  const canvas = stage.locator(`canvas.study-cast-canvas[data-ready="true"]${precise}`);
+  const canvas = stage.locator(`canvas.study-cast-canvas[data-ready="true"][data-setting="indoor-dojo"]${precise}`);
   await canvas.waitFor({ state: 'visible', timeout: 45000 });
   const rendered = await canvas.evaluate(element => ({
     lead: element.dataset.lead, other: element.dataset.other, frame: Number(element.dataset.frame),

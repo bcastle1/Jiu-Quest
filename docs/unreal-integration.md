@@ -189,7 +189,11 @@ The tool was run on the surface's 2K BaseColor and Normal maps as they were read
 
 ## The dojo set (the floor and light of the clips and the standing picture)
 
-The Arena's default wrestling stance and opening greeting use the indoor JiuQuest studio. The two standing cameras and the greeting combine the original Unreal athletes with Blender renders of the room defined by Unity's `DojoStage.cs`. The side camera faces the JiuQuest sign and the front camera faces the belt display. Playback uses the MP4s and posters under `public/assets/arena/dojo`. The source hashes in `src/arena/playbackClip.js` tie each composite to its original take so a new animation import plays as delivered until a matching dojo render exists.
+The Arena's standing views, greeting and animated exchanges share the indoor JiuQuest studio with Training's inline 3D lessons. `src/unreal/studio.js` places the four walls and shadow-receiving mat around the fighters in world space. Close overhead shots naturally show more of the mat. The stance picker keeps its neutral background.
+
+The studio texture under `public/assets/arena/dojo` contains three 1536 × 468 orthographic wall renders above a 1536 × 1536 overhead floor render. They come from the geometry in Unity's `DojoStage.cs` and `StudioLettering.cs`, rendered in Blender without athletes. The plaque sits slightly lower to fit the side camera. If the texture fails to load, playback continues on the plain mat.
+
+The legacy wrestling stance and greeting use the earlier studio composites. The side camera faces the JiuQuest sign and the front camera faces the belt display. The source hashes in `src/arena/playbackClip.js` tie each composite to its original take so a new animation import plays as delivered until a matching dojo render exists.
 
 Since November 17, 2026 the stance loops the Arena plays and the Unreal standing picture are Unreal renders on a straw tatami floor, where Codex rendered them on a grey studio floor. The motion, the frames, the cameras, the two athletes, their gi and belt colors and their jackets are the ones published before; only the floor and the lights differ. The two exceptions are the loops of the boxer shell and the Muay Thai guard: since November 18, 2026 each is a motion-captured loop made in the same set, with new motion, a length of its own and a front view (see The boxer shell's loop and The Muay Thai guard's loop below). Claude rendered them in Unreal Engine, in its own render project, which holds Codex's map, sequences and characters (see below), in a set named `dojo_tatami`:
 

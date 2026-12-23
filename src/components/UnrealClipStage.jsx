@@ -251,6 +251,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
       aria-label={`${title}, ${clipLabel}`}
       aria-describedby={noteId}
       data-kind="technique"
+      data-setting={scene && status !== 'fallback' ? 'indoor-dojo' : undefined}
       data-move={clip.moveId}
       data-performer={performerSide}
       data-camera={clip.camera}

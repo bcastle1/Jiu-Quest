@@ -1,6 +1,7 @@
 // Inline playback of the Unreal skinning palette. MP4 is the clock, including
 // seeks and reduced motion. No pose estimation or screen-space image warping.
 import * as THREE from 'three';
+import { loadStudio } from './studio.js';
 import stanceAssets from './stanceAssets.json' with { type: 'json' };
 import files from './studyAssets.json' with { type: 'json' };
 
@@ -105,8 +106,8 @@ function dojo() {
   return floor;
 }
 
-// The stance picker, starting position and exchanges share the exact same
-// wardrobe, skeleton, lights, mat and camera projection.
+// Keep the stance picker on its neutral mat. Match and Training playback
+// share the studio, wardrobe, skeleton, lights and camera projection.
 function makeStage(canvas, blocks, signal, card = false, responsive = false) {
   const geometry = pairedGeometry(blocks);
   const gl = canvas.getContext('webgl2', { antialias:true, alpha:false, preserveDrawingBuffer:true });
@@ -140,6 +141,13 @@ function makeStage(canvas, blocks, signal, card = false, responsive = false) {
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = true;
   scene.add(mesh, mat, sky, sun, sun.target, rim);
+  if (!card) loadStudio(signal, room => {
+    scene.remove(mat);
+    scene.add(room);
+    // A paused stance or scrubbed frame may have no further animation ticks.
+    if (canvas.dataset.ready === 'true') renderer.render(scene, camera);
+    canvas.dataset.setting = 'indoor-dojo';
+  });
   function aim(x,y,z,distance,yaw,pitch) {
     if (responsive && canvas.clientHeight && canvas.clientWidth) {
       const h = Math.round(size * canvas.clientHeight / canvas.clientWidth);

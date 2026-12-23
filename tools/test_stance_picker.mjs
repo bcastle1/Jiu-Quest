@@ -160,6 +160,16 @@ try {
       'standing combat has no view switch or empty header');
     const stage3d = loopStage().and(page.locator('.is-standing-pair'));
     const canvas = stage3d.locator('canvas[data-ready="true"]');
+    // Reduced motion holds frame zero even when the room arrives later.
+    await stage3d.locator('canvas[data-ready="true"][data-setting="indoor-dojo"]').waitFor();
+    const wall = await canvas.evaluate(source => {
+      const probe = document.createElement('canvas').getContext('2d');
+      probe.drawImage(source, 0, 0, 100, 50);
+      const brightness = x => probe.getImageData(x, 3, 1, 1).data[0];
+      return { plaster: brightness(20), plaque: brightness(35) };
+    });
+    assert.ok(wall.plaster > 150 && wall.plaque < wall.plaster - 40,
+      'The side view shows the navy studio sign against light plaster');
     assert.deepEqual(await group().getByRole('radio').evaluateAll(rows => rows.map(row => row.getAttribute('aria-label'))), LABELS);
     assert.equal(await group().getByRole('radio', {name:'Capoeira Rhythm'}).count(), 0);
     assert.equal(await radio('Sumo Base').count(), 0);
@@ -183,6 +193,7 @@ try {
     assert.equal(poses.size,LABELS.length,'Each stance has a different starting silhouette');
     await cameras().getByRole('button',{name:'Front'}).click();
     assert.equal(await stage3d.getAttribute('data-camera'),'front');
+    assert.equal(await canvas.getAttribute('data-setting'), 'indoor-dojo');
     const held = await canvas.getAttribute('data-rival-frame');
     await stage3d.getByRole('button',{name:'Play',exact:true}).click();
     await page.waitForFunction(held => {

@@ -79,7 +79,7 @@ function SkeletalPair({ fighter, opponent, moveId, moveLabel, compact, opponentM
   const name = fighter?.name || 'Your fighter', rival = opponent?.name || 'Opponent';
   return <section className={'unreal-clip-stage is-standing-pair' + (compact ? ' compact' : '') + (greeting ? ' is-moment' : '')}
     aria-label={label + ', 3D animation'} data-kind={greeting ? 'moment' : 'stance'}
-    data-move={moveId} data-camera={camera} data-opponent-move={opponentMoveId} data-setting="tatami">
+    data-move={moveId} data-camera={camera} data-opponent-move={opponentMoveId} data-setting="indoor-dojo">
     <header className="unreal-clip-heading"><span>3D animation</span><strong>{label}</strong></header>
     <div className="unreal-clip-viewport">
       <canvas key={identity} ref={canvas} role="img" className="stance-animation-canvas" data-move={moveId}
