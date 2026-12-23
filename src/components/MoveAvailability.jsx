@@ -1,10 +1,22 @@
 import { useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, Video, VideoOff } from 'lucide-react';
 import { allMoves, BELTS, beltColors, beltLabels } from '../data/curriculum.js';
 import { hasRotoEdgeAnimation, moveSurfaces, isMoveVisible } from '../moveAvailability.js';
 import '../game/moveAvailability.css';
 
 const surfaceLabels = { training: 'Training', arena: 'Arena', insights: 'Insights' };
+const animatedCount = allMoves.filter(hasRotoEdgeAnimation).length;
+
+function AnimationBadge({ move }) {
+  const animated = hasRotoEdgeAnimation(move);
+  const Icon = animated ? Video : VideoOff;
+  return (
+    <span className="move-animation" data-animated={animated}>
+      <Icon size={15} aria-hidden="true" />
+      {animated ? 'RotoEdge' : 'No RotoEdge'}
+    </span>
+  );
+}
 
 export default function MoveAvailability({ availability, onChange, disabled }) {
   const [search, setSearch] = useState('');
@@ -22,7 +34,10 @@ export default function MoveAvailability({ availability, onChange, disabled }) {
   return (
     <>
       <div>
-        <h2 id="move-availability-title">Move availability</h2>
+        <div className="availability-heading">
+          <h2 id="move-availability-title">Move availability</h2>
+          <span><strong>{animatedCount} with RotoEdge</strong> · {allMoves.length - animatedCount} without</span>
+        </div>
         <p>Only moves with RotoEdge animations are on by default. Published changes apply to all visitors. Player progress and Arena unlock rules stay the same.</p>
       </div>
       <div className="availability-filters">
@@ -58,12 +73,16 @@ export default function MoveAvailability({ availability, onChange, disabled }) {
             {matches.map((move) => (
               <tr key={move.id}>
                 <th scope="row">
-                  {move.name}
-                  <small>
-                    <i style={{ background: beltColors[move.belt] }} aria-hidden="true" />
-                    {beltLabels[move.belt]}<span> · {move.category}</span>
-                    {hasRotoEdgeAnimation(move) && <b>RotoEdge</b>}
-                  </small>
+                  <div className="availability-move">
+                    <div>
+                      {move.name}
+                      <small>
+                        <i style={{ background: beltColors[move.belt] }} aria-hidden="true" />
+                        {beltLabels[move.belt]}<span> · {move.category}</span>
+                      </small>
+                    </div>
+                    <AnimationBadge move={move} />
+                  </div>
                 </th>
                 {moveSurfaces.map((surface) => {
                   const enabled = isMoveVisible(availability, move, surface);

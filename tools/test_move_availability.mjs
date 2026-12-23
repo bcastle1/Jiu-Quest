@@ -20,6 +20,7 @@ const server = await createServer({
 });
 const choke = allMoves.find(move => move.id === 'rear-naked-choke').name;
 const punch = allMoves.find(move => move.id === 'basic-punch').name;
+const playable = new Set(pairedStudies.map(study => study.slug));
 const errors = [];
 // Start with a snapshot from before the Arena timers were published.
 let published = { availability: {}, version: 0 };
@@ -41,6 +42,17 @@ async function checkTimer(page, seconds) {
   const timers = page.getByRole('timer');
   await timers.first().filter({ hasText: expected }).waitFor({ timeout: 5000 });
   for (const value of await timers.allTextContents()) assert.match(value, expected);
+}
+
+async function checkAnimationBadges(page) {
+  const badges = page.locator('.availability-scroll tbody .move-animation:visible');
+  assert.deepEqual(await badges.allTextContents(),
+    allMoves.map(move => playable.has(move.id) ? 'RotoEdge' : 'No RotoEdge'));
+  assert.equal(await page.locator('.availability-heading span').innerText(),
+    `${playable.size} with RotoEdge · ${allMoves.length - playable.size} without`);
+  const fits = await badges.evaluateAll(nodes => nodes.every(node =>
+    node.getBoundingClientRect().right <= node.closest('th').getBoundingClientRect().right));
+  assert.ok(fits, 'badges fit beside the availability switches');
 }
 
 async function checkTrainingUnlocks({ page, go }) {
@@ -186,7 +198,7 @@ try {
   assert.equal(await easy.inputValue(), '30');
   assert.ok(await toggle(choke, 'Training').isChecked());
   assert.ok(await publishButton.isDisabled());
-  const playable = new Set(pairedStudies.map(study => study.slug));
+  await checkAnimationBadges(page);
   assert.deepEqual(allMoves.filter(move => playable.has(move.id)).map(move => move.id).sort(), [...playable].sort());
   assert.equal(new Set(allMoves.map(move => move.id)).size, allMoves.length);
   const defaults = await page.getByRole('switch').evaluateAll(nodes => Object.fromEntries(
@@ -295,6 +307,8 @@ try {
   await phone.page.locator('.progress-row').getByText(punch).waitFor();
   assert.equal(await phone.page.locator('.progress-row').filter({ hasText: choke }).count(), 0);
   await phone.admin();
+  // The admin enabled a move without an animation and hid an animated move.
+  await checkAnimationBadges(phone.page);
   assert.equal(await defaultModeField(phone.page).inputValue(), 'legendary');
   await defaultModeField(phone.page).selectOption('traditional');
   assert.equal(await secondsField(phone.page, 'Legendary').inputValue(), '6');

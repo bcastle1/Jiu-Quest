@@ -12,7 +12,16 @@
   .admin-grid:has(.move-availability) { grid-template-columns: minmax(0, 1fr); }
 }
 
-.move-availability h2 + p {
+.availability-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.availability-heading span { font-size: 0.95rem; color: var(--muted); }
+.availability-heading strong { color: var(--green); }
+.move-availability h2 + p,
+.availability-heading + p {
   margin: 0.35rem 0 0;
   color: var(--muted);
   line-height: 1.5;
@@ -130,11 +139,24 @@
   font: 0.8rem/1.25 system-ui, sans-serif;
   margin-top: 0.2rem;
 }
-.availability-scroll small b {
-  display: inline-block;
-  color: var(--green);
-  margin-left: 0.6rem;
+.availability-move {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.75rem;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
 }
+.move-animation {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--jq-r-chip);
+  color: var(--muted);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  font: 600 0.8rem/1.25 system-ui, sans-serif;
+}
+.move-animation[data-animated="true"] { color: var(--green); }
+.move-animation svg { flex-shrink: 0; }
 .availability-scroll small i {
   display: inline-block;
   margin-right: 0.4rem;
@@ -194,6 +216,8 @@
 }
 
 @container (max-width: 38rem) {
+  .availability-move { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .move-animation { padding: 0.2rem 0.35rem; font-size: 0.75rem; }
   .availability-filters { grid-template-columns: minmax(0, 1fr) 7.5rem; }
   .availability-filters select:last-child { grid-column: 1 / -1; }
 }
@@ -203,7 +227,6 @@
   .availability-scroll tbody th { font-size: 0.87rem; }
   .availability-scroll button span,
   .availability-scroll small span { display: none; }
-  .availability-scroll small b { display: block; margin: 0.15rem 0 0; }
 }
 @container (max-width: 20rem) {
   .availability-filters { grid-template-columns: minmax(0, 1fr); }
