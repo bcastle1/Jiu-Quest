@@ -116,6 +116,17 @@ async function overviewFaceoff() {
   assert.equal(await video.getAttribute('poster'), '/assets/home/faceoff-poster.webp');
 }
 
+// The Lab uses a finished image independently of the Training and Arena stills.
+async function labStandingPicture() {
+  await nav('Lab');
+  const viewer = page.locator('.position-lab-viewer');
+  const picture = viewer.getByRole('img', { name: 'Standing. Balanced grips.', exact: true });
+  await picture.waitFor();
+  await picture.evaluate(image => image.decode());
+  assert.match(await picture.getAttribute('src'), /\/01-standing(?:-[\w-]+)?\.webp$/);
+  assert.equal(await viewer.locator('.unreal-position-still, canvas.snapshot-canvas').count(), 0);
+}
+
 // The stage inside `scope` has settled on one picture and painted it.
 async function settled(scope, picture) {
   await selectStandingStill(page);
@@ -262,9 +273,8 @@ async function stillShown(base) {
   // ---- Overview teaser and the Lab ----
   await nav('Overview');
   await overviewFaceoff();
-  await nav('Lab');
-  stage = await settled('main', 'classic');
-  checks.push('Scenario Readiness shows the faceoff video and the Lab keeps its classic grip exchange picture.');
+  await labStandingPicture();
+  checks.push('Scenario Readiness shows the faceoff video and the Lab loads the standing grip exchange artwork.');
 
   // ---- Arena, with position pictures instead of the Unity player ----
   await page.goto(`${base}/?engine=snapshot`);
@@ -365,9 +375,8 @@ async function stillHeldBack(base) {
   assert.match(await stage.locator('.snapshot-position').innerText(), /General reference · exact setup not pictured$/);
   await nav('Overview');
   await overviewFaceoff();
-  await nav('Lab');
-  await settled('main', 'classic');
-  checks.push('With the standing still held back, Training and the Lab show the classic picture, and Scenario Readiness still offers the faceoff video.');
+  await labStandingPicture();
+  checks.push('With the standing still held back, Training shows the classic picture, the Lab loads its own artwork and Scenario Readiness offers the faceoff video.');
 
   // ---- Arena, with position pictures instead of the Unity player ----
   await page.goto(`${base}/?engine=snapshot`);
