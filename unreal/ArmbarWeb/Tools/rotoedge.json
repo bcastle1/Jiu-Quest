@@ -1,0 +1,130 @@
+{
+  "americana-armlock": {
+    "folder": "Americana_Armlock",
+    "performer": 1,
+    "title": "Americana Armlock"
+  },
+  "double-ankle-sweep": {
+    "folder": "Double_Ankle_Sweep_from_Guard",
+    "performer": 2,
+    "title": "Double Ankle Sweep"
+  },
+  "double-leg-takedown": {
+    "folder": "Double_Leg_Takedown",
+    "performer": 2,
+    "title": "Double Leg Takedown"
+  },
+  "elbow-escape-fish-hook": {
+    "folder": "Elbow_Escape_with_Leg_Hook_from_Guard",
+    "performer": 2,
+    "title": "Elbow Escape with Fish Hook"
+  },
+  "elevator-sweep": {
+    "folder": "Elevator_Sweep",
+    "performer": 2,
+    "title": "Elevator Sweep"
+  },
+  "guillotine-choke": {
+    "folder": "Guilletine_Choke",
+    "performer": 1,
+    "title": "Guillotine Choke"
+  },
+  "guillotine-defense": {
+    "folder": "Guillotine_Defense",
+    "performer": 2,
+    "title": "Guillotine Defense"
+  },
+  "headlock-escape-2": {
+    "folder": "Headlock_Escape_from_Ground",
+    "performer": 2,
+    "title": "Headlock Escape from Ground"
+  },
+  "hip-toss": {
+    "folder": "Hip_Toss",
+    "performer": 1,
+    "title": "Hip Toss",
+    "technique": {
+      "group": "standing",
+      "category": "takedown",
+      "starts": [
+        "standing"
+      ],
+      "endsIn": "side-top",
+      "weight": 79,
+      "scenario": "You and your opponent are standing close together with upper-body grips.",
+      "description": "The animation ends with you standing beside your opponent. In the Arena, you follow the throw down into side control.",
+      "steps": [
+        [
+          "Control one arm",
+          " and draw your opponent close with your other arm."
+        ],
+        [
+          "Step across and pivot",
+          " until your back faces your opponent."
+        ],
+        [
+          "Bend your knees",
+          " to lower your hips below theirs."
+        ],
+        [
+          "Turn your shoulders",
+          " and draw your opponent over your hip."
+        ],
+        [
+          "Keep control of the arm",
+          " as your opponent lands and you stand beside them."
+        ]
+      ]
+    }
+  },
+  "hook-sweep": {
+    "folder": "Hook_Sweep_from_Guard",
+    "performer": 2,
+    "title": "Hook Sweep"
+  },
+  "kimura-guard": {
+    "folder": "Kimura_Armock",
+    "performer": 2,
+    "title": "Kimura from Guard"
+  },
+  "purple-omoplata": {
+    "folder": "Omoplata",
+    "performer": 2,
+    "title": "Omoplata"
+  },
+  "rear-naked-choke": {
+    "folder": "Rear_Naked_Choke",
+    "performer": 1,
+    "title": "Rear Naked Choke"
+  },
+  "rear-takedown": {
+    "folder": "Rear_Takedown",
+    "performer": 2,
+    "title": "Rear Takedown"
+  },
+  "standing-headlock-defense": {
+    "folder": "Standing_Headlock_Escape",
+    "performer": 2,
+    "title": "Standing Headlock Defense"
+  },
+  "straight-armlock-guard": {
+    "folder": "Straight_Armlock_from_Guard",
+    "performer": 2,
+    "title": "Straight Arm Lock from Guard"
+  },
+  "trap-roll-escape": {
+    "folder": "Trap_and_Roll_Escape_Standard_Variation",
+    "performer": 2,
+    "title": "Trap and Roll Escape"
+  },
+  "trap-roll-punch-block": {
+    "folder": "Trap_and_Roll_Escape_Punch_Block_Variation",
+    "performer": 1,
+    "title": "Trap and Roll - Punch Block"
+  },
+  "triangle-choke": {
+    "folder": "Triangle_Choke",
+    "performer": 2,
+    "title": "Triangle Choke"
+  }
+}

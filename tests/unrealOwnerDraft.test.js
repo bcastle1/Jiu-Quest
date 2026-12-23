@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { OWNER_PUBLISHED_DRAFT, isOwnerPublishedDraft, chooseTechniquePicture, techniqueClipReady } from '../src/unreal/techniquePicture.js';
+import { createTechniquePictureRule } from '../src/unreal/techniquePictureRule.js';
 import { UNREAL_CLIPS, unrealClipViews } from '../src/unreal/techniqueClips.js';
 import { draftPublicationRow, restoreDraft } from '../tools/publish_unreal_clip_draft.mjs';
 import { filesWithoutRow, renderDataFile, selectEntries } from '../tools/import_unreal_clips.mjs';
@@ -143,7 +144,8 @@ test('the importer can tell which published files its new list leaves without a 
 });
 
 test('a draft is never a view a technique switches over with, and no draft but the pinned one is shown', () => {
-  // The hook sweep needs the fighter's clips only, so one fighter view is all it waits for.
+  // Give this fixture one required performer even if future starts let the rival perform the sweep.
+  const { chooseTechniquePicture, techniqueClipReady } = createTechniquePictureRule(['hook_sweep']);
   // By the rule before this publication (any published view counts) a draft of it would have switched it over.
   const draft = { ...row, moveId: 'hook_sweep', video: '/assets/unreal-clips/hook_sweep/fighter-side.mp4', poster: '/assets/unreal-clips/hook_sweep/fighter-side.webp' };
   assert.equal(isOwnerPublishedDraft(draft), false, 'another technique does not inherit the exception');

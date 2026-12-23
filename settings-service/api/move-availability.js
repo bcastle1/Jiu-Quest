@@ -1,5 +1,5 @@
 import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
-import { settingsHandler } from '../handler.js';
+import { publishedMoveIds, settingsHandler } from '../handler.js';
 import catalog from '../catalog.js';
 
 const path = 'move-availability.json';
@@ -25,4 +25,4 @@ async function write(snapshot, etag) {
   }
 }
 
-export default settingsHandler({ read, write, catalog });
+export default settingsHandler({ read, write, catalog, loadMoveIds: publishedMoveIds });

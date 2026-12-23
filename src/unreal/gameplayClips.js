@@ -3,8 +3,8 @@ import { studyPair } from './studyCast.js';
 import { unrealClipViews } from './techniqueClips.js';
 import { unrealClipMoveId } from './techniqueIds.js';
 import filmMedia from './straightArmLockFilm.json' with { type: 'json' };
-import mountedStudy from './mountedStudy.json' with { type: 'json' };
-import studyMedia from './techniqueStudies.json' with { type: 'json' };
+import { pairedStudies } from '../data/rotoEdge.js';
+export { hasRotoEdgeAnimation } from '../data/rotoEdge.js';
 
 import viewerFiles from '../../unreal/ArmbarWeb/pages.json' with { type: 'json' };
 
@@ -60,20 +60,10 @@ function studyTake(slug, moveId, media, poster = true) {
 
 // Resolve the curriculum id exactly once. Some engine ids are shortened (e.g.
 // double_leg). No fuzzy matching between similar attacks, defenses or positions.
-const studies = new Map(studyMedia.map(({ slug, fps, frames, width, height, poster }) => {
+const studies = new Map(pairedStudies.map(({ slug, takes, poster }) => {
   const moveId = unrealClipMoveId(slug);
-  const takes = ['fighter', 'opponent'].map(performerSide =>
-    studyTake(slug, moveId, { performerSide, fps, frames, width, height }, poster));
-  return [moveId, takes];
+  return [moveId, takes.map(media => studyTake(slug, moveId, media, poster))];
 }));
-studies.set(STRAIGHT_ARM_LOCK_CLIP_ID, mountedStudy.map(media =>
-  studyTake('straight-armlock-mount', STRAIGHT_ARM_LOCK_CLIP_ID, media)));
-
-// This paired RotoEdge library also defines the initial move switches. Explicit
-// renderer previews cannot add legacy footage to the default catalog.
-export function hasRotoEdgeAnimation(move) {
-  return Boolean(studies.get(unrealClipMoveId(move.id))?.length);
-}
 
 // Explicit renderer previews keep access to the original transport and art.
 // Normal play uses only fitted films, with an illustration for every other move.

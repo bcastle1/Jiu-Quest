@@ -39,7 +39,7 @@ test('a saved pair keeps distinct outfits, head settings and earned or assigned 
     look: 'unreal', athleteFace: 'mateo', athleteHairStyled: true, athleteHair: 'shaved',
     athleteFacialHair: 'goatee', athleteHairColor: 'blond', athleteSkinTone: '#3D241B',
     giTop: '#7D52FF', giPants: '#151922', emblem: 'none',
-    progress: learned(Math.ceil(lessons.length / 2)),
+    progress: learned(18),
   });
   const rival = {
     look: 'unreal', athleteFace: 'tuya', athleteHair: 'fringe', athleteHairStyled: false,

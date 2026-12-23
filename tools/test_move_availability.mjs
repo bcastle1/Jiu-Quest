@@ -4,7 +4,7 @@ import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { allMoves } from '../src/data/curriculum.js';
-import studies from '../src/unreal/techniqueStudies.json' with { type: 'json' };
+import { pairedStudies } from '../src/data/rotoEdge.js';
 
 const code = randomBytes(18).toString('hex');
 const salt = randomBytes(16).toString('hex');
@@ -43,16 +43,19 @@ async function checkTimer(page, seconds) {
   for (const value of await timers.allTextContents()) assert.match(value, expected);
 }
 
-async function checkHipToss({ page, go }) {
-  const move = allMoves.find(item => item.id === 'hip-toss');
-  const arena = page.locator('.combat-moves button').filter({ hasText: move.name });
-  async function orderSteps() {
+async function checkTrainingUnlocks({ page, go }) {
+  const toss = allMoves.find(item => item.id === 'hip-toss');
+  const chain = allMoves.find(item => item.id === 'purple-omoplata');
+  assert.equal(chain.name, 'Omoplata Chain');
+  assert.equal(chain.belt, 'purple');
+  const arena = move => page.locator('.combat-moves button').filter({ hasText: move.name });
+  async function orderSteps(move) {
     const cards = page.getByRole('list', { name: move.name + ' step order' }).getByRole('listitem');
     await cards.first().waitFor();
     const text = cards.locator('> p');
     for (const [target, step] of move.steps.entries()) {
       const from = (await text.allTextContents()).indexOf(step);
-      assert.ok(from >= target, 'every Hip Toss step appears on its own card');
+      assert.ok(from >= target, 'every ' + move.name + ' step appears on its own card');
       for (let i = from; i > target; i--) {
         await cards.nth(i).getByRole('button', { name: /^Move step \d+ up:/ }).click();
       }
@@ -60,28 +63,45 @@ async function checkHipToss({ page, go }) {
     assert.deepEqual(await text.allTextContents(), move.steps);
   }
   await go('Training');
-  await page.locator('.move-row').getByText(move.name, { exact: true }).click();
-  await page.locator('.technique-head').getByText('0/50').waitFor();
-  assert.equal(await page.locator('.training-sidebar a[href*="hip-toss"]').count(), 0);
-  for (let rep = 1; rep <= 5; rep++) {
-    await orderSteps();
-    await page.getByRole('button', { name: 'Perform Technique', exact: true }).click();
-    await page.locator('.technique-head').getByText(rep + '/50', { exact: true }).waitFor();
-    if (rep === 4) {
-      await go('Arena');
-      await page.locator('.combat-moves').waitFor();
-      assert.equal(await arena.count(), 0, 'four reps do not unlock Hip Toss');
-      await go('Training');
+  for (const move of [toss, chain]) {
+    await page.locator('.belt-tabs [data-belt="' + move.belt + '"]').click();
+    const row = page.locator('.move-row').filter({ has: page.getByText(move.name, { exact: true }) });
+    await row.click();
+    if (move === toss) assert.equal(await page.locator('.training-sidebar a[href*="hip-toss"]').count(), 0);
+    await page.getByRole('heading', { name: move.name, exact: true }).waitFor();
+    await page.locator('.technique-head').getByText('0/50').waitFor();
+    assert.equal(await row.locator('.lucide-lock').count(), 0);
+    assert.doesNotMatch(await row.textContent(), /Locked/i);
+    assert.equal(await page.locator('.soon-banner').count(), 0);
+    const lesson = await page.locator('.technique-head, .scenario-box').allTextContents();
+    assert.doesNotMatch(lesson.join(' '), /coming soon|preview/i);
+    await page.locator('.training-animation-head').getByText('Full technique').waitFor();
+    for (let rep = 1; rep <= 5; rep++) {
+      await orderSteps(move);
+      await page.getByRole('button', { name: 'Perform Technique', exact: true }).click();
+      await page.locator('.technique-head').getByText(rep + '/50', { exact: true }).waitFor();
+      if (rep === 4) {
+        await go('Arena');
+        await page.locator('.combat-moves').waitFor();
+        assert.equal(await arena(move).count(), 0, 'four reps do not unlock ' + move.name);
+        await go('Training');
+      }
     }
   }
   await go('Insights');
-  await page.locator('.progress-row').filter({ hasText: move.name }).getByText('5/50').waitFor();
+  for (const move of [toss, chain]) {
+    await page.locator('.progress-row').filter({ hasText: move.name }).getByText('5/50').waitFor();
+  }
+  await go('Arena');
+  await page.getByLabel('Your starting position').selectOption('guard-bottom');
+  await page.getByRole('button', { name: 'Position Start', exact: true }).click();
+  assert.ok(await arena(chain).isEnabled(), 'Omoplata Chain unlocks from bottom guard');
   await page.reload();
   await go('Arena');
   await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-  await arena.click();
-  await orderSteps();
+  await arena(toss).click();
+  await orderSteps(toss);
   await page.getByRole('button', { name: 'Execute Technique', exact: true }).click();
   await page.clock.resume();
   await page.locator('.arena-outcome').getByText('Test successfully executes Hip Toss', { exact: true }).waitFor();
@@ -138,7 +158,7 @@ try {
     channel: process.env.JIUQUEST_BROWSER_CHANNEL,
     executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE,
   });
-  await checkHipToss(await device());
+  await checkTrainingUnlocks(await device());
   const { page, go, toggle, admin, publish } = await device();
   const pipeline = page.locator('.quest-row').filter({ hasText: choke });
   const insight = page.locator('.progress-row').filter({ hasText: choke });
@@ -166,10 +186,9 @@ try {
   assert.equal(await easy.inputValue(), '30');
   assert.ok(await toggle(choke, 'Training').isChecked());
   assert.ok(await publishButton.isDisabled());
-  // The mounted arm lock has its own film index.
-  const playable = new Set([...studies.map(study => study.slug), 'straight-armlock-mount']);
-  assert.equal(playable.size, 20);
-  assert.equal(allMoves.length, 50);
+  const playable = new Set(pairedStudies.map(study => study.slug));
+  assert.deepEqual(allMoves.filter(move => playable.has(move.id)).map(move => move.id).sort(), [...playable].sort());
+  assert.equal(new Set(allMoves.map(move => move.id)).size, allMoves.length);
   const defaults = await page.getByRole('switch').evaluateAll(nodes => Object.fromEntries(
     nodes.map(node => [node.getAttribute('aria-label'), node.getAttribute('aria-checked')]),
   ));
@@ -339,7 +358,7 @@ try {
   await checkTimer(page, 12);
   await page.clock.resume();
   assert.deepEqual(errors, []);
-  console.log('Hip Toss scoring, move availability, Arena defaults and timers passed using a local publisher, desktop Chromium and touch emulation.');
+  console.log('Hip Toss and Omoplata Chain scoring, move availability, Arena defaults and timers passed using a local publisher, desktop Chromium and touch emulation.');
 } finally {
   await browser?.close();
   await server.close();

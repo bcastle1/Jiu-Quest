@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { pairedStudies } from '../src/data/rotoEdge.js';
 import { allMoves } from '../src/data/curriculum.js';
 import { createArenaState, getArenaSnapshot, otherArenaSide } from '../src/arena/outcome.js';
 import { techniqueReference } from '../src/arena/techniqueReference.js';
@@ -37,7 +38,15 @@ const references = [
 ];
 
 test('every curriculum technique has a Position Lab reference with both role assignments', () => {
-  assert.deepEqual(references.flatMap(([, , ids]) => ids).sort(), allMoves.map(move => move.id).sort());
+  const pinned = references.flatMap(([, , ids]) => ids);
+  const extras = pairedStudies.filter(row => row.technique && !pinned.includes(row.slug));
+  for (const { slug, technique } of extras) {
+    for (const side of ['fighter', 'opponent']) {
+      const start = createArenaState(technique.starts[0], side);
+      assert.deepEqual(techniqueReference(slug, side, start), start);
+    }
+  }
+  assert.deepEqual([...pinned, ...extras.map(row => row.slug)].sort(), allMoves.map(move => move.id).sort());
   for (const [key, role, ids] of references) {
     for (const slug of ids) {
       assert.deepEqual(techniqueReference(slug), techniqueReference(slug, 'fighter'));

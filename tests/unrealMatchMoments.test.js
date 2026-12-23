@@ -20,7 +20,7 @@ import { unrealClipMoveId } from '../src/unreal/techniqueIds.js';
 import { STAND_IN_REACT, asModule, clipView, createHookRunner, findElement, loadComponent, repoModule, standInComponent, useGlobals, viewsOf } from './helpers/stageHarness.js';
 
 const source = (path) => readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8');
-const imports = (path) => [...source(path).matchAll(/^import (?:[^'"]* from )?['"]([^'"]+)['"];?\r?$/gm)].map((match) => match[1]);
+const imports = (path) => [...source(path).matchAll(/^import (?:[^'"]* from )?['"]([^'"]+)['"](?:\s+with\s+\{[^}]*\})?;?\r?$/gm)].map((match) => match[1]);
 
 // A stand-in for the published clip list: the views named `move/performer-camera`
 // exist, nothing else does. It records what it was asked for.
@@ -202,6 +202,7 @@ test('the clip importer never loads the clip list it writes, so it starts when t
     for (const specifier of specifiers.filter((name) => name.startsWith('.'))) visit(posix.join(posix.dirname(path), specifier));
   };
   visit('tools/import_unreal_clips.mjs');
+  assert.ok(loaded.has('src/unreal/techniqueStudies.json'), 'the importer sees the scored RotoEdge lessons');
   assert.ok(loaded.has('src/unreal/matchMomentIds.js'), 'it reads the moment ids from the module that has no imports');
   for (const path of ['src/unreal/techniqueClips.data.js', 'src/unreal/techniqueClips.js', 'src/unreal/matchMoments.js']) {
     assert.ok(!loaded.has(path), `the importer loads ${path}, which is, or reads, the list the importer writes`);

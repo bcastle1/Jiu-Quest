@@ -14,7 +14,7 @@
 //   both     clips for the fighter and the opponent: the techniques switch over
 //   fighter  clips for the fighter only: the double leg must stay on Unity and
 //            Establish the Clinch Control on the position picture. This bundle
-//            also has the fighter clips of `hook_sweep` (Hook sweep takedown),
+//            also has the fighter clips of a positional technique,
 //            which the rival never performs from its clip start
 //            (FIGHTER_ONLY_CLIP_IDS), so they alone switch it over
 //
@@ -29,9 +29,9 @@
 // clip plays again once the technique is opened anew, and the player's and the
 // rival's clip in the Arena. For the Mat Tackle it checks that the Arena plays
 // the winner's clip after a standing start and the position picture after a
-// kneeling start. For the Hook sweep takedown, in the fighter bundle, it checks
+// kneeling start. For the fighter-only technique, it checks
 // the whole Training stage under "Movement preview", and that the player's
-// Arena wins from a Position Start in Open Guard From Bottom, its clip start,
+// Arena wins from a Position Start at the matching clip start
 // play the player's clip. It also measures every legend at 1440x900, 390x844
 // and 320x700: each colour dot sits beside its own text.
 // The bundles keep the real match greeting, so a match that starts on the feet
@@ -66,13 +66,14 @@ const NO_UNITY = 'establish_clinch';
 // clips play only after a standing start.
 const TWO_STARTS = 'basic_tackle';
 const FIXTURE_MOVES = [MOVE, NO_UNITY, TWO_STARTS];
-// A technique the rival never performs from its clip start, so the fighter's
-// clips alone switch it over (FIGHTER_ONLY_CLIP_IDS): the Hook sweep takedown,
-// which Unity does not animate. Training lists it under the blue belt, and its
-// clip start, Open Guard From Bottom, is a Position Start option, where the
-// rival standing over the guard is offered only Protect Your Position. Only the
-// fighter bundle has its clips, for the fighter only.
-const FIGHTER_ONLY_MOVE = 'hook_sweep';
+// Prefer the familiar Hook Sweep fixture while the rival cannot perform it.
+// A future transition or starting position may open that role to the rival.
+const eligible = FIGHTER_ONLY_CLIP_IDS.filter(id => {
+  const move = curriculumMove(id);
+  return inTraining(move) && !move.preview && !resolveUnityMove(move.id) && arenaStart(move)?.button === 'Position Start';
+});
+const FIGHTER_ONLY_MOVE = eligible.includes('hook_sweep') ? 'hook_sweep' : eligible[0];
+assert.ok(FIGHTER_ONLY_MOVE, 'The fixture needs a fighter-only lesson with a positional start.');
 // Every technique a bundle has fixture clips of; the server answers their
 // files with the stance's.
 const SERVED_FIXTURES = [...FIXTURE_MOVES, FIGHTER_ONLY_MOVE];
@@ -92,8 +93,8 @@ const PLAYER = { selectedFighterId: 'clipper', fighters: [{ id: 'clipper', name:
 // The same player, who has also learned the Mat Tackle, with the matches behind
 // them that it takes to win with a white-belt starter now and then.
 const TACKLER = { selectedFighterId: 'clipper', fighters: [{ ...PLAYER.fighters[0], matches: 1000, progress: { ...PLAYER.fighters[0].progress, 'basic-tackle': 50 } }] };
-// The same player, who has also learned the Hook sweep takedown.
-const SWEEPER = { selectedFighterId: 'clipper', fighters: [{ ...PLAYER.fighters[0], progress: { ...PLAYER.fighters[0].progress, 'hook-sweep': 50 } }] };
+// The same player, who has also learned the fighter-only lesson.
+const POSITIONAL_PLAYER = { selectedFighterId: 'clipper', fighters: [{ ...PLAYER.fighters[0], progress: { ...PLAYER.fighters[0].progress, [curriculumMove(FIGHTER_ONLY_MOVE).id]: 50 } }] };
 // Math.random is replaced by this seeded generator in the Arena, so the run is repeatable.
 const SEED = 20261113;
 const TITLE = curriculumMove(MOVE).name;
@@ -127,8 +128,7 @@ async function buildBundle(variant, fixtures) {
     root: resolve('.'),
     logLevel: 'warn',
     plugins: [{ name: 'fixture-technique-clips', enforce: 'pre', load(id) {
-      // Exercise the fixture registry in isolation, including its deliberate gaps.
-      if (id.split('?')[0].endsWith('/techniqueStudies.json')) return '[]';
+      // Keep the complete lesson catalog. The studies=off preview isolates the clip registry.
       if (resolve(id.split('?')[0]).replace(/\\/g, '/').toLowerCase() !== target) return null;
       swapped = true;
       return data;
@@ -247,7 +247,7 @@ const trainingCard = () => page.locator(CARD).evaluate((card) => ({
 
 try {
   // The rule the bundles are built for (src/unreal/techniquePicture.js): the
-  // three fixtures need both performers' clips, the hook sweep the fighter's
+  // three fixtures need both performers' clips, the positional lesson the fighter's
   // alone. Unity does not animate the hook sweep, Training lists it, and the
   // Arena starts a match in its clip start from the Position Start menu.
   for (const moveId of FIXTURE_MOVES) assert.equal(techniqueClipPerformers(moveId), TECHNIQUE_PERFORMERS, `${moveId} needs both performers' clips`);
@@ -256,7 +256,7 @@ try {
   const fighterOnlyMove = curriculumMove(FIGHTER_ONLY_MOVE);
   assert.equal(resolveUnityMove(fighterOnlyMove.id), null, `Unity does not animate ${FIGHTER_ONLY_MOVE}`);
   assert.ok(inTraining(fighterOnlyMove), `Training lists ${FIGHTER_ONLY_TITLE}`);
-  assert.deepEqual(arenaStart(fighterOnlyMove), { button: 'Position Start', position: 'open-guard-bottom' }, `the Arena starts a match in ${FIGHTER_ONLY_TITLE}'s clip start`);
+  assert.deepEqual(arenaStart(fighterOnlyMove), { button: 'Position Start', position: fighterOnlyMove.starts[0] }, `the Arena starts a match in ${FIGHTER_ONLY_TITLE}'s clip start`);
   const both = FIXTURE_MOVES.flatMap((moveId) => fixtureClips(moveId, ['fighter', 'opponent']));
   const fighterOnly = SERVED_FIXTURES.flatMap((moveId) => fixtureClips(moveId, ['fighter']));
   const views = (clips, side, moveId = MOVE) => clips.filter((clip) => clip.performerSide === side && clip.moveId === moveId);
@@ -542,15 +542,12 @@ try {
   // The rival never performs it from its clip start, so its fighter clips
   // switch it over. Training plays its clip under "Movement preview": the whole
   // study stage, as for the double leg, with no Unity file requested.
-  context = await open({}, { saved: SWEEPER });
+  context = await open({}, { saved: POSITIONAL_PLAYER });
   unity = watchUnity(page);
   await checkTraining(page, { base, search: PREVIEW, moveId: FIGHTER_ONLY_MOVE, views: views(fighterOnly, 'fighter', FIGHTER_ONLY_MOVE), unity, capture, checks });
   await context.close();
-  // In the Arena the player starts in Open Guard From Bottom, its clip start,
-  // from the Position Start menu, and each win with it plays the player's clip
-  // from frame 0. The rival, standing over the guard, is offered only Protect
-  // Your Position there, so every win with the hook sweep is the player's.
-  context = await open({}, { saved: SWEEPER, seeded: true });
+  // The chosen lesson's first position is the one that plays the clip.
+  context = await open({}, { saved: POSITIONAL_PLAYER, seeded: true });
   unity = watchUnity(page);
   arena.fighterOnlyTechnique = await playArena(page, {
     base, search: PREVIEW, moveId: FIGHTER_ONLY_MOVE, unity,
@@ -559,7 +556,7 @@ try {
       assert.equal(win.performer, 'fighter', `${win.headline}: only the player wins with ${FIGHTER_ONLY_TITLE}`);
       await checkArenaWin(page, { win, moveId: FIGHTER_ONLY_MOVE, views: { fighter: views(fighterOnly, 'fighter', FIGHTER_ONLY_MOVE) }, unity, title: FIGHTER_ONLY_TITLE });
       if (win.count === 1) await capture(`arena-${FIGHTER_ONLY_MOVE}-fighter-wins`);
-      checks.push(`Arena, Position Start in Open Guard From Bottom, fighter clips only: ${win.headline} shows the player's ${FIGHTER_ONLY_MOVE} clip from frame 0, labelled as theirs, with no Unity request.`);
+      checks.push(`Arena, Position Start in ${fighterOnlyMove.starts[0]}, fighter clips only: ${win.headline} shows the player's ${FIGHTER_ONLY_MOVE} clip from frame 0, labelled as theirs, with no Unity request.`);
     },
   });
   await context.close();

@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { gunzipSync } from 'node:zlib';
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 import { unrealClipMoveId } from '../src/unreal/techniqueIds.js';
-import studies from '../src/unreal/techniqueStudies.json' with { type: 'json' };
+import { pairedStudies } from '../src/data/rotoEdge.js';
 
 const root = new URL('../public/armbar/', import.meta.url);
 const read = path => readFileSync(new URL(path, root));
@@ -34,18 +34,23 @@ test('the armbar route contains the reviewed player files and no authoring asset
 test('Full 3D selects the lesson and matching fallback film for each winner', () => {
   const scripts = read('index.html').toString().matchAll(/<script>([\s\S]*?)<\/script>/g);
   const [, selectTake] = [...scripts].find(([, script]) => script.includes('study-film'));
-  const routes = studies.map(({ slug }) => ({ slug, mode: '' }));
-  for (const mode of ['', '&studies=off']) routes.push({ slug: 'straight-armlock-mount', mode });
-  for (const { slug, mode } of routes) {
+  const original = { slug: 'straight-armlock-mount', title: 'Straight Arm Lock', mode: '&studies=off' };
+  for (const { slug, title, mode = '' } of [...pairedStudies, original]) {
     for (const side of ['fighter', 'opponent']) {
       const search = `?technique=${slug}&performer=${side}${mode}`;
       const film = {};
       const window = {};
       const document = { getElementById: id => id === 'study-film' ? film : { setAttribute() {} } };
       runInNewContext(selectTake, { URLSearchParams, location: { search, hash: '' }, window, document });
+      assert.equal(document.title, 'JiuQuest · ' + title, search);
       assert.ok(window.ueExtraArgs.includes('-JQTake=' + slug), search);
       assert.equal(window.ueExtraArgs.includes('-JQBlue'), side === 'opponent', search);
-      assert.equal(film.href, gameplayClipViews(unrealClipMoveId(slug), side, search)[0].video, search);
+      const [take] = gameplayClipViews(unrealClipMoveId(slug), side, search);
+      assert.equal(film.href, take.video, search);
+      for (const path of [take.video, take.poster].filter(Boolean)) {
+        const file = statSync(new URL('..' + path, root));
+        assert.ok(file.isFile() && file.size > 0, path);
+      }
     }
   }
 });

@@ -7,39 +7,15 @@ endian float32 array [frame, bone, 3, 4] per clip in Unreal coordinates.
 """
 import argparse
 import json
-from pathlib import Path, PurePosixPath
-import re
+from pathlib import Path
 from zipfile import ZipFile
 
 import numpy as np
 
 from library_motion_fbx import extract, proper_rotation
 from pack_armbar import AXES, ROOT, Armbar
+from rotoedge import archive_pairs, merge_takes
 
-# Match the animation folder, not the FBX filename. The initial delivery
-# used Straight_Armlock_from_Guard in both Rear Naked Choke filenames.
-# Column two is the active athlete, always baked into the upper/white skin.
-TAKES = {
-    "Hip_Toss": ("hip-toss", 1),
-    "Trap_and_Roll_Escape_Standard_Variation": ("trap-roll-escape", 2),
-    "Trap_and_Roll_Escape_Punch_Block_Variation": ("trap-roll-punch-block", 1),
-    "Rear_Takedown": ("rear-takedown", 2),
-    "Americana_Armlock": ("americana-armlock", 1),
-    "Double_Leg_Takedown": ("double-leg-takedown", 2),
-    "Standing_Headlock_Escape": ("standing-headlock-defense", 2),
-    "Double_Ankle_Sweep_from_Guard": ("double-ankle-sweep", 2),
-    "Elevator_Sweep": ("elevator-sweep", 2),
-    "Hook_Sweep_from_Guard": ("hook-sweep", 2),
-    "Kimura_Armock": ("kimura-guard", 2),
-    "Omoplata": ("purple-omoplata", 2),
-    "Triangle_Choke": ("triangle-choke", 2),
-    "Guilletine_Choke": ("guillotine-choke", 1),
-    "Guillotine_Defense": ("guillotine-defense", 2),
-    "Elbow_Escape_with_Leg_Hook_from_Guard": ("elbow-escape-fish-hook", 2),
-    "Rear_Naked_Choke": ("rear-naked-choke", 1),
-    "Straight_Armlock_from_Guard": ("straight-armlock-guard", 2),
-    "Headlock_Escape_from_Ground": ("headlock-escape-2", 2),
-}
 DIGITS = ("thumb", "index", "middle", "ring", "pinky")
 SIDES = "lr"
 SCALE = .097  # RotoEdge body-mechanic rig to metres at JiuQuest's stature
@@ -61,36 +37,6 @@ def joint_map():
 
 JOINTS = joint_map()
 REQUIRED = set(JOINTS.values()) | {"Neck1_M"}
-
-
-def archive_pairs(paths):
-    pairs = {}
-    versions = {}
-    for path in paths:
-        with ZipFile(path) as archive:
-            for entry in archive.namelist():
-                member = PurePosixPath(entry)
-                if member.suffix.lower() != ".fbx" or len(member.parts) < 3:
-                    continue
-                base = re.sub(r"_anim_v\d+$", "", member.parts[-3], flags=re.I)
-                actor = re.search(r"char_([12])_", member.name, re.I)
-                if base not in TAKES or actor is None:
-                    continue
-                slug, performer = TAKES[base]
-                version = int(re.search(r"_anim_v(\d+)$", member.parts[-3], re.I)[1])
-                if version < versions.get(slug, 0):
-                    continue
-                if version > versions.get(slug, 0):
-                    versions[slug], pairs[slug] = version, {}
-                pair = pairs[slug]
-                role = 0 if int(actor[1]) == performer else 1
-                if role in pair:
-                    raise ValueError(f"Choose one export version for {slug}")
-                pair[role] = (path, entry)
-    for slug, pair in pairs.items():
-        if len(pair) != 2:
-            raise ValueError(f"Need both fighters in {slug}")
-        yield slug, pair
 
 
 def load_actor(path, entry):
@@ -492,17 +438,21 @@ def main():
     parser.add_argument("--asset", type=Path, default=ROOT / "Local/armbar.glb")
     parser.add_argument("--output", type=Path, default=ROOT / "Local/motions")
     args = parser.parse_args()
+    pairs = sorted(archive_pairs(args.archives))
+    if not pairs:
+        parser.error("No registered pairs found. Check the delivery folders in rotoedge.json.")
     args.output.mkdir(parents=True, exist_ok=True)
+    # A revision ZIP may contain just one pair. Keep the other private bakes.
+    path = args.output / "index.json"
+    previous = json.loads(path.read_text(encoding="utf8")) if path.exists() else []
+    revisions = []
     rig = Rig(Armbar(args.asset))
-    index = []
-    for slug, pair in sorted(archive_pairs(args.archives)):
+    for slug, pair in pairs:
         matrix = bake(rig, slug, pair)
         np.save(args.output / (slug + ".npy"), matrix, allow_pickle=False)
-        index.append({"slug": slug, "frames": len(matrix), "performer": "white"})
+        revisions.append({"slug": slug, "frames": len(matrix), "performer": "white"})
         print(f"{slug}: {len(matrix)} frames", flush=True)
-    if not index:
-        parser.error("No paired takes found")
-    (args.output / "index.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(merge_takes(previous, revisions), indent=2) + "\n", encoding="utf8")
 
 
 if __name__ == "__main__":

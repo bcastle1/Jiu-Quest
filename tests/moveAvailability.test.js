@@ -4,23 +4,31 @@ import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import {
   arenaModes, defaultArenaMode, defaultArenaSeconds, maxArenaSeconds, validArenaMode, validArenaSeconds,
 } from '../src/arenaModes.js';
-import { moves, allMoves, starterMoves } from '../src/data/curriculum.js';
+import { allMoves, starterMoves } from '../src/data/curriculum.js';
 import {
   moveSurfaces, preferredTechnique,
   isMoveVisible, updateAvailability, visibleBlueProgress,
 } from '../src/moveAvailability.js';
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 import { unrealClipMoveId } from '../src/unreal/techniqueIds.js';
-import { settingsHandler } from '../settings-service/handler.js';
+import studies from '../src/unreal/techniqueStudies.json' with { type: 'json' };
+import { publishedMoveIds, settingsHandler } from '../settings-service/handler.js';
 import { getBeltStatus, isMoveUnlocked } from '../src/storage.js';
 
 const catalog = Object.fromEntries(allMoves.map(m => [m.id, moveSurfaces]));
 const visible = (settings, surface) => allMoves.filter(m => isMoveVisible(settings, m, surface));
 
 test('RotoEdge films define the initial catalog, with independent overrides per move', () => {
+  const registered = [...studies.map(study => study.slug), 'straight-armlock-mount'];
   const animated = allMoves.filter(move => ['fighter', 'opponent'].every(side =>
-    gameplayClipViews(unrealClipMoveId(move.id), side, '').some(clip => clip.kind === 'film')));
-  assert.equal(animated.length, 20);
+    gameplayClipViews(unrealClipMoveId(move.id), side, '').some(clip =>
+      clip.kind === 'film' && clip.slug === move.id && clip.performerSide === side)));
+  assert.deepEqual(animated.map(move => move.id).sort(), registered.sort());
+  for (const move of animated) {
+    assert.ok(!move.preview && move.steps.length && move.starts.length, move.id + ' must be a full technique');
+    assert.equal(isMoveUnlocked({ progress: { [move.id]: 4 } }, move), false, move.id);
+    assert.ok(isMoveUnlocked({ progress: { [move.id]: 5 } }, move), move.id);
+  }
   for (const surface of moveSurfaces) assert.deepEqual(visible({}, surface), animated);
   assert.ok(animated.some(move => move.id === 'straight-armlock-mount'));
   assert.ok(animated.some(move => move.id === 'purple-omoplata'));
@@ -53,22 +61,22 @@ test('the fish hook escape and Guillotine Defense each use their own reps in Are
 });
 
 test('hidden selections fall back inside their belt, then outside it, including empty pages', () => {
-  const move = moves[0];
-  const without = moves.slice(1);
+  const blue = visible({}, 'insights').filter(item => item.belt === 'blue' && !item.preview);
+  const [move, ...without] = blue;
   assert.equal(preferredTechnique(without, move.id, 'blue'), without[0]);
   assert.equal(preferredTechnique(starterMoves, move.id, 'blue'), starterMoves[0]);
   assert.equal(preferredTechnique([], move.id, 'blue'), undefined);
   const fighter = { progress: { [move.id]: 7 } };
   const rank = getBeltStatus(fighter);
   const hidden = updateAvailability({}, move, 'insights', false);
-  assert.deepEqual(visibleBlueProgress(fighter, visible(hidden, 'insights')), { learned: 0, total: 18, percent: 0 });
+  assert.deepEqual(visibleBlueProgress(fighter, visible(hidden, 'insights')), { learned: 0, total: without.length, percent: 0 });
   assert.deepEqual(visibleBlueProgress(fighter, []), { learned: 0, total: 0, percent: 0 });
   assert.equal(isMoveUnlocked(fighter, move), true);
   assert.equal(isMoveUnlocked({ progress: {} }, move), false);
   assert.deepEqual(getBeltStatus(fighter), rank);
 });
 
-function settingsFixture() {
+function settingsFixture(loadMoveIds) {
   const salt = randomBytes(16).toString('hex');
   const code = randomBytes(20).toString('hex');
   const env = {
@@ -78,7 +86,7 @@ function settingsFixture() {
   let state = { snapshot: { availability: {}, version: 0 } };
   let writes = 0;
   const handler = settingsHandler({
-    env, catalog, read: async () => state,
+    env, catalog, loadMoveIds, read: async () => state,
     write: async (snapshot, etag) => {
       if (state.etag !== etag) return false;
       state = { snapshot, etag: String(++writes) };
@@ -185,4 +193,39 @@ test('Arena starts on Easy until an admin publishes a mode, which older clients 
   assert.equal(changed.status, 200);
   assert.deepEqual(changed.body, { ...legacyEdit, version: 3, defaultArenaMode: 'traditional' });
   assert.deepEqual((await send('GET')).body, changed.body);
+});
+
+test('a later Pages release can add move switches without another settings deployment', async () => {
+  let reads = 0;
+  const mock = async (url, options) => {
+    reads++;
+    assert.equal(url, 'https://jiuquest.com/move-ids.json');
+    assert.equal(options.redirect, 'error');
+    return Response.json(['hip-toss', 'new-guard-pass']);
+  };
+  const fixture = settingsFixture(() => publishedMoveIds(mock));
+  const { code, send } = fixture;
+  const { token } = (await send('POST', { code })).body;
+  const availability = { 'new-guard-pass': { training: false, insights: false, arena: true } };
+  const draft = { availability, version: 0 };
+  assert.equal((await send('PUT', draft)).status, 401);
+  assert.equal(reads, 0);
+  assert.equal((await send('PUT', draft, token)).status, 200);
+  assert.equal(reads, 1);
+  assert.deepEqual((await send('GET')).body.availability, availability);
+  assert.equal((await send('PUT', draft, token)).status, 409);
+  for (const invalid of [{ unknown: {} }, { 'new-guard-pass': { arena: 2 } }, { 'new-guard-pass': { admin: true } }]) {
+    assert.equal((await send('PUT', { availability: invalid, version: 1 }, token)).status, 400);
+  }
+  const before = reads;
+  assert.equal((await send('PUT', { availability: {}, version: 1 }, token)).status, 200);
+  assert.equal(reads, before);
+  assert.equal(fixture.writes, 2);
+  for (const invalid of [[], { arbitrary: true }, ['constructor'], ['not a slug'], ['__proto__']]) {
+    await assert.rejects(publishedMoveIds(async () => Response.json(invalid)), /Invalid game catalog/);
+  }
+  const unavailable = settingsFixture(() => publishedMoveIds(async () => new Response('', { status: 503 })));
+  const login = (await unavailable.send('POST', { code: unavailable.code })).body;
+  assert.equal((await unavailable.send('PUT', draft, login.token)).status, 503);
+  assert.equal(unavailable.writes, 0);
 });

@@ -87,7 +87,40 @@
     "width": 1280,
     "height": 720,
     "poster": true,
-    "styled": true
+    "styled": true,
+    "technique": {
+      "group": "standing",
+      "category": "takedown",
+      "starts": [
+        "standing"
+      ],
+      "endsIn": "side-top",
+      "weight": 79,
+      "scenario": "You and your opponent are standing close together with upper-body grips.",
+      "description": "The animation ends with you standing beside your opponent. In the Arena, you follow the throw down into side control.",
+      "steps": [
+        [
+          "Control one arm",
+          " and draw your opponent close with your other arm."
+        ],
+        [
+          "Step across and pivot",
+          " until your back faces your opponent."
+        ],
+        [
+          "Bend your knees",
+          " to lower your hips below theirs."
+        ],
+        [
+          "Turn your shoulders",
+          " and draw your opponent over your hip."
+        ],
+        [
+          "Keep control of the arm",
+          " as your opponent lands and you stand beside them."
+        ]
+      ]
+    }
   },
   {
     "slug": "hook-sweep",

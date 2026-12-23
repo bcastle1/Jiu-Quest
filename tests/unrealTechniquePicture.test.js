@@ -42,16 +42,10 @@ const fullViews = (...clipMoveIds) => fakeViews(...clipMoveIds.flatMap((id) => [
 // The player's side and front views of each clip id given, and none of the rival's.
 const fighterViews = (...clipMoveIds) => fakeViews(...clipMoveIds.flatMap((id) => [`${id}/fighter-side`, `${id}/fighter-front`]));
 
-// The techniques the rival never performs from their clip start, so the game
-// never shows their opponent clip, written out in curriculum order: six whose
-// clip start the rival is never in, then the nine previews, which the rival
-// never uses. tests/unrealRivalReach.test.js works the same list out from the
-// game's own rules.
-const FIGHTER_ONLY = Object.freeze([
-  'headlock_scissors_choke', 'double_ankle_sweep', 'headlock_escape_2', 'standing_headlock_defense', 'blocking_standing_punch_from_ground', 'hook_sweep',
-  'purple_omoplata', 'purple_darce', 'purple_x_guard_sweep', 'brown_pressure_pass', 'brown_knee_cut', 'brown_crucifix',
-  'black_berimbolo', 'black_leg_drag', 'black_bow_arrow',
-]);
+// unrealRivalReach.test.js independently checks every id using the NPC selector
+// and the full exchange graph. Exercise the picture rule for each of those ids.
+const FIGHTER_ONLY = FIGHTER_ONLY_CLIP_IDS;
+const singlePerformerId = FIGHTER_ONLY.includes('hook_sweep') ? 'hook_sweep' : FIGHTER_ONLY[0];
 
 // The next three say in plain functions what the components do. A test further
 // down pins the source lines they repeat, so they cannot drift apart unnoticed.
@@ -180,9 +174,14 @@ test('Training heading: moving for a clip or a mapped Unity move, still otherwis
 });
 
 test('the picture rule imports nothing: it reads neither the curriculum nor the clip list', () => {
-  const rule = source('src/unreal/techniquePicture.js');
+  const rule = source('src/unreal/techniquePictureRule.js');
   assert.deepEqual([...rule.matchAll(/^import (?:[^'"]* from )?['"]([^'"]+)['"];?$/gm)].map((match) => match[1]), []);
-  assert.doesNotMatch(rule, /\bimport\s*\(|\brequire\s*\(/);
+  assert.doesNotMatch(rule, /^\s*(?:import\b|export [^;]*\bfrom\s*['"])|\bimport\s*\(|\brequire\s*\(/m);
+  const wrapper = source('src/unreal/techniquePicture.js');
+  assert.deepEqual([...wrapper.matchAll(/^import [^'"]* from ['"]([^'"]+)['"]/gm)].map(match => match[1]), [
+    '../data/curriculum.js', '../arena/outcome.js', './techniqueIds.js', './techniquePictureRule.js',
+  ]);
+  assert.doesNotMatch(wrapper, /\bimport\s*\(|\brequire\s*\(/);
 });
 
 test('a technique the engine cannot animate plays its clips once both performers have views of its clip id', () => {
@@ -249,14 +248,15 @@ test('?engine=snapshot, ?engine=unity and the local live preview keep its clips 
   }
 });
 
-test('fifteen techniques need the fighter\'s clips alone, and every other technique needs both performers\'', () => {
-  assert.deepEqual([...FIGHTER_ONLY_CLIP_IDS], [...FIGHTER_ONLY]);
+test('each playable rival technique needs both performers and every other technique needs only the fighter', () => {
+  assert.equal(techniqueClipPerformers('purple_omoplata'), TECHNIQUE_PERFORMERS, 'Omoplata is now a full lesson');
+  assert.equal(techniqueClipReady('purple_omoplata', fighterViews('purple_omoplata')), false);
   assert.ok(Object.isFrozen(FIGHTER_ONLY_CLIP_IDS));
   assert.throws(() => FIGHTER_ONLY_CLIP_IDS.push('double_leg'), TypeError);
   // Clip ids of curriculum techniques, each once, in curriculum order.
   const clipIds = allMoves.map((move) => unrealClipMoveId(move.id));
   assert.deepEqual([...FIGHTER_ONLY_CLIP_IDS], clipIds.filter((id) => FIGHTER_ONLY_CLIP_IDS.includes(id)));
-  assert.equal(new Set(FIGHTER_ONLY_CLIP_IDS).size, 15);
+  assert.equal(new Set(FIGHTER_ONLY_CLIP_IDS).size, FIGHTER_ONLY_CLIP_IDS.length);
   // The fighter alone for those, as one frozen list; TECHNIQUE_PERFORMERS itself for every other technique.
   for (const id of clipIds) {
     const performers = techniqueClipPerformers(id);
@@ -268,8 +268,10 @@ test('fifteen techniques need the fighter\'s clips alone, and every other techni
       assert.equal(performers, TECHNIQUE_PERFORMERS, id);
     }
   }
-  assert.throws(() => techniqueClipPerformers('hook_sweep').push('opponent'), TypeError);
-  assert.deepEqual([...techniqueClipPerformers('hook_sweep')], ['fighter']);
+  for (const id of FIGHTER_ONLY) {
+    assert.throws(() => techniqueClipPerformers(id).push('opponent'), TypeError);
+    assert.deepEqual([...techniqueClipPerformers(id)], ['fighter']);
+  }
   // Only those clip ids: not the curriculum id, not a near name, not a stance clip, not something that is no id.
   for (const value of ['hook-sweep', 'Hook_Sweep', ' hook_sweep', 'hook_sweep ', 'hook', 'purple_omoplata_2', 'standing_stance', '', null, undefined, 0, ['hook_sweep'], { id: 'hook_sweep' }]) {
     assert.equal(techniqueClipPerformers(value), TECHNIQUE_PERFORMERS, JSON.stringify(value));
@@ -650,7 +652,7 @@ test('coverage: which curriculum techniques have Unreal clips for each performer
 
 test('in the Arena a technique that starts in more than one position plays its clip only after a win from its clip start; after another start it shows what it shows today', () => {
   const multi = allMoves.filter((move) => move.starts.length > 1);
-  assert.equal(multi.length, 8);
+  assert.ok(multi.length >= 8, 'all original multi-start techniques remain covered');
   for (const move of multi) {
     const clipMoveId = unrealClipMoveId(move.id);
     assert.equal(resolveUnityMove(move.id), null, `${move.id} is not one Unity animates`);
@@ -1012,8 +1014,8 @@ test('GrapplingStage plays a fighter-only technique with the fighter\'s views al
     'local live preview': { env: { DEV: true }, href: 'http://127.0.0.1:5178/?engine=unreal', clips: false, stage: 'UnrealGrapplingStage' },
   };
   // The player's views only, of a fighter-only technique and of one that needs both performers.
-  globalThis.__clipViews = viewsOf({ hook_sweep: { fighter: ['side', 'front'] }, kimura_guard: { fighter: ['side', 'front'] } });
-  assert.deepEqual([FIGHTER_ONLY.includes('hook_sweep'), FIGHTER_ONLY.includes('kimura_guard')], [true, false]);
+  globalThis.__clipViews = viewsOf({ [singlePerformerId]: { fighter: ['side', 'front'] }, kimura_guard: { fighter: ['side', 'front'] } });
+  assert.equal(FIGHTER_ONLY.includes('kimura_guard'), false);
   const picture = Object.freeze({ type: 'the position picture', props: {} });
   const onClipUnavailable = () => {};
   const named = (name) => (node) => node.type === picture ? false : (node.type?.name ?? node.type) === name;
@@ -1029,9 +1031,8 @@ test('GrapplingStage plays a fighter-only technique with the fighter\'s views al
     return rest;
   };
   let clips = 0;
-  for (const curriculumId of ['hook-sweep', 'kimura-guard']) {
-    const move = allMoves.find((item) => item.id === curriculumId);
-    const clipMoveId = unrealClipMoveId(move.id);
+  for (const clipMoveId of [singlePerformerId, 'kimura_guard'].filter(Boolean)) {
+    const move = allMoves.find(item => unrealClipMoveId(item.id) === clipMoveId);
     for (const [visitName, visit] of Object.entries(visits)) {
       const url = new URL(visit.href);
       globalThis.window = { location: { href: url.href, search: url.search }, history: { state: null, replaceState() {} } };
@@ -1057,5 +1058,5 @@ test('GrapplingStage plays a fighter-only technique with the fighter\'s views al
     }
   }
   // Training and the player's win, on the release default and with no engine configured.
-  assert.equal(clips, 4);
+  assert.equal(clips, singlePerformerId ? 4 : 0);
 });

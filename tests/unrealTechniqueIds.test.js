@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { allMoves } from '../src/data/curriculum.js';
+import { pairedStudies } from '../src/data/rotoEdge.js';
 import { createArenaState, getPositionForSide, otherArenaSide } from '../src/arena/outcome.js';
 import { resolveArenaUnityPlayback, resolveUnityMove } from '../src/unity/bridge.js';
 import { UNREAL_STANCES } from '../src/unreal/stances.js';
@@ -17,10 +18,8 @@ const UNITY_FOUR = Object.freeze({
   'rear-naked-choke': 'rear_naked_choke',
 });
 
-// The clip id of every curriculum technique (50 today), written in curriculum
-// order. A clip id is the folder a technique's clips are rendered into and
-// published under, so a new or renamed technique changes this list on purpose,
-// in the same commit.
+// Pin the existing clip folders. A new RotoEdge lesson adds its own folder
+// without changing any of the previously published names.
 const CLIP_IDS = Object.freeze([
   // White-belt starters.
   'protect_position', 'basic_punch', 'basic_kick', 'basic_tackle',
@@ -119,8 +118,9 @@ test('over the whole curriculum every technique has its own clip id: lower-case 
     assert.ok(!id.startsWith('stance_') && !id.startsWith('enter_'), `${id} would read as a stance clip`);
     assert.ok(!stanceClips.has(id), `${id} is the name of a stance clip`);
   }
-  // The same ids as the list above, whatever order the curriculum is in.
-  assert.deepEqual([...ids].sort(), [...CLIP_IDS].sort());
+  const expected = new Set(CLIP_IDS);
+  for (const { slug } of pairedStudies) expected.add(UNITY_FOUR[slug] ?? slug.replaceAll('-', '_'));
+  assert.deepEqual([...ids].sort(), [...expected].sort());
 });
 
 test('a settled Arena exchange asks for the clip of the technique that won it, performed by whoever won it', () => {
@@ -176,7 +176,8 @@ test('a technique\'s clip start is the first position it starts in', () => {
 
 test('a technique that starts in more than one position asks for its clip only after a win from its clip start, by either performer', () => {
   const multi = allMoves.filter((move) => move.starts.length > 1);
-  assert.deepEqual(Object.fromEntries(multi.map((move) => [move.id, unrealClipStart(move)])), { ...MULTI_START });
+  const original = multi.filter(move => CLIP_IDS.includes(unrealClipMoveId(move.id)));
+  assert.deepEqual(Object.fromEntries(original.map((move) => [move.id, unrealClipStart(move)])), { ...MULTI_START });
   // Protect Your Position starts in every position the game names.
   const positions = allMoves.find((move) => move.id === 'protect-position').starts;
   assert.equal(positions.length, 26);
@@ -198,7 +199,8 @@ test('a technique that starts in more than one position asks for its clip only a
 
 test('a technique with one start asks for its clip after a win from that start, as before', () => {
   const single = allMoves.filter((move) => move.starts.length === 1);
-  assert.equal(single.length, allMoves.length - Object.keys(MULTI_START).length);
+  assert.equal(single.filter(move => CLIP_IDS.includes(unrealClipMoveId(move.id))).length, CLIP_IDS.length - Object.keys(MULTI_START).length);
+  assert.ok(allMoves.every(move => move.starts.length > 0));
   for (const move of single) {
     for (const performerSide of SIDES) {
       // What the Arena asked for before clip starts existed: the technique, by whoever won it.

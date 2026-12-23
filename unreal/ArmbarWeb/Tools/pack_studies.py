@@ -7,35 +7,13 @@ import numpy as np
 
 from gi_bends import ARMS, LEGS, cloth_rotations, compress_on_mat, fit_posted_hands
 from pack_armbar import Armbar, ROOT, FPS, AXES
+from rotoedge import MOUNT, study_index
 from technique_cuffs import fit_limb_pivots
 from technique_shoulders import fit_shoulders
 
 REPO = ROOT.parents[1]
 MOTIONS = ROOT / "Local/motions"
 DATA = ROOT / "Content/Playback"
-MOUNT = "straight-armlock-mount"
-TITLES = {
-    MOUNT: "Straight Arm Lock",
-    "hip-toss": "Hip Toss",
-    "trap-roll-escape": "Trap and Roll Escape",
-    "trap-roll-punch-block": "Trap and Roll - Punch Block",
-    "rear-takedown": "Rear Takedown",
-    "americana-armlock": "Americana Armlock",
-    "double-leg-takedown": "Double Leg Takedown",
-    "standing-headlock-defense": "Standing Headlock Defense",
-    "double-ankle-sweep": "Double Ankle Sweep",
-    "elevator-sweep": "Elevator Sweep",
-    "hook-sweep": "Hook Sweep",
-    "kimura-guard": "Kimura from Guard",
-    "purple-omoplata": "Omoplata",
-    "triangle-choke": "Triangle Choke",
-    "guillotine-choke": "Guillotine Choke",
-    "guillotine-defense": "Guillotine Defense",
-    "elbow-escape-fish-hook": "Elbow Escape with Fish Hook",
-    "rear-naked-choke": "Rear Naked Choke",
-    "straight-armlock-guard": "Straight Arm Lock from Guard",
-    "headlock-escape-2": "Headlock Escape from Ground",
-}
 
 
 def smooth(track, width):
@@ -110,28 +88,26 @@ def camera(asset, vertices, motion, slug):
     return yaw, pitch, np.column_stack([centre @ axes.T, radius]).astype("<f4")
 
 
-def write_index():
-    takes = json.loads((MOTIONS / "index.json").read_text(encoding="utf8"))
-    studies = [dict(slug=t["slug"], title=TITLES[t["slug"]], frames=t["frames"], fps=FPS,
-                    width=1280, height=720, poster=True, styled=True)
-               for t in takes]
-    (REPO / "src/unreal/techniqueStudies.json").write_text(
-        json.dumps(studies, indent=2) + "\n", encoding="utf8", newline="\n")
-    return studies
-
-
 def main():
     from gi_contact import PairedSleeves
     from library_style import add_eyes
     from library_parts import build_wardrobe, publish
+    takes = json.loads((MOTIONS / "index.json").read_text(encoding="utf8"))
+    studies = study_index(takes, FPS)
+    for study in studies:
+        path = MOTIONS / (study["slug"] + ".npy")
+        if not path.is_file():
+            raise FileNotFoundError(path)
     rig = Armbar(ROOT / "Local/armbar.glb")
     inventory = {}
     samples, jacket, faces, pants = build_wardrobe(rig, inventory)
     sleeves = PairedSleeves(rig, jacket, faces)
     print(f"Packed {len(inventory)} wardrobe parts", flush=True)
-    for row in write_index() + [dict(slug=MOUNT)]:
+    for row in studies + [dict(slug=MOUNT, title="Straight Arm Lock")]:
         slug = row["slug"]
         motion = rig.palette() if slug == MOUNT else np.load(MOTIONS / (slug + ".npy"), allow_pickle=False)
+        if slug != MOUNT and len(motion) != row["frames"]:
+            raise ValueError(f"Motion index frame count mismatch for {slug}")
         motion = fit_shoulders(rig, motion, samples)
         palette = np.ascontiguousarray(add_eyes(rig, motion, detailed=True), dtype="<f4")
         if palette.shape[1] != 134 or samples["joints"].max() >= palette.shape[1] or not np.isfinite(palette).all():
@@ -150,13 +126,15 @@ def main():
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,
-                             3, 3, palette.shape[1], TITLES[slug].encode("ascii"), yaw, pitch, 2)
+                             3, 3, palette.shape[1], row["title"].encode("ascii"), yaw, pitch, 2)
         data = header + track.tobytes() + palette.tobytes()
         (DATA / (slug + ".take")).write_bytes(data)
         inventory["take-" + slug] = publish("take-" + slug, data)
         print(f"{slug} {len(palette)} frames", flush=True)
     (REPO / "src/unreal/studyAssets.json").write_text(
         json.dumps(inventory, indent=2, sort_keys=True) + "\n", encoding="utf8", newline="\n")
+    (REPO / "src/unreal/techniqueStudies.json").write_text(
+        json.dumps(studies, indent=2) + "\n", encoding="utf8", newline="\n")
 
 
 if __name__ == "__main__":

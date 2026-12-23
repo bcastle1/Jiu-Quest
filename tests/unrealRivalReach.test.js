@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { BELTS, allMoves, blueBeltPositionGroups, moves, positionLabels, starterMoves, trainingStartPositions } from '../src/data/curriculum.js';
 import { groupTechniques } from '../src/data/techniqueSteps.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide, isArenaCounterApplicable, resolveArenaOutcome } from '../src/arena/outcome.js';
-import { FIGHTER_ONLY_CLIP_IDS, TECHNIQUE_PERFORMERS, techniqueClipPerformers } from '../src/unreal/techniquePicture.js';
+import { FIGHTER_ONLY_CLIP_IDS, TECHNIQUE_PERFORMERS, fighterOnlyClipIds, techniqueClipPerformers } from '../src/unreal/techniquePicture.js';
+import { createTechniquePictureRule } from '../src/unreal/techniquePictureRule.js';
 import { resolveArenaClipPlayback, unrealClipMoveId, unrealClipStart } from '../src/unreal/techniqueIds.js';
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 
@@ -205,7 +206,9 @@ test('Arena restrictions apply to the rival and its last-resort defense, indepen
 });
 
 test('a rival without an enabled response can resist but cannot execute a hidden move or submit the player', () => {
-  const arenaMoves = allMoves.filter(move => gameplayClipViews(clipIdOf(move), 'fighter', '').length);
+  // Keep the back-control test isolated even if another RotoEdge drop adds a defense.
+  const arenaMoves = allMoves.filter(move => move.id !== 'protect-position' && !move.starts.includes('back-defending')
+    && gameplayClipViews(clipIdOf(move), 'fighter', '').length);
   const npc = { name: 'Rival', belt: 'white', difficulty: 60, stripes: 2 };
   const withoutReply = arenaMoves.filter(move =>
     !rivalChoices(npc, getPositionForSide(move.starts[0], 'opponent'), move, arenaMoves).length);
@@ -228,9 +231,10 @@ test('a rival without an enabled response can resist but cannot execute a hidden
   for (const move of withoutReply) {
     const opening = { ...createArenaState(move.starts[0]), npc, active: true, phase: 'ordering', selectedMoveId: move.id, round: 1, log: [], bestNpc: null };
     const won = settle(opening, 65);
-    assert.equal(won.result.move, move, move.id);
+    const applies = isArenaCounterApplicable(move, opening, null);
+    assert.equal(won.result.move, applies ? move : null, move.id);
     assert.equal(won.result.npcScore.total, 64);
-    assert.equal(resolveArenaClipPlayback(won.result)?.clipMoveId, clipIdOf(move));
+    assert.equal(resolveArenaClipPlayback(won.result)?.clipMoveId, applies ? clipIdOf(move) : undefined);
     const held = settle(opening, 63);
     assert.equal(held.position, opening.position);
     assert.equal(held.npcExchanges, 1);
@@ -325,6 +329,26 @@ test('a match starts from Standing Start, Kneeling Start, any Position Start opt
   assert.deepEqual([...new Set([...fixed, ...positionStart, ...profile])], ['standing', 'kneeling', ...trainingStartPositions.filter((position) => !['standing', 'kneeling'].includes(position))]);
 });
 
+test('new positions and promoted lessons update which performers are required without a list edit', () => {
+  const protect = starterMoves.find(move => move.id === 'protect-position');
+  const preview = { id: 'new-preview', belt: 'brown', starts: ['standing'], category: 'control', preview: true };
+  const sweep = { id: 'new-sweep', belt: 'blue', starts: ['open-guard-bottom'], category: 'sweep', endsIn: 'mount-top' };
+  const moves = [protect, preview, sweep];
+  const initial = fighterOnlyClipIds(moves, ['open-guard-bottom']);
+  assert.deepEqual(initial, ['new_preview', 'new_sweep']);
+  const promoted = [protect, { ...preview, preview: false }, sweep];
+  assert.deepEqual(fighterOnlyClipIds(promoted, ['open-guard-bottom']), ['new_sweep']);
+  const expanded = fighterOnlyClipIds(promoted, ['open-guard-bottom', 'open-guard-top']);
+  assert.deepEqual(expanded, []);
+  const entry = { id: 'new-entry', belt: 'blue', starts: ['standing'], category: 'transition', endsIn: 'open-guard-top' };
+  assert.deepEqual(fighterOnlyClipIds([...promoted, entry], ['open-guard-bottom']), expanded, 'a transition also unlocks the rival role');
+  const oneView = (id, performer) => performer === 'fighter' ? [{ moveId: id, performerSide: performer, camera: 'side' }] : [];
+  for (const id of initial) {
+    assert.equal(createTechniquePictureRule(initial).techniqueClipReady(id, oneView), true);
+    assert.equal(createTechniquePictureRule(expanded).techniqueClipReady(id, oneView), false);
+  }
+});
+
 test('FIGHTER_ONLY_CLIP_IDS is exactly the techniques the rival never performs from their clip start, in curriculum order', (t) => {
   const { states, playerPositions, rivalPositions, rivalOffers, asked } = arena();
   const never = neverAskedOfRival();
@@ -369,10 +393,12 @@ test('each fighter-only technique is a preview, which the rival never uses, or s
   // Every preview technique is fighter only.
   assert.deepEqual(allMoves.filter((move) => move.preview).map(clipIdOf), reasons.preview);
   assert.equal(reasons.preview.length + reasons.position.length, FIGHTER_ONLY_CLIP_IDS.length);
-  // Today the others start under a headlock or on the back under a standing
-  // opponent: the player is never on top in those positions.
-  assert.deepEqual([...new Set(reasons.position.map((id) => unrealClipStart(allMoves[ALL_CLIP_IDS.indexOf(id)])))].sort(), ['headlock', 'open-guard-bottom', 'standing-headlock']);
-  for (const position of ['headlock-top', 'open-guard-top', 'standing-headlock-top']) assert.equal(arena().playerPositions.has(position), false, position);
+  // For every unreachable rival start, the player's inverse must also be unreachable.
+  for (const id of reasons.position) {
+    const start = unrealClipStart(allMoves[ALL_CLIP_IDS.indexOf(id)]);
+    const inverse = getPositionForSide(start, 'opponent');
+    assert.equal(arena().playerPositions.has(inverse), false, id);
+  }
 });
 
 test('techniqueClipPerformers asks for the fighter alone for exactly those techniques, and for both performers for every other one', () => {

@@ -1,3 +1,4 @@
+import { pairedStudies, hasRotoEdgeAnimation } from './rotoEdge.js';
 import { blueBeltGuide } from './blueBeltGuide.js';
 import { blueBeltMetadata, blueBeltPositionGroups } from './blueBeltPositions.js';
 export { blueBeltPositionGroups } from './blueBeltPositions.js';
@@ -64,6 +65,12 @@ export const positionLabels = {
   "back-control": "Back Control",
   headlock: "Headlock Trap",
   scramble: "Scramble",
+  "half-guard-top": "Top Half Guard",
+  "half-guard-bottom": "Bottom Half Guard",
+  "turtle-top": "Top Turtle",
+  "turtle-bottom": "Bottom Turtle",
+  "headlock-top": "Headlock Control",
+  "back-defending": "Defending Back Control",
 };
 
 export const starterMoves = [
@@ -132,50 +139,28 @@ export const starterMoves = [
   },
 ];
 
-function blueTechnique(technique, [id, startingPositionId, category, starts, endsIn, weight]) {
-  const startingPosition = blueBeltPositionGroups.find((group) => group.id === startingPositionId).label;
+const phases = {
+  submission: 'Finish', escape: 'Escape', takedown: 'Takedown', sweep: 'Sweep', transition: 'Transition',
+  control: 'Control', defense: 'Defend', pass: 'Pass', strike: 'Strike',
+};
+
+function scoredTechnique(technique, [id, startingPositionId, category, starts, endsIn, weight], belt = 'blue') {
+  const startingPosition = blueBeltPositionGroups.find(group => group.id === startingPositionId)?.label ?? positionLabels[startingPositionId];
   return {
-    ...technique, id, belt: 'blue', type: 'technical', category,
+    ...technique, id, belt, type: belt === 'blue' ? 'technical' : 'advanced', category,
     startingPositionId, startingPosition, starts, good: [...starts], poor: [],
     endsIn, weight, isSubmission: category === 'submission',
-    phase: { submission: 'Finish', escape: 'Escape', takedown: 'Takedown', sweep: 'Sweep', transition: 'Transition', control: 'Control', defense: 'Defend' }[category],
+    phase: phases[category],
     description: technique.description ?? '',
     steps: technique.stepDetails.map((step) => step.runs.map((run) => run.text).join('')),
   };
 }
 
-// Hip Toss follows the paired animation. Keep the imported guide and its source numbering intact.
-const hipToss = {
-  name: 'Hip Toss',
-  description: 'The animation ends with you standing beside your opponent. In the Arena, you follow the throw down into side control.',
-  scenario: 'You and your opponent are standing close together with upper-body grips.',
-  stepDetails: [
-    ['Control one arm', ' and draw your opponent close with your other arm.'],
-    ['Step across and pivot', ' until your back faces your opponent.'],
-    ['Bend your knees', ' to lower your hips below theirs.'],
-    ['Turn your shoulders', ' and draw your opponent over your hip.'],
-    ['Keep control of the arm', ' as your opponent lands and you stand beside them.'],
-  ].map(([cue, detail], index) => ({
-    label: `${index + 1}.`,
-    labelRuns: [{ text: `${index + 1}.`, bold: false }],
-    separator: ' ',
-    separatorRuns: [{ text: ' ', bold: false }],
-    runs: [{ text: cue, bold: true }, { text: detail, bold: false }],
-  })),
-};
-
-const blueMoves = [
-  ...blueBeltGuide.techniques.map((technique, index) => blueTechnique(technique, blueBeltMetadata[index])),
-  blueTechnique(hipToss, ['hip-toss', 'standing', 'takedown', ['standing'], 'side-top', 79]),
-];
-
-export const moves = [
-  ...blueMoves,
+const advanced = [
   {
     id: "purple-omoplata",
     name: "Omoplata Chain",
     belt: "purple",
-    lesson: "Purple Belt Shadow Preview",
     category: "submission",
     type: "advanced",
     phase: "Finish",
@@ -185,16 +170,14 @@ export const moves = [
     endsIn: "guard-bottom",
     weight: 88,
     isSubmission: true,
-    preview: true,
     steps: ["Control sleeve and angle out", "Kick the leg over the shoulder", "Flatten posture", "Sit up to control the waist", "Rotate the shoulder for the finish"],
-    scenario: "A preview technique for guard players who win angles and shoulder control.",
-    description: "Coming soon: a guard shoulder-lock chain with sweep options.",
+    scenario: "From guard, you control one arm and turn to attack the shoulder.",
+    description: "A shoulder lock from guard with sweep options.",
   },
   {
     id: "purple-darce",
     name: "D'Arce Choke",
     belt: "purple",
-    lesson: "Purple Belt Shadow Preview",
     category: "submission",
     type: "advanced",
     phase: "Finish",
@@ -204,16 +187,14 @@ export const moves = [
     endsIn: "side-top",
     weight: 87,
     isSubmission: true,
-    preview: true,
     steps: ["Thread the arm under the neck", "Reach across to the far bicep", "Sprawl hips heavy", "Walk toward the trapped shoulder", "Squeeze with chest pressure"],
-    scenario: "A preview technique for front-headlock scrambles and side pressure.",
-    description: "Coming soon: a shadow choke from pressure passing and scrambles.",
+    scenario: "A technique for front-headlock scrambles and side pressure.",
+    description: "An arm triangle from the front headlock.",
   },
   {
     id: "purple-x-guard-sweep",
     name: "X-Guard Sweep",
     belt: "purple",
-    lesson: "Purple Belt Shadow Preview",
     category: "sweep",
     type: "advanced",
     phase: "Dominant Position",
@@ -223,16 +204,14 @@ export const moves = [
     endsIn: "guard-top",
     weight: 82,
     isSubmission: false,
-    preview: true,
     steps: ["Enter under the hips", "Set crossed hooks on one leg", "Control the ankle", "Extend to off-balance", "Stand into top position"],
-    scenario: "A preview sweep when the opponent stands tall over open guard.",
-    description: "Coming soon: open-guard elevation and ankle control.",
+    scenario: "A sweep when the opponent stands tall over open guard.",
+    description: "Open-guard elevation and ankle control.",
   },
   {
     id: "brown-pressure-pass",
     name: "Over-Under Pressure Pass",
     belt: "brown",
-    lesson: "Brown Belt Shadow Preview",
     category: "pass",
     type: "advanced",
     phase: "Dominant Position",
@@ -242,16 +221,14 @@ export const moves = [
     endsIn: "side-top",
     weight: 86,
     isSubmission: false,
-    preview: true,
     steps: ["Win one underhook on the leg", "Pin the opposite thigh", "Drive shoulder pressure low", "Walk hips around the guard", "Clear the knee line to side control"],
-    scenario: "A preview pass for heavy top pressure against stubborn guard retention.",
-    description: "Coming soon: slow pressure that melts guard frames.",
+    scenario: "A pass for heavy top pressure against stubborn guard retention.",
+    description: "Slow pressure that melts guard frames.",
   },
   {
     id: "brown-knee-cut",
     name: "Knee Cut Chain",
     belt: "brown",
-    lesson: "Brown Belt Shadow Preview",
     category: "pass",
     type: "advanced",
     phase: "Dominant Position",
@@ -261,16 +238,14 @@ export const moves = [
     endsIn: "side-top",
     weight: 84,
     isSubmission: false,
-    preview: true,
     steps: ["Split the guard with knee shield pressure", "Control the far sleeve or underhook", "Cut the knee across the thigh", "Flatten the hips", "Backstep or settle to side control"],
-    scenario: "A preview pass when top player wins hip line control.",
-    description: "Coming soon: pass chains that turn half guard into side mount.",
+    scenario: "You have top position and control your opponent’s hips.",
+    description: "Pass chains that turn half guard into side mount.",
   },
   {
     id: "brown-crucifix",
     name: "Crucifix Control",
     belt: "brown",
-    lesson: "Brown Belt Shadow Preview",
     category: "control",
     type: "advanced",
     phase: "Dominant Position",
@@ -280,16 +255,14 @@ export const moves = [
     endsIn: "back-control",
     weight: 85,
     isSubmission: false,
-    preview: true,
     steps: ["Ride behind the shoulder", "Trap one arm with your legs", "Control the far wrist", "Flatten the opponent", "Open choke or armlock options"],
-    scenario: "A preview control when turtle defense leaves an arm exposed.",
-    description: "Coming soon: a high-control pin from the back lane.",
+    scenario: "Your opponent is in turtle with one arm exposed.",
+    description: "Trap an arm while controlling your opponent from behind.",
   },
   {
     id: "black-berimbolo",
     name: "Berimbolo Back Take",
     belt: "black",
-    lesson: "Black Belt Shadow Preview",
     category: "transition",
     type: "advanced",
     phase: "Dominant Position",
@@ -299,16 +272,14 @@ export const moves = [
     endsIn: "back-control",
     weight: 88,
     isSubmission: false,
-    preview: true,
     steps: ["Invert under the hip line", "Control the far leg", "Spin beneath the center", "Expose the back", "Climb to hooks and seatbelt"],
-    scenario: "A preview inversion chain for elite guard transitions.",
-    description: "Coming soon: movement magic for advanced guard players.",
+    scenario: "An inversion from guard to take the back.",
+    description: "Use the inversion to move behind your opponent.",
   },
   {
     id: "black-leg-drag",
     name: "Leg Drag System",
     belt: "black",
-    lesson: "Black Belt Shadow Preview",
     category: "pass",
     type: "advanced",
     phase: "Dominant Position",
@@ -318,16 +289,14 @@ export const moves = [
     endsIn: "side-top",
     weight: 89,
     isSubmission: false,
-    preview: true,
     steps: ["Redirect the legs across center", "Pin both knees to one side", "Chest-block the hip", "Circle behind the guard", "Stabilize side or back control"],
-    scenario: "A preview pass chain when the guard player's legs can be dragged across center.",
-    description: "Coming soon: black-belt passing angles and control traps.",
+    scenario: "A pass chain when the guard player's legs can be dragged across center.",
+    description: "Black-belt passing angles and control traps.",
   },
   {
     id: "black-bow-arrow",
     name: "Bow and Arrow Choke",
     belt: "black",
-    lesson: "Black Belt Shadow Preview",
     category: "submission",
     type: "advanced",
     phase: "Finish",
@@ -337,18 +306,63 @@ export const moves = [
     endsIn: "back-control",
     weight: 92,
     isSubmission: true,
-    preview: true,
     steps: ["Secure back control", "Feed deep collar grip", "Control the far leg", "Angle your body away", "Extend the leg and pull the collar"],
-    scenario: "A preview gi finish from mature back control.",
-    description: "Coming soon: a polished gi choke from the deepest rank path.",
+    scenario: "A gi finish from mature back control.",
+    description: "A collar choke from back control.",
   },
 ];
 
-export const allMoves = [...starterMoves, ...moves];
+// Extra lessons travel with the film. A guide entry always keeps its original
+// ID, wording, positions, scoring and saved reps, even if the film title differs.
+const guide = blueBeltGuide.techniques.map((technique, index) => scoredTechnique(technique, blueBeltMetadata[index]));
+const knownIds = new Set([...starterMoves, ...guide, ...advanced].map(move => move.id));
 
-// Every guide setup is reachable for a positional round, including positions
-// that have no entry technique in this replacement curriculum.
-export const trainingStartPositions = [...new Set(blueMoves.flatMap((move) => move.starts))];
+function studyTechnique({ slug, title, technique }) {
+  const requireField = (valid, field) => {
+    if (!valid) throw new Error('RotoEdge ' + slug + ' needs ' + field + ' in the animation registry');
+  };
+  requireField(technique, 'technique metadata for a new move');
+  const { category, starts, endsIn, weight, scenario, description, steps, belt = 'blue', group = starts?.[0] } = technique;
+  const text = value => typeof value === 'string' && value.trim().length > 0;
+  requireField(text(title) && text(scenario) && (description === undefined || text(description)), 'a title and starting scenario');
+  requireField(BELTS.includes(belt) && belt !== 'white', 'a supported technique belt');
+  requireField(Object.hasOwn(phases, category), 'a scoring category');
+  requireField(Number.isFinite(weight) && weight >= 1 && weight <= 100, 'a weight from 1 to 100');
+  requireField(Array.isArray(starts) && starts.length && new Set(starts).size === starts.length
+    && starts.every(position => Object.hasOwn(positionLabels, position)), 'valid starting positions');
+  requireField(endsIn === null || Object.hasOwn(positionLabels, endsIn), 'a valid finish or null');
+  requireField(blueBeltPositionGroups.some(item => item.id === group) || Object.hasOwn(positionLabels, group), 'a valid Training group');
+  requireField(Array.isArray(steps) && steps.length >= 2, 'at least two ordered steps');
+  const stepDetails = steps.map((step, index) => {
+    const label = (index + 1) + '.';
+    const parts = Array.isArray(step) ? step : [step];
+    requireField(parts.length >= 1 && parts.length <= 2 && parts.every(text), 'text for step ' + label);
+    return {
+      label, labelRuns: [{ text: label, bold: false }], separator: ' ', separatorRuns: [{ text: ' ', bold: false }],
+      runs: parts.map((text, part) => ({ text, bold: parts.length === 2 && part === 0 })),
+    };
+  });
+  const move = scoredTechnique({ name: title, scenario, description, stepDetails }, [slug, group, category, starts, endsIn, weight], belt);
+  requireField(new Set(move.steps.map(step => step.trim())).size === steps.length, 'unique step cards');
+  return move;
+}
+
+const additions = [];
+for (const study of pairedStudies) {
+  if (!knownIds.has(study.slug)) additions.push(studyTechnique(study));
+  else if (study.technique) throw new Error('Duplicate technique metadata for ' + study.slug);
+}
+
+// A paired film graduates an advanced preview without changing its saved identity.
+const advancedMoves = advanced.map(move => {
+  const preview = !hasRotoEdgeAnimation(move);
+  const lesson = preview ? beltLabels[move.belt] + ' Shadow Preview' : positionLabels[move.starts[0]];
+  return { ...move, preview, lesson };
+});
+
+export const moves = [...guide, ...additions, ...advancedMoves];
+export const allMoves = [...starterMoves, ...moves];
+export const trainingStartPositions = [...new Set(moves.filter(move => !move.preview).flatMap(move => move.starts))];
 
 export const beltMoveCount = (belt) => moves.filter((move) => move.belt === belt && !move.preview).length;
 

@@ -1,4 +1,4 @@
-import { hasRotoEdgeAnimation } from './unreal/gameplayClips.js';
+import { hasRotoEdgeAnimation } from './data/rotoEdge.js';
 export { hasRotoEdgeAnimation };
 
 export const moveSurfaces = ['training', 'arena', 'insights'];

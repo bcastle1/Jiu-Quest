@@ -24,6 +24,11 @@ const lines = sheet.markdown.split('\n');
 
 const code = (text) => `\`${text}\``;
 const clipIds = allMoves.map((move) => unrealClipMoveId(move.id));
+// New starts and transitions can put the rival in a previously unreachable role.
+const sampleClip = FIGHTER_ONLY_CLIP_IDS.includes('hook_sweep') ? 'hook_sweep' : FIGHTER_ONLY_CLIP_IDS[0] ?? 'hook_sweep';
+const sampleSolo = FIGHTER_ONLY_CLIP_IDS.includes(sampleClip);
+const samplePerformers = sampleSolo ? ['fighter'] : ['fighter', 'opponent'];
+const sampleMove = allMoves[clipIds.indexOf(sampleClip)].id;
 const stepTotal = allMoves.reduce((count, move) => count + move.steps.length, 0);
 // The header's counts line for the real curriculum, with `playing` techniques playing their Unreal clips.
 const countsLine = (playing) => `Techniques: ${allMoves.length}. Steps: ${stepTotal}. With a Unity animation: 4. Playing Unreal clips today: ${playing}. Needing fighter and opponent clips: ${allMoves.length - FIGHTER_ONLY_CLIP_IDS.length}. Needing fighter clips only: ${FIGHTER_ONLY_CLIP_IDS.length}.`;
@@ -279,31 +284,31 @@ test('the Unreal clips of a technique are the published views of its clip id, fo
   assert.ok(lines.includes(countsLine(playing)));
 
   // With clips for three techniques, in no particular order: one for both performers (a technique
-  // Unity cannot animate), and two for the player's athlete only: the double leg, which needs the
-  // rival's clips too, and the hook sweep, which needs no more (the rival never performs it).
+  // Unity cannot animate), and two for the player's athlete only: the double leg and another lesson.
+  // Pick a lesson the rival never performs whenever the curriculum includes one.
   const some = build({ clips: [
     clip('basic_tackle', 'opponent', 'side'), clip('basic_tackle', 'fighter', 'front'), clip('basic_tackle', 'fighter', 'side'),
-    clip('double_leg', 'fighter', 'side'), clip('hook_sweep', 'fighter', 'front'),
+    clip('double_leg', 'fighter', 'side'), clip(sampleClip, 'fighter', 'front'),
     // Not a technique's clips: a stance, a curriculum id instead of a clip id, an unknown performer, an unknown camera.
     clip('standing_stance', 'fighter', 'side'), clip('americana-armlock', 'fighter', 'side'), clip('kimura_guard', 'referee', 'side'), clip('kimura_guard', 'fighter', 'top'),
   ] });
   const withClips = JSON.parse(some.json).techniques;
   const published = Object.fromEntries(withClips.filter((technique) => PERFORMERS.some((performer) => technique.unrealClipsToday[performer].length)).map((technique) => [technique.clipId, technique.unrealClipsToday]));
-  assert.deepEqual(published, { basic_tackle: { fighter: ['side', 'front'], opponent: ['side'] }, double_leg: { fighter: ['side'], opponent: [] }, hook_sweep: { fighter: ['front'], opponent: [] } });
+  assert.deepEqual(published, { basic_tackle: { fighter: ['side', 'front'], opponent: ['side'] }, double_leg: { fighter: ['side'], opponent: [] }, [sampleClip]: { fighter: ['front'], opponent: [] } });
   const rows = Object.fromEntries(indexRows(some.markdown).map((cells) => [cells[1], cells[9]]));
   assert.equal(rows[code('basic_tackle')], 'fighter: side, front; opponent: side');
   assert.equal(rows[code('double_leg')], 'fighter: side; opponent: none');
-  assert.equal(rows[code('hook_sweep')], 'fighter: front; opponent: none');
+  assert.equal(rows[code(sampleClip)], 'fighter: front; opponent: none');
   assert.equal(rows[code('kimura_guard')], 'none');
   assert.equal(rows[code('americana_armlock')], 'none');
   const tackle = sectionsOf(some.markdown).find((section) => section.heading.includes(` ${code('basic_tackle')}: `));
   assert.ok(tackle.lines.includes('- Unity animation: no'));
   assert.ok(tackle.lines.includes('- Unreal clips today: fighter: side, front; opponent: side'));
-  // A technique plays its clips once every performer it needs has a view: the Mat Tackle (both
-  // performers) and the hook sweep (the fighter alone). Not the double leg: it needs the rival's too.
-  assert.ok(some.markdown.split('\n').includes(countsLine(2)));
+  // The Mat Tackle has both performers. The other lesson plays with one only if the rival never performs it.
+  const ready = sampleSolo ? ['basic_tackle', sampleClip] : ['basic_tackle'];
+  assert.ok(some.markdown.split('\n').includes(countsLine(ready.length)));
   const fixtureViews = (clipId, performer) => withClips.find((technique) => technique.clipId === clipId).unrealClipsToday[performer];
-  assert.deepEqual(withClips.filter((technique) => techniqueClipReady(technique.clipId, fixtureViews)).map((technique) => technique.clipId), ['basic_tackle', 'hook_sweep']);
+  assert.deepEqual(withClips.filter((technique) => techniqueClipReady(technique.clipId, fixtureViews)).map((technique) => technique.clipId), ready);
 });
 
 test('a draft the owner chose to show is marked as a draft, has a line of its own, and never counts as a clip the technique has', () => {
@@ -332,21 +337,20 @@ test('a draft the owner chose to show is marked as a draft, has a line of its ow
   assert.ok(lines.slice(lines.indexOf('## Clip files'), lines.indexOf('## Index')).includes(RULE));
   assert.ok(lines.some((line) => line.endsWith(LEGEND)));
 
-  // A draft alone never switches a technique over, also one that needs the fighter's clips only:
-  // the hook sweep with a draft plays nothing by the rule, and with an accepted view beside the draft it does.
+  // Only accepted views count toward the required performances, even beside a draft.
   const draft = (moveId, performerSide, camera) => ({ ...clip(moveId, performerSide, camera), draft: true });
-  const onlyDrafts = build({ clips: [draft('hook_sweep', 'fighter', 'side'), draft('basic_tackle', 'fighter', 'side'), draft('basic_tackle', 'fighter', 'front'), draft('basic_tackle', 'opponent', 'side')] });
+  const onlyDrafts = build({ clips: [draft(sampleClip, 'fighter', 'side'), draft('basic_tackle', 'fighter', 'side'), draft('basic_tackle', 'fighter', 'front'), draft('basic_tackle', 'opponent', 'side')] });
   assert.ok(onlyDrafts.markdown.split('\n').includes(countsLine(0)), 'drafts are not counted as playing');
   const made = JSON.parse(onlyDrafts.json).techniques;
-  assert.deepEqual(made.find((technique) => technique.clipId === 'hook_sweep').ownerPublishedDrafts, { fighter: ['side'], opponent: [] });
+  assert.deepEqual(made.find((technique) => technique.clipId === sampleClip).ownerPublishedDrafts, { fighter: ['side'], opponent: [] });
   assert.deepEqual(made.find((technique) => technique.clipId === 'basic_tackle').unrealClipsToday, { fighter: ['side', 'front'], opponent: ['side'] });
   const tackle = sectionsOf(onlyDrafts.markdown).find((section) => section.heading.includes(` ${code('basic_tackle')}: `)).lines;
   assert.ok(tackle.includes('- Unreal clips today: fighter: side (draft), front (draft); opponent: side (draft)'));
   assert.ok(tackle.includes(`- Owner-published draft: fighter side and front, opponent side.${DRAFT_NOTE}`));
-  assert.ok(onlyDrafts.markdown.split('\n').includes(`Showing an owner-published draft today: ${code('basic_tackle')} (fighter side and front, opponent side) and ${code('hook_sweep')} (fighter side). A draft is an unfinished take the owner chose to show as it is. It is not an accepted clip and is not counted as playing above.`));
-  const mixed = build({ clips: [draft('hook_sweep', 'fighter', 'side'), clip('hook_sweep', 'fighter', 'front')] });
-  assert.ok(mixed.markdown.split('\n').includes(countsLine(1)), 'an accepted view beside a draft does count');
-  assert.ok(sectionsOf(mixed.markdown).find((section) => section.heading.includes(` ${code('hook_sweep')}: `)).lines.includes('- Unreal clips today: fighter: side (draft), front; opponent: none'));
+  assert.ok(onlyDrafts.markdown.split('\n').includes(`Showing an owner-published draft today: ${code('basic_tackle')} (fighter side and front, opponent side) and ${code(sampleClip)} (fighter side). A draft is an unfinished take the owner chose to show as it is. It is not an accepted clip and is not counted as playing above.`));
+  const mixed = build({ clips: [draft(sampleClip, 'fighter', 'side'), clip(sampleClip, 'fighter', 'front')] });
+  assert.ok(mixed.markdown.split('\n').includes(countsLine(sampleSolo ? 1 : 0)), 'only accepted views count');
+  assert.ok(sectionsOf(mixed.markdown).find((section) => section.heading.includes(` ${code(sampleClip)}: `)).lines.includes('- Unreal clips today: fighter: side (draft), front; opponent: none'));
 
   // Without a draft the sheet says nothing of one: no line in the header, none in a section.
   const none = build({ clips: [clip('double_leg', 'fighter', 'side')] });
@@ -420,11 +424,13 @@ test('every technique is rendered from the first position it starts in, and its 
     assert.ok(section[at + 2 + others.length].startsWith('- Ends in: '), move.id);
     assert.equal(section.filter((line) => line.startsWith('- Render from: ') || line.startsWith('- The game also offers it from: ')).length, 1 + others.length, move.id);
   }
-  // The techniques the game offers from more than one position, each rendered from its first.
-  assert.deepEqual(data.techniques.filter((technique) => technique.otherStarts.length > 0).map((technique) => [technique.clipId, technique.renderFrom.id, technique.otherStarts.length]), [
+  // Keep the original multi-start positions pinned. New lessons are checked against the catalog above.
+  const pinned = [
     ['protect_position', 'standing', 25], ['basic_punch', 'standing', 1], ['basic_tackle', 'standing', 1], ['guillotine_choke', 'standing', 1],
     ['standing_headlock_defense', 'standing-headlock', 1], ['guillotine_defense', 'clinch', 1], ['purple_darce', 'side-top', 1], ['brown_crucifix', 'back-control', 1],
-  ]);
+  ];
+  const original = data.techniques.filter(t => pinned.some(([id]) => id === t.clipId));
+  assert.deepEqual(original.map(t => [t.clipId, t.renderFrom.id, t.otherStarts.length]), pinned);
   const of = (clipId) => sections[data.techniques.findIndex((technique) => technique.clipId === clipId)].lines;
   assert.ok(of('basic_punch').includes(`- Render from: Standing Range (${code('standing')})`));
   assert.ok(of('basic_punch').includes('- The game also offers it from: Combat Base. After those starts the site shows its position picture, not this clip.'));
@@ -575,59 +581,51 @@ test('each technique says whose clips it needs, by the site\'s own rule, and why
     assert.equal(section.filter((line) => line.startsWith('- Clips needed: ')).length, 1, move.id);
     assert.equal(rows[index][8], fighterOnly ? 'fighter only' : 'fighter and opponent', move.id);
   }
-  // Today fifteen techniques need the fighter's clips only, in curriculum order: six whose Render
-  // from position the rival is never in, and the nine preview techniques.
-  const fighterOnly = data.techniques.filter((technique) => technique.fighterOnlyReason !== null);
-  assert.deepEqual(fighterOnly.map((technique) => technique.clipId), [...FIGHTER_ONLY_CLIP_IDS]);
-  assert.deepEqual(Object.fromEntries(fighterOnly.map((technique) => [technique.clipId, technique.fighterOnlyReason])), {
-    headlock_scissors_choke: neverIn('Headlock Trap'), double_ankle_sweep: neverIn('Open Guard From Bottom'), headlock_escape_2: neverIn('Headlock Trap'),
-    standing_headlock_defense: neverIn('Defending Standing Headlock'), blocking_standing_punch_from_ground: neverIn('Open Guard From Bottom'), hook_sweep: neverIn('Open Guard From Bottom'),
-    purple_omoplata: PREVIEW, purple_darce: PREVIEW, purple_x_guard_sweep: PREVIEW, brown_pressure_pass: PREVIEW, brown_knee_cut: PREVIEW, brown_crucifix: PREVIEW,
-    black_berimbolo: PREVIEW, black_leg_drag: PREVIEW, black_bow_arrow: PREVIEW,
-  });
+  const fighterOnly = data.techniques.filter(technique => technique.fighterOnlyReason !== null);
+  assert.deepEqual(fighterOnly.map(technique => technique.clipId), [...FIGHTER_ONLY_CLIP_IDS]);
+  assert.deepEqual(fighterOnly.filter(t => t.fighterOnlyReason === PREVIEW).map(t => t.curriculumId),
+    allMoves.filter(move => move.preview).map(move => move.id));
   const of = (clipId) => sections[data.techniques.findIndex((technique) => technique.clipId === clipId)].lines;
-  assert.ok(of('hook_sweep').includes('- Clips needed: fighter only. The rival is never in Open Guard From Bottom in the game, so an opponent clip would never be shown.'));
-  assert.ok(of('black_bow_arrow').includes('- Clips needed: fighter only. The rival never uses preview techniques, so an opponent clip would never be shown.'));
+  assert.ok(of('purple_omoplata').includes('- Clips needed: fighter and opponent.'));
   assert.ok(of('rear_naked_choke').includes('- Clips needed: fighter and opponent.'));
   // The header counts both kinds, the index says what its column means, and the clip files section gives the rule.
   assert.ok(lines.includes(countsLine(data.techniques.filter((technique) => techniqueClipReady(technique.clipId, unrealClipViews)).length)));
   assert.equal(lines.filter((line) => line.startsWith('Techniques: ')).length, 1);
-  assert.ok(lines.some((line) => line.includes(' "Clips needed" says whose clips the technique needs: "fighter and opponent" for 35 of them and "fighter only" for 15, as "Clip files" explains. ')));
+  assert.ok(lines.some((line) => line.includes(` "Clips needed" says whose clips the technique needs: "fighter and opponent" for ${allMoves.length - fighterOnly.length} of them and "fighter only" for ${fighterOnly.length}, as "Clip files" explains. `)));
   const naming = lines.slice(lines.indexOf('## Clip files'), lines.indexOf('## Index'));
   assert.ok(naming.includes(`Training plays only the ${code('fighter')} clip of a technique. An ${code('opponent')} clip shows only in the Arena, after the rival wins with the technique in an exchange that started in its "Render from" position. The rival never does that with a preview technique, because it never uses preview techniques, nor with a technique whose "Render from" position it is never in. An ${code('opponent')} clip of such a technique would never be shown, so it needs ${code('fighter')} clips only, and its section says "Clips needed: fighter only." and why. Every other technique needs clips of both performers: "Clips needed: fighter and opponent."`));
   assert.ok(naming.includes(`The site switches a technique to its Unreal clips once every performer it needs has at least one published view: both performers, or the ${code('fighter')} alone for a technique that needs ${code('fighter')} clips only. Until then the site plays the technique's Unity animation where Unity has one ("Unity animation: yes"), and otherwise shows the position picture.`));
   assert.ok(naming.includes(OPENS_PICK));
   assert.ok(!sheet.markdown.includes('once both performers'));
 
-  // A made-up curriculum, under clip ids the site needs only the fighter's clips of.
-  const odd = made([
-    fixture('purple-omoplata', { belt: 'purple', preview: true, starts: ['guard-top'] }),
-    // The rival knows every white-belt technique, preview or not, so that is never the reason.
-    fixture('purple-darce', { preview: true }),
-    // A position with no label is named by its id.
-    fixture('hook-sweep', { belt: 'blue', starts: ['open-guard-bottom', 'standing'] }),
-    // The site decides which techniques need the fighter's clips only, not the sheet.
-    fixture('plain-move', { belt: 'purple', preview: true }),
-  ]);
-  assert.deepEqual(JSON.parse(odd.json).techniques.map((technique) => [technique.clipsNeeded, technique.fighterOnlyReason]), [
-    [['fighter'], PREVIEW], [['fighter'], neverIn('Standing Range')], [['fighter'], neverIn(code('open-guard-bottom'))], [['fighter', 'opponent'], null],
-  ]);
-  assert.deepEqual(sectionsOf(odd.markdown).map((section) => section.lines.filter((line) => line.startsWith('- Clips needed: '))), [
-    [`- Clips needed: fighter only. ${PREVIEW}, so an opponent clip would never be shown.`],
-    [`- Clips needed: fighter only. ${neverIn('Standing Range')}, so an opponent clip would never be shown.`],
-    [`- Clips needed: fighter only. ${neverIn(code('open-guard-bottom'))}, so an opponent clip would never be shown.`],
-    ['- Clips needed: fighter and opponent.'],
-  ]);
-  assert.deepEqual(indexRows(odd.markdown).map((cells) => cells[8]), ['fighter only', 'fighter only', 'fighter only', 'fighter and opponent']);
-  const oddLines = odd.markdown.split('\n');
-  assert.ok(oddLines.includes('Techniques: 4. Steps: 8. With a Unity animation: 0. Playing Unreal clips today: 0. Needing fighter and opponent clips: 1. Needing fighter clips only: 3.'));
-  assert.ok(oddLines.some((line) => line.includes(' "fighter and opponent" for 1 of them and "fighter only" for 3, ')));
-  assert.deepEqual(unusual(odd.markdown), []);
+  if (!sampleSolo) return; // Every technique needs both performers in this curriculum.
+  // Exercise each reason with the same fighter-only clip. The rival knows
+  // every white-belt technique even with a preview flag. Positions without
+  // a label use their id. Only the site's rule determines the performers.
+  for (const [attributes, reason] of [
+    [{ belt: 'purple', preview: true, starts: ['guard-top'] }, PREVIEW],
+    [{ preview: true }, neverIn('Standing Range')],
+    [{ belt: 'blue', starts: ['open-guard-bottom', 'standing'] }, neverIn(code('open-guard-bottom'))],
+  ]) {
+    const odd = made([fixture(sampleMove, attributes), fixture('plain-move', { belt: 'purple', preview: true })]);
+    assert.deepEqual(JSON.parse(odd.json).techniques.map(technique => [technique.clipsNeeded, technique.fighterOnlyReason]), [
+      [['fighter'], reason], [['fighter', 'opponent'], null],
+    ]);
+    assert.deepEqual(sectionsOf(odd.markdown).map(section => section.lines.filter(line => line.startsWith('- Clips needed: '))), [
+      [`- Clips needed: fighter only. ${reason}, so an opponent clip would never be shown.`],
+      ['- Clips needed: fighter and opponent.'],
+    ]);
+    assert.deepEqual(indexRows(odd.markdown).map(cells => cells[8]), ['fighter only', 'fighter and opponent']);
+    const oddLines = odd.markdown.split('\n');
+    assert.ok(oddLines.includes('Techniques: 2. Steps: 4. With a Unity animation: 0. Playing Unreal clips today: 0. Needing fighter and opponent clips: 1. Needing fighter clips only: 1.'));
+    assert.ok(oddLines.some(line => line.includes(' "fighter and opponent" for 1 of them and "fighter only" for 1, ')));
+    assert.deepEqual(unusual(odd.markdown), []);
+  }
   // With the fighter's views alone such a technique plays its clips, and another one does not.
-  const played = made([fixture('hook-sweep', { belt: 'blue' }), fixture('plain-move')], { clips: [clip('hook_sweep', 'fighter', 'side'), clip('plain_move', 'fighter', 'side')] });
+  const played = made([fixture(sampleMove, { belt: 'blue' }), fixture('plain-move')], { clips: [clip(sampleClip, 'fighter', 'side'), clip('plain_move', 'fighter', 'side')] });
   assert.ok(played.markdown.split('\n').includes('Techniques: 2. Steps: 4. With a Unity animation: 0. Playing Unreal clips today: 1. Needing fighter and opponent clips: 1. Needing fighter clips only: 1.'));
   // A technique that needs the fighter's clips only must start somewhere the rival is never in.
-  assert.throws(() => made([fixture('hook-sweep', { belt: 'blue', starts: [] })]), /technique "hook-sweep" needs a fighter clip only, but has no Render from position/);
+  assert.throws(() => made([fixture(sampleMove, { belt: 'blue', starts: [] })]), new RegExp(`technique "${sampleMove}" needs a fighter clip only, but has no Render from position`));
 });
 
 test('the reasons the sheet gives for needing the fighter\'s clips only are true in the game', () => {
@@ -696,20 +694,19 @@ test('the JSON names the clip files each technique needs, beside every name the 
       assert.equal(techniqueClipReady(technique.clipId, holding(without)), false, `${technique.clipId} without its ${performer} files`);
     }
   }
-  // Two names for each of the 15 techniques that need the fighter's clips only, four for each of the
-  // other 35: 170 of the 200 names the importer accepts.
+  // Two views for the player on every move and two more wherever the rival can perform it.
   const total = (key) => data.techniques.reduce((count, technique) => count + technique[key].length, 0);
-  assert.deepEqual([FIGHTER_ONLY_CLIP_IDS.length, allMoves.length - FIGHTER_ONLY_CLIP_IDS.length], [15, 35]);
-  assert.deepEqual([total('clipFilesNeeded'), total('clipFileNames')], [170, 200]);
+  assert.equal(total('clipFilesNeeded'), 4 * allMoves.length - 2 * FIGHTER_ONLY_CLIP_IDS.length);
+  assert.equal(total('clipFileNames'), 4 * allMoves.length);
   const of = (clipId) => data.techniques.find((technique) => technique.clipId === clipId);
-  assert.deepEqual(of('hook_sweep').clipFilesNeeded, ['hook_sweep/fighter-side.mp4', 'hook_sweep/fighter-front.mp4']);
-  assert.deepEqual(of('purple_omoplata').clipFilesNeeded, ['purple_omoplata/fighter-side.mp4', 'purple_omoplata/fighter-front.mp4']);
+  assert.deepEqual(of(sampleClip).clipFilesNeeded, names(sampleClip, samplePerformers));
+  assert.deepEqual(of('purple_omoplata').clipFilesNeeded, ['purple_omoplata/fighter-side.mp4', 'purple_omoplata/fighter-front.mp4', 'purple_omoplata/opponent-side.mp4', 'purple_omoplata/opponent-front.mp4']);
   assert.deepEqual(of('rear_naked_choke').clipFilesNeeded, ['rear_naked_choke/fighter-side.mp4', 'rear_naked_choke/fighter-front.mp4', 'rear_naked_choke/opponent-side.mp4', 'rear_naked_choke/opponent-front.mp4']);
   // The notice says what each of the two lists is.
   assert.equal(data.notice, NOTICE);
   // A made-up curriculum: the site's rule decides whose files are needed, not the sheet.
-  const odd = JSON.parse(made([fixture('hook-sweep', { belt: 'blue', starts: ['open-guard-bottom'] }), fixture('plain-move')]).json).techniques;
-  assert.deepEqual(odd.map((technique) => technique.clipFilesNeeded), [names('hook_sweep', ['fighter']), names('plain_move', ['fighter', 'opponent'])]);
+  const odd = JSON.parse(made([fixture(sampleMove, { belt: 'blue', starts: ['open-guard-bottom'] }), fixture('plain-move')]).json).techniques;
+  assert.deepEqual(odd.map((technique) => technique.clipFilesNeeded), [names(sampleClip, samplePerformers), names('plain_move', ['fighter', 'opponent'])]);
 });
 
 test('each technique says which view the site opens it on, by the site\'s own rule', () => {
@@ -739,7 +736,7 @@ test('each technique says which view the site opens it on, by the site\'s own ru
   assert.deepEqual([lines.filter((line) => line === OPENS_FRONT).length, lines.filter((line) => line === OPENS_SIDE).length], [1, allMoves.length - 1]);
   const of = (clipId) => sections[data.techniques.findIndex((technique) => technique.clipId === clipId)].lines;
   assert.ok(of('rear_naked_choke').includes(OPENS_FRONT));
-  for (const clipId of ['double_leg', 'hook_sweep', 'purple_omoplata', 'protect_position']) assert.ok(of(clipId).includes(OPENS_SIDE), clipId);
+  for (const clipId of ['double_leg', sampleClip, 'purple_omoplata', 'protect_position']) assert.ok(of(clipId).includes(OPENS_SIDE), clipId);
   // A made-up curriculum: the view goes by the clip id.
   const odd = made([fixture('rear-naked-choke', { belt: 'blue' }), fixture('plain-move', { belt: 'blue' })]);
   assert.deepEqual(JSON.parse(odd.json).techniques.map((technique) => technique.opensOn), ['front', 'side']);

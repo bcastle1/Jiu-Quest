@@ -6,7 +6,8 @@ import { readFile, mkdir, stat, writeFile, rename } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { arch, cpus, platform, release, totalmem } from 'node:os';
 import { chromium } from 'playwright';
-import { moves as curriculumMoves } from '../src/data/curriculum.js';
+import { blueBeltPositionGroups, moves as curriculumMoves } from '../src/data/curriculum.js';
+import { groupTechniques } from '../src/data/techniqueSteps.js';
 import { installUnityStartupTelemetry } from './unity_startup_telemetry.mjs';
 import { serveBrowserAsset, preparePreviewAssets, createBrowserAssetTrace } from './browser_asset_response.mjs';
 import { runnerNetwork } from './runner_network.mjs';
@@ -423,7 +424,9 @@ try {
   await page.goto(`${base}/?engine=snapshot`); await page.getByRole('button', { name: 'Training', exact: true }).click(); await page.getByRole('heading', { name: 'Position reference', exact: true }).waitFor(); assert.equal(await page.locator('.unity-stage').count(), 0);
   checks.push('Explicit ?engine=unity enables supported Training animations; unsupported lessons dispose the player; explicit snapshot rollback works.');
   const blueMoves = curriculumMoves.filter(move => move.belt === 'blue');
-  assert.equal(await page.locator('.technique-group').count(), 13);
+  const groups = groupTechniques(blueMoves, blueBeltPositionGroups);
+  assert.deepEqual(await page.locator('.technique-group').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))),
+    groups.map(group => group.label));
   assert.equal(await page.locator('.move-list .move-row').count(), blueMoves.length);
   assert.doesNotMatch(await page.locator('.training-grid').innerText(), /Lesson\s*\d|BBQD/i);
   for (const technique of blueMoves) {
@@ -443,7 +446,7 @@ try {
     assert.ok(await page.locator('.step-line p strong').evaluateAll(nodes => nodes.every(node => Number(getComputedStyle(node).fontWeight) >= 700)));
     assert.deepEqual((await page.locator('.test-panel .order-card > p').allTextContents()).sort(), [...technique.steps].sort());
   }
-  checks.push('All blue-belt techniques including Hip Toss render the expected steps, numbering and emphasis. All 13 starting positions and shuffled sequences match.');
+  checks.push(`All ${blueMoves.length} blue-belt techniques render the expected steps, numbering and emphasis. All ${groups.length} starting positions and shuffled sequences match.`);
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
   await page.getByLabel('Your starting position', { exact: true }).selectOption('open-guard-bottom');
   await page.getByRole('button', { name: 'Position Start', exact: true }).click();

@@ -50,7 +50,22 @@ async function login(code, ip, verifier, secret) {
   return { status: 200, body: { token: expires + '.' + signature(expires, secret) } };
 }
 
-export function settingsHandler({ read, write, catalog, env = process.env }) {
+// Keep existing edits independent of Pages. Only authenticated saves with
+// newer IDs need a copy of the catalog from the published game.
+export async function publishedMoveIds(request = fetch) {
+  const response = await request('https://jiuquest.com/move-ids.json', {
+    cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error('Game catalog unavailable');
+  const ids = await response.json();
+  if (!Array.isArray(ids) || !ids.length || !ids.every(id => typeof id === 'string'
+    && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) && !Object.hasOwn(Object.prototype, id))) {
+    throw new Error('Invalid game catalog');
+  }
+  return ids;
+}
+
+export function settingsHandler({ read, write, catalog, loadMoveIds, env = process.env }) {
   return async function handler(req, res) {
     const reply = (status, body = {}) => res.status(status).json(body);
     const origin = req.headers.origin;
@@ -87,7 +102,14 @@ export function settingsHandler({ read, write, catalog, env = process.env }) {
       }
       if (!signedIn(req.headers.authorization, secret)) return reply(401);
       const { availability, arenaSeconds, defaultArenaMode: mode, version } = req.body ?? {};
-      if (!Number.isSafeInteger(version) || version < 0 || !validChanges(availability, catalog)) return reply(400);
+      if (!Number.isSafeInteger(version) || version < 0 || !isObject(availability)) return reply(400);
+      let allowed = catalog;
+      if (loadMoveIds && Object.keys(availability).some(id => !Object.hasOwn(catalog, id))) {
+        const ids = await loadMoveIds();
+        const published = Object.fromEntries(ids.map(id => [id, ['training', 'arena', 'insights']]));
+        allowed = { ...published, ...catalog };
+      }
+      if (!validChanges(availability, allowed)) return reply(400);
       if (arenaSeconds !== undefined && !validArenaSeconds(arenaSeconds)) return reply(400);
       if (mode !== undefined && !validArenaMode(mode)) return reply(400);
       const current = await read();

@@ -8,15 +8,16 @@ import { unrealClipMoveId } from '../src/unreal/techniqueIds.js';
 import { studyLook } from '../src/unreal/studyCast.js';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
 import native from '../src/unreal/animationSkinColors.json' with { type: 'json' };
-import studies from '../src/unreal/techniqueStudies.json' with { type: 'json' };
+import { pairedStudies } from '../src/data/rotoEdge.js';
 
 const tones = ['#eaba97', '#d99b71', '#b27c58', '#916346', '#724a32', '#563624'];
 const swatches = customizationOptions.skinTones;
 const rgb = hex => [...Buffer.from(hex.slice(1), 'hex')];
 
 test('all fitted techniques keep the selected complexion with the fighter in either role', () => {
-  const slugs = [...studies.map(({ slug }) => slug), 'straight-armlock-mount'];
-  assert.equal(new Set(slugs).size, 20);
+  const slugs = pairedStudies.map(study => study.slug);
+  const packed = Object.keys(assets).filter(id => id.startsWith('take-'));
+  assert.deepEqual(slugs.map(slug => 'take-' + slug).sort(), packed.sort(), 'each packed motion has exactly one study');
   assert.equal(swatches.length, tones.length);
   for (const slug of slugs) for (const side of ['fighter', 'opponent']) {
     const [clip] = gameplayClipViews(unrealClipMoveId(slug), side);

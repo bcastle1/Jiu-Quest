@@ -1,6 +1,16 @@
 # JiuQuest Unreal technique player
 
-Unreal Engine 5.9 and the inline Three.js player share 20 paired techniques, each recorded at 24 fps. The mounted armbar runs for 321 frames.
+Unreal Engine 5.9 and the inline Three.js player share the same paired techniques, each recorded at 24 fps. The mounted armbar runs for 321 frames.
+
+## Register a technique
+
+Add one entry to [Tools/rotoedge.json](Tools/rotoedge.json) before importing a delivery. Key it by the exact curriculum ID. Set `folder` to the delivery folder without its version suffix, `performer` to the active character number (1 or 2) and `title` to the viewer title. The mounted Straight Arm Lock keeps its separate import.
+
+- For an existing lesson or preview, use the existing ID. The game reuses the steps, scoring rules, belt and saved reps. A paired animation makes a preview a full lesson.
+- For a new ID, follow the `hip-toss` entry. Supply `technique` with its `scenario`, ordered `steps`, `category`, `starts`, `endsIn` and `weight` (1 through 100). Use the animation's starting position first. Each step can be plain text or a pair containing the bold cue and the remaining text including its leading space. Choose positions and categories from [the curriculum](../../src/data/curriculum.js). Use `null` for a finish that keeps the starting position. The belt defaults to blue and the Training group defaults to the first start.
+- Keep the ID when replacing an animation. Use a new ID for a distinct technique. The importer preserves other local takes when adding a partial delivery. A complete build needs both athletes for every registered animation.
+
+Pack and publish the media with the game as described below. The release checks for a single scored lesson and both performances of every registered technique. Training, Arena and Insights default to enabled independently. Published Admin choices take precedence. The Arena still requires five clean reps and a compatible position.
 
 ## Build the technique library
 

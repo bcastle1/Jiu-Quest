@@ -1856,9 +1856,11 @@ function Training({
 
 function ProgressLab({ fighter, beltStatus, insightsMoves }) {
   const blue = visibleBlueProgress(fighter, insightsMoves);
-  const previewLabel = belt => {
-    const count = insightsMoves.filter(move => move.belt === belt && move.preview).length;
-    return count === 1 ? '1 preview move' : `${count} preview moves`;
+  const progressLabel = belt => {
+    const visible = insightsMoves.filter(move => move.belt === belt);
+    const full = visible.filter(move => !move.preview);
+    if (full.length) return full.filter(move => isMoveUnlocked(fighter, move)).length + '/' + full.length + ' learned';
+    return visible.length === 1 ? '1 preview move' : visible.length ? visible.length + ' preview moves' : 'No visible moves';
   };
   const currentBeltIndex = BELTS.indexOf(beltStatus.belt);
   return (
@@ -1886,7 +1888,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves }) {
                 ? `${beltStatus.stripes}/4 stripes`
                 : belt === "blue"
                   ? blue.total ? `${blue.learned}/${blue.total} learned` : "No visible moves"
-                  : previewLabel(belt)}
+                  : progressLabel(belt)}
             </small>
           </div>
         ))}
