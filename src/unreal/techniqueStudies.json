@@ -30,6 +30,16 @@
     "styled": true
   },
   {
+    "slug": "elbow-escape-fish-hook",
+    "title": "Elbow Escape with Fish Hook",
+    "frames": 324,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": true
+  },
+  {
     "slug": "elevator-sweep",
     "title": "Elevator Sweep",
     "frames": 161,
@@ -43,6 +53,16 @@
     "slug": "guillotine-choke",
     "title": "Guillotine Choke",
     "frames": 97,
+    "fps": 24,
+    "width": 1280,
+    "height": 720,
+    "poster": true,
+    "styled": true
+  },
+  {
+    "slug": "guillotine-defense",
+    "title": "Guillotine Defense",
+    "frames": 211,
     "fps": 24,
     "width": 1280,
     "height": 720,

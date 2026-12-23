@@ -14,9 +14,9 @@ const tones = ['#eaba97', '#d99b71', '#b27c58', '#916346', '#724a32', '#563624']
 const swatches = customizationOptions.skinTones;
 const rgb = hex => [...Buffer.from(hex.slice(1), 'hex')];
 
-test('all 18 techniques keep the selected complexion with the fighter in either role', () => {
+test('all fitted techniques keep the selected complexion with the fighter in either role', () => {
   const slugs = [...studies.map(({ slug }) => slug), 'straight-armlock-mount'];
-  assert.equal(new Set(slugs).size, 18);
+  assert.equal(new Set(slugs).size, 20);
   assert.equal(swatches.length, tones.length);
   for (const slug of slugs) for (const side of ['fighter', 'opponent']) {
     const [clip] = gameplayClipViews(unrealClipMoveId(slug), side);

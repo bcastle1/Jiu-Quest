@@ -168,7 +168,7 @@ try {
   assert.ok(await publishButton.isDisabled());
   // The mounted arm lock has its own film index.
   const playable = new Set([...studies.map(study => study.slug), 'straight-armlock-mount']);
-  assert.equal(playable.size, 18);
+  assert.equal(playable.size, 20);
   assert.equal(allMoves.length, 50);
   const defaults = await page.getByRole('switch').evaluateAll(nodes => Object.fromEntries(
     nodes.map(node => [node.getAttribute('aria-label'), node.getAttribute('aria-checked')]),
@@ -179,12 +179,12 @@ try {
     assert.equal(defaults[label], String(playable.has(move.id)), label);
   }
   assert.deepEqual(await page.locator('.availability-scroll thead th:not(:first-child) small').allTextContents(),
-    ['18 on', '18 on', '18 on']);
+    Array(3).fill(playable.size + ' on'));
   const animation = page.getByRole('combobox', { name: 'Filter moves by animation' });
   await animation.selectOption('rotoedge');
-  assert.equal(await page.locator('.availability-scroll tbody tr').count(), 18);
+  assert.equal(await page.locator('.availability-scroll tbody tr').count(), playable.size);
   await animation.selectOption('none');
-  assert.equal(await page.locator('.availability-scroll tbody tr').count(), 32);
+  assert.equal(await page.locator('.availability-scroll tbody tr').count(), allMoves.length - playable.size);
   await animation.selectOption('');
   await toggle(choke, 'Training').click();
   assert.equal(published.version, 0, 'editing a draft must not publish');
@@ -227,7 +227,7 @@ try {
   assert.doesNotMatch(outcome, /Protect Your Position|undefined|null/);
   await go('Insights');
   await insight.getByText('7/50').waitFor();
-  assert.equal(await page.locator('.progress-row').count(), 18);
+  assert.equal(await page.locator('.progress-row').count(), playable.size);
 
   await admin();
   const custom = { easy: 48, traditional: 24, legendary: 6 };

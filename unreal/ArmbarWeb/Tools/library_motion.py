@@ -34,6 +34,8 @@ TAKES = {
     "Omoplata": ("purple-omoplata", 2),
     "Triangle_Choke": ("triangle-choke", 2),
     "Guilletine_Choke": ("guillotine-choke", 1),
+    "Guillotine_Defense": ("guillotine-defense", 2),
+    "Elbow_Escape_with_Leg_Hook_from_Guard": ("elbow-escape-fish-hook", 2),
     "Rear_Naked_Choke": ("rear-naked-choke", 1),
     "Straight_Armlock_from_Guard": ("straight-armlock-guard", 2),
     "Headlock_Escape_from_Ground": ("headlock-escape-2", 2),
@@ -172,7 +174,7 @@ def orient_head(rotation, goal, slug, actor):
         clearance = smooth(.19, .48, np.linalg.norm(goal, axis=-1))
         available = smooth(-.94, -.18, alignment)
         limit = (12 + 18 * clearance + 8 * smooth(.77, .96, t / len(t))) * available
-        if slug in ("rear-naked-choke", "guillotine-choke", "triangle-choke",
+        if slug in ("rear-naked-choke", "guillotine-choke", "guillotine-defense", "triangle-choke",
                     "headlock-escape-2", "standing-headlock-defense"):
             limit *= .64 + .36 * clearance
     swing = turn(facing, goal, limit)
@@ -420,6 +422,41 @@ def trap_roll(a, b):
     b.pos["calf_r"] += release * [.04, 0, -.003]
 
 
+def fish_hook(a, b):
+    """Keep the wrapping arm behind the partner's head during guard recovery."""
+    t = np.arange(a.frames)
+    left = smooth(133, 146, t) * (1 - smooth(231, 254, t))
+    right = smooth(263, 284, t)
+    # The gi and hair occupy more space than the source rig. As the near
+    # arm circles the neck, allow the posted partner to extend the neck.
+    head = b.pos["Head"].copy()
+    shift = np.maximum(left, right)[:, None] * [.006, -.016, .044]
+    b.pos["Head"] += shift
+    b.pos["neck_01"] += .36 * shift
+
+    def wrap(side, amount, elbow_target, hand_target):
+        upper, lower, hand = [part + "_" + side for part in ("upperarm", "lowerarm", "hand")]
+        shoulder = a.pos[upper]
+        elbow = a.pos[lower].copy()
+        wrist = a.pos[hand].copy()
+        # Swing both links about their own pivots without stretching them.
+        def reach(start, original, target, length):
+            direction = mix(original, target, amount[:, None]) - start
+            return start + unit(direction) * np.linalg.norm(length, axis=1, keepdims=True)
+
+        bend = reach(shoulder, elbow, elbow_target, elbow - shoulder)
+        grip = reach(bend, wrist, hand_target, wrist - elbow)
+        a.rot[upper] = turn(elbow - shoulder, bend - shoulder, 100) @ a.rot[upper]
+        a.shift_hand(side, grip - wrist)
+        a.pos[lower] = bend
+
+    settle = smooth(139, 151, t)[:, None]
+    # Sweep outside the head, then settle the forearm across the nape.
+    wrap("l", left, head + mix(np.array([-.26, .04, -.09]), [-.14, .15, -.135], settle),
+         head + mix(np.array([-.26, .27, -.06]), [.095, .135, -.145], settle))
+    wrap("r", right, head + [.255, .015, .015], head + [.075, .14, -.095])
+
+
 def bake(rig, slug, pair):
     data = [load_actor(*pair[i]) for i in range(2)]
     if len(data[0][1]["Root_M"]) != len(data[1][1]["Root_M"]):
@@ -438,6 +475,8 @@ def bake(rig, slug, pair):
     else:
         hand_contact(a, b)
         hand_contact(b, a)
+        if slug == "elbow-escape-fish-hook":
+            fish_hook(a, b)
     for actor in (a, b):
         rig.fit_mat(actor)
     out = np.concatenate([a.palette(), b.palette()], axis=1)[:, :, AXES, :][..., [0, 2, 1, 3]]

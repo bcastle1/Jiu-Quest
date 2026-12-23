@@ -1,6 +1,6 @@
 # JiuQuest Unreal technique player
 
-Unreal Engine 5.9 and the inline Three.js player share 18 paired techniques, each recorded at 24 fps. The mounted armbar runs for 321 frames.
+Unreal Engine 5.9 and the inline Three.js player share 20 paired techniques, each recorded at 24 fps. The mounted armbar runs for 321 frames.
 
 ## Build the technique library
 
@@ -32,7 +32,7 @@ node tools/publish_straight_arm_lock_film.mjs --pin-study
 python unreal/ArmbarWeb/Tools/build_study_skin_masks.py
 ~~~
 
-The final command uses a temporary Unreal capture to identify each fighter's visible skin in every frame. Keep the resulting 36 small PNG sheets with their matching films. The in-game video fallback uses them to tint the face, neck, hands and feet as the fighters move. Rerun this command whenever the motion, camera or skin coverage changes. The 3D players share the portrait and body colors baked by the wardrobe packer.
+The final command uses a temporary Unreal capture to identify each fighter's visible skin in every frame. Keep the resulting 40 small PNG sheets with their matching films, one for each performer assignment. The in-game video fallback uses them to tint the face, neck, hands and feet as the fighters move. Rerun this command whenever the motion, camera or skin coverage changes. The 3D players share the portrait and body colors baked by the wardrobe packer.
 
 ## Published viewer
 

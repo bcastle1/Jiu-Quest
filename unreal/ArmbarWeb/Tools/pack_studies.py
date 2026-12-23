@@ -30,6 +30,8 @@ TITLES = {
     "purple-omoplata": "Omoplata",
     "triangle-choke": "Triangle Choke",
     "guillotine-choke": "Guillotine Choke",
+    "guillotine-defense": "Guillotine Defense",
+    "elbow-escape-fish-hook": "Elbow Escape with Fish Hook",
     "rear-naked-choke": "Rear Naked Choke",
     "straight-armlock-guard": "Straight Arm Lock from Guard",
     "headlock-escape-2": "Headlock Escape from Ground",
@@ -63,6 +65,9 @@ def angle(asset, motion, name):
         return 18, 16
     if name == "trap-roll-escape":
         return 153, 24
+    if name == "elbow-escape-fish-hook":
+        # See the near ankle lift and the lower leg slide underneath it.
+        return 185, 23
     if name == MOUNT:
         return 25, 32
     xyz = joints(asset, motion[::4])

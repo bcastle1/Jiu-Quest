@@ -71,7 +71,12 @@ test("an NPC sweep from bottom puts the NPC on top", () => {
 });
 
 test("elbow escapes recover bottom guard without making the winner top", () => {
-  for (const [start, technique] of [["mount-bottom", "elbow-escape-mount"], ["side-bottom", "elbow-escape-side"]]) {
+  for (const [start, technique] of [
+    ["mount-bottom", "elbow-escape-mount"],
+    ["mount-bottom", "elbow-escape-fish-hook"],
+    ["side-bottom", "elbow-escape-side"],
+  ]) {
+    assert.equal(move(technique).starts[0], start);
     for (const actorSide of ["fighter", "opponent"]) {
       const before = createArenaState(start, actorSide);
       const after = resolveArenaOutcome(before, move(technique), actorSide);
