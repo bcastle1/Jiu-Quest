@@ -9,7 +9,7 @@ from gi_bends import knee_weights, sleeve_weights
 from gi_hips import hem_weights, hip_weights
 from gi_shoulders import blend_shoulders
 from gi_collar import fit_collar
-from gi_upper_arms import fit_upper_arms
+from gi_upper_arms import drape_sleeves, fit_upper_arms
 from pack_armbar import AXES, Armbar, ROOT
 
 OPENING = ROOT.parents[1] / "public/assets/orbit/straight-arm-lock-opening.glb"
@@ -56,6 +56,7 @@ def fitted(rig, name, key):
             fit_upper_arms(adjusted, normals, tri)
             blend_shoulders(adjusted, normals, j, w, tri)
             hem_weights(rig, adjusted, j, w)
+            drape_sleeves(adjusted, normals, tri, shadow)
             n[:, AXES] = normals
         changed = (adjusted != rest).any(axis=1)
         p[changed] = adjusted[changed][:, AXES] / 100

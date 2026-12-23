@@ -107,6 +107,8 @@ def main():
     grips = Grips(rig, sleeves, DATA / "Wardrobe", grip_surfaces)
     upper = PairedSleeves(rig, grip_surfaces["upper-sleeves"], faces)
     sleeve_grips = Grips(rig, upper, DATA / "Wardrobe")
+    draped = PairedSleeves(rig, grip_surfaces["draped"], faces)
+    cloth_grips = Grips(rig, draped, DATA / "Wardrobe")
     print(f"Packed {len(inventory)} wardrobe parts", flush=True)
     for row in studies + [dict(slug=MOUNT, title="Straight Arm Lock")]:
         slug = row["slug"]
@@ -137,6 +139,10 @@ def main():
             # turn. Use the final hem weights and shoulder blend here.
             dressed = Grips(rig, sleeves, DATA / "Wardrobe")
             dressed.finish(palette[153:176], precise=True, posture=True)
+        # Check both hands, both sleeves and mat clearance against the
+        # finished folds once the path of the grip has been established.
+        cloth_grips.finish(palette, opening=slug == MOUNT, precise=True, posture=True,
+                           fish_hook=slug == "elbow-escape-fish-hook")
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

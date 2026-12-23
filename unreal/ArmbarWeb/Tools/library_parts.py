@@ -10,7 +10,7 @@ from gi_bends import ARMS, LEGS, knee_weights, sleeve_weights
 from gi_hips import hem_weights, hip_weights
 from gi_shoulders import blend_shoulders
 from gi_collar import fit_collar
-from gi_upper_arms import fit_upper_arms
+from gi_upper_arms import drape_sleeves, fit_upper_arms
 from jacket_back import smooth_jacket
 from library_heads import SKIN_MIDTONE, head_parts
 from library_style import _block, _head, _patch
@@ -131,6 +131,9 @@ def build_wardrobe(rig, inventory, *, grip_surfaces=None):
                     grip_surfaces["upper-sleeves"] = v.copy()
                 blend_shoulders(v["position"], v["normal"], v["joints"], v["weights"], jacket_faces)
                 hem_weights(rig, v["position"], v["joints"], v["weights"])
+                drape_sleeves(v["position"], v["normal"], jacket_faces, v["rgba"])
+                if grip_surfaces is not None:
+                    grip_surfaces["draped"] = v
             elif name == "pants":
                 pants = v = v.copy()
                 knee_weights(rig, v["position"], v["joints"], v["weights"])

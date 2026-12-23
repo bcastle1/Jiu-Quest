@@ -57,6 +57,32 @@ for (const [side, sign, arm, bend] of [['left', 1, 6, 16], ['right', -1, 30, 40]
     }
   });
 
+  test(side + ' gi drapes over the upper arm and folds at the shoulder and elbow', () => {
+    const shoulderSlopes = [], elbowSlopes = [], radii = [];
+    for (let p = 8; p < 8 + jacket.readUInt32LE(0) * 52; p += 52) {
+      const x = sign * jacket.readFloatLE(p);
+      const y = jacket.readFloatLE(p + 4) + 39.25, z = jacket.readFloatLE(p + 8) - 141.8;
+      const nx = sign * jacket.readFloatLE(p + 12);
+      const ny = jacket.readFloatLE(p + 16), nz = jacket.readFloatLE(p + 20);
+      // Sample both visible flanks of the sleeve, excluding the lining.
+      if (x < 20 || x > 49 || z < -13 || Math.abs(y) > 5 || y*ny + z*nz < 3) continue;
+      assert.ok(Math.abs(Math.hypot(nx, ny, nz) - 1) < .001, 'invalid sleeve normal');
+      if (x <= 30) shoulderSlopes.push(nx);
+      if (x >= 37) elbowSlopes.push(nx);
+      if (x >= 32 && x < 37) radii.push(Math.hypot(y, z));
+    }
+    // Check a spread of opposing slopes. A simple taper or a single
+    // sharp edge should not count as gathered fabric.
+    for (const slopes of [shoulderSlopes, elbowSlopes]) {
+      slopes.sort((a, b) => a - b);
+      const k = Math.floor(slopes.length * .05);
+      assert.ok(slopes.length > 80 && slopes[k] < -.15 && slopes.at(-1-k) > .30);
+    }
+    radii.sort((a, b) => a - b);
+    const radius = radii[Math.floor(radii.length / 2)];
+    assert.ok(radius > 8.4 && radius < 9, 'room above the bend without a ballooned sleeve');
+  });
+
   test(side + ' upper sleeve keeps its width through all guards and the greeting', () => {
     for (const [id, file] of Object.entries(stances.files)) {
       const bytes = load(file);

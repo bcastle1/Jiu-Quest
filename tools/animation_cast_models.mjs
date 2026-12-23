@@ -199,7 +199,8 @@ export function fitLegacyUpperArms(source, opening) {
     for (let i = 0; i < target.pos.count; i++) {
       read(previous, target.pos, i);
       const d = Math.abs(ref.pos.get(i));
-      if (sleeves[i] && d > .13 && d < .455) {
+      // Carry the folds across the elbow, stopping before the wrist lining.
+      if (sleeves[i] && d > .13 && d < .506) {
         read(point, ref.pos, i).applyMatrix4(bind);
         if (point.distanceTo(previous) > .03) throw Error('Incompatible upper sleeve');
         read(normal, ref.normal, i).transformDirection(bind);
