@@ -5,7 +5,9 @@ import { hasRotoEdgeAnimation, moveSurfaces, isMoveVisible } from '../moveAvaila
 import '../game/moveAvailability.css';
 
 const surfaceLabels = { training: 'Training', arena: 'Arena', insights: 'Insights' };
-const animatedCount = allMoves.filter(hasRotoEdgeAnimation).length;
+const animatedMoves = allMoves.filter(hasRotoEdgeAnimation);
+const otherMoves = allMoves.filter(move => !hasRotoEdgeAnimation(move));
+const adminMoves = [...animatedMoves, ...otherMoves];
 
 function AnimationBadge({ move }) {
   const animated = hasRotoEdgeAnimation(move);
@@ -23,7 +25,7 @@ export default function MoveAvailability({ availability, onChange, disabled }) {
   const [group, setGroup] = useState('');
   const [animation, setAnimation] = useState('');
   const query = search.trim().toLowerCase().replace(/\s+/g, ' ');
-  const matches = allMoves.filter((move) => {
+  const matches = adminMoves.filter((move) => {
     if (group && group !== move.belt) return false;
     if (animation && hasRotoEdgeAnimation(move) !== (animation === 'rotoedge')) return false;
     return [move.name, move.id, move.category].some((field) =>
@@ -36,7 +38,7 @@ export default function MoveAvailability({ availability, onChange, disabled }) {
       <div>
         <div className="availability-heading">
           <h2 id="move-availability-title">Move availability</h2>
-          <span><strong>{animatedCount} with RotoEdge</strong> · {allMoves.length - animatedCount} without</span>
+          <span><strong>{animatedMoves.length} with RotoEdge</strong> · {otherMoves.length} without</span>
         </div>
         <p>Only moves with RotoEdge animations are on by default. Published changes apply to all visitors. Player progress and Arena unlock rules stay the same.</p>
       </div>

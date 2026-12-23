@@ -44,10 +44,14 @@ async function checkTimer(page, seconds) {
   for (const value of await timers.allTextContents()) assert.match(value, expected);
 }
 
-async function checkAnimationBadges(page) {
+async function checkAnimationBadges(page, moves = allMoves) {
+  const ordered = [...moves].sort((a, b) => Number(playable.has(b.id)) - Number(playable.has(a.id)));
+  const training = page.locator('.availability-scroll tbody [role="switch"][aria-label$=" in Training"]');
+  assert.deepEqual(await training.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))),
+    ordered.map(move => move.name + ' in Training'), 'RotoEdge moves first, in curriculum order within each group');
   const badges = page.locator('.availability-scroll tbody .move-animation:visible');
   assert.deepEqual(await badges.allTextContents(),
-    allMoves.map(move => playable.has(move.id) ? 'RotoEdge' : 'No RotoEdge'));
+    ordered.map(move => playable.has(move.id) ? 'RotoEdge' : 'No RotoEdge'));
   assert.equal(await page.locator('.availability-heading span').innerText(),
     `${playable.size} with RotoEdge · ${allMoves.length - playable.size} without`);
   const fits = await badges.evaluateAll(nodes => nodes.every(node =>
@@ -217,6 +221,13 @@ try {
   await animation.selectOption('none');
   assert.equal(await page.locator('.availability-scroll tbody tr').count(), allMoves.length - playable.size);
   await animation.selectOption('');
+  const belt = page.getByRole('combobox', { name: 'Filter moves by belt' });
+  const search = page.getByRole('searchbox', { name: 'Search moves' });
+  await belt.selectOption('blue');
+  await search.fill('elbow escape');
+  await checkAnimationBadges(page, allMoves.filter(move => move.belt === 'blue' && /elbow escape/i.test(move.name)));
+  await search.clear();
+  await belt.selectOption('');
   await toggle(choke, 'Training').click();
   assert.equal(published.version, 0, 'editing a draft must not publish');
   await publish();
