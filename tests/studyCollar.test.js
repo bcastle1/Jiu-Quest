@@ -155,3 +155,43 @@ test('the nape and both sides of every neck stay inside the moving gi collar', (
     }
   }
 });
+
+test('both athletes keep a supported neck and a clear chin through every paired technique', () => {
+  const takes = Object.keys(assets).filter(key => key.startsWith('take-'));
+  assert.ok(takes.includes('take-purple-omoplata') && takes.includes('take-straight-armlock-mount'));
+  for (const key of takes) {
+    const data = unpack(key);
+    const count = data.readUInt32LE(8);
+    const poses = new Float32Array(data.buffer, data.byteOffset + 104 + count * 16, count * 134 * 12);
+    for (let f = 0; f < count; f++) for (const actor of [0, 1]) {
+      const frame = poses.subarray(f * 134 * 12);
+      const label = key + ' frame ' + f + ' actor ' + actor;
+      const point = (joint, y, z) => skin(frame, actor, { x: 0, y, z, joints: [joint], weights: [1] });
+      const axis = (joint, column) => {
+        const j = (actor * 65 + joint) * 12 + column;
+        return new Vector3(frame[j], frame[j+4], frame[j+8]).normalize();
+      };
+      // Project onto this athlete's sternum, including when lying on the mat.
+      // atan2 also detects a head that has tipped through vertical.
+      const up = axis(4, 2);
+      const pitch = Math.atan2(up.dot(axis(54, 1)), up.dot(axis(54, 2))) * 180 / Math.PI;
+      const side = Math.asin(up.dot(axis(54, 0))) * 180 / Math.PI;
+      const trapped = (key === 'take-guillotine-defense' && actor === 0) ||
+        (key === 'take-guillotine-choke' && actor === 1);
+      const reversal = key === 'take-trap-roll-escape' && actor === 0;
+      assert.ok(pitch >= (trapped ? -32.1 : -23.1) && pitch <= (reversal ? 52.1 : 36.1),
+        label + ' pitch ' + pitch);
+      assert.ok(Math.abs(side) < 21.1, label + ' side bend ' + side);
+      assert.ok(up.dot(axis(53, 2)) > .95, label + ' neck folded at the base');
+      const length = point(54, -34.44, 156.977).distanceTo(point(53, -36.84, 149.047));
+      assert.ok(length > 7.5 && length < 12, label + ' unsupported skull ' + length);
+
+      // The chin underside is behind the lips on the portrait meshes.
+      const chin = point(54, -27, 149.6);
+      for (const [lip] of lapels) {
+        const gap = chin.clone().sub(skin(frame, actor, jacket[lip])).dot(up);
+        assert.ok(gap > 0, label + ' chin below lapel ' + lip + ' by ' + -gap + ' cm');
+      }
+    }
+  }
+});

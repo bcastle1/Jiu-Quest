@@ -9,6 +9,7 @@ from gi_bends import ARMS, LEGS, cloth_rotations, compress_on_mat, fit_posted_ha
 from pack_armbar import Armbar, ROOT, FPS, AXES
 from rotoedge import MOUNT, study_index
 from technique_cuffs import fit_limb_pivots
+from technique_neck import fit_necks
 from technique_shoulders import fit_shoulders
 
 REPO = ROOT.parents[1]
@@ -141,6 +142,13 @@ def main():
             dressed.finish(palette[153:176], precise=True, posture=True)
         # Check both hands, both sleeves and mat clearance against the
         # finished folds once the path of the grip has been established.
+        cloth_grips.finish(palette, opening=slug == MOUNT, precise=True, posture=True,
+                           fish_hook=slug == "elbow-escape-fish-hook")
+        # Resolve the neck against the finished lapels without changing the
+        # camera or the initial grip solve. Aim the eyes from the new sockets
+        # and clear the moving hands from the faces before publishing.
+        fit_necks(rig, palette, grip_surfaces["draped"], cloth_grips.core, slug, cloth_grips.sleeves)
+        palette = add_eyes(rig, palette[:, :130], detailed=True)
         cloth_grips.finish(palette, opening=slug == MOUNT, precise=True, posture=True,
                            fish_hook=slug == "elbow-escape-fish-hook")
         # Geometry mode 2 assembles the selected parts at runtime. Fixed

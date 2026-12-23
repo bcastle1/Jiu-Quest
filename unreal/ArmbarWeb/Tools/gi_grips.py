@@ -873,5 +873,10 @@ class Grips:
             delta = solve(rows, Rows(), reach, delta, cost, min(8, step + 3))
             palette[:] = self.apply(source, delta)
             active = (main > 0.043) | (own > 0.05) | (np.linalg.norm(delta, axis=3).max((1, 2)) > 0.05)
+            # A small correction near the face can exceed the precise stop
+            # tolerance without reaching the broad activation thresholds.
+            # Keep those contacts in the next pass instead of an empty pose.
+            if not active.any():
+                active = (main >= tolerance) | (own >= tolerance)
             frames = np.where(maximum_filter1d(active, 17))[0]
         raise ValueError(f"Unresolved grip at frame {main.argmax()}: {main.max():.3f} cm")
