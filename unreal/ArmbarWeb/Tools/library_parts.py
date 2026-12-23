@@ -12,7 +12,7 @@ from gi_shoulders import blend_shoulders
 from gi_collar import fit_collar, fit_side_collar
 from gi_upper_arms import drape_sleeves, fit_upper_arms
 from jacket_back import smooth_jacket
-from library_heads import SKIN_MIDTONE, head_parts
+from library_heads import SKIN_MIDTONE, finish_skin, head_parts
 from library_style import _block, _head, _patch
 from pack_armbar import ROOT, VERTEX
 
@@ -149,6 +149,8 @@ def build_wardrobe(rig, inventory, *, grip_surfaces=None):
                     grip_surfaces["dressed-body"] = v
                     v = v.copy()
                 blend_cuff_skin(rig, v["position"], v["joints"], v["weights"])
+            if name == "body" or name.startswith("face-"):
+                v, tri = finish_skin(rig, name, v, tri)
             data = struct.pack("<II", len(v), len(tri)) + v.tobytes() + tri.tobytes()
             (DIR / (name + ".part")).write_bytes(data)
             inventory[name] = publish(name, data)

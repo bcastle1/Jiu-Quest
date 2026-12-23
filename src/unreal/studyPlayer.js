@@ -1,6 +1,7 @@
 // Inline playback of the Unreal skinning palette. MP4 is the clock, including
 // seeks and reduced motion. No pose estimation or screen-space image warping.
 import * as THREE from 'three';
+import { midtone, neckShading } from './neckShading.js';
 import { loadStudio } from './studio.js';
 import stanceAssets from './stanceAssets.json' with { type: 'json' };
 import files from './studyAssets.json' with { type: 'json' };
@@ -44,7 +45,8 @@ function parts(look, actor) {
     const bytes = await load(name);
     const [vertices, indices] = new Uint32Array(bytes, 0, 2);
     if (8 + vertices * 52 + indices * 4 !== bytes.byteLength) throw new Error('Invalid wardrobe');
-    return { vertices, indices, bytes, actor, tint };
+    const complexion = name === 'body' || name.startsWith('face-') ? midtone('#' + skin) : null;
+    return { vertices, indices, bytes, actor, tint, skin: complexion };
   });
 }
 
@@ -53,9 +55,10 @@ function pairedGeometry(blocks) {
   const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3), weights = new Float32Array(count * 4);
   const bones = new Uint16Array(count * 4);
+  const neckRole = new Uint8Array(count);
   const triangles = new Uint32Array(blocks.reduce((n, b) => n + b.indices, 0));
   let vertex = 0, index = 0;
-  for (const { vertices, indices, bytes, actor, tint } of blocks) {
+  for (const { vertices, indices, bytes, actor, tint, skin } of blocks) {
     const f32 = new Float32Array(bytes, 8), u16 = new Uint16Array(bytes, 8), u8 = new Uint8Array(bytes, 8);
     const faces = new Uint32Array(bytes, 8 + vertices * 52, indices);
     for (let i = 0; i < indices; i++) {
@@ -64,6 +67,8 @@ function pairedGeometry(blocks) {
     }
     for (let i = 0; i < vertices; i++, vertex++) {
       const p = i * 13, c = i * 52 + 24;
+      // Tag the face and torso in bind space, excluding eyes, limbs and clothing.
+      if (skin && u8[c+3] === 255 && Math.abs(f32[p]) < 22 && f32[p+2] > 100) neckRole[vertex] = actor + 1;
       for (let k = 0; k < 3; k++) {
         // Reflect the UE Y axis to keep the camera, meshes and lighting right-handed.
         const sign = k === 1 ? -1 : 1;
@@ -82,6 +87,7 @@ function pairedGeometry(blocks) {
   }
   const mesh = new THREE.BufferGeometry();
   mesh.setIndex(new THREE.BufferAttribute(triangles, 1));
+  mesh.setAttribute('neckRole', new THREE.BufferAttribute(neckRole, 1));
   for (const [key, values, size] of [['position',positions,3], ['normal',normals,3], ['color',colors,3],
     ['skinIndex',bones,4], ['skinWeight',weights,4]]) mesh.setAttribute(key, new THREE.BufferAttribute(values, size));
   return mesh;
@@ -104,6 +110,40 @@ function dojo() {
   const floor = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96 }));
   floor.receiveShadow = true;
   return floor;
+}
+
+// Convert the study's reflected centimetres to metres in the head's rest
+// basis. The head transforms in each take already include the inverse bind.
+const headSpace = new THREE.Matrix4()
+  .makeRotationX(-Math.PI/2 - Math.atan2(.028966, .99958))
+  .scale(new THREE.Vector3(.01, .01, .01))
+  .multiply(new THREE.Matrix4().makeTranslation(0, -34.44, -156.977));
+
+function shadeNecks(mesh, blocks, skeleton) {
+  const head = [0, 1].map(() => new THREE.Matrix4());
+  const tone = [0, 1].map(actor => blocks.find(b => b.actor === actor && b.skin)?.skin ?? new THREE.Color());
+  mesh.onBeforeRender = (_, __, camera) => {
+    for (const actor of [0, 1]) {
+      head[actor].copy(skeleton.bones[65 * actor + 54].matrixWorld).invert()
+        .premultiply(headSpace).multiply(camera.matrixWorld);
+    }
+  };
+  mesh.material.onBeforeCompile = shader => {
+    shader.uniforms.headSpace = { value: head };
+    shader.uniforms.skinTone = { value: tone };
+    shader.vertexShader = 'attribute float neckRole; varying float vRole;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRole = neckRole;');
+    shader.fragmentShader = 'varying float vRole; uniform mat4 headSpace[2]; uniform vec3 skinTone[2];\n' +
+      shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+        #include <normal_fragment_maps>
+        if (vRole > .5) {
+          int role = vRole > 1.5 ? 1 : 0;
+          mat4 headFromView = headSpace[role];
+          vec3 neckTone = skinTone[role];
+          float vNeck = 1.;
+          ${neckShading}
+        }`);
+  };
 }
 
 // Keep the stance picker on its neutral mat. Match and Training playback
@@ -138,6 +178,7 @@ function makeStage(canvas, blocks, signal, card = false, responsive = false) {
   const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.86 }));
   const skeleton = new THREE.Skeleton(Array.from({length:134}, () => new THREE.Bone()));
   mesh.bind(skeleton, new THREE.Matrix4());
+  shadeNecks(mesh, blocks, skeleton);
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = true;
   scene.add(mesh, mat, sky, sun, sun.target, rim);

@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { AnimationMixer, LoopOnce, MathUtils, Vector3 } from 'three';
+import { AnimationMixer, Color, LoopOnce, MathUtils, PerspectiveCamera, ShaderLib, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { blendOpeningSkin } from '../src/animation/openingSkin.js';
 import { fitOpeningHair } from '../src/animation/openingHair.js';
 import { jsonGlb, unpackGlb } from '../tools/animation_cast_models.mjs';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
@@ -79,6 +80,60 @@ test('selected hair follows its own scalp and leaves the rival’s neck and hair
     const bind = new Vector3().fromBufferAttribute(hair.geometry.attributes.position, top);
     assert.ok(bind.applyMatrix4(skeleton.boneInverses[54]).distanceTo(original) < 1e-6);
     checkHair(hair, true);
+  }
+});
+
+test('the opening keeps one skin swatch and light direction across the moving jaw in either role', async () => {
+  for (const reversed of [false, true]) {
+    const { scene, animations } = await loadModel(opening);
+    const player = scene.getObjectByName(reversed ? 'LowerBody' : 'UpperBody');
+    const rival = scene.getObjectByName(reversed ? 'UpperBody' : 'LowerBody');
+    // The raw asset has different base color factors on the same skin atlas.
+    player.material.color.setRGB(.54, .33, .22);
+    rival.material.color.setRGB(1, .90, .82);
+    blendOpeningSkin(scene, reversed, '#d99b71', '#d99b71');
+    assert.deepEqual(player.material.color, rival.material.color);
+
+    const head = (await loadModel('unreal-athlete/animated-heads/celeste.glb')).scene.children[0];
+    head.name = 'SelectedFighterHead';
+    player.skeleton.bones[54].add(head);
+    const skin = head.children[0], eyes = skin.clone();
+    eyes.material = skin.material.clone();
+    head.add(eyes);
+    skin.material.name = 'JQ_Cast_Skin_Ref_e1a678';
+    fitOpeningHair(scene);
+    const light = '#eaba97', dark = '#563624';
+    blendOpeningSkin(scene, reversed, reversed ? light : dark, reversed ? dark : light, '#e1a678');
+    assert.equal(player.material.color.r > rival.material.color.r, reversed);
+    assert.equal(eyes.material.color.getHex(), 0xffffff);
+    assert.equal(eyes.material.onBeforeCompile, rival.material.onBeforeCompile);
+
+    const mixer = new AnimationMixer(scene);
+    mixer.clipAction(animations[0]).play();
+    const camera = new PerspectiveCamera();
+    const point = new Vector3(.035, -.06, -.025);
+    const pair = [skin, player].map(mesh => {
+      const shader = { ...ShaderLib.standard, uniforms: {} };
+      mesh.material.onBeforeCompile(shader);
+      assert.notEqual(shader.fragmentShader, ShaderLib.standard.fragmentShader);
+      return { mesh, uniforms: shader.uniforms };
+    });
+    assert.deepEqual(pair[0].uniforms.neckTone.value, pair[1].uniforms.neckTone.value);
+    const extremities = new Color('#d9a285').multiply(player.material.color);
+    assert.equal(extremities.getHex(), pair[0].uniforms.neckTone.value.getHex());
+    for (let i = 0; i < 80; i++) {
+      mixer.setTime(i / 24);
+      scene.updateMatrixWorld(true);
+      camera.position.set(Math.sin(i / 10), 1, Math.cos(i / 10));
+      camera.lookAt(0, .5, 0);
+      camera.updateMatrixWorld();
+      const view = point.clone().applyMatrix4(head.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+      for (const { mesh, uniforms } of pair) {
+        mesh.onBeforeRender(null, scene, camera);
+        const joint = view.clone().applyMatrix4(uniforms.headFromView.value);
+        assert.ok(point.distanceTo(joint) < 1e-6, 'lighting slipped at frame ' + i);
+      }
+    }
   }
 });
 

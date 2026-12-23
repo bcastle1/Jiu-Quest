@@ -1,0 +1,88 @@
+import { Color, Matrix4, SRGBColorSpace } from 'three';
+import { midtone, neckShading } from '../unreal/neckShading.js';
+
+// Each portrait is a different photograph. Measure the cheeks below the eyes
+// once on load, using the same landmarks as the technique wardrobe baker.
+function cheekColor(mesh, native) {
+  const { position, uv } = mesh.geometry.attributes;
+  const image = mesh.material.map?.image;
+  if (!image) return midtone(native);
+  const canvas = document.createElement('canvas');
+  const size = 512;
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return midtone(native);
+  let pixels;
+  try {
+    ctx.drawImage(image, 0, 0, size, size);
+    pixels = ctx.getImageData(0, 0, size, size).data;
+  } catch {
+    // A browser can block canvas readback while still allowing WebGL.
+    return midtone(native);
+  }
+  const channels = [[], [], []];
+  for (let i = 0; i < position.count; i++) {
+    if (position.getZ(i) <= .078 || Math.abs(position.getX(i)) <= .021 ||
+        position.getY(i) <= .003 || position.getY(i) >= .029) continue;
+    const at = (Math.floor(uv.getY(i) * size) * size + Math.floor(uv.getX(i) * size)) * 4;
+    channels.forEach((c, k) => c.push(pixels[at + k]));
+  }
+  const medians = channels.map(c => c.sort((a, b) => a - b)[c.length >> 1] / 255);
+  if (!medians.every(c => c > 0)) return midtone(native);
+  return new Color().setRGB(...medians, SRGBColorSpace);
+}
+
+// The upper and lower bodies use the same atlas with different original
+// material factors. Replace those factors relative to its hand/foot midtone.
+const bodyBase = new Color('#d9a285');
+function tint(mesh, tone, base = bodyBase) {
+  mesh.material.color.setRGB(tone.r / base.r, tone.g / base.g, tone.b / base.b);
+}
+
+// The rigid portrait and the skinned torso bend independently. Evaluate one
+// oval cross section in the moving head's local space (metres). That gives
+// overlapping fragments the same pigment, roughness and lighting direction.
+// Exclude the hands and feet in bind space, even if a grip touches the jaw.
+function blend(mesh, head, tone) {
+  const local = new Matrix4();
+  mesh.onBeforeRender = (_, __, camera) => local.copy(head.matrixWorld).invert().multiply(camera.matrixWorld);
+  mesh.material.onBeforeCompile = shader => {
+    shader.uniforms.headFromView = { value: local };
+    shader.uniforms.neckTone = { value: tone };
+    shader.vertexShader = 'varying float vNeck;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      #ifdef USE_SKINNING
+        vNeck = float(abs(position.x) < .15 && position.y > 1.3);
+      #else
+        vNeck = 1.;
+      #endif`);
+    const declarations = 'varying float vNeck;\nuniform mat4 headFromView;\nuniform vec3 neckTone;\n';
+    shader.fragmentShader = declarations + shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+      #include <normal_fragment_maps>
+      // Preserve photographic detail while limiting blue casts in lifted shadows.
+      vec3 detail = diffuseColor.rgb / max(neckTone, vec3(.0001));
+      float light = dot(detail, vec3(.55, .4, .05));
+      detail = mix(vec3(light), detail, vec3(.78, .78, .4));
+      detail.g = min(detail.g, detail.r + .08);
+      detail.b = min(detail.b, min(detail.r + .09, detail.g + .44));
+      diffuseColor.rgb = mix(diffuseColor.rgb, neckTone * min(detail, vec3(1.45)), vNeck);
+
+      ${neckShading}`);
+  };
+}
+
+export function blendOpeningSkin(model, reversed, white, blue, native) {
+  const player = model.getObjectByName(reversed ? 'LowerBody' : 'UpperBody');
+  const rival = model.getObjectByName(reversed ? 'UpperBody' : 'LowerBody');
+  const tone = midtone(white);
+  tint(player, tone);
+  tint(rival, midtone(blue));
+
+  const head = model.getObjectByName('SelectedFighterHead');
+  // The eyes have a separate primitive sharing the face texture.
+  const skin = head?.children.find(node => node.material?.name.startsWith('JQ_Cast_Skin_'));
+  if (!skin) return;
+  tint(skin, tone, cheekColor(skin, native));
+  blend(skin, head, tone);
+  blend(player, head, tone);
+}

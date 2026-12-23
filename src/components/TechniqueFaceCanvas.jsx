@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { loadClipSkin } from '../unreal/clipSkin.js';
+import { loadClipSkin, studySkinTransform } from '../unreal/clipSkin.js';
 import { skinToneTransform } from '../unreal/athleteSkin.js';
 import { clipFrameAt } from '../unreal/clipPlayback.js';
 import { loadClipBody, paintClipBody } from '../unreal/clipBody.js';
@@ -69,8 +69,8 @@ export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialH
     // Studies already contain complete dressed athletes. Only the older
     // registered clips have separate head and garment plates.
     const roles = clip.skinTrack ? [] : [...(whiteFit ? ['white'] : []), ...(blueFit ? ['blue'] : [])];
-    const player = skinToneTransform({ athleteSkinTone: whiteTone });
-    const rival = skinToneTransform({ athleteFace: clip.skinTrack ? 'tuya' : 'original', athleteSkinTone: blueTone });
+    const player = clip.skinTrack ? studySkinTransform('original', whiteTone) : skinToneTransform({ athleteSkinTone: whiteTone });
+    const rival = clip.skinTrack ? studySkinTransform('tuya', blueTone) : skinToneTransform({ athleteSkinTone: blueTone });
     Promise.all([
       face && !clip.skinTrack ? loadClipFace(face, track, facialHair, whiteTone).catch(() => null) : null,
       loadClipBody(track, roles, () => { if (video.paused) draw(lastPresented); }).catch(() => null),

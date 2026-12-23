@@ -6,7 +6,7 @@ import {
 import { animationCastPath, animationSkinTone } from '../unreal/animationCast.js';
 import { openingFacialHair } from '../unity/castAppearance.js';
 import { fitOpeningHair } from './openingHair.js';
-import { tintPairedMaterial } from './pairedMaterials.js';
+import { blendOpeningSkin } from './openingSkin.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -33,7 +33,7 @@ function releaseObjects(root) {
   }
 }
 
-function dressPlayers(model, performerSide, face, whiteTone, blueTone) {
+function dressPlayers(model, performerSide, face, rivalFace, whiteTone, blueTone) {
   const reversed = performerSide === 'opponent';
   const materials = new Map();
   model.traverse((node) => {
@@ -41,18 +41,6 @@ function dressPlayers(model, performerSide, face, whiteTone, blueTone) {
       if (material) materials.set(material.name, material);
     }
   });
-  // The white uniform belongs to the player in either take. Its skin
-  // material moves with it, keeping the exposed neck and hands in the same palette.
-  const ownTone = whiteTone || (face && animationSkinTone(face));
-  if (ownTone) tintPairedMaterial(materials.get('UpperSkin'),new Color(ownTone),animationSkinTone('original'));
-  if (blueTone) tintPairedMaterial(materials.get('LowerSkin'),new Color(blueTone),animationSkinTone('dean'));
-  if (whiteTone && face) {
-    for (const material of materials.values()) {
-      if (material.name.startsWith('JQ_Cast_') && material.name.includes('_Skin_')) {
-        tintPairedMaterial(material, new Color(whiteTone), animationSkinTone(face));
-      }
-    }
-  }
   function matchUniform(material) {
     const slot = material.name.match(/^(Upper|Lower)(.+)$/);
     if (!slot) return material;
@@ -68,6 +56,10 @@ function dressPlayers(model, performerSide, face, whiteTone, blueTone) {
       node.material = Array.isArray(node.material) ? node.material.map(matchUniform) : matchUniform(node.material);
     }
   });
+  // Assign pigment after the uniform swap so the moving neck belongs to the portrait.
+  const native = animationSkinTone(face) || animationSkinTone('original');
+  blendOpeningSkin(model, reversed, whiteTone || native,
+    blueTone || animationSkinTone(rivalFace) || animationSkinTone('tuya'), native);
 }
 
 export function createOpeningScene(canvas, performerSide, onPlayback, onFailure, face, rivalFace, whiteTone, blueTone, facialHair, rivalFacialHair) {
@@ -194,7 +186,7 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
     scene.add(model);
     if (!gltf.animations[0]?.duration) throw new Error('3D opening has no animation');
     fitOpeningHair(model);
-    dressPlayers(model, performerSide, face, whiteTone, blueTone);
+    dressPlayers(model, performerSide, face, rivalFace, whiteTone, blueTone);
     mixer = new AnimationMixer(model);
     action = mixer.clipAction(gltf.animations[0]);
     action.setLoop(LoopOnce, 1);

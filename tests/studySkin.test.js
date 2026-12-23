@@ -53,6 +53,7 @@ function readSkin(id) {
     assert.equal(data[p + 27], eye ? 254 : 255, id + ' tint mask');
     if (!eye) skin.push({
       joint, x: data.readFloatLE(p), y: data.readFloatLE(p + 4), z: data.readFloatLE(p + 8),
+      normal: [12, 16, 20].map(offset => data.readFloatLE(p + offset)),
       color: data.subarray(p + 24, p + 27),
     });
   }
@@ -86,5 +87,58 @@ test('both hands and feet retain the cheek midtone for every face and swatch', (
         assert.ok(Math.abs(delta) < 9, face + ' ' + target + ' channel ' + k + ' mismatch ' + delta);
       });
     }
+  }
+});
+
+test('each portrait meets the neck with continuous lighting and pigment for every complexion', () => {
+  // Compare actual neighbouring samples on the side and rear overlap.
+  // The portraits use a different vertex density from the shared body.
+  const neck = readSkin('body').filter(v => Math.abs(v.x) < 8 && v.z > 146 && v.z < 154);
+  for (const [face, base] of Object.entries(native)) {
+    const reference = rgb(base);
+    let matches = 0;
+    for (const v of readSkin('face-' + face)) {
+      const up = .99958 * (v.z - 156.977) + .028966 * (v.y + 34.44);
+      const forward = .99958 * (v.y + 34.44) - .028966 * (v.z - 156.977);
+      if (up > -4.2 || up < -8.5 || forward > 1.75) continue;
+      let closest, limit = .8 ** 2;
+      for (const b of neck) {
+        const d = (b.x - v.x) ** 2 + (b.y - v.y) ** 2 + (b.z - v.z) ** 2;
+        if (d < limit) { closest = b; limit = d; }
+      }
+      if (!closest) continue;
+      matches++;
+      const alignment = v.normal.reduce((sum, n, i) => sum + n * closest.normal[i], 0);
+      assert.ok(alignment > .95, face + ' abrupt neck normal');
+      for (const target of [base, ...tones]) rgb(target).forEach((channel, i) => {
+        const portrait = Math.round(channel * v.color[i] / reference[i]);
+        const body = Math.round(channel * closest.color[i] / 160);
+        assert.ok(Math.abs(portrait - body) <= 5, face + ' neck tint ' + target);
+      });
+    }
+    assert.ok(matches >= 15, face + ' is missing the overlap');
+  }
+});
+
+test('the underside of each chin is closed even below the usual camera angle', () => {
+  for (const face of Object.keys(native)) {
+    const part = assets['face-' + face];
+    const bytes = gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + part, import.meta.url)));
+    const count = bytes.readUInt32LE(0);
+    const edges = new Map();
+    // The eyes and neck opening sit outside this band. Weld split UVs.
+    const points = Array.from({length: count}, (_, i) => {
+      const at = 8 + i * 52;
+      const xyz = [0, 4, 8].map(offset => bytes.readFloatLE(at + offset));
+      return { key: xyz.map(x => Math.round(x * 1000)).join(','), chin: xyz[1] > -31 && xyz[2] < 151 };
+    });
+    for (let j = 8 + count * 52; j < bytes.length; j += 12) for (let k = 0; k < 3; k++) {
+      const a = points[bytes.readUInt32LE(j + 4 * k)];
+      const b = points[bytes.readUInt32LE(j + 4 * ((k + 1) % 3))];
+      if (a.key === b.key || (!a.chin && !b.chin)) continue;
+      const edge = [a.key, b.key].sort().join('/');
+      edges.set(edge, (edges.get(edge) || 0) + 1);
+    }
+    assert.ok(edges.size > 0 && [...edges.values()].every(n => n > 1), face + ' open chin');
   }
 });

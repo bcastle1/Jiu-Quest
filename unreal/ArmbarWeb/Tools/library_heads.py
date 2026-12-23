@@ -148,6 +148,98 @@ def _fit_neck(v, indices, rig):
     return v, indices
 
 
+def _finish_jaw(rig, verts, indices):
+    # Some portraits have an open underside. Identify the chin rim after
+    # welding UV duplicates so texture seams do not receive extra faces.
+    head, _, bind = _head(rig, 0)
+    axes = [0, 2, 1]
+    local = (verts["position"][:, axes] - bind[:3, 3] * 100) @ bind[:3, :3]
+    _, first, welded = np.unique(np.round(local, 4), axis=0, return_index=True, return_inverse=True)
+    tri = welded[indices.reshape(-1, 3)]
+    edges = np.stack([tri, np.roll(tri, -1, 1)], axis=-1).reshape(-1, 2)
+    _, pick, count = np.unique(np.sort(edges, axis=1), axis=0, return_index=True, return_counts=True)
+    rim = first[edges[pick[count == 1]]]
+    rim = rim[(local[rim, 1] < -6.).all(axis=1)]
+    front = rim[local[rim[:, 0], 2] > 4.]
+    if not len(front):
+        return verts, indices
+    # Leave a separate neck opening hidden inside the collar alone.
+    links = dict(rim.tolist())
+    start = front[0, 0]
+    loop = [start]
+    while links[loop[-1]] != start:
+        if len(loop) >= len(rim):
+            raise ValueError("Invalid portrait rim")
+        loop.append(links[loop[-1]])
+
+    # Recess the underside within the rim. A wide opening spans the jaw
+    # and the neck, while a small one follows just the tip of the chin.
+    p = local[loop]
+    mid = (p.min(axis=0) + p.max(axis=0)) * .5
+    mid[1] = p[:, 1].max() + .24
+    cap = verts[loop[:1]].copy()
+    cap["position"] = (mid @ bind[:3, :3].T + bind[:3, 3] * 100)[axes]
+    cap["normal"] = np.array([0., -.6, .8]) @ bind[:3, :3].T[:, axes]
+    cap["joints"] = [head, 53, 0, 0]
+    follow = .51 if mid[2] < 3 else 0.
+    cap["weights"] = [1 - follow, follow, 0., 0.]
+    cap["rgba"] = np.rint(verts["rgba"][loop].mean(axis=0))
+    fan = np.column_stack((np.roll(loop, -1), loop, np.full(len(loop), len(verts))))
+    return np.concatenate((verts, cap)), np.concatenate((indices.ravel(), fan.ravel())).astype("<u4")
+
+
+def finish_skin(rig, name, vertices, indices):
+    """Give both sides of the portrait join one diffuse colour and light response."""
+    if name.startswith("face-"):
+        vertices, indices = _finish_jaw(rig, vertices, indices)
+    _, _, bind = _head(rig, 0)
+    axes = [0, 2, 1]
+    basis = bind[:3, :3]
+    p = (vertices["position"][:, axes] - bind[:3, 3] * 100) @ basis
+    x, y, z = p.T
+
+    def fade(start, end, value):
+        t = np.clip((value - start) / (end - start), 0, 1)
+        return t * t * (3 - 2 * t)
+
+    # In head-local cm the nape joins lower than the throat. Feather out
+    # along the chest and below the ears, keeping lips and cheek detail.
+    front = fade(.5, 5., z)
+    if name == "body":
+        # The outer corners of the chest can peek above the far lapel
+        # when a shoulder rolls forward. Taper both into the jacket.
+        width = np.abs(x)
+        taper = fade(6.8, 10., width) * fade(15., 12.5, width)
+        taper *= fade(-16., -12.5, y) * fade(-7.5, -10., y) * fade(1., 4., z)
+        vertices["position"][:, 1] -= 2.35 * taper
+        vertices["position"][:, 2] -= .92 * taper
+        reference = 160.
+        blend = fade(-12., -8., y) * fade(10., 6.2, np.hypot(x, z))
+    else:
+        reference = np.frombuffer(bytes.fromhex(NATIVE_TONES[name[5:]][1:]), dtype=np.uint8)
+        chin = fade(5.4, 9., z)
+        blend = fade(.6 - 2.7 * chin, -3.7 - 2.2 * chin, y) * fade(8., 5.9, np.abs(x))
+        blend *= fade(10., 7.8, z)
+
+    # The two players multiply the face by selected/native and the torso
+    # by selected/160. Match in that common space, before the lights move.
+    ids = np.flatnonzero((blend > 0) & (vertices["rgba"][:, 3] == 255))
+    mix = blend[ids, None]
+    shadow = .952 - .04 * front[ids, None]
+    target = reference * SKIN_MIDTONE * shadow
+    rgb = vertices["rgba"][ids, :3].astype(float)
+    vertices["rgba"][ids, :3] = np.rint(rgb + .96 * mix * (target - rgb))
+
+    # Independent cut surfaces have opposing normals under the jaw.
+    # Use a shared oval cross section, curving under the chin, so that
+    # highlights pass continuously across the overlap as the neck turns.
+    field = _unit(np.column_stack((x, -.52 - 1.45 * front, z + .48))[ids])
+    normal = vertices["normal"][ids]
+    follow = mix * .97
+    vertices["normal"][ids] = _unit(normal + follow * ((field @ basis.T)[:, axes] - normal))
+    return vertices, indices
+
+
 def _skin_detail(p, rgb, cheek):
     # Preserve the portrait's local colour and shading relative to its cheeks.
     # Limit excess blue in lip and eye shadows when lightening a dark atlas.
