@@ -132,6 +132,11 @@ def main():
         # Keep the chosen side of each hold and the existing finger curl.
         sleeve_grips.finish(palette, opening=slug == MOUNT, precise=True,
                             fish_hook=slug == "elbow-escape-fish-hook")
+        if slug == "guillotine-defense":
+            # The lower hand slides along the wearer's jacket as the hips
+            # turn. Use the final hem weights and shoulder blend here.
+            dressed = Grips(rig, sleeves, DATA / "Wardrobe")
+            dressed.finish(palette[153:176], precise=True, posture=True)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

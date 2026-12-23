@@ -273,6 +273,29 @@ test('the wrist follows the forearm without folding the hand back into its sleev
   }
 });
 
+test('exposed hands clear the wearer’s lower jacket through the hip turn', () => {
+  const skin = triangles('body');
+  const hands = [1, -1].map(side =>
+    mesh(skin.filter(t => t.points.some(v => v.bind[0] * side > 65.8)), true));
+  // Keep the cuff lining out of this check. It wraps the skin intentionally.
+  const hem = mesh(triangles('jacket').filter(t =>
+    t.points.every(v => Math.abs(v.bind[0]) < 21 && v.bind[2] < 116)));
+  let version = 0;
+  for (const id of Object.keys(assets).filter(key => key.startsWith('take-'))) {
+    const bytes = load(id), frames = bytes.readUInt32LE(8);
+    const poses = new Float32Array(bytes.buffer, bytes.byteOffset + 104 + frames * 16, frames * 134 * 12);
+    for (let f = 0; f < frames; f++) for (const actor of [0, 1]) {
+      const pose = poses.subarray((f * 134 + 65 * actor) * 12);
+      hem.skin(pose);
+      version++;
+      for (const [side, hand] of hands.entries()) {
+        hand.skin(pose);
+        assert.ok(!meets(hand, hem, version), `${id} frame ${f} actor ${actor} hand ${side} crossed the hem`);
+      }
+    }
+  }
+});
+
 test('Hip Toss maintains the sleeve grip through the turn and finish', () => {
   // The left palm or fingers must stay within 8 mm of the opposing right
   // sleeve. Exclude the hidden wrist extension and the jacket trunk.
