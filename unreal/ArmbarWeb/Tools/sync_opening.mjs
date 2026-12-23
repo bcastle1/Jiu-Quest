@@ -77,6 +77,17 @@ function split(matrix, axes) {
   };
 }
 
+// Finger links are rigid. Cancelling the two float32 skin matrices can
+// leave a tiny shear. Splitting it into two rotations would let nearly
+// identical poses pick different stretch axes between adjacent frames.
+function fingerPose(matrix) {
+  const rotation = new Quaternion().setFromRotationMatrix(matrix).normalize();
+  const check = new Matrix4().makeRotationFromQuaternion(rotation);
+  assert.ok(check.elements.slice(0, 12).every(
+    (x, i) => Math.abs(x - matrix.elements[i]) < 4e-6), 'Non-rigid finger link');
+  return { rotation, scale: new Vector3(1, 1, 1), counter: new Quaternion() };
+}
+
 function keys(node, path, values) {
   const width = path === 'rotation' ? 4 : 3;
   const initial = doc.nodes[node][path] ?? (path === 'scale' ? [1, 1, 1] : [0, 0, 0, 1]);
@@ -165,7 +176,8 @@ for (const [actor, skin] of doc.skins.entries()) {
       return index < 0 ? target : world(f, index).invert().multiply(target);
     });
     const axes = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
-    const parts = local.map(m => split(m, axes));
+    const finger = /_(?:thumb|index|middle|ring|pinky)_0[123]_[lr]$/.test(doc.nodes[node].name);
+    const parts = finger ? local.map(fingerPose) : local.map(m => split(m, axes));
     const position = local.map(m => new Vector3().setFromMatrixPosition(m));
     if (basis < 0 && parts.some(p => p.counter.angleTo(new Quaternion()) > 1e-6)) {
       assert.ok(parent >= 0);

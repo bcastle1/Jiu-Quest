@@ -9,7 +9,7 @@ import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
 
 const load = key => gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + assets[key], import.meta.url)));
 
-test('the orbit view matches the mounted collar, knee cloth and arm fit for both athletes', async () => {
+test('the orbit view matches the mounted collar, knees, arms and finger grips for both athletes', async () => {
   const { doc, bytes, offset } = unpackGlb(readFileSync(
     new URL('../public/assets/orbit/straight-arm-lock-opening.glb', import.meta.url)));
   // Let Three.js load the shipped skeleton and clips without a browser image decoder.
@@ -29,6 +29,7 @@ test('the orbit view matches the mounted collar, knee cloth and arm fit for both
   const motion = load('take-straight-armlock-mount');
   const frames = motion.readUInt32LE(8), stride = motion.readUInt32LE(24);
   const joints = [24, 28, 59, 48, 52, 64];
+  const fingers = [];
   const players = ['Upper', 'Lower'].map(role => scene.getObjectByName(role + 'GiPantsMesh'));
   const jacket = load('jacket');
   for (const role of ['Upper', 'Lower']) {
@@ -66,6 +67,16 @@ test('the orbit view matches the mounted collar, knee cloth and arm fit for both
       assert.ok(used.has(slot));
       assert.equal(skeleton.bones[slot].parent, skeleton.bones[0], 'independent of fitted hands and feet');
     }
+    // A fitted hand scales around the wrist. All three links of each
+    // digit must stay attached, with no independent stretch between keys.
+    for (const wrist of [8, 32]) for (const first of [1, 5, 9, 13, 17]) {
+      for (let link = 0; link < 3; link++) {
+        const slot = wrist + first + link;
+        const bone = skeleton.bones[slot];
+        assert.equal(bone.parent, skeleton.bones[link ? slot - 1 : wrist], bone.name);
+        fingers.push(bone);
+      }
+    }
   }
   const times = animations[0].tracks[0].times;
   assert.equal(times.length, 80);
@@ -73,6 +84,9 @@ test('the orbit view matches the mounted collar, knee cloth and arm fit for both
     assert.ok(Math.abs(time - frame / 24) < 1e-6);
     mixer.setTime(time);
     scene.updateMatrixWorld(true);
+    for (const bone of fingers) {
+      assert.ok(bone.scale.toArray().every(v => Math.abs(v - 1) < 1e-6), bone.name);
+    }
     for (const [actor, { skeleton }] of players.entries()) {
       skeleton.update();
       assert.equal(skeleton.bones.length, 65);

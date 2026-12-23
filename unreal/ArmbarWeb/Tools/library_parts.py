@@ -91,7 +91,7 @@ def publish(name, data):
     return filename
 
 
-def build_wardrobe(rig, inventory):
+def build_wardrobe(rig, inventory, *, grip_surfaces=None):
     DIR.mkdir(parents=True, exist_ok=True)
     PUBLIC.mkdir(parents=True, exist_ok=True)
     stage = []
@@ -111,6 +111,8 @@ def build_wardrobe(rig, inventory):
             if name in ("body", "jacket", "pants", "belt", "hair-curly-bob", "face-original", "hair-updo-buns"):
                 stage.append(v)
             if name in ("jacket", "body"):
+                if grip_surfaces is not None:
+                    grip_surfaces[name] = v
                 v = v.copy()
                 fit_collar(name, v["position"], v["joints"], v["weights"], tri)
             if name == "jacket":

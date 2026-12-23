@@ -94,8 +94,8 @@ def main():
     assert [skin["name"] for skin in full["skins"]] == ["Upper", "Lower"]
     assert len(full["meshes"]) == len(old["meshes"]) - 2
     # Keep the original export as the reference for every untouched channel.
-    # The mounted study supplies the arms, their stretch bases and the
-    # sleeve and pant leg controls. Check all 130 final transforms together.
+    # The mounted study supplies the arms, finger contacts, stretch bases
+    # and cloth controls. Check all 130 final transforms together.
     fitted = set()
     if opening.keys() - tracks.keys():
         for role in ("Upper", "Lower"):
@@ -109,6 +109,15 @@ def main():
                     for node in (name, name + "_sleeve_basis"):
                         fitted.update((node, path) for path in ("rotation", "translation", "scale")
                                       if (node, path) in opening)
+                # A fixed phalanx in the original clip can now curl or shift
+                # during a grip. Keep untouched channels in the native check.
+                for digit in ("thumb", "index", "middle", "ring", "pinky"):
+                    for link in (1, 2, 3):
+                        for path in ("rotation", "translation"):
+                            key = (f"{role}_{digit}_{link:02d}_{side}", path)
+                            if key in opening and (key not in tracks or
+                                                   not np.array_equal(opening[key], tracks[key][:80])):
+                                fitted.add(key)
         assert fitted <= opening.keys()
         check_study(old, opening, binary)
     assert opening.keys() - fitted <= tracks.keys()

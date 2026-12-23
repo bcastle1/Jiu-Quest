@@ -90,6 +90,7 @@ def camera(asset, vertices, motion, slug):
 
 def main():
     from gi_contact import PairedSleeves
+    from gi_grips import Grips
     from library_style import add_eyes
     from library_parts import build_wardrobe, publish
     takes = json.loads((MOTIONS / "index.json").read_text(encoding="utf8"))
@@ -100,8 +101,10 @@ def main():
             raise FileNotFoundError(path)
     rig = Armbar(ROOT / "Local/armbar.glb")
     inventory = {}
-    samples, jacket, faces, pants = build_wardrobe(rig, inventory)
+    grip_surfaces = {}
+    samples, jacket, faces, pants = build_wardrobe(rig, inventory, grip_surfaces=grip_surfaces)
     sleeves = PairedSleeves(rig, jacket, faces)
+    grips = Grips(rig, sleeves, DATA / "Wardrobe", grip_surfaces)
     print(f"Packed {len(inventory)} wardrobe parts", flush=True)
     for row in studies + [dict(slug=MOUNT, title="Straight Arm Lock")]:
         slug = row["slug"]
@@ -123,6 +126,7 @@ def main():
         cloth_rotations(rig, palette, LEGS)
         compress_on_mat(palette, pants, LEGS)
         fit_posted_hands(rig, palette)
+        grips.fit(palette, slug)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

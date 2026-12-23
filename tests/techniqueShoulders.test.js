@@ -55,17 +55,16 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
       }
       for (const actor of [0, 1]) {
         const pose = frame.subarray(actor * 65 * 12);
-        // Retargeted takes should agree on the shared joint to within
-        // .001 cm. The native mount has authored joint translations.
-        if (slug !== 'straight-armlock-mount') {
-          for (const [joint, x, y, z] of [
-            [8, 70.64873, -39.24, 142.54689], [32, -70.64872, -39.24, 142.54688],
-            [57, 11.43051, -41.45003, 5.64683], [62, -11.43051, -41.45003, 5.64683],
-          ]) {
-            const cuff = landmark(pose, joint - 1, x, y, z);
-            const limb = landmark(pose, joint, x, y, z);
-            assert.ok(cuff.distanceTo(limb) < .001, `${slug} role ${actor} joint ${joint} frame ${f}`);
-          }
+        // Keep the wrist and cuff aligned to .001 cm in every take.
+        // The native mount retains its authored ankle translations.
+        for (const [joint, x, y, z] of [
+          [8, 70.64873, -39.24, 142.54689], [32, -70.64872, -39.24, 142.54688],
+          [57, 11.43051, -41.45003, 5.64683], [62, -11.43051, -41.45003, 5.64683],
+        ]) {
+          if (slug === 'straight-armlock-mount' && joint >= 57) continue;
+          const cuff = landmark(pose, joint - 1, x, y, z);
+          const limb = landmark(pose, joint, x, y, z);
+          assert.ok(cuff.distanceTo(limb) < .001, `${slug} role ${actor} joint ${joint} frame ${f}`);
         }
         const up = new Vector3(pose[50], pose[54], pose[58]);
         for (const [clav, side] of [[5, 1], [29, -1]]) {
@@ -83,5 +82,5 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
       assert.ok(change > .3 && change < 4.5, slug + ' role ' + actor + ' drop change ' + change);
     }
   }
-  assert.equal(tracks.digest('hex'), 'b8fd7b8a85183de817aa3d8ddf2fb6d15681f9e48f5716de6b816638945d5be5');
+  assert.equal(tracks.digest('hex'), '4599e3d373d47694724403dbc784abf792001437a0cd22a595526210abc23bbe');
 });
