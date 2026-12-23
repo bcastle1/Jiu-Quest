@@ -1,4 +1,4 @@
-"""Fit both front lapels and the exposed throat in the shared bind pose."""
+"""Fit the front and sides of the gi collar and the exposed throat in the shared bind pose."""
 
 import numpy as np
 
@@ -67,3 +67,32 @@ def fit_collar(key, positions, joints, weights, triangles, *, cropped=True):
             values[slot] += (1 - blend) * float(weight)
         joints[i] = bones
         weights[i] = values
+
+
+def fit_side_collar(positions, joints, weights, triangles):
+    """Lay the raised side edges into the shoulder line after the sleeve fit."""
+    sleeves = sleeve_panels(positions, triangles)
+    for i, point in enumerate(positions):
+        x, y, z = map(float, point)
+        if sleeves[i] or abs(x) >= 12 or y >= -27.8 or y <= -48 or z <= 147:
+            continue
+        side = fade(-27.8, -33, y) * fade(-48, -43, y) * fade(12, 8, abs(x))
+        # Keep the base on the shoulder. Only compress the upturned rim.
+        point[2] = z - .59 * max(0., z - 149.3) * side
+        blend = fade(147, 152, z) * side
+        # Let the collar roll with the neck instead of lifting with the jaw.
+        # Only redistribute existing spine, neck and head weights.
+        bones = list(joints[i])
+        if 4 not in bones or 53 not in bones:
+            continue
+        spine, neck = bones.index(4), bones.index(53)
+        row = weights[i]
+        if 54 in bones:
+            head = bones.index(54)
+            transfer = blend * max(0., float(row[head]) - .04)
+            row[head] -= transfer
+            row[neck] += transfer
+        # Keep stronger chest support under grips on the back of the collar.
+        transfer = min(float(row[neck]), blend * max(0., .32 - float(row[spine])))
+        row[spine] += transfer
+        row[neck] -= transfer

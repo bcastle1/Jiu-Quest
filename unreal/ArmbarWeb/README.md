@@ -44,7 +44,7 @@ Three intermediate rotations per knee keep the front of the pant leg round while
 
 The base of each cut follows the skull. Loose sections blend toward local slot 0, with a per-frame transform that lets the unpressed sides retain their volume. When using the shared wardrobe outside a paired take, copy the skull transform (local 54) to this slot. Regenerate both views, masks and the opening orbit together with the study palette and wardrobe.
 
-`gi_collar.py` fits the front lapels and exposed chest once in the bind pose. Stances, techniques and Unreal captures use the fitted wardrobe directly. Only the cropped body needs the throat extended under a separate portrait.
+`gi_collar.py` fits the front lapels and exposed chest once in the bind pose. After the shoulder and sleeve passes, it lowers the side and rear rim and blends its motion into the neck and upper spine. Stances, techniques and Unreal captures use the fitted wardrobe directly. Only the cropped body needs the throat extended under a separate portrait.
 
 Run both opening tools before building the personalized cast. `sync_opening_cuffs.py` applies the matching collar, sleeve and trouser fit to the full body. `sync_opening.mjs` copies the first 80 frames of the mounted armbar to the orbit model.
 

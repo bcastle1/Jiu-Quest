@@ -42,6 +42,35 @@ function skin(frame, actor, { x, y, z, joints, weights }) {
 const lapels = [[3443, 3465, 3478], [3756, 3786, 3798]];
 const jacket = vertices('jacket');
 
+// Inner lip and outer roll on each side, paired with the panel below them.
+const sides = [[11288, 11146, 3.3, 4], [11176, 11098, 3.3, 4],
+  [3128, 11144, 4, 4.5], [3076, 11100, 4, 4.5]];
+
+function chestUp(frame, actor) {
+  const j = (actor * 65 + 4) * 12;
+  return new Vector3(frame[j+2], frame[j+6], frame[j+10]).normalize();
+}
+
+function checkSides(frame, actor, up, label) {
+  for (const [edge, seam, maxRise, maxLength] of sides) {
+    const delta = skin(frame, actor, jacket[edge]).sub(skin(frame, actor, jacket[seam]));
+    assert.ok(delta.dot(up) < maxRise, label + ' raised collar at ' + edge);
+    assert.ok(delta.length() < maxLength, label + ' stretched collar at ' + edge);
+  }
+}
+
+test('the side rims lie near the shoulders and follow the neck through the nape', () => {
+  // The supporting panel under the partner's grip in the elevator sweep.
+  const panel = jacket[2948];
+  assert.ok(panel.weights[panel.joints.indexOf(4)] > .55, 'rear seam pulled by the neck');
+  for (const i of [11288, 11176, 3128, 3076, 11232]) {
+    const v = jacket[i];
+    assert.ok(v.z > 150.5 && v.z < 151.8, 'collar height at ' + i);
+    assert.ok(v.weights[v.joints.indexOf(54)] < .05, 'head pulls up the rim at ' + i);
+    assert.ok(v.weights[v.joints.indexOf(53)] > .6, 'neck loses the rim at ' + i);
+  }
+});
+
 test('the shared wardrobe has one fitted collar with continuous throat coverage and normalized weights', () => {
   const body = vertices('body');
   for (const [lip] of lapels) {
@@ -59,12 +88,13 @@ test('the shared wardrobe has one fitted collar with continuous throat coverage 
   }
 });
 
-test('both front lapels stay below the chin without stretching in any guard or greeting frame', () => {
+test('the collar stays low at the chin and shoulders in every guard and greeting frame', () => {
   for (const id of Object.keys(stances.files)) {
     const data = unpack(id, stances.files);
     const poses = new Float32Array(data.buffer, data.byteOffset, data.byteLength / 4);
     for (let start = 0; start < poses.length; start += 67 * 12) {
       const frame = poses.subarray(start);
+      checkSides(frame, 0, chestUp(frame, 0), id + ' frame ' + start / (67 * 12));
       const chin = skin(frame, 0, { x: 0, y: -24, z: 150, joints: [54], weights: [1] });
       for (const row of lapels) {
         const [lip, upper, lower] = row.map(i => skin(frame, 0, jacket[i]));
@@ -77,7 +107,7 @@ test('both front lapels stay below the chin without stretching in any guard or g
   }
 });
 
-test('both lapels follow each fighter’s chest through every technique frame', () => {
+test('the lapels and side rims follow each fighter’s chest through every technique frame', () => {
   for (const key of Object.keys(assets).filter(key => key.startsWith('take-'))) {
     const data = unpack(key);
     const count = data.readUInt32LE(8);
@@ -87,8 +117,8 @@ test('both lapels follow each fighter’s chest through every technique frame', 
       for (const actor of [0, 1]) {
         // A tucked chin can touch the gi. Check the slope along the sternum
         // so a roll or an inversion cannot disguise a flipped lapel.
-        const j = (actor * 65 + 4) * 12;
-        const up = new Vector3(frame[j+2], frame[j+6], frame[j+10]).normalize();
+        const up = chestUp(frame, actor);
+        checkSides(frame, actor, up, `${key} frame ${f}, actor ${actor}`);
         for (const row of lapels) {
           const [lip, upper, lower] = row.map(i => skin(frame, actor, jacket[i]));
           const seam = upper.distanceTo(lower);

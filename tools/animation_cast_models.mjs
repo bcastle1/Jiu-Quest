@@ -249,7 +249,9 @@ export function fitLegacyCollars(source, opening) {
         const x = ref.pos.get(i), y = ref.pos.get(i,1), z = ref.pos.get(i,2);
         // Opening coordinates are Y-up metres. Its extra cuff rings are
         // appended after the original body and never enter the neckline.
-        const inside = jacket ? !sleeves[i] && Math.abs(x) < .12 && y > 1.28 && z > -.39
+        // Follow the raised sides around the nape without copying the back panel.
+        const nape = y > 1.47 && z > -.48;
+        const inside = jacket ? !sleeves[i] && Math.abs(x) < .12 && y > 1.28 && (z > -.39 || nape)
           : Math.abs(x) < .08 && y > 1.24 && y < 1.495 && z > -.34;
         if (inside) {
           point.set(x,y,z).applyMatrix4(bind);

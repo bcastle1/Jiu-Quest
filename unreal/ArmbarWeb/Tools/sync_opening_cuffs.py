@@ -8,7 +8,7 @@ from gi_cuffs import blend_cuff_skin, fit_cuffs
 from gi_bends import knee_weights, sleeve_weights
 from gi_hips import hem_weights, hip_weights
 from gi_shoulders import blend_shoulders
-from gi_collar import fit_collar
+from gi_collar import fit_collar, fit_side_collar
 from gi_upper_arms import drape_sleeves, fit_upper_arms
 from pack_armbar import AXES, Armbar, ROOT
 
@@ -57,6 +57,7 @@ def fitted(rig, name, key):
             blend_shoulders(adjusted, normals, j, w, tri)
             hem_weights(rig, adjusted, j, w)
             drape_sleeves(adjusted, normals, tri, shadow)
+            fit_side_collar(adjusted, j, w, tri)
             n[:, AXES] = normals
         changed = (adjusted != rest).any(axis=1)
         p[changed] = adjusted[changed][:, AXES] / 100

@@ -106,6 +106,16 @@ test('each legacy pair wears the fitted opening collar without changing sleeves,
       joints: attribute(model, attrs.JOINTS_0), weights: attribute(model, attrs.WEIGHTS_0),
     };
   }
+  // Check both opening jackets at the left, right and rear collar edges.
+  for (const name of ['UpperGiJacket', 'LowerGiJacket']) {
+    const { positions, joints, weights } = part(opening, name);
+    for (const i of [11288, 11176, 11232]) {
+      const y = positions[i*3+1];
+      assert.ok(i === 11232 ? y > 1.508 && y < 1.51 : y > 1.5 && y < 1.502, name + ' collar height');
+      const head = joints.subarray(i*4, i*4+4).indexOf(54);
+      assert.ok(head < 0 || weights[i*4+head] < .06, name + ' collar lifted by head');
+    }
+  }
   for (const [move, path] of Object.entries(manifest.animations)) {
     const raw = readFileSync(new URL('../public' + path, import.meta.url));
     const original = unpackGlb(raw), fitted = fitLegacyCollars(unpackGlb(Buffer.from(raw)), opening);
@@ -123,7 +133,7 @@ test('each legacy pair wears the fitted opening collar without changing sleeves,
         if (jacket && sleeves.has(i)) continue;
         expected.fromArray(ref.positions, i * 3);
         const { x, y, z } = expected;
-        if (jacket ? Math.abs(x) >= .12 || y <= 1.28 || z <= -.39
+        if (jacket ? Math.abs(x) >= .12 || y <= 1.28 || z <= -.48 || (z <= -.39 && y <= 1.47)
           : Math.abs(x) >= .08 || y <= 1.24 || y >= 1.495 || z <= -.34) continue;
         assert.ok(point.applyMatrix4(toReference).distanceTo(expected) < .000002, move);
         if (jacket) {
@@ -144,7 +154,7 @@ test('each legacy pair wears the fitted opening collar without changing sleeves,
         restore(target.positions,3);
         if (jacket) { restore(target.joints,4); restore(target.weights,4); }
       }
-      assert.ok(jacket ? moved >= 1138 && moved <= 1144 : moved > 200, move + ' ' + name + ' moved ' + moved);
+      assert.ok(jacket ? moved >= 1353 && moved <= 1359 : moved > 200, move + ' ' + name + ' moved ' + moved);
       assert.deepEqual(target.bounds.min, bounds.min.toArray());
       assert.deepEqual(target.bounds.max, bounds.max.toArray());
     }
