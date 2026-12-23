@@ -1042,6 +1042,7 @@ test('GrapplingStage draws a match moment by these lines, and Training asks for 
 const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
   react: STAND_IN_REACT,
   '../arenaModes.js': repoModule('src/arenaModes.js'),
+  '../data/rotoEdge.js': repoModule('src/data/rotoEdge.js'),
   'lucide-react': asModule('export const ArrowDown = () => null, ArrowUp = () => null, BookOpen = () => null, Check = () => null, Play = () => null, RotateCcw = () => null, Shield = () => null, Swords = () => null, Trophy = () => null;'),
   './TechniqueText.js': asModule('export const TechniqueStep = () => null;'),
   '../data/curriculum.js': repoModule('src/data/curriculum.js'),

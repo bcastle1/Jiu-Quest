@@ -44,6 +44,7 @@ import {
   positionLabels,
 } from "./data/curriculum";
 import PublishMoves from './components/PublishMoves.jsx';
+import { rotoEdgeFirst } from './data/rotoEdge.js';
 import { isMoveVisible, preferredTechnique, visibleBlueProgress } from './moveAvailability.js';
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
 import {
@@ -352,7 +353,11 @@ function App() {
   const availability = shared.snapshot?.availability;
   const visibleMoves = useMemo(() => {
     const forPage = surface => availability ? allMoves.filter(move => isMoveVisible(availability, move, surface)) : [];
-    return { training: forPage('training'), arena: forPage('arena'), insights: forPage('insights') };
+    return {
+      training: rotoEdgeFirst(forPage('training')),
+      arena: forPage('arena'),
+      insights: rotoEdgeFirst(forPage('insights')),
+    };
   }, [availability]);
   const { training: trainingMoves, arena: arenaMoves, insights: insightsMoves } = visibleMoves;
   const [trainingSession, setTrainingSession] = useState(null);

@@ -44,8 +44,10 @@ async function checkTimer(page, seconds) {
   for (const value of await timers.allTextContents()) assert.match(value, expected);
 }
 
+const expectedOrder = moves => [...moves].sort((a, b) => Number(playable.has(b.id)) - Number(playable.has(a.id)));
+
 async function checkAnimationBadges(page, moves = allMoves) {
-  const ordered = [...moves].sort((a, b) => Number(playable.has(b.id)) - Number(playable.has(a.id)));
+  const ordered = expectedOrder(moves);
   const training = page.locator('.availability-scroll tbody [role="switch"][aria-label$=" in Training"]');
   assert.deepEqual(await training.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))),
     ordered.map(move => move.name + ' in Training'), 'RotoEdge moves first, in curriculum order within each group');
@@ -124,7 +126,38 @@ async function checkTrainingUnlocks({ page, go }) {
   await page.close();
 }
 
-async function device(mobile = false) {
+async function checkPlayerOrder(mobile) {
+  const extras = ['basic-punch', 'elbow-escape-mount', 'establish-clinch', 'purple-darce'];
+  const availability = Object.fromEntries(extras.map(id => [id, { training: true, insights: true, arena: true }]));
+  const learned = ['hip-toss', 'trap-roll-escape', 'elbow-escape-mount', 'establish-clinch'];
+  const progress = Object.fromEntries(learned.map(id => [id, 5]));
+  const { page, go } = await device(mobile, { availability, progress });
+  const visible = allMoves.filter(move => playable.has(move.id) || extras.includes(move.id));
+  const names = moves => expectedOrder(moves).map(move => move.name);
+  await go('Training');
+  for (const belt of ['blue', 'purple']) {
+    await page.locator(`.belt-tabs [data-belt="${belt}"]`).click();
+    const rows = await page.locator('.move-row strong').allTextContents();
+    const moves = visible.filter(move => move.belt === belt);
+    assert.deepEqual([...rows].sort(), moves.map(move => move.name).sort());
+    const films = new Set(moves.filter(move => playable.has(move.id)).map(move => move.name));
+    assert.deepEqual(rows.slice(0, films.size).sort(), [...films].sort(), 'films precede every other position');
+  }
+  await go('Insights');
+  assert.deepEqual(await page.locator('.progress-row strong').allTextContents(), names(visible));
+  await go('Arena');
+  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  const unlocked = visible.filter(move => move.type === 'basic' || learned.includes(move.id));
+  const standing = move => move.starts.includes('standing');
+  assert.deepEqual(await page.locator('.combat-moves > .combat-group button span').allTextContents(),
+    names(unlocked.filter(standing)));
+  await page.locator('.unavailable-techniques summary').click();
+  assert.deepEqual(await page.locator('.unavailable-techniques button:disabled span').allTextContents(),
+    names(unlocked.filter(move => !standing(move))));
+  await page.close();
+}
+
+async function device(mobile = false, fixture) {
   const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
@@ -137,6 +170,7 @@ async function device(mobile = false) {
     const url = new URL(request.url());
     if (url.origin !== origin) return route.abort();
     if (url.pathname !== '/move-availability') return route.continue();
+    if (fixture) return route.fulfill({ json: { version: 0, availability: fixture.availability } });
     if (request.method() === 'PUT') {
       const { availability, arenaSeconds = published.arenaSeconds, defaultArenaMode = published.defaultArenaMode, version } = request.postDataJSON();
       if (version !== published.version) return route.fulfill({ status: 409 });
@@ -144,11 +178,11 @@ async function device(mobile = false) {
     }
     return route.fulfill({ json: published });
   });
-  await page.addInitScript(fresh => {
+  await page.addInitScript(progress => {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
-      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress: fresh ? {} : { 'rear-naked-choke': 7 } }],
+      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress }],
     }));
-  }, mobile);
+  }, fixture?.progress ?? (mobile ? {} : { 'rear-naked-choke': 7 }));
   if (!mobile) await page.clock.install();
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   const press = target => mobile ? target.tap() : target.click();
@@ -174,6 +208,8 @@ try {
     channel: process.env.JIUQUEST_BROWSER_CHANNEL,
     executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE,
   });
+  await checkPlayerOrder(false);
+  await checkPlayerOrder(true);
   await checkTrainingUnlocks(await device());
   const { page, go, toggle, admin, publish } = await device();
   const pipeline = page.locator('.quest-row').filter({ hasText: choke });

@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, BookOpen, Check, Play, RotateCcw, Shield, Swords, T
 import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { beltLabels, trainingStartPositions } from "../data/curriculum.js";
+import { rotoEdgeFirst } from '../data/rotoEdge.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
 import IllustratedTechnique from './IllustratedTechnique.jsx';
 import { usesIllustrations } from '../unreal/gameplayClips.js';
@@ -473,14 +474,14 @@ export default function CombatArenaView({
           <div className="combat-moves">
             <div className="combat-group">
               <h3>Available from this position · {fittingMoves.length}</h3>
-              {fittingMoves.map((move) => renderTechnique(move, true))}
+              {rotoEdgeFirst(fittingMoves).map((move) => renderTechnique(move, true))}
               {!fittingMoves.length && unlockedMoves.length > 0 && <p className="arena-help">{resumeStart
                 ? "No unlocked move starts here. Prepare your next action to continue the match."
                 : "No unlocked move starts here. Pick a starting position for one of your techniques."}</p>}
             </div>
             {unavailableMoves.length > 0 && <details className="unavailable-techniques">
               <summary>Other positions · {unavailableMoves.length}</summary>
-              <div className="combat-group">{unavailableMoves.map((move) => renderTechnique(move, false))}</div>
+              <div className="combat-group">{rotoEdgeFirst(unavailableMoves).map((move) => renderTechnique(move, false))}</div>
             </details>}
           </div>
           {onTrain && <div className="arena-help">

@@ -27,3 +27,18 @@ for (const { slug, takes } of pairedStudies) {
 export function hasRotoEdgeAnimation(move) {
   return ids.has(move.id);
 }
+
+// Keep the source order and move objects intact for scoring and opponent selection.
+export function splitByAnimation(moves) {
+  const animated = [];
+  const other = [];
+  for (const move of moves) {
+    (hasRotoEdgeAnimation(move) ? animated : other).push(move);
+  }
+  return { animated, other };
+}
+
+export function rotoEdgeFirst(moves) {
+  const { animated, other } = splitByAnimation(moves);
+  return [...animated, ...other];
+}

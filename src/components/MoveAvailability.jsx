@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Search, Video, VideoOff } from 'lucide-react';
 import { allMoves, BELTS, beltColors, beltLabels } from '../data/curriculum.js';
+import { splitByAnimation } from '../data/rotoEdge.js';
 import { hasRotoEdgeAnimation, moveSurfaces, isMoveVisible } from '../moveAvailability.js';
 import '../game/moveAvailability.css';
 
 const surfaceLabels = { training: 'Training', arena: 'Arena', insights: 'Insights' };
-const animatedMoves = allMoves.filter(hasRotoEdgeAnimation);
-const otherMoves = allMoves.filter(move => !hasRotoEdgeAnimation(move));
+const { animated: animatedMoves, other: otherMoves } = splitByAnimation(allMoves);
 const adminMoves = [...animatedMoves, ...otherMoves];
 
 function AnimationBadge({ move }) {
