@@ -161,13 +161,23 @@ function garmentPart(model, name) {
   const skin = doc.skins[node.skin], primitive = doc.meshes[node.mesh].primitives[0];
   const attrs = primitive.attributes;
   const { inverseBinds, jointIndex } = bindPose(model, doc, skin);
+  const joints = accessor(model, attrs.JOINTS_0, 4), weights = accessor(model, attrs.WEIGHTS_0, 4);
+  const bones = skin.joints.map(id => doc.nodes[id].name.replace(/^Upper_/, ''));
+  // The opening reuses the legacy root slot for hair. It is interchangeable
+  // on the transferred surfaces only if none of their vertices use it.
+  if (doc.nodes[skin.joints[0]].name === 'Upper_hair') {
+    for (let i = 0; i < joints.count; i++) for (let k = 0; k < 4; k++) {
+      if (joints.get(i,k) === 0 && weights.get(i,k) !== 0) throw Error('Hair weight on ' + name);
+    }
+    bones[0] = 'root';
+  }
   return {
     spine: inverseBinds[jointIndex('spine_03')],
     indices: accessor(model, primitive.indices, 1),
-    bones: skin.joints.map(id => doc.nodes[id].name.replace(/^Upper_/, '')),
+    bones,
     bounds: doc.accessors[attrs.POSITION], pos: accessor(model, attrs.POSITION, 3),
     normal: accessor(model, attrs.NORMAL, 3), tangent: accessor(model, attrs.TANGENT, 4),
-    joints: accessor(model, attrs.JOINTS_0, 4), weights: accessor(model, attrs.WEIGHTS_0, 4),
+    joints, weights,
   };
 }
 

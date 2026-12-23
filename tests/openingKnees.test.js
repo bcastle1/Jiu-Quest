@@ -2,25 +2,88 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { AnimationMixer, LoopOnce } from 'three';
+import { AnimationMixer, LoopOnce, MathUtils, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { fitOpeningHair } from '../src/animation/openingHair.js';
 import { jsonGlb, unpackGlb } from '../tools/animation_cast_models.mjs';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
 
 const load = key => gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + assets[key], import.meta.url)));
 
-test('the orbit view matches the mounted collar, knees, arms and finger grips for both athletes', async () => {
-  const { doc, bytes, offset } = unpackGlb(readFileSync(
-    new URL('../public/assets/orbit/straight-arm-lock-opening.glb', import.meta.url)));
+function checkHair(mesh, portrait = false) {
+  const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+  let responsive = false;
+  for (let i = 0; i < position.count; i++) {
+    const r = Math.max((1.642 - position.getY(i)) / .063,
+      Math.hypot(position.getX(i) / .0955, (position.getY(i) - 1.642) / .1245,
+        (position.getZ(i) + .332) / .113));
+    let w = Math.min(1, (1 - 1 / Math.max(1, r)) / (portrait ? .72 : .85));
+    if (portrait) {
+      const fringe = MathUtils.smoothstep(position.getZ(i), -.272, -.192)
+        * MathUtils.smoothstep(position.getY(i), 1.602, 1.662);
+      w += .07 * (1 - w) * fringe;
+      assert.ok(position.getY(i) >= 1.462 - 1e-6);
+      assert.ok(position.getZ(i) >= -.479 - 1e-6);
+    }
+    assert.equal(skinIndex.getX(i), 54);
+    assert.equal(skinIndex.getY(i), 0);
+    assert.ok(Math.abs(skinWeight.getX(i) - (1-w)) < 1e-6);
+    assert.ok(Math.abs(skinWeight.getY(i) - w) < 1e-6);
+    responsive ||= w > 0;
+  }
+  assert.ok(responsive, mesh.name);
+}
+
+const opening = 'orbit/straight-arm-lock-opening.glb';
+function loadModel(path) {
+  const { doc, bytes, offset } = unpackGlb(readFileSync(new URL('../public/assets/' + path, import.meta.url)));
   // Let Three.js load the shipped skeleton and clips without a browser image decoder.
   delete doc.images;
   delete doc.textures;
-  delete doc.materials;
-  for (const mesh of doc.meshes) for (const part of mesh.primitives) delete part.material;
+  doc.materials = doc.materials.map(({ name }) => ({ name }));
   const glb = Buffer.concat([jsonGlb(doc), bytes.subarray(offset - 8)]);
   glb.writeUInt32LE(glb.length, 8);
-  const { scene, animations } = await new GLTFLoader().parseAsync(
-    glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
+  return new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
+}
+
+test('selected hair follows its own scalp and leaves the rival’s neck and hair untouched', async () => {
+  for (const role of ['Upper', 'Lower']) {
+    const { scene } = await loadModel(opening);
+    const { skeleton } = scene.getObjectByName(role + 'Body');
+    const rival = scene.getObjectByName((role === 'Upper' ? 'Lower' : 'Upper') + 'Body');
+    const previous = rival.geometry.attributes.position.array.slice();
+    const head = (await loadModel('unreal-athlete/animated-heads/tuya.glb')).scene.children[0];
+    const [face, card] = head.children;
+    const skin = face.geometry.attributes.position;
+    const crown = card.geometry.attributes.position;
+    let top = 0;
+    for (let i = 1; i < crown.count; i++) if (crown.getY(i) > crown.getY(top)) top = i;
+    const original = new Vector3().fromBufferAttribute(crown, top);
+    head.name = 'SelectedFighterHead';
+    skeleton.bones[54].add(head);
+    fitOpeningHair(scene);
+    assert.deepEqual(head.children, [face]);
+    assert.deepEqual(rival.geometry.attributes.position.array, previous);
+    const rim = face.geometry.attributes.position;
+    let tucked = false;
+    for (let i = 0; i < skin.count; i++) {
+      assert.equal(rim.getY(i), skin.getY(i));
+      if (skin.getY(i) >= -.015 || skin.getZ(i) >= .055) {
+        assert.equal(rim.getX(i), skin.getX(i));
+        assert.equal(rim.getZ(i), skin.getZ(i));
+      } else tucked ||= rim.getZ(i) > skin.getZ(i);
+    }
+    assert.ok(tucked);
+    const hair = scene.children.find(node => node.material === card.material);
+    assert.equal(hair.skeleton, skeleton);
+    const bind = new Vector3().fromBufferAttribute(hair.geometry.attributes.position, top);
+    assert.ok(bind.applyMatrix4(skeleton.boneInverses[54]).distanceTo(original) < 1e-6);
+    checkHair(hair, true);
+  }
+});
+
+test('the orbit view matches the mounted hair, collar, knees, arms and finger grips for both athletes', async () => {
+  const { scene, animations } = await loadModel(opening);
   const mixer = new AnimationMixer(scene);
   const action = mixer.clipAction(animations[0]).setLoop(LoopOnce, 1);
   action.clampWhenFinished = true;
@@ -33,6 +96,7 @@ test('the orbit view matches the mounted collar, knees, arms and finger grips fo
   const players = ['Upper', 'Lower'].map(role => scene.getObjectByName(role + 'GiPantsMesh'));
   const jacket = load('jacket');
   for (const role of ['Upper', 'Lower']) {
+    for (const cut of ['Crew', 'Slick']) checkHair(scene.getObjectByName(role + cut));
     const { position, skinIndex, skinWeight } = scene.getObjectByName(role + 'GiJacket').geometry.attributes;
     // Both inner lips and the two seams should land on the same chest
     // landmarks when returning from the orbit view to the technique.
@@ -48,6 +112,10 @@ test('the orbit view matches the mounted collar, knees, arms and finger grips fo
     }
   }
   for (const { geometry, skeleton } of players) {
+    const root = skeleton.bones[1].parent;
+    assert.match(root.name, /_root$/);
+    const mount = skeleton.bones[0].parent;
+    assert.equal(mount.name.endsWith('_hair_basis') ? mount.parent : mount, skeleton.bones[54]);
     const { skinIndex, skinWeight } = geometry.attributes;
     assert.equal(skinIndex.count, pants.readUInt32LE(0));
     const used = new Set();
@@ -65,7 +133,7 @@ test('the orbit view matches the mounted collar, knees, arms and finger grips fo
     }
     for (const slot of joints) {
       assert.ok(used.has(slot));
-      assert.equal(skeleton.bones[slot].parent, skeleton.bones[0], 'independent of fitted hands and feet');
+      assert.equal(skeleton.bones[slot].parent, root, 'independent of fitted hands, feet and hair');
     }
     // A fitted hand scales around the wrist. All three links of each
     // digit must stay attached, with no independent stretch between keys.

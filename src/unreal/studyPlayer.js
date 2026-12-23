@@ -227,11 +227,13 @@ async function standingTrack(id) {
   return { id, frames, palette:new Float32Array(data) };
 }
 
-function poseGuard(bones, track, frame, actor, offset) {
+export function poseGuard(bones, track, frame, actor, offset) {
   const m = track.palette;
   const s = actor ? -1 : 1;
   for (let i=0; i<67; i++) {
-    const j = (frame*67+i)*12;
+    // Technique tracks use slot 0 for hair contact. In the standing tracks
+    // that slot is a fixed root, so the tips follow the head with the scalp.
+    const j = (frame*67 + (i === 0 ? 54 : i))*12;
     const k = i < 65 ? actor*65+i : 130+actor*2+(i-65);
     bones[k].matrixWorld.set(s*m[j], -s*m[j+1], s*m[j+2], s*m[j+3],
       -s*m[j+4], s*m[j+5], -s*m[j+6], s*(offset-m[j+7]),

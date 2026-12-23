@@ -48,7 +48,7 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
       const start = f * 134 * 48;
       const frame = new Float32Array(poses.buffer, poses.byteOffset + start, 134 * 12);
       assert.ok(frame.every(Number.isFinite), slug);
-      // Pin all tracks outside the shoulder girdles, including each finger,
+      // Pin the hair contact fit and tracks outside the shoulder girdles, including each finger,
       // sleeve and knee controls, fitted forearms and shins, feet, heads and eyes.
       for (const [a, b] of [[0, 5], [7, 29], [31, 70], [72, 94], [96, 134]]) {
         tracks.update(poses.subarray(start + 48 * a, start + 48 * b));
@@ -82,5 +82,5 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
       assert.ok(change > .3 && change < 4.5, slug + ' role ' + actor + ' drop change ' + change);
     }
   }
-  assert.equal(tracks.digest('hex'), '7356e95553587b5cab0d6d68a1ed11fe67fa9daffc89b7ef51d6c66f7b2578a3');
+  assert.equal(tracks.digest('hex'), '3078ddc48ae05e664b28af063769033f2a4705a5cf0b17728c88cb073f2c2ac6');
 });

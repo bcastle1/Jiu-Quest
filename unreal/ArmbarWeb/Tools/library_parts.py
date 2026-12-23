@@ -113,6 +113,9 @@ def build_wardrobe(rig, inventory, *, grip_surfaces=None):
             # framing. The cloth controls are populated after those passes.
             if name in ("body", "jacket", "pants", "belt", "hair-curly-bob", "face-original", "hair-updo-buns"):
                 stage.append(v)
+            if name.startswith("hair-"):
+                from gi_hair import weight_hair
+                v = weight_hair(name, v)
             if name in ("jacket", "body"):
                 if grip_surfaces is not None:
                     grip_surfaces[name] = v

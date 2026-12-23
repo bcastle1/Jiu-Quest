@@ -94,11 +94,22 @@ def main():
     assert [skin["name"] for skin in full["skins"]] == ["Upper", "Lower"]
     assert len(full["meshes"]) == len(old["meshes"]) - 2
     # Keep the original export as the reference for every untouched channel.
-    # The mounted study supplies the arms, finger contacts, stretch bases
-    # and cloth controls. Check all 130 final transforms together.
+    # The mounted study supplies posture, hair compression, arms, grip and
+    # cloth controls. Check all 130 final transforms together.
     fitted = set()
     if opening.keys() - tracks.keys():
+        def fitted_motion(name):
+            for path in ("rotation", "translation"):
+                key = name, path
+                if key in opening and (key not in tracks or not np.array_equal(opening[key], tracks[key][:80])):
+                    fitted.add(key)
+
         for role in ("Upper", "Lower"):
+            for node in (f"{role}_hair", f"{role}_hair_basis"):
+                fitted.update((node, path) for path in ("rotation", "translation", "scale")
+                              if (node, path) in opening)
+            for bone in ("Head", "neck_01", "spine_03", "spine_02", "spine_01", "pelvis"):
+                fitted_motion(f"{role}_{bone}")
             for side in ("l", "r"):
                 for bone in ("clavicle", "upperarm", "lowerarm", "hand",
                              "index_04_leaf", "middle_04_leaf", "pinky_04_leaf",
@@ -113,11 +124,7 @@ def main():
                 # during a grip. Keep untouched channels in the native check.
                 for digit in ("thumb", "index", "middle", "ring", "pinky"):
                     for link in (1, 2, 3):
-                        for path in ("rotation", "translation"):
-                            key = (f"{role}_{digit}_{link:02d}_{side}", path)
-                            if key in opening and (key not in tracks or
-                                                   not np.array_equal(opening[key], tracks[key][:80])):
-                                fitted.add(key)
+                        fitted_motion(f"{role}_{digit}_{link:02d}_{side}")
         assert fitted <= opening.keys()
         check_study(old, opening, binary)
     assert opening.keys() - fitted <= tracks.keys()

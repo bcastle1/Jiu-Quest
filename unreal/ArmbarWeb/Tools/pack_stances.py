@@ -21,6 +21,9 @@ def get_vertices(name):
 
 def card_view(v, frame, yaw):
     """Fit the actual silhouette to the portrait at a uniform distance."""
+    # Match poseGuard's head attachment when measuring the hair silhouette.
+    frame = frame.copy()
+    frame[0] = frame[54]
     points = np.column_stack((v["position"], np.ones(len(v))))
     xyz = np.einsum("nijk,nk,ni->nj", frame[v["joints"]], points, v["weights"])
     angle = np.radians(yaw)

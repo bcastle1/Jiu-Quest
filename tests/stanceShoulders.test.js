@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { Bone } from 'three';
 import assets from '../src/unreal/stanceAssets.json' with { type: 'json' };
 import { UNREAL_STANCES } from '../src/unreal/stances.js';
+import { poseGuard } from '../src/unreal/studyPlayer.js';
 
 const frameSize = 67 * 12; // 65 joints plus both eyes, each a 3 x 4 skinning matrix.
 function track(id) {
@@ -28,6 +30,25 @@ test('the 3D library contains only the active stances and match greeting', () =>
   const choices = UNREAL_STANCES.map(stance => stance.id);
   assert.deepEqual(Object.keys(assets.cards), choices);
   assert.deepEqual(Object.keys(assets.files), [...choices, 'greeting']);
+});
+
+test('hair tips follow the correct head in stance cards, paired guards and the greeting', () => {
+  const bones = Array.from({ length: 134 }, () => new Bone());
+  for (const id of Object.keys(assets.files)) {
+    const palette = track(id);
+    for (let frame = 0; frame < palette.length / frameSize; frame++) {
+      for (const actor of [0, 1]) {
+        poseGuard(bones, { palette }, frame, actor, assets.spacing);
+        const first = actor * 65;
+        assert.ok(bones[first].matrixWorld.equals(bones[first + 54].matrixWorld),
+          `${id} frame ${frame} actor ${actor}`);
+      }
+    }
+    if (assets.cards[id]) {
+      poseGuard(bones, { palette }, 0, 0, 0);
+      assert.ok(bones[0].matrixWorld.equals(bones[54].matrixWorld), id);
+    }
+  }
 });
 
 test('both shoulders slope away from the neck throughout every selectable 3D guard', () => {

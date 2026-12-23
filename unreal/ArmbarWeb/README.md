@@ -38,6 +38,10 @@ The wardrobe uses the overlap between the sleeve and torso to blend their skin w
 
 Three intermediate rotations per knee keep the front of the pant leg round while the fabric folds behind it. These controls use free ring finger, thumb and toe end markers on each side. Apply them after fitting the sleeves, then check the mat and planted wrists. Rebuild the stance clips with `pack_stances.py` whenever the garment weights or controls change.
 
+`gi_hair.py` bakes hair and head clearance after the grip pass. Run the study packer from an x64 Visual Studio developer prompt with AVX2 on Windows, or with a C++17 compiler on the path on Unix. It builds `hair_planes.cpp` in the ignored `Local/hair` folder. The helper computes contact planes for the offline solve. No native helper is needed in the player.
+
+The base of each cut follows the skull. Loose sections blend toward local slot 0, with a per-frame transform that lets the unpressed sides retain their volume. When using the shared wardrobe outside a paired take, copy the skull transform (local 54) to this slot. Regenerate both views, masks and the opening orbit together with the study palette and wardrobe.
+
 `gi_collar.py` fits the front lapels and exposed chest once in the bind pose. Stances, techniques and Unreal captures use the fitted wardrobe directly. Only the cropped body needs the throat extended under a separate portrait.
 
 Run both opening tools before building the personalized cast. `sync_opening_cuffs.py` applies the matching collar, sleeve and trouser fit to the full body. `sync_opening.mjs` copies the first 80 frames of the mounted armbar to the orbit model.

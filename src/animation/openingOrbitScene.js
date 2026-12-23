@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { animationCastPath, animationSkinTone } from '../unreal/animationCast.js';
 import { openingFacialHair } from '../unity/castAppearance.js';
+import { fitOpeningHair } from './openingHair.js';
 import { tintPairedMaterial } from './pairedMaterials.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -192,6 +193,7 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
     model = gltf.scene;
     scene.add(model);
     if (!gltf.animations[0]?.duration) throw new Error('3D opening has no animation');
+    fitOpeningHair(model);
     dressPlayers(model, performerSide, face, whiteTone, blueTone);
     mixer = new AnimationMixer(model);
     action = mixer.clipAction(gltf.animations[0]);

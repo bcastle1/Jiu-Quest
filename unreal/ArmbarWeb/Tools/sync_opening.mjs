@@ -1,9 +1,10 @@
-// Apply the mounted study to the textured 80-frame opening, including sleeve and knee controls.
+// Apply the mounted study to the textured 80-frame opening.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import { unpackGlb, jsonGlb } from '../../../tools/animation_cast_models.mjs';
+import { scalpCenter, weightOpeningHair } from '../../../src/animation/openingHair.js';
 import assets from '../../../src/unreal/studyAssets.json' with { type: 'json' };
 
 const file = new URL('../../../public/assets/orbit/straight-arm-lock-opening.glb', import.meta.url);
@@ -114,6 +115,20 @@ const sleeves = [12, 16, 20, 36, 40, 44];
 const knees = new Map([[24, 56], [28, 56], [59, 56], [48, 61], [52, 61], [64, 61]]);
 const parentOf = node => doc.nodes.findIndex(n => n.children?.includes(node));
 
+// Both roles use the same hair vertex buffers. Rewrite only skin indices
+// and weights, leaving the original silhouette, normals and UVs intact.
+for (const cut of ['Crew', 'Slick']) {
+  const node = doc.nodes.find(n => n.name === 'Upper' + cut);
+  const attrs = doc.meshes[node.mesh].primitives[0].attributes;
+  function stream(key, type, width, ArrayType) {
+    const a = doc.accessors[attrs[key]], view = doc.bufferViews[a.bufferView];
+    assert.deepEqual([a.componentType, a.type, view.byteStride], [type, 'VEC' + width, undefined]);
+    return new ArrayType(bytes.buffer, bytes.byteOffset + offset + (view.byteOffset || 0) + (a.byteOffset || 0), a.count * width);
+  }
+  weightOpeningHair(stream('POSITION', 5126, 3, Float32Array),
+    stream('JOINTS_0', 5121, 4, Uint8Array), stream('WEIGHTS_0', 5126, 4, Float32Array));
+}
+
 for (const [actor, skin] of doc.skins.entries()) {
   const inv = doc.accessors[skin.inverseBindMatrices];
   const at = offset + (doc.bufferViews[inv.bufferView].byteOffset || 0) + (inv.byteOffset || 0);
@@ -131,6 +146,23 @@ for (const [actor, skin] of doc.skins.entries()) {
     ).multiply(bind[joint]);
   }
   assert.equal(bind.length, 65);
+  // The study reuses the unused skin slot 0. Preserve the static root
+  // itself and all its children, especially the independent cloth controls.
+  const root = doc.nodes.findIndex(n => n.name === skin.name + '_root');
+  const head = skin.joints[54], hair = skin.name + '_hair';
+  assert.ok(root >= 0 && doc.nodes[head].name === skin.name + '_Head');
+  if (skin.joints[0] === root) {
+    skin.joints[0] = doc.nodes.push({ name: hair }) - 1;
+    (doc.nodes[head].children ??= []).push(skin.joints[0]);
+  }
+  const control = skin.joints[0];
+  assert.equal(doc.nodes[control].name, hair);
+  const mount = parentOf(control);
+  assert.equal(doc.nodes[mount].name === hair + '_basis' ? parentOf(mount) : mount, head);
+  // Center the directional stretch on the scalp, in the head's rest axes.
+  // The same two rotations as the sleeves encode its full affine matrix.
+  bind[0].copy(bind[54]).setPosition(scalpCenter);
+  bind[0].clone().invert().toArray(rest);
   function attach(joint, ancestor) {
     let child = skin.joints[joint];
     let parent = parentOf(child);
@@ -138,11 +170,12 @@ for (const [actor, skin] of doc.skins.entries()) {
       child = parent;
       parent = parentOf(child);
     }
-    if (parent === skin.joints[ancestor]) return;
+    const target = ancestor === 0 ? root : skin.joints[ancestor];
+    if (parent === target) return;
     const old = doc.nodes[parent];
     old.children = old.children.filter(i => i !== child);
     if (!old.children.length) delete old.children;
-    doc.nodes[skin.joints[ancestor]].children.push(child);
+    doc.nodes[target].children.push(child);
   }
   // Keep the cloth controls independent of personalized hand scaling and
   // toe movement while retaining the original joint IDs.
@@ -163,14 +196,14 @@ for (const [actor, skin] of doc.skins.entries()) {
     attach(clavicle + 3, clavicle);
   }
   for (const [joint, node] of skin.joints.entries()) {
-    const name = doc.nodes[node].name + '_sleeve_basis';
+    const name = doc.nodes[node].name + (joint === 0 ? '_basis' : '_sleeve_basis');
     let parent = parentOf(node), basis = -1;
     if (doc.nodes[parent]?.name === name) {
       basis = parent;
       parent = parentOf(basis);
     }
     const index = skin.joints.indexOf(parent);
-    assert.ok(index >= 0 || joint === 0);
+    assert.ok(index >= 0 || parent === root);
     const local = Array.from({ length: count }, (_, f) => {
       const target = world(f, joint);
       return index < 0 ? target : world(f, index).invert().multiply(target);
