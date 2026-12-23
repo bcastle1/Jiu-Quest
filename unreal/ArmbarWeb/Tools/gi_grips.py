@@ -681,14 +681,22 @@ class Grips:
         frame = np.linspace(0, 96, len(palette))
         chest = palette[:, 3, :, :3]
         delta = np.zeros((len(frame), 4, 4, 3))
+        # Work in chest space with the same float32 pivots as the source
+        # motion. A change in rounding here can change the contact solve.
+        inverse = np.linalg.inv(chest).transpose(0, 2, 1)
+        joints = {}
+        for i in (1, 2):
+            current = np.stack(
+                [palette[:, arm.root + i] @ np.r_[arm.pivots[i].astype("f"), 1] for arm in self.sleeves[:2]],
+                axis=1,
+            )
+            joints[i] = (current - palette[:, None, 3, :, 3]) @ inverse
         for k, ((start, end), keys, poses) in enumerate(paths):
             sleeve = self.sleeves[k]
             path = gaussian_filter1d(PchipInterpolator(keys, poses)(frame), 1.0, axis=0)
             for i in (1, 2):
-                current = palette[:, sleeve.root + i] @ np.r_[sleeve.pivots[i], 1.0]
-                delta[:, k, i] = (
-                    palette[:, 3, :, 3] + (chest @ path[:, 3 * i - 3 : 3 * i, None])[:, :, 0] - current
-                )
+                offset = path[:, 3 * i - 3 : 3 * i] - joints[i][:, k]
+                delta[:, k, i] = (chest @ offset[:, :, None])[:, :, 0]
             finger = unit(path[:, 6:9]) * (1 - 2 * k)
             up = unit(np.cross(-unit(path[:, 9:]), finger))
             target = chest @ np.stack((finger, up, np.cross(finger, up)), axis=2)
@@ -708,7 +716,7 @@ class Grips:
             angles = []
             for i in (0, 1):
                 joint = sleeve.root + i
-                offset = unit(sleeve.pivots[i + 1] - sleeve.pivots[i])
+                offset = unit((sleeve.pivots[i + 1] - sleeve.pivots[i]).astype("f"))
                 before = palette[:, joint, :, :3] @ offset
                 after = pose[:, joint, :, :3] @ offset
                 axis = np.cross(unit(before), unit(after))
