@@ -58,7 +58,7 @@ export default function animationCastModels() {
       const garment = fitLegacyShouldersAndHips(shaped, opening);
       fitLegacyElbows(garment);
       fitLegacyKnees(garment);
-      const source = fitLegacyCuffs(garment, opening);
+      const source = fitLegacyCuffs(garment, opening, name);
       const { template } = prepareCast(source, posix.relative('/animations/bjj/',url), null);
       fitted.set(name, { url, source, alias: jsonGlb(template) });
     }

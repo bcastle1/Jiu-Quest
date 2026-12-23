@@ -2,6 +2,7 @@
 // The wrapper shares the original GLB and face asset as external binary buffers,
 // including their animation, fitted skin weights, materials and textures.
 import { Box3, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import { readPairedPose } from './readPairedPose.mjs';
 import { animationSkinTone } from '../src/unreal/animationCast.js';
 
 export function unpackGlb(bytes) {
@@ -331,11 +332,85 @@ export function fitLegacyShouldersAndHips(source, opening) {
   return withUpdatedBounds(source);
 }
 
+// Correct the extreme folds in the browser copies of these two 30 fps takes.
+// Work on their private rotation tracks before computing the cuff midpoints.
+// Keep each wrist and ankle pivot, digit articulation and the paired clock.
+function fitLegacyCuffMotion(source, name) {
+  const doubleLeg = name === 'double_leg.glb';
+  if (!doubleLeg && name !== 'trap_roll_escape.glb') return [];
+  const clip = readPairedPose(source.bytes);
+  const { joint } = clip.actor('JQ_Attacker');
+  const frames = clip.times.map(clip.sample);
+  const animation = source.doc.animations[0];
+  const up = new Vector3(0, 1, 0);
+  const position = m => new Vector3().setFromMatrixPosition(m);
+  const rotation = m => new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(m)).normalize();
+
+  function turn(node, from, to, fit) {
+    const channel = animation.channels.find(c => c.target.node === node && c.target.path === 'rotation');
+    const { output } = animation.samplers[channel.sampler];
+    const track = accessor(source, output, 4);
+    if (track.count !== frames.length || to >= track.count ||
+        animation.channels.some(c => c !== channel && c.sampler === channel.sampler) ||
+        animation.samplers.some((s, i) => i !== channel.sampler && s.output === output)) {
+      throw Error('Expected a private rotation per frame for ' + name);
+    }
+    const read = i => new Quaternion(track.get(i), track.get(i,1), track.get(i,2), track.get(i,3)).normalize();
+    const first = read(from), last = read(to);
+    // Walk back from the untouched recovery. q and -q describe the same
+    // rotation, but a sign change can make a component interpolator spin.
+    let next = last;
+    for (let i = to; i >= from; i--) {
+      const q = fit(i, read(i), first, last);
+      if (q.dot(next) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+      q.toArray().forEach((v, k) => track.set(i, k, v));
+      next = q;
+    }
+  }
+
+  if (doubleLeg) {
+    // Carry the hands through the drive in forearm space. Ease towards
+    // neutral between the last clean reach and the recovery on each side.
+    for (const [side, from, to, degrees] of [['l', 39, 71, 76], ['r', 42, 67, -51]]) {
+      const hand = joint('hand_' + side);
+      const neutral = new Quaternion().fromArray(source.doc.nodes[hand].rotation).normalize();
+      turn(hand, from, to, (i, q, first, last) => {
+        const t = (i - from) / (to - from);
+        return q.copy(first).slerp(last, t).slerp(neutral, .46 * Math.sin(Math.PI * t) ** 2);
+      });
+      // Turn the toes out as the knees drop. Yaw about the mat normal
+      // keeps the original sole height even while the shins lean forward.
+      const calf = joint('calf_' + side);
+      turn(joint('foot_' + side), 17, 80, (i, q) => {
+        const planted = MathUtils.smoothstep(i, 17, 41) * (1 - MathUtils.smoothstep(i, 65, 80));
+        const axis = up.clone().applyQuaternion(rotation(frames[i][calf]).invert());
+        return q.premultiply(new Quaternion().setFromAxisAngle(axis, MathUtils.degToRad(degrees) * planted));
+      });
+    }
+    // The trailing ankle twists far enough to fold the exposed shin.
+    return [57];
+  }
+
+  // The trapping foot originally turns sole-up through the shin. Follow
+  // the ball of the foot along the mat with a level sole, then release
+  // into the authored roll. Local +Y runs from the ankle to the ball.
+  const foot = joint('foot_r'), ball = joint('ball_r'), calf = joint('calf_r');
+  const pitch = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), MathUtils.degToRad(90 + 18.5));
+  turn(foot, 0, 55, (i, q) => {
+    const world = frames[i];
+    const aim = position(world[ball]).sub(position(world[foot]));
+    const toeIn = .64 * (1 - MathUtils.smoothstep(i, 13, 39));
+    const yaw = new Quaternion().setFromAxisAngle(up, Math.atan2(aim.x, aim.z) - toeIn);
+    const planted = rotation(world[calf]).invert().multiply(yaw).multiply(pitch);
+    return q.slerp(planted, 1 - MathUtils.smoothstep(i, 36, 55));
+  });
+  return [57, 62];
+}
+
 // A linear blend of rotations over 120 degrees loses half the joint width
-// or more. Only those clips need a halfway turn. Add a sibling of the hand
-// or foot at its pivot, leaving the performed tracks and grips unchanged.
-function cuffTurns(source, doc, data, skin) {
-  const clip = doc.animations[0], turns = new Map();
+// or more. Add intermediate turns at the same pivot for those bends.
+function cuffTurns(source, doc, data, skin, roll) {
+  const clip = doc.animations[0], turns = new Map(), shins = new Map();
   const bind = doc.accessors[skin.inverseBindMatrices];
   const matrices = [data[bind.bufferView]];
   for (const tip of [8, 32, 57, 62]) {
@@ -345,24 +420,43 @@ function cuffTurns(source, doc, data, skin) {
     const rest = new Quaternion().fromArray(node.rotation).normalize();
     const keys = Array.from({length:track.count}, (_,i) =>
       new Quaternion(track.get(i),track.get(i,1),track.get(i,2),track.get(i,3)).normalize());
-    if (!keys.some(q => q.angleTo(rest) > 2*Math.PI/3)) continue;
-    const helper = doc.nodes.push({ name:node.name + '_cuff', rotation:node.rotation, translation:node.translation }) - 1;
-    doc.nodes[skin.joints[tip-1]].children.push(helper);
-    turns.set(tip, skin.joints.push(helper) - 1);
-    matrices.push(matrices[0].subarray(tip*64,(tip+1)*64));
-    const values = new Float32Array(keys.flatMap(q => rest.clone().slerp(q,.5).toArray()));
-    const bufferView = doc.bufferViews.push({buffer:0}) - 1;
-    data.push(Buffer.from(values.buffer));
-    const output = doc.accessors.push({bufferView, componentType:5126, count:keys.length, type:'VEC4'}) - 1;
-    const index = clip.samplers.push({...sampler,output}) - 1;
-    clip.channels.push({sampler:index,target:{node:helper,path:'rotation'}});
+    const follow = roll.includes(tip);
+    if (!follow && !keys.some(q => q.angleTo(rest) > 2*Math.PI/3)) continue;
+    function add(suffix, curve) {
+      const helper = doc.nodes.push({ name:node.name + suffix, rotation:node.rotation, translation:node.translation }) - 1;
+      doc.nodes[skin.joints[tip-1]].children.push(helper);
+      matrices.push(matrices[0].subarray(tip*64,(tip+1)*64));
+      const values = new Float32Array(curve.flatMap(q => q.toArray()));
+      const bufferView = doc.bufferViews.push({buffer:0}) - 1;
+      data.push(Buffer.from(values.buffer));
+      const output = doc.accessors.push({bufferView, componentType:5126, count:keys.length, type:'VEC4'}) - 1;
+      const index = clip.samplers.push({...sampler,output}) - 1;
+      clip.channels.push({sampler:index,target:{node:helper,path:'rotation'}});
+      return skin.joints.push(helper) - 1;
+    }
+
+    // The exposed shin can twist inside the pant leg. Project the foot's
+    // rotation onto the calf axis so the skin follows that twist without
+    // moving the knee, pant hem, or ankle. Blend only the remaining bend.
+    let base;
+    if (follow) {
+      const axis = new Vector3().fromArray(node.translation).normalize();
+      const inverse = rest.clone().invert();
+      base = keys.map(q => {
+        const delta = q.clone().multiply(inverse);
+        const v = new Vector3(delta.x, delta.y, delta.z).projectOnVector(axis);
+        return new Quaternion(v.x, v.y, v.z, delta.w).normalize().multiply(rest);
+      });
+      shins.set(tip - 1, add('_roll', base));
+    }
+    turns.set(tip, add('_cuff', keys.map((q,i) => (base ? base[i] : rest).clone().slerp(q,.5))));
   }
   bind.count = skin.joints.length;
   data[bind.bufferView] = Buffer.concat(matrices);
-  return turns;
+  return { turns, shins };
 }
 
-function cuffWeights(ref, target, i, turns) {
+function cuffWeights(ref, target, i, { turns, shins }) {
   const influences = [0,1,2,3].map(k => ({joint:ref.joints.get(i,k), weight:ref.weights.get(i,k)}));
   const b = influences.find(v => v.weight && turns.has(v.joint));
   const a = b && influences.find(v => v.weight && v.joint === b.joint - 1);
@@ -374,6 +468,7 @@ function cuffWeights(ref, target, i, turns) {
     small.weight *= 2;
     small.joint = turns.get(b.joint);
   }
+  for (const v of influences) if (shins.has(v.joint)) v.joint = shins.get(v.joint);
   influences.sort((a,b) => b.weight - a.weight).forEach(({joint,weight},k) => {
     target.joints.set(i,k,joint);
     target.weights.set(i,k,weight);
@@ -383,7 +478,7 @@ function cuffWeights(ref, target, i, turns) {
 // The opening extends the cut skin along each forearm and shin. Its added
 // rings need longer body streams, new triangles and the same lining shadows
 // for each actor. Keep the legacy materials, skeletons and animation views.
-function extendLegacyCuffs(source, opening) {
+function extendLegacyCuffs(source, opening, roll) {
   const { bytes, offset } = source, doc = structuredClone(source.doc), turns = new Map();
   const data = doc.bufferViews.map(v => bytes.subarray(offset + (v.byteOffset || 0),
     offset + (v.byteOffset || 0) + v.byteLength));
@@ -407,7 +502,8 @@ function extendLegacyCuffs(source, opening) {
       const target = primitive(doc, role + name);
       if (name === 'Body') {
         const actor = doc.nodes.find(n => n.name === role + name);
-        turns.set(role, cuffTurns(source, doc, data, doc.skins[actor.skin]));
+        const ankles = role === 'JQ_Attacker_' ? roll : [];
+        turns.set(role, cuffTurns(source, doc, data, doc.skins[actor.skin], ankles));
         const indices = doc.accessors[target.indices];
         const triangles = opening.doc.accessors[ref.indices];
         if (indices.componentType !== triangles.componentType) throw Error('Incompatible body indices');
@@ -441,8 +537,9 @@ function extendLegacyCuffs(source, opening) {
   return { doc, bytes:binary, offset:8, turns };
 }
 
-export function fitLegacyCuffs(source, opening) {
-  const fitted = extendLegacyCuffs(source, opening);
+export function fitLegacyCuffs(source, opening, name) {
+  const roll = fitLegacyCuffMotion(source, name);
+  const fitted = extendLegacyCuffs(source, opening, roll);
   const point = new Vector3(), normal = new Vector3(), tangent = new Vector3();
   const read = (v, field, i) => v.set(field.get(i), field.get(i,1), field.get(i,2));
   for (const name of ['Body', 'GiJacket', 'GiPantsMesh']) {
