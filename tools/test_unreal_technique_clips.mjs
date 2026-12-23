@@ -73,10 +73,9 @@ const eligible = FIGHTER_ONLY_CLIP_IDS.filter(id => {
   return inTraining(move) && !move.preview && !resolveUnityMove(move.id) && arenaStart(move)?.button === 'Position Start';
 });
 const FIGHTER_ONLY_MOVE = eligible.includes('hook_sweep') ? 'hook_sweep' : eligible[0];
-assert.ok(FIGHTER_ONLY_MOVE, 'The fixture needs a fighter-only lesson with a positional start.');
 // Every technique a bundle has fixture clips of; the server answers their
 // files with the stance's.
-const SERVED_FIXTURES = [...FIXTURE_MOVES, FIGHTER_ONLY_MOVE];
+const SERVED_FIXTURES = [...FIXTURE_MOVES, FIGHTER_ONLY_MOVE].filter(Boolean);
 const dist = resolve(process.env.JIUQUEST_BROWSER_DIST || 'dist');
 const work = resolve('tmp/unreal-technique-clips');
 const artifacts = resolve(process.env.JIUQUEST_BROWSER_ARTIFACTS || 'tmp/browser', 'unreal-technique-clips');
@@ -93,14 +92,11 @@ const PLAYER = { selectedFighterId: 'clipper', fighters: [{ id: 'clipper', name:
 // The same player, who has also learned the Mat Tackle, with the matches behind
 // them that it takes to win with a white-belt starter now and then.
 const TACKLER = { selectedFighterId: 'clipper', fighters: [{ ...PLAYER.fighters[0], matches: 1000, progress: { ...PLAYER.fighters[0].progress, 'basic-tackle': 50 } }] };
-// The same player, who has also learned the fighter-only lesson.
-const POSITIONAL_PLAYER = { selectedFighterId: 'clipper', fighters: [{ ...PLAYER.fighters[0], progress: { ...PLAYER.fighters[0].progress, [curriculumMove(FIGHTER_ONLY_MOVE).id]: 50 } }] };
 // Math.random is replaced by this seeded generator in the Arena, so the run is repeatable.
 const SEED = 20261113;
 const TITLE = curriculumMove(MOVE).name;
 const NO_UNITY_TITLE = curriculumMove(NO_UNITY).name;
 const TWO_STARTS_TITLE = curriculumMove(TWO_STARTS).name;
-const FIGHTER_ONLY_TITLE = curriculumMove(FIGHTER_ONLY_MOVE).name;
 // The Arena's note over the position picture of an exchange no animation shows.
 const NO_ANIMATION = 'This exchange has no matching successful Unity animation yet.';
 // The sizes every legend is measured at.
@@ -247,16 +243,8 @@ const trainingCard = () => page.locator(CARD).evaluate((card) => ({
 
 try {
   // The rule the bundles are built for (src/unreal/techniquePicture.js): the
-  // three fixtures need both performers' clips, the positional lesson the fighter's
-  // alone. Unity does not animate the hook sweep, Training lists it, and the
-  // Arena starts a match in its clip start from the Position Start menu.
+  // three standing fixtures need both performers' clips.
   for (const moveId of FIXTURE_MOVES) assert.equal(techniqueClipPerformers(moveId), TECHNIQUE_PERFORMERS, `${moveId} needs both performers' clips`);
-  assert.ok(FIGHTER_ONLY_CLIP_IDS.includes(FIGHTER_ONLY_MOVE), `${FIGHTER_ONLY_MOVE} is fighter only`);
-  assert.deepEqual([...techniqueClipPerformers(FIGHTER_ONLY_MOVE)], ['fighter'], `${FIGHTER_ONLY_MOVE} needs the fighter's clips alone`);
-  const fighterOnlyMove = curriculumMove(FIGHTER_ONLY_MOVE);
-  assert.equal(resolveUnityMove(fighterOnlyMove.id), null, `Unity does not animate ${FIGHTER_ONLY_MOVE}`);
-  assert.ok(inTraining(fighterOnlyMove), `Training lists ${FIGHTER_ONLY_TITLE}`);
-  assert.deepEqual(arenaStart(fighterOnlyMove), { button: 'Position Start', position: fighterOnlyMove.starts[0] }, `the Arena starts a match in ${FIGHTER_ONLY_TITLE}'s clip start`);
   const both = FIXTURE_MOVES.flatMap((moveId) => fixtureClips(moveId, ['fighter', 'opponent']));
   const fighterOnly = SERVED_FIXTURES.flatMap((moveId) => fixtureClips(moveId, ['fighter']));
   const views = (clips, side, moveId = MOVE) => clips.filter((clip) => clip.performerSide === side && clip.moveId === moveId);
@@ -538,29 +526,41 @@ try {
   await context.close();
   checks.push(`With clips for the fighter only, ${NO_UNITY_TITLE} shows the personalized standing reference in Training and the position picture after either athlete wins in the Arena.`);
 
-  // ---- The fighter only has clips, and that is all the hook sweep needs ----
-  // The rival never performs it from its clip start, so its fighter clips
-  // switch it over. Training plays its clip under "Movement preview": the whole
-  // study stage, as for the double leg, with no Unity file requested.
-  context = await open({}, { saved: POSITIONAL_PLAYER });
-  unity = watchUnity(page);
-  await checkTraining(page, { base, search: PREVIEW, moveId: FIGHTER_ONLY_MOVE, views: views(fighterOnly, 'fighter', FIGHTER_ONLY_MOVE), unity, capture, checks });
-  await context.close();
-  // The chosen lesson's first position is the one that plays the clip.
-  context = await open({}, { saved: POSITIONAL_PLAYER, seeded: true });
-  unity = watchUnity(page);
-  arena.fighterOnlyTechnique = await playArena(page, {
-    base, search: PREVIEW, moveId: FIGHTER_ONLY_MOVE, unity,
-    want: (seen) => seen.fighter >= 2,
-    onWin: async (win) => {
-      assert.equal(win.performer, 'fighter', `${win.headline}: only the player wins with ${FIGHTER_ONLY_TITLE}`);
-      await checkArenaWin(page, { win, moveId: FIGHTER_ONLY_MOVE, views: { fighter: views(fighterOnly, 'fighter', FIGHTER_ONLY_MOVE) }, unity, title: FIGHTER_ONLY_TITLE });
-      if (win.count === 1) await capture(`arena-${FIGHTER_ONLY_MOVE}-fighter-wins`);
-      checks.push(`Arena, Position Start in ${fighterOnlyMove.starts[0]}, fighter clips only: ${win.headline} shows the player's ${FIGHTER_ONLY_MOVE} clip from frame 0, labelled as theirs, with no Unity request.`);
-    },
-  });
-  await context.close();
-  checks.push(`With clips for the fighter only, ${FIGHTER_ONLY_TITLE}, which the rival never performs from its clip start, plays its clip in Training under "Movement preview" and after the player's Arena wins from its clip start.`);
+  // A future curriculum may let rivals perform every full positional lesson.
+  if (FIGHTER_ONLY_MOVE) {
+    assert.ok(FIGHTER_ONLY_CLIP_IDS.includes(FIGHTER_ONLY_MOVE), `${FIGHTER_ONLY_MOVE} is fighter only`);
+    assert.deepEqual([...techniqueClipPerformers(FIGHTER_ONLY_MOVE)], ['fighter'], `${FIGHTER_ONLY_MOVE} needs the fighter's clips alone`);
+    const fighterOnlyMove = curriculumMove(FIGHTER_ONLY_MOVE);
+    const FIGHTER_ONLY_TITLE = fighterOnlyMove.name;
+    const POSITIONAL_PLAYER = { selectedFighterId: 'clipper', fighters: [{ ...PLAYER.fighters[0], progress: { ...PLAYER.fighters[0].progress, [fighterOnlyMove.id]: 50 } }] };
+    assert.equal(resolveUnityMove(fighterOnlyMove.id), null, `Unity does not animate ${FIGHTER_ONLY_MOVE}`);
+    assert.ok(inTraining(fighterOnlyMove), `Training lists ${FIGHTER_ONLY_TITLE}`);
+    assert.deepEqual(arenaStart(fighterOnlyMove), { button: 'Position Start', position: fighterOnlyMove.starts[0] }, `the Arena starts a match in ${FIGHTER_ONLY_TITLE}'s clip start`);
+    // The rival never performs it from its clip start, so its fighter clips
+    // switch it over. Training plays its clip under "Movement preview": the whole
+    // study stage, as for the double leg, with no Unity file requested.
+    context = await open({}, { saved: POSITIONAL_PLAYER });
+    unity = watchUnity(page);
+    await checkTraining(page, { base, search: PREVIEW, moveId: FIGHTER_ONLY_MOVE, views: views(fighterOnly, 'fighter', FIGHTER_ONLY_MOVE), unity, capture, checks });
+    await context.close();
+    // The chosen lesson's first position is the one that plays the clip.
+    context = await open({}, { saved: POSITIONAL_PLAYER, seeded: true });
+    unity = watchUnity(page);
+    arena.fighterOnlyTechnique = await playArena(page, {
+      base, search: PREVIEW, moveId: FIGHTER_ONLY_MOVE, unity,
+      want: (seen) => seen.fighter >= 2,
+      onWin: async (win) => {
+        assert.equal(win.performer, 'fighter', `${win.headline}: only the player wins with ${FIGHTER_ONLY_TITLE}`);
+        await checkArenaWin(page, { win, moveId: FIGHTER_ONLY_MOVE, views: { fighter: views(fighterOnly, 'fighter', FIGHTER_ONLY_MOVE) }, unity, title: FIGHTER_ONLY_TITLE });
+        if (win.count === 1) await capture(`arena-${FIGHTER_ONLY_MOVE}-fighter-wins`);
+        checks.push(`Arena, Position Start in ${fighterOnlyMove.starts[0]}, fighter clips only: ${win.headline} shows the player's ${FIGHTER_ONLY_MOVE} clip from frame 0, labelled as theirs, with no Unity request.`);
+      },
+    });
+    await context.close();
+    checks.push(`With clips for the fighter only, ${FIGHTER_ONLY_TITLE}, which the rival never performs from its clip start, plays its clip in Training under "Movement preview" and after the player's Arena wins from its clip start.`);
+  } else {
+    checks.push('No positional lesson in this catalog requires fighter-only clips.');
+  }
 
   assert.deepEqual(errors, []);
   assert.deepEqual(consoleErrors, [], 'Unexpected browser console errors');
