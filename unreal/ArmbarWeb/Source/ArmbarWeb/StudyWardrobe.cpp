@@ -86,7 +86,27 @@ bool FArmbarClip::Dress(const FString& Folder, bool bBlue)
                     Triangles[I] += First;
                 }
                 if (Name == TEXT("jacket"))
+                {
                     Jackets[Actor] = { First, Rest.Num(), Index, Triangles.Num() };
+                    // The skirt flares as far out as the upper sleeves. Follow
+                    // the triangles from each forearm back to its shoulder seam.
+                    TArray<uint8>& Panel = SleevePanels[Actor];
+                    Panel.SetNumUninitialized(NV);
+                    for (int32 I = First; I < Rest.Num(); ++I)
+                        Panel[I-First] = FMath::Abs(Rest[I].P[0]) > 50.f;
+                    bool bChanged;
+                    do
+                    {
+                        bChanged = false;
+                        for (int32 I = Index; I < Triangles.Num(); I += 3)
+                        {
+                            const int32 A = Triangles[I]-First, B = Triangles[I+1]-First, C = Triangles[I+2]-First;
+                            if (Panel[A] == Panel[B] && Panel[B] == Panel[C]) continue;
+                            Panel[A] = Panel[B] = Panel[C] = 1;
+                            bChanged = true;
+                        }
+                    } while (bChanged);
+                }
                 return true;
             };
             auto Color = [&](int32 Field) { return FColor::FromHex(F[Field]); };

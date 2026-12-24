@@ -33,6 +33,7 @@ private:
     };
     struct FJacket { int32 First, End, Index, IndexEnd; };
     FJacket Jackets[2] = {};
+    TArray<uint8> SleevePanels[2];
     FString TakeName;
     TArray<FVector> SleeveNormals;
     void Drape(int32 Frame);

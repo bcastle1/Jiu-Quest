@@ -184,7 +184,7 @@ void FArmbarClip::Drape(int32 Frame)
             const float* P = Rest[I].P;
             const double X = FMath::Abs(P[0]);
             SleeveNormals[I-J.First] = FVector::ZeroVector;
-            if (X <= 16.) continue;
+            if (X <= 16. || !SleevePanels[Actor][I-J.First]) continue;
             const FSleeveBend& Bend = P[0] > 0 ? Left : Right;
             Bend.Adjust(P,Points[I]);
             if (const FSleevePressure* Row = Pairs[P[0] < 0])

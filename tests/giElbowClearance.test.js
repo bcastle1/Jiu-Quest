@@ -100,6 +100,22 @@ test('gi panels clear their own forearms through tight guards, twists and grips'
     const pressure = sleeveContacts(table,name)[frame]?.[actor];
     const base = (frame*(guard ? 67 : 134)+65*actor)*12;
     drape(pose,base,pressure);
+    // A tucked elbow used to drag the flared skirt up to the forearm in
+    // Karate. Below the ribs, every wide panel must follow only its bones.
+    let checked = 0;
+    for (let i = 0; i < rest.length; i += 3) {
+      if (Math.abs(rest[i]) <= 16 || rest[i+2] > 130) continue;
+      for (let k = 0; k < 3; k++) {
+        let expected = 0;
+        for (let l = 4*i/3; l < 4*i/3+4; l++) {
+          const j = base + 12*joints[l] + k*4;
+          expected += weights[l]*(pose[j]*rest[i]+pose[j+1]*rest[i+1]+pose[j+2]*rest[i+2]+pose[j+3]);
+        }
+        assert.ok(Math.abs(position[i+k] - expected) < .0001, name + ' arm pulled the jacket at ' + i/3);
+      }
+      checked++;
+    }
+    assert.ok(checked > 500);
     for (const faces of panels) checkPanel(faces,position,name+' frame '+frame);
     assert.ok(position.every(Number.isFinite) && normal.every(Number.isFinite));
     if (!pressure) continue;

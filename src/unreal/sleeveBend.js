@@ -99,9 +99,30 @@ export function sleeveContacts(table, slug) {
 }
 
 // Position and normal are writable views of a single jacket, in rig space.
-// Only sleeve vertices are CPU posed. The torso stays on its original skin.
+// The skirt can be wider than the shoulder. As in StudyWardrobe.cpp and
+// gi_collar.py, follow the connected fabric from each forearm and stop at
+// the shoulder seam. Compute the panel membership once per jacket.
+function sleevePanels(rest, index) {
+  const panel = new Uint8Array(rest.length / 3);
+  for (let i = 0; i < panel.length; i++) panel[i] = Math.abs(rest[3*i]) > 50;
+  let changed;
+  do {
+    changed = false;
+    for (let i = 0; i < index.length; i += 3) {
+      const a = index[i], b = index[i+1], c = index[i+2];
+      if (panel[a] === panel[b] && panel[b] === panel[c]) continue;
+      panel[a] = panel[b] = panel[c] = 1;
+      changed = true;
+    }
+  } while (changed);
+  return panel;
+}
+
+// The wide edges of the jacket also use CPU skinning. Only the sleeves
+// receive the extra elbow bend and grip corrections.
 export function prepareSleeves(position, normal, index, joints, weights) {
   const rest = position.slice(), source = normal.slice();
+  const panel = sleevePanels(rest, index);
   const vertices = [], faces = [];
   const smooth = new Float32Array(rest.length);
   for (let i = 0; i < rest.length/3; i++) {
@@ -128,7 +149,7 @@ export function prepareSleeves(position, normal, index, joints, weights) {
         position[i+k] = p;
         normal[i+k] = n;
       }
-      (x > 0 ? left : right).adjust(x,position,i,y,z);
+      if (panel[v]) (x > 0 ? left : right).adjust(x,position,i,y,z);
     }
 
     // Follow the new creases with area-weighted normals. The jacket has
