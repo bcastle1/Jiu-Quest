@@ -378,8 +378,9 @@ try {
   browser = runner.closingIdleFirst(await chromium.launch(browserOptions));
   report.browserVersion = browser.version();
 
-  // ---- A first visit on a desktop: the Fighter Creator ----
-  const desktop = await open({ viewport: { width: 1440, height: 1000 } }, {npcs:nativeRoster});
+  // ---- A stock fighter in the Fighter Creator ----
+  const stockRoster = { ...savedFighter({}), gusStarterApplied: true };
+  const desktop = await open({ viewport: { width: 1440, height: 1000 } }, stockRoster);
   await page.goto(`${base}/?engine=snapshot&stancePlayer=legacy`);
   await nav('Profile');
   await page.getByRole('heading', { level: 1, name: 'Fighter Creator', exact: true }).waitFor();
@@ -962,7 +963,7 @@ try {
 
   // ---- Phones ----
   if (fitted) {
-    const phone = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const phone = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, stockRoster);
     await page.goto(`${base}/?engine=snapshot`);
     await nav('Profile');
     for (const face of fittedFaces) {

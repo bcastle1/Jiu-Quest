@@ -4,7 +4,8 @@ import { athleteHeadFields } from "./unreal/athleteHeadOptions.js";
 import { selectedAthleteSkinTone } from "./unreal/athleteSkin.js";
 import { FACIAL_HAIR_STYLES } from "./unreal/facialHair.js";
 
-export const MAX_FIGHTERS = 5;
+// Leave room for the starter even on a previously full five-fighter roster.
+export const MAX_FIGHTERS = 6;
 const STORAGE_KEY = "jiuquest:v1";
 const RECOVERY_KEY = `${STORAGE_KEY}:recovery`;
 let unreadableStoredState = null;
@@ -189,7 +190,59 @@ export function createFighter(overrides = {}) {
   };
 }
 
+const gus = {
+  id: "fighter-gus",
+  name: "Gus",
+  country: "Brazil",
+  look: "unreal",
+  athleteFace: "dean",
+  athleteHair: "curly-fade",
+  athleteHairStyled: true,
+  athleteHairColor: "brown",
+  athleteFacialHair: "stubble",
+  athleteSkinTone: "#a86b4d",
+  giTop: "#151922",
+  giPants: "#7f8794",
+  emblem: "lion",
+  wins: 75,
+  losses: 45,
+  progress: {
+    "double-leg-takedown": 50,
+    "hip-toss": 35,
+    "guillotine-choke": 30,
+    "trap-roll-escape": 40,
+    "elbow-escape-fish-hook": 20,
+    "elevator-sweep": 20,
+    "triangle-choke": 25,
+    "double-ankle-sweep": 15,
+    "straight-armlock-mount": 30,
+    "rear-naked-choke": 35,
+  },
+};
+
+const createGus = () => createFighter({ ...gus, matches: gus.wins + gus.losses });
+
+// Some players already customized the original demo fighter as Gus. Give
+// that slot the starter credit once and retain its ID, look and extra reps.
+function applyGusStarter(fighters, selectedId) {
+  const isGus = fighter => typeof fighter.name === "string" && fighter.name.trim().toLowerCase() === "gus";
+  const existing = fighters.find(fighter => fighter.id === gus.id)
+    ?? fighters.find(fighter => fighter.id === selectedId && isGus(fighter))
+    ?? fighters.find(isGus);
+  if (!existing) {
+    if (fighters.length < MAX_FIGHTERS) fighters.push(createGus());
+    return;
+  }
+  for (const [id, reps] of Object.entries(gus.progress)) {
+    existing.progress[id] = Math.max(reps, clampProgress(existing.progress[id]));
+  }
+  existing.wins = Math.max(gus.wins, Number(existing.wins) || 0);
+  existing.losses = Math.max(gus.losses, Number(existing.losses) || 0);
+  existing.matches = Math.max(existing.wins + existing.losses, Number(existing.matches) || 0);
+}
+
 const seedFighters = () => [
+  createGus(),
   createFighter({
     id: "fighter-ryon",
     name: "Ryon Gracie",
@@ -212,7 +265,8 @@ const seedFighters = () => [
 ];
 
 const defaultState = () => ({
-  selectedFighterId: "fighter-ryon",
+  selectedFighterId: gus.id,
+  gusStarterApplied: true,
   selectedOpponentId: defaultNpcs[0].id,
   fighters: seedFighters(),
   npcs: defaultNpcs,
@@ -237,6 +291,10 @@ function normalizeState(state) {
     stance: normalizeStance(fighter.stance),
     progress: { ...defaultProgress(), ...(fighter.progress ?? {}) },
   }));
+  // A later rename, deletion or Clear Progress must survive the next load.
+  if (validFighters.length && state.gusStarterApplied !== true) {
+    applyGusStarter(normalizedFighters, state.selectedFighterId);
+  }
   const validNpcs = Array.isArray(state?.npcs) ? state.npcs.filter(isRecord) : [];
   const rawNpcs = validNpcs.length ? validNpcs : fallback.npcs;
   const normalizedNpcs = rawNpcs.map((npc, index) => ({
@@ -280,6 +338,7 @@ function normalizeState(state) {
     defaultMusicTracks[0].id;
 
   return {
+    gusStarterApplied: true,
     selectedFighterId:
       normalizedFighters.some((fighter) => fighter.id === state?.selectedFighterId) ? state.selectedFighterId : normalizedFighters[0].id,
     selectedOpponentId: normalizedNpcs.find(npc => npc.id === state?.selectedOpponentId)?.id ?? normalizedNpcs[0].id,

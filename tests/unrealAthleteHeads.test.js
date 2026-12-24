@@ -117,7 +117,7 @@ test('loading and saving replaces restricted styles only on male profiles and ri
   const other = { ...old, id: 'other', athleteFace: 'etta' };
   onDevice([old, other], values => {
     const state = loadState();
-    assert.deepEqual(state.fighters.map(fighter => fighter.athleteHair), ['fringe', 'messy-bob']);
+    assert.deepEqual(state.fighters.map(fighter => fighter.athleteHair), ['fringe', 'messy-bob', 'curly-fade']);
     assert.equal(state.fighters[0].wins, 7);
     assert.equal(state.fighters[0].athleteHairColor, 'blond');
     assert.ok(saveState({ ...state, fighters: [old, other], npcs: [other, old] }).ok);
@@ -736,9 +736,10 @@ test('head choices are saved with the fighter and survive a reload; older saves 
       { ...DEFAULT_ATHLETE_HEAD },
       { face: 'dean', hair: 'coily-fade', hairColor: 'blond', beard: 'stubble' },
       { face: 'original', hair: 'shaved', hairColor: 'black', beard: 'none' },
+      { face: 'dean', hair: 'curly-fade', hairColor: 'brown', beard: 'stubble' },
     ]);
     // gi colours are untouched by the head choices
-    assert.deepEqual(state.fighters.map((fighter) => fighter.giTop), ['#b61f2b', '#1d7d68', '#f8fbff']);
+    assert.deepEqual(state.fighters.map((fighter) => fighter.giTop), ['#b61f2b', '#1d7d68', '#f8fbff', '#151922']);
     assert.equal(state.fighters[0].giPants, '#151922');
     assert.equal(saveState(state).ok, true);
     assert.match(values.get(STORAGE_KEY), /"athleteFace":"dean"/);

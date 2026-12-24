@@ -136,7 +136,7 @@ test('fighters saved before the Unreal athlete load with the right look and keep
   ];
   onDevice(saved, (values) => {
     const state = loadState();
-    assert.deepEqual(state.fighters.map((fighter) => fighter.look), ['unreal', 'classic', 'classic']);
+    assert.deepEqual(state.fighters.map((fighter) => fighter.look), ['unreal', 'classic', 'classic', 'unreal']);
     assert.equal(state.fighters[0].giTop, '#b61f2b');
     assert.equal(state.fighters[0].progress['double-leg-takedown'], 7);
     const designed = state.fighters[1];
@@ -147,7 +147,7 @@ test('fighters saved before the Unreal athlete load with the right look and keep
     state.fighters[0].look = 'classic';
     assert.equal(saveState(state).ok, true);
     const reloaded = loadState();
-    assert.deepEqual(reloaded.fighters.map((fighter) => fighter.look), ['classic', 'unreal', 'classic']);
+    assert.deepEqual(reloaded.fighters.map((fighter) => fighter.look), ['classic', 'unreal', 'classic', 'unreal']);
     assert.deepEqual([reloaded.fighters[1].gender, reloaded.fighters[1].hairStyle, reloaded.fighters[1].emblem], ['girl', 'braided top', 'lion']);
     assert.match(values.get(STORAGE_KEY), /"look":"unreal"/);
   });

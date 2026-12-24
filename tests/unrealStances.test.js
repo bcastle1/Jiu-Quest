@@ -93,7 +93,7 @@ for (const [stance, moveId] of [['sumo base', 'stance_sumo'], ['capoeira rhythm'
     globalThis.window = { localStorage: { getItem: name => store.get(name), setItem: (name, value) => store.set(name, value) } };
     try {
       const restored = loadState();
-      assert.deepEqual(restored.fighters.map(fighter => fighter.stance), ['sambo crouch', DEFAULT_STANCE]);
+      assert.deepEqual(restored.fighters.map(fighter => fighter.stance), ['sambo crouch', DEFAULT_STANCE, DEFAULT_STANCE]);
       assert.deepEqual(restored.npcs.map(npc => npc.stance), ['boxer shell', DEFAULT_STANCE]);
       restored.fighters[1].stance = moveId;
       restored.npcs[1].stance = stance;

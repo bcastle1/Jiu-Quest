@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { getStorageStatus, loadState, saveState } from "../src/storage.js";
+import { createFighter, getBeltStatus, getStorageStatus, getTrainingTotals, isMoveUnlocked, loadState, MAX_FIGHTERS, saveState } from "../src/storage.js";
+import { allMoves, trainingStartPositions } from "../src/data/curriculum.js";
+import { isMoveVisible, moveSurfaces, visibleBlueProgress } from "../src/moveAvailability.js";
+import { matchPoints, trainingPoints } from "../src/arena/bonuses.js";
 
 const originalWindow = globalThis.window;
 let values;
@@ -17,6 +20,72 @@ beforeEach(() => {
 afterEach(() => {
   if (originalWindow === undefined) delete globalThis.window;
   else globalThis.window = originalWindow;
+});
+
+test("Gus is selected on first visit with ten playable techniques and a credited record", () => {
+  const { fighters, selectedFighterId, adminSettings: { algorithm } } = loadState();
+  const gus = fighters.find(fighter => fighter.id === selectedFighterId);
+  assert.equal(gus.name, "Gus");
+  assert.equal(fighters.find(fighter => fighter.id === "fighter-ryon").matches, 0);
+  assert.deepEqual([gus.wins, gus.losses, gus.matches], [75, 45, 120]);
+  assert.deepEqual(getTrainingTotals(gus), { attempts: 300, learned: 10, mastered: 1 });
+  assert.deepEqual(getTrainingTotals(createFighter({ name: "Gus" })), { attempts: 0, learned: 0, mastered: 0 });
+  assert.equal(getBeltStatus(gus).stripes, 1);
+  const learned = allMoves.filter(move => isMoveVisible({}, move, "arena") && isMoveUnlocked(gus, move));
+  assert.equal(learned.length, 10);
+  assert.ok(learned.some(move => move.starts.includes(gus.startPose)));
+  for (const move of learned) {
+    assert.ok(moveSurfaces.every(surface => isMoveVisible({}, move, surface)), move.id);
+    assert.ok(move.starts.some(position => trainingStartPositions.includes(position)), move.id);
+  }
+  const visible = allMoves.filter(move => isMoveVisible({}, move, "insights"));
+  assert.equal(visibleBlueProgress(gus, visible).learned, 10);
+  assert.equal(matchPoints(gus.matches, algorithm), 1.2);
+  assert.equal(trainingPoints(gus.progress["double-leg-takedown"], algorithm), 20);
+  assert.equal(trainingPoints(gus.progress["double-ankle-sweep"], algorithm), 6);
+});
+
+test("Arena credit follows the configured weights, five-rep tiers and existing caps", () => {
+  const weights = { trainingBonus: 1.5, matchBonus: 0.5 };
+  assert.deepEqual([4, 5, 9, 10, 50, 51].map(n => trainingPoints(n, weights)), [0, 3, 3, 6, 30, 30]);
+  assert.deepEqual([0, 120, 1000, 1001].map(n => matchPoints(n, weights)), [0, 0.6, 5, 5]);
+});
+
+test("a full old roster keeps every fighter and selection and gains Gus only once", () => {
+  const fighters = Array.from({ length: 5 }, (_, i) => createFighter({ id: "old-" + i, wins: i }));
+  values.set("jiuquest:v1", JSON.stringify({ fighters, selectedFighterId: "old-4" }));
+  const state = loadState();
+  assert.equal(state.fighters.length, MAX_FIGHTERS);
+  assert.equal(state.fighters.at(-1).name, "Gus");
+  assert.ok(saveState(state).ok);
+  const reloaded = loadState();
+  assert.equal(reloaded.selectedFighterId, "old-4");
+  assert.deepEqual(reloaded.fighters.slice(0, 5), fighters);
+  assert.equal(reloaded.fighters.length, 6);
+  reloaded.fighters.pop();
+  assert.ok(saveState(reloaded).ok);
+  assert.deepEqual(loadState().fighters, fighters, "a deleted starter stays deleted");
+});
+
+test("an existing Gus receives credit in place without losing customization, better results or later edits", () => {
+  const saved = createFighter({ id: "fighter-ryon", name: "Gus", athleteFace: "dean", giTop: "#151922",
+    progress: { "trap-roll-escape": 49, "straight-armlock-mount": 1, "establish-clinch": 5 },
+    wins: 80, losses: 3, matches: 83 });
+  values.set("jiuquest:v1", JSON.stringify({ fighters: [saved], selectedFighterId: saved.id }));
+  const state = loadState();
+  assert.equal(state.fighters.length, 1);
+  const [gus] = state.fighters;
+  assert.deepEqual([gus.id, gus.giTop, gus.athleteFace], [saved.id, saved.giTop, saved.athleteFace]);
+  assert.deepEqual([gus.wins, gus.losses, gus.matches], [80, 45, 125]);
+  assert.deepEqual([gus.progress["trap-roll-escape"], gus.progress["straight-armlock-mount"], gus.progress["establish-clinch"]], [49, 30, 5]);
+  Object.assign(gus, { matches: 0, wins: 0, losses: 0, progress: {} });
+  assert.ok(saveState(state).ok);
+  const reset = loadState();
+  assert.equal(reset.fighters[0].matches, 0);
+  assert.equal(getTrainingTotals(reset.fighters[0]).attempts, 0);
+  reset.fighters[0].name = "Renamed";
+  assert.ok(saveState(reset).ok);
+  assert.deepEqual(loadState().fighters.map(f => f.name), ["Renamed"]);
 });
 
 test("saved customization and training survive a reload", () => {

@@ -64,6 +64,7 @@ import {
 } from "./storage";
 import TrainingPositionReference from "./components/TrainingPositionReference.jsx";
 import ArenaFaceoff from "./components/ArenaFaceoff.jsx";
+import { matchPoints, trainingPoints } from "./arena/bonuses.js";
 import GrapplingStage from "./components/GrapplingStage.jsx";
 import UnityCombatPreview from "./components/UnityCombatPreview.jsx";
 import UnrealCharacterPreview from "./components/UnrealCharacterPreview.jsx";
@@ -1046,6 +1047,7 @@ function App() {
             fighters={store.fighters}
             beltStatus={beltStatus}
             trainingTotals={trainingTotals}
+            arenaMoveCount={shared.snapshot ? unlockedMoves.length : "—"}
             trainingMoves={trainingMoves}
             setStore={setStore}
             createNewFighter={createNewFighter}
@@ -1129,7 +1131,7 @@ function App() {
           />
         )}
 
-        {view === "progress" && shared.snapshot && <ProgressLab fighter={fighter} beltStatus={beltStatus} insightsMoves={insightsMoves} />}
+        {view === "progress" && shared.snapshot && <ProgressLab fighter={fighter} beltStatus={beltStatus} insightsMoves={insightsMoves} algorithm={store.adminSettings.algorithm} />}
 
         {view === "admin" && adminAuthed && (
           <AdminPanel
@@ -1326,6 +1328,7 @@ function Dashboard({
   fighters,
   beltStatus,
   trainingTotals,
+  arenaMoveCount,
   trainingMoves,
   setStore,
   createNewFighter,
@@ -1410,8 +1413,8 @@ function Dashboard({
                 <em>{trainingTotals.attempts}</em>
               </span>
               <span>
-                <small>Learned moves</small>
-                <em>{trainingTotals.learned}</em>
+                <small>Arena moves</small>
+                <em>{arenaMoveCount}</em>
               </span>
               <span>
                 <small>Rank path</small>
@@ -1505,7 +1508,7 @@ function Dashboard({
 
         <div className="stats-strip">
           <Stat icon={Dumbbell} label="Clean Reps" value={trainingTotals.attempts} className="stat-in-hero" />
-          <Stat icon={BookOpen} label="Learned" value={trainingTotals.learned} className="stat-in-hero" />
+          <Stat icon={BookOpen} label="Arena moves" value={arenaMoveCount} className="stat-in-hero" />
           <Stat icon={Trophy} label="Wins" value={fighter.wins} />
         </div>
       </aside>
@@ -1878,7 +1881,7 @@ function RankPortrait({ fighter, beltStatus }) {
   );
 }
 
-function ProgressLab({ fighter, beltStatus, insightsMoves }) {
+function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
   const blue = visibleBlueProgress(fighter, insightsMoves);
   const progressLabel = belt => {
     const visible = insightsMoves.filter(move => move.belt === belt);
@@ -1922,11 +1925,15 @@ function ProgressLab({ fighter, beltStatus, insightsMoves }) {
         {!insightsMoves.length && <p>No techniques are currently shown in Insights.</p>}
         {insightsMoves.map((move) => {
           const count = fighter.progress?.[move.id] ?? 0;
+          const bonus = trainingPoints(count, algorithm);
           return (
             <div key={move.id} className="progress-row" data-category={move.category} data-belt={move.belt}>
               <span>
                 <strong>{move.name}</strong>{" "}
-                <small>{beltLabels[move.belt]} - {move.category}</small>
+                <small>
+                  {beltLabels[move.belt]} · {move.category}
+                  {bonus > 0 && <span className="training-credit"> · +{Number(bonus.toFixed(2))} training pts</span>}
+                </small>
               </span>
               <ProgressBar value={(count / 50) * 100} label={`${count}/50`} />
             </div>
@@ -1935,8 +1942,14 @@ function ProgressLab({ fighter, beltStatus, insightsMoves }) {
       </div>
       <div className="panel combat-bonus">
         <h2>Combat Instinct</h2>
-        <p>Every match adds a tiny permanent arena-read bonus, capped at 10% after 1,000 matches.</p>
-        <ProgressBar value={Math.min(100, fighter.matches / 10)} label={`${fighter.matches}/1000 matches - ${Math.min(10, fighter.matches / 100).toFixed(2)}% bonus`} />
+        <p>
+          {fighter.matches > 0 && <strong>{(fighter.wins / fighter.matches * 100).toFixed(1)}% win rate. </strong>}
+          Your first 1,000 matches and every five clean reps add points before the Arena scales your score to 100.
+        </p>
+        <ProgressBar
+          value={fighter.matches / 10}
+          label={`${Math.min(fighter.matches, 1000)}/1,000 matches · +${matchPoints(fighter.matches, algorithm).toFixed(2)} match pts`}
+        />
         <div className="stats-strip">
           <Stat icon={Swords} label="Matches" value={fighter.matches} />
           <Stat icon={Trophy} label="Wins" value={fighter.wins} />
@@ -2500,8 +2513,8 @@ function npcResponses(npc, position, opposingMove, arenaMoves) {
 function scoreMove({ move, fighter, position, order, settings, belt }) {
   const ratio = correctRatio(order, move.steps);
   const progress = fighter.progress?.[move.id] ?? 0;
-  const trainingBonus = Math.min(20, Math.floor(progress / 5) * 2) * settings.algorithm.trainingBonus;
-  const matchBonus = Math.min(10, fighter.matches / 100) * settings.algorithm.matchBonus;
+  const trainingBonus = trainingPoints(progress, settings.algorithm);
+  const matchBonus = matchPoints(fighter.matches, settings.algorithm);
   const rankBonus = (beltOrderBonus[belt] ?? 0) * settings.algorithm.beltBonus;
   const category = settings.categoryWeights[move.category] ?? 1;
   const scenario =

@@ -13,6 +13,7 @@ import { UNREAL_ATHLETE_FLOOR } from '../src/unreal/athleteFloor.js';
 import { studioUrl } from '../src/unreal/studioTexture.js';
 import unrealStancePictures from '../src/unreal/stancePictures.data.js';
 import { beltColors, moves } from '../src/data/curriculum.js';
+import { createFighter } from '../src/storage.js';
 import { runnerNetwork } from './runner_network.mjs';
 
 const root = resolve('dist');
@@ -24,6 +25,8 @@ const browserOptions = { headless: true, args: ['--enable-unsafe-swiftshader'], 
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Still layers composited in desktop Chromium, with phone viewport emulation. No Unreal runtime, stream or physical device.' };
 const STORAGE_KEY = 'jiuquest:v1';
+const stock = createFighter({ id: 'stock' });
+const stockRoster = { gusStarterApplied: true, selectedFighterId: stock.id, fighters: [stock] };
 const NAVY = '#112a58', BLACK = '#151922';
 const ASPECT = UNREAL_ATHLETE.width / UNREAL_ATHLETE.height;
 // Places on the figure, as fractions of its width and height.
@@ -295,8 +298,8 @@ try {
   browser = runner.closingIdleFirst(await chromium.launch(browserOptions));
   report.browserVersion = browser.version();
 
-  // ---- A first visit on a desktop ----
-  const desktop = await open({ viewport: { width: 1440, height: 1000 } });
+  // ---- A stock fighter on a desktop ----
+  const desktop = await open({ viewport: { width: 1440, height: 1000 } }, stockRoster);
   await page.goto(`${base}/?engine=snapshot`);
 
   // The Overview hero shows the athlete beside the headline when it has room.
@@ -350,7 +353,7 @@ try {
   assert.ok(desktopLayout.figure.height >= 480, 'the athlete is shown large beside the Fighter Creator');
   layouts.push({ viewport: page.viewportSize(), ...desktopLayout });
   assert.equal(await page.locator('.gi-colors-athlete').isVisible(), false, 'the small copy beside the swatches is for one-column pages only');
-  checks.push('A first visit opens the Fighter Creator on the Unreal athlete: four 900 by 1760 layers decode, blend by addition and keep their proportions.');
+  checks.push('A stock fighter opens in the Fighter Creator as the Unreal athlete. Four 900 by 1760 layers decode, blend by addition and keep their proportions.');
 
   const white = await painted(stageFigure(), 'white gi, white belt');
   assert.ok(bright(white.chest, 180) && bright(white.thigh, 150) && bright(white.belt, 180), `a white gi and belt paint white (${JSON.stringify(white)})`);
@@ -544,7 +547,7 @@ try {
 
   // ---- Phones ----
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
-    const phone = await open({ viewport, isMobile: true, hasTouch: true });
+    const phone = await open({ viewport, isMobile: true, hasTouch: true }, stockRoster);
     await page.goto(`${base}/?engine=snapshot`);
     await nav('Profile');
     await athleteReady(stageFigure());

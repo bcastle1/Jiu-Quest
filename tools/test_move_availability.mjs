@@ -178,7 +178,7 @@ async function device(mobile = false, fixture) {
     }
     return route.fulfill({ json: published });
   });
-  await page.addInitScript(progress => {
+  if (!fixture?.fresh) await page.addInitScript(progress => {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
       selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress }],
     }));
@@ -208,6 +208,17 @@ try {
     channel: process.env.JIUQUEST_BROWSER_CHANNEL,
     executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE,
   });
+  const starter = await device(false, { fresh: true, availability: {} });
+  await starter.page.locator('.fighter-select strong').filter({ hasText: /^Gus$/ }).waitFor();
+  await starter.go('Insights');
+  await starter.page.locator('.combat-bonus').getByText(/1\.20 match pts/).waitFor();
+  assert.deepEqual(await starter.page.locator('.combat-bonus .stat strong').allTextContents(), ['120', '75', '45']);
+  assert.equal(await starter.page.locator('.training-credit').count(), 10);
+  await starter.go('Arena');
+  await starter.page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  assert.equal(await starter.page.locator('.combat-moves button').count(), 10);
+  assert.equal(await starter.page.locator('.combat-moves button:enabled').count(), 3);
+  await starter.page.close();
   await checkPlayerOrder(false);
   await checkPlayerOrder(true);
   await checkTrainingUnlocks(await device());

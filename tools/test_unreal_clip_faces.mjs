@@ -6,7 +6,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
-import { defaultNpcs } from '../src/storage.js';
+import { createFighter, defaultNpcs } from '../src/storage.js';
 import mountedFilm from '../src/unreal/clipFaceTracks/film-fighter.json' with { type: 'json' };
 import { assertPlayerPixels } from './clip_face_browser_checks.mjs';
 import { CARD, curriculumMove, openTrainingTechnique, techniqueStage } from './unreal_technique_checks.mjs';
@@ -51,6 +51,11 @@ try {
   for (const width of [1440, 390]) {
     const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, reducedMotion: 'reduce' });
     await enableFullCurriculum(context);
+    // The pixel reference uses the film's original skin tone and no beard.
+    const stock = createFighter({ id: 'stock' });
+    await context.addInitScript(state => {
+      if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify(state));
+    }, { gusStarterApplied: true, selectedFighterId: stock.id, fighters: [stock] });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
