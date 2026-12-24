@@ -97,6 +97,7 @@ def main():
     from library_parts import build_wardrobe, publish
     from library_style import add_eyes
     from rear_choke_grip import fit_rear_choke
+    from grip_transfers import fit_transfers
     from source_holds import follow_source
     from technique_contacts import PairedContacts
     from technique_holds import fit_holds
@@ -176,6 +177,7 @@ def main():
         if slug == "guillotine-choke":
             palette = fit_guillotine(rig, opponents, palette, motion)
         palette = follow_source(rig, opponents, palette, slug, motion)
+        palette = fit_transfers(opponents, palette, slug)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

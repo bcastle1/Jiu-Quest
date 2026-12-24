@@ -43,6 +43,7 @@ def _groups(b, part):
         "hand": group[2:],
         "wrist": group[1:4],
         "cuff": group[1:3],
+        "foot": b.idx["body"][side*6:side*6+6],
         "ankle": b.idx["leg"][side*13:side*13+4],
         "thigh": b.idx["leg"][side*13+5:side*13+12],
         "belt": np.r_[b.idx["coat"][:5], b.idx["coat"][13:]],
@@ -126,7 +127,7 @@ def fit_holds(paired, src, slug):
 def _solve(
     paired, src, slug, windows, *, wraps=None, padding=0.10, reach=27,
     shoulders=False, pull=None, preserve=None, smoothing=1.0,
-    wrist_margin=None, compression=None, contact_limit=None,
+    fade=None, wrist_margin=None, compression=None, contact_limit=None, releases=(), mobile=(),
 ):
     if wraps is None:
         wraps = [WRAPS[slug]] if slug in WRAPS else []
@@ -144,11 +145,13 @@ def _solve(
     used = np.zeros((length, 4))
     targets = []
     i, j = b.pairs.T
-    for hand, other, a, z in windows:
+    # Quick posts need a shorter approach and release than a sustained lock.
+    if fade is None:
         fade = 5 if slug in {"double-leg-takedown", "guillotine-choke"} else 10
+    for hand, other, a, z in windows:
         w = tc.ease(time, a - fade, a) * tc.ease(time, z + fade, z)
         for part in (hand, other):
-            if part[1] in "LR" and part[2:] not in ("ankle", "thigh"):
+            if part[1] in "LR" and part[2:] not in ("ankle", "thigh", "foot"):
                 k = 2 * int(part[0] == "B") + int(part[1] == "R")
                 used[:, k] = np.maximum(w, used[:, k])
         first, second = _groups(b, hand + "hand"), _groups(b, other)
@@ -157,6 +160,20 @@ def _solve(
             raise ValueError((slug, hand, other))
         b.margins[on] = reach
         targets.append((on, w))
+    # Let a compressed wrist yield without giving it a grip of its own.
+    for hand, a, z in mobile:
+        k = 2 * int(hand[0] == "B") + int(hand[1] == "R")
+        w = tc.ease(time, a - fade, a) * tc.ease(time, z + fade, z)
+        used[:, k] = np.maximum(used[:, k], w)
+    # During a handoff the contact fades can overlap. Keep the hands
+    # clear of each other once the original clasp has opened.
+    clearances = []
+    for actor, first, last in releases:
+        left = _groups(b, actor + "Lhand")
+        right = _groups(b, actor + "Rhand")
+        on = (np.isin(i, left) & np.isin(j, right)) | (np.isin(i, right) & np.isin(j, left))
+        b.margins[on] = np.maximum(8., b.margins[on])
+        clearances.append((on, (time >= first) & (time <= last)))
     # For a long reach let the shoulder follow its elbow and wrist.
     # Feet, knees and torso stay on the original trajectories.
     controls = 3 if shoulders else 2
@@ -224,6 +241,9 @@ def _solve(
             # a wrist or another hand instead of the jacket or trousers.
             keep = np.minimum(margin, base_gap[at])
             margin = keep if preserve == "all" else np.where(wrist[h["pair"]], margin, keep)
+        for on, released in clearances:
+            free = on[h["pair"]] & released[h["f"]]
+            margin[free] = 2.0
         close = gap < margin + 0.6
         rows.add(h["f"][close], jac[close], h["n"][close], (margin - gap)[close], 2.5)
         tc.limits(m, d, rows, loss)
