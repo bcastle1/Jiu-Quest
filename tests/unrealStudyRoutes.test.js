@@ -68,7 +68,12 @@ test('the winning athlete performs each defense in the packed poses', () => {
       const wrist = escape(frame, 8, 70.65, -39.24, 142.55, axis);
       return (elbow + wrist) / 2 - escape(frame, 119, 0, -34.4, 157, axis);
     });
-    assert.ok(offset[1] < -8 && Math.hypot(...offset) > 17, 'forearm clears the head at frame ' + frame);
+    // Measure along the head's own Y axis as it rolls through the hip
+    // switch. A fixed world Y distance misses lateral changes in the grip.
+    const headY = [0, 1, 2].map(axis =>
+      escape(frame, 119, 0, 1, 0, axis) - escape(frame, 119, 0, 0, 0, axis));
+    const depth = offset.reduce((sum, x, axis) => sum + x * headY[axis], 0) / Math.hypot(...headY);
+    assert.ok(depth < -14 && Math.hypot(...offset) > 17, 'forearm clears the head at frame ' + frame);
   }
 
   const defense = take('guillotine-defense');
