@@ -62,6 +62,34 @@ function checkTurns(model, move) {
   }
 }
 
+// Each clip binds its legs in a different orientation. Measure both sides
+// back in the same Y-up frame and check that the hem stays as open as the
+// outer cloth immediately above the lining.
+function checkTrouserHems(positions, toOpening, label) {
+  const p = new Vector3();
+  for (const side of [-1, 1]) {
+    const rim = new Box3(), shin = new Box3();
+    let instep = Infinity;
+    for (let i = 0; i < positions.length; i += 3) {
+      p.fromArray(positions, i).applyMatrix4(toOpening);
+      if (p.x * side <= 0) continue;
+      if (p.y < .166) {
+        rim.expandByPoint(p);
+        if (p.z > -.34) instep = Math.min(instep, p.y);
+      }
+      if (p.y > .19 && p.y < .24) shin.expandByPoint(p);
+    }
+    const size = rim.getSize(new Vector3()), above = shin.getSize(new Vector3());
+    assert.ok(rim.min.y > .145 && rim.min.y < .16, label + ' hem height');
+    const rise = instep - rim.min.y;
+    assert.ok(rise > .006 && rise < .016, label + ' instep clearance');
+    for (const axis of ['x', 'z']) {
+      assert.ok(size[axis] > .165 && size[axis] < .19, label + ' open hem ' + axis);
+      assert.ok(Math.abs(size[axis] - above[axis]) < .015, label + ' straight shin ' + axis);
+    }
+  }
+}
+
 test('legacy wrists and ankles meet their lined cuffs without moving the grips, feet or other bends', () => {
   const opening = read('/assets/orbit/straight-arm-lock-opening.glb');
   const point = new Vector3(), expected = new Vector3(), tangent = new Vector3();
@@ -88,6 +116,7 @@ test('legacy wrists and ankles meet their lined cuffs without moving the grips, 
         const label = move + '/' + role + name;
         const original = part(before,role + name), g = part(model,role + name);
         const bind = g.spine.clone().invert().multiply(ref.spine);
+        if (name === 'GiPantsMesh') checkTrouserHems(g.POSITION, bind.clone().invert(), label);
         const bounds = new Box3();
         assert.equal(g.POSITION.length,ref.POSITION.length,label);
         assert.deepEqual(g.triangles,ref.triangles,label);

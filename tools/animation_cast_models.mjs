@@ -277,7 +277,7 @@ export function fitLegacyCollars(source, opening) {
 }
 
 // Apply after the neckline and upper-arm shape. Transfer both sides of the
-// armhole seam, the jacket, belt and trouser seat in each actor's bind frame.
+// armhole seam, the jacket, belt and trousers in each actor's bind frame.
 // The legacy elbows and knees retain their original two-joint chains.
 export function fitLegacyShouldersAndHips(source, opening) {
   const read = (v, field, i) => v.set(field.get(i), field.get(i,1), field.get(i,2));
@@ -301,17 +301,18 @@ export function fitLegacyShouldersAndHips(source, opening) {
         // Copy the fitted surfaces once, including the folds over the belt.
         // The hanging stripes are below the fitted band. Keep the original
         // joint weights so the belt and jacket follow each legacy waist.
-        const torso = y > .83 && y < 1.33 && x < .24 && !sleeves?.[i];
-        if (torso || (name === 'GiPantsMesh' && y > .74 && y < 1.04)) {
+        const torso = y > .83 && y < 1.33 && x < .24 && (!jacket || !sleeves[i]);
+        // fitLegacyCuffs transfers the ankle rings below 27 cm. Copy the
+        // trouser legs up through the seat in the same pass as the waistband.
+        const leg = name === 'GiPantsMesh' && y >= .27 && y <= .83;
+        if (torso || leg) {
           const inset = point.applyMatrix4(bind).distanceTo(read(original, target.pos, i));
-          if (inset > (torso ? .045 : .012)) throw Error('Incompatible ' + name + ' geometry');
+          if (inset > (torso ? .045 : .035)) throw Error('Incompatible ' + name + ' geometry');
           if (inset > 1e-6) write(point, target.pos, i);
-          if (torso) {
-            read(normal, ref.normal, i).transformDirection(bind);
-            read(tangent, ref.tangent, i).transformDirection(bind).projectOnPlane(normal).normalize();
-            write(normal, target.normal, i);
-            write(tangent, target.tangent, i);
-          }
+          read(normal, ref.normal, i).transformDirection(bind);
+          read(tangent, ref.tangent, i).transformDirection(bind).projectOnPlane(normal).normalize();
+          write(normal, target.normal, i);
+          write(tangent, target.tangent, i);
         }
         bounds.expandByPoint(read(original, target.pos, i));
         if (name === 'Belt') continue;

@@ -50,7 +50,7 @@ for (const [name, arm, side, bone] of [
       assert.ok(joint === bone && weight > .99, 'cuff pulled by a distal joint');
       if (point.z < hem + 1) {
         const radius = Math.hypot(point.x, point.y);
-        assert.ok(arm ? radius > 4.5 && radius < 6.5 : radius > 6 && radius < 8, 'hem radius');
+        assert.ok(arm ? radius > 4.5 && radius < 6.5 : radius > 7.6 && radius < 9.9, 'hem radius');
       }
     }
 
@@ -59,9 +59,18 @@ for (const [name, arm, side, bone] of [
     for (let i = 0; i < 24; i++) {
       const angle = i * Math.PI / 12;
       const ray = new Ray(new Vector3(), new Vector3(Math.cos(angle), Math.sin(angle), 0));
+      // Follow the local rim. The trouser front is cut higher over the instep.
+      let edge = hem;
+      if (!arm) {
+        for (; edge < hem + 2; edge += .05) {
+          ray.origin.z = edge;
+          if (radii(cloth.triangles, ray).length) break;
+        }
+        assert.ok(edge < hem + 2, 'gap in the trouser hem');
+      }
       let overlap = false;
-      for (let offset = 6; hem + offset > (arm ? 0 : 3); offset -= .25) {
-        ray.origin.z = hem + offset;
+      for (let offset = 6; edge + offset > (arm ? 0 : 3); offset -= .25) {
+        ray.origin.z = edge + offset;
         const body = Math.max(...radii(skin.triangles, ray));
         assert.ok(body > 1, `missing skin at ${ray.origin.z} cm, angle ${angle}`);
         if (offset < 1) continue;

@@ -1,8 +1,8 @@
 import { useEffect, useId, useState } from 'react';
 import { beltColors } from '../data/curriculum.js';
 import { FIGHTER_LOOKS, UNREAL_ATHLETE, emblemAssets, patchEdge, unrealAthleteColors } from '../unreal/athlete.js';
-import { frontTorsoField, hasFeminineBody } from '../unreal/athleteBody.js';
-import { UNREAL_ATHLETE_FLOOR, UNREAL_ATHLETE_FLOOR_STYLE } from '../unreal/athleteFloor.js';
+import { frontGiField, hasFeminineBody } from '../unreal/athleteBody.js';
+import { UNREAL_ATHLETE_FLOOR, fittedFloorStyle } from '../unreal/athleteFloor.js';
 import { PUBLISHED_ATHLETE_PICTURE as PUBLISHED_PICTURE, athleteHeadPicture } from '../unreal/athleteHeads.js';
 import FrontAppearance from './FrontAppearance.jsx';
 import './UnrealAthlete.css';
@@ -117,7 +117,7 @@ function JacketPatch({ fitted, jacketColor, emblem = 'lion' }) {
 }
 
 function LayeredAthlete({ fighter, belt, className, label, wanted }) {
-  const torso = useId();
+  const giFit = useId();
   const { shown, changing, attempt } = useAthletePicture(wanted);
   // Until the first picture is decided, the wanted one loads in place, unseen.
   const picture = shown ?? wanted;
@@ -155,12 +155,14 @@ function LayeredAthlete({ fighter, belt, className, label, wanted }) {
   );
   return (<>
     <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
-      <filter id={torso} x="0" y="0" width="1" height="1" filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
-        <feImage href={frontTorsoField(fitted)} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="torso" />
-        <feDisplacementMap in="SourceGraphic" in2="torso" xChannelSelector="R" yChannelSelector="G" scale=".08" result="fit" />
+      <filter id={giFit} x="0" y="0" width="1" height="1" filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
+        <feImage href={frontGiField(fitted)} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="gi" />
+        <feDisplacementMap in="SourceGraphic" in2="gi" xChannelSelector="R" yChannelSelector="G" scale=".08" result="fit" />
         {/* Smooth the pixel steps on the displaced cloth only. Leave the face and feet at native sharpness. */}
         <feConvolveMatrix in="fit" x=".08" y=".14" width=".84" height=".36" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="cloth" />
-        <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="cloth" /></feMerge>
+        <feConvolveMatrix in="fit" x=".2" y=".58" width=".29" height=".31" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="far" />
+        <feConvolveMatrix in="fit" x=".49" y=".58" width=".31" height=".35" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="near" />
+        <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="cloth" /><feMergeNode in="far" /><feMergeNode in="near" /></feMerge>
       </filter>
     </svg>
     <span
@@ -168,7 +170,7 @@ function LayeredAthlete({ fighter, belt, className, label, wanted }) {
       role="img"
       aria-label={label ?? `${fighter?.name || 'Fighter'}, Unreal athlete`}
       data-head={picture.key ?? 'published'}
-      style={{ filter: `url("#${torso}")` }}
+      style={{ filter: `url("#${giFit}")` }}
     >
       {/* A file that fails here settles too, so nothing can hide the athlete for good. */}
       <img key={`base-${attempt}`} src={picture.base} alt="" width={UNREAL_ATHLETE.width} height={UNREAL_ATHLETE.height} draggable={false} onLoad={settle('base')} onError={settle('base')} />
@@ -190,9 +192,10 @@ function LayeredAthlete({ fighter, belt, className, label, wanted }) {
 // would lie over his legs. If either fails, the stage is the black studio.
 export function UnrealAthleteStage({ fighter, beltStatus, className = '', auraColor = '#8a5cff' }) {
   const [inPage, setInPage] = useState({ picture: false, silhouette: false });
-  const settle = (part) => (event) => {
+  const settle = (part) => async (event) => {
     const loaded = event.type === 'load';
-    setInPage((current) => (current[part] === loaded ? current : { ...current, [part]: loaded }));
+    const value = loaded && part === 'silhouette' ? await fittedFloorStyle(event.currentTarget, frontGiField(false)) : loaded;
+    setInPage((current) => (current[part] === value ? current : { ...current, [part]: value }));
   };
   const onMat = inPage.picture && inPage.silhouette;
   if (athleteHeadPicture(fighter).portrait) {
@@ -210,7 +213,7 @@ export function UnrealAthleteStage({ fighter, beltStatus, className = '', auraCo
         <img src={UNREAL_ATHLETE_FLOOR.silhouette.url} alt="" onLoad={settle('silhouette')} onError={settle('silhouette')} />
       </span>
       {onMat && (
-        <span className="unreal-athlete-floor" data-floor={UNREAL_ATHLETE_FLOOR.surface.id} style={UNREAL_ATHLETE_FLOOR_STYLE} aria-hidden="true" />
+        <span className="unreal-athlete-floor" data-floor={UNREAL_ATHLETE_FLOOR.surface.id} style={inPage.silhouette} aria-hidden="true" />
       )}
     </div>
   );

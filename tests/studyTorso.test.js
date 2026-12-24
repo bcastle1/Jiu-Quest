@@ -77,7 +77,21 @@ test('the belt hugs the narrower waist through every starting stance and the bow
   }
 });
 
-test('both orbit athletes wear the same jacket, belt and waistband as the Unreal pair', () => {
+test('the trousers taper below the thigh and fall straight into an open hem', () => {
+  const pants = load(assets.pants);
+  for (const side of [-1, 1]) {
+    const leg = (lo, hi) => section(pants, lo, hi).filter(v => v.x * side > 0);
+    const rim = leg(14, 16.9), shin = leg(26, 35), knee = leg(48, 54), thigh = leg(67, 74);
+    for (const axis of ['x', 'y']) {
+      const hem = span(rim, axis), calf = span(shin, axis);
+      assert.ok(hem > 16.5 && hem < 19 && Math.abs(hem - calf) < 2.4);
+      assert.ok(span(knee, axis) < .93 * span(thigh, axis));
+      assert.ok(calf > 15.5 && calf < span(knee, axis));
+    }
+  }
+});
+
+test('both orbit athletes wear the same jacket, belt and trousers as the Unreal pair', () => {
   const path = new URL('../public/assets/orbit/straight-arm-lock-opening.glb', import.meta.url);
   const { doc, bytes, offset } = unpackGlb(readFileSync(path));
   for (const [name, data] of [['GiJacket', jacket], ['Belt', load(assets.belt)], ['GiPantsMesh', load(assets.pants)]]) {
@@ -90,7 +104,7 @@ test('both orbit athletes wear the same jacket, belt and waistband as the Unreal
       let checked = 0;
       for (let i = 0; i < accessor.count; i++) {
         const at = 8 + 52*i, height = data.readFloatLE(at+8);
-        if (height < 83 || height > 105.1) continue;
+        if (height < (name === 'GiPantsMesh' ? 14 : 83) || height > 105.1) continue;
         for (const [k, axis] of [0,2,1].entries()) {
           const cm = 100 * bytes.readFloatLE(start + i*(view.byteStride ?? 12) + axis*4);
           assert.ok(Math.abs(cm - data.readFloatLE(at + k*4)) < .001, role + name + ' at ' + i);

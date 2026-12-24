@@ -26,3 +26,41 @@ export const UNREAL_ATHLETE_FLOOR_STYLE = Object.freeze({
   WebkitMaskImage: CUT_OUT,
   maskImage: CUT_OUT,
 });
+
+// The fitted legs uncover strips of tatami that the original cutout hides.
+// Apply the same horizontal displacement to the silhouette's alpha. Add the
+// exposed strips over the original cutout so its soft edges leave no outline.
+async function trouserFloorStyle(silhouette, field) {
+  const { width, height } = floor.silhouette;
+  const top = height - floor.picture.height;
+  const map = new Image();
+  map.src = field;
+  await map.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(map, 0, 0, width, height);
+  const red = ctx.getImageData(0, top, width, height - top).data;
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(silhouette, 0, 0);
+  const alpha = ctx.getImageData(0, top, width, height - top).data;
+  const exposed = ctx.createImageData(width, height - top);
+  for (let i = 0; i < red.length; i += 4) {
+    const shift = Math.round((red[i] / 255 - .5) * .08 * width);
+    if (shift) exposed.data[i + 3] = 255 - alpha[i + 4 * shift + 3];
+  }
+  ctx.clearRect(0, 0, width, height);
+  ctx.putImageData(exposed, 0, top);
+  const maskImage = `url(${canvas.toDataURL()}), linear-gradient(#000, #000), url(${floor.silhouette.url})`;
+  return {
+    ...UNREAL_ATHLETE_FLOOR_STYLE, maskImage, WebkitMaskImage: maskImage,
+    WebkitMaskComposite: 'source-over, xor', maskComposite: 'add, exclude',
+  };
+}
+
+let fittedFloor;
+export function fittedFloorStyle(silhouette, field) {
+  // Every face shares one lower-leg cut. Keep the original mat as a fallback.
+  return fittedFloor ??= trouserFloorStyle(silhouette, field).catch(() => UNREAL_ATHLETE_FLOOR_STYLE);
+}

@@ -22,18 +22,16 @@ function garment({ bytes, doc, offset }, name) {
     spine: new Matrix4().fromArray(bind, 4 * 16) };
 }
 
-test('both legacy athletes wear the tapered jacket, matching belt and blended shoulder and hip seams', () => {
+test('both legacy athletes wear the tapered jacket, matching belt and folded gi trousers', () => {
   const opening = unpackGlb(readFileSync(new URL('../public/assets/orbit/straight-arm-lock-opening.glb', import.meta.url)));
   const p = new Vector3(), q = new Vector3(), expected = new Vector3();
   for (const [move, path] of Object.entries(manifest.animations)) {
     const raw = unpackGlb(readFileSync(new URL('../public' + path, import.meta.url)));
     const collar = fitLegacyCollars(unpackGlb(Buffer.from(raw.bytes)), opening);
     const source = fitLegacyUpperArms(collar, opening);
+    fitLegacyKnees(source);
     const fitted = fitLegacyShouldersAndHips(unpackGlb(Buffer.from(source.bytes)), opening);
-    for (const model of [source, fitted]) {
-      fitLegacyElbows(model);
-      fitLegacyKnees(model);
-    }
+    for (const model of [source, fitted]) fitLegacyElbows(model);
     for (const name of ['GiJacket', 'GiPantsMesh', 'Belt']) {
       const ref = garment(opening, 'Upper' + name);
       for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
@@ -44,16 +42,18 @@ test('both legacy athletes wear the tapered jacket, matching belt and blended sh
         const bind = g.spine.clone().invert().multiply(ref.spine);
         const toOpening = bind.clone().invert();
         const oldBand = new Box3(), newBand = new Box3();
+        const calves = [-1,1].map(sign => ({sign, before:new Box3(), after:new Box3()}));
         const bounds = new Box3();
         const count = g.POSITION.length / 3;
         const left = new Float32Array(count), right = new Float32Array(count);
         const collar = new Uint8Array(count);
-        let shoulder = 0, shaped = 0, seat = 0, tapered = 0;
+        let shoulder = 0, shaped = 0, seat = 0, tapered = 0, folds = 0;
         for (let i = 0; i < count; i++) {
           const x = Math.abs(ref.POSITION[3*i]), y = ref.POSITION[3*i+1], z = ref.POSITION[3*i+2];
           const arm = name === 'GiJacket' && y > 1.21 && x < .33;
           const hip = y >= .69 && y <= .962;
           const torso = y > .83 && y < 1.33 && x < .24;
+          const leg = name === 'GiPantsMesh' && y >= .27 && y <= .83;
           // The buried sleeve extends behind both lapels. The folded lower
           // panels carry fitted normals up to the chest.
           p.fromArray(g.NORMAL,3*i);
@@ -79,11 +79,11 @@ test('both legacy athletes wear the tapered jacket, matching belt and blended sh
             sum += w;
           }
           if (!(Math.abs(sum-1) < 1e-5)) assert.fail(label + ' unnormalized skin');
-          if (arm || torso) {
+          if (arm || torso || leg) {
             expected.fromArray(ref.NORMAL,3*i).transformDirection(bind);
             if (p.distanceTo(expected) > 1e-5) assert.fail(label + ' opening normal mismatch at vertex ' + i);
           }
-          if ((arm || torso) && turned) {
+          if ((arm || torso || leg) && turned) {
             q.fromArray(g.TANGENT,4*i);
             assert.ok(Math.abs(p.length()-1) < 1e-5 && Math.abs(q.length()-1) < 1e-5 && Math.abs(p.dot(q)) < 1e-5, label);
             assert.equal(g.TANGENT[4*i+3], original.TANGENT[4*i+3]);
@@ -91,10 +91,11 @@ test('both legacy athletes wear the tapered jacket, matching belt and blended sh
               shoulder++;
               if (p.equals(q.fromArray(original.NORMAL,3*i))) shaped++;
             }
+            if (leg && y < .74) folds++;
           }
           bounds.expandByPoint(p.fromArray(g.POSITION,3*i));
           const delta = p.distanceTo(q.fromArray(original.POSITION,3*i));
-          if (arm || torso || (name === 'GiPantsMesh' && y > .74 && y < 1.04)) {
+          if (arm || torso || leg) {
             expected.fromArray(ref.POSITION,3*i).applyMatrix4(bind);
             if (p.distanceTo(expected) > 2e-6) assert.fail(label + ' opening position mismatch at vertex ' + i);
           }
@@ -102,12 +103,17 @@ test('both legacy athletes wear the tapered jacket, matching belt and blended sh
             newBand.expandByPoint(p.applyMatrix4(toOpening));
             oldBand.expandByPoint(q.applyMatrix4(toOpening));
           }
+          if (leg && y > .32 && y < .44) {
+            const calf = calves[ref.POSITION[3*i] < 0 ? 0 : 1];
+            calf.before.expandByPoint(q.applyMatrix4(toOpening));
+            calf.after.expandByPoint(p.applyMatrix4(toOpening));
+          }
           if (delta > 0 && torso) {
             assert.ok(delta < .045, label);
             tapered++;
           } else if (delta > 0) {
-            assert.ok(name === 'GiPantsMesh' && y > .74 && y < 1.04 && delta < .012, label);
-            seat++;
+            assert.ok(leg && delta < .035, label);
+            if (y > .74) seat++;
           }
         }
         assert.deepEqual(bounds.min.toArray(), g.bounds.min, label);
@@ -123,7 +129,13 @@ test('both legacy athletes wear the tapered jacket, matching belt and blended sh
             const stripe = role + 'BeltStripe_' + i;
             assert.deepEqual(garment(fitted, stripe).POSITION, garment(raw, stripe).POSITION);
           }
-        } else assert.ok(seat > 100 && !shoulder && tapered > 900, label);
+        } else {
+          assert.ok(seat > 100 && !shoulder && tapered > 900 && folds > 1000, label);
+          for (const calf of calves) {
+            const ratio = calf.after.getSize(p).x / calf.before.getSize(q).x;
+            assert.ok(ratio > .76 && ratio < .95, label + ' calf ' + calf.sign + ' width ' + ratio);
+          }
+        }
         // Abrupt switches on short edges used to pull the hem across the hip
         // and leave a pointed fold at the armpit.
         for (let i = 0; i < g.triangles.length; i += 3) {

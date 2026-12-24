@@ -16,11 +16,23 @@ function frontTorsoControls(fitted) {
   ];
 }
 
+// Both front bodies share the same trousers below the hands. The far leg
+// bends more at the knee. The near leg needs more room taken out of the calf.
+// Return to the original seams above the cuffs to keep the ankles and feet fixed.
+const trouserControls = [
+  [221, 1208, 84, 184, -10], [376, 1222, 79, 187, 9],
+  [220, 1330, 85, 106, -6], [360, 1335, 75, 95, 6],
+  [220, 1526, 65, 45, -6], [351, 1526, 56, 44, 5],
+  [497, 1234, 71, 208, -7], [640, 1249, 74, 218, 8],
+  [521, 1468, 86, 171, -12], [662, 1460, 82, 175, 13],
+];
+
 // Fit the assembled layers once, keeping the lapels, emblem and belt aligned.
 // The red channel spans 8% of the image width (72 pixels). Green stays
 // neutral so the belt height and the fall of the two tails stay unchanged.
-function makeTorsoField(fitted) {
-  const gradients = frontTorsoControls(fitted).map(([x, y, rx, ry, offset], i) => {
+function makeGiField(fitted) {
+  const controls = [...frontTorsoControls(fitted), ...trouserControls];
+  const gradients = controls.map(([x, y, rx, ry, offset], i) => {
     const red = Math.round(127.5 + offset * 255 / 72);
     return `<radialGradient id="g${i}">
       <stop stop-color="rgb(${red},128,0)" offset="0.13"/>
@@ -34,7 +46,7 @@ function makeTorsoField(fitted) {
 }
 
 const fields = new Map();
-export function frontTorsoField(fitted) {
-  if (!fields.has(fitted)) fields.set(fitted, makeTorsoField(fitted));
+export function frontGiField(fitted) {
+  if (!fields.has(fitted)) fields.set(fitted, makeGiField(fitted));
   return fields.get(fitted);
 }

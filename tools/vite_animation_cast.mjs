@@ -55,9 +55,10 @@ export default function animationCastModels() {
       const url = motion + name;
       const clip = unpackGlb(fitLegacyShoulders(read(models.get(name))));
       const shaped = fitLegacyUpperArms(fitLegacyCollars(clip, opening), opening);
+      // Derive the knee blend from the smooth garment before adding folds.
+      fitLegacyKnees(shaped);
       const garment = fitLegacyShouldersAndHips(shaped, opening);
       fitLegacyElbows(garment);
-      fitLegacyKnees(garment);
       const source = fitLegacyCuffs(garment, opening, name, { fitSleeves:true });
       const { template } = prepareCast(source, posix.relative('/animations/bjj/',url), null);
       fitted.set(name, { url, source, alias: jsonGlb(template) });

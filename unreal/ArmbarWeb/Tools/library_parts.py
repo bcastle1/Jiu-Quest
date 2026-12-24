@@ -8,6 +8,7 @@ import numpy as np
 from gi_cuffs import blend_cuff_skin, fit_cuffs
 from gi_bends import ARMS, LEGS, knee_weights, sleeve_weights
 from gi_torso import fit_torso
+from gi_trousers import fit_trousers
 from gi_hips import hem_weights, hip_weights
 from gi_shoulders import blend_shoulders
 from gi_collar import fit_collar, fit_side_collar
@@ -155,6 +156,8 @@ def build_wardrobe(rig, inventory, *, grip_surfaces=None):
             if name == "belt":
                 v = v.copy()  # Preserve the framing sample.
             fit_torso(name, v["position"], v["normal"], tri)
+            if name == "pants":
+                fit_trousers(v["position"], v["normal"], v["rgba"])
             data = struct.pack("<II", len(v), len(tri)) + v.tobytes() + tri.tobytes()
             (DIR / (name + ".part")).write_bytes(data)
             inventory[name] = publish(name, data)
