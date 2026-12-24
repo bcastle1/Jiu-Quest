@@ -1,5 +1,5 @@
 import { BELTS } from '../data/curriculum.js';
-import { canExecuteArenaMove, getPositionForSide, startsFrom } from './outcome.js';
+import { canExecuteArenaMove, getPositionForSide, resolveArenaOutcome, startsFrom } from './outcome.js';
 
 // A player can reach a position before learning any of its follow-ups.
 // Position decisions have no sequence to order, unlock no lessons and award no reps.
@@ -27,15 +27,12 @@ const actions = [
 
 // Protecting a position indefinitely cannot lead to a finish. Supply a way
 // forward only when the available repertoire has none for this role.
-function withContinuation(moves, position) {
-  const next = actions.find(move => startsFrom(move, position));
-  const canAdvance = moves.some(move => !move.isSubmission && move.category !== 'strike'
-    && move.endsIn && move.endsIn !== position);
-  const canFinish = moves.some(move => move.isSubmission);
-  // Leave a route to mount when side control only offers a finish. At
-  // mount, a transition to the back alone can lead to an endless cycle.
-  if (position === 'mount-top' ? canFinish : canAdvance || (canFinish && position !== 'side-top')) return moves;
-  return next ? [...moves, next] : moves;
+function needsContinuation(routes, position) {
+  const canAdvance = routes.some(route => !route.move.isSubmission && route.position !== position);
+  const canFinish = routes.some(route => route.move.isSubmission);
+  // Mount needs a way to finish. Side control also needs a path to mount.
+  if (position === 'mount-top') return !canFinish;
+  return !canAdvance && (!canFinish || position === 'side-top');
 }
 
 function rivalKnows(npc, move) {
@@ -49,20 +46,43 @@ export function matchingThreat(move, current, arenaMoves) {
     && canExecuteArenaMove(move, current, 'fighter', threat));
 }
 
-// A selectable counter needs a possible threat. When the actual moves meet,
-// it still has to answer the specific attack that was chosen.
+// The chart and both athletes share these edges. 'from' and 'position' are
+// relative to the actor. 'next' always retains the player's world state.
+// A counter can be proposed against a possible threat but only scores when
+// the actual attack matches. The rival already knows which attack was chosen.
+export function arenaRoutes(current, side, arenaMoves, {
+  unlockedMoves = arenaMoves, opposingMove = null, includeConditional = false,
+} = {}) {
+  const from = getPositionForSide(current, side);
+  const routes = [];
+  function append(move, threat, conditional = false) {
+    const next = resolveArenaOutcome(current, move, side, { opposingMove: threat });
+    routes.push({ from, move, threat, next, position: getPositionForSide(next, side), conditional });
+  }
+  for (const move of arenaMoves) {
+    if (!startsFrom(move, from)) continue;
+    if (side === 'fighter' ? !unlockedMoves.includes(move) : !rivalKnows(current.npc, move)) continue;
+    if (canExecuteArenaMove(move, current, side)) {
+      append(move, null);
+    } else {
+      const threat = side === 'fighter' ? matchingThreat(move, current, arenaMoves) : opposingMove;
+      if (threat && canExecuteArenaMove(move, current, side, threat)) append(move, threat);
+    }
+  }
+  // A new match still requires an unlocked starter. The full chart also
+  // includes routes used by less experienced players and lower-belt rivals.
+  if (current.round > 1 && (side === 'opponent' || current.active)) {
+    const basic = actions.find(move => startsFrom(move, from));
+    const needed = needsContinuation(routes, from);
+    if (basic && (needed || includeConditional)) append(basic, null, !needed);
+  }
+  return routes;
+}
+
 export function playerOptions(current, unlockedMoves, arenaMoves) {
-  const position = getPositionForSide(current);
-  const moves = unlockedMoves.filter(move => startsFrom(move, position) && (
-    canExecuteArenaMove(move, current, 'fighter')
-    || matchingThreat(move, current, arenaMoves)
-  ));
-  // New matches still require a trained or explicitly enabled starter.
-  return current.active && current.round > 1 ? withContinuation(moves, position) : moves;
+  return arenaRoutes(current, 'fighter', arenaMoves, { unlockedMoves }).map(route => route.move);
 }
 
 export function npcResponses(current, opposingMove, arenaMoves) {
-  const moves = arenaMoves.filter(move => rivalKnows(current.npc, move)
-    && canExecuteArenaMove(move, current, 'opponent', opposingMove));
-  return current.round > 1 ? withContinuation(moves, getPositionForSide(current, 'opponent')) : moves;
+  return arenaRoutes(current, 'opponent', arenaMoves, { opposingMove }).map(route => route.move);
 }

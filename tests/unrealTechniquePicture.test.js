@@ -467,7 +467,7 @@ test('Training and the Arena hand the stage the clip id beside the engine move i
   // props (tests/unrealMatchMoments.test.js) are taken out before the rest is
   // spread, so the Unity stage, the local Unreal stage and the fallback get
   // the props they always got.
-  assert.match(stage, /export default function GrapplingStage\(\{ idleStanding = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, illustrated = false, settledPosition, \.\.\.props \}\) \{/);
+  assert.match(stage, /export default function GrapplingStage\(\{ idleStanding = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, illustrated = false, settledPosition, continuity, \.\.\.props \}\) \{/);
   assert.doesNotMatch(stage, /props\.(?:clip(?:MoveId|PerformerSide)|trainingClip|onClipUnavailable|momentId|onMomentDone)/);
   // The callback goes to the technique clip stage and nowhere else.
   assert.equal(stage.match(/onClipUnavailable/g).length, 3, 'named in the comment, taken out, handed on');

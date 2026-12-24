@@ -1,7 +1,7 @@
 import { allMoves, positionLabels } from '../data/curriculum.js';
 import { isMoveVisible } from '../moveAvailability.js';
-import { createArenaState, resolveArenaOutcome } from './outcome.js';
-import { matchingThreat, playerOptions } from './positionActions.js';
+import { createArenaState } from './outcome.js';
+import { arenaRoutes } from './positionActions.js';
 
 export const mapPositions = Object.keys(positionLabels);
 const stateAt = position => ({ ...createArenaState(position), npc: { belt: 'black' }, active: true, round: 2 });
@@ -12,16 +12,16 @@ export function techniqueMap(availability) {
   const available = allMoves.filter(move => isMoveVisible(availability, move, 'arena'));
   return Object.fromEntries(mapPositions.map(from => {
     const state = stateAt(from);
-    const enabled = playerOptions(state, available, available);
-    const catalog = playerOptions(state, allMoves, allMoves);
-    const moves = [...enabled, ...catalog.filter(move => !enabled.includes(move))];
-    return [from, moves.map(move => {
-      const threat = matchingThreat(move, state, allMoves);
-      const { position } = resolveArenaOutcome(state, move, 'fighter', { opposingMove: threat });
-      const on = enabled.includes(move);
-      const status = move.type === 'position' ? 'Arena basic' : !available.includes(move) ? 'Arena off'
-        : !on ? 'Attack off' : 'Arena on';
-      return { from, move, threat, position, enabled: on, status };
+    const options = { includeConditional: true };
+    const enabled = arenaRoutes(state, 'fighter', available, options);
+    const catalog = arenaRoutes(state, 'fighter', allMoves, options);
+    const missing = catalog.filter(edge => !enabled.some(route => route.move === edge.move));
+    return [from, [...enabled, ...missing].map(edge => {
+      const { move, conditional } = edge;
+      const on = enabled.includes(edge);
+      const status = conditional ? 'If needed' : move.type === 'position' ? 'Arena basic'
+        : on ? 'Arena on' : available.includes(move) ? 'Attack off' : 'Arena off';
+      return { ...edge, enabled: on, status };
     })];
   }));
 }
@@ -40,7 +40,7 @@ const featured = {
 const advances = edge => !edge.move.isSubmission && edge.from !== edge.position;
 
 export function flowLanes(graph, enabledOnly, showAll) {
-  const visible = edge => !enabledOnly || edge.enabled;
+  const visible = edge => (showAll || !edge.conditional) && (!enabledOnly || edge.enabled);
   const incoming = new Map(Object.keys(featured).map(role => [role, new Map()]));
   for (const edges of Object.values(graph)) {
     for (const edge of edges.filter(visible).filter(advances)) {

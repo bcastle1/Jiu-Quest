@@ -1,0 +1,43 @@
+import { hasRotoEdgeAnimation, needsControlPose } from '../data/rotoEdge.js';
+import { getPositionForSide } from './outcome.js';
+
+// Reuse actual paired Unreal frames when a position decision has no film.
+// Each reference specifies the role occupied by the performer in that frame.
+// The same sample works for the opposite role by exchanging the two athletes.
+const references = [
+  ['side-top', 'double-leg-takedown', true],
+  ['mount-bottom', 'trap-roll-escape', false],
+  ['guard-bottom', 'elevator-sweep', false],
+  ['open-guard-bottom', 'double-ankle-sweep', false],
+  ['back-control', 'rear-naked-choke', false],
+  ['rear-clinch', 'rear-takedown', false],
+  ['standing-headlock', 'standing-headlock-defense', false],
+  ['headlock', 'headlock-escape-2', false],
+  ['clinch', 'guillotine-defense', false],
+];
+
+export function positionPose(state) {
+  for (const side of ['fighter', 'opponent']) {
+    const role = getPositionForSide(state, side);
+    const reference = references.find(([from]) => from === role);
+    if (reference) return { slug: reference[1], end: reference[2], opponentWins: side === 'opponent' };
+  }
+  return null;
+}
+
+// Store identifiers, never a canvas or a chain of prior results. A defended
+// attack must leave the exact previous sample in place, even across remounts.
+export function exchangePoses(previous, { start, end, move, startedFrom, actorIsPlayer, finished }) {
+  const openingPose = previous?.end?.position === start.position
+    ? previous.endPose : positionPose(start);
+  if (finished) return { openingPose, endPose: null };
+  if (!move || start.position === end.position) return { openingPose, endPose: openingPose };
+  // Hip Toss stops before side control. Headlock Escape 2 demonstrates a
+  // different finish. Settle into the actual pin recorded by the chart.
+  const useLast = hasRotoEdgeAnimation(move) && startedFrom === move.starts[0]
+    && !needsControlPose(move);
+  const endPose = useLast
+    ? { slug: move.id, end: true, opponentWins: !actorIsPlayer }
+    : positionPose(end);
+  return { openingPose, endPose };
+}

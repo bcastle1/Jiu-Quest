@@ -1,5 +1,6 @@
-import { canExecuteArenaMove, getArenaPositionLabel, getPositionForSide, resolveArenaOutcome } from './outcome.js';
-import { npcResponses, playerOptions } from './positionActions.js';
+import { canExecuteArenaMove, getArenaPositionLabel, getPositionForSide, normalizeArenaState } from './outcome.js';
+import { exchangePoses } from './continuity.js';
+import { arenaRoutes } from './positionActions.js';
 import { matchPoints, trainingPoints } from './bonuses.js';
 
 const beltOrderBonus = { white: 0, blue: 6, purple: 10, brown: 14, black: 18 };
@@ -47,16 +48,20 @@ function categoryWeight(move, settings) {
 
 // The opponent can vary its play while favoring moves that fit the current
 // position. Only replies legal against this specific attack enter the draw.
-export function chooseResponse(current, move, arenaMoves, settings, roll) {
-  const replies = npcResponses(current, move, arenaMoves);
+function chooseReply(current, move, arenaMoves, settings, roll) {
+  const replies = arenaRoutes(current, 'opponent', arenaMoves, { opposingMove: move });
   const position = getPositionForSide(current, 'opponent');
-  const weights = replies.map(reply => {
+  const weights = replies.map(({ move: reply }) => {
     const fit = positionBonus(reply, position, move) * settings.algorithm.scenarioBonus;
     const counter = canExecuteArenaMove(reply, current, 'opponent') ? 1 : 2;
     return Math.max(1, reply.weight * categoryWeight(reply, settings) + fit) * counter;
   });
   let draw = roll * weights.reduce((sum, weight) => sum + weight, 0);
   return replies.find((_, index) => (draw -= weights[index]) < 0) ?? replies.at(-1) ?? null;
+}
+
+export function chooseResponse(current, move, arenaMoves, settings, roll) {
+  return chooseReply(current, move, arenaMoves, settings, roll)?.move ?? null;
 }
 
 export function scoreMove({ move, current, opposingMove, fighter, settings, belt }) {
@@ -92,13 +97,15 @@ export function scoreNpc({ current, move, opposingMove, settings, variance }) {
 // two random draws so a repeated React state update produces the same result.
 export function settleExchange(current, { fighter, belt, settings, arenaMoves, unlockedMoves, draw, variance, timestamp, action }) {
   if (!current.active || current.phase !== (action ? 'selecting' : 'ordering')) return current;
-  const choices = playerOptions(current, unlockedMoves, arenaMoves);
-  const move = choices.find(item => item.id === (action?.id ?? current.selectedMoveId));
+  const choices = arenaRoutes(current, 'fighter', arenaMoves, { unlockedMoves });
+  const choice = choices.find(edge => edge.move.id === (action?.id ?? current.selectedMoveId));
+  const move = choice?.move;
   if (action && (move !== action || move.type !== 'position')) return current;
   const cleared = { selectedMoveId: null, order: [], secondsLeft: 0, orderDeadline: null, greeting: false };
-  if (!move) return { ...current, ...cleared, phase: 'selecting' };
+  if (!move || (!action && move.type === 'position')) return { ...current, ...cleared, phase: 'selecting' };
 
-  const npcMove = chooseResponse(current, move, arenaMoves, settings, draw);
+  const replyRoute = chooseReply(current, move, arenaMoves, settings, draw);
+  const npcMove = replyRoute?.move ?? null;
   const playerScore = scoreMove({ move, current, opposingMove: npcMove, fighter, settings, belt });
   const npcScore = scoreNpc({ move: npcMove, current, opposingMove: move, settings, variance });
   const playerWins = playerScore.eligible && playerScore.total >= npcScore.total;
@@ -106,14 +113,15 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const actorName = playerWins ? fighter.name : current.npc.name;
   const otherName = playerWins ? current.npc.name : fighter.name;
   const attack = playerWins ? move : npcMove;
-  const opposingMove = playerWins ? npcMove : move;
+  const winningRoute = playerWins ? choice : replyRoute;
   const score = playerWins ? playerScore.total : npcScore.total;
   // A weak submission can be defended even when it wins the exchange. It
   // cannot trigger a finish animation, a change of position or a match record.
   const defended = attack?.isSubmission && score < 52;
   const winnerMove = defended ? null : attack;
   const finished = winnerMove?.isSubmission === true;
-  const next = resolveArenaOutcome(current, winnerMove, actor, { opposingMove });
+  const start = normalizeArenaState(current);
+  const next = winnerMove ? winningRoute.next : start;
   const techniqueName = winnerMove?.name ?? null;
   const headline = finished ? `${actorName} wins by submission with ${techniqueName}`
     : defended ? `${otherName} defends ${attack.name}. No tap.`
@@ -130,10 +138,12 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     actorName, techniqueName, winnerName: finished ? actorName : null,
     winningTechniqueName: finished ? techniqueName : null,
     headline, move: winnerMove, startedFrom: getPositionForSide(current, actor),
+    start, end: next, fighterMoveId: move.id, opponentMoveId: npcMove?.id ?? null,
     animationSignal: `${winnerMove?.id ?? 'resisted'}-${current.round}-${timestamp}`,
     animationSucceeded: Boolean(winnerMove && winnerMove.type !== 'position'),
     playerScore, npcScore, line, positionLabel,
   };
+  Object.assign(result, exchangePoses(current.result, result));
   const logEntry = finished ? `${headline}. ${otherName} taps.` : `${headline} · ${positionLabel}`;
   return {
     ...current, ...cleared, ...next, result,

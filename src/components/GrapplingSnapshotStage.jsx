@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ImageOff, LoaderCircle, RotateCcw } from 'lucide-react';
 import { getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
+import { positionPose } from '../arena/continuity.js';
+import { studyPair } from '../unreal/studyCast.js';
 import { getArenaAppearanceKey, renderArenaAppearance } from '../arena/appearance.js';
 import { usesUnrealAthlete } from '../unreal/athlete.js';
 import { athleteFace } from '../unreal/athleteHeadOptions.js';
@@ -28,7 +30,90 @@ function AthleteKey({ athlete, role, player }) {
   </div>;
 }
 
-export default function GrapplingSnapshotStage({ state, fighter, opponent, fighterBelt, opponentBelt, result, onReplay, compact = false, unrealStills = true, standingCast = false, techniqueName }) {
+// A skipped film, a held exchange or a basic action can all be the next
+// move's starting pose. Render the same Unreal sample and cast as the film.
+// The Lab picture remains available without WebGL or a matching track.
+export default function GrapplingSnapshotStage({ arenaPair = false, ...props }) {
+  const { state, fighter, opponent } = props;
+  const result = state.result;
+  const pose = arenaPair && (result
+    ? result.finished ? result.openingPose : result.endPose
+    : positionPose(state));
+  if (!pose) return <PositionPicture {...props} />;
+  const pair = studyPair(fighter, opponent);
+  const key = [pose.slug, pose.end, pose.opponentWins, ...pair].join('|');
+  return <ArenaPair key={key} pose={pose} pair={pair} {...props} />;
+}
+
+function ArenaPair({ pose, pair, heldFrame, ...props }) {
+  const { state, fighter, opponent } = props;
+  const canvas = useRef(null);
+  const [status, setStatus] = useState('loading');
+  const snapshot = getArenaSnapshot(state);
+  const last = heldFrame?.current;
+  const cover = last && (last.pose === pose || last.pose === state.result?.openingPose) ? last.image : null;
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let room;
+    const fail = () => {
+      if (signal.aborted) return;
+      setStatus('error');
+      controller.abort();
+    };
+    canvas.current.addEventListener('webglcontextlost', fail, { signal });
+    const timer = setTimeout(fail, 12000);
+    async function load() {
+      const { mountStudy } = await import('../unreal/studyPlayer.js');
+      if (signal.aborted) return;
+      await mountStudy({
+        canvas: canvas.current, cast: pair, signal, slug: pose.slug, opponentWins: pose.opponentWins,
+        fixedPose: pose.end ? 'last' : 'first',
+      });
+      clearTimeout(timer);
+      if (signal.aborted) return;
+      if (heldFrame) {
+        const image = document.createElement('canvas');
+        image.width = canvas.current.width;
+        image.height = canvas.current.height;
+        const capture = () => {
+          image.getContext('2d')?.drawImage(canvas.current, 0, 0);
+          heldFrame.current = { pose, image };
+        };
+        capture();
+        // The dojo texture can arrive after the first WebGL draw.
+        if (!canvas.current.dataset.setting) {
+          room = new MutationObserver(() => { room.disconnect(); if (!signal.aborted) capture(); });
+          room.observe(canvas.current, { attributes: true, attributeFilter: ['data-setting'] });
+        }
+      }
+      setStatus('ready');
+    }
+    load().catch(fail);
+    return () => { clearTimeout(timer); room?.disconnect(); controller.abort(); };
+  }, []); // Keyed by both uniforms, both athletes and the exact sample.
+  if (status === 'error') return <PositionPicture {...props} />;
+  return <figure className="grappling-snapshot-stage arena-pair" data-picture="unreal"
+    data-position={snapshot.key} data-ready={status} data-pose={pose.slug}
+    data-top-side={snapshot.topSide ?? 'neutral'} data-control-side={snapshot.controlSide ?? 'neutral'}>
+    <div className="snapshot-image-wrap">
+      <canvas className="arena-pair-canvas" ref={canvas} role="img"
+        aria-label={fighter.name + ' · ' + snapshot.label + '. ' + opponent.name + ' · ' + getArenaPositionLabel(state, 'opponent')} />
+      {status !== 'ready' && (cover ? <canvas className="arena-held-frame" aria-hidden="true"
+        width={cover.width} height={cover.height} ref={node => { node?.getContext('2d')?.drawImage(cover, 0, 0); }} />
+        : <div className="snapshot-loading" role="status">Preparing fighters…</div>)}
+    </div>
+    <figcaption className="snapshot-caption">
+      <div className="snapshot-position"><span>{snapshot.label}</span></div>
+      <div className="snapshot-identities">
+        <AthleteKey athlete={fighter} player role={snapshot.label} />
+        <AthleteKey athlete={opponent} role={getArenaPositionLabel(state, 'opponent')} />
+      </div>
+    </figcaption>
+  </figure>;
+}
+
+function PositionPicture({ state, fighter, opponent, fighterBelt, opponentBelt, result, onReplay, compact = false, unrealStills = true, standingCast = false, techniqueName }) {
   const canvasRef = useRef(null);
   const neckFilter = useId();
   const [renderStatus, setRenderStatus] = useState({ key: null, status: 'loading' });

@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { gunzipSync } from 'node:zlib';
+import { exchangePoses, positionPose } from '../src/arena/continuity.js';
+import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
+import { allMoves } from '../src/data/curriculum.js';
+import { pairedStudies } from '../src/data/rotoEdge.js';
+import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
+import { readStudy, studyFrame, studyHandoff } from '../src/unreal/studyHandoff.js';
+
+const moves = pairedStudies.map(({ slug }) => allMoves.find(m => m.id === slug));
+const takes = new Map(moves.map(({ id }) => {
+  const file = new URL('../public/assets/study-cast/' + assets['take-' + id], import.meta.url);
+  const raw = gunzipSync(readFileSync(file));
+  return [id, readStudy(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength))];
+}));
+
+test('an actor change carries the whole fitted pair, camera, eyes and contacts to the new role', () => {
+  const previous = takes.get('elevator-sweep');
+  const last = previous.count - 1;
+  const pressure = [[[1, 2, 3, 4, 5, 6]], []], volume = [[.8, .95], [1, .86]];
+  const data = { ...previous, pressure: { [last]: pressure }, volume: { [last]: volume } };
+  const original = studyFrame(data, last);
+  const next = studyHandoff(studyFrame(data, last, true), takes.get('trap-roll-escape'));
+  const start = next(0);
+  assert.deepEqual(start.camera, original.camera);
+  assert.deepEqual(start.pressure, [pressure[1], pressure[0]]);
+  assert.deepEqual(start.volume, [volume[1], volume[0]]);
+  for (const [i, j, n] of [[0, 65, 65], [65, 0, 65], [130, 132, 2], [132, 130, 2]]) {
+    assert.deepEqual(start.pose.subarray(i * 12, (i + n) * 12), original.pose.subarray(j * 12, (j + n) * 12));
+  }
+  const mid = next(6);
+  assert.ok(mid.pressure[1][0].every(Number.isFinite));
+  assert.equal(mid.volume[1][0], .9);
+  next(40);
+  assert.deepEqual(next(6), mid, 'seeking uses film time alone');
+  assert.deepEqual(next(0), start);
+});
+
+test('holding the opening frame of this same take leaves the entire original take intact', () => {
+  for (const take of takes.values()) {
+    const sample = studyHandoff(studyFrame(take, 0), take);
+    for (const i of [0, 1, 6, 12, take.count - 1]) assert.deepEqual(sample(i), studyFrame(take, i));
+  }
+});
+
+// Bind-pose landmarks in centimetres. Measure in world space after skinning.
+const landmarks = {
+  1: [0, -37, 91.907], 4: [0, -32.01, 128.087], 54: [0, -34.44, 156.977],
+  6: [21.2012, -39.24, 142.547], 7: [46.3012, -40, 142.547], 8: [70.6487, -39.24, 142.547],
+  30: [-21.2012, -39.24, 142.547], 31: [-46.3012, -40, 142.547], 32: [-70.6487, -39.24, 142.547],
+  55: [11.4305, -36.3, 94.1168], 56: [11.4305, -36.31, 51.2368], 57: [11.4305, -41.45, 5.6468],
+  58: [11.4305, -27.23, -1.4832], 60: [-11.4305, -36.3, 94.1168], 61: [-11.4305, -36.31, 51.2368],
+  62: [-11.4305, -41.45, 5.6468], 63: [-11.4305, -27.23, -1.4832],
+};
+function point(m, actor, slot) {
+  const [x, y, z] = landmarks[slot], i = 12 * (actor * 65 + slot);
+  return [i, i+4, i+8].map(j => m[j]*x + m[j+1]*y + m[j+2]*z + m[j+3]);
+}
+const distance = (a, b) => Math.hypot(...a.map((n, i) => n - b[i]));
+const length = (m, actor, slot) => distance(point(m, actor, slot), point(m, actor, slot - 1));
+
+function checkHandoff({ slug, opponentWins, end }, move) {
+  const previous = takes.get(slug), take = takes.get(move.id);
+  const opening = studyFrame(previous, end ? previous.count - 1 : 0, opponentWins);
+  const sample = studyHandoff(opening, take);
+  const duration = Math.round(take.fps / 2);
+  const label = slug + ' → ' + move.id;
+  assert.deepEqual(sample(0), opening, label);
+  assert.deepEqual(sample(duration), studyFrame(take, duration), label);
+  assert.deepEqual(sample(take.count - 1), studyFrame(take, take.count - 1), label);
+  let yaw = opening.camera[4], sweep = 0;
+  for (let i = 1; i <= duration; i++) {
+    const { pose, camera } = sample(i);
+    const original = studyFrame(take, i).pose;
+    assert.ok(pose.every(Number.isFinite) && camera.every(Number.isFinite), label);
+    // A linear matrix blend can collapse or turn inside out near 180°.
+    for (let j = 0; j < pose.length; j += 12) {
+      const [a, b, c, , d, e, f, , g, h, k] = pose.subarray(j, j + 12);
+      const determinant = a*(e*k - f*h) - b*(d*k - f*g) + c*(d*h - e*g);
+      assert.ok(determinant > 0, label + ' collapsed at ' + i + ' joint ' + j/12);
+    }
+    const d = camera[4] - yaw;
+    sweep += Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+    yaw = camera[4];
+    for (const actor of [0, 1]) {
+      for (const slot of Object.keys(landmarks).map(Number)) {
+        assert.ok(point(pose, actor, slot)[2] >= -3, label + ' below the mat at ' + i + ' joint ' + slot);
+      }
+      for (const slot of [7, 8, 31, 32, 56, 57, 61, 62]) {
+        const a = length(opening.pose, actor, slot), b = length(original, actor, slot);
+        const actual = length(pose, actor, slot);
+        assert.ok(actual >= Math.min(a, b) - .001 && actual <= Math.max(a, b) + .001,
+          label + ' changed limb length at ' + i + ' joint ' + slot);
+      }
+    }
+    for (const slot of [1, 4, 54]) {
+      assert.ok(distance(point(pose, 0, slot), point(pose, 1, slot)) > 20, label + ' overlap at ' + i);
+    }
+  }
+  assert.ok(sweep <= Math.PI + .001, label + ' spun the camera the long way');
+}
+
+test('all filmed follow-ups and position reference frames join without resetting either athlete', () => {
+  for (const move of moves) {
+    const reference = positionPose(createArenaState(move.starts[0]));
+    if (reference) checkHandoff(reference, move);
+    if (move.isSubmission) continue;
+    const start = createArenaState(move.starts[0]), end = createArenaState(move.endsIn);
+    const { endPose } = exchangePoses(null, { start, end, move, startedFrom: move.starts[0], actorIsPlayer: true });
+    if (!endPose?.end || endPose.slug !== move.id) continue;
+    for (const next of moves) {
+      for (const actor of ['fighter', 'opponent']) {
+        if (next.starts[0] === getPositionForSide(end, actor)) {
+          checkHandoff({ ...endPose, opponentWins: actor === 'opponent' }, next);
+        }
+      }
+    }
+  }
+});

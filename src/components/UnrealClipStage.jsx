@@ -50,8 +50,9 @@ function frameStill(video, clip) {
   }
 }
 
-function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLabel, settledPosition, fighter, opponent, study = false, fallback = null, camera: chosenCamera, onCameraChange, rate: chosenRate, onRateChange, onUnavailable }) {
+function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLabel, settledPosition, continuity, fighter, opponent, study = false, fallback = null, camera: chosenCamera, onCameraChange, rate: chosenRate, onRateChange, onUnavailable }) {
   const id = useId();
+  const { openingPose, endPose, pinCorrection, heldFrame } = continuity ?? {};
   const [orbitOpen, setOrbitOpen] = useState(false);
   const orbitTrigger = useRef(null);
   const viewportRef = useRef(null);
@@ -98,13 +99,21 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     const load = async () => {
       const { mountStudy } = await clip.loadPlayer();
       if (signal.aborted) return;
-      await mountStudy({ canvas, video, slug: clip.slug, cast: cast.pair, opponentWins: performerSide === 'opponent', signal });
+      await mountStudy({ canvas, video, slug: clip.slug, cast: cast.pair, opponentWins: performerSide === 'opponent', signal, openingPose });
       clearTimeout(timer);
       if (!signal.aborted) setRendered({ scene, status: 'ready' });
     };
     load().catch(fallbackToFilm);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [scene]);
+  // Keep the fitted pair visible across the keyed remount while the next
+  // Unreal take loads. A paused or skipped take is never an end sample.
+  useEffect(() => {
+    if (!heldFrame || !endPose || !state.ended || pinCorrection || status === 'loading') return;
+    const canvas = canvasRef.current ?? viewportRef.current?.querySelector('canvas.technique-face-canvas');
+    const image = canvas ? frameStill(canvas, canvas) : frameStill(videoRef.current, clip);
+    if (image) heldFrame.current = { pose: endPose, image };
+  }, [state.ended, status, endPose, pinCorrection, heldFrame]);
   const rate = CLIP_SPEEDS.includes(chosenRate) ? chosenRate : state.rate;
   const chosenFace = selectedAnimationFace(fighter);
   const whiteFit = hasFeminineBody(chosenFace);
@@ -202,6 +211,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
 
   if (!clip) return fallback;
 
+  const still = openingPose && heldFrame?.current?.pose === openingPose ? heldFrame.current.image : null;
   const title = settledPosition || moveLabel || 'Technique';
   const fighterName = fighter?.name || 'Your fighter';
   const opponentName = opponent?.name || 'Opponent';
@@ -266,6 +276,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
       data-performer={performerSide}
       data-camera={clip.camera}
       data-ended={state.ended ? 'true' : 'false'}
+      data-opening-pose={openingPose?.slug}
     >
       <div className="unreal-clip-frame">
         <header className="unreal-clip-heading">
@@ -291,6 +302,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             onEnded={() => dispatch({ type: 'ended', lastFrame })}
             onError={failedView}
           />
+          {pinCorrection && state.ended && <div className="arena-pin">{fallback}</div>}
           {scene && status !== 'fallback' && (
             <canvas
               key={scene}
@@ -299,7 +311,9 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
               aria-hidden="true"
             />
           )}
-          {status === 'loading' && <div className="technique-face-loading" role="status">Fitting fighters…</div>}
+          {(status === 'loading' || (status === 'fallback' && still && state.frame === 0 && !state.ended)) && (still ? <canvas className="arena-held-frame" aria-hidden="true"
+            width={still.width} height={still.height} ref={node => { node?.getContext('2d')?.drawImage(still, 0, 0); }} />
+            : <div className="technique-face-loading" role="status">Fitting fighters…</div>)}
           {appearanceTrack && <TechniqueFaceCanvas key={castKey} face={chosenFace} whiteTone={whiteTone} blueTone={blueTone} facialHair={facialHair} whiteFit={whiteFit} blueFit={blueFit} track={appearanceTrack} clip={clip} videoRef={videoRef} castKey={castKey} onSettled={setSettledFace} />}
           {waitingForFace && <div className="technique-face-loading" role="status">Loading your fighter…</div>}
         </div>

@@ -93,7 +93,7 @@ import { groupTechniques } from './data/techniqueSteps.js';
 import CombatArena from "./components/CombatArenaView";
 import GrapplingLab from "./components/GrapplingPositionLab";
 import { createArenaState, getArenaPositionLabel } from "./arena/outcome.js";
-import { playerOptions } from "./arena/positionActions.js";
+import { arenaRoutes, playerOptions } from "./arena/positionActions.js";
 import { correctRatio, settleExchange } from "./arena/exchange.js";
 import {
   BJJ_ANIMATION_KEYS,
@@ -381,10 +381,11 @@ function App() {
     () => arenaMoves.filter((move) => isMoveUnlocked(fighter, move)),
     [fighter, arenaMoves],
   );
-  const fittingMoves = useMemo(
-    () => playerOptions(combat, unlockedMoves, arenaMoves),
+  const fittingRoutes = useMemo(
+    () => arenaRoutes(combat, 'fighter', arenaMoves, { unlockedMoves }),
     [combat, unlockedMoves, arenaMoves],
   );
+  const fittingMoves = useMemo(() => fittingRoutes.map(edge => edge.move), [fittingRoutes]);
   const canStartFrom = position =>
     playerOptions({ ...createArenaState(position), npc: combat.npc }, unlockedMoves, arenaMoves).length > 0;
   useEffect(() => {
@@ -930,7 +931,7 @@ function App() {
             npcs={store.npcs}
             onOpponentChange={id => setStore(current => ({ ...current, selectedOpponentId: id }))}
             unlockedMoves={unlockedMoves}
-            fittingMoves={fittingMoves}
+            fittingRoutes={fittingRoutes}
             canStartFrom={canStartFrom}
             canTrainForArena={trainingMoves.some(move => arenaMoves.includes(move))}
             chooseCombatMove={chooseCombatMove}

@@ -5,6 +5,8 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { allMoves } from '../src/data/curriculum.js';
 import { pairedStudies } from '../src/data/rotoEdge.js';
+import { getArenaPositionLabel, getArenaSnapshot, getPositionForSide } from '../src/arena/outcome.js';
+import { techniqueMap } from '../src/arena/techniqueMap.js';
 
 const code = randomBytes(18).toString('hex');
 const salt = randomBytes(16).toString('hex');
@@ -142,66 +144,139 @@ async function checkTrainingUnlocks({ page, go }) {
   await page.close();
 }
 
-async function checkArenaChain(playerWins) {
-  // The two sides have different legal replies after the first exchange.
-  // The scoring gap makes the outcome independent of shuffling and variance.
-  const enabled = ['hip-toss', 'side-mount-to-full-mount', 'elbow-escape-side', 'trap-roll-escape', 'americana-armlock'];
-  if (playerWins) enabled.push('twisting-arm-control');
-  const availability = Object.fromEntries(allMoves.map(({ id }) => [id, { arena: enabled.includes(id) }]));
-  const progress = Object.fromEntries(enabled.map(id => [id, playerWins ? 50 : 5]));
-  const { page, go } = await device(false, { availability, progress, difficulty: playerWins ? 42 : 90, search: '?engine=snapshot' });
-  const name = id => allMoves.find(move => move.id === id).name;
+// Each turn leaves one legal reply for the rival. Both roles can then be
+// checked against the Admin chart independently of the weighted random draw.
+async function checkArenaChain({ start = 'standing', difficulty, reps = 50, locked = [], turns }) {
+  const ids = new Set(turns.flatMap(turn => [turn.fighter, turn.opponent]));
+  const availability = Object.fromEntries(allMoves.map(({ id }) => [id, { arena: ids.has(id) || locked.includes(id) }]));
+  const progress = Object.fromEntries(allMoves.filter(move => ids.has(move.id)).map(move => [move.id, reps]));
+  const graph = techniqueMap(availability);
+  const choices = (role, untrained = []) => {
+    const routes = graph[role].filter(edge => edge.enabled && !untrained.includes(edge.move.id));
+    const regular = routes.filter(edge => !edge.conditional);
+    return regular.length ? regular : routes;
+  };
+  const { page, go } = await device(false, { availability, progress, difficulty, search: '?engine=snapshot' });
   const press = label => page.getByRole('button', { name: label, exact: true }).click();
   const outcome = page.locator('.arena-outcome');
   const record = () => page.evaluate(() => {
     const { matches, wins, losses } = JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f => f.id === 'test');
     return [matches, wins, losses];
   });
-  const winner = playerWins ? 'Test' : 'Rival';
-  const side = playerWins ? 'fighter' : 'opponent';
-  async function exchange(winningMove, losingMove, position) {
-    const choice = playerWins ? winningMove : losingMove;
-    const reply = playerWins ? losingMove : winningMove;
-    const move = allMoves.find(item => item.id === choice);
-    await page.locator('.combat-moves button:enabled').filter({ hasText: move.name }).click();
-    await orderSteps(page, move);
-    await press('Submit sequence');
+  await go('Arena');
+  if (start === 'standing') await press('Standing Start');
+  else {
+    await page.getByLabel('Your starting position').selectOption(start);
+    await press('Position Start');
+  }
+
+  let role = start;
+  for (const { fighter, opponent, winner, next, timeout } of turns) {
+    const other = getPositionForSide(role, 'opponent');
+    const playerOptions = choices(role, locked);
+    const rivalOptions = choices(other).filter(edge => !edge.threat || edge.threat.id === fighter);
+    assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(),
+      [getArenaPositionLabel(role), getArenaPositionLabel(other)]);
+    const buttons = page.locator('.combat-moves button:enabled');
+    const menu = await buttons.evaluateAll(nodes => nodes.map(button => [
+      button.querySelector('span').textContent, button.querySelector('small').textContent,
+    ]));
+    assert.deepEqual(menu.map(([name]) => name).sort(), playerOptions.map(edge => edge.move.name).sort(),
+      'player choices from ' + role);
+    for (const option of playerOptions) {
+      const [, hint] = menu.find(([name]) => name === option.move.name);
+      const target = option.position === role ? 'Hold position' : getArenaPositionLabel(option.position);
+      assert.ok(hint.includes(option.move.isSubmission ? 'Win by tap' : '→ ' + target), option.move.name + ' · ' + hint);
+      if (option.threat) assert.ok(hint.includes(option.threat.name), 'the charted counter names its trigger');
+    }
+    assert.deepEqual(rivalOptions.map(edge => edge.move.id), [opponent], 'rival reply from ' + other);
+    const attack = playerOptions.find(edge => edge.move.id === fighter);
+    assert.ok(attack, fighter + ' must be reachable from ' + role);
+    const [reply] = rivalOptions;
+    if (attack.threat) assert.equal(reply.move.id, attack.threat.id, 'the counter meets its actual threat');
+    const move = attack.move;
+    await buttons.filter({ has: page.getByText(move.name, { exact: true }) }).click();
+    if (move.type === 'position') {
+      assert.equal(await page.locator('.order-stack').count(), 0, 'position actions resolve immediately');
+    } else if (timeout) {
+      await orderSteps(page, { ...move, steps: [...move.steps].reverse() });
+      await page.clock.fastForward(31000);
+    } else {
+      await orderSteps(page, move);
+      await press('Submit sequence');
+    }
     await outcome.waitFor();
     const text = await outcome.textContent();
-    assert.ok(text.includes('Rival · ' + name(reply)), 'the rival chose ' + name(reply) + ' from its own position: ' + text);
-    if (!position) return;
+    assert.ok(text.includes('Rival · ' + reply.move.name), 'the rival used a charted move from ' + other + ': ' + text);
+    const playerWins = winner === 'fighter';
+    const edge = playerWins ? attack : reply;
+    const actor = playerWins ? 'Test' : 'Rival';
+    const destination = playerWins ? edge.position : getPositionForSide(edge.position, 'opponent');
+    const result = await outcome.evaluate(node => ({ ...node.dataset }));
+    assert.deepEqual([result.fighterMove, result.opponentMove], [attack.move.id, reply.move.id]);
+    assert.deepEqual([result.startPosition, result.endPosition], [role, destination]);
+    assert.equal(edge.move.isSubmission, !next, edge.move.name);
+    if (!next) {
+      assert.equal(await outcome.getAttribute('data-finished'), 'true');
+      assert.ok(text.includes(actor + ' wins by submission with ' + edge.move.name), text);
+      break;
+    }
     assert.equal(await outcome.getAttribute('data-finished'), null, text);
-    assert.ok(text.includes(winner + ' successfully executes ' + name(winningMove)), text);
+    assert.ok(text.includes(actor + ' successfully executes ' + edge.move.name), text);
     assert.deepEqual(await record(), [0, 0, 0], 'a non-finishing exchange never changes the record');
+    role = result.endPosition;
+    assert.equal(role, next, 'the winning route leads to the expected player position');
     await press('Prepare Next Action');
     const stage = page.locator('.mat-window .grappling-snapshot-stage');
-    assert.equal(await stage.getAttribute('data-position'), position);
-    assert.equal(await stage.getAttribute('data-top-side'), side);
-    assert.equal(await stage.getAttribute('data-control-side'), side);
-    const labels = position === 'mount' ? ['Top mount', 'Under mount'] : ['Top side control', 'Under side control'];
-    assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(), playerWins ? labels : labels.reverse());
-    const role = (position === 'mount' ? 'mount' : 'side') + (playerWins ? '-top' : '-bottom');
-    const legal = allMoves.filter(item => enabled.includes(item.id) && item.starts.includes(role));
-    assert.deepEqual((await page.locator('.combat-moves button:enabled span').allTextContents()).sort(),
-      legal.map(item => item.name).sort(), 'only techniques from ' + role + ' can be selected');
+    const snapshot = getArenaSnapshot(role);
+    assert.equal(await stage.getAttribute('data-position'), snapshot.key);
+    assert.equal(await stage.getAttribute('data-top-side'), snapshot.topSide ?? 'neutral');
+    assert.equal(await stage.getAttribute('data-control-side'), snapshot.controlSide ?? 'neutral');
   }
-  await go('Arena');
-  await press('Standing Start');
-  await exchange('hip-toss', 'hip-toss', 'side-control');
-  await exchange('side-mount-to-full-mount', 'elbow-escape-side', 'mount');
-  if (playerWins) {
-    for (let round = 3; round <= 9; round++) await exchange('twisting-arm-control', 'trap-roll-escape', 'mount');
-  }
-  await exchange('americana-armlock', 'trap-roll-escape');
-  assert.equal(await outcome.getAttribute('data-finished'), 'true');
-  assert.ok((await outcome.textContent()).includes(winner + ' wins by submission with Americana Armlock'));
-  const expected = playerWins ? [1, 1, 0] : [1, 0, 1];
+  const expected = turns.at(-1).winner === 'fighter' ? [1, 1, 0] : [1, 0, 1];
   await go('Insights');
   assert.deepEqual(await record(), expected);
   await go('Arena');
   await outcome.waitFor();
   assert.deepEqual(await record(), expected, 'reviewing the finish does not count a second match');
   await page.close();
+}
+
+async function checkChartParity() {
+  const toss = { fighter: 'hip-toss', opponent: 'hip-toss' };
+  await checkArenaChain({ difficulty: 42, turns: [
+    { ...toss, winner: 'fighter', next: 'side-top' },
+    { fighter: 'side-mount-to-full-mount', opponent: 'elbow-escape-side', winner: 'fighter', next: 'mount-top' },
+    ...Array(7).fill({ fighter: 'twisting-arm-control', opponent: 'trap-roll-escape', winner: 'fighter', next: 'mount-top' }),
+    { fighter: 'americana-armlock', opponent: 'trap-roll-escape', winner: 'fighter' },
+  ] });
+  await checkArenaChain({ difficulty: 90, reps: 5, turns: [
+    { ...toss, winner: 'opponent', next: 'side-bottom' },
+    { fighter: 'elbow-escape-side', opponent: 'side-mount-to-full-mount', winner: 'opponent', next: 'mount-bottom' },
+    { fighter: 'trap-roll-escape', opponent: 'americana-armlock', winner: 'opponent' },
+  ] });
+  // A real counter leads into a pin, then back control has a controller
+  // but no top fighter. The rival must choose from the defending role.
+  await checkArenaChain({ difficulty: 42, turns: [
+    { fighter: 'guillotine-defense', opponent: 'guillotine-choke', winner: 'fighter', next: 'side-top' },
+    { fighter: 'side-mount-to-full-mount', opponent: 'elbow-escape-side', winner: 'fighter', next: 'mount-top' },
+    { fighter: 'take-the-back-mount', opponent: 'trap-roll-escape', winner: 'fighter', next: 'back-control' },
+    { fighter: 'rear-naked-choke', opponent: 'arena-back-escape', winner: 'fighter' },
+  ] });
+  // A reversal succeeds, the rival sweeps back and the same escape fails
+  // when time expires on the reversed sequence.
+  await checkArenaChain({ start: 'mount-bottom', difficulty: 55, turns: [
+    { fighter: 'trap-roll-escape', opponent: 'americana-armlock', winner: 'fighter', next: 'guard-top' },
+    { fighter: 'arena-pass', opponent: 'elevator-sweep', winner: 'opponent', next: 'mount-bottom' },
+    { fighter: 'trap-roll-escape', opponent: 'americana-armlock', winner: 'opponent', timeout: true },
+  ] });
+  // Only the throw is trained. The chart's conditional basics should fill
+  // the same two gaps without granting the published mount lessons.
+  await checkArenaChain({ difficulty: 42, locked: ['side-mount-to-full-mount', 'americana-armlock'], turns: [
+    { ...toss, winner: 'fighter', next: 'side-top' },
+    { fighter: 'arena-mount', opponent: 'arena-recover', winner: 'fighter', next: 'mount-top' },
+    { fighter: 'arena-collar-choke', opponent: 'arena-recover', winner: 'fighter' },
+  ] });
 }
 
 async function checkPlayerOrder(mobile) {
@@ -260,6 +335,7 @@ async function device(mobile = false, fixture) {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
       selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress }],
       npcs: difficulty ? [{ id: 'rival', name: 'Rival', difficulty }] : undefined,
+      adminSettings: difficulty ? { algorithm: { npcVariance: 0 } } : undefined,
     }));
   }, { progress: fixture?.progress ?? (mobile ? {} : { 'rear-naked-choke': 7 }), difficulty: fixture?.difficulty });
   if (!mobile) await page.clock.install();
@@ -287,8 +363,7 @@ try {
     channel: process.env.JIUQUEST_BROWSER_CHANNEL,
     executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE,
   });
-  await checkArenaChain(true);
-  await checkArenaChain(false);
+  await checkChartParity();
   const starter = await device(false, { fresh: true, availability: {} });
   await starter.page.locator('.fighter-select strong').filter({ hasText: /^Gus$/ }).waitFor();
   await starter.go('Insights');

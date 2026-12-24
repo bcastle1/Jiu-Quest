@@ -90,6 +90,7 @@ export default function ArenaFlow({ graph, enabledOnly, setFilter, position, sel
       aria-label={name} title={name} onClick={() => onMove(edge)}>
       {move.isSubmission && <Trophy size={14} aria-hidden="true" />}
       <span>{move.name}{threat && <small>Against {threat.name}</small>}
+        {edge.conditional && <small>If needed</small>}
         {move.id === 'protect-position' && <small>Any position</small>}
       </span>
     </button>;

@@ -5,6 +5,7 @@ import { prepareWrists, wristContacts } from './wristVolume.js';
 import { prepareSleeves, sleeveContacts } from './sleeveBend.js';
 import { midtone, neckShading } from './neckShading.js';
 import { loadStudio } from './studio.js';
+import { readStudy, studyFrame, studyHandoff } from './studyHandoff.js';
 import stanceAssets from './stanceAssets.json' with { type: 'json' };
 import files from './studyAssets.json' with { type: 'json' };
 
@@ -256,38 +257,42 @@ function makeStage(canvas, blocks, signal, card = false, responsive = false) {
   return { bones:skeleton.bones, aim, drape };
 }
 
-export async function mountStudy({ canvas, video, slug, cast, opponentWins, signal }) {
+export async function mountStudy({ canvas, video, slug, cast, opponentWins, signal, openingPose, fixedPose }) {
+  const fixed = fixedPose === 'first' || fixedPose === 'last';
+  const previous = !fixed && openingPose?.slug;
   const roles = opponentWins ? [cast[1], cast[0]] : cast;
-  const [table, grips, take, ...blocks] = await Promise.all([
+  const [table, grips, take, prior, ...blocks] = await Promise.all([
     import('../../unreal/ArmbarWeb/Source/ArmbarWeb/SleeveContacts.inl?raw'),
     import('../../unreal/ArmbarWeb/Source/ArmbarWeb/WristContacts.inl?raw'),
-    load('take-' + slug), ...parts(roles[0],0), ...parts(roles[1],1),
+    load('take-' + slug), previous ? load('take-' + previous) : null,
+    ...parts(roles[0],0), ...parts(roles[1],1),
   ]);
-  const pressure = sleeveContacts(table.default,slug);
-  const volume = wristContacts(grips.default,slug);
   if (signal.aborted) return;
-  const header = new DataView(take);
-  const count = header.getUint32(8,true), fps = header.getFloat32(12,true);
-  if (header.getUint32(0,false) !== 0x4a514142 || header.getUint32(24,true) !== 134 ||
-      take.byteLength !== 104 + count * (16 + 134*48)) throw new Error('Invalid technique');
-  const yaw = header.getFloat32(92,true) * Math.PI / 180, pitch = header.getFloat32(96,true) * Math.PI / 180;
-  const track = new Float32Array(take, 104, count*4);
-  const poses = new Float32Array(take, 104 + count*16);
+  const read = (data, id) => readStudy(data, sleeveContacts(table.default, id), wristContacts(grips.default, id));
+  const study = read(take, slug);
+  const { count, fps } = study;
+  let sample = frame => studyFrame(study, frame);
+  if (prior) {
+    const before = read(prior, previous);
+    const swap = Boolean(openingPose.opponentWins) !== Boolean(opponentWins);
+    sample = studyHandoff(studyFrame(before, openingPose.end ? before.count - 1 : 0, swap), study);
+  }
   const { bones, aim, drape } = makeStage(canvas,blocks,signal);
   let frame = -1, tick;
   function draw() {
-    const next = Math.min(count-1, Math.max(0, Math.floor(video.currentTime*fps + .0001)));
+    const next = fixed ? (fixedPose === 'last' ? count - 1 : 0)
+      : Math.min(count-1, Math.max(0, Math.floor(video.currentTime*fps + .0001)));
     if (next === frame) return;
     frame = next;
+    const { pose: m, camera, pressure, volume } = sample(frame);
     for (let i=0; i<134; i++) {
-      const j = (frame*134+i)*12, m = poses;
+      const j = i*12;
       bones[i].matrixWorld.set(m[j],-m[j+1],m[j+2],m[j+3],
         -m[j+4],m[j+5],-m[j+6],-m[j+7], m[j+8],-m[j+9],m[j+10],m[j+11], 0,0,0,1);
     }
-    drape(0,poses,frame*134*12,undefined,pressure[frame]?.[0],volume[frame]?.[0]);
-    drape(1,poses,(frame*134+65)*12,undefined,pressure[frame]?.[1],volume[frame]?.[1]);
-    aim(track[frame*4],track[frame*4+1],track[frame*4+2],
-      .92*track[frame*4+3]/Math.tan(18.5*Math.PI/180),yaw,pitch);
+    drape(0, m, 0, undefined, pressure?.[0], volume?.[0]);
+    drape(1, m, 65*12, undefined, pressure?.[1], volume?.[1]);
+    aim(camera[0], camera[1], camera[2], .92*camera[3]/Math.tan(18.5*Math.PI/180), camera[4], camera[5]);
     canvas.dataset.frame = String(frame);
   }
   function loop() {
@@ -300,11 +305,12 @@ export async function mountStudy({ canvas, video, slug, cast, opponentWins, sign
     cancelAnimationFrame(tick);
     for (const e of events) video.removeEventListener(e,start);
   };
-  signal.addEventListener('abort',dispose,{ once:true });
   draw();
   canvas.dataset.lead = roles[0].split('.')[0];
   canvas.dataset.other = roles[1].split('.')[0];
   canvas.dataset.ready = 'true';
+  if (fixed) return;
+  signal.addEventListener('abort',dispose,{ once:true });
   for (const e of events) video.addEventListener(e,start);
   start();
 }

@@ -450,6 +450,7 @@
 
 .stance-loading { position: absolute; inset: 0; display: grid; place-items: center; color: white; }
 
+.mat-window .arena-held-frame,
 .unreal-clip-viewport .study-cast-canvas {
   position: absolute;
   inset: 0;

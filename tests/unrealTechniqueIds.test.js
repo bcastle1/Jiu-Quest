@@ -243,7 +243,10 @@ test('the Arena records where each exchange started, seen from the winner, in th
   assert.match(source, /const actor = playerWins \? 'fighter' : 'opponent';/);
   assert.match(source, /actorIsPlayer: playerWins,/);
   assert.match(source, /move: winnerMove, startedFrom: getPositionForSide\(current, actor\)/);
-  assert.match(source, /resolveArenaOutcome\(current, winnerMove, actor, \{ opposingMove \}\)/);
+  assert.match(source, /const winningRoute = playerWins \? choice : replyRoute;/);
+  assert.match(source, /const next = winnerMove \? winningRoute.next : start;/);
+  const routes = readFileSync(fileURLToPath(new URL('../src/arena/positionActions.js', import.meta.url)), 'utf8');
+  assert.match(routes, /resolveArenaOutcome\(current, move, side, \{ opposingMove: threat \}\)/);
 
   // Every start of every technique, won by either athlete: the winner stood
   // in that start, the result says so, and only the clip start asks for the clip.

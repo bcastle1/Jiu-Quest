@@ -169,7 +169,7 @@ export default function ArenaMap({ ref, availability, draft }) {
         </div>
         {!finish && <ul className="map-branches">{rows.map(branch)}</ul>}
         <p className="map-legend">The chart assumes all enabled techniques are learned. Players still need five clean reps to unlock each trained move.
-          Arena basics fill gaps during a match. Counters need the matching attack. Only a successful submission ends the match.</p>
+          “If needed” marks an Arena basic that fills a gap in either fighter’s learned moves after the first exchange. Counters need the matching attack. Only a successful submission ends the match.</p>
       </div>}
     </details>
   );

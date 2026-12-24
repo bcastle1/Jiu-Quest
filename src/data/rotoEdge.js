@@ -28,6 +28,12 @@ export function hasRotoEdgeAnimation(move) {
   return ids.has(move.id);
 }
 
+// The throw stops before side control and this headlock film shows a
+// different finish. Use the chart's settled pin for both fighters.
+export function needsControlPose(move) {
+  return move?.id === 'hip-toss' || move?.id === 'headlock-escape-2';
+}
+
 // Keep the source order and move objects intact for scoring and opponent selection.
 export function splitByAnimation(moves) {
   const animated = [];

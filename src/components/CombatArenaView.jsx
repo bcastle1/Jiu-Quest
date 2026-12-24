@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, BookOpen, Check, Play, RotateCcw, Shield, Swords, T
 import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { beltLabels, trainingStartPositions } from "../data/curriculum.js";
-import { rotoEdgeFirst } from '../data/rotoEdge.js';
+import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
 import { usesIllustrations } from '../unreal/gameplayClips.js';
 import GrapplingSnapshotStage from "./GrapplingSnapshotStage.jsx";
@@ -27,15 +27,6 @@ function requiredPosition(move, position) {
   if (move.starts.includes(position) && counters[move.id]) return `Requires ${counters[move.id]} from your opponent.`;
   const labels = [...new Set(move.starts.map(start => getArenaPositionLabel(start).toLowerCase()))];
   return `Requires ${labels.join(" or ")}.`;
-}
-
-function moveHint(move, position) {
-  if (move.isSubmission) return 'Submission · Win by tap';
-  const counter = counters[move.id];
-  const action = counter && position !== 'standing-headlock' ? `Against ${counter}` : move.category;
-  const destination = move.category !== 'strike' && move.endsIn && move.endsIn !== position
-    ? getArenaPositionLabel(move.endsIn) : 'Hold position';
-  return `${action} → ${destination}`;
 }
 
 // The visible name beside each portrait also identifies it to screen readers.
@@ -63,7 +54,7 @@ export default function CombatArenaView({
   onModeChange,
   npcs,
   unlockedMoves,
-  fittingMoves,
+  fittingRoutes = [],
   canStartFrom,
   canTrainForArena,
   chooseCombatMove,
@@ -80,6 +71,7 @@ export default function CombatArenaView({
   const orderRef = useRef(null);
   const chooseRef = useRef(null);
   const matRef = useRef(null);
+  const heldFrame = useRef(null);
   // The phase the focus effect below last saw. It begins empty, so a match
   // that is already waiting for a technique when this screen opens (the
   // Overview's Open Arena button starts one and opens the screen together)
@@ -92,6 +84,14 @@ export default function CombatArenaView({
   const opponent = combat.npc;
   const position = getPositionForSide(combat, "fighter");
   const positionLabel = getArenaPositionLabel(combat);
+  const fittingMoves = fittingRoutes.map(edge => edge.move);
+  function moveHint(move) {
+    if (move.isSubmission) return 'Submission · Win by tap';
+    const edge = fittingRoutes.find(route => route.move === move);
+    const action = edge.threat ? 'Against ' + edge.threat.name : move.category;
+    const destination = edge.position === position ? 'Hold position' : getArenaPositionLabel(edge.position);
+    return action + ' → ' + destination;
+  }
   const selectedMove = fittingMoves.find((move) => move.id === combat.selectedMoveId);
   const unavailableMoves = unlockedMoves.filter(move => !fittingMoves.includes(move));
   const positionStart = canStartFrom(preferredStart) ? preferredStart : trainingStartPositions.find(canStartFrom) ?? preferredStart;
@@ -111,9 +111,8 @@ export default function CombatArenaView({
   const clipPlayback = resolveArenaClipPlayback(combat.result);
   const unityPlayback = clipPlayback ? resolveArenaUnityPlayback(combat.result) : null;
   const settledPosition = combat.result && (canChoose || isOrdering) ? positionLabel : null;
-  // Hip Toss stops before the follow-down to side control. Headlock Escape 2
-  // shows a different variation. Show the actual pin for the next exchange.
-  const needsPinSnapshot = settledPosition && ['hip-toss', 'headlock-escape-2'].includes(combat.result.move?.id);
+  const pinCorrection = needsControlPose(combat.result?.move);
+  const needsPinSnapshot = settledPosition && pinCorrection;
   const idleStanding = !combat.result && combat.position === 'standing';
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
@@ -301,7 +300,7 @@ export default function CombatArenaView({
       <span>{move.name}</span>
       {available && move.scenario && canChoose && <em className="arena-cue">{move.scenario}</em>}
       <small>{available
-        ? [moveHint(move, position), move.type === 'position' ? 'Arena basic' : move.steps.length + ' steps'].join(' · ')
+        ? [moveHint(move), move.type === 'position' ? 'Arena basic' : move.steps.length + ' steps'].join(' · ')
         : requiredPosition(move, position)}</small>
     </button>
   );
@@ -354,13 +353,14 @@ export default function CombatArenaView({
               signal={combat.result?.animationSignal}
               momentId={momentId}
               onMomentDone={momentDone}
+              continuity={combat.result && { heldFrame, openingPose: combat.result.openingPose, endPose: combat.result.endPose, pinCorrection }}
               fighter={fighter}
               fighterBelt={beltStatus}
               opponent={opponent}
               unavailableReason={!combat.result ? 'The settled position is shown until a supported exchange succeeds.' : 'This exchange has no matching successful Unity animation yet.'}
               settledPosition={settledPosition}
               illustrated={Boolean(settledPosition) || usesIllustrations()}
-              fallback={<GrapplingSnapshotStage standingCast={idleStanding} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={isOrdering ? null : combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
+              fallback={<GrapplingSnapshotStage heldFrame={heldFrame} arenaPair={(combat.active || isFinished) && usesIllustrations()} standingCast={idleStanding} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={isOrdering ? null : combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
             />
           </div>
 
@@ -388,6 +388,10 @@ export default function CombatArenaView({
               aria-live="polite"
               aria-atomic="true"
               aria-label={isFinished ? "Match result" : "Settled exchange"}
+              data-fighter-move={combat.result.fighterMoveId}
+              data-opponent-move={combat.result.opponentMoveId}
+              data-start-position={combat.result.start?.position}
+              data-end-position={combat.result.end?.position}
               data-finished={isFinished ? "true" : undefined}
             >
               <span>{isFinished && <Trophy size={16} aria-hidden="true" />} {combat.result.headline}</span>
@@ -483,7 +487,7 @@ export default function CombatArenaView({
               <div className="section-heading" ref={orderRef} tabIndex={-1}>
                 <div>
                   <h2>{selectedMove.name}</h2>
-                  <p className="arena-setup">{positionLabel} · {moveHint(selectedMove, position)}</p>
+                  <p className="arena-setup">{positionLabel} · {moveHint(selectedMove)}</p>
                   <p>{arenaModeLabels[arenaMode]} mode · Use the arrows to order the steps. Your order submits when time runs out.</p>
                 </div>
               </div>
