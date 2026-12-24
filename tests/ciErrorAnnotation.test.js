@@ -29,8 +29,22 @@ test('the command prints one annotation for a log file and exits 0, also when th
   assert.match(execFileSync(process.execPath, [tool, path.join(dir, 'missing.log')], { encoding: 'utf8' }), /^::error title=Browser suites failed \(last 1 lines\)::\(no log at /);
 });
 
-test('the deploy workflow runs the browser suites in bash with pipefail, keeps their exit status, and annotates a failure', () => {
-  const workflow = readFileSync('.github/workflows/deploy-pages.yml', 'utf8').replaceAll('\r\n', '\n');
+const workflow = readFileSync('.github/workflows/deploy-pages.yml', 'utf8').replaceAll('\r\n', '\n');
+
+test('routine releases run the essential tests and package the verified site only once', () => {
+  assert.match(workflow, /full_checks:[\s\S]*?type: boolean\s+default: false/);
+  assert.ok(workflow.includes('if: ${{ !inputs.full_checks }}\n        run: node --test tests/outcome.test.js tests/storage.test.js'));
+  for (const command of ['pnpm test\n', 'pnpm exec playwright install', 'pnpm test:browser']) {
+    const step = workflow.split('      - name: ').find(part => part.includes(command));
+    assert.ok(step?.includes('if: inputs.full_checks\n'), command);
+  }
+  assert.match(workflow, /run: pnpm release:build\n/);
+  assert.equal(workflow.match(/uses: actions\/upload-pages-artifact@/g)?.length, 1);
+  assert.doesNotMatch(workflow, /uses: actions\/download-artifact@/);
+  assert.match(workflow, /deploy:\n    if: github.ref == 'refs\/heads\/main' && github.event_name != 'pull_request' && !inputs.full_checks/);
+});
+
+test('manual browser checks keep the failing exit status and annotate the error', () => {
   const step = workflow.slice(workflow.indexOf('      - name: Verify real Unity player and mobile layouts'), workflow.indexOf('      - name: Record exact release'));
   assert.match(step, /\n        shell: bash\n/);
   assert.match(step, /\n          set -o pipefail\n/);

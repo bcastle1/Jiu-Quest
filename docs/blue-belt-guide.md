@@ -14,4 +14,4 @@ Arena position starts make each guide setup reachable. Standing headlock, rear c
 
 The Arena opens in Easy unless an admin has selected a different default. You can change modes before choosing your first technique. Easy gives 30 seconds, Traditional gives 20 seconds and Legendary gives 10 seconds by default. The timer starts when you choose each technique and applies equally to guide and basic moves. You can submit early or let the game submit the displayed order when time runs out. Admin can change the time for each mode.
 
-Validation includes source comparison, rich-text rendering and escaping, progress compatibility, starting-position reachability, actor-relative outcomes, all-technique browser text/bold/numbering checks, and responsive layout checks. The production workflow retains the complete Unity and mobile browser gate.
+Routine releases check saved progress and Arena outcomes. The [manual full run](../DEPLOYMENT.md) also covers the guide text, formatting, reachability, Unity playback and mobile layouts.

@@ -10,7 +10,9 @@ jiuquest.com
 
 The app ships `public/CNAME`, so Vite copies `CNAME` into `dist/` during build. The GitHub Actions workflow in `.github/workflows/deploy-pages.yml` builds the React app and deploys `dist` to GitHub Pages on every push to `main`.
 
-The workflow runs the arena/persistence regression tests before publishing and writes `release.json` with the exact Git commit and Actions run. After deployment, verify `https://jiuquest.com/release.json` against the release commit and exercise the arena on the custom domain. A successful build alone does not verify the deployed experience.
+Routine pushes run the Arena outcome and saved-progress tests, validate the licensed packs and build the site. The release build verifies the Unity files, entry point and production domain. The build uploads one Pages package. A newer push can replace an unfinished build while an active publication finishes. Confirm publication by matching [release.json](https://jiuquest.com/release.json) to the release commit and Actions run.
+
+For a full regression run, open **Actions → Deploy JiuQuest to GitHub Pages → Run workflow** and check **Run the full Node and browser suites without publishing**. This runs separately on Windows and saves browser evidence. Leave the box clear for an approved manual deployment from `main`.
 
 For a scoped release while other merged changes await publication, branch from the live `release.json` commit and merge the reviewed PR with a merge commit. A `Pages-Source: <full PR head SHA>` trailer in that merge commit selects its second parent for the production build. The workflow tests and builds that checkout, and the existing `github-pages` environment publishes from `main`. The live receipt identifies the deployed source in `commit` and the Actions revision in `workflowCommit`. Without the trailer the workflow builds the triggering revision as usual.
 
