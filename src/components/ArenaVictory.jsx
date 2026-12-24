@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { RotateCcw, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { playVictoryCall } from '../audio/victoryAnnouncer.js';
+import { victoryCall } from '../arena/victoryCall.js';
 import { studyLook } from '../unreal/studyCast.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import '../game/arenaVictory.css';
@@ -20,7 +22,8 @@ function Confetti() {
   </div>;
 }
 
-export default function ArenaVictory({ athlete, belt, side, name, technique, autoPlay }) {
+export default function ArenaVictory({ athlete, belt, side, name, technique, moveId, autoPlay }) {
+  const { winner, text, src, useDevice } = victoryCall({ name, side, moveId, technique });
   const look = studyLook(athlete, side);
   const canvas = useRef(null);
   const audio = useRef(null);
@@ -28,6 +31,7 @@ export default function ArenaVictory({ athlete, belt, side, name, technique, aut
   const [status, setStatus] = useState('loading');
   const [voice, setVoice] = useState(announcerOn);
   const [blocked, setBlocked] = useState(false);
+  const [voiceRequest, setVoiceRequest] = useState(0);
   const animate = autoPlay || replay > 0;
 
   useEffect(() => {
@@ -59,12 +63,9 @@ export default function ArenaVictory({ athlete, belt, side, name, technique, aut
 
   const ready = status !== 'loading';
   useEffect(() => {
-    if (!ready || !voice || !animate) return;
-    const call = audio.current;
-    call.currentTime = 0;
-    call.play().catch(error => { if (error.name !== 'AbortError') setBlocked(true); });
-    return () => call.pause();
-  }, [ready, voice, animate, replay]);
+    if (!ready || !voice || (!animate && !voiceRequest)) return;
+    return playVictoryCall(audio.current, text, useDevice, () => setBlocked(true));
+  }, [ready, voice, animate, replay, voiceRequest, text, useDevice, src]);
 
   function toggleVoice() {
     const enabled = !voice || blocked;
@@ -72,12 +73,11 @@ export default function ArenaVictory({ athlete, belt, side, name, technique, aut
     setBlocked(false);
     try { localStorage.setItem(announcerKey, enabled ? 'on' : 'off'); }
     catch { /* The control still works for this match. */ }
-    if (enabled && (blocked || !animate)) audio.current.play().catch(() => setBlocked(true));
-    if (!enabled) audio.current.pause();
+    if (enabled) setVoiceRequest(count => count + 1);
   }
 
   return (
-    <section className="arena-victory" data-winner={side} data-state={status} aria-label="Winner celebration">
+    <section className="arena-victory" data-winner={side} data-state={status} data-announcement={text} aria-label={text}>
       <div className="victory-scene" data-motion={animate && ready}>
         <Confetti key={replay} />
         <div className="victory-cast" aria-hidden="true">
@@ -87,7 +87,7 @@ export default function ArenaVictory({ athlete, belt, side, name, technique, aut
         </div>
         <div className="victory-copy">
           <div className="victory-medal"><Trophy size={30} aria-hidden="true" strokeWidth={1.8} /></div>
-          <h2><span className="victory-name" dir="auto">{name}</span> <strong>Wins!</strong></h2>
+          <h2><span className="victory-name" dir="auto">{winner}</span> <strong>Wins!</strong></h2>
           <div className="victory-method">By submission</div>
           <div className="victory-technique">{technique}</div>
           <div className="victory-controls">
@@ -100,7 +100,7 @@ export default function ArenaVictory({ athlete, belt, side, name, technique, aut
               title={voice && !blocked ? 'Mute victory announcer' : 'Hear victory announcement'}>
               {voice && !blocked ? <Volume2 size={17} /> : <VolumeX size={17} />}
             </button>
-            <audio ref={audio} preload="none" src={side === 'fighter' ? '/assets/arena/victory-player.mp3' : '/assets/arena/victory-opponent.mp3'} />
+            <audio ref={audio} preload="none" src={src} />
           </div>
         </div>
       </div>

@@ -11,16 +11,21 @@ const server = address ? null : await createServer({
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
 });
 let browser;
-const finish = allMoves.find(move => move.id === 'americana-armlock');
 const escape = allMoves.find(move => move.id === 'trap-roll-escape');
-const ids = [finish.id, escape.id];
-const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: ids.includes(move.id) }]));
-const fighter = { id: 'test', name: 'Morgan', look: 'unreal', athleteFace: 'dean', giTop: '#b61f2b', giPants: '#b61f2b' };
-const opponent = { id: 'rival', name: 'Avery', look: 'unreal', athleteFace: 'vivian', gender: 'girl', giTop: '#1d7d68', giPants: '#1d7d68' };
+const fighter = { id: 'fighter-gus', name: 'Gus', look: 'unreal', athleteFace: 'dean', giTop: '#b61f2b', giPants: '#b61f2b' };
+const opponent = { id: 'npc-ryu', name: 'Ryu Tanaka', look: 'unreal', athleteFace: 'vivian', gender: 'girl', giTop: '#1d7d68', giPants: '#1d7d68' };
 
 async function run(mobile, playerWins, reduced = false) {
+  const gusExample = !mobile && playerWins;
+  const finish = allMoves.find(move => move.id === (gusExample ? 'straight-armlock-mount' : 'americana-armlock'));
+  const ids = [finish.id, escape.id];
+  const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: ids.includes(move.id) }]));
   const side = playerWins ? 'fighter' : 'opponent';
   const winner = playerWins ? fighter : opponent;
+  const announcement = gusExample ? 'Gus wins by submission with a straight arm lock.'
+    : winner.name + ' wins by submission with an Americana arm lock.';
+  const callFile = gusExample ? '/assets/arena/calls/gus/straight-armlock-mount.mp3'
+    : playerWins ? '/assets/arena/calls/gus/americana-armlock.mp3' : '/assets/arena/calls/ryu-tanaka/americana-armlock.mp3';
   const label = [mobile ? 'phone' : 'desktop', side, reduced ? 'reduced' : 'auto'].join('-');
   const origin = address || 'http://127.0.0.1:' + server.httpServer.address().port;
   const page = await browser.newPage({
@@ -36,8 +41,8 @@ async function run(mobile, playerWins, reduced = false) {
     if (request.method() !== 'GET') return route.abort();
     if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 0, availability } });
     if (url.origin !== new URL(origin).origin) return route.abort();
-    if (/^\/assets\/arena\/victory-(player|opponent)\.mp3$/.test(url.pathname)) return route.continue();
-    if (/\.(?:mp3|wav|ogg|m4a|jqm)$/i.test(url.pathname)) return route.abort();
+    if (url.pathname === callFile) return route.continue();
+    if (/\.(?:mp3|wav|ogg|m4a|jqm|flac|opus|aac|oga)$/i.test(url.pathname)) return route.abort();
     return route.continue();
   });
   await page.addInitScript(({ save, availability }) => {
@@ -58,6 +63,8 @@ async function run(mobile, playerWins, reduced = false) {
   const victory = page.locator('.arena-victory');
   const cast = victory.locator('.victory-cast canvas[data-ready="true"]');
   const announcer = victory.getByRole('button', { name: 'Victory announcer' });
+  const voice = victory.locator('audio');
+  const calls = () => page.evaluate(() => window.victoryCalls);
   const held = page.locator('.arena-victory[data-state="held"]');
   const playing = page.locator('.arena-victory[data-state="playing"]');
   const pose = () => cast.evaluate(canvas => {
@@ -72,10 +79,10 @@ async function run(mobile, playerWins, reduced = false) {
     return { opaque, image: sample.toDataURL() };
   });
   const outcome = page.locator('.arena-outcome');
-  const record = () => page.evaluate(() => {
-    const { matches, wins, losses } = JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f => f.id === 'test');
+  const record = () => page.evaluate(id => {
+    const { matches, wins, losses } = JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f => f.id === id);
     return [matches, wins, losses];
-  });
+  }, fighter.id);
   await click(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena' }));
   await page.getByLabel('Your starting position').selectOption(playerWins ? 'mount-top' : 'mount-bottom');
   await press('Position Start');
@@ -92,6 +99,11 @@ async function run(mobile, playerWins, reduced = false) {
   // timer or premature switch must not truncate the successful technique.
   await page.evaluate(() => {
     const events = window.matchEvents = [];
+    // Count starts across every mount, including returns to the match result.
+    window.victoryCalls = [];
+    document.addEventListener('play', ({ target }) => {
+      if (target.matches('.arena-victory audio')) window.victoryCalls.push(new URL(target.currentSrc || target.src).pathname);
+    }, true);
     for (const type of ['playing', 'ended']) document.addEventListener(type, event => {
       if (event.target.closest('.mat-window [data-kind="technique"]')) events.push(type);
     }, true);
@@ -124,27 +136,29 @@ async function run(mobile, playerWins, reduced = false) {
     assert.ok(events[0] === 'playing' && ended > 0 && ended < events.findIndex(event => event.startsWith('victory-')), events.join(', '));
   }
   assert.equal(await victory.getAttribute('data-winner'), side);
+  assert.equal(await victory.getAttribute('data-announcement'), announcement);
+  assert.equal(await victory.getAttribute('aria-label'), announcement);
   assert.equal(await victory.locator('.victory-name').textContent(), winner.name);
   assert.ok((await victory.locator('.victory-technique').textContent()).includes(finish.name));
   assert.equal(await cast.getAttribute('data-face'), winner.athleteFace);
-  const voice = victory.locator('audio');
-  assert.equal(await voice.getAttribute('src'), '/assets/arena/victory-' + (playerWins ? 'player' : 'opponent') + '.mp3');
+  assert.equal(await voice.getAttribute('src'), callFile);
   if (reduced) assert.equal(await voice.evaluate(el => el.played.length), 0);
-  else assert.ok(await voice.evaluate(el => el.played.length > 0), 'Announcer should play for the winner');
+  else {
+    // A complete name and submission can take longer than the salute.
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.arena-victory audio');
+      return el?.ended || el?.error;
+    }, null, { timeout: 15000 });
+    assert.ok(await voice.evaluate(el => !el.error && !el.muted && el.volume > 0 && Number.isFinite(el.duration)
+      && el.duration > 0 && el.played.length > 0 && el.played.end(0) > 0), 'Expected a playable, nonempty call');
+  }
+  assert.deepEqual(await calls(), reduced ? [] : [callFile]);
   assert.equal(await picture.getByRole('button', { name: 'Match result' }).getAttribute('aria-pressed'), 'true');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(await record(), playerWins ? [1, 1, 0] : [1, 0, 1]);
   if (process.env.JIUQUEST_MAP_SCREENSHOTS) await victory.screenshot({ path: 'tmp/victory-' + label + '.png' });
 
-  if (!reduced) {
-    await click(announcer);
-    assert.equal(await announcer.getAttribute('aria-pressed'), 'false');
-    const pausedAt = await voice.evaluate(el => el.currentTime);
-    await press('Replay celebration');
-    await playing.waitFor();
-    await held.waitFor();
-    assert.equal(await voice.evaluate(el => el.currentTime), pausedAt);
-  }
+  // Leave voice enabled so a spurious call on review would be heard.
   await press('Final exchange');
   await film.waitFor();
   assert.equal(await film.getAttribute('data-lead'), winner.athleteFace);
@@ -159,12 +173,26 @@ async function run(mobile, playerWins, reduced = false) {
   }
   assert.equal(await picture.getByRole('button', { name: 'Final exchange' }).getAttribute('aria-pressed'), 'true');
   await press('Match result');
-  await cast.waitFor();
+  await held.waitFor();
   assert.equal(await cast.getAttribute('data-face'), winner.athleteFace);
-  if (!reduced) assert.equal(await announcer.getAttribute('aria-pressed'), 'false');
+  assert.equal(await announcer.getAttribute('aria-pressed'), 'true');
+  assert.ok(await voice.evaluate(el => el.paused && !el.played.length));
+  if (!reduced) {
+    await click(announcer);
+    assert.equal(await announcer.getAttribute('aria-pressed'), 'false');
+    await press('Replay celebration');
+    await playing.waitFor();
+    await held.waitFor();
+    assert.ok(await voice.evaluate(el => el.paused && !el.played.length));
+    await press('Final exchange');
+    await press('Match result');
+    await held.waitFor();
+    assert.equal(await announcer.getAttribute('aria-pressed'), 'false');
+  }
   await press('Restart match');
   await page.locator('.combat-moves button:enabled').first().waitFor();
   for (const node of [outcome, victory, picture]) assert.equal(await node.count(), 0);
+  assert.deepEqual(await calls(), reduced ? [] : [callFile]);
   assert.deepEqual(await record(), playerWins ? [1, 1, 0] : [1, 0, 1]);
   assert.deepEqual(errors, []);
   console.log(label, winner.name, events.join(' → '));

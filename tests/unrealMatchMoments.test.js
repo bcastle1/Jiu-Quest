@@ -1153,6 +1153,7 @@ test('every submission celebrates the winner and only waits on a matching film',
       assert.equal(victory.side, playerWins ? 'fighter' : 'opponent');
       assert.equal(victory.name, winner.name);
       assert.equal(victory.technique, move.name);
+      assert.equal(victory.moveId, move.id);
       assert.equal(victory.autoPlay, true);
       if (film) {
         const next = combat = finishedMatch(!playerWins, 'next-match');

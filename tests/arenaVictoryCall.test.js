@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { victoryCall } from '../src/arena/victoryCall.js';
+import { playVictoryCall } from '../src/audio/victoryAnnouncer.js';
+import { allMoves } from '../src/data/curriculum.js';
+import { loadState } from '../src/storage.js';
+
+test('calls use natural articles, the winner’s name and the actual submission variant', () => {
+  const call = (name, moveId) => victoryCall({ name, moveId, side: 'fighter' });
+  assert.equal(call('Gus', 'straight-armlock-mount').text, 'Gus wins by submission with a straight arm lock.');
+  assert.equal(call('Gus', 'straight-armlock-guard').text, 'Gus wins by submission with a straight arm lock from guard.');
+  assert.equal(call('Ryu   Tanaka', 'americana-armlock').text, 'Ryu Tanaka wins by submission with an Americana arm lock.');
+  assert.equal(call('Ryon Gracie', 'rear-naked-choke').text, 'Ryon Gracie wins by submission with a rear naked choke.');
+  assert.equal(call('  LUANA rocha ', 'triangle-choke').src, '/assets/arena/calls/luana-rocha/triangle-choke.mp3');
+});
+
+test('every finisher has a recording for every roster name and both fallback roles', () => {
+  const { fighters, npcs } = loadState();
+  const roster = [...fighters, ...npcs].map(athlete => athlete.name).concat('New Challenger', 'New Rival');
+  const submissions = allMoves.filter(m => m.isSubmission);
+  const recordings = new Set();
+  for (const name of [...roster, '']) {
+    for (const side of ['fighter', 'opponent']) {
+      for (const move of submissions) {
+        const call = victoryCall({ name, side, moveId: move.id, technique: move.name });
+        assert.equal(call.useDevice, false);
+        const speaker = name ? name.toLowerCase().replaceAll(' ', '-') : side === 'fighter' ? 'player' : 'opponent';
+        assert.equal(call.src, '/assets/arena/calls/' + speaker + '/' + move.id + '.mp3');
+        if (!recordings.has(call.src)) {
+          const data = readFileSync(new URL('../public' + call.src, import.meta.url));
+          assert.ok(data.length > 12000, call.src);
+          assert.ok(data.toString('ascii', 0, 3) === 'ID3' || data[0] === 0xff, call.src);
+          recordings.add(call.src);
+        }
+      }
+    }
+  }
+  assert.equal(recordings.size, (roster.length + 2) * submissions.length);
+});
+
+test('a renamed fighter or rival gets their own spoken call without putting typed names into URLs', () => {
+  for (const side of ['fighter', 'opponent']) {
+    const call = victoryCall({ name: '  Alex   García  ', side, moveId: 'kimura-guard' });
+    assert.equal(call.text, 'Alex García wins by submission with a Kimura arm lock.');
+    assert.equal(call.useDevice, true);
+    assert.equal(call.src, '/assets/arena/calls/' + (side === 'fighter' ? 'player' : 'opponent') + '/kimura-guard.mp3');
+  }
+  const added = victoryCall({ name: 'Gus', side: 'fighter', moveId: '../future', technique: 'New finish' });
+  assert.equal(added.useDevice, true);
+  assert.ok(!added.src.includes('future'));
+});
+
+function device(voices) {
+  const stats = { calls: [], cancels: 0, plays: 0, pauses: 0, blocked: 0 };
+  const synth = Object.assign(new EventTarget(), {
+    getVoices: () => voices,
+    speak: line => stats.calls.push(line),
+    cancel: () => stats.cancels++,
+  });
+  const host = {
+    SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
+    speechSynthesis: synth,
+  };
+  const audio = { play: async () => { stats.plays++; }, pause: () => stats.pauses++ };
+  const call = (custom = true) => playVictoryCall(audio, 'Alex wins by submission with a triangle choke.',
+    custom, () => stats.blocked++, host);
+  return { stats, synth, host, audio, call };
+}
+
+const localVoice = { lang: 'en-US', localService: true };
+
+test('a late local voice speaks the full sentence once, and muting cancels it', () => {
+  const voices = [];
+  const { stats, synth, call } = device(voices);
+  const stop = call();
+  assert.equal(stats.calls.length, 0);
+  voices.push({ lang: 'en-US', default: true, localService: false }, localVoice);
+  synth.dispatchEvent(new Event('voiceschanged'));
+  synth.dispatchEvent(new Event('voiceschanged'));
+  assert.equal(stats.calls.length, 1);
+  const line = stats.calls[0];
+  assert.equal(line.voice, localVoice);
+  assert.equal(line.text, 'Alex wins by submission with a triangle choke.');
+  line.onstart();
+  stop();
+  assert.equal(stats.cancels, 1);
+  assert.equal(line.onerror, null);
+  assert.equal(stats.plays, 0);
+});
+
+test('mute during voice discovery cannot start either voice later', () => {
+  const voices = [];
+  const { stats, synth, call } = device(voices);
+  const stop = call();
+  stop();
+  voices.push(localVoice);
+  synth.dispatchEvent(new Event('voiceschanged'));
+  assert.equal(stats.calls.length + stats.plays, 0);
+});
+
+test('when a device has no local English speech or reports an error the recorded move plays once', () => {
+  for (const reason of ['no device', 'no English', 'remote only', 'voice error', 'roster']) {
+    const voices = reason === 'no English' ? [{ lang: 'fr', localService: true }]
+      : reason === 'remote only' ? [{ lang: 'en', localService: false }] : [localVoice];
+    const { stats, host, call } = device(voices);
+    if (reason === 'no device') delete host.speechSynthesis;
+    const stop = call(reason !== 'roster');
+    if (reason === 'voice error') stats.calls[0].onerror();
+    else assert.equal(stats.calls.length, 0);
+    assert.equal(stats.plays, 1);
+    stop();
+    assert.equal(stats.pauses, 1);
+  }
+});
+
+test('a browser playback denial offers retry only if this call is still active', async () => {
+  const { stats, audio, call } = device([]);
+  audio.play = async () => { throw new Error('Playback blocked'); };
+  const stop = call(false);
+  await Promise.resolve();
+  assert.equal(stats.blocked, 1);
+  stop();
+  call(false)();
+  await Promise.resolve();
+  assert.equal(stats.blocked, 1);
+});

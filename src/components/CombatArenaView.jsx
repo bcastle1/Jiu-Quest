@@ -121,7 +121,7 @@ export default function CombatArenaView({
   // Watch a successful submission through its real end, including any pauses.
   // A move without a film can go straight to the winner.
   const resultMoment = isFinished ? matchResultMoment(combat.result) : null;
-  const personalVictory = Boolean(resultMoment && combat.result.winnerName && combat.result.outcome === "submission" && usesIllustrations());
+  const personalVictory = Boolean(resultMoment && typeof combat.result.winnerName === "string" && combat.result.outcome === "submission" && usesIllustrations());
   const resultSignal = resultMoment && (personalVictory || findMatchMoment(resultMoment)) ? combat.result.animationSignal ?? null : null;
   const watchFinish = personalVictory && !prefersReducedMotion() && clipPlayback
     && gameplayClipViews(clipPlayback.clipMoveId, clipPlayback.performerSide).length > 0;
@@ -367,6 +367,7 @@ export default function CombatArenaView({
                 side={combat.result.matchPlayerWins ? "fighter" : "opponent"}
                 name={combat.result.winnerName}
                 technique={combat.result.winningTechniqueName}
+                moveId={combat.result.move?.id}
                 autoPlay={reviewedSignal !== resultSignal && !prefersReducedMotion()}
               />
             ) : (
