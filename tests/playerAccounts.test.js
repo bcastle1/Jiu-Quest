@@ -105,6 +105,18 @@ test('player API requires an enabled backend, approved origin and bounded JSON r
   assert.equal(calls.length, 0);
 });
 
+test('a mail outage pauses registration and reset requests without blocking existing players', async () => {
+  const { send, calls } = fixture({ [loginPath]: upstream, login: session }, { PLAYER_EMAIL_PAUSED: 'true' });
+  for (const action of ['register', 'forgot']) {
+    const unavailable = await send(action, credentials);
+    assert.equal(unavailable.status, 503);
+    assert.match(unavailable.body.message, /temporarily unavailable/);
+  }
+  assert.equal((await send('admin-reset', { id: user.id })).status, 401);
+  assert.equal(calls.length, 0);
+  assert.equal((await send('login', credentials)).status, 200);
+});
+
 test('registration validates the password byte limit and does not expose duplicate accounts or Auth credentials', async () => {
   const { send, calls } = fixture({ [signupPath]: upstream });
   for (const input of [{ email: 'broken', password }, { email, password: 'short' }, { email, password: 'é'.repeat(37) }]) {

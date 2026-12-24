@@ -52,6 +52,9 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
     const enabled = Boolean(/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(root) && key && env.PLAYER_ACCOUNTS_ENABLED === 'true');
     if (action === 'status') return reply(200, { enabled });
     if (!enabled) return reply(503);
+    if (env.PLAYER_EMAIL_PAUSED === 'true' && ['register', 'forgot', 'admin-reset'].includes(action)) {
+      return error(503, 'Registration and password reset emails are temporarily unavailable. Please try again later.');
+    }
 
     async function call(path, body, method = 'POST') {
       const result = await request(root + path, {

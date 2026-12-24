@@ -42,6 +42,8 @@ Guest play works independently. The account controls appear when the production 
 4. To provision a pre-approved player, inject those Supabase values and `JIUQUEST_TEMPORARY_PASSWORD` from the vault into a one-time process and run `node tools/create_player.mjs <email>`. It refuses to overwrite a matching registration and requires the player to change the temporary password before accessing progress. Do not set the temporary password in the site or service environment.
 5. Set `PLAYER_ACCOUNTS_ENABLED=true` in the service production environment and deploy the packaged service. Verify a confirmed login, save and reload on another device, and a password reset with an approved recipient. To suspend accounts without affecting guest play, unset the flag and redeploy.
 
+If the mail provider is unavailable, set `PLAYER_EMAIL_PAUSED=true` in the service and redeploy. This keeps login, saves and unlocks working while registration and new reset emails are paused. Set it to `false` and redeploy once SMTP is ready.
+
 Player sessions last 12 hours and use a tab-scoped token. Ten consecutive failed logins lock the account and revoke player sessions. A successful login clears the counter. Under **Admin Console → Player accounts**, a signed-in administrator can change the threshold from 1 to 100, search the directory, unlock a player or request a password reset email. A completed password reset clears a lock and ends previous sessions. Sending a link alone leaves the lock intact. Admin access continues to require the separate Admin code.
 
 ### Settings service
