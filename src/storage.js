@@ -119,6 +119,7 @@ export const defaultAdminSettings = {
     submission: 1.14,
   },
   music: {
+    enabled: true,
     activeTrackId: "ascension-gate",
     volume: 0.34,
     tracks: defaultMusicTracks,

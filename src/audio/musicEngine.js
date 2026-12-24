@@ -97,7 +97,12 @@ export function createMusicEngine(options = {}) {
       clearTimeoutImpl(restTimer);
       restTimer = null;
     }
-    if (context && context.state !== "running" && context.state !== "closed") context.resume()?.catch?.(() => onBlocked?.());
+    if (context && context.state !== "running" && context.state !== "closed") {
+      context.resume()?.catch?.((error) => {
+        // Autoplay can be denied until the next player interaction.
+        if (error?.name !== "NotAllowedError") onBlocked?.();
+      });
+    }
   }
 
   // With the music off there is nothing to render: let the audio context rest.
@@ -114,10 +119,11 @@ export function createMusicEngine(options = {}) {
     if (ensureContext()) wake();
   }
 
-  // A phone call or a locked screen can leave the audio context paused. When the player
-  // comes back to the page with music on, pick it up again.
+  // Retry blocked autoplay on a gesture, and resume after a phone call or lock screen.
   function resumeIfPaused() {
-    if (session) wake();
+    if (session?.kind === "hosted") {
+      if (session.blocked) playHosted(session);
+    } else if (session) wake();
   }
 
   function fail(failed, message) {
@@ -302,9 +308,16 @@ export function createMusicEngine(options = {}) {
     audio.loop = true;
     audio.volume = volume;
     playing.audio = audio;
-    const report = () => fail(playing, COULD_NOT_PLAY);
-    audio.onerror = report;
-    audio.play()?.catch?.(report);
+    audio.onerror = () => fail(playing, COULD_NOT_PLAY);
+    playHosted(playing);
+  }
+
+  function playHosted(playing) {
+    playing.blocked = false;
+    playing.audio.play()?.catch?.((error) => {
+      if (error?.name === "NotAllowedError") playing.blocked = true;
+      else fail(playing, COULD_NOT_PLAY);
+    });
   }
 
   // ---- The synth pulse ----

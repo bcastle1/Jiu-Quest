@@ -114,6 +114,8 @@ async function staticSite() {
 // <audio> to do. `licensed` is the index the app should believe this build carries;
 // undefined leaves the build's own.
 function watchAudio(licensed) {
+  // Isolate the music player from the Arena's separate announcement player.
+  localStorage.setItem('jiuquest:announcer', 'off');
   if (licensed !== undefined) window.__jqLicensedMusicForTests = licensed;
   const seen = { sources: [], contexts: 0, elements: [], reachSpeakers: 0 };
   window.__music = seen;
@@ -194,7 +196,7 @@ const audioState = () => page.evaluate(() => ({ contexts: window.__music.context
 const elements = () => page.evaluate(() => window.__music.elements.map((entry) => ({ source: entry.source, plays: entry.plays, pauses: entry.pauses, paused: entry.element.paused, loop: entry.element.loop, time: entry.element.currentTime })));
 const savedMusic = () => page.evaluate(() => { for (const key of Object.keys(localStorage)) { try { const music = JSON.parse(localStorage.getItem(key))?.adminSettings?.music; if (music) return { selected: music.activeTrackId, keep: music.keepSongAcrossPages }; } catch { /* not the saved game */ } } return null; });
 const close = (a, b, slack = 1e-6) => Math.abs(a - b) <= slack;
-const turnMusicOn = async () => { await musicToggle().click(); assert.equal(await musicToggle().getAttribute('aria-pressed'), 'true'); };
+const expectMusicOn = async () => assert.equal(await musicToggle().getAttribute('aria-pressed'), 'true', 'music starts enabled');
 
 // Each song has its own clock, started the first time it is heard: a voice of that song must
 // start at the place the clock has reached.
@@ -213,18 +215,19 @@ function assertVoice(voice, song, level, clocks, what) {
 // ---- A build without licensed music: the saved tracks, and no restart between screens ----
 async function savedTrackKeepsPlaying() {
   const context = await open({ version: 1, tracks: [] });
+  await expectMusicOn();
   assert.equal(await trackShown(), SAVED_TRACKS[0]);
   assert.deepEqual(await menuEntries(), [`*${SAVED_TRACKS[0]}`, ...SAVED_TRACKS.slice(1)], 'only the saved tracks are offered, the first one selected');
   await openMenu();
   assert.equal(await keepOption().count(), 0, 'with no soundtrack there is no option about going back to it');
   await closeMenu();
-  await turnMusicOn();
   await soon(page.waitForFunction(() => window.__music.elements.length === 1 && !window.__music.elements[0].element.paused && window.__music.elements[0].element.currentTime > 0.2), 'the track starts playing');
+  const [{ plays }] = await elements();
   for (const view of ['Arena', 'Training', 'Lab', 'Profile', 'Overview']) await goTo(view);
   await page.waitForTimeout(400);
   const [playing, ...others] = await elements();
   assert.equal(others.length, 0, 'moving between screens does not start another player');
-  assert.deepEqual([playing.plays, playing.pauses, playing.paused, playing.loop], [1, 0, false, true], 'the same track is still playing, started once');
+  assert.deepEqual([playing.plays, playing.pauses, playing.paused, playing.loop], [plays, 0, false, true], 'navigation leaves the same player running without another play request');
   assert.ok(playing.time > 0.5, 'and it kept its place instead of starting over');
   assert.equal(playing.source, defaultMusicTracks[0].url);
   assert.deepEqual(await sources(), [], 'a single hosted file needs no buffer sources');
@@ -233,6 +236,15 @@ async function savedTrackKeepsPlaying() {
   assert.equal(await musicToggle().getAttribute('aria-pressed'), 'false');
   const [stopped] = await elements();
   assert.deepEqual([stopped.paused, stopped.time], [true, 0], 'turning music off stops it');
+  await reload();
+  await goTo('Profile');
+  assert.equal(await musicToggle().getAttribute('aria-pressed'), 'false', 'music stays off after a reload');
+  assert.deepEqual(await elements(), [], 'a player who turned music off gets no autoplay attempt');
+  await musicToggle().click();
+  await expectMusicOn();
+  await soon(page.waitForFunction(() => window.__music.elements[0]?.element.currentTime > 0), 'the switch restarts playback');
+  await reload();
+  await expectMusicOn();
   await context.close();
 }
 
@@ -240,7 +252,7 @@ async function savedTrackKeepsPlaying() {
 async function soundtrackFollowsTheScreens() {
   const context = await open(testIndex(SONG_LIST));
   const clocks = new Map();
-  // A new player's first screen selects the soundtrack a moment after it is drawn.
+  await expectMusicOn();
   await shows('Fist Fight', 'on the home screen');
   assert.deepEqual(await menuEntries(), [`*${SOUNDTRACK_TITLE}`, ...SONG_TITLES, ...SAVED_TRACKS], 'the soundtrack leads the menu and is selected, then the songs, then the saved tracks');
   await openMenu();
@@ -250,7 +262,6 @@ async function soundtrackFollowsTheScreens() {
   assert.deepEqual(labels.slice(1, SONG_LIST.length + 1).map((label) => label.split(' · ').at(-1)), SONG_LIST.map((song) => mixes[song.level]), 'the menu identifies the selected mix of each licensed song');
   await closeMenu();
 
-  await turnMusicOn();
   let voices = await started(1, 'the home song starts');
   assertVoice(voices[0], SONGS['fist-fight'], 1, clocks, 'home: Fist Fight, low');
 
@@ -305,7 +316,7 @@ async function soundtrackFollowsTheScreens() {
 async function pickedSongFollowsTheOption() {
   const context = await open(testIndex(SONG_LIST));
   let clocks = new Map();
-  await turnMusicOn();
+  await expectMusicOn();
   let voices = await started(1, 'the home song starts');
   assertVoice(voices[0], SONGS['fist-fight'], 1, clocks, 'home');
 
@@ -329,7 +340,7 @@ async function pickedSongFollowsTheOption() {
   await reload();
   assert.equal(await trackShown(), 'Binder', 'the picked song is still selected after a reload');
   clocks = new Map();
-  await turnMusicOn();
+  await expectMusicOn();
   voices = await started(1, 'the picked song starts after a reload');
   assertVoice(voices[0], SONGS.binder, 1, clocks, 'after a reload');
 
@@ -385,6 +396,7 @@ async function pickedSongFollowsTheOption() {
   assert.deepEqual((await elements()).map((entry) => [entry.plays, entry.paused]), [[1, false]], 'it keeps playing in the Arena');
   await reload();
   assert.equal(await trackShown(), SAVED_TRACKS[0], 'a saved track the player chose stays chosen');
+  await musicToggle().click();
 
   // Returning players have the previous library stored on the device.
   await page.evaluate(() => {
@@ -401,6 +413,7 @@ async function pickedSongFollowsTheOption() {
   await goTo('Insights');
   await shows('Working', 'Insights after restoring a previous save');
   assert.equal(await musicToggle().getAttribute('aria-pressed'), 'false', 'navigation respects music off');
+  assert.deepEqual(await sources(), [], 'the soundtrack stays silent after loading a muted save');
   await context.close();
 }
 
@@ -410,7 +423,7 @@ async function unassignedSongFollowsScreenIntensity() {
   const clocks = new Map();
   await shows(adaptive.title, 'the first licensed song is the fallback');
   await chooseTrack(adaptive.title);
-  await turnMusicOn();
+  await expectMusicOn();
   let voices = await started(1, 'the unassigned song starts');
   assertVoice(voices[0], adaptive, 1, clocks, 'low at home');
   await goTo('Profile');
@@ -429,6 +442,12 @@ async function soundtrackMenuWorks(size) {
   await shows('Fist Fight', 'on the home screen');
   const rows = [SOUNDTRACK_TITLE, ...SONG_TITLES, ...SAVED_TRACKS];
   const press = (locator) => (size.touch ? locator.tap() : locator.click());
+  await expectMusicOn();
+  await started(1, 'the soundtrack starts by default');
+  if (size.touch) await navButton('Overview').tap();
+  else await page.keyboard.press('Tab');
+  await soon(page.waitForFunction(() => window.__music.context.state === 'running'), 'the first gesture allows the soundtrack to play');
+  await press(musicToggle());
   const focused = () => page.evaluate(() => {
     const element = document.activeElement;
     if (!element || element === document.body) return 'the page body';
@@ -509,8 +528,8 @@ async function soundtrackMenuWorks(size) {
     await press(row);
     await shows(song.title, size.name);
     if (index === 0) await press(musicToggle());
-    const voices = await started(index + 1, `${song.title} starts`);
-    assertVoice(voices[index], song, song.level, clocks, `${size.name}: ${song.title}`);
+    const voices = await started(index + 2, `${song.title} starts`);
+    assertVoice(voices[index + 1], song, song.level, clocks, `${size.name}: ${song.title}`);
     assert.equal((await savedMusic()).selected, `licensed-${song.id}`);
   }
   measurements.push({ check: 'track menu with the soundtrack', size: size.name, rows: rows.length });
@@ -520,12 +539,11 @@ async function soundtrackMenuWorks(size) {
 // ---- A pack that cannot be fetched ----
 async function missingPackTurnsMusicOff() {
   const context = await open(testIndex(SONG_LIST, ['fist-fight.1']), { expectMissing: ['.missing.jqm'] });
-  // The failure can arrive before the switch is read, so only the press is made here.
-  await musicToggle().click();
   const notice = page.locator('.app-feedback.error');
   await soon(notice.waitFor(), 'a message appears');
   assert.equal((await notice.locator('span').textContent()).trim(), 'Music could not play. Check your connection and try again.');
   assert.equal(await musicToggle().getAttribute('aria-pressed'), 'false', 'the music switch goes back to off');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('jiuquest:v1')).adminSettings.music.enabled), true, 'a load error does not save a mute preference');
   assert.deepEqual(await sources(), []);
   await context.close();
 }
@@ -542,7 +560,7 @@ async function shippedSongsLoad() {
   const insights = pageMusic('progress', shipped);
   await shows(home.track.title, 'on the home screen');
   assert.deepEqual(await menuEntries(), [`*${SOUNDTRACK_TITLE}`, ...shipped.map((track) => track.title), ...SAVED_TRACKS]);
-  await turnMusicOn();
+  await expectMusicOn();
   const fits = (voice, track, what) => {
     assert.equal(voice.start.loop, true);
     assert.ok(close(voice.start.loopStart, track.prerollSeconds) && close(voice.start.loopEnd, track.prerollSeconds + track.loopSeconds), `${what}: it loops the loop region its index names`);
@@ -574,7 +592,7 @@ try {
   report.browserVersion = browser.version();
 
   await savedTrackKeepsPlaying();
-  checks.push('Without licensed music the player is offered the saved tracks; the chosen one keeps playing, from where it was, across Arena, Training, Lab, Profile and Overview, and stops when music is turned off.');
+  checks.push('Music defaults on, continues across screens and remembers both switch positions after a reload. A saved mute prevents playback on navigation.');
 
   await soundtrackFollowsTheScreens();
   checks.push('Home plays Fist Fight at low, Profile plays In The Storm at medium, Training plays Sneak Attack at low, the Lab plays Clutch Kick at low, the Arena plays Time Crunch at low and Insights plays Working at full. Each song crossfades in on one audio context and keeps its place when the player returns.');

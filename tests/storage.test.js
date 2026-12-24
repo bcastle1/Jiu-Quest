@@ -164,6 +164,16 @@ test("failed recovery backup never overwrites the original unreadable data", () 
   assert.equal(values.get("jiuquest:v1"), damaged);
 });
 
+test("music defaults on for new and older saves and remembers an explicit opt-out", () => {
+  assert.equal(loadState().adminSettings.music.enabled, true);
+  values.set("jiuquest:v1", JSON.stringify({ adminSettings: { music: { volume: 0.2 } } }));
+  const state = loadState();
+  assert.equal(state.adminSettings.music.enabled, true);
+  state.adminSettings.music.enabled = false;
+  assert.equal(saveState(state).ok, true);
+  assert.equal(loadState().adminSettings.music.enabled, false);
+});
+
 test("older music libraries drop retired tracks and preserve custom tracks and preferences", () => {
   const custom = { id: "track-123", title: "My Loop", url: "/loop.wav" };
   const titles = ["Power Clash", "Paradise Circuit", "Dojo Pulse"];

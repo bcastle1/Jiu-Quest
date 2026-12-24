@@ -296,7 +296,14 @@ function chooseArenaKey(belt = "white") {
 }
 
 function App({ account }) {
-  const [store, setStore] = useState(() => account.initial ?? loadState());
+  const [store, setStore] = useState(() => {
+    const initial = account.initial ?? loadState();
+    // Choose the soundtrack before playback can start the fallback track.
+    const { adminSettings } = initial;
+    const patch = licensedDefaultPatch(adminSettings.music, licensedMusicTracks);
+    if (!patch) return initial;
+    return { ...initial, adminSettings: { ...adminSettings, music: { ...adminSettings.music, ...patch } } };
+  });
   const [localStatus, setLocalStatus] = useState(getStorageStatus);
   const previousStorageOkRef = useRef(localStatus.ok);
   const saveStatus = account.user
@@ -356,7 +363,8 @@ function App({ account }) {
   const [adminCode, setAdminCode] = useState("");
   const [adminCheckStatus, setAdminCheckStatus] = useState("idle");
   const adminCheckRef = useRef(null);
-  const [musicOn, setMusicOn] = useState(false);
+  const [musicFailed, setMusicFailed] = useState(false);
+  const musicOn = store.adminSettings.music.enabled !== false && !musicFailed;
   const selectedOpponent = store.npcs.find(npc => npc.id === store.selectedOpponentId) ?? store.npcs[0];
   const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
   const announcer = useMatchAnnouncer(view === "combat", combat);
@@ -500,7 +508,7 @@ function App({ account }) {
     }
     const engine = musicEngine();
     engine.setErrorHandler((message) => {
-      setMusicOn(false);
+      setMusicFailed(true);
       notify(message, "error");
     });
     engine.play(musicSettingsRef.current.track, musicSettingsRef.current);
@@ -521,31 +529,25 @@ function App({ account }) {
     setPageSong((current) => (current && current.view !== view ? null : current));
   }, [view]);
 
-  // A phone call or a locked screen can pause the sound. Coming back to the page picks it up.
+  // Some browsers wait for a gesture before allowing sound. A press on the
+  // music switch itself should be able to turn it off without starting it.
   useEffect(() => {
     if (!musicOn) return undefined;
-    const resume = () => {
+    const resume = (event) => {
+      if (event.target.closest?.(".music-toggle")) return;
       if (document.visibilityState === "visible") musicEngineRef.current?.resumeIfPaused();
     };
     document.addEventListener("visibilitychange", resume);
-    return () => document.removeEventListener("visibilitychange", resume);
+    document.addEventListener("click", resume, true);
+    document.addEventListener("keydown", resume, true);
+    return () => {
+      document.removeEventListener("visibilitychange", resume);
+      document.removeEventListener("click", resume, true);
+      document.removeEventListener("keydown", resume, true);
+    };
   }, [musicOn]);
 
   useEffect(() => () => musicEngineRef.current?.dispose(), []);
-
-  // The first time this device sees licensed music, the soundtrack becomes the selection.
-  // Once only: after that the player's own choice stands.
-  useEffect(() => {
-    const patch = licensedDefaultPatch(store.adminSettings.music, licensedMusicTracks);
-    if (!patch) return;
-    setStore((current) => ({
-      ...current,
-      adminSettings: {
-        ...current.adminSettings,
-        music: { ...current.adminSettings.music, ...patch },
-      },
-    }));
-  }, [store.adminSettings.music]);
 
   // A saved selection this build cannot honour (a track that was removed) is replaced by one
   // it can. A build without licensed songs leaves a saved soundtrack or licensed song alone,
@@ -859,10 +861,10 @@ function App({ account }) {
         selectFighter={selectFighter}
         beltStatus={beltStatus}
         musicOn={musicOn}
-        setMusicOn={setMusicOn}
-        primeMusic={() => {
-          // A hosted file plays through an <audio> element and needs no audio context.
-          if (musicTrackKind(activeMusicTrack) !== "hosted") musicEngine().prime();
+        toggleMusic={() => {
+          if (!musicOn && musicTrackKind(activeMusicTrack) !== "hosted") musicEngine().prime();
+          setMusicFailed(false);
+          saveMusicSettings({ enabled: !musicOn });
         }}
         musicTracks={playerMusicTracks}
         hasSoundtrack={hasSoundtrack}
@@ -1042,8 +1044,7 @@ function Header({
   selectFighter,
   beltStatus,
   musicOn,
-  setMusicOn,
-  primeMusic,
+  toggleMusic,
   musicTracks,
   hasSoundtrack,
   selectedTrackId,
@@ -1114,7 +1115,7 @@ function Header({
         <ChevronDown size={18} />
       </label>
       {account.enabled && <PlayerAccount account={account} Modal={Modal} />}
-      <button className={`music-toggle ${musicOn ? "active" : ""}`} aria-label={musicOn ? "Turn music off" : "Turn music on"} aria-pressed={musicOn} onClick={() => { if (!musicOn) primeMusic(); setMusicOn((value) => !value); }}>
+      <button className={`music-toggle ${musicOn ? "active" : ""}`} aria-label={musicOn ? "Turn music off" : "Turn music on"} aria-pressed={musicOn} onClick={toggleMusic}>
         <Music size={19} />
         <span>Music</span>
         <span className="toggle-dot" />

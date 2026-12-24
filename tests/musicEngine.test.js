@@ -754,6 +754,27 @@ test('a browser that refuses to open an audio context gets a message, and a host
   assert.equal(made[0].paused, false);
 });
 
+test('a browser that denies autoplay keeps the soundtrack ready for the first gesture', async () => {
+  const { log, Context } = fakeAudio();
+  class Blocked extends Context {
+    constructor() { super(); this.state = 'suspended'; }
+    resume() {
+      if (!this.allowed) return Promise.reject(new DOMException('Autoplay blocked', 'NotAllowedError'));
+      return super.resume();
+    }
+  }
+  const messages = [];
+  const engine = createMusicEngine({ AudioContextClass: Blocked, fetchImpl: packServer().fetchImpl, onError: message => messages.push(message) });
+  engine.play(song('fist-fight'));
+  await settle();
+  assert.deepEqual(messages, []);
+  assert.equal(engine.snapshot().kind, 'licensed');
+  log.context.allowed = true;
+  engine.resumeIfPaused();
+  assert.equal(log.context.state, 'running');
+  assert.equal(log.sources.length, 1);
+});
+
 test('coming back to the page resumes music that the browser had paused', async () => {
   const { log, Context } = fakeAudio();
   const engine = createMusicEngine({ AudioContextClass: Context, fetchImpl: packServer().fetchImpl });
@@ -804,6 +825,31 @@ test('a hosted file is looped by an audio element, keeps playing across screens 
   assert.equal(made[0].volume, 0.5);
   engine.stop();
   assert.deepEqual([made[0].paused, made[0].currentTime], [true, 0]);
+});
+
+test('blocked hosted autoplay retries the same player on a gesture and respects stop', async () => {
+  const messages = [];
+  let attempts = 0;
+  class Element {
+    play() {
+      attempts += 1;
+      if (attempts === 1) return Promise.reject(new DOMException('Autoplay blocked', 'NotAllowedError'));
+      return Promise.resolve();
+    }
+    pause() {}
+  }
+  const engine = createMusicEngine({ AudioElementClass: Element, onError: (message) => messages.push(message) });
+  engine.play({ id: 'x', url: '/loop.wav' });
+  await settle();
+  assert.deepEqual(messages, []);
+  assert.equal(engine.snapshot().kind, 'hosted');
+  engine.resumeIfPaused();
+  await settle();
+  engine.resumeIfPaused();
+  assert.equal(attempts, 2);
+  engine.stop();
+  engine.resumeIfPaused();
+  assert.equal(attempts, 2);
 });
 
 test('a hosted file that fails to play turns the music off with a message', async () => {
