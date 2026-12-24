@@ -2,20 +2,20 @@
   {
     "url": "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.js",
     "size": 278522,
-    "sha1": "7cf5e11a5d41fe8ed0963cefa1794b4691d3639d",
+    "sha1": "38e2b9726e58012cbfd2bd3cfa74348f229e031c",
     "br": 0
   },
   {
     "url": "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.wasm",
-    "size": 146282562,
-    "sha1": "82d5661756a05ee000c2447d5123de1a4e66a523",
-    "br": 40886171,
-    "code": "01f3ac46967e741b4c448fb5ccf5b6d3bd31291d",
+    "size": 146297101,
+    "sha1": "e0f8349b35634adcd7120f85d284a80b6338b03f",
+    "br": 40701848,
+    "code": "20c7bacf92e500e564d07fc8cbb6909f70a04f2f",
     "parts": [
       {
         "url": "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.wasm.gz.bin",
-        "sha1": "769efaa345f41d173e6da84307d860119cf61719",
-        "size": 40886171
+        "sha1": "c5cc019ea17b09885f6cfe15aff151884710872e",
+        "size": 40701848
       }
     ]
   },

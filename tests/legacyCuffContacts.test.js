@@ -12,6 +12,13 @@ let serve;
 plugin.configureServer({ middlewares: { use(fn) { serve = fn; } } });
 const opening = unpackGlb(readFileSync(new URL('../public/assets/orbit/straight-arm-lock-opening.glb', import.meta.url)));
 
+function published(move) {
+  let bytes;
+  serve({ url: `/animations/${version}/Bjj/${move}.glb` },
+    { setHeader() {}, end(value) { bytes = value; } }, err => { throw err || Error(move); });
+  return { model: unpackGlb(bytes), clip: readPairedPose(bytes) };
+}
+
 function mesh({ doc, bytes, offset }, name) {
   const node = doc.nodes.find(n => n.name === name);
   const { attributes, indices } = doc.meshes[node.mesh].primitives[0], skin = doc.skins[node.skin];
@@ -23,7 +30,7 @@ function mesh({ doc, bytes, offset }, name) {
     return new Type(bytes.buffer, start, a.count * { SCALAR: 1, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type]);
   }
   const binds = array(skin.inverseBindMatrices);
-  return { positions: array(attributes.POSITION), faces: array(indices),
+  return { positions: array(attributes.POSITION), normals: array(attributes.NORMAL), faces: array(indices),
     joints: array(attributes.JOINTS_0), weights: array(attributes.WEIGHTS_0),
     bones: skin.joints.map((id, i) => ({ id, bind: new Matrix4().fromArray(binds, 16 * i) })) };
 }
@@ -34,7 +41,7 @@ function patch(mesh, ref, include) {
   const { positions, faces, joints, weights } = mesh;
   assert.equal(positions.length, ref.length);
   const points = Array.from({ length: ref.length / 3 }, (_, i) =>
-    include(ref[3 * i], ref[3 * i + 1], ref[3 * i + 2]) ? new Vector3() : null);
+    include(ref[3 * i], ref[3 * i + 1], ref[3 * i + 2], i) ? new Vector3() : null);
   const vertices = [], triangles = [], box = new Box3(), tmp = new Vector3();
   for (let i = 0; i < points.length; i++) if (points[i]) {
     vertices.push({ point: points[i], rest: new Vector3().fromArray(positions, 3 * i), start: 4 * i });
@@ -53,7 +60,7 @@ function patch(mesh, ref, include) {
       }
       box.expandByPoint(point);
     }
-    return { triangles, box };
+    return { triangles, vertices, box };
   };
 }
 
@@ -80,7 +87,6 @@ function intersects(a, b) {
   return false;
 }
 
-// A heel can also fold into its own ankle between the two patches above.
 // Sweep along X, excluding triangles that share a vertex across a UV seam.
 function folded({ triangles }) {
   for (const t of triangles) t.box.setFromPoints(t.tri);
@@ -97,14 +103,51 @@ function folded({ triangles }) {
   }
   return false;
 }
-
+test('Classic keeps the sleeve clear inside the elbow from standing guard to the tightest grip', () => {
+  const { positions, normals } = mesh(opening, 'UpperGiJacket');
+  for (const [move, keys] of [
+    ['standing_stance', [0, 19.5]], ['double_leg', [23, 69.5]],
+    ['trap_roll_escape', [0, 64.5]], ['rear_naked_choke', [0, 34, 66.5, 84]],
+  ]) {
+    const { model, clip } = published(move);
+    for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
+      const jacket = mesh(model, role + 'GiJacket');
+      const turns = jacket.bones.map(({ id }) => model.doc.nodes[id].name.endsWith('_elbow'));
+      assert.equal(turns.filter(Boolean).length, 2);
+      for (const [i, bone] of jacket.joints.entries()) {
+        if (!turns[bone] || !jacket.weights[i]) continue;
+        const x = Math.abs(positions[3 * Math.floor(i / 4)]);
+        assert.ok(x > .25 && x < .56, 'shoulder seam and wrist lining stay on their own joints');
+      }
+      for (const side of [-1, 1]) {
+        // Select the external cloth across the bend, leaving out its lining.
+        const elbow = patch(jacket, positions, (x, y, z, i) =>
+          side*x > .33 && side*x < .56 && (y - 1.415)*normals[3*i+1] + (z + .3925)*normals[3*i+2] > 0);
+        for (const key of keys) {
+          const world = clip.sample(clip.subframeTimes[4 * key]);
+          const pose = jacket.bones.map(({ id, bind }) => world[id].clone().multiply(bind));
+          assert.ok(!folded(elbow(pose)), `${move} ${role} side ${side} frame ${key}`);
+          if (move === 'standing_stance' && key === 0) {
+            // Measure the posed rings in 3D, independent of the camera.
+            const width = center => {
+              const ring = patch(jacket, positions, x => Math.abs(side*x - center) < .013)(pose);
+              let width = 0;
+              for (const a of ring.vertices) for (const b of ring.vertices) {
+                width = Math.max(width, a.point.distanceTo(b.point));
+              }
+              return width;
+            };
+            assert.ok(Math.min(width(.24), width(.28)) > width(.46), 'shoulders and biceps wider than elbows');
+          }
+        }
+      }
+    }
+  }
+});
 
 for (const move of ['double_leg', 'trap_roll_escape']) {
   test(`Classic ${move} keeps hands and feet clear of their own limbs and cuffs`, () => {
-    let bytes;
-    serve({ url: `/animations/${version}/Bjj/${move}.glb` },
-      { setHeader() {}, end(value) { bytes = value; } }, err => { throw err || Error(move); });
-    const model = unpackGlb(bytes), clip = readPairedPose(bytes);
+    const { model, clip } = published(move);
     const frames = clip.subframeTimes.map(clip.sample);
     assert.ok(frames.length > 1);
     const reference = mesh(opening, 'UpperBody');

@@ -31,6 +31,12 @@ private:
     {
         float Rows[3][4];
     };
+    struct FJacket { int32 First, End, Index, IndexEnd; };
+    FJacket Jackets[2] = {};
+    FString TakeName;
+    TArray<FVector> SleeveNormals;
+    void Drape(int32 Frame);
+
     TArray<FVertex> Rest;
     TArray<FBone> Poses;
     TArray<int32> Triangles;

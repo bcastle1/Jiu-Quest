@@ -85,6 +85,8 @@ bool FArmbarClip::Dress(const FString& Folder, bool bBlue)
                     if (uint32(Triangles[I]) >= NV) return false;
                     Triangles[I] += First;
                 }
+                if (Name == TEXT("jacket"))
+                    Jackets[Actor] = { First, Rest.Num(), Index, Triangles.Num() };
                 return true;
             };
             auto Color = [&](int32 Field) { return FColor::FromHex(F[Field]); };

@@ -1,4 +1,5 @@
 #include "ArmbarClip.h"
+#include "SleeveBend.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -52,6 +53,7 @@ bool FArmbarClip::Load(const FString& File, bool bBlue)
         Motion = Data + sizeof(Take) + CameraBytes;
         if (Take.Detailed == 2)
         {
+            TakeName = FPaths::GetBaseFilename(File);
             if (H.Bones != 134 || !Dress(FPaths::GetPath(File) / TEXT("Wardrobe"), bBlue)) return false;
         }
         else
@@ -146,6 +148,75 @@ void FArmbarClip::Skin(int32 Frame, int32 Index, FVector3f& P, FVector3f& N) con
     }
 }
 
+
+// The grip fits are keyed in original take space, before actor colour swaps.
+// Distances are in centimetres, as in the recorded palette.
+struct FSleevePressure
+{
+    const char* Take;
+    int32 Actor, Side, Frame;
+    double X, Y, Z, ForeX, ForeY, ForeZ;
+};
+
+void FArmbarClip::Drape(int32 Frame)
+{
+    static const FSleevePressure Contacts[] = {
+#include "SleeveContacts.inl"
+    };
+
+    for (int32 Actor = 0; Actor < 2; ++Actor)
+    {
+        const FJacket& J = Jackets[Actor];
+        if (!J.End) continue;
+        const FBone* M = Poses.GetData() + Frame*BoneCount + Actor*65;
+        const FSleeveBend Left(M[6].Rows, M[7].Rows, 1.);
+        const FSleeveBend Right(M[30].Rows, M[31].Rows, -1.);
+        const FSleevePressure* Pairs[2] = {};
+        for (const FSleevePressure& Row : Contacts)
+        {
+            if (Row.Frame == Frame && Row.Actor == Actor && TakeName == UTF8_TO_TCHAR(Row.Take))
+                Pairs[Row.Side < 0] = &Row;
+        }
+
+        SleeveNormals.SetNumUninitialized(J.End-J.First);
+        for (int32 I = J.First; I < J.End; ++I)
+        {
+            const float* P = Rest[I].P;
+            const double X = FMath::Abs(P[0]);
+            SleeveNormals[I-J.First] = FVector::ZeroVector;
+            if (X <= 16.) continue;
+            const FSleeveBend& Bend = P[0] > 0 ? Left : Right;
+            Bend.Adjust(P,Points[I]);
+            if (const FSleevePressure* Row = Pairs[P[0] < 0])
+            {
+                const FVector Upper(Row->X, Row->Y, Row->Z);
+                const FVector Fore(Row->ForeX, Row->ForeY, Row->ForeZ);
+                const double W = FSleeveBend::Ease((X-25.)/8.)*FSleeveBend::Ease((63.-X)/7.);
+                Points[I] += W*FMath::Lerp(Upper,Fore,FSleeveBend::Ease((X-46.4)/8.));
+            }
+        }
+
+        // The surface normal must follow the crease in both colour and shadow passes.
+        for (int32 K = J.Index; K < J.IndexEnd; K += 3)
+        {
+            const int32 A = Triangles[K], B = Triangles[K+1], C = Triangles[K+2];
+            if (FMath::Abs(FMath::Abs(Rest[A].P[0])-FSleeveBend::Ring) >= 17.) continue;
+            const FVector N = FVector::CrossProduct(Points[C]-Points[A], Points[B]-Points[A]);
+            SleeveNormals[A-J.First] += N;
+            SleeveNormals[B-J.First] += N;
+            SleeveNormals[C-J.First] += N;
+        }
+        for (int32 I = J.First; I < J.End; ++I)
+        {
+            const double X = Rest[I].P[0], D = FMath::Abs(FMath::Abs(X)-FSleeveBend::Ring);
+            if (D >= 14.) continue;
+            const double Mix = .8*(X > 0. ? Left : Right).Strength*FSleeveBend::Ease((14.-D)/4.);
+            const FVector N = SleeveNormals[I-J.First].GetSafeNormal();
+            Normals[I] = FMath::Lerp(Normals[I],N,Mix).GetSafeNormal(UE_SMALL_NUMBER,Normals[I]);
+        }
+    }
+}
+
 void FArmbarClip::Pose(UProceduralMeshComponent& Mesh, int32 Frame)
 {
     if (DisplayFrame == Frame || Frame < 0 || Frame >= NumFrames) return;
@@ -155,6 +226,10 @@ void FArmbarClip::Pose(UProceduralMeshComponent& Mesh, int32 Frame)
         Skin(Frame, I, P, N);
         Points[I] = FVector(P);
         Normals[I] = FVector(N.GetSafeNormal(UE_SMALL_NUMBER, FVector3f::UpVector));
+    }
+    Drape(Frame);
+    for (int32 I = 0; I < Rest.Num(); ++I)
+    {
         const FVector& Z = Normals[I];
         const FVector& Axis = FMath::Abs(Z.Z) < .98 ? FVector::UpVector : FVector::ForwardVector;
         Tangents[I].TangentX = FVector::CrossProduct(Axis, Z).GetSafeNormal();

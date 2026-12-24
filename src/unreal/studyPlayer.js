@@ -1,6 +1,7 @@
 // Inline playback of the Unreal skinning palette. MP4 is the clock, including
 // seeks and reduced motion. No pose estimation or screen-space image warping.
 import * as THREE from 'three';
+import { prepareSleeves, sleeveContacts } from './sleeveBend.js';
 import { midtone, neckShading } from './neckShading.js';
 import { loadStudio } from './studio.js';
 import stanceAssets from './stanceAssets.json' with { type: 'json' };
@@ -46,7 +47,7 @@ function parts(look, actor) {
     const [vertices, indices] = new Uint32Array(bytes, 0, 2);
     if (8 + vertices * 52 + indices * 4 !== bytes.byteLength) throw new Error('Invalid wardrobe');
     const complexion = name === 'body' || name.startsWith('face-') ? midtone('#' + skin) : null;
-    return { vertices, indices, bytes, actor, tint, skin: complexion };
+    return { name, vertices, indices, bytes, actor, tint, skin: complexion };
   });
 }
 
@@ -57,8 +58,10 @@ function pairedGeometry(blocks) {
   const bones = new Uint16Array(count * 4);
   const neckRole = new Uint8Array(count);
   const triangles = new Uint32Array(blocks.reduce((n, b) => n + b.indices, 0));
+  const sleeves = [];
   let vertex = 0, index = 0;
-  for (const { vertices, indices, bytes, actor, tint, skin } of blocks) {
+  for (const { name, vertices, indices, bytes, actor, tint, skin } of blocks) {
+    const first = vertex;
     const f32 = new Float32Array(bytes, 8), u16 = new Uint16Array(bytes, 8), u8 = new Uint8Array(bytes, 8);
     const faces = new Uint32Array(bytes, 8 + vertices * 52, indices);
     for (let i = 0; i < indices; i++) {
@@ -71,7 +74,7 @@ function pairedGeometry(blocks) {
       if (skin && u8[c+3] === 255 && Math.abs(f32[p]) < 22 && f32[p+2] > 100) neckRole[vertex] = actor + 1;
       for (let k = 0; k < 3; k++) {
         // Reflect the UE Y axis to keep the camera, meshes and lighting right-handed.
-        const sign = k === 1 ? -1 : 1;
+        const sign = k === 1 && !(name === 'jacket' && Math.abs(f32[p]) > 16) ? -1 : 1;
         positions[vertex*3+k] = f32[p+k] * sign;
         normals[vertex*3+k] = f32[p+k+3] * sign;
         const gain = tint && u8[c+3] === 255 ? tint[k] : 1;
@@ -84,13 +87,29 @@ function pairedGeometry(blocks) {
         weights[vertex*4+k] = f32[p+9+k];
       }
     }
+    if (name === 'jacket') {
+      // Leave the rest of the cast on the GPU. Each athlete gets a final
+      // transform for their already posed sleeves, including the Y reflection.
+      const start = first*3, size = vertices*3;
+      const pose = prepareSleeves(positions.subarray(start,start+size),normals.subarray(start,start+size),
+        faces,bones.slice(first*4,vertex*4).map(j => j-actor*65),weights.slice(first*4,vertex*4));
+      for (let i = first; i < vertex; i++) {
+        if (Math.abs(positions[i*3]) <= 16) continue;
+        bones[4*i] = 134+actor;
+        weights[4*i] = 1;
+        weights.fill(0,4*i+1,4*i+4);
+      }
+      sleeves[actor] = { pose, start, size };
+    }
   }
   const mesh = new THREE.BufferGeometry();
   mesh.setIndex(new THREE.BufferAttribute(triangles, 1));
   mesh.setAttribute('neckRole', new THREE.BufferAttribute(neckRole, 1));
   for (const [key, values, size] of [['position',positions,3], ['normal',normals,3], ['color',colors,3],
     ['skinIndex',bones,4], ['skinWeight',weights,4]]) mesh.setAttribute(key, new THREE.BufferAttribute(values, size));
-  return mesh;
+  mesh.attributes.position.setUsage(THREE.DynamicDrawUsage);
+  mesh.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+  return { geometry:mesh, sleeves };
 }
 
 function dojo() {
@@ -149,7 +168,7 @@ function shadeNecks(mesh, blocks, skeleton) {
 // Keep the stance picker on its neutral mat. Match and Training playback
 // share the studio, wardrobe, skeleton, lights and camera projection.
 function makeStage(canvas, blocks, signal, card = false, responsive = false) {
-  const geometry = pairedGeometry(blocks);
+  const { geometry, sleeves } = pairedGeometry(blocks);
   const gl = canvas.getContext('webgl2', { antialias:true, alpha:false, preserveDrawingBuffer:true });
   if (!gl) throw new Error('Use the film on this device');
   const renderer = new THREE.WebGLRenderer({ canvas, context:gl, antialias:true, preserveDrawingBuffer:true });
@@ -176,7 +195,7 @@ function makeStage(canvas, blocks, signal, card = false, responsive = false) {
   rim.position.set(-300,230,140);
   const mat = dojo();
   const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.86 }));
-  const skeleton = new THREE.Skeleton(Array.from({length:134}, () => new THREE.Bone()));
+  const skeleton = new THREE.Skeleton(Array.from({length:136}, () => new THREE.Bone()));
   mesh.bind(skeleton, new THREE.Matrix4());
   shadeNecks(mesh, blocks, skeleton);
   mesh.frustumCulled = false;
@@ -211,12 +230,27 @@ function makeStage(canvas, blocks, signal, card = false, responsive = false) {
     renderer.dispose();
     renderer.forceContextLoss();
   }, { once:true });
-  return { bones:skeleton.bones, aim };
+  function drape(actor, palette, base, offset, pressure) {
+    const { pose, start, size } = sleeves[actor];
+    pose(palette,base,pressure);
+    const s = offset !== undefined && actor ? -1 : 1;
+    skeleton.bones[134+actor].matrixWorld.makeScale(s,-s,1)
+      .setPosition(0,s*(offset ?? 0),offset === undefined ? 0 : -2.75);
+    for (const a of [geometry.attributes.position,geometry.attributes.normal]) {
+      a.addUpdateRange(start,size);
+      a.needsUpdate = true;
+    }
+  }
+  return { bones:skeleton.bones, aim, drape };
 }
 
 export async function mountStudy({ canvas, video, slug, cast, opponentWins, signal }) {
   const roles = opponentWins ? [cast[1], cast[0]] : cast;
-  const [take, ...blocks] = await Promise.all([load('take-' + slug), ...parts(roles[0],0), ...parts(roles[1],1)]);
+  const [table, take, ...blocks] = await Promise.all([
+    import('../../unreal/ArmbarWeb/Source/ArmbarWeb/SleeveContacts.inl?raw'),
+    load('take-' + slug), ...parts(roles[0],0), ...parts(roles[1],1),
+  ]);
+  const pressure = sleeveContacts(table.default,slug);
   if (signal.aborted) return;
   const header = new DataView(take);
   const count = header.getUint32(8,true), fps = header.getFloat32(12,true);
@@ -225,7 +259,7 @@ export async function mountStudy({ canvas, video, slug, cast, opponentWins, sign
   const yaw = header.getFloat32(92,true) * Math.PI / 180, pitch = header.getFloat32(96,true) * Math.PI / 180;
   const track = new Float32Array(take, 104, count*4);
   const poses = new Float32Array(take, 104 + count*16);
-  const { bones, aim } = makeStage(canvas,blocks,signal);
+  const { bones, aim, drape } = makeStage(canvas,blocks,signal);
   let frame = -1, tick;
   function draw() {
     const next = Math.min(count-1, Math.max(0, Math.floor(video.currentTime*fps + .0001)));
@@ -236,6 +270,8 @@ export async function mountStudy({ canvas, video, slug, cast, opponentWins, sign
       bones[i].matrixWorld.set(m[j],-m[j+1],m[j+2],m[j+3],
         -m[j+4],m[j+5],-m[j+6],-m[j+7], m[j+8],-m[j+9],m[j+10],m[j+11], 0,0,0,1);
     }
+    drape(0,poses,frame*134*12,undefined,pressure[frame]?.[0]);
+    drape(1,poses,(frame*134+65)*12,undefined,pressure[frame]?.[1]);
     aim(track[frame*4],track[frame*4+1],track[frame*4+2],
       .92*track[frame*4+3]/Math.tan(18.5*Math.PI/180),yaw,pitch);
     canvas.dataset.frame = String(frame);
@@ -268,7 +304,8 @@ async function standingTrack(id) {
   return { id, frames, palette:new Float32Array(data) };
 }
 
-export function poseGuard(bones, track, frame, actor, offset) {
+export function poseGuard(bones, track, frame, actor, offset, drape) {
+  drape?.(actor, track.palette, frame*67*12, offset);
   const m = track.palette;
   const s = actor ? -1 : 1;
   for (let i=0; i<67; i++) {
@@ -284,8 +321,8 @@ export function poseGuard(bones, track, frame, actor, offset) {
 
 export async function renderStanceCard(canvas, cast, id, signal) {
   const [track, ...blocks] = await Promise.all([standingTrack(id), ...parts(cast[0],0)]);
-  const { bones, aim } = makeStage(canvas, blocks, signal, true);
-  poseGuard(bones, track, 0, 0, 0);
+  const { bones, aim, drape } = makeStage(canvas, blocks, signal, true);
+  poseGuard(bones, track, 0, 0, 0, drape);
   const [x,y,z,distance,yaw,pitch] = stanceAssets.cards[id];
   aim(x,y,z-2.75,distance,yaw*Math.PI/180,pitch*Math.PI/180);
 }
@@ -293,7 +330,7 @@ export async function renderStanceCard(canvas, cast, id, signal) {
 export async function mountStanding({canvas, cast, signal, done, fail}) {
   const blocks = await Promise.all([...parts(cast[0],0), ...parts(cast[1],1)]);
   if (signal.aborted) return;
-  const { bones, aim } = makeStage(canvas, blocks, signal, false, true);
+  const { bones, aim, drape } = makeStage(canvas, blocks, signal, false, true);
   const { spacing, fps } = stanceAssets;
   let tick, start, elapsed = 0, prior = -1, revision = 0;
   let player, rival, camera = 'side', playing = false, finished = false;
@@ -304,8 +341,8 @@ export async function mountStanding({canvas, cast, signal, done, fail}) {
     const greeting = player.id === 'greeting';
     const frame = greeting ? Math.min(sample,player.frames-1) : sample % player.frames;
     const other = greeting ? frame : (sample + Math.floor(rival.frames*.37)) % rival.frames;
-    poseGuard(bones, player, frame, 0, spacing);
-    poseGuard(bones, rival, other, 1, spacing);
+    poseGuard(bones, player, frame, 0, spacing, drape);
+    poseGuard(bones, rival, other, 1, spacing, drape);
     const front = camera === 'front';
     // Same field of view as a technique. Leave foot room for a forward step
     // while showing both full silhouettes on a shallow landscape screen.

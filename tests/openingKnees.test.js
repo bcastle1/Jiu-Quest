@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { AnimationMixer, Color, LoopOnce, MathUtils, PerspectiveCamera, ShaderLib, Vector3 } from 'three';
+import { AnimationMixer, Color, LoopOnce, MathUtils, Matrix4, PerspectiveCamera, ShaderLib, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { blendOpeningSkin } from '../src/animation/openingSkin.js';
 import { fitOpeningHair } from '../src/animation/openingHair.js';
+import { prepareOpeningSleeves } from '../src/animation/openingSleeves.js';
 import { jsonGlb, unpackGlb } from '../tools/animation_cast_models.mjs';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
 
@@ -81,6 +82,50 @@ test('selected hair follows its own scalp and leaves the rival’s neck and hair
     assert.ok(bind.applyMatrix4(skeleton.boneInverses[54]).distanceTo(original) < 1e-6);
     checkHair(hair, true);
   }
+});
+
+test('the opening keeps both players’ sleeves on opposite sides of each elbow crease, including between keys', async () => {
+  const { scene, animations } = await loadModel(opening);
+  const mixer = new AnimationMixer(scene);
+  mixer.clipAction(animations[0]).play();
+  const jackets = ['Upper', 'Lower'].map(role => scene.getObjectByName(role + 'GiJacket'));
+  const originals = jackets.map(mesh => mesh.clone());
+  const update = prepareOpeningSleeves(scene);
+  const repaired = new Set();
+  const point = new Vector3(), normal = new Vector3();
+  for (const frame of [0, 7.5, 28, 57.5, 76, 0]) {
+    mixer.setTime(frame / 24);
+    update();
+    for (const [actor, mesh] of jackets.entries()) {
+      const original = originals[actor];
+      const rest = original.geometry.attributes.position;
+      const surface = mesh.geometry.clone();
+      surface.computeVertexNormals();
+      for (const i of [3443, 3465, 3478, 3756, 3786, 3798]) {
+        assert.deepEqual(mesh.getVertexPosition(i, point), original.getVertexPosition(i, normal));
+      }
+      for (const [side, joint] of [[1, 6], [-1, 30]]) {
+        const matrices = mesh.skeleton.boneMatrices;
+        const a = new Matrix4().fromArray(matrices, 16 * joint);
+        const b = new Matrix4().fromArray(matrices, 16 * (joint + 1));
+        const axis = m => new Vector3().setFromMatrixColumn(m, 0).normalize().multiplyScalar(side);
+        if (axis(a).dot(axis(b)) > .6) continue; // Relaxed arm.
+        const across = axis(a).add(axis(b)).normalize();
+        const pivot = new Vector3(side * .4630115, 1.4254688, -.4);
+        const center = pivot.clone().applyMatrix4(a).lerp(pivot.applyMatrix4(b), .5);
+        for (let i = 0; i < rest.count; i++) {
+          const d = side * rest.getX(i) - .463881;
+          if (Math.abs(d) < .005 || Math.abs(d) > .09) continue;
+          const depth = jacket => jacket.getVertexPosition(i, point).sub(center).dot(across) * Math.sign(d);
+          if (depth(original) < -.005) repaired.add(mesh.name + side);
+          assert.ok(depth(mesh) > 0, `${mesh.name} frame ${frame} vertex ${i}`);
+          normal.fromBufferAttribute(mesh.geometry.attributes.normal, i).normalize();
+          assert.ok(normal.dot(point.fromBufferAttribute(surface.attributes.normal, i)) > .9);
+        }
+      }
+    }
+  }
+  assert.equal(repaired.size, 4);
 });
 
 test('the opening keeps one skin swatch and light direction across the moving jaw in either role', async () => {

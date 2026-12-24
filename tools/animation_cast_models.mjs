@@ -409,11 +409,11 @@ function fitLegacyCuffMotion(source, name) {
 
 // A linear blend of rotations over 120 degrees loses half the joint width
 // or more. Add intermediate turns at the same pivot for those bends.
-function cuffTurns(source, doc, data, skin, roll) {
-  const clip = doc.animations[0], turns = new Map(), shins = new Map();
+function limbTurns(source, doc, data, skin, roll, fitSleeves) {
+  const clip = doc.animations[0], turns = new Map(), shins = new Map(), elbows = new Map();
   const bind = doc.accessors[skin.inverseBindMatrices];
   const matrices = [data[bind.bufferView]];
-  for (const tip of [8, 32, 57, 62]) {
+  for (const tip of (fitSleeves ? [7, 31, 8, 32, 57, 62] : [8, 32, 57, 62])) {
     const id = skin.joints[tip], node = doc.nodes[id];
     const channel = clip.channels.find(c => c.target.node === id && c.target.path === 'rotation');
     const sampler = clip.samplers[channel.sampler], track = accessor(source, sampler.output, 4);
@@ -421,7 +421,8 @@ function cuffTurns(source, doc, data, skin, roll) {
     const keys = Array.from({length:track.count}, (_,i) =>
       new Quaternion(track.get(i),track.get(i,1),track.get(i,2),track.get(i,3)).normalize());
     const follow = roll.includes(tip);
-    if (!follow && !keys.some(q => q.angleTo(rest) > 2*Math.PI/3)) continue;
+    const elbow = tip === 7 || tip === 31;
+    if (!elbow && !follow && !keys.some(q => q.angleTo(rest) > 2*Math.PI/3)) continue;
     function add(suffix, curve) {
       const helper = doc.nodes.push({ name:node.name + suffix, rotation:node.rotation, translation:node.translation }) - 1;
       doc.nodes[skin.joints[tip-1]].children.push(helper);
@@ -433,6 +434,17 @@ function cuffTurns(source, doc, data, skin, roll) {
       const index = clip.samplers.push({...sampler,output}) - 1;
       clip.channels.push({sampler:index,target:{node:helper,path:'rotation'}});
       return skin.joints.push(helper) - 1;
+    }
+
+    if (elbow) {
+      // The cloth turns halfway between the two bones. Compress the fabric
+      // across the bend, leaving the length along the local Y axis intact.
+      const tight = keys.some(q => q.angleTo(rest) > MathUtils.degToRad(130));
+      const joint = add('_elbow', keys.map(q => rest.clone().slerp(q, .5)));
+      const width = tight ? .86 : .93;
+      doc.nodes[skin.joints[joint]].scale = [width, 1, width];
+      elbows.set(tip, { joint, tight });
+      continue;
     }
 
     // The exposed shin can twist inside the pant leg. Project the foot's
@@ -453,7 +465,40 @@ function cuffTurns(source, doc, data, skin, roll) {
   }
   bind.count = skin.joints.length;
   data[bind.bufferView] = Buffer.concat(matrices);
-  return { turns, shins };
+  return { turns, shins, elbows };
+}
+
+function sleeveWeights(opening, ref, target, elbows) {
+  // The opening's bind pose is common to both roles. Extend the transition
+  // up the biceps for the deepest bends, keeping the shoulder seam and
+  // everything beyond 56 cm on the original shoulder and wrist controls.
+  const sleeves = openingSleeves(opening, ref);
+  for (let i = 0; i < sleeves.length; i++) {
+    if (!sleeves[i]) continue;
+    const x = ref.pos.get(i), d = Math.abs(x) - .4630115;
+    const lower = x > 0 ? 7 : 31;
+    const { joint, tight } = elbows.get(lower);
+    const t = Math.abs(d) / (d < 0 ? (tight ? .21 : .175) : .0965);
+    if (t >= 1) continue;
+    const k = tight ? .65 : .34;
+    const blend = t * (1 - k + k*t*t);
+    // Retain any clavicle influence. Unity accepts four weights, largest first.
+    const influences = [];
+    let arm = 0;
+    for (let slot = 0; slot < 4; slot++) {
+      const bone = target.joints.get(i, slot), weight = target.weights.get(i, slot);
+      if (bone === lower || bone === lower - 1) arm += weight;
+      else if (weight) influences.push({ bone, weight });
+    }
+    influences.push({ bone:d < 0 ? lower - 1 : lower, weight:arm * blend },
+      { bone:joint, weight:arm * (1 - blend) });
+    influences.sort((a,b) => b.weight - a.weight);
+    const sum = influences.slice(0,4).reduce((total, v) => total + v.weight, 0);
+    for (let slot = 0; slot < 4; slot++) {
+      target.joints.set(i, slot, influences[slot]?.bone ?? 0);
+      target.weights.set(i, slot, (influences[slot]?.weight ?? 0) / sum);
+    }
+  }
 }
 
 function cuffWeights(ref, target, i, { turns, shins }) {
@@ -478,7 +523,7 @@ function cuffWeights(ref, target, i, { turns, shins }) {
 // The opening extends the cut skin along each forearm and shin. Its added
 // rings need longer body streams, new triangles and the same lining shadows
 // for each actor. Keep the legacy materials, skeletons and animation views.
-function extendLegacyCuffs(source, opening, roll) {
+function extendLegacyCuffs(source, opening, roll, fitSleeves) {
   const { bytes, offset } = source, doc = structuredClone(source.doc), turns = new Map();
   const data = doc.bufferViews.map(v => bytes.subarray(offset + (v.byteOffset || 0),
     offset + (v.byteOffset || 0) + v.byteLength));
@@ -503,7 +548,7 @@ function extendLegacyCuffs(source, opening, roll) {
       if (name === 'Body') {
         const actor = doc.nodes.find(n => n.name === role + name);
         const ankles = role === 'JQ_Attacker_' ? roll : [];
-        turns.set(role, cuffTurns(source, doc, data, doc.skins[actor.skin], ankles));
+        turns.set(role, limbTurns(source, doc, data, doc.skins[actor.skin], ankles, fitSleeves));
         const indices = doc.accessors[target.indices];
         const triangles = opening.doc.accessors[ref.indices];
         if (indices.componentType !== triangles.componentType) throw Error('Incompatible body indices');
@@ -537,9 +582,9 @@ function extendLegacyCuffs(source, opening, roll) {
   return { doc, bytes:binary, offset:8, turns };
 }
 
-export function fitLegacyCuffs(source, opening, name) {
+export function fitLegacyCuffs(source, opening, name, { fitSleeves = false } = {}) {
   const roll = fitLegacyCuffMotion(source, name);
-  const fitted = extendLegacyCuffs(source, opening, roll);
+  const fitted = extendLegacyCuffs(source, opening, roll, fitSleeves);
   const point = new Vector3(), normal = new Vector3(), tangent = new Vector3();
   const read = (v, field, i) => v.set(field.get(i), field.get(i,1), field.get(i,2));
   for (const name of ['Body', 'GiJacket', 'GiPantsMesh']) {
@@ -565,12 +610,15 @@ export function fitLegacyCuffs(source, opening, name) {
             target.normal.set(i,k,normal.getComponent(k));
             target.tangent.set(i,k,tangent.getComponent(k));
           }
-          // Only the opening has intermediate cloth controls at the elbows
-          // and knees. Transfer the single-bone rims, keeping legacy bends.
+          // The opening has different cloth controls at the elbows and
+          // knees. Transfer the single-bone rims, keeping legacy bends.
           if (name === 'Body') cuffWeights(ref, target, i, fitted.turns.get(role));
           else if (ref.weights.get(i) === 1) transferWeights(ref, target, i);
         }
         bounds.expandByPoint(read(point, target.pos, i));
+      }
+      if (fitSleeves && name === 'GiJacket') {
+        sleeveWeights(opening, ref, target, fitted.turns.get(role).elbows);
       }
       target.bounds.min = bounds.min.toArray();
       target.bounds.max = bounds.max.toArray();

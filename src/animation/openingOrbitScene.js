@@ -6,6 +6,7 @@ import {
 import { animationCastPath, animationSkinTone } from '../unreal/animationCast.js';
 import { openingFacialHair } from '../unity/castAppearance.js';
 import { fitOpeningHair } from './openingHair.js';
+import { prepareOpeningSleeves } from './openingSleeves.js';
 import { blendOpeningSkin } from './openingSkin.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -104,6 +105,7 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let model;
   let mixer;
+  let updateSleeves;
   let action;
   let radius;
   let state = 'loading';
@@ -126,7 +128,10 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
   function tick(time) {
     frame = 0;
     if (!isReady() || state !== 'playing' || document.hidden) return;
-    if (lastFrame) mixer.update((time - lastFrame) / 1000);
+    if (lastFrame) {
+      mixer.update((time - lastFrame) / 1000);
+      updateSleeves();
+    }
     lastFrame = time;
     render();
     if (state === 'playing') frame = requestAnimationFrame(tick);
@@ -187,13 +192,14 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
     if (!gltf.animations[0]?.duration) throw new Error('3D opening has no animation');
     fitOpeningHair(model);
     dressPlayers(model, performerSide, face, rivalFace, whiteTone, blueTone);
+    updateSleeves = prepareOpeningSleeves(model);
     mixer = new AnimationMixer(model);
     action = mixer.clipAction(gltf.animations[0]);
     action.setLoop(LoopOnce, 1);
     action.clampWhenFinished = true;
     action.play();
     mixer.setTime(0);
-    model.updateMatrixWorld(true);
+    updateSleeves();
     const bounds = new Box3().setFromObject(model, true);
     if (bounds.isEmpty()) throw new Error('3D opening has no visible geometry');
     bounds.getCenter(controls.target);
