@@ -105,7 +105,9 @@ const [name,file,mode]=process.argv.slice(1);
 const ref=unpackGlb(readFileSync('public/assets/orbit/straight-arm-lock-opening.glb'));
 const model=fitLegacyGarments(readFileSync('public/animations/bjj/'+name),ref,name);
 const keys=mode==='provisional'?JSON.parse(readFileSync(file+'.keys','utf8')):undefined;
-writeFileSync(file,(mode==='bake'?model:fitLegacyContacts(model,name,keys,{fitSkin:mode!=='planted'})).bytes);
+// Provisional tracks solve the paired pose before the self-contact pass.
+const options={fitSkin:mode!=='planted',fitArms:mode==='check'};
+writeFileSync(file,(mode==='bake'?model:fitLegacyContacts(model,name,keys,options)).bytes);
 """
     subprocess.run(
         [

@@ -48,7 +48,8 @@ export default function animationCastModels() {
   for (const path of ['assets/unreal-athlete/animated-heads','assets/unreal-athlete/face-angles',
     'assets/unreal-athlete/film-head-angles','assets/unreal-athlete/facial-hair-geometry','assets/unreal-athlete/facial-hair','assets/unreal-athlete/facial-hair-angles','assets/clip-face-tracks','assets/orbit']) addTree(resolve(root,path));
   for (const file of ['./vite_animation_cast.mjs','./animation_cast_models.mjs','./legacy_shoulders.mjs',
-    './legacy_contacts.mjs','./legacy_contacts.json','./legacy_held_skin.json','./readPairedPose.mjs','../src/unreal/animationCast.js','../src/unreal/animationSkinColors.json']) {
+    './legacy_contacts.mjs','./legacy_contacts.json','./legacy_held_skin.json','./legacy_self_contacts.json',
+    './readPairedPose.mjs','../src/unreal/animationCast.js','../src/unreal/animationSkinColors.json']) {
     fingerprint.update(readFileSync(new URL(file,import.meta.url)));
   }
   fingerprint.update(readFileSync(new URL('../public/jiuquest-cast-worker.js',import.meta.url)));

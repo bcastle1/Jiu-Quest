@@ -92,6 +92,7 @@ def camera(asset, vertices, motion, slug):
 def main():
     from gi_contact import PairedSleeves
     from gi_hair import PairedHair
+    from gi_self_contact import clear_arms
     from technique_contacts import PairedContacts
     from gi_grips import Grips
     from library_style import add_eyes
@@ -160,6 +161,7 @@ def main():
         share_wrist_twist(rig, palette, slug)
         fit_cuff_contacts(palette, slug, sleeves.sleeves)
         palette = opponents.fit(palette, slug)
+        palette = clear_arms(opponents, palette, slug)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

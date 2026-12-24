@@ -235,6 +235,44 @@ for (const move of ['double_leg', 'trap_roll_escape']) {
   });
 }
 
+test('Classic hands and sleeves stay outside their own jacket, legs and opposite arm', () => {
+  const jacket = mesh(opening, 'UpperGiJacket').positions;
+  const pants = mesh(opening, 'UpperGiPantsMesh').positions;
+  const body = mesh(opening, 'UpperBody').positions;
+  for (const [move, keys] of [
+    ['standing_stance', [0]], ['armbar', [4, 56.5, 76]], ['double_leg', [56, 64, 85.75, 96]],
+    ['trap_roll_escape', [32, 68, 104.5]], ['triangle_choke', [28, 52, 72, 108]],
+    ['rear_naked_choke', [24, 56, 68.5, 84, 96]],
+  ]) {
+    const { model, clip } = published(move);
+    const frames = keys.map(key => clip.sample(clip.subframeTimes[4*key]));
+    for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
+      const cloth = mesh(model, role + 'GiJacket'), skin = mesh(model, role + 'Body');
+      // Leave out the stitched underarm where the sleeve joins the torso.
+      const trunk = [
+        patch(cloth, jacket, x => Math.abs(x) < .195),
+        patch(skin, body, (x,y) => Math.abs(x) < .19 && y > .85),
+        patch(mesh(model, role + 'GiPantsMesh'), pants, () => true),
+      ];
+      const arms = [-1, 1].map(side => [
+        patch(cloth, jacket, x => side*x > .364),
+        patch(skin, body, x => side*x > .45),
+      ]);
+      for (const [i, world] of frames.entries()) {
+        const pose = cloth.bones.map(({ id, bind }) => world[id].clone().multiply(bind));
+        const targets = trunk.map(part => part(pose));
+        for (const side of arms) {
+          const parts = side.map(part => part(pose));
+          for (const arm of parts) for (const target of targets) {
+            assert.ok(!intersects(arm, target), move + ' ' + role + ' self contact at ' + keys[i]);
+          }
+          targets.push(...parts);
+        }
+      }
+    }
+  }
+});
+
 test('opponents clear one another at the tightest Classic contacts and during transitions', () => {
   const hand = side => ['Body', x => side * x > .50];
   const sleeve = side => ['GiJacket', x => side * x > .42];

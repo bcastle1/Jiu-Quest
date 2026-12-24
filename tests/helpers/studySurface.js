@@ -22,13 +22,14 @@ export function geometry(name) {
 
 // Partition each garment once in bind space, then refit the boxes to the
 // actual posed vertices. A shared triangle can only cross a nearby patch.
-export function mesh(name, { drape = false } = {}) {
+export function mesh(name, { drape = false, select } = {}) {
   const { count, v, joints, indices } = geometry(name);
   const faces = [];
   for (let i = 0; i < indices.length; i += 3) {
     const center = [0, 1, 2].map(k =>
       v[indices[i]*13+k] + v[indices[i+1]*13+k] + v[indices[i+2]*13+k]);
-    faces.push({ i, center });
+    // Optional panel selection uses each triangle's bind-space centre in cm.
+    if (!select || select(center[0]/3, center[1]/3, center[2]/3)) faces.push({ i, center });
   }
   const order = new Uint32Array(indices.length);
   let end = 0;
@@ -57,7 +58,9 @@ export function mesh(name, { drape = false } = {}) {
     return node;
   }
 
+  assert.ok(faces.length, 'empty mesh selection for ' + name);
   const root = build(faces);
+  const active = select && Uint32Array.from(new Set(order.subarray(0, end)));
   const points = drape ? new Float32Array(count * 3) : new Float64Array(count * 3);
   // Use the same jacket panels and elbow offsets as prepareSleeves. Only
   // vertex positions are needed here, so skip the lighting normals.
@@ -92,7 +95,8 @@ export function mesh(name, { drape = false } = {}) {
   function skin(m, pressure) {
     const left = sleeves && sleeveBend(m, 0, 1, pressure?.[0]);
     const right = sleeves && sleeveBend(m, 0, -1, pressure?.[1]);
-    for (let i = 0; i < count; i++) {
+    for (let p = 0; p < (active ? active.length : count); p++) {
+      const i = active ? active[p] : p;
       const j = 13*i, x = v[j], y = v[j+1], z = v[j+2];
       let px = 0, py = 0, pz = 0;
       for (let k = 0; k < 4; k++) {

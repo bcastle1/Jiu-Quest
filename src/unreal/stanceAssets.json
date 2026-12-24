@@ -1,11 +1,11 @@
 {
   "files": {
-    "wrestling": "stance-wrestling-c93f699a2cf4.gz.bin",
-    "boxing": "stance-boxing-ff9c8774ab5e.gz.bin",
-    "karate": "stance-karate-d02631d5e958.gz.bin",
-    "muay_thai": "stance-muay_thai-ac27dd58acf4.gz.bin",
-    "sambo": "stance-sambo-11d1d1e7ec92.gz.bin",
-    "greeting": "stance-greeting-3cba2f2ef8f2.gz.bin"
+    "wrestling": "stance-wrestling-6c1e44774c55.gz.bin",
+    "boxing": "stance-boxing-62dd96997781.gz.bin",
+    "karate": "stance-karate-a46248257368.gz.bin",
+    "muay_thai": "stance-muay_thai-b11a5169de9d.gz.bin",
+    "sambo": "stance-sambo-543dcfd695c4.gz.bin",
+    "greeting": "stance-greeting-feaec0b1cede.gz.bin"
   },
   "fps": 24,
   "spacing": 87,
