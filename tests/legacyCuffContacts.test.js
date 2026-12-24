@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Box3, Matrix4, Ray, Vector3 } from 'three';
 import { unpackGlb } from '../tools/animation_cast_models.mjs';
+import { fitLegacyShoulders } from '../tools/legacy_shoulders.mjs';
 import { readPairedPose } from '../tools/readPairedPose.mjs';
 import animationCastModels from '../tools/vite_animation_cast.mjs';
 
@@ -141,6 +142,50 @@ test('Classic keeps the sleeve clear inside the elbow from standing guard to the
           }
         }
       }
+    }
+  }
+});
+
+test('Classic Rear Naked Choke keeps both forearms clear of the shoulders without moving the grip', () => {
+  const { model, clip } = published('rear_naked_choke');
+  const source = readFileSync(new URL('../public/animations/bjj/rear_naked_choke.glb', import.meta.url));
+  const original = readPairedPose(fitLegacyShoulders(source));
+  assert.deepEqual(clip.subframeTimes, original.subframeTimes);
+  const jacket = mesh(model, 'JQ_Defender_GiJacket'), body = mesh(model, 'JQ_Defender_Body');
+  const { positions, faces } = mesh(opening, 'UpperGiJacket');
+  const skin = mesh(opening, 'UpperBody').positions;
+
+  // Follow both layers from the cuffs to the neckline. The torso occupies
+  // the same bind-space band as the shoulder but is a separate panel.
+  const edges = Array.from({ length: positions.length / 3 }, () => []);
+  for (let i = 0; i < faces.length; i += 3) {
+    const [a, b, c] = faces.subarray(i, i+3);
+    edges[a].push(b);
+    edges[b].push(c);
+    edges[c].push(a);
+  }
+  const sleeve = new Set();
+  for (let i = 0; i < edges.length; i++) if (Math.abs(positions[3*i]) > .5) sleeve.add(i);
+  for (const i of sleeve) for (const j of edges[i]) sleeve.add(j);
+  const arms = [-1, 1].map(side => ({
+    side,
+    shoulder: patch(jacket, positions, (x,y,z,i) => sleeve.has(i) && side*x > 0 && side*x < .38),
+    forearm: patch(jacket, positions, x => side*x > .49),
+    wrist: patch(body, skin, x => side*x > .45 && side*x < .7165),
+  }));
+  assert.deepEqual(body.bones, jacket.bones);
+  for (const time of clip.subframeTimes) {
+    const world = clip.sample(time), authored = original.sample(time);
+    // The added tracks belong to the gi alone. Compare both full skeletons,
+    // including every finger and wrist, against the Classic pose before dressing it.
+    for (const { joints } of original.gltf.skins) for (const id of joints) {
+      assert.ok(world[id].equals(authored[id]), original.gltf.nodes[id].name + ' at ' + time);
+    }
+    const pose = jacket.bones.map(({ id, bind }) => world[id].clone().multiply(bind));
+    for (const { side, shoulder, forearm, wrist } of arms) {
+      const cap = shoulder(pose), label = ' side ' + side + ' at ' + time;
+      assert.ok(!intersects(forearm(pose), cap), 'forearm cloth enters the shoulder' + label);
+      assert.ok(!intersects(wrist(pose), cap), 'wrist enters the shoulder' + label);
     }
   }
 });
