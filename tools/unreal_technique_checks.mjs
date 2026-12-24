@@ -376,7 +376,11 @@ async function exchange(page, move, unity, own = true, start = arenaStart(move))
   await group.locator('button:not([disabled])').first().waitFor();
   const choices = group.locator('button');
   const offered = await choices.evaluateAll((list) => list.map((button) => ({ name: button.querySelector('span')?.textContent ?? '', disabled: button.disabled })));
-  const pick = offered.findIndex((choice) => !choice.disabled && (choice.name === move.name) === own);
+  // Keep the seeded rival's matchup independent of presentation order. A
+  // mastered RotoEdge takedown can now appear before Protect Your Position.
+  const target = own ? move : allMoves.find(candidate => candidate.id !== move.id
+    && offered.some(choice => !choice.disabled && choice.name === candidate.name));
+  const pick = offered.findIndex(choice => !choice.disabled && choice.name === target?.name);
   assert.ok(pick >= 0, `${own ? move.name : `a technique other than ${move.name}`} is on offer (${offered.map((choice) => choice.name).join(', ')})`);
   await choices.nth(pick).click();
   await page.locator('.sequence-panel .order-stack').waitFor();
