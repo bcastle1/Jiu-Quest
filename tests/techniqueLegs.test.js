@@ -25,7 +25,15 @@ const windows = {
   ],
   'elbow-escape-fish-hook': [
     ['ARfoot', 'BRshin', 58, 75],
-    ['ALfoot', 'BRshin', 106, 185],
+    // The foot slides off the shin and brushes the edge of the knee.
+    // Exclude the kneecap when timing the release from the shin.
+    ['ALfoot', 'BRshin', 106, 195],
+    ['ALfoot', 'BRcalf', 179, 195],
+    ['ALfoot', 'BRcalf', 196, 207, -1.5],
+    ['ALfoot', 'BRknee', 199, 204],
+    ['ALfoot', 'BRshin', 205, 207, -1.5],
+    ['ALshin', 'BRshin', 179, 203],
+    ['ALshin', 'BRshin', 204, 207, -1.5],
     ['ARfoot', 'BRshin', 112, 118, -15],
     ['ALshin', 'Bwaist', 275, 323],
     ['ARshin', 'Bwaist', 275, 323],
@@ -132,6 +140,7 @@ function surface(id) {
   const pants = (lo, hi) => mesh('pants', { select: (x, y, z) => side*x > 0 && z > lo && z < hi });
   switch (region) {
     case 'foot': return [mesh('body', { select: (x, y, z) => side*x > 0 && z < 50 })];
+    case 'calf': return [pants(0, 53)];
     case 'shin': return [pants(0, 56)];
     case 'knee': return [pants(40, 72)];
     case 'thigh': return [pants(48, 98)];

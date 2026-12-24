@@ -3,6 +3,10 @@
 import gi_self_contact as sc
 import numpy as np
 import technique_contacts as tc
+from fish_hook_guard import fit_guard
+from fish_hook_plant import fit_plant
+from fish_hook_sweep import fit_sweep_support
+from fish_hook_tracks import fit_segment
 from guard_contacts import _ankles
 from scipy import sparse
 from scipy.spatial.transform import Rotation
@@ -27,6 +31,25 @@ def stabilize_fish(paired, src, ref, wardrobe):
     feet = rotation @ feet
     feet[:, :, 3] += ankle
     out[fr, 57:59] = feet
+    return _fit_shins(paired, out, ref, wardrobe)
+
+
+def _fit_shins(paired, src, ref, wardrobe):
+    """Follow both pairs of shins through the handoff and recovery of guard."""
+    planted = fit_plant(paired, src, ref, wardrobe)
+    out = fit_sweep_support(paired, planted, ref, wardrobe)
+    # Leave the hooked foot and its partner fixed from the first plant.
+    opening = fit_segment(paired, out, ref, wardrobe, closing=False)
+    out[:106] = opening[:106]
+
+    # Fit the crossed ankles first. The blue legs can then approach the
+    # recorded pose without displacing the locked feet or changing the grips.
+    guard = fit_guard(paired, src, ref, wardrobe)
+    end = fit_segment(paired, guard, ref, wardrobe, closing=True)
+    # The white leg starts to lift while the blue shin finishes its release.
+    # Superpose just the lead's lift over the three shared frames.
+    out[205:208, :65] += end[205:208, :65] - src[205:208, :65]
+    out[208:] = end[208:]
     return out
 
 

@@ -135,6 +135,9 @@ def main():
             raise ValueError(f"Invalid joint data in {slug}")
         # Measure the Fish Hook plant before cuff alignment changes the ankle.
         support_ref = palette.copy() if slug == "elbow-escape-fish-hook" else None
+        if support_ref is not None:
+            # Populate the knee and ankle seam pivots for the undressed leg targets.
+            cloth_rotations(rig, support_ref, LEGS)
         # Keep the authored mount synchronized with its opening orbit.
         if slug != MOUNT:
             fit_limb_pivots(rig, palette)
