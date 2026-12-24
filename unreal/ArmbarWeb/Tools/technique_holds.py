@@ -70,6 +70,38 @@ def _cover_head(src):
     part[:, idx] = hand
 
 
+def _fit_triangle_ankle(poses):
+    """Round the lead's right shin as it comes over the shoulder."""
+    f = np.arange(len(poses))
+    shin = poses[:, 61]
+    knee = np.array([-11.43051, -36.31002, 51.23683])
+    ankle = np.array([-11.43051, -41.45003, 5.64683])
+
+    # The paired contact solve shears the cuff nearly flat against the back.
+    # Recover part of its perpendicular section while retaining the leg's roll.
+    axis = unit(knee - ankle)
+    radial = np.column_stack(([1., 0., 0.], np.cross(axis, [1., 0., 0.])))
+    basis = shin[:, :, :3].astype(float)
+    direction = unit(basis @ axis)
+    x, y = (basis @ radial).transpose(2, 0, 1)
+    along = (x * direction).sum(axis=1, keepdims=True)
+    u = unit(x - along * direction + np.cross(y, direction))
+    section = np.stack([u, np.cross(direction, u)], axis=2)
+    change = 0.34 * (section - basis @ radial) @ radial.T
+
+    # Ease the cuff over the jacket, then clear the fingers as the grip
+    # closes. Keep the knee fixed and move the foot and toes together
+    # by the same offset as the ankle pivot, in Unreal centimetres.
+    shoulder = tc.ease(f, 173, 189) * tc.ease(f, 206, 195)
+    clearance = [1.8, -0.4, 2.1] + shoulder[:, None] * [-0.7, 1.7, -0.6]
+    weight = tc.ease(f, 144, 178)
+    change[:, :, 2] -= clearance / (knee[2] - ankle[2])
+    change *= weight[:, None, None]
+    shin[:, :, :3] += change
+    shin[:, :, 3] -= change @ knee
+    poses[:, 62:64, :, 3] += weight[:, None, None] * clearance[:, None]
+
+
 def fit_holds(paired, src, slug):
     if slug not in HOLDS:
         return src
@@ -81,7 +113,9 @@ def fit_holds(paired, src, slug):
         # the knee and cloth controls and the adjacent poses unchanged.
         result[193, 61:64] = 0.5 * src[193, 61:64] + 0.25 * (src[192, 61:64] + src[194, 61:64])
         _cover_head(result)
-        return _solve(paired, result, slug, HOLDS[slug][2:])
+        result = _solve(paired, result, slug, HOLDS[slug][2:])
+        _fit_triangle_ankle(result)
+        return result
     return _solve(paired, src, slug, HOLDS[slug])
 
 

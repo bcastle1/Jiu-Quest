@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { Ray, Vector3 } from 'three';
+import { Matrix3, Ray, Vector3 } from 'three';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
 import stances from '../src/unreal/stanceAssets.json' with { type: 'json' };
 
@@ -153,8 +153,10 @@ for (const [joint, side] of [[8,1], [32,-1], [57,1], [62,-1]]) {
           if (!(ratio > .48 && ratio < 1.25)) {
             assert.fail(`${name} frame ${row/(stride*12)} actor ${actor} ${label} width ratio ${ratio}`);
           }
+          const transfer = joint === 62 && actor === 0 && name === 'take-triangle-choke' && row >= 144*stride*12;
+          const maxStretch = arm ? 2 : transfer ? 1.5 : 1.6;
           for (const {a,b,len2} of edges) {
-            if (!(a.point.distanceToSquared(b.point) <= (arm ? 4 : 2.56)*len2 + 1e-8)) {
+            if (!(a.point.distanceToSquared(b.point) <= maxStretch**2 * len2 + 1e-8)) {
               assert.fail(`${name} frame ${row/(stride*12)} actor ${actor} ${label} stretches at the join`);
             }
           }
@@ -168,3 +170,22 @@ for (const [joint, side] of [[8,1], [32,-1], [57,1], [62,-1]]) {
     for (const [name,file] of Object.entries(stances.files)) check(name,fileBytes(file),0,67);
   });
 }
+
+test('Triangle Choke keeps the right shin round through the shoulder transfer and finish', () => {
+  const data = fileBytes(assets['take-triangle-choke']);
+  const frames = data.readUInt32LE(8), stride = data.readUInt32LE(24);
+  const poses = new Float32Array(data.buffer, data.byteOffset + 104 + frames*16, frames*stride*12);
+  // The ankle ring can keep its radius while tilting nearly flat along the
+  // leg. Divide volume by stretch along the bind shin to measure its section.
+  const axis = new Vector3(0, 5.14, 45.59).normalize();
+  assert.equal(frames, 257);
+  for (let f = 144; f < frames; f++) {
+    const p = (f*stride + 61)*12;
+    const shin = new Matrix3().set(
+      poses[p], poses[p+1], poses[p+2],
+      poses[p+4], poses[p+5], poses[p+6],
+      poses[p+8], poses[p+9], poses[p+10]);
+    const area = shin.determinant() / axis.clone().applyMatrix3(shin).length();
+    assert.ok(area > 0.60 && area < 1.2, `frame ${f + 1} right shin area ratio ${area}`);
+  }
+});

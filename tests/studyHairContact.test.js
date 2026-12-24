@@ -51,6 +51,21 @@ test('the loose bob clears both raised hairstyles through the Elevator Sweep tur
   }
 });
 
+test('the right cuff clears the partner’s hair as the Triangle Choke closes', () => {
+  const calf = mesh('pants', { select: (x, y, z) => x < 0 && z < 53 });
+  const cuts = ['hair-straight-bangs', 'hair-curly-bob'].map(name => mesh(name));
+  const bytes = load('take-triangle-choke'), frames = bytes.readUInt32LE(8);
+  const poses = new Float32Array(bytes.buffer, bytes.byteOffset + 104 + frames*16, frames*134*12);
+  for (let f = 144; f < frames; f++) {
+    const start = f*134*12;
+    calf.skin(poses.subarray(start));
+    for (const cut of cuts) {
+      cut.skin(poses.subarray(start + 65*12));
+      assert.ok(!crosses(calf, cut), `frame ${f + 1} cuff crossed ${cut.name}`);
+    }
+  }
+});
+
 test('posed hair clears both gis, hands and feet through every technique', () => {
   assert.ok(takes.length >= 20);
   assert.ok(takes.includes('take-guillotine-defense') && takes.includes('take-straight-armlock-mount'));
