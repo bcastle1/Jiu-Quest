@@ -14,7 +14,7 @@ The page is a static gallery. It never mounts the game, reads or writes saved pr
 
 ## Unreal athlete in the Fighter Creator (tintable stills)
 
-The Fighter Creator and Admin rival editor use **Unreal Athlete** for every fighter. The profile stage, roster, Arena scoreboard, Training and Insights show the selected athlete. Overview shows the active fighter above the title on phones and beside the title on wide desktop layouts. Illustrated position references and the Unity bridge use the nearest supported appearance where needed.
+The Fighter Creator and Admin rival editor use **Unreal Athlete** for every fighter. The profile stage, roster, Arena scoreboard, Training and Insights show the selected athlete. Overview shows the active fighter above the title on phones and beside the title on desktop layouts. Illustrated position references and the Unity bridge use the nearest supported appearance where needed.
 
 The picture is four still layers that the browser adds together:
 
@@ -82,7 +82,7 @@ The pants and belt layers are the published ones for every head, and all layers 
 **Where the chosen head shows.** It shows in every portrait and figure of the player's Unreal athlete. One component draws them all (`UnrealAthlete` in `src/components/UnrealAthlete.jsx`), so they follow a choice together:
 
 - The top bar shows it in the round portrait beside the fighter's name. Pages narrower than 360 pixels hide that portrait.
-- The Overview shows it in the round portraits of the roster, one for each saved fighter with its own head, and in the hero above the title on phones or beside it on wide desktop layouts.
+- The Overview shows it in the round portraits of the roster, one for each saved fighter with its own head, and in the hero above the title on phones or beside it on desktop layouts.
 - The Profile shows it on the stage and, on pages up to 760 pixels wide, on the two small copies in the Fighter Creator: the head beside Hair Color and Beard, and the figure beside the gi swatches.
 - Training shows it on the figure beside the proficiency test.
 - Insights shows it on the rank path.
@@ -408,11 +408,11 @@ The five cards are static illustrations generated using JiuQuest's Unreal face p
 
 `tools/import_showcase_cards.py` checks the source PNGs against `receipt.json` and publishes 900 × 1125 WebPs. `src/showcaseCards.data.js` records both the source and published hashes. `tests/showcaseCards.test.js` checks the files, dimensions and download sizes. `tools/test_showcase_cards.mjs` checks the cards and captions on desktop and phone layouts.
 
-## Stance pictures and the narrow hero (generated illustrations and an Unreal poster)
+## Stance pictures and the Overview portrait
 
 The Profile and Admin stance pickers use the same illustrations of the five available fighting stances on a dark studio mat. Each shows the published athlete wearing a white gi and white belt. The [Arena stance picker](unreal-stances.md) uses the same pictures. `src/unreal/stancePictures.data.js` pins the published files. `tests/unrealStancePictures.test.js` and `tools/test_unreal_athlete.mjs` cover the picker.
 
-On screens up to 760 pixels wide, Overview centers a head-and-shoulders portrait of the selected Unreal athlete above the title. It uses the same face, hair, jacket and emblem as Profile. On wider screens the athlete stands beside the headline when the hero is at least 700 pixels wide. Smaller desktop heroes use the side-view poster from the `standing_stance` clip behind the headline.
+On screens up to 760 pixels wide, Overview centers a head-and-shoulders portrait of the selected Unreal athlete above the title. It uses the same face, hair, jacket and emblem as Profile. On wider screens the selected fighter stands beside the headline, including when the roster and other panels reduce the space available.
 
 ## Ownership and integration seams
 

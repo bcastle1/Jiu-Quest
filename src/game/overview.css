@@ -55,56 +55,48 @@
 }
 
 @media (min-width: 761px) {
-  /* With a narrower stage the original stance poster takes the right side.
-     Its black upper field leaves room for the ink above both faces. */
-  .app-shell.jq-game .hero-stage.has-athlete {
+  .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop {
     background:
-      linear-gradient(90deg, #0a111c, transparent 58%),
-      linear-gradient(0deg, #070d15 0%, #070d15cf 27%, transparent 53%),
-      #000 var(--standing-stance-poster) calc(50% + 6.5rem) 0 / auto 98% no-repeat;
+      linear-gradient(105deg, #0c1522 0, #080e16ee 25%, #000 69%),
+      var(--jq-waves);
+  }
+  .app-shell.jq-game .hero-stage.has-athlete .hero-athlete {
+    --hero-athlete-x: var(--portrait-center);
+    mix-blend-mode: screen;
+  }
+  .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop::before {
+    content: "";
+    position: absolute;
+    top: -9%;
+    left: var(--portrait-center);
+    height: 91%;
+    aspect-ratio: 16 / 9;
+    transform: translateX(-50%);
+    background: var(--ink-art) center / cover;
+    mask-image: linear-gradient(0deg, transparent 18%, black 44%), linear-gradient(90deg, transparent, black 24% 82%, transparent);
+    mask-composite: intersect;
+    opacity: .83;
+  }
+  /* Keep the outstretched elbows clear of the title and the card edge. */
+  .app-shell.jq-game .hero-stage.has-athlete .hero-content {
+    max-width: min(34rem, 55cqw);
+  }
+  .app-shell.jq-game .hero-stage.has-athlete .hero-athlete .unreal-athlete {
+    height: min(166%, 92cqw);
   }
   @container jiuquest-hero (width < 700px) {
-    .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop {
-      background: linear-gradient(90deg, #090f19bb 22%, transparent 72%);
+    .app-shell.jq-game .hero-stage .hero-content {
+      padding-inline: 3cqw;
     }
-    .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: var(--ink-art) calc(50% + 6.5rem) 12% / auto 105% no-repeat;
-      mask-image: linear-gradient(#000b, transparent 62%);
-      mix-blend-mode: screen;
+    .app-shell.jq-game .hero-stage .hero-content h1 {
+      font-size: min(10cqw, 4.5rem);
     }
-  }
-  @container jiuquest-hero (min-width: 700px) {
-    .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop {
-      background:
-        linear-gradient(105deg, #0c1522 0, #080e16ee 25%, #000 69%),
-        var(--jq-waves);
+    .app-shell.jq-game .hero-stage .hero-metrics span:not(:last-child) {
+      margin-right: 1.5cqw;
+      padding-right: 1.5cqw;
     }
-    .app-shell.jq-game .hero-stage.has-athlete .hero-athlete {
-      --hero-athlete-x: var(--portrait-center);
-      mix-blend-mode: screen;
-    }
-    /* Keep the outstretched elbows clear of the title and the card edge. */
-    .app-shell.jq-game .hero-stage.has-athlete .hero-content {
-      max-width: min(34rem, 55cqw);
-    }
-    .app-shell.jq-game .hero-stage.has-athlete .hero-athlete .unreal-athlete {
-      height: min(166%, 92cqw);
-    }
-    .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop::before {
-      content: "";
-      position: absolute;
-      top: -9%;
-      left: var(--portrait-center);
-      height: 91%;
-      aspect-ratio: 16 / 9;
-      transform: translateX(-50%);
-      background: var(--ink-art) center / cover;
-      mask-image: linear-gradient(0deg, transparent 18%, black 44%), linear-gradient(90deg, transparent, black 24% 82%, transparent);
-      mask-composite: intersect;
-      opacity: .83;
+    .app-shell.jq-game .hero-stage .hero-metrics span:last-child {
+      flex-shrink: 0;
     }
   }
 }
@@ -388,13 +380,9 @@
   .app-shell.jq-game .hero-content h1 span { display: inline; }
   .app-shell.jq-game .hero-metrics small { text-wrap: balance; }
 
-  /* Keep the selected fighter above the headline, even on phones wide
-     enough to trigger the desktop hero's 700px container query. */
   .app-shell.jq-game .hero-stage.has-athlete {
-    container-name: none;
     --portrait-height: 56.25cqw;
     min-height: 0;
-    background: #05080b;
   }
   .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop {
     height: var(--portrait-height);

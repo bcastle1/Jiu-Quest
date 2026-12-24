@@ -50,7 +50,10 @@ test('Profile and Admin use the same Unreal stance pictures', () => {
   assert.equal(app.match(/<StancePicker\b/g)?.length, 2);
   assert.match(app, /className="unreal-stances"/);
   assert.match(app, /getImage=\{\(stance\) => unrealStanceArt\[stance\]\}/);
-  // On a narrow hero the Unreal athletes stand behind the headline.
-  assert.match(repoFile('src/main.jsx').toString('utf8'), /standingMediaUrl\('\/assets\/unreal-clips\/standing_stance\/fighter-side\.webp'\)/);
-  assert.match(repoFile('src/components/UnrealAthlete.css').toString('utf8'), /\.app-shell \.hero-stage\.has-athlete \{\s*background:[^}]*var\(--standing-stance-poster\)/);
+});
+
+test('Overview uses the active fighter without the standing clip poster', () => {
+  for (const path of ['src/main.jsx', 'src/components/UnrealAthlete.css', 'src/game/overview.css']) {
+    assert.doesNotMatch(repoFile(path).toString('utf8'), /standing-stance-poster|standing_stance\/fighter-side\.webp/);
+  }
 });

@@ -250,26 +250,13 @@
   display: none;
 }
 
-/* The hero measures itself, so the athlete appears only when there is room
-   beside the headline, whichever page layout is in use. */
 .app-shell .hero-stage.has-athlete {
   container: jiuquest-hero / inline-size;
+  background: #05080b;
 }
 
-/* A narrow hero has no room beside the headline, so the Unreal athletes stand
-   behind it: the poster of the standing-stance clip (its halfway frame), under the same
-   shading the classic hero art had. Browsers without container queries keep
-   this at every width. */
-.app-shell .hero-stage.has-athlete {
-  background:
-    linear-gradient(90deg, #09121bd6, #09121b8c 56%, #09121b33),
-    linear-gradient(0deg, #09121bd9, transparent 70%),
-    #000 var(--standing-stance-poster) 46% 12% / auto 125% no-repeat;
-}
-
-/* With room, the hero becomes the athlete's studio: black, lit by the aura,
-   the athlete from the head to the hands at the right. */
-@container jiuquest-hero (min-width: 700px) {
+/* Desktop keeps the fighter beside the headline. */
+@media (min-width: 761px) {
   .app-shell .hero-stage.has-athlete .dojo-backdrop {
     background: linear-gradient(90deg, #0a1016 0%, #05080b 40%, #000 58%);
   }
@@ -356,7 +343,7 @@
   display: none;
 }
 
-@container jiuquest-hero (min-width: 700px) {
+@media (min-width: 761px) {
   .app-shell .hero-stage.has-athlete .hero-athlete .unreal-preset-portrait {
     top: 50%;
     height: auto;

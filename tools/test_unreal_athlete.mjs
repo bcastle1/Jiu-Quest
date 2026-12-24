@@ -304,35 +304,29 @@ try {
   const desktop = await open({ viewport: { width: 1440, height: 1000 } }, stockRoster);
   await page.goto(`${base}/?engine=snapshot`);
 
-  // The Overview hero shows the athlete beside the headline when it has room.
-  // A wide window keeps this clear of the 700-pixel threshold whether or not
-  // the browser reserves space for a scrollbar.
-  await page.setViewportSize({ width: 1600, height: 1000 });
   const heroAthlete = page.locator('.hero-stage.has-athlete .hero-athlete .unreal-athlete');
-  await athleteReady(heroAthlete);
-  const hero = await page.evaluate(() => {
-    const right = (node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect().right; };
-    const figure = document.querySelector('.hero-athlete .unreal-athlete').getBoundingClientRect();
-    const stage = document.querySelector('.hero-stage').getBoundingClientRect();
-    return {
-      width: stage.width,
-      words: Math.max(right(document.querySelector('.hero-content h1')), right(document.querySelector('.hero-content p')), document.querySelector('.hero-metrics').getBoundingClientRect().right),
-      // The elbows span x=88 to x=831 in the 900-pixel Profile portrait.
-      body: figure.x + figure.width * 88 / 900,
-      insideRight: figure.x + figure.width * 831 / 900 <= stage.right,
-    };
-  });
-  assert.ok(hero.body >= hero.words, `the headline, summary and totals stay clear of the athlete (${JSON.stringify(hero)})`);
-  assert.equal(hero.insideRight, true, 'the athlete is not cut off at the right edge of the hero');
-  assert.equal(await fits(), true);
-  await capture('desktop-overview-hero', { fullPage: false });
-  await page.setViewportSize({ width: 1024, height: 1000 });
-  assert.equal(await page.locator('.hero-athlete').isVisible(), false, 'a hero without room beside the headline does not squeeze the athlete in');
-  const narrowHero = await heroArt();
-  assert.match(narrowHero, /unreal-clips\/standing_stance\/fighter-side\.webp/, 'a narrow hero shows the Unreal athletes behind the headline');
-  assert.doesNotMatch(narrowHero, /side-control\.png/);
-  await capture('desktop-overview-hero-narrow', { fullPage: false });
-  checks.push('Desktop Overview shows the athlete beside the headline when space allows and the standing poster behind it on narrower layouts.');
+  for (const width of [1600, 1024]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await athleteReady(heroAthlete);
+    assert.doesNotMatch(await heroArt(), /standing_stance|side-control\.png/);
+    const hero = await page.evaluate(() => {
+      const right = (node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect().right; };
+      const figure = document.querySelector('.hero-athlete .unreal-athlete').getBoundingClientRect();
+      const stage = document.querySelector('.hero-stage').getBoundingClientRect();
+      return {
+        width: stage.width,
+        words: Math.max(right(document.querySelector('.hero-content h1')), right(document.querySelector('.hero-content p')), document.querySelector('.hero-metrics').getBoundingClientRect().right),
+        // The elbows span x=88 to x=831 in the 900-pixel Profile portrait.
+        body: figure.x + figure.width * 88 / 900,
+        insideRight: figure.x + figure.width * 831 / 900 <= stage.right,
+      };
+    });
+    assert.ok(hero.body >= hero.words, `the headline, summary and totals stay clear of the athlete (${JSON.stringify(hero)})`);
+    assert.equal(hero.insideRight, true, 'the athlete is not cut off at the right edge of the hero');
+    assert.equal(await fits(), true);
+    await capture(width === 1600 ? 'desktop-overview-hero' : 'desktop-overview-hero-narrow', { fullPage: false });
+  }
+  checks.push('Desktop Overview shows the active athlete clear of the title and stats on wide and narrow screens.');
 
   for (const width of [760, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
