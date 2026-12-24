@@ -359,7 +359,7 @@ function App({ account }) {
   const [musicOn, setMusicOn] = useState(false);
   const selectedOpponent = store.npcs.find(npc => npc.id === store.selectedOpponentId) ?? store.npcs[0];
   const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
-  const announcer = useMatchAnnouncer(view === "combat" && combat.active && !combat.result);
+  const announcer = useMatchAnnouncer(view === "combat", combat);
   const arenaMode = combat.arenaMode ?? shared.defaultArenaMode;
 
   // A fresh visit uses the published default. A match in progress keeps its mode.

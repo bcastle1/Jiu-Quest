@@ -4,6 +4,7 @@ import { allMoves, positionLabels } from '../src/data/curriculum.js';
 import { hasRotoEdgeAnimation } from '../src/data/rotoEdge.js';
 import { defaultAdminSettings as settings } from '../src/storage.js';
 import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
+import { moveCall } from '../src/arena/matchCalls.js';
 import { npcResponses, playerOptions } from '../src/arena/positionActions.js';
 import { chooseResponse, scoreMove, settleExchange } from '../src/arena/exchange.js';
 import { resolveArenaClipPlayback } from '../src/unreal/techniqueIds.js';
@@ -42,12 +43,14 @@ test('limited training still allows a continuous positional chain to submission 
     state = continueWithBasic(state, 'arena-mount', options);
     assert.equal(state.position, 'mount-top');
     assert.equal(state.result.startedFrom, 'side-top');
+    assert.equal(moveCall(state.result).text, 'Player advances to mount.');
     assert.equal(resolveArenaClipPlayback(state.result), null);
     assert.equal(state.result.matchPlayerWins, null);
     state = continueWithBasic(state, 'arena-collar-choke', options);
     assert.equal(state.active, false);
     assert.equal(state.result.outcome, 'submission');
     assert.equal(state.result.winnerName, fighter.name);
+    assert.equal(moveCall(state.result), null);
     assert.deepEqual(options.unlockedMoves, [before]);
     assert.equal(settleExchange(state, turn), state, 'a second click cannot resolve a finished match');
   }
@@ -88,6 +91,7 @@ test('the first successful submission wins even after losing more than eight exc
   assert.equal(current.position, 'guard-bottom');
   assert.equal(current.result.startedFrom, 'mount-bottom');
   assert.equal(current.result.actorIsPlayer, false);
+  assert.equal(moveCall(current.result).text, 'Rival executes a trap and roll escape.');
   const sweep = byId('elevator-sweep');
   const lock = byId('straight-armlock-mount');
   const options = { unlockedMoves: [sweep, escape], arenaMoves: [sweep, escape, lock] };
@@ -121,6 +125,7 @@ test('resistance without a reply and a defended finish cannot announce a winner'
     order: [...choke.steps].reverse(),
   }, turn);
   assert.equal(resisted.result.move, null);
+  assert.equal(moveCall(resisted.result), null);
   assert.equal(resisted.result.animationSucceeded, false);
   assert.equal(resisted.result.finished, false);
   assert.equal(resisted.position, 'back-control');
@@ -130,6 +135,7 @@ test('resistance without a reply and a defended finish cannot announce a winner'
   assert.equal(defended.active, true);
   assert.equal(defended.result.animationSucceeded, false);
   assert.match(defended.result.headline, /No tap/);
+  assert.equal(moveCall(defended.result), null);
   assert.equal(defended.result.matchPlayerWins, null);
 });
 

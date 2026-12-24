@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { moveCall } from '../arena/matchCalls.js';
 import { announcerOn, playAnnouncement, saveAnnouncerSetting } from './matchAnnouncer.js';
 
-export function useMatchAnnouncer(opening) {
+export function useMatchAnnouncer(inArena, { active, phase, result }) {
+  const inMatch = inArena && active;
+  const previousSignal = useRef(null);
   const [enabled, setVoice] = useState(announcerOn);
   const [blocked, setBlocked] = useState(null);
   const stop = useRef(null);
@@ -12,22 +15,27 @@ export function useMatchAnnouncer(opening) {
     setBlocked(null);
   }, []);
 
-  useEffect(() => {
-    if (!opening) dismiss();
-  }, [opening, dismiss]);
   useEffect(() => () => stop.current?.(), []);
 
-  // Start from the actual button press, including Open Arena on Overview.
-  // Restoring a match or rendering its first exchange must never start audio.
-  function introduce(call) {
+  const announce = useCallback(call => {
     dismiss();
-    if (!enabled) return;
+    if (!enabled || !call) return;
     const retry = () => setBlocked(call);
     const audio = new Audio();
     audio.preload = 'none';
     audio.src = call.src;
     stop.current = playAnnouncement(audio, call.text, call.useDevice, retry);
-  }
+  }, [dismiss, enabled]);
+
+  // Announce only a newly settled exchange. Remember it even while muted
+  // or away, since the same result stays on the mat during the next choice.
+  useEffect(() => {
+    const signal = result?.animationSignal;
+    const fresh = signal && previousSignal.current !== signal;
+    previousSignal.current = signal;
+    if (!inMatch) dismiss();
+    else if (fresh && phase === 'result') announce(moveCall(result));
+  }, [inMatch, phase, result, announce, dismiss]);
 
   function setEnabled(next) {
     if (!next) dismiss();
@@ -35,5 +43,6 @@ export function useMatchAnnouncer(opening) {
     saveAnnouncerSetting(next);
   }
 
-  return { enabled, setEnabled, introduce, retry: opening && blocked ? () => introduce(blocked) : null };
+  // Introductions still start directly from the match-start button press.
+  return { enabled, setEnabled, introduce: announce, retry: inMatch && blocked ? () => announce(blocked) : null };
 }

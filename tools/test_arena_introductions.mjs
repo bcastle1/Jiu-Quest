@@ -9,7 +9,7 @@ import { loadState } from '../src/storage.js';
 const address = process.env.JIUQUEST_PREVIEW_URL;
 const server = address ? null : await createServer({
   configFile: false, cacheDir: 'node_modules/.vite-arena-introductions', esbuild: { jsx: 'automatic' },
-  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
+  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
 });
 let browser;
@@ -33,7 +33,7 @@ async function run(mobile) {
     if (request.method() !== 'GET') return route.abort();
     if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 0, availability } });
     if (url.origin !== new URL(origin).origin) return route.abort();
-    if (/^\/assets\/arena\/intro\/[\w-]+\.mp3$/.test(url.pathname)) return route.continue();
+    if (/^\/assets\/arena\/(?:intro|moves\/[\w-]+)\/[\w-]+\.mp3$/.test(url.pathname)) return route.continue();
     if (/\.(?:mp3|wav|ogg|m4a|jqm|flac|opus|aac|oga)$/i.test(url.pathname)) return route.abort();
     return route.continue();
   });
@@ -130,7 +130,7 @@ async function run(mobile) {
     await go('Overview');
     await press('Open Arena');
     await page.locator('.round-core').getByText('Exchange 2', { exact: true }).waitFor();
-    assert.deepEqual(await plays(), [ryu, ryu], 'Exchanges and resuming an ongoing match stay silent');
+    assert.deepEqual(await plays(), [ryu, ryu], 'Exchanges and resuming a match never repeat its introduction');
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await go('Arena');

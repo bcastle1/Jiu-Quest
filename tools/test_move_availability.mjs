@@ -15,7 +15,7 @@ const server = await createServer({
   // No release asset generators or dependency crawl are needed for these UI checks.
   configFile: false,
   esbuild: { jsx: 'automatic' },
-  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
+  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
   define: { 'import.meta.env.VITE_ADMIN_CODE_VERIFIER': JSON.stringify(verifier) },
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
   logLevel: 'error',

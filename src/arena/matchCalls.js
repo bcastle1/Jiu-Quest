@@ -40,6 +40,7 @@ const finishes = new Map([
   ['purple-omoplata', 'an omoplata chain'],
   ['purple-darce', "a D'Arce choke"],
   ['black-bow-arrow', 'a bow and arrow choke'],
+  ['arena-collar-choke', 'a cross collar choke'],
 ]);
 
 export function victoryCall({ name, side, moveId, technique }) {
@@ -53,4 +54,77 @@ export function victoryCall({ name, side, moveId, technique }) {
   const src = finish ? '/assets/arena/calls/' + (voice ?? role) + '/' + moveId + '.mp3'
     : '/assets/arena/victory-' + role + '.mp3';
   return { winner, text, src, useDevice: Boolean(named && (!voice || !finish)) };
+}
+
+// The phrases are spoken after the athlete's name. Keep the curriculum
+// labels and the detailed instructions independent of the commentary.
+const actions = new Map([
+  ['protect-position', 'protects the position'],
+  ['basic-punch', 'executes a straight punch'],
+  ['basic-kick', 'executes a front kick'],
+  ['basic-tackle', 'executes a mat tackle'],
+  ['trap-roll-escape', 'executes a trap and roll escape'],
+  ['trap-roll-punch-block', 'executes a trap and roll escape with a punch block'],
+  ['take-the-back-mount', 'takes the back'],
+  ['leg-hook-takedown', 'executes a leg hook takedown'],
+  ['establish-clinch', 'establishes clinch control'],
+  ['elevator-sweep', 'executes an elevator sweep'],
+  ['elbow-escape-mount', 'executes an elbow escape from mount'],
+  ['elbow-escape-fish-hook', 'executes an elbow escape with a fish hook'],
+  ['elbow-escape-heel-drag', 'executes an elbow escape with a heel drag'],
+  ['side-mount-to-full-mount', 'moves from side mount to full mount'],
+  ['body-fold-takedown', 'executes a body fold takedown'],
+  ['double-leg-takedown', 'executes a double leg takedown'],
+  ['double-ankle-sweep', 'executes a double ankle sweep from guard'],
+  ['pull-guard', 'pulls guard from standing'],
+  ['headlock-escape-2', 'executes headlock escape number two'],
+  ['standing-headlock-defense', 'executes a standing headlock defense'],
+  ['blocking-standing-punch-from-ground', 'blocks a standing punch from the ground'],
+  ['hook-sweep', 'executes a hook sweep takedown'],
+  ['rear-takedown', 'executes a rear takedown'],
+  ['haymaker-defense', 'executes a haymaker defense'],
+  ['take-back-guard-head-arm', 'secures head and arm control for the back take'],
+  ['take-back-guard-final-getup', 'finishes the back take from guard'],
+  ['guillotine-defense', 'executes a guillotine defense'],
+  ['elbow-escape-side', 'executes an elbow escape from side mount'],
+  ['twisting-arm-control', 'uses twisting arm control to reach modified mount'],
+  ['take-back-modified-mount', 'takes the back from modified mount'],
+  ['hip-toss', 'executes a hip toss'],
+  ['purple-x-guard-sweep', 'executes an X-guard sweep'],
+  ['brown-pressure-pass', 'executes an over-under pressure pass'],
+  ['brown-knee-cut', 'executes a knee cut chain'],
+  ['brown-crucifix', 'secures crucifix control'],
+  ['black-berimbolo', 'executes a berimbolo back take'],
+  ['black-leg-drag', 'executes a leg drag'],
+  ['arena-pass', 'passes to side control'],
+  ['arena-mount', 'advances to mount'],
+  ['arena-recover', 'recovers guard'],
+  ['arena-sweep', 'sweeps to the top'],
+  ['arena-back-escape', 'escapes back control'],
+  ['arena-turtle-escape', 'regains guard'],
+  ['arena-turtle-ride', 'secures back control'],
+  ['arena-back-to-mount', 'follows the turn to mount'],
+  ['arena-clinch-entry', 'drags the opponent into guard'],
+  ['arena-turn-in', 'turns into the clinch'],
+  ['arena-mat-return', 'guides the opponent to the mat'],
+]);
+
+export function moveCall(result) {
+  // Only the settled move belongs to the successful athlete. A defended
+  // attack or a hold against resistance leaves move empty. Position changes
+  // can succeed with no film, and submissions have their own victory call.
+  if (result?.outcome !== 'exchange' || result.finished || result.move?.isSubmission
+      || typeof result.actorIsPlayer !== 'boolean') return null;
+  const id = result.move?.id;
+  const phrase = actions.get(id);
+  if (!phrase) return null;
+  const name = cleanName(result.actorName);
+  const actor = name || (result.actorIsPlayer ? 'Your fighter' : 'Your opponent');
+  const voice = voices.get(name.toLowerCase());
+  const role = result.actorIsPlayer ? 'fighter' : 'opponent';
+  return {
+    text: actor + ' ' + phrase + '.',
+    src: '/assets/arena/moves/' + (voice ?? role) + '/' + id + '.mp3',
+    useDevice: Boolean(name && !voice),
+  };
 }

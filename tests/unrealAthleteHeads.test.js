@@ -122,7 +122,9 @@ test('loading and saving replaces restricted styles only on male profiles and ri
     assert.equal(state.fighters[0].athleteHairColor, 'blond');
     assert.ok(saveState({ ...state, fighters: [old, other], npcs: [other, old] }).ok);
     const saved = JSON.parse(values.get(STORAGE_KEY));
-    assert.deepEqual(saved.fighters.map(fighter => fighter.athleteHair), ['fringe', 'messy-bob']);
+    assert.deepEqual(saved.fighters.map(fighter => [fighter.id, fighter.athleteHair]), [
+      ['old', 'fringe'], ['other', 'messy-bob'], ['fighter-gus', 'curly-fade'],
+    ]);
     assert.deepEqual(saved.npcs.map(npc => npc.athleteHair), ['messy-bob', 'fringe']);
   });
 });

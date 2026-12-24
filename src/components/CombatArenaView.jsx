@@ -333,7 +333,7 @@ export default function CombatArenaView({
           {!showVictory && announcer && (
             <button type="button" className="ghost-button" aria-label="Match announcer"
               aria-pressed={announcer.enabled && !announcer.retry}
-              title={announcer.retry ? "Play fighter introductions" : announcer.enabled ? "Mute match announcer" : "Enable match announcer"}
+              title={announcer.retry ? "Play match announcement" : announcer.enabled ? "Mute match announcer" : "Enable match announcer"}
               onClick={announcer.retry ?? (() => announcer.setEnabled(!announcer.enabled))}>
               {announcer.enabled && !announcer.retry ? <Volume2 size={17} /> : <VolumeX size={17} />}Announcer
             </button>

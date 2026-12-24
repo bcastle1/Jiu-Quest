@@ -36,7 +36,7 @@ export function playAnnouncement(audio, text, useDevice, onBlocked, host = windo
   }
 
   // With no local English voice, the fallback still calls "Fight!" at
-  // the start or names the submission at the end.
+  // the start or names the move for the appropriate side of the mat.
   function playRecording() {
     if (!active || usingRecording) return;
     usingRecording = true;

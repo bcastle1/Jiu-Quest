@@ -8,7 +8,7 @@ import { allMoves } from '../src/data/curriculum.js';
 const address = process.env.JIUQUEST_PREVIEW_URL;
 const server = address ? null : await createServer({
   configFile: false, cacheDir: 'node_modules/.vite-arena-continuity', esbuild: { jsx: 'automatic' },
-  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
+  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
 });
 let browser;
