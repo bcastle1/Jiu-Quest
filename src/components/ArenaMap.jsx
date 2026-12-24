@@ -1,53 +1,58 @@
-import { useImperativeHandle, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowLeftRight, ChevronDown, GitFork, Trophy } from 'lucide-react';
-import { allMoves, positionLabels } from '../data/curriculum.js';
-import { isMoveVisible } from '../moveAvailability.js';
-import { createArenaState, getArenaPositionLabel, getPositionForSide, resolveArenaOutcome } from '../arena/outcome.js';
-import { matchingThreat, playerOptions } from '../arena/positionActions.js';
+import { useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { ArrowUp, ArrowLeft, ArrowRight, ArrowLeftRight, ChevronDown, GitFork, Trophy } from 'lucide-react';
+import { allMoves } from '../data/curriculum.js';
+import { getArenaPositionLabel as label, getPositionForSide } from '../arena/outcome.js';
+import { mapPositions as positions, techniqueMap } from '../arena/techniqueMap.js';
+import ArenaFlow from './ArenaFlow.jsx';
 import '../game/arenaMap.css';
 
-const positions = Object.keys(positionLabels);
 const alphabetic = [...allMoves].sort((a, b) => a.name.localeCompare(b.name));
-const stateAt = position => ({ ...createArenaState(position), npc: { belt: 'black' }, active: true, round: 2 });
-const label = position => getArenaPositionLabel(position);
 const opening = position => [{ position }];
-
-// Only show actual starting roles. A counter whose threat doesn't exist in
-// this curriculum cannot be used from a neutral position.
-function startsFor(move) {
-  return move.starts.filter(position => playerOptions(stateAt(position), [move], allMoves).includes(move));
-}
 
 export default function ArenaMap({ ref, availability, draft }) {
   const details = useRef(null);
   const origin = useRef(null);
+  const controls = useRef(null);
   const [expanded, setExpanded] = useState(false);
   const [path, setPath] = useState(() => opening('standing'));
   const [selected, setSelected] = useState(null);
   const [enabledOnly, setEnabledOnly] = useState(false);
   const { position, finish } = path.at(-1);
-  const state = stateAt(position);
-  const other = getPositionForSide(state, 'opponent');
-  const available = allMoves.filter(move => isMoveVisible(availability, move, 'arena'));
-  const enabled = playerOptions(state, available, available);
-  const catalog = playerOptions(state, allMoves, allMoves);
-  const rows = enabledOnly ? enabled : [...enabled, ...catalog.filter(move => !enabled.includes(move))];
-  const selectedStarts = selected ? startsFor(selected) : [];
+  const other = getPositionForSide(position, 'opponent');
+  const graph = useMemo(() => expanded ? techniqueMap(availability) : {}, [expanded, availability]);
+  const rows = graph[position]?.filter(edge => !enabledOnly || edge.enabled) ?? [];
+  const startsFor = (move, only) => move.starts.filter(from =>
+    graph[from]?.some(edge => edge.move === move && (!only || edge.enabled)));
+  const selectedStarts = selected ? startsFor(selected, enabledOnly) : [];
+  const inspected = rows.find(edge => edge.move === selected);
 
-  function inspect(move) {
+  function inspect(move, from) {
     setSelected(move);
     if (!move) return;
-    setEnabledOnly(false);
-    const starts = startsFor(move);
-    setPath(opening(starts.includes(position) ? position : starts[0] ?? position));
+    if (!from) setEnabledOnly(false);
+    if (from === position && !finish) return;
+    const starts = startsFor(move, false);
+    setPath(opening(from ?? (starts.includes(position) ? position : starts[0] ?? move.starts[0])));
+  }
+
+  function setFilter(value) {
+    setEnabledOnly(value);
+    setSelected(null);
+  }
+
+  function showExplorer() {
+    requestAnimationFrame(() => {
+      controls.current?.focus({ preventScroll: true });
+      controls.current?.scrollIntoView({ block: 'start' });
+    });
   }
 
   useImperativeHandle(ref, () => ({
     show(move) {
       inspect(move);
+      setExpanded(true);
       details.current.open = true;
-      details.current.querySelector('summary').focus({ preventScroll: true });
-      details.current.scrollIntoView({ block: 'start' });
+      showExplorer();
     },
   }));
 
@@ -58,19 +63,18 @@ export default function ArenaMap({ ref, availability, draft }) {
     origin.current.scrollIntoView({ block: 'nearest' });
   }
 
-  function branch(move) {
-    const basic = move.type === 'position';
-    const threat = matchingThreat(move, state, allMoves);
-    const next = resolveArenaOutcome(state, move, 'fighter', { opposingMove: threat });
-    const holds = next.position === position;
-    const result = move.isSubmission ? 'Submission win' : holds ? 'Hold position' : label(next.position);
-    const status = basic ? 'Arena basic' : !isMoveVisible(availability, move, 'arena') ? 'Arena off'
-      : !enabled.includes(move) ? 'Attack off' : 'Arena on';
+  function follow({ move, position: next }) {
+    navigate([...path, { position: next, move, finish: move.isSubmission }]);
+  }
+
+  function branch(edge) {
+    const { move, threat, status, enabled, position: next } = edge;
+    const result = move.isSubmission ? 'Submission win' : next === position ? 'Hold position' : label(next);
     return (
       <li key={move.id}>
-        <button type="button" data-move-id={move.id} data-end-position={move.isSubmission ? 'finish' : next.position}
-          data-enabled={enabled.includes(move)} data-highlight={selected === move}
-          className="map-branch" onClick={() => navigate([...path, { position: next.position, move, finish: move.isSubmission }])}>
+        <button type="button" data-move-id={move.id} data-end-position={move.isSubmission ? 'finish' : next}
+          data-enabled={enabled} data-highlight={selected === move}
+          className="map-branch" onClick={() => follow(edge)}>
           <span className="map-branch-info">
             <strong>{move.name}</strong>
             <small>{status} · {threat ? `Counters ${threat.name}` : move.category}</small>
@@ -93,7 +97,17 @@ export default function ArenaMap({ ref, availability, draft }) {
         <ChevronDown size={20} aria-hidden="true" />
       </summary>
       {expanded && <div className="map-body">
-        <p>Follow a successful move to see the next position. Switch roles to explore the other fighter’s options.
+        <ArenaFlow graph={graph} setFilter={setFilter} onExplore={showExplorer} enabledOnly={enabledOnly} position={finish ? null : position} selected={inspected}
+          onMove={edge => { inspect(edge.move, edge.from); showExplorer(); }}
+          onPosition={start => { setSelected(null); setPath(opening(start)); showExplorer(); }} />
+        <div className="map-explorer" ref={controls} tabIndex={-1}>
+          <strong>Explore a position</strong>
+          <button type="button" className="ghost-button" onClick={() => {
+            details.current.querySelector('summary').focus({ preventScroll: true });
+            details.current.scrollIntoView({ block: 'start' });
+          }}><ArrowUp size={15} aria-hidden="true" /> Back to chart</button>
+        </div>
+        <p>Choose a move to follow its result. Switch roles to see the other fighter’s options.
           {' '}{draft ? 'Arena labels reflect your unpublished draft.' : 'Arena labels reflect the current settings.'}</p>
         <div className="map-controls">
           <label>Starting role
@@ -108,24 +122,26 @@ export default function ArenaMap({ ref, availability, draft }) {
             <select aria-label="Find a technique" value={selected?.id ?? ''}
               onChange={event => inspect(allMoves.find(move => move.id === event.target.value))}>
               <option value="">All techniques</option>
+              {selected?.type === 'position' && <option value={selected.id}>{selected.name}</option>}
               {alphabetic.map(move => <option key={move.id} value={move.id}>{move.name}</option>)}
             </select>
           </label>
           <label className="map-filter">
-            <input type="checkbox" checked={enabledOnly} onChange={event => {
-              setEnabledOnly(event.target.checked);
-              setSelected(null);
-            }} />
+            <input type="checkbox" checked={enabledOnly} onChange={event => setFilter(event.target.checked)} />
             Arena only
           </label>
         </div>
-        {selected && <div className="map-inspection">
+        {inspected && <div className="map-inspection" aria-live="polite">
           <strong>{selected.name}</strong>
           {selected.scenario && <p><em>{selected.scenario}</em></p>}
           <div className="map-starts">
-            <span>Works from</span>
+            <span>{inspected.threat ? 'Against ' + inspected.threat.name + ' from' : 'Works from'}</span>
             {selectedStarts.map(start => <button key={start} type="button" aria-pressed={position === start}
               onClick={() => setPath(opening(start))}>{label(start)}</button>)}
+            <ArrowRight size={17} aria-hidden="true" />
+            <button type="button" className="map-follow" onClick={() => follow(inspected)}>
+              {selected.isSubmission ? 'Submission win' : inspected.position === position ? 'Hold position' : label(inspected.position)}
+            </button>
           </div>
         </div>}
         {path.length > 1 && <ol className="map-path" aria-label="Sequence">

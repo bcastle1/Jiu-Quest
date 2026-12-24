@@ -38,20 +38,27 @@ async function checkMap(browser, mobile) {
 
   const press = target => mobile ? target.tap() : target.click();
   const map = page.locator('details.arena-map');
-  const summary = map.locator('summary').filter({ hasText: /Technique flow chart/i });
-  const position = map.getByLabel('Map position', { exact: true });
-  const find = map.getByLabel('Find a technique', { exact: true });
-  const enabledOnly = map.getByRole('checkbox', { name: 'Arena only' });
-  const branch = id => map.locator('button[data-move-id="' + id + '"]');
-  const button = name => map.getByRole('button', { name, exact: true });
-  const back = button('Back one move');
-  const switchRoles = button('Switch roles');
-  const publish = page.getByRole('button', { name: 'Publish changes' });
-  const screenshot = async state => {
+  const summary = map.locator(':scope > summary').filter({ hasText: /Technique flow chart/i });
+  const controls = map.locator('.map-controls');
+  const position = controls.getByLabel('Map position', { exact: true });
+  const find = controls.getByLabel('Find a technique', { exact: true });
+  const enabledOnly = controls.getByRole('checkbox', { name: 'Arena only', exact: true });
+  const branches = map.locator('.map-branches');
+  const branch = id => branches.locator('button[data-move-id="' + id + '"]');
+  const navigation = map.locator('.map-navigation');
+  const back = navigation.getByRole('button', { name: 'Back one move', exact: true });
+  const switchRoles = map.locator('.map-origin').getByRole('button', { name: 'Switch roles', exact: true });
+  const flow = map.locator('.arena-flow');
+  const flowOnly = flow.getByRole('checkbox', { name: 'Arena only', exact: true });
+  const allTransitions = flow.getByRole('checkbox', { name: 'Full chart', exact: true });
+  const flowMove = id => flow.locator('button[data-flow-move="' + id + '"]').first();
+  const flowPosition = role => flow.locator('button[data-flow-position="' + role + '"]').first();
+  const publish = page.locator('.availability-publish').getByRole('button', { name: 'Publish changes' });
+  const screenshot = async (state, target = map) => {
     if (!process.env.JIUQUEST_MAP_SCREENSHOTS) return;
     await page.evaluate(() => document.fonts.ready);
     if (!mobile) await page.mouse.move(0, 0);
-    await map.screenshot({ path: `tmp/arena-map-${mobile ? 'phone' : 'desktop'}-${state}.png`, animations: 'disabled' });
+    await target.screenshot({ path: `tmp/arena-map-${mobile ? 'phone' : 'desktop'}-${state}.png`, animations: 'disabled' });
   };
 
   async function at(expected) {
@@ -70,6 +77,88 @@ async function checkMap(browser, mobile) {
     await at(destination);
   }
 
+  async function checkPoster() {
+    await flow.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const phases = flow.locator('.flow-phase');
+    const headings = await phases.evaluateAll(nodes => nodes.map(node => {
+      const { left, top, right, bottom } = node.getBoundingClientRect();
+      return { text: node.innerText.toLowerCase().replace(/\s+/g, ' '), left, top, right, bottom };
+    }));
+    const labels = ['starting position', 'make your move', 'gain control', 'follow up or finish'];
+    assert.equal(headings.length, labels.length);
+    for (const [index, heading] of headings.entries()) {
+      assert.ok(heading.text.includes(labels[index]), heading.text);
+      const columns = mobile ? 2 : 4;
+      if (index % columns) {
+        assert.ok(Math.abs(heading.top - headings[index - 1].top) < 1, 'phase headings align within a row');
+        assert.ok(heading.left >= headings[index - 1].right - 1, 'phase headings do not overlap');
+      }
+      if (index >= columns) assert.ok(heading.top >= headings[index - columns].bottom - 1, 'phone legend wraps to two rows');
+    }
+    const clipped = await flow.evaluate(element => {
+      const { left, right } = element.getBoundingClientRect();
+      return [...element.querySelectorAll('button')].filter(button => {
+        const bounds = button.getBoundingClientRect();
+        return bounds.left < left - 1 || bounds.right > right + 1;
+      }).map(button => button.innerText);
+    });
+    assert.deepEqual(clipped, [], 'poster controls fit inside the chart');
+    assert.equal(await flowPosition('standing').getAttribute('aria-pressed'), 'true');
+    assert.equal(await flowMove('hip-toss').getAttribute('data-enabled'), 'true');
+    assert.equal(await flowMove('side-mount-to-full-mount').getAttribute('data-enabled'), 'false');
+    await screenshot('poster', flow);
+    const initialCount = await flow.locator('[data-flow-move]').count();
+    assert.equal(await flowMove('hook-sweep').count(), 0);
+    await press(allTransitions);
+    assert.ok(await flow.locator('[data-flow-move]').count() > initialCount);
+    assert.match(await flowMove('hook-sweep').innerText(), /hook sweep/i);
+    const chartMoves = await flow.locator('[data-flow-move]').evaluateAll(nodes => nodes.map(node => node.dataset.flowMove));
+    for (const move of allMoves) assert.ok(chartMoves.includes(move.id), move.name + ' appears in the full chart');
+    await at('standing');
+    await screenshot('full', flow);
+    await press(flowMove('standing-armlock'));
+    assert.equal(await find.inputValue(), 'standing-armlock');
+    await press(map.locator('.map-follow'));
+    assert.match(await map.locator('.map-origin').innerText(), /Submission win/i);
+    await press(back);
+    await press(flowOnly);
+    assert.ok(await enabledOnly.isChecked());
+    assert.equal(await flowMove('side-mount-to-full-mount').count(), 0);
+    await press(flowOnly);
+    assert.ok(!await enabledOnly.isChecked());
+    await press(allTransitions);
+    assert.equal(await flow.locator('[data-flow-move]').count(), initialCount);
+
+    // A role node should drive the same explorer as a manual position change.
+    await press(flowPosition('mount-bottom'));
+    await at('mount-bottom');
+    assert.equal(await flowPosition('mount-bottom').getAttribute('aria-pressed'), 'true');
+    assert.equal(await find.inputValue(), '');
+    assert.equal(await branch('trap-roll-escape').getAttribute('data-end-position'), 'guard-top');
+    assert.equal(await branch('hip-toss').count(), 0);
+    await press(map.locator('.map-explorer').getByRole('button', { name: 'Back to chart', exact: true }));
+    assert.ok(await summary.evaluate(node => node === document.activeElement));
+
+    // Selecting a move inspects the setup. Following the branch advances it.
+    const toss = allMoves.find(move => move.id === 'hip-toss');
+    await press(flowMove(toss.id));
+    await at('standing');
+    assert.equal(await find.inputValue(), toss.id);
+    assert.equal(await flowMove(toss.id).getAttribute('data-highlight'), 'true');
+    for (const role of ['standing', 'side-top']) {
+      assert.equal(await flowPosition(role).getAttribute('data-highlight'), 'true', role);
+    }
+    assert.equal(await map.locator('.map-inspection em').textContent(), toss.scenario);
+    assert.equal(await branch(toss.id).getAttribute('data-highlight'), 'true');
+    assert.equal(await branch(toss.id).getAttribute('data-end-position'), 'side-top');
+    await screenshot('hip-toss', flow);
+    await press(map.locator('.map-inspection').getByRole('button', { name: 'Top side control', exact: true }));
+    await at('side-top');
+    await press(back);
+    await at('standing');
+  }
+
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await press(page.locator('.corner-admin'));
   await page.getByLabel('Access code').fill(code);
@@ -82,14 +171,22 @@ async function checkMap(browser, mobile) {
   const options = await find.locator('option').evaluateAll(nodes => nodes.map(option => option.value).filter(Boolean));
   assert.deepEqual(options.sort(), allMoves.map(move => move.id).sort(), 'the finder includes every technique');
 
+  await checkPoster();
   await follow('hip-toss', 'side-top');
   const advance = branch('side-mount-to-full-mount');
   assert.match(await advance.innerText(), /Arena off/i);
   await press(enabledOnly);
+  assert.ok(await flowOnly.isChecked());
   assert.equal(await advance.count(), 0);
-  assert.equal(await map.locator('.map-branch[data-enabled="false"]').count(), 0);
+  assert.equal(await branches.locator('.map-branch[data-enabled="false"]').count(), 0);
+  assert.equal(await flow.locator('button[data-flow-move][data-enabled="false"]').count(), 0);
+  assert.equal(await flowMove('side-mount-to-full-mount').count(), 0);
+  assert.equal(await flowMove('arena-mount').getAttribute('data-enabled'), 'true');
   assert.equal(await branch('arena-mount').getAttribute('data-end-position'), 'mount-top');
+  await screenshot('enabled', flow);
   await press(enabledOnly);
+  assert.ok(!await flowOnly.isChecked());
+  assert.equal(await flowMove('side-mount-to-full-mount').getAttribute('data-enabled'), 'false');
   await follow('side-mount-to-full-mount', 'mount-top');
   await screenshot('mount');
   assert.equal(await branch('hip-toss').count(), 0, 'a mounted fighter cannot throw from standing');
@@ -111,9 +208,9 @@ async function checkMap(browser, mobile) {
   assert.equal(await branch(choke.id).getAttribute('data-highlight'), 'true');
   assert.equal(await branch(choke.id).getAttribute('data-end-position'), 'finish');
   await press(branch(choke.id));
-  assert.equal(await map.locator('.map-branch').count(), 0);
+  assert.equal(await branches.count(), 0);
   assert.ok((await map.locator('.map-origin').innerText()).includes(choke.name));
-  await map.getByText('Match complete', { exact: true }).waitFor();
+  await navigation.getByText('Match complete', { exact: true }).waitFor();
   await screenshot('finish');
   await press(back);
   await at('back-control');
@@ -134,29 +231,32 @@ async function checkMap(browser, mobile) {
 
   // A table shortcut opens the matching branch even when the chart is collapsed.
   await press(summary);
-  await press(page.getByRole('button', { name: 'Show Hip Toss in technique flow chart', exact: true }));
+  const table = page.getByRole('table', { name: 'Move availability', exact: true });
+  await press(table.getByRole('button', { name: 'Show Hip Toss in technique flow chart', exact: true }));
   await branch('hip-toss').waitFor();
   assert.equal(await find.inputValue(), 'hip-toss');
   await at('standing');
   assert.ok(await publish.isDisabled());
   const original = await branch('hip-toss').innerText();
-  await press(page.getByRole('switch', { name: 'Hip Toss in Arena', exact: true }));
+  await press(table.getByRole('switch', { name: 'Hip Toss in Arena', exact: true }));
   assert.ok(await publish.isEnabled());
   const draft = await branch('hip-toss').innerText();
   assert.notEqual(draft, original);
   assert.match(draft, /Arena off/i);
-  await press(page.getByRole('button', { name: 'Discard', exact: true }));
+  assert.equal(await flowMove('hip-toss').getAttribute('data-enabled'), 'false');
+  await press(page.locator('.availability-publish').getByRole('button', { name: 'Discard', exact: true }));
   assert.equal(await branch('hip-toss').innerText(), original);
+  assert.equal(await flowMove('hip-toss').getAttribute('data-enabled'), 'true');
 
   // Every technique must be traceable from its role, including hidden previews.
   const seen = new Set();
   for (const role of Object.keys(positionLabels)) {
     await position.selectOption(role);
     await at(role);
-    const branches = await map.locator('.map-branch').evaluateAll(nodes =>
+    const entries = await branches.locator('.map-branch').evaluateAll(nodes =>
       nodes.map(node => [node.dataset.moveId, node.dataset.endPosition]));
-    assert.ok(branches.length, role + ' has a continuation');
-    for (const [id, end] of branches) {
+    assert.ok(entries.length, role + ' has a continuation');
+    for (const [id, end] of entries) {
       const move = allMoves.find(item => item.id === id);
       if (!move) {
         assert.ok(id.startsWith('arena-') && (end === 'finish' || Object.hasOwn(positionLabels, end)), id);
