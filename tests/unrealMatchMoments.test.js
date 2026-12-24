@@ -1054,7 +1054,6 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
   './StancePicker.jsx': standInComponent('StancePicker'),
   './UnrealAthlete.jsx': standInComponent('UnrealAthlete'),
   '../unity/bridge.js': repoModule('src/unity/bridge.js'),
-  '../unreal/athlete.js': repoModule('src/unreal/athlete.js'),
   '../unreal/matchMoments.js': momentsInThatList,
   '../unreal/stances.js': repoModule('src/unreal/stances.js'),
   '../unreal/techniqueIds.js': repoModule('src/unreal/techniqueIds.js'),
