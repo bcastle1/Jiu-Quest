@@ -349,7 +349,7 @@ test('Classic keeps crossed feet clear of the opposite shin and pant leg', () =>
   }
 });
 
-test('Classic rear choke keeps the blocking hand on the sleeve and both heads clear', () => {
+test('Classic rear choke keeps the sleeve below the chin and the blocking hand on the sleeve', () => {
   const { model, clip } = published('rear_naked_choke');
   const body = mesh(opening, 'UpperBody').positions;
   const jacket = mesh(opening, 'UpperGiJacket').positions;
@@ -362,10 +362,13 @@ test('Classic rear choke keeps the blocking hand on the sleeve and both heads cl
     patch(mesh(model, 'JQ_Attacker_GiJacket'), jacket, x => x > .46),
   ];
   const heads = [attacker, defender].map(m => patch(m, body, skull));
+  const chin = patch(defender, body, (x, y, z) =>
+    Math.abs(x) < .027 && y > 1.478 && y < 1.53 && z > -.266);
+  const jawAndNeck = patch(defender, body, (x, y) => Math.abs(x) < .12 && y > 1.43);
   const arm = patch(mesh(model, 'JQ_Attacker_GiJacket'), jacket, x => x < -.44);
   const hands = patch(defender, body, x => Math.abs(x) > .7165);
   const collar = patch(mesh(model, 'JQ_Defender_GiJacket'), jacket, (x, y) => Math.abs(x) < .18 && y > 1.39);
-  for (const key of [0, 54, 78.75, 79.25, 85, 96, 110, 119]) {
+  for (const key of [0, 33.5, 50, 54, 62, 69, 75.5, 78.75, 79.25, 85, 96, 110, 119]) {
     const world = clip.sample(clip.subframeTimes[4 * key]);
     const [a, b] = [attacker, defender].map(m =>
       m.bones.map(({ id, bind }) => world[id].clone().multiply(bind)));
@@ -373,6 +376,15 @@ test('Classic rear choke keeps the blocking hand on the sleeve and both heads cl
     const throat = neck(a);
     for (const part of supportArm) assert.ok(!intersects(throat, part(a)), 'support arm crosses neck' + label);
     assert.ok(!intersects(heads[0](a), heads[1](b)), 'heads cross' + label);
+    assert.ok(!intersects(sleeve, jawAndNeck(b)), 'forearm clips the jaw or neck' + label);
+    if (key >= 50) {
+      // Measure under the moving chin. The elbow can rise beside the cheek.
+      const jaw = chin(b).box;
+      const center = (jaw.min.x + jaw.max.x) / 2;
+      const across = sleeve.vertices.filter(({ point }) => Math.abs(point.x - center) < .025);
+      const top = Math.max(...across.map(({ point }) => point.y));
+      assert.ok(top <= jaw.min.y && top >= jaw.min.y - .025, 'sleeve misses the chin line' + label);
+    }
     assert.ok(!intersects(sleeve, collar(b)), 'sleeve cuts through lapel' + label);
     assert.ok(!intersects(sleeve, grip), 'grip cuts through sleeve' + label);
     assert.ok(grip.vertices.some(v => sleeve.vertices.some(w => v.point.distanceToSquared(w.point) < .025**2)),
