@@ -330,8 +330,24 @@ try {
   assert.match(narrowHero, /unreal-clips\/standing_stance\/fighter-side\.webp/, 'a narrow hero shows the Unreal athletes behind the headline');
   assert.doesNotMatch(narrowHero, /side-control\.png/);
   await capture('desktop-overview-hero-narrow', { fullPage: false });
+  checks.push('Desktop Overview shows the athlete beside the headline when space allows and the standing poster behind it on narrower layouts.');
+
+  for (const width of [760, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.doesNotMatch(await heroArt(), /standing_stance/, 'the phone hero removes the two-fighter poster');
+    await heroAthlete.waitFor({ state: 'visible' });
+    const portrait = await page.locator('.hero-athlete').boundingBox();
+    const figure = await heroAthlete.boundingBox();
+    const title = await page.locator('.dashboard-kicker').boundingBox();
+    assert.ok(Math.abs(figure.x + figure.width / 2 - portrait.x - portrait.width / 2) < 1, 'the selected athlete is centered');
+    assert.ok(figure.y >= portrait.y && figure.y + figure.height * POINTS.chest[1] < portrait.y + portrait.height,
+      'the portrait includes the head and jacket');
+    assert.ok(portrait.y + portrait.height <= title.y, 'the portrait stays above the title');
+    assert.ok(await fits(), `the ${width}px Overview fits the screen`);
+    await capture(`phone-overview-hero-${width}`, { fullPage: false });
+  }
+  checks.push('At 760, 390 and 320 pixels Overview centers the fighter portrait above the title.');
   await page.setViewportSize({ width: 1440, height: 1000 });
-  checks.push('The Overview hero shows the athlete clear of the headline when the hero is wide enough, and the Unreal standing-stance picture behind the headline when it is not.');
 
   await nav('Profile');
   await page.getByRole('heading', { level: 1, name: 'Fighter Creator', exact: true }).waitFor();

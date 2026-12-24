@@ -381,33 +381,41 @@
   .app-shell.jq-game .hero-content h1 span { display: inline; }
   .app-shell.jq-game .hero-metrics small { text-wrap: balance; }
 
-  /* Hero: both athletes in full above the words. Same picture URL as the base rule. */
+  /* Keep the selected fighter above the headline, even on phones wide
+     enough to trigger the desktop hero's 700px container query. */
   .app-shell.jq-game .hero-stage.has-athlete {
+    container-name: none;
+    --portrait-height: 56.25cqw;
     min-height: 0;
-    background: #05080b var(--standing-stance-poster) 50% 0 / 100% auto no-repeat;
+    background: #05080b;
   }
   .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop {
-    background: linear-gradient(180deg, rgba(5, 8, 11, 0) 52cqw, #05080b 56.25cqw);
+    height: var(--portrait-height);
+    background: var(--ink-art) center -6cqw / 130% auto no-repeat;
+    mask-image: linear-gradient(black, #000b 42%, transparent 86%);
   }
-  .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop::before {
-    content: "";
+  .app-shell.jq-game .hero-stage.has-athlete .hero-athlete {
     position: absolute;
-    inset: 1cqw 0 auto;
-    height: 48cqw;
-    background: var(--ink-art) 50% 0 / 123% auto no-repeat;
+    inset: 0 0 auto;
+    height: var(--portrait-height);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    overflow: hidden;
+    pointer-events: none;
     mix-blend-mode: screen;
-    mask-image: linear-gradient(black, #000a 45%, transparent 85%);
+    mask-image: linear-gradient(black 72%, #000d 82%, transparent);
+  }
+  .app-shell.jq-game .hero-athlete .unreal-athlete {
+    height: 300%;
+    margin-top: 5.5cqw;
+  }
+  .app-shell.jq-game .hero-athlete .unreal-preset-portrait {
+    height: 90%;
   }
   .app-shell.jq-game .hero-stage.has-athlete .hero-content {
-    padding-top: calc(56.25cqw + 0.6rem);
+    padding-top: calc(var(--portrait-height) + 0.6rem);
   }
-  /* Not in the spec's 6.1 block (reported in the hand-off). The spec assumes
-     the hero is always narrower than 700px here, but in this one-column layout
-     it is the page width less 28px, so from about 728px to 760px the container
-     query in UnrealAthlete.css:127-141 shows the large hero athlete on top of
-     the picture and covers the second athlete. The picture is the hero at
-     every width in this range, so the extra figure stays hidden. */
-  .app-shell.jq-game .hero-stage.has-athlete .hero-athlete { display: none; }
   .app-shell.jq-game .hero-metrics {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
