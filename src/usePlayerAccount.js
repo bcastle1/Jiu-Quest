@@ -5,7 +5,8 @@ import { playerSync } from './playerSync.js';
 
 const sessionKey = 'jiuquest:session:v1';
 const fragment = new URLSearchParams(window.location.hash.slice(1));
-const recoveryKey = fragment.get('reset');
+const invitation = fragment.get('invite');
+const recoveryKey = invitation || fragment.get('reset');
 // Email links carry credentials only in the fragment. Remove it before
 // navigation, and never persist a recovery token or a Supabase session.
 if (recoveryKey || fragment.has('access_token') || fragment.has('error_code')) {
@@ -30,6 +31,7 @@ function guestEdited(guest) {
 
 export function usePlayerAccount() {
   const [enabled, setEnabled] = useState(false);
+  const [emailPaused, setEmailPaused] = useState(true);
   const [recovery, setRecovery] = useState(recoveryKey);
   const [session, setSession] = useState(null);
   const [sync, setSync] = useState({});
@@ -75,6 +77,7 @@ export function usePlayerAccount() {
     const request = token ? accountRequest('session', {}, token) : accountRequest('status');
     request.then(result => {
       if (canceled) return;
+      setEmailPaused(result.emailPaused === true);
       setEnabled(token ? true : result.enabled === true);
       if (token) enter({ ...result, token }, false);
     }).catch(error => {
@@ -126,15 +129,17 @@ export function usePlayerAccount() {
 
   return {
     enabled, user: session?.user, initial: session?.initial, queue: session?.queue, generation: session?.generation,
-    recovery: Boolean(recovery), notice, ...sync, retry,
-    async login(email, password) {
-      enter(await accountRequest('login', { email, password }), true);
+    recovery: Boolean(recovery), invitation: Boolean(invitation && recovery), emailPaused, notice, ...sync, retry,
+    async login(identifier, password) {
+      const identity = identifier.includes('@') ? { email: identifier } : { username: identifier };
+      enter(await accountRequest('login', { ...identity, password }), true);
     },
-    register: (email, password) => accountRequest('register', { email, password }),
+    register: (identifier, password) => accountRequest('register', identifier.includes('@')
+      ? { email: identifier, password } : { username: identifier, password }),
     requestReset: email => accountRequest('forgot', { email }),
     cancelRecovery: () => setRecovery(null),
     async resetPassword(password) {
-      const result = await accountRequest('reset', { password, tokenHash: recovery });
+      const result = await accountRequest(invitation ? 'accept-invite' : 'reset', { password, tokenHash: recovery });
       setRecovery(null);
       leave();
       return result;

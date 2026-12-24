@@ -1,9 +1,14 @@
 /* Keep player access alongside the active fighter at every screen width. */
-.app-shell.jq-game .topbar:has(> .player-account-trigger) {
+.app-shell.jq-game .topbar:has(> .player-account-actions) {
   grid-template-columns: minmax(max-content, 1fr) minmax(10rem, 15rem) auto auto minmax(9rem, 17rem);
 }
 
-.app-shell.jq-game .topbar > .player-account-trigger {
+.app-shell.jq-game .player-account-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.app-shell.jq-game .player-account-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -20,35 +25,50 @@
   white-space: nowrap;
 }
 
-.app-shell.jq-game .player-account-trigger[data-state="signed-in"] { border-color: #405269; color: #f2f5f8; }
+.app-shell.jq-game .player-account-trigger:is([data-state="signed-in"], [data-state="guest"]) { border-color: #405269; color: #f2f5f8; }
 .app-shell.jq-game .player-account-trigger[data-state="signed-in"] svg { color: var(--jq-jade); }
 .app-shell.jq-game .player-account-trigger[data-state="error"] { border-color: #ff5d6c; color: #ff99a4; }
-.app-shell.jq-game .topbar > .player-account-trigger:hover { border-color: var(--jq-gold); }
+.app-shell.jq-game .topbar .player-account-trigger:hover { border-color: var(--jq-gold); }
 
 @media (max-width: 980px) {
-  .app-shell.jq-game .topbar:has(> .player-account-trigger) {
-    grid-template-columns: max-content minmax(0, 1fr) 3.1rem auto minmax(0, 12rem);
+  .app-shell.jq-game .topbar:has(> .player-account-actions) {
+    grid-template-columns: max-content minmax(0, 1fr) auto auto minmax(0, 12rem);
   }
-  .app-shell.jq-game .topbar:has(> .player-account-trigger) > .player-track-select { grid-column: 5; min-width: 0; }
-  .app-shell.jq-game .topbar > .player-account-trigger { padding: 0; }
-  .app-shell.jq-game .player-account-trigger > span { display: none; }
+  .app-shell.jq-game .topbar:has(> .player-account-actions) > .player-track-select { grid-column: 5; min-width: 0; }
+  .app-shell.jq-game .player-account-trigger {
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 3px;
+    font-size: 11px;
+    line-height: 1;
+  }
+  .app-shell.jq-game .player-account-trigger .account-label-detail { display: none; }
 }
 
 @media (max-width: 760px) {
-  .app-shell.jq-game .topbar:has(> .player-account-trigger) {
-    grid-template-columns: auto minmax(0, 1fr) repeat(3, 44px);
+  .app-shell.jq-game .topbar:has(> .player-account-actions) {
+    grid-template-columns: auto minmax(0, 1fr) auto repeat(2, 44px);
   }
-  .app-shell.jq-game .topbar > .player-account-trigger { grid-column: 3; grid-row: 1; min-height: 44px; }
-  .app-shell.jq-game .topbar:has(> .player-account-trigger) > .music-toggle { grid-column: 4; }
+  .app-shell.jq-game .player-account-actions { grid-column: 3; grid-row: 1; }
+  .app-shell.jq-game .player-account-trigger { min-height: 44px; }
+  .app-shell.jq-game .topbar:has(> .player-account-actions) > .music-toggle { grid-column: 4; }
 }
 
-@media (max-width: 400px) {
-  .app-shell.jq-game .topbar:has(> .player-account-trigger) > .fighter-select {
+@media (max-width: 420px) {
+  .app-shell.jq-game .topbar:has(> .player-account-actions) > .fighter-select {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 3px;
     padding-inline: 5px;
   }
-  .app-shell.jq-game .topbar:has(> .player-account-trigger) > .fighter-select .mini-portrait { display: none; }
+  .app-shell.jq-game .topbar:has(> .player-account-actions) > .fighter-select .mini-portrait { display: none; }
+}
+
+@media (max-width: 359px) {
+  .app-shell.jq-game .topbar:has(> .player-account-actions) { gap: 3px; padding-inline: 4px; }
+  .app-shell.jq-game .player-account-actions { gap: 3px; }
+  .app-shell.jq-game .topbar:has(> .player-account-actions) > .fighter-select { gap: 1px; padding-inline: 3px; }
+  .app-shell.jq-game .topbar:has(> .player-account-actions) > .fighter-select > svg { width: 14px; }
+  .app-shell.jq-game .topbar:has(> .player-account-actions) > .fighter-select small { font-size: 11px; }
 }
 
 .app-shell.jq-game .modal:has(> .player-account) {

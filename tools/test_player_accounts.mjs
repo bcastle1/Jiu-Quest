@@ -1,0 +1,97 @@
+// Exercise the real game against a local player API fixture. No accounts,
+// emails or saves leave this browser test.
+import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+
+const server = await createServer({
+  define: { 'import.meta.env.VITE_PLAYER_ACCOUNTS': JSON.stringify('true') },
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
+  logLevel: 'error',
+});
+let browser;
+try {
+  await server.listen();
+  const url = server.resolvedUrls.local[0];
+  browser = await chromium.launch({ args: ['--mute-audio', '--enable-unsafe-swiftshader'] });
+  for (const width of [390, 1280]) {
+    const password = randomBytes(16).toString('hex');
+    const invite = randomUUID() + '.' + randomBytes(32).toString('hex');
+    const session = { user: { id: randomUUID(), username: 'player7' }, version: 0,
+      progress: null, token: randomBytes(32).toString('hex') };
+    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    page.setDefaultTimeout(15000);
+    page.setDefaultNavigationTimeout(120000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(() => localStorage.setItem('jiuquest:v1',
+      JSON.stringify({ adminSettings: { music: { enabled: false } } })));
+    let registered = false, accepted = false;
+    await page.route('**/*', route => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname;
+      if (!req.url().startsWith(url) || req.resourceType() === 'media' ||
+          /\.(mp3|m4a|ogg|wav|webm|mp4|jqm)$/i.test(path)) return route.abort();
+      if (path !== '/api/players') return route.continue();
+      const body = req.postDataJSON();
+      const respond = json => route.fulfill({ json });
+      if (body.action === 'status') return respond({ enabled: true, emailPaused: true });
+      if (body.action === 'register' && body.username === 'player7' && !body.email && body.password === password) {
+        registered = true;
+        return respond({ message: 'Account created. Log in with your username and password.' });
+      }
+      if (body.action === 'login' && registered && body.username === 'player7' && body.password === password) return respond(session);
+      if (body.action === 'save') return respond({ version: body.version + 1 });
+      if (body.action === 'logout') return respond({});
+      if (body.action === 'accept-invite' && body.tokenHash === invite && body.password === password) {
+        accepted = true;
+        return respond({ message: 'Password updated. Log in with your new password.' });
+      }
+      errors.push('Unexpected player request for ' + body.action);
+      return route.fulfill({ status: 400, json: {} });
+    });
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    const bar = page.locator('.topbar');
+    const join = bar.getByRole('button', { name: 'Create account' });
+    const form = page.locator('.player-account');
+    const field = name => form.locator('input[name="' + name + '"]');
+    const submit = () => form.locator('[type="submit"]').click();
+    await join.click();
+    await page.keyboard.press('Escape');
+    await page.locator('.player-account-trigger[data-state="register"]:focus').waitFor();
+    await join.click();
+    await field('username').fill('player7');
+    await field('password').fill(password);
+    await field('confirm').fill(password + 'a');
+    await submit();
+    await form.getByRole('alert').waitFor();
+    assert.equal(registered, false);
+    await field('confirm').fill(password);
+    await submit();
+    await form.getByText(/Account created/).waitFor();
+    assert.equal(await field('username').inputValue(), 'player7');
+    assert.equal(await field('password').inputValue(), '');
+    await field('password').fill(password);
+    await submit();
+    await bar.getByRole('button', { name: 'Account', exact: true }).click();
+    assert.equal(await join.count(), 0);
+    await form.getByText('player7', { exact: true }).waitFor();
+    await form.getByRole('button', { name: 'Log out' }).click();
+    await join.waitFor();
+    await page.goto(url + '?test=invitation#invite=' + invite, { waitUntil: 'domcontentloaded' });
+    await form.getByRole('button', { name: 'Set password' }).waitFor();
+    assert.ok(!page.url().includes('#'));
+    await field('password').fill(password);
+    await field('confirm').fill(password);
+    await submit();
+    await form.getByText(/Password updated/).waitFor();
+    assert.ok(accepted);
+    assert.deepEqual(errors, []);
+    console.log('Registration, login, logout and invite passed at ' + width + 'px');
+    await page.close();
+  }
+} finally {
+  await browser?.close();
+  await server.close();
+}

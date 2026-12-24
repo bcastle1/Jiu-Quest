@@ -27,6 +27,29 @@
   gap: 0.65rem;
 }
 .player-admin-bar { justify-content: space-between; }
+.player-admin-create,
+.player-admin-editor .player-admin-bar { justify-content: flex-start; }
+.player-admin-editor {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line-cool);
+  border-radius: var(--jq-r-row);
+  background: var(--jq-well);
+}
+.player-admin-editor label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--gold-strong);
+}
+.player-admin-editor input {
+  min-width: 0;
+  width: min(100%, 34rem);
+  min-height: 44px;
+  font-size: 1rem;
+}
 .player-admin-limit {
   padding-block: 0.8rem;
   border-block: 1px solid var(--line);

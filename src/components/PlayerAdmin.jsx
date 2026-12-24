@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Mail, RefreshCw, Unlock } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronDown, ChevronUp, Copy, Link2, Mail, RefreshCw, Trash2, Unlock, UserPlus } from 'lucide-react';
 import { accountRequest } from '../playerApi.js';
 import './PlayerAdmin.css';
 
 const pageSize = 25;
+const playerName = player => player.username || player.email;
 
 export default function PlayerAdmin({ token, onExpired }) {
   if (!token || token === 'local') return null;
@@ -28,7 +29,7 @@ function AccountPanel({ token, onExpired }) {
         <div>
           <h2 id="player-admin-title">Player accounts</h2>
           {expired ? <p role="alert">Your session expired. Reopen Admin to sign in.</p>
-            : <p>Find registered players, send password reset links and set the login attempt limit.</p>}
+            : <p>Add or invite players, manage access and set the login attempt limit.</p>}
         </div>
         {!expired && (
           <button type="button" className="secondary-button" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -41,30 +42,135 @@ function AccountPanel({ token, onExpired }) {
   );
 }
 
+function CreatePlayer({ action, run, busy, cancel }) {
+  const invite = action === 'admin-invite';
+  const field = invite ? 'email' : 'username';
+  return (
+    <form className="player-admin-editor" onSubmit={event => {
+      event.preventDefault();
+      run(action, { [field]: new FormData(event.currentTarget).get(field).trim() });
+    }}>
+      <label>{invite ? 'Email' : 'Username'}
+        <input autoFocus required name={field} type={invite ? 'email' : 'text'} autoComplete="off"
+          autoCapitalize="none" spellCheck={false} disabled={busy} aria-describedby="player-admin-hint"
+          maxLength={invite ? 254 : 24} pattern={invite ? undefined : '[A-Za-z0-9][A-Za-z0-9_\\-]{2,23}'} />
+      </label>
+      <p id="player-admin-hint">{invite
+        ? 'You’ll get a private link to share with this player. No email will be sent.'
+        : 'Use 3–24 letters, numbers, underscores or hyphens. Start with a letter or number. The player must change the temporary password at first login.'}</p>
+      <div className="player-admin-bar">
+        <button type="submit" className="primary-button" disabled={busy}>{invite ? 'Create invite link' : 'Create account'}</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={cancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+function PrivateResult({ result, dismiss }) {
+  const [visible, setVisible] = useState(false);
+  const [copied, setCopied] = useState(null);
+  const invite = Boolean(result.inviteUrl);
+  const value = invite ? result.inviteUrl : result.temporaryPassword;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+    } catch {
+      setVisible(true);
+      setCopied(false);
+    }
+  }
+  return (
+    <div className="player-admin-editor">
+      <p role="status">{invite ? 'Invite link ready for ' : 'Account created for '}<strong>{playerName(result)}</strong>.</p>
+      <p>{invite ? 'Share this expiring, single-use link privately. No email was sent.' : 'Share this temporary password privately.'} Copy it now. It will disappear from this panel in two minutes.</p>
+      <label>{invite ? 'Invitation link' : 'Temporary password'}
+        <input autoFocus type={visible ? 'text' : 'password'} readOnly value={value} autoComplete="off"
+          spellCheck={false} onFocus={event => event.target.select()} />
+      </label>
+      <div className="player-admin-bar">
+        <button type="button" className="primary-button" onClick={copy}><Copy size={16} /> {copied ? 'Copied' : 'Copy'}</button>
+        <button type="button" className="secondary-button" onClick={() => setVisible(!visible)}>{visible ? 'Hide' : 'Show'}</button>
+        <button type="button" className="secondary-button" onClick={dismiss}>Done</button>
+      </div>
+      {copied === false && <p role="alert">Select the text and copy it manually.</p>}
+    </div>
+  );
+}
+
+function DeletePlayer({ player, run, busy, cancel }) {
+  const [confirm, setConfirm] = useState('');
+  const name = playerName(player);
+  return (
+    <form className="player-admin-editor" onSubmit={event => {
+      event.preventDefault();
+      if (confirm === name) run('admin-delete', { id: player.id, confirm }, player);
+    }}>
+      <p role="alert">Deleting this account permanently removes its saved fighters, progress and match history. This cannot be undone.</p>
+      <label>Type {name} to confirm
+        <input autoFocus required type="text" autoComplete="off" autoCapitalize="none" spellCheck={false}
+          value={confirm} disabled={busy} onChange={event => setConfirm(event.target.value)} />
+      </label>
+      <div className="player-admin-bar">
+        <button className="danger-button" type="submit" disabled={busy || confirm !== name}>Delete permanently</button>
+        <button className="secondary-button" type="button" disabled={busy} onClick={cancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
 function Directory({ token, expire }) {
   const [directory, setDirectory] = useState(null);
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [editor, setEditor] = useState(null);
+  const [privateResult, setPrivateResult] = useState(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+
+  useEffect(() => {
+    if (!privateResult) return;
+    const timer = window.setTimeout(() => setPrivateResult(null), 120000);
+    return () => window.clearTimeout(timer);
+  }, [privateResult]);
 
   const limit = Number(draft ?? directory?.limit);
   const valid = Number.isInteger(limit) && limit >= 1 && limit <= 100;
   const changed = valid && limit !== directory?.limit;
   const pages = Math.max(1, Math.ceil((directory?.total ?? 0) / pageSize));
 
+  function edit(next) {
+    setPrivateResult(null);
+    setFeedback(null);
+    setEditor(next);
+  }
+
+  async function refresh(page, search) {
+    const result = await accountRequest('admin-list', { page, search }, token);
+    if (!Array.isArray(result?.players) || !Number.isInteger(result.limit) || !Number.isInteger(result.total)) {
+      throw new Error('Couldn’t load the player list. Try again.');
+    }
+    const lastPage = Math.max(1, Math.ceil(result.total / pageSize));
+    if (page > lastPage) return refresh(lastPage, search);
+    setDirectory({ ...result, page, search });
+    setRefreshFailed(false);
+  }
+
   async function run(action, body, player) {
     if (busy) return;
     setBusy(true);
     setFeedback(null);
+    setPrivateResult(null);
+    let completed = false;
     try {
-      const result = await accountRequest(action, body, token);
       if (action === 'admin-list') {
-        if (!Array.isArray(result?.players) || !Number.isInteger(result.limit) || !Number.isInteger(result.total)) {
-          throw new Error('Couldn’t load the player list. Try again.');
-        }
-        setDirectory({ ...result, page: body.page, search: body.search });
-      } else if (action === 'admin-limit') {
+        setEditor(null);
+        return await refresh(body.page, body.search);
+      }
+      const result = await accountRequest(action, body, token);
+      setEditor(null);
+      if (action === 'admin-limit') {
         setDirectory({ ...directory, limit });
         setDraft(null);
         setFeedback({ message: 'Login attempt limit saved.' });
@@ -74,9 +180,21 @@ function Directory({ token, expire }) {
         setFeedback({ id: player.id, message: 'Account unlocked.' });
       } else if (action === 'admin-reset') {
         setFeedback({ id: player.id, message: 'Password reset email requested.' });
+      } else {
+        completed = true;
+        if (action === 'admin-add' || action === 'admin-invite') {
+          setPrivateResult(result);
+          setSearch('');
+          await refresh(1, '');
+        } else {
+          const verb = { 'admin-archive': 'archived', 'admin-restore': 'restored', 'admin-delete': 'deleted' }[action];
+          setFeedback({ message: `${playerName(player)} was ${verb}.` });
+          await refresh(directory.page, directory.search);
+        }
       }
     } catch (error) {
       if (error.status === 401 || error.status === 403) expire();
+      else if (completed) setRefreshFailed(true);
       else setFeedback({ id: player?.id, error: true, message: error.message || 'Couldn’t reach the account service. Try again.' });
     } finally {
       setBusy(false);
@@ -95,10 +213,15 @@ function Directory({ token, expire }) {
   }, []);
 
   function confirmAction(action, player) {
-    const prompt = action === 'admin-reset'
-      ? `Send a password reset link to ${player.email}?`
-      : `Unlock ${player.email} and clear failed login attempts?`;
-    if (window.confirm(prompt)) run(action, { id: player.id }, player);
+    const name = playerName(player);
+    const prompt = {
+      'admin-reset': `Send a password reset link to ${name}?`,
+      'admin-unlock': `Unlock ${name} and clear failed login attempts?`,
+      'admin-archive': `Archive ${name}? This signs the player out and blocks login. You can restore their account and saved progress later.`,
+      'admin-restore': `Restore access for ${name} with their saved progress?`,
+      'admin-invite': `Create a new invitation link for ${name}? The previous link will stop working.`,
+    }[action];
+    if (window.confirm(prompt)) run(action, action === 'admin-invite' ? { email: player.email } : { id: player.id }, player);
   }
 
   const notice = feedback && <p role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>;
@@ -122,9 +245,25 @@ function Directory({ token, expire }) {
         </form>
       )}
       {directory && (
+        <div className="player-admin-bar player-admin-create">
+          <button type="button" className="secondary-button" disabled={busy}
+            aria-expanded={editor === 'admin-add'} onClick={() => edit(editor === 'admin-add' ? null : 'admin-add')}>
+            <UserPlus size={17} /> Add player
+          </button>
+          <button type="button" className="secondary-button" disabled={busy}
+            aria-expanded={editor === 'admin-invite'} onClick={() => edit(editor === 'admin-invite' ? null : 'admin-invite')}>
+            <Link2 size={17} /> Invite player
+          </button>
+          {directory.emailPaused && <p>Password reset emails are paused.</p>}
+        </div>
+      )}
+      {(editor === 'admin-add' || editor === 'admin-invite') &&
+        <CreatePlayer key={editor} action={editor} run={run} busy={busy} cancel={() => edit(null)} />}
+      {privateResult && <PrivateResult result={privateResult} dismiss={() => setPrivateResult(null)} />}
+      {directory && (
         <div className="player-admin-bar">
           <form className="player-admin-search" onSubmit={event => { event.preventDefault(); load(); }}>
-            <input type="search" aria-label="Search players by email" placeholder="Search by email"
+            <input type="search" aria-label="Search players by username or email" placeholder="Username or email"
               autoComplete="off" maxLength={254} value={search} onChange={event => setSearch(event.target.value)} />
             <button className="secondary-button" type="submit" disabled={busy}>Search</button>
             <button className="secondary-button" type="button" disabled={busy} aria-label="Refresh player accounts"
@@ -135,33 +274,52 @@ function Directory({ token, expire }) {
       )}
       {busy && <p role="status" className="player-admin-busy">{directory ? 'Updating accounts…' : 'Loading accounts…'}</p>}
       {!feedback?.id && notice}
+      {refreshFailed && <p role="alert">The change was saved. Refresh the list to see the latest accounts.</p>}
       {!directory && !busy && feedback && (
         <button type="button" className="secondary-button" onClick={() => load()}>Retry loading accounts</button>
       )}
-      {directory?.players.length === 0 && <p>{directory.search ? 'No players match that email.' : 'No players have registered yet.'}</p>}
+      {directory?.players.length === 0 && <p>{directory.search ? 'No matching players.' : 'No players have registered yet.'}</p>}
       {directory?.players.length > 0 && (
         <ul className="player-admin-list" aria-label="Registered players" key={directory.page + ':' + directory.search}>
           {directory.players.map(player => (
             <li key={player.id}>
               <div>
-                <strong>{player.email}</strong>
-                <p>{player.confirmed ? 'Verified' : 'Email unverified'}{player.createdAt && ' · Joined ' + new Date(player.createdAt).toLocaleDateString()}</p>
+                <strong>{playerName(player)}</strong>
+                <p>{player.username ? 'Username' : player.confirmed ? 'Email account' : 'Pending activation'}{player.createdAt && ' · Joined ' + new Date(player.createdAt).toLocaleDateString()}</p>
                 {feedback?.id === player.id && notice}
               </div>
               <div>
-                <span data-locked={player.locked}>{player.locked ? 'Locked' : 'Unlocked'}</span>
+                <span data-locked={player.archived || player.locked}>{player.archived ? 'Archived' : player.locked ? 'Locked' : 'Unlocked'}</span>
                 <p>{player.failedAttempts} failed {player.failedAttempts === 1 ? 'login' : 'logins'}</p>
               </div>
-              <div className="player-admin-actions">
+              {player.archived ? <div className="player-admin-actions">
+                <button type="button" className="secondary-button" disabled={busy}
+                  aria-label={`Restore ${playerName(player)}`} onClick={() => confirmAction('admin-restore', player)}>
+                  <ArchiveRestore size={16} /> Restore
+                </button>
+                <button type="button" className="danger-button" disabled={busy}
+                  aria-label={`Delete ${playerName(player)}`} onClick={() => edit(player.id)}>
+                  <Trash2 size={16} /> Delete
+                </button>
+              </div> : <div className="player-admin-actions">
                 {player.locked && <button type="button" className="secondary-button" disabled={busy}
-                  aria-label={`Unlock ${player.email}`} onClick={() => confirmAction('admin-unlock', player)}>
+                  aria-label={`Unlock ${playerName(player)}`} onClick={() => confirmAction('admin-unlock', player)}>
                   <Unlock size={16} /> Unlock
                 </button>}
-                <button type="button" className="secondary-button" disabled={busy}
+                {!player.username && !player.confirmed && <button type="button" className="secondary-button" disabled={busy}
+                  aria-label={`Create new invite link for ${player.email}`} onClick={() => confirmAction('admin-invite', player)}>
+                  <Link2 size={16} /> New invite link
+                </button>}
+                {!player.username && player.confirmed && !directory.emailPaused && <button type="button" className="secondary-button" disabled={busy}
                   aria-label={`Send password reset link to ${player.email}`} onClick={() => confirmAction('admin-reset', player)}>
                   <Mail size={16} /> Send reset link
+                </button>}
+                <button type="button" className="secondary-button" disabled={busy}
+                  aria-label={`Archive ${playerName(player)}`} onClick={() => confirmAction('admin-archive', player)}>
+                  <Archive size={16} /> Archive
                 </button>
-              </div>
+              </div>}
+              {player.archived && editor === player.id && <DeletePlayer player={player} run={run} busy={busy} cancel={() => edit(null)} />}
             </li>
           ))}
         </ul>

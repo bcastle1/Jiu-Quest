@@ -12,7 +12,7 @@ const email = 'player@example.invalid';
 const user = { id: randomUUID(), email, mustChangePassword: false };
 const password = random();
 const credentials = { email: ' Player@EXAMPLE.invalid ', password };
-const upstream = { access_token: random(), refresh_token: random(), user: { id: user.id, email_confirmed_at: new Date().toISOString() } };
+const upstream = { access_token: random(), refresh_token: random(), user: { id: user.id, email, email_confirmed_at: new Date().toISOString() } };
 const session = { user, progress: null, version: 0 };
 const fighter = { id: 'gus', name: 'Gus', wins: 75, losses: 45, matches: 120, progress: { 'hip-toss': 35 } };
 const progress = { fighters: [fighter], selectedFighterId: fighter.id, gusStarterApplied: true };
@@ -21,6 +21,13 @@ const redirect = '?redirect_to=' + encodeURIComponent(origin + '/');
 const signupPath = '/auth/v1/signup' + redirect;
 const recoverPath = '/auth/v1/recover' + redirect;
 const updatePath = '/auth/v1/admin/users/' + user.id;
+const createPath = '/auth/v1/admin/users';
+const invitePath = '/auth/v1/admin/generate_link';
+const verifyPath = '/auth/v1/verify';
+const username = 'gus_7-1';
+const alias = username + '@players.jiuquest.invalid';
+const namedAccount = { ...upstream.user, email: alias };
+const mailPaused = { PLAYER_EMAIL_PAUSED: 'true' };
 
 test('trusted provisioning creates only new players and requires a password change', async () => {
   const env = { SUPABASE_URL: 'https://test.supabase.co', SUPABASE_SECRET_KEY: random(), JIUQUEST_TEMPORARY_PASSWORD: random() };
@@ -81,6 +88,15 @@ function fixture(responses = {}, configuration = {}) {
   return { env, calls, send };
 }
 
+async function adminToken(env) {
+  const code = random();
+  const salt = randomBytes(16).toString('hex');
+  env.ADMIN_CODE_VERIFIER = salt + ':' + pbkdf2Sync(code, salt, 600000, 32, 'sha256').toString('hex');
+  const { token } = (await post(settingsHandler({ env }), { code })).body;
+  assert.ok(token);
+  return token;
+}
+
 test('player API requires an enabled backend, approved origin and bounded JSON request', async () => {
   for (const settings of [{ PLAYER_ACCOUNTS_ENABLED: undefined }, { SUPABASE_URL: 'http://invalid.test' }, { SUPABASE_SECRET_KEY: '' }]) {
     const { send, calls } = fixture({}, settings);
@@ -105,8 +121,9 @@ test('player API requires an enabled backend, approved origin and bounded JSON r
   assert.equal(calls.length, 0);
 });
 
-test('a mail outage pauses registration and reset requests without blocking existing players', async () => {
-  const { send, calls } = fixture({ [loginPath]: upstream, login: session }, { PLAYER_EMAIL_PAUSED: 'true' });
+test('a mail outage pauses email registration and reset requests without blocking existing players', async () => {
+  const { send, calls } = fixture({ [loginPath]: upstream, login: session }, mailPaused);
+  assert.deepEqual((await send('status')).body, { enabled: true, emailPaused: true });
   for (const action of ['register', 'forgot']) {
     const unavailable = await send(action, credentials);
     assert.equal(unavailable.status, 503);
@@ -115,6 +132,53 @@ test('a mail outage pauses registration and reset requests without blocking exis
   assert.equal((await send('admin-reset', { id: user.id })).status, 401);
   assert.equal(calls.length, 0);
   assert.equal((await send('login', credentials)).status, 200);
+});
+
+test('public username registration and login work without mail and keep internal aliases private', async () => {
+  const stored = { ...session, user: { ...user, email: alias } };
+  const responses = { [createPath]: namedAccount, [loginPath]: { ...upstream, user: namedAccount }, login: stored, session: stored };
+  const { send, calls } = fixture(responses, mailPaused);
+  const input = { username: ' GUS_7-1 ', password, id: randomUUID(), email_confirm: true,
+    app_metadata: { admin: true, must_change_password: true }, role: 'service_role' };
+  const created = await send('register', input);
+  assert.equal(created.status, 200);
+  assert.deepEqual(Object.keys(created.body), ['message']);
+  assert.ok(!created.body.message.includes(alias));
+  assert.deepEqual(calls.map(c => c.route), ['rate', createPath]);
+  assert.deepEqual(calls.at(-1).input, { email: alias, password, email_confirm: true, app_metadata: { must_change_password: false } });
+  const login = await send('login', input);
+  assert.equal(login.status, 200);
+  assert.deepEqual(calls.at(-2).input, { email: alias, password });
+  const { token, ...account } = login.body;
+  assert.deepEqual(calls.at(-1).input, { email: alias, id: user.id, valid: true, hash: digest(token) });
+  assert.deepEqual(account, { ...session, user: { id: user.id, username, mustChangePassword: false }, emailPaused: true });
+  assert.deepEqual((await send('session', {}, token)).body, account);
+  responses.login = { denied: true };
+  assert.equal((await send('login', input)).status, 401);
+});
+
+test('username registration validates input and never overwrites an existing account', async () => {
+  const responses = {};
+  const { send, calls } = fixture(responses);
+  for (const invalid of [null, 123, 'ab', 'a'.repeat(25), '_name', 'with space', email, alias]) {
+    assert.equal((await send('register', { username: invalid, password })).status, 400);
+  }
+  for (const input of [{ username, ...credentials }, { username, password: 'short' }, { username, password: 'é'.repeat(37) }]) {
+    assert.equal((await send('register', input)).status, 400);
+  }
+  for (const action of ['register', 'login', 'forgot']) {
+    assert.equal((await send(action, { email: ' ' + alias.toUpperCase() + ' ', password })).status, 400);
+  }
+  assert.equal(calls.length, 0);
+  for (const error_code of ['email_exists', 'user_already_exists']) {
+    responses[createPath] = Response.json({ error_code, message: password }, { status: 422 });
+    assert.equal((await send('register', { username, password })).status, 409);
+  }
+  responses[createPath] = { ...namedAccount, email };
+  assert.equal((await send('register', { username, password })).status, 503);
+  responses.rate = { limited: true };
+  assert.equal((await send('register', { username, password })).status, 429);
+  assert.deepEqual(calls.map(c => c.route), ['rate', createPath, 'rate', createPath, 'rate', createPath, 'rate']);
 });
 
 test('registration validates the password byte limit and does not expose duplicate accounts or Auth credentials', async () => {
@@ -197,7 +261,7 @@ test('malformed saves never reach the database, but six saved fighters plus Gus 
 
 test('recovery requests conceal account existence, and only the verified recovery identity gets a new password', async () => {
   const tokenHash = random();
-  const responses = { [recoverPath]: {}, '/auth/v1/verify': upstream, [updatePath]: {}, 'password-reset': { ok: true } };
+  const responses = { [recoverPath]: {}, [verifyPath]: upstream, 'admin-reset': { email }, [updatePath]: {}, 'password-reset': { ok: true } };
   const { send, calls } = fixture(responses);
   const sent = await send('forgot', credentials);
   assert.equal(sent.status, 200);
@@ -210,15 +274,19 @@ test('recovery requests conceal account existence, and only the verified recover
   const reset = { tokenHash, password, id: randomUUID(), email: 'other@example.invalid' };
   assert.equal((await send('reset', { ...reset, tokenHash: 'invalid' })).status, 400);
   assert.equal((await send('reset', reset)).status, 200);
-  assert.deepEqual(calls.slice(-3), [
-    { route: '/auth/v1/verify', method: 'POST', input: { type: 'recovery', token_hash: tokenHash } },
+  assert.deepEqual(calls.slice(-4), [
+    { route: verifyPath, method: 'POST', input: { type: 'recovery', token_hash: tokenHash } },
+    { route: 'admin-reset', method: 'POST', input: { id: user.id } },
     { route: updatePath, method: 'PUT', input: { password, app_metadata: { must_change_password: false } } },
     { route: 'password-reset', method: 'POST', input: { id: user.id } },
   ]);
+  responses['admin-reset'] = { denied: true };
+  assert.equal((await send('reset', reset)).status, 409);
+  assert.equal(calls.at(-1).route, 'admin-reset');
   for (const status of [400, 403]) {
-    responses['/auth/v1/verify'] = Response.json({ error_code: 'otp_expired' }, { status });
+    responses[verifyPath] = Response.json({ error_code: 'otp_expired' }, { status });
     assert.equal((await send('reset', reset)).status, 400);
-    assert.equal(calls.at(-1).route, '/auth/v1/verify');
+    assert.equal(calls.at(-1).route, verifyPath);
   }
 });
 
@@ -235,20 +303,17 @@ test('password changes require the current password for the signed-in player and
   assert.deepEqual(calls.at(-1), { route: 'login', method: 'POST', input: { email, valid: false } });
 });
 
-test('only a signed settings-admin session can list players, change lockout, unlock or request a reset', async () => {
+test('only a signed settings-admin session can manage player accounts', async () => {
   const list = { players: [user], total: 1, limit: 10 };
   const { send, env, calls } = fixture({ 'admin-list': list, 'admin-limit': { limit: 5 }, 'admin-unlock': { ok: true },
     'admin-reset': { email }, [recoverPath]: {} });
-  for (const action of ['admin-list', 'admin-limit', 'admin-unlock', 'admin-reset']) {
+  for (const action of ['admin-list', 'admin-limit', 'admin-unlock', 'admin-reset', 'admin-add', 'admin-invite',
+    'admin-archive', 'admin-restore', 'admin-delete']) {
     for (const token of [undefined, 'local', random()]) {
-      assert.equal((await send(action, { id: user.id, page: 1, limit: 5 }, token)).status, 401);
+      assert.equal((await send(action, { id: user.id, page: 1, limit: 5, email, username, confirm: email }, token)).status, 401);
     }
   }
-  const code = random();
-  const salt = randomBytes(16).toString('hex');
-  env.ADMIN_CODE_VERIFIER = salt + ':' + pbkdf2Sync(code, salt, 600000, 32, 'sha256').toString('hex');
-  const { token } = (await post(settingsHandler({ env }), { code })).body;
-  assert.ok(token);
+  const token = await adminToken(env);
   assert.equal((await send('admin-list', { page: 0 }, token)).status, 400);
   assert.equal((await send('admin-reset', { id: 'invalid' }, token)).status, 400);
   for (const limit of [0, 101, 2.5, '10']) assert.equal((await send('admin-limit', { limit }, token)).status, 400);
@@ -261,6 +326,122 @@ test('only a signed settings-admin session can list players, change lockout, unl
   assert.equal((await send('admin-reset', { id: user.id, email: 'other@example.invalid' }, token)).status, 200);
   assert.deepEqual(calls.slice(-3).map(c => c.route), ['admin-reset', 'rate', recoverPath]);
   assert.deepEqual(calls.at(-1).input, { email });
+});
+
+test('Admin creates a username with a server-generated temporary password and no email recovery', async () => {
+  const player = { id: user.id, email: alias, archived: true };
+  const responses = {
+    [createPath]: { ...namedAccount, app_metadata: { must_change_password: true } },
+    'admin-list': { players: [player], total: 1, limit: 10 }, 'admin-reset': { email: alias },
+  };
+  const { send, calls, env } = fixture(responses, mailPaused);
+  const token = await adminToken(env);
+  assert.equal((await send('admin-add', { username, email }, token)).status, 400);
+  const added = await send('admin-add', { username, password, app_metadata: { must_change_password: false } }, token);
+  assert.equal(added.status, 200);
+  assert.match(added.headers['Cache-Control'], /no-store/);
+  const { temporaryPassword, ...identity } = added.body;
+  assert.deepEqual(identity, { username });
+  assert.match(temporaryPassword, /^[a-zA-Z0-9_-]{24}$/);
+  assert.deepEqual(calls.map(c => c.route), ['rate', createPath]);
+  assert.deepEqual(calls.at(-1).input, {
+    email: alias, password: temporaryPassword, email_confirm: true, app_metadata: { must_change_password: true },
+  });
+  const list = await send('admin-list', { page: 1 }, token);
+  assert.deepEqual(list.body, { players: [{ id: user.id, username, archived: true }], total: 1, limit: 10, emailPaused: true });
+  assert.equal((await send('admin-reset', { id: user.id }, token)).status, 503);
+  env.PLAYER_EMAIL_PAUSED = 'false';
+  assert.equal((await send('admin-reset', { id: user.id, email }, token)).status, 400);
+  assert.equal(calls.at(-1).route, 'admin-reset');
+  responses[createPath] = namedAccount;
+  assert.equal((await send('admin-add', { username }, token)).status, 503);
+  responses[createPath] = Response.json({ error_code: 'email_exists' }, { status: 422 });
+  assert.equal((await send('admin-add', { username }, token)).status, 409);
+  assert.equal(calls.at(-1).route, createPath);
+});
+
+test('Admin can create a private invitation link with mail paused, only for new or pending players', async () => {
+  const pending = { email, confirmed: false, archived: false };
+  const invite = { id: user.id, email, verification_type: 'invite', hashed_token: random(), action_link: 'https://unrelated.invalid/' };
+  const responses = { 'admin-list': { players: [] }, [invitePath]: invite };
+  const { send, env, calls } = fixture(responses, mailPaused);
+  const token = await adminToken(env);
+  const request = address => send('admin-invite', { email: address, redirect_to: invite.action_link, type: 'recovery' }, token);
+  for (const invalid of ['bad', alias, alias.toUpperCase()]) assert.equal((await request(invalid)).status, 400);
+  assert.equal(calls.length, 0);
+  const created = await request(credentials.email);
+  assert.equal(created.status, 200);
+  assert.match(created.headers['Cache-Control'], /no-store/);
+  assert.deepEqual(created.body, { email, inviteUrl: origin + '/#invite=' + user.id + '.' + invite.hashed_token });
+  assert.deepEqual(calls.map(c => c.route), ['rate', 'admin-list', invitePath]);
+  assert.deepEqual(calls[1].input, { page: 1, search: email });
+  assert.deepEqual(calls[2].input, { email, type: 'invite' });
+  responses['admin-list'].players = [pending];
+  assert.equal((await request(email)).status, 200);
+  for (const invalid of [{ verification_type: 'recovery' }, { email: 'wrong@example.invalid' }, { hashed_token: 'bad' }]) {
+    responses[invitePath] = { ...invite, ...invalid };
+    assert.equal((await request(email)).status, 503);
+  }
+  for (const unavailable of [{ confirmed: true }, { archived: true }]) {
+    responses['admin-list'].players = [{ ...pending, ...unavailable }];
+    assert.equal((await request(email)).status, 409);
+    assert.equal(calls.at(-1).route, 'admin-list');
+  }
+});
+
+test('only the active identity verified by an unexpired invitation can set its password', async () => {
+  const responses = { [verifyPath]: upstream, 'admin-reset': { email }, [updatePath]: {}, 'password-reset': { ok: true } };
+  const { send, calls } = fixture(responses, mailPaused);
+  const hash = random();
+  const input = { tokenHash: user.id + '.' + hash, id: randomUUID(), email: 'wrong@example.invalid', password };
+  assert.equal((await send('accept-invite', { ...input, password: 'short' })).status, 400);
+  assert.equal((await send('accept-invite', { ...input, tokenHash: 'invalid' })).status, 400);
+  assert.equal(calls.length, 0);
+  const accepted = await send('accept-invite', input);
+  assert.equal(accepted.status, 200);
+  assert.deepEqual(Object.keys(accepted.body), ['message']);
+  assert.deepEqual(calls.map(c => c.route), ['rate', 'admin-reset', verifyPath, updatePath, 'password-reset']);
+  assert.deepEqual(calls[1].input, { id: user.id });
+  assert.deepEqual(calls[2].input, { type: 'invite', token_hash: hash });
+  assert.deepEqual(calls[3].input, { password, app_metadata: { must_change_password: false } });
+  for (const target of [{ denied: true }, { missing: true }]) {
+    responses['admin-reset'] = target;
+    assert.equal((await send('accept-invite', input)).status, 409);
+    assert.equal(calls.at(-1).route, 'admin-reset');
+  }
+  responses['admin-reset'] = { email: input.email };
+  assert.equal((await send('accept-invite', input)).status, 409);
+  responses['admin-reset'] = { email };
+  assert.equal((await send('accept-invite', { ...input, tokenHash: input.id + '.' + hash })).status, 400);
+  responses[verifyPath] = Response.json({ error_code: 'otp_expired' }, { status: 403 });
+  assert.equal((await send('accept-invite', input)).status, 400);
+  assert.equal(calls.at(-1).route, verifyPath);
+});
+
+test('Admin archive, restore and delete are scoped by ID and require exact confirmation for deletion', async () => {
+  const responses = {};
+  const { env, calls, send } = fixture(responses);
+  const token = await adminToken(env);
+  const id = user.id;
+  for (const action of ['admin-archive', 'admin-restore', 'admin-delete']) {
+    assert.equal((await send(action, { id: 'invalid', confirm: email }, token)).status, 400);
+  }
+  for (const confirm of [undefined, null, '', alias, username.toUpperCase(), email.toUpperCase(), ' ' + email, username + ' ']) {
+    assert.equal((await send('admin-delete', { id, confirm }, token)).status, 400);
+  }
+  assert.equal(calls.length, 0);
+  for (const action of ['admin-archive', 'admin-restore', 'admin-delete']) {
+    const input = { id, confirm: username, email, archived: true, unlock: true };
+    responses[action] = { missing: true };
+    assert.equal((await send(action, input, token)).status, 404);
+    responses[action] = { denied: true };
+    assert.equal((await send(action, input, token)).status, 409);
+    responses[action] = { ok: true };
+    assert.deepEqual((await send(action, input, token)).body, {});
+    assert.deepEqual(calls.at(-1), { route: action, method: 'POST', input: action === 'admin-delete' ? { id, confirm: alias } : { id } });
+  }
+  assert.equal((await send('admin-delete', { id, confirm: email }, token)).status, 200);
+  assert.deepEqual(calls.at(-1).input, { id, confirm: email });
 });
 
 test('rate limits and upstream errors stop login without reflecting provider details', async () => {

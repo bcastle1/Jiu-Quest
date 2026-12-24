@@ -4,12 +4,23 @@ import { origins, signedIn } from './handler.js';
 const digest = value => createHash('sha256').update(value).digest('hex');
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
-const emailAddress = value => typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+// Supabase Auth keys password accounts by email. Only the server constructs
+// these non-deliverable identifiers. No real address is auto-confirmed.
+const playerSuffix = '@players.jiuquest.invalid';
+const usernameAddress = value => typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{2,23}$/i.test(value.trim())
+  ? value.trim().toLowerCase() + playerSuffix : null;
+const emailAddress = value => typeof value === 'string' && value.length <= 254 &&
+  !value.trim().toLowerCase().endsWith(playerSuffix) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
   ? value.trim().toLowerCase() : null;
+function playerIdentity(player) {
+  const { email, ...other } = player;
+  return email?.endsWith(playerSuffix) ? { ...other, username: email.slice(0, -playerSuffix.length) } : player;
+}
+const usernameHint = 'Use 3–24 letters, numbers, underscores or hyphens. Start with a letter or number.';
 const validPassword = value => typeof value === 'string' && Buffer.byteLength(value) <= 72 && [...value].length >= 10;
 const maxBytes = 128 * 1024;
 const site = 'https://jiuquest.com/';
-const badLogin = 'Unable to log in. Check your details, confirm your email or reset your password to unlock your account.';
+const badLogin = 'Unable to log in. Check your username or email and password. If your account is locked, contact the game admin.';
 const emailMessage = 'If this account can be recovered, a reset link will arrive by email.';
 const signupMessage = 'Check your email to confirm your account. If you already registered, log in or request a password reset.';
 
@@ -50,9 +61,11 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
     const root = env.SUPABASE_URL?.replace(/\/$/, '');
     const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
     const enabled = Boolean(/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(root) && key && env.PLAYER_ACCOUNTS_ENABLED === 'true');
-    if (action === 'status') return reply(200, { enabled });
+    const mail = env.PLAYER_EMAIL_PAUSED === 'true' ? { emailPaused: true } : {};
+    if (action === 'status') return reply(200, { enabled, ...mail });
     if (!enabled) return reply(503);
-    if (env.PLAYER_EMAIL_PAUSED === 'true' && ['register', 'forgot', 'admin-reset'].includes(action)) {
+    if (mail.emailPaused && (action === 'forgot' || action === 'admin-reset' ||
+        (action === 'register' && input.username === undefined))) {
       return error(503, 'Registration and password reset emails are temporarily unavailable. Please try again later.');
     }
 
@@ -79,29 +92,74 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
     };
     const ip = req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
     const denied = () => error(401, 'Your session ended. Log in again.');
+    const accountResponse = result => reply(200, { ...result, user: playerIdentity(result.user), ...mail });
+    const inactive = () => error(409, 'This player is unavailable. Refresh the player list and try again.');
     const resetLink = address => call('/auth/v1/recover?redirect_to=' + encodeURIComponent(site), { email: address });
     const change = async (id, password) => {
       const result = await call('/auth/v1/admin/users/' + id, { password, app_metadata: { must_change_password: false } }, 'PUT');
       if (!result.ok) return error(400, 'Choose a different, stronger password. Request a fresh link if necessary.');
-      await rpc('password-reset', { id });
+      if ((await rpc('password-reset', { id })).denied) return inactive();
       return reply(200, { message: 'Password updated. Log in with your new password.' });
     };
 
     try {
+      if (action === 'admin-add' || (action === 'register' && input.username !== undefined)) {
+        const email = usernameAddress(input.username);
+        if (!email || input.email !== undefined) return error(400, usernameHint);
+        const password = admin ? randomBytes(18).toString('base64url') : input.password;
+        if (!validPassword(password)) return error(400, 'Use at least 10 characters and no more than 72 bytes.');
+        await limited(action, ip, admin ? 50 : 10, 900);
+        const { ok, data } = await call('/auth/v1/admin/users', {
+          email, password, email_confirm: true, app_metadata: { must_change_password: admin },
+        });
+        if (!ok && ['email_exists', 'user_already_exists'].includes(data.error_code)) {
+          return error(409, 'That username is taken. Choose another or log in.');
+        }
+        if (!ok) return error(400, 'Couldn’t create the account. Try another username or a stronger password.');
+        if (!uuid(data.id) || data.email !== email || !data.email_confirmed_at ||
+            (admin && !data.app_metadata?.must_change_password)) return reply(503);
+        return reply(200, admin ? { username: playerIdentity(data).username, temporaryPassword: password }
+          : { message: 'Account created. Log in with your username and password.' });
+      }
       if (admin) {
         if (action === 'admin-list') {
           const { page, search = '' } = input;
           if (!Number.isSafeInteger(page) || page < 1 || page > 1000000 || typeof search !== 'string' || search.length > 254) return reply(400);
-          return reply(200, await rpc(action, { page, search }));
+          const list = await rpc(action, { page, search });
+          return reply(200, { ...list, players: list.players.map(playerIdentity), ...mail });
+        }
+        if (action === 'admin-invite') {
+          const email = emailAddress(input.email);
+          if (!email) return error(400, 'Enter a valid email address.');
+          await limited(action, ip, 50, 900);
+          const { players } = await rpc('admin-list', { page: 1, search: email });
+          const existing = players.find(p => p.email === email);
+          if (existing?.archived || existing?.confirmed) return error(409, 'This player already has an account.');
+          const { ok, data } = await call('/auth/v1/admin/generate_link', { type: 'invite', email });
+          if (!ok) return error(400, 'Couldn’t create an invitation. Check the address and existing accounts.');
+          if (!uuid(data.id) || data.email !== email || data.verification_type !== 'invite' ||
+              !/^[a-zA-Z0-9_-]{32,256}$/.test(data.hashed_token)) return reply(503);
+          return reply(200, { email, inviteUrl: site + '#invite=' + data.id + '.' + data.hashed_token });
         }
         if (action === 'admin-limit') {
           if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 100) return reply(400);
           return reply(200, await rpc(action, { limit: input.limit }));
         }
-        if (!uuid(input.id) || !['admin-unlock','admin-reset'].includes(action)) return reply(400);
-        const result = await rpc(action, { id: input.id });
+        if (!uuid(input.id) || !['admin-unlock','admin-reset','admin-archive','admin-restore','admin-delete'].includes(action)) return reply(400);
+        const payload = { id: input.id };
+        if (action === 'admin-delete') {
+          const username = usernameAddress(input.confirm);
+          payload.confirm = username || emailAddress(input.confirm);
+          if (!payload.confirm || payload.confirm !== (username ? input.confirm + playerSuffix : input.confirm)) {
+            return error(400, 'Type the exact username or email to delete this player.');
+          }
+        }
+        const result = await rpc(action, payload);
         if (result.missing) return reply(404);
+        if (result.denied) return action === 'admin-delete'
+          ? error(409, 'Archive this player and enter the exact username or email first.') : inactive();
         if (action === 'admin-reset') {
+          if (!emailAddress(result.email)) return error(400, 'This player has no recovery email.');
           await limited('reset', result.email, 3, 3600);
           if (!(await resetLink(result.email)).ok) return reply(503);
         }
@@ -109,8 +167,9 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
       }
       const { password } = input;
       if (['login', 'register', 'forgot'].includes(action)) {
-        const email = emailAddress(input.email);
-        if (!email) return error(400, 'Enter a valid email address.');
+        const byName = action === 'login' && input.username !== undefined;
+        const email = byName ? usernameAddress(input.username) : emailAddress(input.email);
+        if (!email) return error(400, byName ? usernameHint : 'Enter a valid email address.');
         if (action === 'forgot') {
           await limited('mail', ip, 10, 900);
           try {
@@ -138,13 +197,24 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
         const token = randomBytes(32).toString('hex');
         const session = await rpc('login', { email, valid, ...(valid && { id: data.user.id, hash: digest(token) }) });
         if (!valid || session.denied || session.user?.id !== data.user.id) return error(401, badLogin);
-        return reply(200, { ...session, token });
+        return accountResponse({ ...session, token });
       }
-      if (action === 'reset') {
-        if (!validPassword(password) || typeof input.tokenHash !== 'string' || !/^[a-zA-Z0-9_-]{32,256}$/.test(input.tokenHash)) return reply(400);
+      if (action === 'reset' || action === 'accept-invite') {
+        const type = action === 'reset' ? 'recovery' : 'invite';
+        if (!validPassword(password) || typeof input.tokenHash !== 'string') return reply(400);
+        const [inviteId, hash, extra] = type === 'invite' ? input.tokenHash.split('.') : [null, input.tokenHash];
+        if (extra !== undefined || (type === 'invite' && !uuid(inviteId)) || !/^[a-zA-Z0-9_-]{32,256}$/.test(hash)) return reply(400);
         await limited('recovery', ip, 20, 900);
-        const { ok, data } = await call('/auth/v1/verify', { type: 'recovery', token_hash: input.tokenHash });
-        if (!ok || !uuid(data.user?.id)) return error(400, 'This link expired or was already used. Request a new reset link.');
+        // Do not consume a pending invitation during an archive. Only the
+        // identity returned by Auth may be used for the password change.
+        const invited = inviteId ? await rpc('admin-reset', { id: inviteId }) : null;
+        if (invited && !invited.email) return error(409, 'This invitation is inactive. Contact the game admin.');
+        const { ok, data } = await call('/auth/v1/verify', { type, token_hash: hash });
+        if (!ok || !uuid(data.user?.id) || (inviteId && data.user.id !== inviteId)) {
+          return error(400, 'This link expired or was already used. Request a new link.');
+        }
+        const target = invited || await rpc('admin-reset', { id: data.user.id });
+        if (!target.email || target.email !== data.user.email || !emailAddress(target.email)) return inactive();
         return await change(data.user.id, password);
       }
 
@@ -174,6 +244,7 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
       const result = await rpc(action, payload);
       if (result.denied) return denied();
       if (result.conflict) return error(409, 'Another device saved newer progress. Reload to use that save.');
+      if (action === 'session') return accountResponse(result);
       return reply(200, result);
     } catch (err) {
       if (err.message === 'rate') return error(429, 'Too many requests. Please try again later.');
