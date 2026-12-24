@@ -454,17 +454,6 @@ def starting_pose(scene, d):
     # Pick the same side of a trapped contact throughout each take.
     f = np.arange(scene.count_keys)
     name = scene.name
-    if name == "rear_naked_choke":
-        # Rotate the shoulders, keeping one arm forward over the shoulder.
-        d[:, 0, 0] = [-0.14, 0.075, -0.03]
-        d[:, 1, 0] = [0.03, 0, 0.03]
-        d[:, 0, 1, 1] = 0.63
-        d[:, 0, 3, 0] = np.interp(f, [0, 45, 85, 119], [-0.52, -0.52, 0.06, 0.06])
-        d[:, 0, 3, 1] = np.interp(f, [0, 45, 85, 119], [0.29, 0.29, -0.03, -0.03])
-        d[:, 0, 4, 0] = np.interp(f, [0, 25, 65, 119], [-0.47, -0.47, 0.03, 0.03])
-        d[:, 0, 4, 1] = np.interp(f, [0, 25, 65, 119], [-0.66, -0.66, -1.55, -1.55])
-        d[:, 0, 5, 1] = 0.45
-        d[:, 0, 6, 1] = -0.2
     if name == "triangle_choke":
         # Rise over the near shoulder with the trailing shin on the outside.
         d[:, 0, 0] = [0, -0.035, -0.09]
@@ -515,7 +504,7 @@ def solve(scene):
     v = eye[1:] - eye[:-1]
     a = v[1:] - v[:-1]
     # Penalize deviation, velocity and acceleration of the correction.
-    fast = scene.name in extra or scene.name == "rear_naked_choke"
+    fast = scene.name in extra
     speed, accel = (26.0, 260.0) if fast else (14.0, 120.0)
     cost = sparse.kron(
         eye + speed * (v.T @ v) + accel * (a.T @ a),
@@ -539,9 +528,6 @@ def solve(scene):
     d = np.zeros((f, 2, N, 3))
     starting_pose(scene, d)
     goal = np.zeros_like(d)
-    if scene.name == "rear_naked_choke":
-        goal[:, 0, :5] = d[:, 0, :5] * 0.87
-        goal[:, 1, 0] = [0.02, 0, 0.035]
     for step in range(42):
         m = scene.pose(scene.interpolate(d))
         h = scene.contacts(m)
@@ -690,6 +676,38 @@ def fit_variants(scene, keys):
     return np.rint(out.reshape(f, D) * 10000).astype(int).tolist()
 
 
+def check_held_grip(scene):
+    """Keep the authored hold and require separation on both moving leg chains."""
+    original = Scene(fitted(scene.name, False), True)
+    legs = np.zeros(MAX_BONES, bool)
+    legs[55:65] = legs[PALETTE + 55:PALETTE + 65] = True
+    # Includes the actual hands, helper joints and both alternate fits.
+    if not np.array_equal(scene.base[:, :, ~legs], original.base[:, :, ~legs]):
+        raise ValueError("Contact fit moved the held grip")
+
+    # Gripping surfaces touch in the source. Compare every opposing pair
+    # at its own time. No new or deeper contact is allowed, and the planted
+    # legs must clear the other athlete and the mat even at the original
+    # contact points.
+    baseline = original.contacts(original.base)
+    limits = np.zeros((scene.F, len(scene.pairs)), dtype="f4")
+    limits[baseline["f"], baseline["pair"]] = np.minimum(0, baseline["gap"])
+    moving = legs[scene.v["j"] % MAX_BONES] & (scene.v["w"] > 0)
+    regions = np.logical_or.reduceat(moving.any(axis=1), scene.offsets[:-1])
+    regions = np.append(regions, False)  # -1 denotes the mat
+    limits[:, regions[scene.pairs].any(axis=1)] = 0
+    h = scene.contacts(scene.base)
+    below = h["gap"] < limits[h["f"], h["pair"]] - 1e-6
+    if np.any(below):
+        row = h[below][0]
+        a, b = scene.pairs[row["pair"]]
+        raise ValueError(
+            f"New contact at frame {row['f'] / 4}: {scene.labels[a]} / "
+            f"{scene.labels[b] if b >= 0 else 'mat'}"
+        )
+    print(scene.name, scene.F, "poses, grip held, no additional contact", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
@@ -704,6 +722,11 @@ def main():
     for name in args.names or moves:
         if name not in moves:
             parser.error("Unknown move: " + name)
+        if name == "rear_naked_choke":
+            # Its single calibrated thigh/calf pose holds both pairs of feet
+            # stationary. A free root/shoulder solve pulls the grip apart.
+            check_held_grip(Scene(fitted(name, True), True))
+            continue
         scene = Scene(fitted(name, args.check), args.check)
         if args.check:
             h = scene.contacts(scene.base)

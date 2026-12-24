@@ -174,14 +174,21 @@ test('Classic Rear Naked Choke keeps both forearms clear of the shoulders withou
     forearm: patch(jacket, positions, x => side*x > .49),
     wrist: patch(body, skin, x => side*x > .45 && side*x < .7165),
   }));
+  const attacker = mesh(model, 'JQ_Attacker_GiJacket');
+  const outside = patch(attacker, positions, (x,y,z,i) => sleeve.has(i) && x > .15 && x < .32 && z < -.44);
+  const grippingHand = patch(mesh(model, 'JQ_Attacker_Body'), skin, x => x < -.7165);
   assert.deepEqual(body.bones, jacket.bones);
   for (const time of clip.subframeTimes) {
     const world = clip.sample(time), authored = original.sample(time), fitted = dressed.sample(time);
-    // Check the garment pass before fitting the two opponents together,
-    // then check both sleeve clearances on the final published motion.
-    for (const { joints } of original.gltf.skins) for (const id of joints) {
-      assert.ok(fitted[id].equals(authored[id]), original.gltf.nodes[id].name + ' at ' + time);
+    // The jacket must not drive any joint. The paired contact pass may
+    // plant the legs, but both upper bodies must retain the entire grip.
+    for (const { joints } of original.gltf.skins) for (const [i, id] of joints.entries()) {
+      const label = original.gltf.nodes[id].name + ' at ' + time;
+      assert.ok(fitted[id].equals(authored[id]), label);
+      if (i < 55) assert.ok(world[id].equals(authored[id]), label);
     }
+    const grip = attacker.bones.map(({ id, bind }) => world[id].clone().multiply(bind));
+    assert.ok(!intersects(grippingHand(grip), outside(grip)), 'fingers poke through the shoulder at ' + time);
     const pose = jacket.bones.map(({ id, bind }) => world[id].clone().multiply(bind));
     for (const { side, shoulder, forearm, wrist } of arms) {
       const cap = shoulder(pose), label = ' side ' + side + ' at ' + time;
@@ -244,7 +251,7 @@ test('opponents clear one another at the tightest Classic contacts and during tr
     ['grip_fighting', [65], hand(-1), hand(1)],
     ['guard_pass', [0], shin(-1), shin(1)],
     ['mount', [44], shin(-1), shin(1)],
-    ['rear_naked_choke', [87], torso, torso],
+    ['rear_naked_choke', [0, 34, 66.5, 87, 119], torso, torso],
     ['reset_neutral', [13], hand(-1), hand(1)],
     ['side_control', [0], torso, thigh(-1)],
     ['single_leg', [36, 37.5], sleeve(-1), hand(1)],
