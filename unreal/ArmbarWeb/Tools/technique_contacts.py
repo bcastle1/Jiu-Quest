@@ -581,6 +581,21 @@ def ease(f, a, b):
     return t * t * (3.0 - 2.0 * t)
 
 
+def sweep_hair(m):
+    # As the chins lift, a long bob can brush the other athlete's updo.
+    # Compress the loose strands toward the scalp on the contact side.
+    # The far side pivots 12 cm behind the scalp centre. Roots stay on 54.
+    f = np.arange(len(m))
+    pressure = 0.15 * ease(f, 51, 64) * ease(f, 78, 70)
+    scalp = [0, -33.2, 164.2, 1]
+    center = m[:, 54] @ scalp
+    axis = (m[:, 119] @ scalp - center) * [1, 1, 0.5]
+    axis /= np.maximum(np.linalg.norm(axis, axis=1, keepdims=True), 1e-6)
+    depth = np.einsum("fi,fij->fj", axis, m[:, 0])
+    depth[:, 3] += 12 - np.einsum("fi,fi->f", axis, center)
+    m[:, 0] -= np.einsum("f,fi,fj->fij", pressure, axis, depth)
+
+
 def guide_arm(src, d):
     # Keep the choking arm on the chin side throughout the transfer.
     f = np.arange(len(src))
@@ -741,6 +756,8 @@ class PairedContacts:
         if slug in {"rear-naked-choke", "triangle-choke", "double-ankle-sweep", "straight-armlock-mount"}:
             m = settle(self.b, src, slug, displacement(src, m), self.cloth, guide=True)
         m = finish(self.b, src, slug, displacement(src, m), self.cloth)
+        if slug == "elevator-sweep":
+            sweep_hair(m)
         speed = np.linalg.norm(np.diff(displacement(src, m), axis=0), axis=-1)
         if not np.isfinite(m).all() or speed.max(initial=0) > 7.0:
             raise ValueError(f"{slug}: abrupt contact correction")

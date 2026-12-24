@@ -34,6 +34,21 @@ test('hair roots stay on the skull while loose hair can move independently', () 
   assert.ok(movable >= 13);
 });
 
+test('the loose bob clears both raised hairstyles through the Elevator Sweep turn', () => {
+  const bob = mesh('hair-messy-bob');
+  const styles = ['hair-braided-updo', 'hair-updo-buns'].map(name => mesh(name));
+  const bytes = load('take-elevator-sweep'), frames = bytes.readUInt32LE(8);
+  const poses = new Float32Array(bytes.buffer, bytes.byteOffset + 104 + frames*16, frames*134*12);
+  for (let f = 0; f < frames; f++) {
+    const start = f*134*12;
+    bob.skin(poses.subarray(start));
+    for (const style of styles) {
+      style.skin(poses.subarray(start + 65*12));
+      assert.ok(!crosses(bob, style), `Elevator Sweep frame ${f} crossed ${style.name}`);
+    }
+  }
+});
+
 test('posed hair clears both gis, hands and feet through every technique', () => {
   assert.ok(takes.length >= 20);
   assert.ok(takes.includes('take-guillotine-defense') && takes.includes('take-straight-armlock-mount'));
