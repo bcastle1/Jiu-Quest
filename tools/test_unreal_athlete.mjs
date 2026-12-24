@@ -198,10 +198,14 @@ async function rankStudio() {
   const figure = stage.locator('.unreal-athlete');
   await athleteReady(figure);
   await figure.locator('canvas[data-layer="arms"]').waitFor();
-  // A point inside the portrait rectangle, beside the lower leg, must show
-  // the blue-grey mat through the originally black portrait background.
-  const { floor } = await painted(figure, 'Rank Path studio', { floor: [.08, .79] });
-  assert.ok(floor[0] > 40 && floor[2] > floor[0], `studio beside the athlete: ${floor}`);
+  // A shifted silhouette can leave the outer corner clear but cover the mat
+  // beside the leg and inside the bent elbows.
+  const matSamples = await painted(figure, 'Rank Path studio', {
+    floor: [.08, .79], besideLeg: [.16, .73], leftElbow: [.275, .345], rightElbow: [.71, .35],
+  });
+  for (const [point, rgb] of Object.entries(matSamples)) {
+    assert.ok(rgb[0] > 40 && rgb[2] > rgb[0], `studio visible at ${point}: ${rgb}`);
+  }
   assert.ok(await fits(), 'the rank portrait fits with the rank details');
 }
 

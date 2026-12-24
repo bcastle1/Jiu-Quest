@@ -121,26 +121,16 @@ function JacketPatch({ fitted, jacketColor, emblem = 'lion' }) {
   );
 }
 
-// The portrait layers are lit on black. Include the untinted garments in the
-// outline so even a black gi stays solid, then fit it with the same field.
-function AthleteOutline({ layerUrl, pose }) {
+// The finished portrait is lit on black. Derive its alpha from the same pixels
+// we display. Separate SVG garment images can shift on mobile Safari when the
+// portrait is scaled, exposing the black background and cutting into the gi.
+function AthleteOutline() {
   return <>
-    {['jacket', 'pants', 'belt'].map(name =>
-      <feImage key={name} href={layerUrl(name)} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result={name} />)}
-    <feBlend in="SourceGraphic" in2="jacket" mode="lighten" />
-    <feBlend in2="pants" mode="lighten" />
-    <feBlend in2="belt" mode="lighten" result="garments" />
-    {/* Match the ProfileArms canvas. Its black areas erase the hanging
-        sleeves from the outline, leaving the dojo visible under the elbows. */}
-    {pose && <>
-      <feImage href={pose.arms.src} x="0" y={280 / 1760} width="1" height={740 / 1760} preserveAspectRatio="none" result="arms" />
-      <feComposite in="arms" in2="garments" operator="over" />
-    </>}
+    {/* Ignore near-black background noise but keep the darkest gi swatch opaque. */}
+    <feColorMatrix in="dressed" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  32 32 32 0 -.4" />
     {/* Close small dark gaps between strands of hair and in the folds. */}
-    <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  12 12 12 0 -.16" />
     <feMorphology operator="dilate" radius=".008 .004" />
     <feMorphology operator="erode" radius=".008 .004" />
-    <feDisplacementMap in2="gi" xChannelSelector="R" yChannelSelector="G" scale=".08" />
     <feGaussianBlur stdDeviation=".004 .002" result="outline" />
     <feComposite in="dressed" operator="in" in2="outline" />
   </>;
@@ -193,7 +183,7 @@ function LayeredAthlete({ fighter, belt, className, label, wanted, transparent, 
         <feConvolveMatrix in="fit" x=".2" y=".58" width=".29" height=".31" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="far" />
         <feConvolveMatrix in="fit" x=".49" y=".58" width=".31" height=".35" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="near" />
         <feMerge result="dressed"><feMergeNode in="SourceGraphic" /><feMergeNode in="cloth" /><feMergeNode in="far" /><feMergeNode in="near" /></feMerge>
-        {transparent && <AthleteOutline layerUrl={layerUrl} pose={pose} />}
+        {transparent && <AthleteOutline />}
       </filter>
     </svg>
     <span
