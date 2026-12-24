@@ -1,7 +1,7 @@
 // Give one actor a photographed head on their existing animated head joint.
 // The wrapper shares the original GLB and face asset as external binary buffers,
 // including their animation, fitted skin weights, materials and textures.
-import { Box3, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import { Box3, MathUtils, Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import { readPairedPose } from './readPairedPose.mjs';
 import { animationSkinTone } from '../src/unreal/animationCast.js';
 
@@ -636,13 +636,56 @@ function extendLegacyCuffs(source, opening, roll, fitSleeves, rearChoke) {
   return { doc, bytes:binary, offset:8, turns };
 }
 
+// The attacker leans into the defender's back. In this take both torso
+// panels are stationary in bind space. Take up the slack under the chest
+// and between the belts instead of pulling the athletes out of their hold.
+function fitChokeJacket(target, i, point, attacker, sleeveToBind) {
+  const { x, y, z } = point;
+  const ease = MathUtils.smoothstep;
+  function offset(x, y, z) {
+    if (sleeveToBind) {
+      // Let the outer left sleeve round over the gripping fingertips.
+      // Use the opening's sleeve coordinates, as for the elbow blend.
+      const u = (x - .213) / .067, v = (y - 1.403) / .078;
+      return -.042 * Math.exp(-u*u - v*v) * ease(-z, .38, .47);
+    }
+    if (!attacker) {
+      return .025 * ease(y, .3, .46) * (1 - ease(y, .54, .65)) * ease(-z, -.02, .024);
+    }
+    const waist = .2 * ease(y, .31, .46);
+    const chest = (.42 + .18 * ease(x, .11, .20)) * ease(y, .51, .63);
+    return -(waist + chest) * (1 - ease(y, .72, .82)) * Math.max(0, z + .11);
+  }
+  const shift = offset(x, y, z);
+  if (Math.abs(shift) < 1e-7) return;
+  target.pos.set(i, 2, target.pos.get(i,2) + shift);
+  // Apply the local depth gradient to tangents, and its inverse transpose
+  // to normals, so the weave and folds follow the adjusted cloth.
+  const h = 1e-5;
+  const gradient = new Vector3(
+    offset(x+h,y,z) - offset(x-h,y,z),
+    offset(x,y+h,z) - offset(x,y-h,z),
+    offset(x,y,z+h) - offset(x,y,z-h),
+  ).multiplyScalar(.5 / h);
+  if (sleeveToBind) gradient.applyMatrix3(sleeveToBind);
+  for (const field of [target.normal, target.tangent]) {
+    const v = new Vector3(field.get(i), field.get(i,1), field.get(i,2));
+    if (field === target.normal) v.addScaledVector(gradient, -v.z / (1 + gradient.z));
+    else v.z += v.dot(gradient);
+    v.normalize();
+    for (let k = 0; k < 3; k++) field.set(i,k,v.getComponent(k));
+  }
+}
+
 export function fitLegacyCuffs(source, opening, name, { fitSleeves = false } = {}) {
   const roll = fitLegacyCuffMotion(source, name);
-  const fitted = extendLegacyCuffs(source, opening, roll, fitSleeves, name === 'rear_naked_choke.glb');
+  const rearChoke = fitSleeves && name === 'rear_naked_choke.glb';
+  const fitted = extendLegacyCuffs(source, opening, roll, fitSleeves, rearChoke);
   const point = new Vector3(), normal = new Vector3(), tangent = new Vector3();
   const read = (v, field, i) => v.set(field.get(i), field.get(i,1), field.get(i,2));
   for (const name of ['Body', 'GiJacket', 'GiPantsMesh']) {
     const ref = garmentPart(opening, 'Upper' + name);
+    const sleeves = rearChoke && name === 'GiJacket' && openingSleeves(opening, ref);
     for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
       const target = garmentPart(fitted, role + name);
       if (target.pos.count !== ref.pos.count || ref.bones.some((n,i) => n !== target.bones[i])) {
@@ -650,6 +693,8 @@ export function fitLegacyCuffs(source, opening, name, { fitSleeves = false } = {
       }
       const originalCount = garmentPart(source, role + name).pos.count;
       const bind = target.spine.clone().invert().multiply(ref.spine);
+      const attacker = role === 'JQ_Attacker_';
+      const sleeveToBind = sleeves && attacker && new Matrix3().getNormalMatrix(bind);
       const bounds = new Box3();
       for (let i = 0; i < ref.pos.count; i++) {
         read(point, ref.pos, i);
@@ -668,6 +713,11 @@ export function fitLegacyCuffs(source, opening, name, { fitSleeves = false } = {
           // knees. Transfer the single-bone rims, keeping legacy bends.
           if (name === 'Body') cuffWeights(ref, target, i, fitted.turns.get(role));
           else if (ref.weights.get(i) === 1) transferWeights(ref, target, i);
+        }
+        if (sleeves && !sleeves[i]) {
+          fitChokeJacket(target, i, read(point, target.pos, i), attacker);
+        } else if (sleeveToBind && x < .46) {
+          fitChokeJacket(target, i, read(point, ref.pos, i), attacker, sleeveToBind);
         }
         bounds.expandByPoint(read(point, target.pos, i));
       }

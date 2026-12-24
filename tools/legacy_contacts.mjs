@@ -15,6 +15,10 @@ export function fitLegacyContacts(model, name, keys = contacts[name]) {
   if (!keys.length) return model;
   const { doc, offset, bytes } = model;
   const clip = readPairedPose(bytes);
+  // The held rear choke uses one planted stance throughout the take.
+  if (name === 'rear_naked_choke.glb' && keys.length === 1) {
+    keys = Array(clip.times.length).fill(keys[0]);
+  }
   assert.equal(keys.length, clip.times.length, name);
   const animation = doc.animations[0];
   const { input } = animation.samplers.find(s => doc.accessors[s.input].count === keys.length);
