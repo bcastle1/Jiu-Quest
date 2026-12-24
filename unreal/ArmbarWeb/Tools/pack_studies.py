@@ -98,6 +98,7 @@ def main():
     from leg_contacts import fit_legs_and_feet
     from library_parts import build_wardrobe, publish
     from library_style import add_eyes
+    from mat_support import fit_support
     from rear_choke_grip import fit_rear_choke
     from source_holds import follow_source
     from technique_contacts import PairedContacts
@@ -141,6 +142,8 @@ def main():
         sleeves.fit(palette)
         # Use the fitted wrists to check knee clearance after sleeve contact.
         cloth_rotations(rig, palette, LEGS)
+        # Preserve the source knee and heel heights before the gi is fitted.
+        support_ref = palette.copy() if slug == MOUNT else None
         compress_on_mat(palette, pants, LEGS)
         fit_posted_hands(rig, palette)
         grips.fit(palette, slug)
@@ -180,6 +183,7 @@ def main():
         palette = follow_source(rig, opponents, palette, slug, motion)
         palette = fit_transfers(opponents, palette, slug)
         palette = fit_legs_and_feet(opponents, palette, slug, motion, DATA / "Wardrobe")
+        palette = fit_support(opponents, palette, slug, DATA / "Wardrobe", support_ref)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

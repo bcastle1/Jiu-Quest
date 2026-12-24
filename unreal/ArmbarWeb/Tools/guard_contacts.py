@@ -93,7 +93,7 @@ def _lock(paired, src, slug, motion):
     return src
 
 
-def _clear(paired, m, windows, full=False, shin=False, sole=False):
+def _clear(paired, m, windows, full=False, shin=False, sole=False, lateral=False):
     # Remove small residual clothing intersections without moving the torso or hands.
     buffer = 0.12 if (full and not sole) or shin else 0.1
     b = sc._sections(paired.b, slug="", legs=True)
@@ -147,11 +147,16 @@ def _clear(paired, m, windows, full=False, shin=False, sole=False):
             break
         n = h["n"][idx]
         vec = (jac[idx, :, None] * n[:, None, :]).reshape(len(idx), 24)
+        if lateral:
+            # Preserve the support height while the hook clears the partner.
+            vec.reshape(len(vec), 8, 3)[b.kinds[h["pair"][idx]] != "mat", :, 2] = 0
         f = h["f"][idx]
         rhs = need[idx]
         # take incremental steps so neighboring clearance normals can adjust
         x = np.zeros((len(m), 24))
         scale = (vec * vec).sum(1)
+        if lateral:
+            scale = np.maximum(0.015, scale)
         for _ in range(8):
             rem = np.maximum(rhs - (vec * x[f]).sum(1), 0)
             high = np.zeros(len(m))
@@ -160,7 +165,7 @@ def _clear(paired, m, windows, full=False, shin=False, sole=False):
             x[f[pick]] += vec[pick] * (rem[pick] / scale[pick])[:, None]
         x = x.reshape(len(m), 8, 3)
         x *= np.minimum(1, 2.1 / np.maximum(0.01, np.linalg.norm(x, axis=2)))[:, :, None]
-        if step < (6 if shin else 12 if sole else 10):
+        if step < (6 if shin else 12 if sole else 8 if lateral else 10):
             x = 0.56 * x + 0.44 * gaussian_filter1d(x, 1.0, axis=0)
         adj.reshape(len(m), -1, 3)[:, sel, :] += x * enabled[:, :, None]
         out = tc.deform(m, adj)

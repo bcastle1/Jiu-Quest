@@ -156,6 +156,8 @@ def _solve(
     legs=False,
     guard_fit=False,
     uncross=False,
+    support=None,
+    release_support=False,
 ):
     if wraps is None:
         wraps = [WRAPS[slug]] if slug in WRAPS else []
@@ -315,6 +317,12 @@ def _solve(
             if contact_limit is not None and settle == 1:
                 # Limit separation only inside the hold, never during the
                 # approach or release. Skin clearance still takes priority.
+                if support is not None:
+                    # Keep loaded legs close to the mat. Never pull a swinging foot down.
+                    mat = take[(w[keys] >= 1) & (b.kinds[h["pair"][take]] == "mat")]
+                    # Release the foot trap as the hips roll, letting the gi settle last.
+                    decay = max(0.003, 0.38 ** (step - 8)) if release_support and step > 8 else 1.0
+                    rows.add(h["f"][mat], jac[mat], -h["n"][mat], gap[mat] + 0.35, support * decay)
                 lock = take[(w[keys] >= 1) & (b.kinds[h["pair"][take]] != "mat")]
                 rows.add(h["f"][lock], jac[lock], -h["n"][lock], gap[lock] - contact_limit, 0.2)
         worst = (margin - gap).max(initial=0)
