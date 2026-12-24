@@ -1,4 +1,5 @@
 #include "ArmbarClip.h"
+#include "SleeveBend.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -84,6 +85,21 @@ bool FArmbarClip::Dress(const FString& Folder, bool bBlue)
                 {
                     if (uint32(Triangles[I]) >= NV) return false;
                     Triangles[I] += First;
+                }
+                if (Name == TEXT("body"))
+                {
+                    TArray<FWristSample>& Samples = Wrists[Actor];
+                    Samples.Reset();
+                    for (int32 I = First; I < Rest.Num(); ++I)
+                    {
+                        const float* P = Rest[I].P;
+                        const double D = 70.64873 - FMath::Abs(P[0]);
+                        if (D <= -3.6 || D >= 7.8) continue;
+                        const double Y = P[1]+39.24, Z = P[2]-142.547;
+                        const double Fade = FSleeveBend::Ease((D+3.6)/3.6)*FSleeveBend::Ease((7.8-D)/5.8)
+                            * FSleeveBend::Ease((4.6-FMath::Sqrt(Y*Y+Z*Z))/1.8);
+                        if (Fade > 0.) Samples.Add(FWristSample{I, P[0] > 0 ? 0 : 1, Y*Fade, Z*Fade});
+                    }
                 }
                 if (Name == TEXT("jacket"))
                 {

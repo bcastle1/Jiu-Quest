@@ -158,6 +158,47 @@ struct FSleevePressure
     double X, Y, Z, ForeX, ForeY, ForeZ;
 };
 
+// Keep the fitted section in sync with src/unreal/wristVolume.js. The local
+// hand joints are 8 (left) and 32 (right), regardless of wardrobe swaps.
+void FArmbarClip::FitWrists(int32 Frame, int32 Actor, const FBone* Bones)
+{
+    struct FContact { const char* Take; int32 Role, Hand, First, Last; double Limit; };
+    static const FContact Contacts[] = {
+#include "WristContacts.inl"
+    };
+    double Strength[2] = {1., 1.};
+    for (const FContact& C : Contacts)
+    {
+        const int32 Gap = FMath::Max(C.First-Frame, Frame-C.Last);
+        if (Gap >= 6 || C.Role != Actor || TakeName != UTF8_TO_TCHAR(C.Take)) continue;
+        double& Weight = Strength[C.Hand == 32];
+        Weight = FMath::Min(Weight, C.Limit+(1.-C.Limit)*FSleeveBend::Ease(Gap/6.));
+    }
+
+    FVector DeltaY[2], DeltaZ[2];
+    for (int32 Side = 0; Side < 2; ++Side)
+    {
+        const int32 Hand = Side ? 32 : 8;
+        const auto Mid = [&](int32 Column)
+        {
+            return .5*(FSleeveBend::Axis(Bones[Hand-1].Rows, Column) + FSleeveBend::Axis(Bones[Hand].Rows, Column));
+        };
+        // Extract the closest orthogonal pair from the blended cross-section.
+        const FVector Y = Mid(1), Z = Mid(2);
+        const FVector Axis = FVector::CrossProduct(Y,Z).GetSafeNormal();
+        const FVector U = (Y+FVector::CrossProduct(Z,Axis)).GetSafeNormal();
+        DeltaY[Side] = Strength[Side]*(1.21*U-Y);
+        DeltaZ[Side] = Strength[Side]*(1.32*FVector::CrossProduct(Axis,U)-Z);
+    }
+    for (const FWristSample& S : Wrists[Actor])
+    {
+        FVector& Point = Points[S.Index];
+        FVector Delta = DeltaY[S.Side]*S.Y + DeltaZ[S.Side]*S.Z;
+        Delta.Z = FMath::Max(FMath::Min(0., -2.94-Point.Z), Delta.Z);
+        Point += Delta;
+    }
+}
+
 void FArmbarClip::Drape(int32 Frame)
 {
     static const FSleevePressure Contacts[] = {
@@ -169,6 +210,7 @@ void FArmbarClip::Drape(int32 Frame)
         const FJacket& J = Jackets[Actor];
         if (!J.End) continue;
         const FBone* M = Poses.GetData() + Frame*BoneCount + Actor*65;
+        FitWrists(Frame, Actor, M);
         const FSleeveBend Left(M[6].Rows, M[7].Rows, 1.);
         const FSleeveBend Right(M[30].Rows, M[31].Rows, -1.);
         const FSleevePressure* Pairs[2] = {};

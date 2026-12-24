@@ -34,6 +34,9 @@ private:
     struct FJacket { int32 First, End, Index, IndexEnd; };
     FJacket Jackets[2] = {};
     TArray<uint8> SleevePanels[2];
+    struct FWristSample { int32 Index, Side; double Y, Z; };
+    TArray<FWristSample> Wrists[2];
+    void FitWrists(int32 Frame, int32 Actor, const FBone* Bones);
     FString TakeName;
     TArray<FVector> SleeveNormals;
     void Drape(int32 Frame);
