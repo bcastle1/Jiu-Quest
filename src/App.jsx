@@ -20,6 +20,7 @@ import {
   Lock,
   MoveDownRight,
   Music,
+  Play,
   Plus,
   RotateCcw,
   Save,
@@ -364,6 +365,7 @@ function App({ account }) {
   const [adminCheckStatus, setAdminCheckStatus] = useState("idle");
   const adminCheckRef = useRef(null);
   const [musicFailed, setMusicFailed] = useState(false);
+  const [musicWaiting, setMusicWaiting] = useState(false);
   const musicOn = store.adminSettings.music.enabled !== false && !musicFailed;
   const selectedOpponent = store.npcs.find(npc => npc.id === store.selectedOpponentId) ?? store.npcs[0];
   const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
@@ -379,7 +381,7 @@ function App({ account }) {
   const musicEngineRef = useRef(null);
   const musicSettingsRef = useRef(null);
   const musicEngine = () => {
-    if (!musicEngineRef.current) musicEngineRef.current = createMusicEngine();
+    if (!musicEngineRef.current) musicEngineRef.current = createMusicEngine({ onWaitingChange: setMusicWaiting });
     return musicEngineRef.current;
   };
   const recordedCombatSignalRef = useRef(null);
@@ -529,21 +531,26 @@ function App({ account }) {
     setPageSong((current) => (current && current.view !== view ? null : current));
   }, [view]);
 
-  // Some browsers wait for a gesture before allowing sound. A press on the
-  // music switch itself should be able to turn it off without starting it.
+  // Try playback on load above. If the browser holds it, use the first
+  // qualifying input even when a press or touch never generates a click.
   useEffect(() => {
     if (!musicOn) return undefined;
     const resume = (event) => {
-      if (event.target.closest?.(".music-toggle")) return;
+      if (event.target?.closest?.(".music-toggle")) return;
+      if (event.type === "pointerdown" && event.pointerType !== "mouse") return;
+      if (event.type === "pointerup" && event.pointerType === "mouse") return;
       if (document.visibilityState === "visible") musicEngineRef.current?.resumeIfPaused();
     };
+    const inputs = ["pointerdown", "pointerup", "touchend", "keydown", "click"];
+    for (const type of inputs) document.addEventListener(type, resume, { capture: true, passive: true });
     document.addEventListener("visibilitychange", resume);
-    document.addEventListener("click", resume, true);
-    document.addEventListener("keydown", resume, true);
+    window.addEventListener("pageshow", resume);
+    window.addEventListener("focus", resume);
     return () => {
+      for (const type of inputs) document.removeEventListener(type, resume, true);
       document.removeEventListener("visibilitychange", resume);
-      document.removeEventListener("click", resume, true);
-      document.removeEventListener("keydown", resume, true);
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("focus", resume);
     };
   }, [musicOn]);
 
@@ -861,7 +868,12 @@ function App({ account }) {
         selectFighter={selectFighter}
         beltStatus={beltStatus}
         musicOn={musicOn}
+        musicWaiting={musicOn && musicWaiting}
         toggleMusic={() => {
+          if (musicOn && musicWaiting) {
+            musicEngine().resumeIfPaused();
+            return;
+          }
           if (!musicOn && musicTrackKind(activeMusicTrack) !== "hosted") musicEngine().prime();
           setMusicFailed(false);
           saveMusicSettings({ enabled: !musicOn });
@@ -1044,6 +1056,7 @@ function Header({
   selectFighter,
   beltStatus,
   musicOn,
+  musicWaiting,
   toggleMusic,
   musicTracks,
   hasSoundtrack,
@@ -1115,10 +1128,10 @@ function Header({
         <ChevronDown size={18} />
       </label>
       {account.enabled && <PlayerAccount account={account} Modal={Modal} />}
-      <button className={`music-toggle ${musicOn ? "active" : ""}`} aria-label={musicOn ? "Turn music off" : "Turn music on"} aria-pressed={musicOn} onClick={toggleMusic}>
-        <Music size={19} />
-        <span>Music</span>
-        <span className="toggle-dot" />
+      <button className={`music-toggle ${musicOn ? "active" : ""}`} aria-label={musicWaiting ? "Play music" : musicOn ? "Turn music off" : "Turn music on"} aria-pressed={musicOn} onClick={toggleMusic}>
+        {musicWaiting ? <Play size={19} /> : <Music size={19} />}
+        <span>{musicWaiting ? "Play music" : "Music"}</span>
+        {!musicWaiting && <span className="toggle-dot" />}
         <Volume2 size={17} />
       </button>
       {musicTracks.length ? (

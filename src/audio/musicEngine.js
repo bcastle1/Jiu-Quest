@@ -64,8 +64,20 @@ export function createMusicEngine(options = {}) {
   let intensity = 1;
   let session = null;
   let restTimer = null;
+  let waiting = false;
   // Fetched and unpacked, not yet decoded: a return visit to a song only has to decode it.
   const packs = new Map();
+
+  // Chromium can leave resume() pending indefinitely without rejecting it.
+  // Track the actual context state as well as explicit HTML audio denials.
+  function updateWaiting() {
+    const next = session?.kind === "hosted"
+      ? Boolean(session.blocked)
+      : Boolean(session && context?.state === "suspended");
+    if (waiting === next) return;
+    waiting = next;
+    options.onWaitingChange?.(next);
+  }
 
   function ensureContext() {
     if (context) return context;
@@ -84,6 +96,7 @@ export function createMusicEngine(options = {}) {
     } catch {
       // Not supported here.
     }
+    context.onstatechange = updateWaiting;
     master = context.createGain();
     master.gain.value = volume;
     master.connect(context.destination);
@@ -103,6 +116,7 @@ export function createMusicEngine(options = {}) {
         if (error?.name !== "NotAllowedError") onBlocked?.();
       });
     }
+    updateWaiting();
   }
 
   // With the music off there is nothing to render: let the audio context rest.
@@ -315,9 +329,12 @@ export function createMusicEngine(options = {}) {
   function playHosted(playing) {
     playing.blocked = false;
     playing.audio.play()?.catch?.((error) => {
-      if (error?.name === "NotAllowedError") playing.blocked = true;
-      else fail(playing, COULD_NOT_PLAY);
+      if (session !== playing) return;
+      if (error?.name !== "NotAllowedError") return fail(playing, COULD_NOT_PLAY);
+      playing.blocked = true;
+      updateWaiting();
     });
+    updateWaiting();
   }
 
   // ---- The synth pulse ----
@@ -391,6 +408,7 @@ export function createMusicEngine(options = {}) {
     const stopped = session;
     if (!stopped) return;
     session = null;
+    updateWaiting();
     if (stopped.kind === "licensed") {
       if (stopped.retryTimer != null) clearTimeoutImpl(stopped.retryTimer);
       // Every voice still sounding goes, the ones already fading out included.
@@ -442,6 +460,7 @@ export function createMusicEngine(options = {}) {
     if (restTimer != null) clearTimeoutImpl(restTimer);
     restTimer = null;
     packs.clear();
+    if (context) context.onstatechange = null;
     context?.close?.()?.catch?.(() => {});
     context = null;
     master = null;

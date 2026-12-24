@@ -764,15 +764,38 @@ test('a browser that denies autoplay keeps the soundtrack ready for the first ge
     }
   }
   const messages = [];
-  const engine = createMusicEngine({ AudioContextClass: Blocked, fetchImpl: packServer().fetchImpl, onError: message => messages.push(message) });
+  const waiting = [];
+  const engine = createMusicEngine({ AudioContextClass: Blocked, fetchImpl: packServer().fetchImpl, onError: message => messages.push(message), onWaitingChange: value => waiting.push(value) });
   engine.play(song('fist-fight'));
   await settle();
   assert.deepEqual(messages, []);
   assert.equal(engine.snapshot().kind, 'licensed');
+  assert.deepEqual(waiting, [true]);
   log.context.allowed = true;
   engine.resumeIfPaused();
   assert.equal(log.context.state, 'running');
+  assert.deepEqual(waiting, [true, false]);
   assert.equal(log.sources.length, 1);
+});
+
+test('a pending autoplay request follows the browser state even without a promise rejection', async () => {
+  const { log, Context } = fakeAudio();
+  class Pending extends Context {
+    constructor() { super(); this.state = 'suspended'; }
+    resume() { return new Promise(() => {}); }
+  }
+  const waiting = [];
+  const engine = createMusicEngine({ AudioContextClass: Pending, fetchImpl: packServer().fetchImpl, onWaitingChange: value => waiting.push(value) });
+  engine.play(song('fist-fight'));
+  await settle();
+  assert.deepEqual(waiting, [true]);
+  log.context.state = 'running';
+  log.context.onstatechange();
+  assert.deepEqual(waiting, [true, false]);
+  engine.stop();
+  log.context.state = 'suspended';
+  log.context.onstatechange();
+  assert.deepEqual(waiting, [true, false], 'a deliberately muted game stays off');
 });
 
 test('coming back to the page resumes music that the browser had paused', async () => {
@@ -838,13 +861,16 @@ test('blocked hosted autoplay retries the same player on a gesture and respects 
     }
     pause() {}
   }
-  const engine = createMusicEngine({ AudioElementClass: Element, onError: (message) => messages.push(message) });
+  const waiting = [];
+  const engine = createMusicEngine({ AudioElementClass: Element, onError: (message) => messages.push(message), onWaitingChange: value => waiting.push(value) });
   engine.play({ id: 'x', url: '/loop.wav' });
   await settle();
   assert.deepEqual(messages, []);
   assert.equal(engine.snapshot().kind, 'hosted');
+  assert.deepEqual(waiting, [true]);
   engine.resumeIfPaused();
   await settle();
+  assert.deepEqual(waiting, [true, false]);
   engine.resumeIfPaused();
   assert.equal(attempts, 2);
   engine.stop();

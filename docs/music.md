@@ -7,9 +7,11 @@ JiuQuest plays two kinds of background music:
 - **Licensed songs**, bought for the game. Each has three intensity levels of the same
   length: low, medium and full.
 
-Music is on by default and keeps playing between screens. If the browser blocks autoplay,
-the first click, tap or keypress starts it. The header switch remembers the player's choice
-on this device. A playback error leaves that choice intact.
+JiuQuest starts music on page load by default and keeps it playing between screens.
+If the browser requires interaction, the first eligible mouse press, touch or keypress
+starts playback automatically. The header shows **Play music** while the browser is
+waiting, so pressing it starts the soundtrack too. Once playing, the switch turns music
+off. JiuQuest remembers that choice on this device. A playback error leaves it intact.
 
 ## The soundtrack
 

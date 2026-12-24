@@ -122,7 +122,10 @@ function watchAudio(licensed) {
   // Whether anything is wired to the speakers at all: sound nobody can hear would pass every other check.
   const connect = AudioNode.prototype.connect;
   AudioNode.prototype.connect = function connectWatched(target, ...rest) {
-    if (target instanceof AudioDestinationNode) seen.reachSpeakers += 1;
+    if (target instanceof AudioDestinationNode) {
+      seen.reachSpeakers += 1;
+      seen.master = this;
+    }
     return connect.call(this, target, ...rest);
   };
   const NativeContext = window.AudioContext;
@@ -161,7 +164,7 @@ function watchAudio(licensed) {
   };
 }
 
-async function open(licensed, { expectMissing = [], size = DESKTOP } = {}) {
+async function preparePage(licensed, { expectMissing = [], size = DESKTOP } = {}) {
   const context = await browser.newContext({ deviceScaleFactor: 1, ...size.options });
   await enableFullCurriculum(context);
   await context.addInitScript(watchAudio, licensed);
@@ -170,6 +173,11 @@ async function open(licensed, { expectMissing = [], size = DESKTOP } = {}) {
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() !== 'error') return; const entry = { text: message.text(), location: message.location() }; if (!runner.take(entry) && !expected(entry.location.url || '')) consoleErrors.push(entry); });
   page.on('response', (response) => { if (response.status() >= 400 && !expected(response.url())) failedResponses.push({ url: response.url(), status: response.status() }); });
+  return context;
+}
+
+async function open(licensed, options) {
+  const context = await preparePage(licensed, options);
   await page.goto(base, { waitUntil: 'domcontentloaded' });
   await navButton('Overview').waitFor();
   return context;
@@ -210,6 +218,71 @@ function assertVoice(voice, song, level, clocks, what) {
   if (!clocks.has(song.id)) clocks.set(song.id, voice.start.when);
   const position = loopPosition(voice.start.when, clocks.get(song.id), song.loopSeconds);
   assert.ok(close(voice.start.offset, PREROLL + position), `${what}: it starts where the song is (${voice.start.offset} against ${PREROLL + position})`);
+}
+
+// A Playwright evaluation or locator can activate the page. Measure the signal after
+// the master gain entirely in-page and listen for it without touching the document.
+function observeStartup() {
+  let meter, connectedAt, reportedSuspension = false;
+  const samples = new Float32Array(2048);
+  const timer = setInterval(() => {
+    const seen = window.__music;
+    if (!seen?.master || !seen.sources[0]?.start) return;
+    if (!meter) {
+      meter = seen.master.context.createAnalyser();
+      seen.master.connect(meter);
+      connectedAt = performance.now();
+    }
+    meter.getFloatTimeDomainData(samples);
+    const peak = Math.max(...samples);
+    const { state, currentTime } = meter.context;
+    if (peak > 0.001) clearInterval(timer);
+    else if (state === 'suspended' && !reportedSuspension && performance.now() - connectedAt > 300) reportedSuspension = true;
+    else return;
+    const button = document.querySelector('.music-toggle');
+    const rect = button.getBoundingClientRect();
+    const control = { label: button.getAttribute('aria-label'), x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    console.log('JQ startup ' + JSON.stringify({ state, currentTime, peak, activated: navigator.userActivation.hasBeenActive, starts: seen.sources.length, control }));
+  }, 50);
+}
+
+async function checkStartup(restricted) {
+  const policy = restricted ? 'document-user-activation-required' : 'no-user-gesture-required';
+  browser = runner.closingIdleFirst(await chromium.launch({ channel: 'chromium', ...browserOptions, args: [...browserOptions.args, `--autoplay-policy=${policy}`] }));
+  const cases = restricted ? [DESKTOP, PHONE, { ...DESKTOP, name: 'music button' }] : [DESKTOP, PHONE];
+  for (const size of cases) {
+    const context = await preparePage(testIndex(SONG_LIST), { size });
+    await context.addInitScript(observeStartup);
+    const sample = async () => {
+      const message = await page.waitForEvent('console', msg => msg.text().startsWith('JQ startup '));
+      return JSON.parse(message.text().slice('JQ startup '.length));
+    };
+    const [initial] = await Promise.all([sample(), page.goto(base, { waitUntil: 'domcontentloaded' })]);
+    assert.equal(initial.activated, false, 'no interaction before the first sample');
+    let playing = initial;
+    if (restricted) {
+      assert.equal(initial.state, 'suspended');
+      assert.equal(initial.peak, 0);
+      assert.equal(initial.control.label, 'Play music');
+      // Hold the mouse down until output is measured, so a click cannot wake playback.
+      if (size.name === 'music button') {
+        [playing] = await Promise.all([sample(), page.mouse.click(initial.control.x, initial.control.y)]);
+      } else if (size.touch) {
+        [playing] = await Promise.all([sample(), page.touchscreen.tap(4, 4)]);
+      } else {
+        [playing] = await Promise.all([sample(), page.mouse.down()]);
+        await page.mouse.up();
+      }
+      assert.equal(playing.activated, true);
+    }
+    assert.equal(playing.state, 'running');
+    await page.getByRole('button', { name: 'Turn music off', exact: true }).waitFor();
+    assert.ok(playing.currentTime > 0 && playing.peak > 0.001, 'music reaches the output');
+    assert.equal(playing.starts, 1, 'the first song starts once');
+    measurements.push({ check: 'startup', size: size.name, policy, initial, playing });
+    await context.close();
+  }
+  await browser.close();
 }
 
 // ---- A build without licensed music: the saved tracks, and no restart between screens ----
@@ -396,7 +469,11 @@ async function pickedSongFollowsTheOption() {
   assert.deepEqual((await elements()).map((entry) => [entry.plays, entry.paused]), [[1, false]], 'it keeps playing in the Arena');
   await reload();
   assert.equal(await trackShown(), SAVED_TRACKS[0], 'a saved track the player chose stays chosen');
-  await musicToggle().click();
+  // A blocked first press now starts playback. Mute only after it is running.
+  await page.keyboard.press('Tab');
+  await soon(page.waitForFunction(() => window.__music.elements[0]?.element.currentTime > 0), 'the restored track plays');
+  await page.getByRole('button', { name: 'Turn music off', exact: true }).click();
+  assert.equal(await musicToggle().getAttribute('aria-pressed'), 'false');
 
   // Returning players have the previous library stored on the device.
   await page.evaluate(() => {
@@ -588,6 +665,9 @@ async function shippedSongsLoad() {
 
 try {
   base = process.env.JIUQUEST_PREVIEW_URL?.replace(/\/$/, '') || await staticSite();
+  await checkStartup(false);
+  await checkStartup(true);
+  checks.push('The desktop and phone produce a signal without input where autoplay is allowed, or on the first mouse press or tap where restricted.');
   browser = runner.closingIdleFirst(await chromium.launch(browserOptions));
   report.browserVersion = browser.version();
 
