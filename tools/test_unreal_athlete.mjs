@@ -197,6 +197,7 @@ async function rankStudio() {
   assert.ok(await mat.evaluate((el, url) => el.offsetWidth > 0 && getComputedStyle(el).backgroundImage.includes(url), studioUrl));
   const figure = stage.locator('.unreal-athlete');
   await athleteReady(figure);
+  await figure.locator('canvas[data-layer="arms"]').waitFor();
   // A point inside the portrait rectangle, beside the lower leg, must show
   // the blue-grey mat through the originally black portrait background.
   const { floor } = await painted(figure, 'Rank Path studio', { floor: [.08, .79] });

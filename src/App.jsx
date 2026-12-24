@@ -1774,14 +1774,14 @@ function Training({
 
 function RankPortrait({ fighter, beltStatus }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return <FighterProfileArt fighter={fighter} beltStatus={beltStatus} className="progress-profile-art" />;
+  if (failed) return <FighterProfileArt fighter={fighter} beltStatus={beltStatus} className="progress-profile-art" handsOnHips />;
   return (
     <div className="progress-profile-art rank-portrait unreal-athlete-stage"
       data-setting="indoor-dojo" style={{ '--studio': `url(${studioUrl})` }}>
       <img className="rank-wall" src={studioUrl} alt="" onError={() => setFailed(true)} />
       <div className="rank-mat" aria-hidden="true" />
       <div className="rank-athlete">
-        <UnrealAthlete fighter={fighter} belt={beltStatus.belt} transparent />
+        <UnrealAthlete fighter={fighter} belt={beltStatus.belt} transparent handsOnHips />
       </div>
     </div>
   );
