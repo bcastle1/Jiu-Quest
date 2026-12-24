@@ -133,6 +133,8 @@ def main():
         palette = np.ascontiguousarray(add_eyes(rig, motion, detailed=True), dtype="<f4")
         if palette.shape[1] != 134 or samples["joints"].max() >= palette.shape[1] or not np.isfinite(palette).all():
             raise ValueError(f"Invalid joint data in {slug}")
+        # Measure the Fish Hook plant before cuff alignment changes the ankle.
+        support_ref = palette.copy() if slug == "elbow-escape-fish-hook" else None
         # Keep the authored mount synchronized with its opening orbit.
         if slug != MOUNT:
             fit_limb_pivots(rig, palette)
@@ -143,7 +145,8 @@ def main():
         # Use the fitted wrists to check knee clearance after sleeve contact.
         cloth_rotations(rig, palette, LEGS)
         # Preserve the source knee and heel heights before the gi is fitted.
-        support_ref = palette.copy() if slug == MOUNT else None
+        if slug == MOUNT:
+            support_ref = palette.copy()
         compress_on_mat(palette, pants, LEGS)
         fit_posted_hands(rig, palette)
         grips.fit(palette, slug)

@@ -83,5 +83,5 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
     }
   }
   // Includes the fitted leg and foot tracks, sustained RotoEdge grips, gaze and hair clearance.
-  assert.equal(tracks.digest('hex'), '4e4a461e706c04443dabf75c1e3d6526ec09ffcc9dd5d04557ea5cc28b7188f6');
+  assert.equal(tracks.digest('hex'), 'c61c0016247985a273f1da84cd97dbb5698761634e00467b7ba1137d0eac0a6a');
 });

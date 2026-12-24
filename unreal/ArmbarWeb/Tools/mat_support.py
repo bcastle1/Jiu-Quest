@@ -2,9 +2,15 @@
 
 import numpy as np
 import technique_contacts as tc
+from fish_hook_support import follow_left_heel, stabilize_fish
 from guard_contacts import _ankles, _clear
 from kneeling_support import ground_support
-from mount_support import fit_mount_heels, fit_mount_knees, settle_mount_heel
+from mount_support import (
+    fit_mount_cross,
+    fit_mount_heels,
+    fit_mount_knees,
+    settle_mount_heel,
+)
 from scipy.spatial.transform import Rotation
 from technique_contacts import mesh
 from technique_holds import fit_legs
@@ -27,7 +33,8 @@ def fit_support(paired, src, slug, wardrobe, ref):
         offset(1, 10, 0, 0, -0.6, 0, 2, 6)
         offset(0, 11, 0, 0, -2.0, 132, 134, 3)
         out = settle_mount_heel(tc.deform(src, d), wardrobe)
-        return _ankles(round_mounted_calves(out, wardrobe), slug, wardrobe)
+        out = _ankles(round_mounted_calves(out, wardrobe), slug, wardrobe)
+        return fit_mount_cross(paired, out, ref, wardrobe)
     if slug == "standing-headlock-defense":
         offset(0, 9, 0, 0, -0.35, 87, 88, 3)
         offset(1, 9, 0, 0, -0.45, 108, 108, 3)
@@ -104,6 +111,16 @@ def fit_support(paired, src, slug, wardrobe, ref):
         offset(0, 12, 0, 0, 0.4, 160, 168, 2)
         offset(0, 11, 7, 2, 0, 168, 168, 8)
         return _ankles(tc.deform(src, d), slug, wardrobe)
+    if slug == "elbow-escape-fish-hook":
+        out = finish_heel(paired, finish_fish(paired, src, slug), slug, wardrobe)
+        out = round_fish_calf(out, wardrobe)
+        out = stabilize_fish(paired, out, ref, wardrobe)
+        # The partner yields at the knee during the transfer, then adjusts
+        # the right foot slightly to maintain the hook against the trouser leg.
+        d[:, 1, 11, 2] = -1.9 * tc.ease(t, 106, 110) * tc.ease(t, 114, 110)
+        d[:, 1, 12, :2] = (tc.ease(t, 133, 136) * tc.ease(t, 140, 137))[:, None] * [0.26, -0.36]
+        out = round_fish_calf(tc.deform(out, d), wardrobe)
+        return follow_left_heel(out, ref, wardrobe)
     return finish_ground(paired, src, slug, wardrobe)
 
 
@@ -128,9 +145,6 @@ def support_steps(src, slug):
 
 
 def finish_ground(paired, src, slug, wardrobe):
-    if slug == "elbow-escape-fish-hook":
-        out = finish_heel(paired, finish_fish(paired, src, slug), slug, wardrobe)
-        return round_fish_calf(out, wardrobe)
     if slug == "elevator-sweep":
         for windows, start, end in [
             ([("BRknee", "mat", 67, 89), ("ALfoot", "BRshin", 87, 93)], 67, 93),
