@@ -120,16 +120,27 @@ test('each portrait meets the neck with continuous lighting and pigment for ever
   }
 });
 
-test('the underside of each chin is closed even below the usual camera angle', () => {
+test('each chin is closed and bends progressively from the jaw into the throat', () => {
   for (const face of Object.keys(native)) {
     const part = assets['face-' + face];
     const bytes = gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + part, import.meta.url)));
     const count = bytes.readUInt32LE(0);
     const edges = new Map();
+    // A single closing triangle would leave a shelf under the jaw. The
+    // skin between chin and throat should move through intermediate
+    // proportions of head, neck and upper spine on either athlete.
+    const bends = new Set();
     // The eyes and neck opening sit outside this band. Weld split UVs.
     const points = Array.from({length: count}, (_, i) => {
       const at = 8 + i * 52;
       const xyz = [0, 4, 8].map(offset => bytes.readFloatLE(at + offset));
+      if (Math.abs(xyz[0]) < 1.5 && xyz[1] > -29.8 && xyz[2] < 151) {
+        const head = bytes.readFloatLE(at + 36);
+        if (head > .2 && head < .9) {
+          assert.deepEqual([28, 30, 32].map(i => bytes.readUInt16LE(at + i)), [54, 53, 4]);
+          bends.add(Math.floor(head * 10));
+        }
+      }
       return { key: xyz.map(x => Math.round(x * 1000)).join(','), chin: xyz[1] > -31 && xyz[2] < 151 };
     });
     for (let j = 8 + count * 52; j < bytes.length; j += 12) for (let k = 0; k < 3; k++) {
@@ -139,6 +150,7 @@ test('the underside of each chin is closed even below the usual camera angle', (
       const edge = [a.key, b.key].sort().join('/');
       edges.set(edge, (edges.get(edge) || 0) + 1);
     }
+    assert.ok(bends.size >= 5, face + ' missing jaw transition');
     assert.ok(edges.size > 0 && [...edges.values()].every(n => n > 1), face + ' open chin');
   }
 });

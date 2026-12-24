@@ -19,15 +19,15 @@ def _coverage(points):
             _fade(-7.82, -6.24, y) * _fade(3.9, 4.75, radius))
 
 
-def _refine(verts, points, triangles):
+def refine_profile(verts, points, triangles, coverage, spacing):
     # Both incident faces must split at the same point, even at the boundary
-    # of the refined patch. Only the nape needs sub-centimetre spacing.
+    # of the refined patch. Leave unrelated portrait features alone.
     edges = np.stack((triangles, np.roll(triangles, -1, axis=1)), axis=2)
     edges = np.sort(edges.reshape(-1, 2), axis=1)
     a, b = edges.T
-    amount = _coverage((points[a] + points[b]) * .5)
+    amount = coverage((points[a] + points[b]) * .5)
     length = np.linalg.norm(points[a] - points[b], axis=1)
-    split = (amount > 0) & (length > .59 + .68 * (1 - amount))
+    split = (amount > 0) & (length > spacing + .68 * (1 - amount))
     if not split.any():
         return verts, points, triangles
 
@@ -70,7 +70,7 @@ def round_nape(verts, indices, bind, head, tone, centre, radii):
     tri = indices.reshape(-1, 3)
     initial = len(verts)
     for _ in range(3):
-        verts, points, tri = _refine(verts, points, tri)
+        verts, points, tri = refine_profile(verts, points, tri, _coverage, .59)
 
     mix = _coverage(points)
     ids = np.flatnonzero((mix > 0) | (np.arange(len(verts)) >= initial))

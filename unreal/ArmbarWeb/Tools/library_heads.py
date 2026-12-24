@@ -13,6 +13,7 @@ from PIL import Image
 from library_style import ASSETS, _block, _head
 from pack_armbar import Armbar
 from portrait_nape import round_nape
+from portrait_jaw import round_jaw
 
 
 ATHLETES = ASSETS / "unreal-athlete"
@@ -239,6 +240,8 @@ def finish_skin(rig, name, vertices, indices):
     normal = vertices["normal"][ids]
     follow = mix * .97
     vertices["normal"][ids] = _unit(normal + follow * ((field @ basis.T)[:, axes] - normal))
+    if name.startswith("face-"):
+        vertices, indices = round_jaw(vertices, indices, bind, head, reference * SKIN_MIDTONE)
     return vertices, indices
 
 

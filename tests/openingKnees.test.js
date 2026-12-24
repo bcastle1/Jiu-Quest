@@ -75,7 +75,7 @@ test('selected hair follows its own scalp and leaves the rival’s neck and hair
     assert.ok(rim.count > skin.count);
     for (let i = 0; i < skin.count; i++) {
       // The facial features remain fixed to the skull.
-      if (skin.getZ(i) < .055 || skin.getY(i) >= .086) continue;
+      if (skin.getZ(i) < .055 || skin.getY(i) >= .086 || skin.getY(i) < -.051) continue;
       assert.equal(rim.getX(i), skin.getX(i));
       assert.equal(rim.getY(i), skin.getY(i));
       assert.equal(rim.getZ(i), skin.getZ(i));
@@ -88,7 +88,7 @@ test('selected hair follows its own scalp and leaves the rival’s neck and hair
   }
 });
 
-test('the shaved nape curves into the moving collar for every portrait and role', async () => {
+test('the jaw closes beneath the chin and the nape follows the collar for every portrait and role', async () => {
   const ids = Object.keys(assets).filter(name => name.startsWith('face-'));
   assert.equal(ids.length, 19);
   for (const role of ['Upper', 'Lower']) {
@@ -109,6 +109,14 @@ test('the shaved nape curves into the moving collar for every portrait and role'
       fitOpeningHair(scene);
       const portrait = head.children[0];
       const { position, skinWeight, normal } = portrait.geometry.attributes;
+      const faces = portrait.geometry.index.array;
+      const open = new Set();
+      for (let i = 0; i < faces.length; i++) {
+        const a = faces[i], b = faces[i % 3 === 2 ? i-2 : i+1];
+        if (position.getY(a) > -.060 || position.getY(b) > -.060 || position.getZ(a) < .045 || position.getZ(b) < .045) continue;
+        if (!open.delete(b * position.count + a)) open.add(a * position.count + b);
+      }
+      assert.equal(open.size, 0, id + ' has a continuous underside from chin to throat');
       const nape = [];
       for (let i = 0; i < position.count; i++) {
         if (Math.abs(position.getX(i)) > .022 || position.getY(i) >= -.048 || position.getZ(i) > -.02) continue;

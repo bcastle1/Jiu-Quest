@@ -20,6 +20,54 @@ function fitBody(body, bind) {
   }
 }
 
+// Some portraits end at the underside of the chin. Other cuts continue
+// around the nape, so only bridge the forward edges above the throat.
+function roundChin(geometry) {
+  const p = geometry.attributes.position, index = geometry.index.array;
+  const edges = new Map();
+  for (let i = 0; i < index.length; i++) {
+    const a = index[i], b = index[i % 3 === 2 ? i-2 : i+1];
+    if (p.getY(a) > -.061 || p.getY(b) > -.061 || p.getZ(a) < .017 || p.getZ(b) < .017) continue;
+    // Interior edges are traversed in both directions.
+    if (!edges.delete(b * p.count + a)) edges.set(a * p.count + b, [a,b]);
+  }
+  if (!edges.size) return;
+  const border = [...edges.values()];
+  // Join the ends of longer cuts inside the neck. This keeps the fan
+  // closed even when looking straight up under a tilted head.
+  const starts = new Set(border.map(([a]) => a)), ends = new Set(border.map(([,b]) => b));
+  const rim = [...new Set([...starts, ...ends])];
+  const first = rim.find(i => !ends.has(i)), last = rim.find(i => !starts.has(i));
+  if (first !== undefined && last !== undefined) border.push([last, first]);
+  // An intermediate ring controls the curve and gives the throat its own
+  // blend of head and neck weights when the chin lifts.
+  const low = Math.min(...rim.map(i => p.getZ(i)));
+  const high = Math.max(...rim.map(i => p.getZ(i)));
+  const chin = p.count + rim.length;
+  const inside = new Map(rim.map((v,i) => [v, p.count+i]));
+  for (const [name, attr] of Object.entries(geometry.attributes)) {
+    const stride = attr.itemSize;
+    const data = new attr.array.constructor((chin+1) * stride);
+    data.set(attr.array);
+    for (let k = 0; k < stride; k++) {
+      let target = rim.reduce((sum,v) => sum + attr.getComponent(v,k), 0) / rim.length;
+      if (name === 'position' && k === 1) target -= .004;
+      if (name === 'position' && k === 2) target = (low + high) / 2;
+      data[chin*stride+k] = target;
+      for (const v of rim) {
+        data[inside.get(v)*stride+k] = .55 * attr.getComponent(v,k) + .45 * target;
+      }
+    }
+    geometry.setAttribute(name, new BufferAttribute(data, stride));
+  }
+  const faces = Array.from(index);
+  for (const [a,b] of border) {
+    const c = inside.get(a), d = inside.get(b);
+    faces.push(b,a,c, b,c,d, d,c,chin);
+  }
+  geometry.setIndex(faces);
+}
+
 // Subdivide only the exposed profile. A shared midpoint for each indexed
 // edge keeps triangles bordering the edit connected, even at the ears.
 function subdivide(geometry, curve) {
@@ -116,6 +164,7 @@ export function fitOpeningNeck(body, face, bind) {
   fitBody(body, bind);
   // The eyes and head use the same attributes in the cast GLB.
   const geometry = skin.geometry.clone();
+  roundChin(geometry);
   const { position } = geometry.attributes;
   const joints = new Uint8Array(4 * position.count);
   const weights = new Float32Array(4 * position.count);
@@ -143,10 +192,14 @@ export function fitOpeningNeck(body, face, bind) {
     const scale = 1 - side * ease(depth, -.015 - .045 * rear, .012) * loss / Math.max(radius, .001);
     const follow = side * ease(depth, .003, .067);
     const spine = follow * (.25 + .30 * rear) * ease(depth, .016, .076);
-    fit[i] = Math.max(1 - ease(z, -.06, -.018), ease(y, .086, .125), amount);
+    // Round the mandibular border without moving the mouth. The underside
+    // drops away towards the throat, filling the angle beneath the jaw.
+    const jaw = ease(-y, .051, .067) * ease(z, .010, .041);
+    const throat = .012 * ease(-y, .054, .073) * ease(z, .012, .030) * (1 - ease(z, .028, .059));
+    fit[i] = Math.max(1 - ease(z, -.06, -.018), ease(y, .086, .125), amount, jaw);
     const nape = .007 * rear * ease(depth, .001, .048) * (1 - ease(depth, .048, .068));
     const back = (z + center) * scale - center * (1 - amount) - nape;
-    position.setXYZ(i, x * scale, y - (.009 + .018 * rear) * follow, back);
+    position.setXYZ(i, x * scale, y - throat - (.009 + .018 * rear) * follow, back);
     joints.set([54, 53, 4, 0], 4*i);
     weights.set([1 - follow, follow - spine, spine, 0], 4*i);
   }
