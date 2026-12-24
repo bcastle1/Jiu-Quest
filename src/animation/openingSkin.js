@@ -39,7 +39,7 @@ function tint(mesh, tone, base = bodyBase) {
   mesh.material.color.setRGB(tone.r / base.r, tone.g / base.g, tone.b / base.b);
 }
 
-// The rigid portrait and the skinned torso bend independently. Evaluate one
+// The portrait and torso have independent skin weights. Evaluate one
 // oval cross section in the moving head's local space (metres). That gives
 // overlapping fragments the same pigment, roughness and lighting direction.
 // Exclude the hands and feet in bind space, even if a grip touches the jaw.
@@ -47,16 +47,17 @@ function blend(mesh, head, tone) {
   const local = new Matrix4();
   mesh.onBeforeRender = (_, __, camera) => local.copy(head.matrixWorld).invert().multiply(camera.matrixWorld);
   mesh.material.onBeforeCompile = shader => {
-    shader.uniforms.headFromView = { value: local };
+    shader.uniforms.headFromCamera = { value: local };
     shader.uniforms.neckTone = { value: tone };
     shader.vertexShader = 'varying float vNeck;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       #ifdef USE_SKINNING
-        vNeck = float(abs(position.x) < .15 && position.y > 1.3);
+        // Head-local portraits have a bind transform at skull height.
+        vNeck = float(bindMatrix[3].y > 1.3 || (abs(position.x) < .15 && position.y > 1.3));
       #else
         vNeck = 1.;
       #endif`);
-    const declarations = 'varying float vNeck;\nuniform mat4 headFromView;\nuniform vec3 neckTone;\n';
+    const declarations = 'varying float vNeck;\nuniform mat4 headFromCamera;\nuniform vec3 neckTone;\n';
     shader.fragmentShader = declarations + shader.fragmentShader.replace('#include <normal_fragment_maps>', `
       #include <normal_fragment_maps>
       // Preserve photographic detail while limiting blue casts in lifted shadows.
@@ -67,6 +68,14 @@ function blend(mesh, head, tone) {
       detail.b = min(detail.b, min(detail.r + .09, detail.g + .44));
       diffuseColor.rgb = mix(diffuseColor.rgb, neckTone * min(detail, vec3(1.45)), vNeck);
 
+      // The opening extends the back of the portrait further into the gi.
+      // Keep the shared lighting profile through that extra overlap.
+      mat4 headFromView = headFromCamera;
+      vec3 local = (headFromView * vec4(-vViewPosition, 1.)).xyz;
+      float collar = smoothstep(.051, .100, -local.y);
+      float nape = smoothstep(.003, .042, -local.y) * (1. - smoothstep(-.062, -.010, local.z));
+      headFromView[3].xz -= local.xz * max(.24 * collar, .42 * nape);
+      headFromView[3].y += .029 * collar;
       ${neckShading}`);
   };
 }

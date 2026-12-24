@@ -8,8 +8,8 @@
     "sha256": "aebe407d101a50903d9657d2e42a6571150ebfb266e68986e33e865ea591e670"
   },
   "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak": {
-    "bytes": 41817312,
-    "sha256": "298cb09680a6d4471e7ffe8790333ba9470da48752e1559ee61ed6e30b2a3197"
+    "bytes": 43555575,
+    "sha256": "f9f3693436977a6d6f623441ad9885792241784a3d642b8e0390ed633922dc9b"
   },
   "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.ucas": {
     "bytes": 16003376,
@@ -57,7 +57,7 @@
   },
   "wasm-cache.json": {
     "bytes": 2786,
-    "sha256": "8bed2d52dc91aa31f91d28f0066844185882ba73bccdb00d07114a494f16f187"
+    "sha256": "832f7b0a4397eb133a70a5bb949a98b0c40507c8512d5f327d5270976ffd97e8"
   },
   "UECommandLine.txt": {
     "bytes": 48,
@@ -69,7 +69,7 @@
   },
   "wasm-manifest.json": {
     "bytes": 2717,
-    "sha256": "3bcd56bb8a1807356d8e8f8ebd45a6ca389086f885ab1ea27b48cfbb9953ac48"
+    "sha256": "eae6154aa6063ccb9063f6bbf1029efadfc17fe808072efb236110ff8afdd1cc"
   },
   "wasm-tiers.json": {
     "bytes": 211,

@@ -12,6 +12,7 @@ from PIL import Image
 
 from library_style import ASSETS, _block, _head
 from pack_armbar import Armbar
+from portrait_nape import round_nape
 
 
 ATHLETES = ASSETS / "unreal-athlete"
@@ -190,9 +191,11 @@ def _finish_jaw(rig, verts, indices):
 
 def finish_skin(rig, name, vertices, indices):
     """Give both sides of the portrait join one diffuse colour and light response."""
+    head, _, bind = _head(rig, 0)
     if name.startswith("face-"):
+        reference = np.frombuffer(bytes.fromhex(NATIVE_TONES[name[5:]][1:]), dtype=np.uint8)
         vertices, indices = _finish_jaw(rig, vertices, indices)
-    _, _, bind = _head(rig, 0)
+        vertices, indices = round_nape(vertices, indices, bind, head, reference * SKIN_MIDTONE, CENTRE, RADII)
     axes = [0, 2, 1]
     basis = bind[:3, :3]
     p = (vertices["position"][:, axes] - bind[:3, 3] * 100) @ basis
@@ -216,7 +219,6 @@ def finish_skin(rig, name, vertices, indices):
         reference = 160.
         blend = fade(-12., -8., y) * fade(10., 6.2, np.hypot(x, z))
     else:
-        reference = np.frombuffer(bytes.fromhex(NATIVE_TONES[name[5:]][1:]), dtype=np.uint8)
         chin = fade(5.4, 9., z)
         blend = fade(.6 - 2.7 * chin, -3.7 - 2.2 * chin, y) * fade(8., 5.9, np.abs(x))
         blend *= fade(10., 7.8, z)

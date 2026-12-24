@@ -1,4 +1,5 @@
 import { BufferAttribute, MathUtils, SkinnedMesh, Vector3 } from 'three';
+import { fitOpeningNeck } from './openingNeck.js';
 
 // The mounted study's scalp ellipsoid in glTF bind space (Y up, metres).
 export const scalpCenter = new Vector3(0, 1.642, -.332);
@@ -31,36 +32,6 @@ export function weightOpeningHair(position, joints, weights, portrait = false) {
   }
 }
 
-// Tucked hair exposes the junction of the portrait and the stock neck.
-// Keep the neck's existing skinning, narrowing only the remnant of the
-// stock jaw and easing the portrait's back edge inside it. The other
-// athlete and the eye primitive can share the original vertex buffers.
-function fitNeck(body, face, bind) {
-  const skin = face.children.find(node => /^(?:JQ_Cast_Skin_|FighterFace)/.test(node.material?.name));
-  if (!skin) return;
-  const p = new Vector3();
-  body.geometry = body.geometry.clone();
-  const neck = body.geometry.attributes.position;
-  for (let i = 0; i < neck.count; i++) {
-    p.fromBufferAttribute(neck, i).applyMatrix4(body.skeleton.boneInverses[54]);
-    if (p.y < -.105 || p.y > .02 || Math.abs(p.x) > .1) continue;
-    const blend = MathUtils.smoothstep(p.y, -.105, -.066);
-    const radius = Math.hypot(p.x, p.z);
-    if (radius <= .042) continue;
-    const scale = 1 - blend * (1 - .042 / radius);
-    p.set(p.x * scale, p.y, p.z * scale).applyMatrix4(bind);
-    neck.setXYZ(i, p.x, p.y, p.z);
-  }
-  const rim = skin.geometry.attributes.position.clone();
-  for (let i = 0; i < rim.count; i++) {
-    p.fromBufferAttribute(rim, i);
-    if (p.y >= -.015 || p.z >= .055) continue;
-    const blend = MathUtils.smoothstep(-p.y, .015, .057) * (1 - MathUtils.smoothstep(p.z, .015, .055));
-    rim.setXYZ(i, p.x * (1 - .15 * blend), p.y, p.z + blend * Math.max(0, -.032 - p.z));
-  }
-  skin.geometry.setAttribute('position', rim);
-}
-
 // Custom faces are parented to the animated head. Move just their hair
 // cards to the same skin as the native cuts.
 export function fitOpeningHair(model) {
@@ -70,7 +41,7 @@ export function fitOpeningHair(model) {
     .find(node => node.skeleton.bones[54] === face.parent);
   if (!body || !body.skeleton.bones[0].name.endsWith('_hair')) return;
   const bind = body.skeleton.boneInverses[54].clone().invert();
-  fitNeck(body, face, bind);
+  fitOpeningNeck(body, face, bind);
   for (const card of [...face.children]) {
     if (!card.isMesh || !/^FighterGroom\d+$/.test(card.material.name)) continue;
     const geometry = card.geometry;

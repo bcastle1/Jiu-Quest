@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { AnimationMixer, Color, LoopOnce, MathUtils, Matrix4, PerspectiveCamera, ShaderLib, Vector3 } from 'three';
+import { AnimationMixer, Color, Group, LoopOnce, MathUtils, Matrix4, PerspectiveCamera, ShaderLib, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { blendOpeningSkin } from '../src/animation/openingSkin.js';
 import { fitOpeningHair } from '../src/animation/openingHair.js';
@@ -64,23 +64,72 @@ test('selected hair follows its own scalp and leaves the rival’s neck and hair
     head.name = 'SelectedFighterHead';
     skeleton.bones[54].add(head);
     fitOpeningHair(scene);
-    assert.deepEqual(head.children, [face]);
+    const [portrait] = head.children;
+    assert.equal(portrait.isSkinnedMesh, true);
+    assert.equal(portrait.skeleton, skeleton);
+    assert.equal(portrait.material, face.material);
+    assert.equal(head.children.length, 1);
     assert.deepEqual(rival.geometry.attributes.position.array, previous);
-    const rim = face.geometry.attributes.position;
-    let tucked = false;
+    const rim = portrait.geometry.attributes.position;
+    assert.notEqual(rim, skin);
+    assert.ok(rim.count > skin.count);
     for (let i = 0; i < skin.count; i++) {
+      // The facial features remain fixed to the skull.
+      if (skin.getZ(i) < .055 || skin.getY(i) >= .086) continue;
+      assert.equal(rim.getX(i), skin.getX(i));
       assert.equal(rim.getY(i), skin.getY(i));
-      if (skin.getY(i) >= -.015 || skin.getZ(i) >= .055) {
-        assert.equal(rim.getX(i), skin.getX(i));
-        assert.equal(rim.getZ(i), skin.getZ(i));
-      } else tucked ||= rim.getZ(i) > skin.getZ(i);
+      assert.equal(rim.getZ(i), skin.getZ(i));
     }
-    assert.ok(tucked);
     const hair = scene.children.find(node => node.material === card.material);
     assert.equal(hair.skeleton, skeleton);
     const bind = new Vector3().fromBufferAttribute(hair.geometry.attributes.position, top);
     assert.ok(bind.applyMatrix4(skeleton.boneInverses[54]).distanceTo(original) < 1e-6);
     checkHair(hair, true);
+  }
+});
+
+test('the shaved nape curves into the moving collar for every portrait and role', async () => {
+  const ids = Object.keys(assets).filter(name => name.startsWith('face-'));
+  assert.equal(ids.length, 19);
+  for (const role of ['Upper', 'Lower']) {
+    const { scene, animations } = await loadModel(opening);
+    const body = scene.getObjectByName(role + 'Body');
+    const original = body.geometry;
+    const mixer = new AnimationMixer(scene);
+    const action = mixer.clipAction(animations[0]).setLoop(LoopOnce, 1);
+    action.clampWhenFinished = true;
+    const point = new Vector3();
+    for (const id of ids) {
+      action.reset().play();
+      const { scene: source } = await loadModel('unreal-athlete/animated-heads/' + id.slice(5) + '.glb');
+      const head = new Group();
+      head.name = 'SelectedFighterHead';
+      head.add(source.getObjectByProperty('isMesh', true));
+      body.skeleton.bones[54].add(head);
+      fitOpeningHair(scene);
+      const portrait = head.children[0];
+      const { position, skinWeight, normal } = portrait.geometry.attributes;
+      const nape = [];
+      for (let i = 0; i < position.count; i++) {
+        if (Math.abs(position.getX(i)) > .022 || position.getY(i) >= -.048 || position.getZ(i) > -.02) continue;
+        nape.push(i);
+        assert.ok(position.getZ(i) > -.068, id + ' has no projecting back rim');
+        assert.ok(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) - 1) < 1e-5);
+        assert.ok(point.fromBufferAttribute(normal, i).length() > .99);
+      }
+      assert.ok(nape.length > 20, id + ' has enough points around the neck curve');
+      const rim = nape.reduce((a,b) => position.getY(a) < position.getY(b) ? a : b);
+      assert.ok(position.getY(rim) < -.065 && skinWeight.getZ(rim) > .24, id + ' reaches the upper spine');
+      const offsets = [];
+      for (const time of animations[0].tracks[0].times) {
+        mixer.setTime(time);
+        scene.updateMatrixWorld(true);
+        offsets.push(portrait.getVertexPosition(rim, point).z);
+      }
+      assert.ok(Math.max(...offsets) - Math.min(...offsets) > .01, id + ' follows the neck as the head turns');
+      head.removeFromParent();
+      body.geometry = original;
+    }
   }
 });
 
@@ -157,7 +206,8 @@ test('the opening keeps one skin swatch and light direction across the moving ja
     mixer.clipAction(animations[0]).play();
     const camera = new PerspectiveCamera();
     const point = new Vector3(.035, -.06, -.025);
-    const pair = [skin, player].map(mesh => {
+    const portrait = head.children.find(mesh => mesh.material === skin.material);
+    const pair = [portrait, player].map(mesh => {
       const shader = { ...ShaderLib.standard, uniforms: {} };
       mesh.material.onBeforeCompile(shader);
       assert.notEqual(shader.fragmentShader, ShaderLib.standard.fragmentShader);
@@ -175,7 +225,7 @@ test('the opening keeps one skin swatch and light direction across the moving ja
       const view = point.clone().applyMatrix4(head.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
       for (const { mesh, uniforms } of pair) {
         mesh.onBeforeRender(null, scene, camera);
-        const joint = view.clone().applyMatrix4(uniforms.headFromView.value);
+        const joint = view.clone().applyMatrix4(uniforms.headFromCamera.value);
         assert.ok(point.distanceTo(joint) < 1e-6, 'lighting slipped at frame ' + i);
       }
     }
