@@ -29,7 +29,7 @@ def _head(asset, actor):
     return index, inverse, np.linalg.inv(inverse)
 
 
-def add_eyes(asset, palette, detailed=False):
+def add_eyes(asset, palette, detailed=False, chin_release=None):
     """Aim each eyeball at the partner using four extra skin matrices in UE cm."""
     offsets = _offsets(asset)
     heads, bases, targets = [], [], []
@@ -61,6 +61,10 @@ def add_eyes(asset, palette, detailed=False):
             pitch = np.arctan2(local[:, 1], np.hypot(x, local[:, 2]))
             angles = np.column_stack((yaw, pitch))
             limits = np.deg2rad([16, 10])
+            if chin_release is not None:
+                # Follow a lower partner with the eyes as the chin comes up.
+                limits = np.broadcast_to(limits, angles.shape).copy()
+                limits[:, 1] += np.deg2rad(np.where(pitch < 0, .5 * chin_release[actor], 0))
             angles = limits * np.tanh(angles / limits) * visibility[:, None]
             # Smooth only gaze, preserving all of the recorded head motion.
             a = np.pad(angles, ((2, 2), (0, 0)), mode="edge")

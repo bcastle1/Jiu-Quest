@@ -14,6 +14,58 @@ def soften(value, start, limit):
     return value - excess + (limit - start) * np.tanh(excess / (limit - start))
 
 
+# Frames at 24 fps where the head is free to roll back. Preserve the tuck
+# through landings, hand contact, and the leg passing over the mounted head.
+# A missing endpoint means the opening or finish is already clear.
+FREE_HEAD = {
+    ("purple-omoplata", 0): (None, None),
+    ("triangle-choke", 0): (None, None),
+    ("kimura-guard", 0): (None, None),
+    ("elevator-sweep", 0): (None, None),
+    ("elbow-escape-fish-hook", 0): (234, None),
+    ("double-ankle-sweep", 0): (None, None),
+    ("double-ankle-sweep", 1): (75, None),
+    ("hook-sweep", 0): (None, None),
+    ("hook-sweep", 1): (83, None),
+    ("double-leg-takedown", 1): (75, 147),
+    ("straight-armlock-mount", 0): (225, None),
+    ("straight-armlock-mount", 1): (4, 170),
+}
+
+
+def release_chin(pose, bind, skull, slug, actor):
+    """Open the jaw-to-throat angle about the skull pivot, preserving yaw and roll."""
+    if (slug, actor) not in FREE_HEAD:
+        return np.zeros(len(pose))
+    start, end = FREE_HEAD[slug, actor]
+    frames = np.arange(len(pose))
+    chest = pose[:, 4, :, :3].astype(float)
+    head = pose[:, 54]
+    # The chest's forward axis points up when the athlete is on their back.
+    # Ease out as the shoulders turn or the athlete sits up.
+    weight = ease(smooth(.60, .92, chest[:, 2, 1]), 6)
+    if start is not None:
+        weight *= smooth(start, start + 16, frames)
+    if end is not None:
+        weight *= 1 - smooth(end - 20, end, frames)
+    local = chest.transpose(0, 2, 1) @ head[:, :, :3]
+    down = -np.degrees(np.arctan2(local[:, 2, 1], local[:, 2, 2]))
+    # Retain a small nod instead of locking the head at one angle.
+    release = weight * .8 * (down - soften(down, 3, 4.25))
+    active = release > 0
+    if not active.any():
+        return release
+    pivot = head[active] @ np.r_[bind[54], 1]
+    turn = Rotation.from_euler('x', release[active, None], degrees=True).as_matrix()
+    head[active, :, :3] = head[active, :, :3] @ turn
+    head[active, :, 3] = pivot - head[active, :, :3] @ bind[54]
+
+    # The back of the skull can now be lower than it was during the tuck.
+    low = (head[:, 2, :3] @ skull.T + head[:, 2, 3:]).min(1)
+    head[:, 2, 3] -= anticipate(np.where(active, np.minimum(low - .15, 0), 0))
+    return release
+
+
 def fit_necks(asset, palette, jacket, surface, slug, sleeves):
     # Use the rigid skull hull from the grip solver, across all portraits.
     v = surface.v
@@ -25,6 +77,7 @@ def fit_necks(asset, palette, jacket, surface, slug, sleeves):
     def follow(bone):
         return (weights * (lips["joints"] == bone)).sum(1)
 
+    release = []
     for actor, skin in enumerate(asset.doc["skins"]):
         inverse = asset.array(skin["inverseBindMatrices"]).astype(float).reshape(-1, 4, 4)
         bind = np.linalg.inv(inverse.transpose(0, 2, 1))[:, AXES, 3] * 100
@@ -110,3 +163,5 @@ def fit_necks(asset, palette, jacket, surface, slug, sleeves):
         move = away * -anticipate(-lift)[:, None]
         neck[:, :, 3] += share * move
         head[:, :, 3] += move
+        release.append(release_chin(pose, bind, skull, slug, actor))
+    return release
