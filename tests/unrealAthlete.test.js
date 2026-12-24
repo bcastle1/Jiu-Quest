@@ -156,7 +156,8 @@ test('fighters saved before the Unreal athlete load with the right look and keep
 test('the athlete is still images only: it imports no renderer, stream or storage code', () => {
   const imports = (path) => [...repoFile(path).toString('utf8').matchAll(/^import (?:[^'"]* from )?['"]([^'"]+)['"];?$/gm)].map((match) => match[1]);
   assert.deepEqual(imports('src/unreal/athlete.js'), []);
-  assert.deepEqual(imports('src/components/UnrealAthlete.jsx'), ['react', '../data/curriculum.js', '../unreal/athlete.js', '../unreal/athleteBody.js', '../unreal/athleteFloor.js', '../unreal/athleteHeads.js', './FrontAppearance.jsx', './UnrealAthlete.css']);
+  assert.deepEqual(imports('src/components/UnrealAthlete.jsx'), ['react', '../data/curriculum.js', '../unreal/athlete.js', '../unreal/athleteBody.js', '../unreal/athleteFloor.js', '../unreal/athleteHeads.js', './FrontAppearance.jsx', './ProfileArms.jsx', './UnrealAthlete.css']);
+  assert.deepEqual(imports('src/components/ProfileArms.jsx'), ['react', '../unreal/athleteSkin.js']);
   // The mat under the athlete is two more still pictures: the module imports only the list that pins them.
   assert.deepEqual(imports('src/unreal/athleteFloor.js'), ['./athleteFloor.data.js']);
   assert.deepEqual(imports('src/unreal/athleteFloor.data.js'), []);

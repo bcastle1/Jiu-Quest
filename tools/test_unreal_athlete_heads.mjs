@@ -46,8 +46,15 @@ const defaultPresetKey = (face) => face.id === 'walter' ? 'walter/fringe/black' 
 const feminineFront = '/assets/unreal-athlete/feminine';
 const feminineStanding = '/assets/unreal-positions/standing/feminine';
 // Places on the front-view figure, as fractions of its width and height.
-// `face` is beside the nose, where the two faces have another shape; `hand` is on the back of a hand.
-const POINTS = { crown: [0.472, 0.03], cheek: [0.44, 0.085], face: [0.515, 0.07], chest: [0.48, 0.25], belt: [0.58, 0.43], thigh: [0.33, 0.63], hand: [0.78, 0.49] };
+// Both jacket cuts share these sample points in the 900 × 1760 Profile camera.
+const frontPoint = (x, y) => [x / FRONT.width, y / FRONT.height];
+const POINTS = {
+  crown: [0.472, 0.03], cheek: [0.44, 0.085], face: [0.515, 0.07], chest: [0.48, 0.25], belt: [0.58, 0.43], thigh: [0.33, 0.63],
+  hand: frontPoint(624, 762), farHand: frontPoint(243, 758),
+  elbow: frontPoint(744, 560), farElbow: frontPoint(152, 560),
+  insideArm: frontPoint(635, 610), insideFarArm: frontPoint(254, 610),
+  oldHand: frontPoint(710, 932), oldFarHand: frontPoint(202, 932),
+};
 const headFile = athleteHeadUrl;
 const fields = (face, hair, hairColor, beard) => ({ athleteFace: face, athleteHair: hair, athleteHairColor: hairColor, athleteBeard: beard });
 const nativeRoster = defaultNpcs.map(npc => ({...npc, look:'unreal'}));
@@ -137,6 +144,8 @@ async function athleteShows(figure, key) {
     return {
       base: [new URL(base.currentSrc).pathname, base.naturalWidth, base.naturalHeight],
       bodyVersions: [base.currentSrc, ...layerFiles].map(url => new URL(url).searchParams.get('v')),
+      profile: element.matches('.profile-stage .unreal-athlete-stage-figure, .gi-colors-athlete'),
+      arms: Boolean(element.querySelector(':scope > canvas[data-layer="arms"]')),
       groom: groom ? new URL(groom.currentSrc).pathname : null,
       head: head ? { src: new URL(head.currentSrc).pathname, natural: [head.naturalWidth, head.naturalHeight], place: place(head), opacity: getComputedStyle(head).opacity, blend: getComputedStyle(head).mixBlendMode } : null,
       // the head lies over the base and under every gi layer
@@ -147,7 +156,9 @@ async function athleteShows(figure, key) {
     };
   });
   const feminine = hasFeminineBody(face);
+  assert.equal(state.arms, state.profile, 'only Profile and its gi color preview use the hands-on-hips pose');
   const details = state.patches.length ? ['patch-jacket'] : [];
+  if (state.profile) details.unshift('arms');
   if (state.patches.length) {
     assert.equal(state.patches.length, 1, 'The jacket carries the only patch');
     const [x, y, w, h] = state.patches[0];
@@ -205,6 +216,22 @@ async function painted(figure, label) {
   }, { data, points: POINTS });
   samples.push({ label, colors });
   return colors;
+}
+
+function checkProfilePose(white, navy, face) {
+  for (const point of ['hand', 'farHand']) {
+    const [r, g, b] = white[point];
+    assert.ok(r > g + 5 && r > b + 10, `${face} shows skin at the hip (${point} ${white[point]})`);
+    assert.ok(near(white[point], navy[point], 5), `${face} keeps the ${point} clear of the gi tint`);
+  }
+  for (const point of ['elbow', 'farElbow']) {
+    const [r, , b] = navy[point];
+    assert.ok(white[point][0] - r > 50 && b - r > 15, `${face} bends the sleeve outward at the ${point} (${white[point]} to ${navy[point]})`);
+  }
+  // The studio background must show inside each bent elbow and beside both thighs.
+  for (const point of ['insideArm', 'insideFarArm', 'oldHand', 'oldFarHand']) {
+    assert.ok(Math.max(...white[point]) < 25, `${face} shows clear space at ${point} (${white[point]})`);
+  }
 }
 
 // The standing still shows the player's head in the player's place: on the
@@ -457,11 +484,13 @@ try {
   await swatch('Skin Tone', 'Light').click();
   await composite().waitFor();
   const light = await painted(stageFigure(), 'Lighter skin on the same fighter');
-  assert.ok(light.cheek[0] > deep.cheek[0] + 12 && light.hand[0] > deep.hand[0] + 12);
+  for (const point of ['cheek', 'hand', 'farHand']) {
+    assert.ok(light[point][0] > deep[point][0] + 12, `the skin tone changes the ${point}`);
+  }
   assert.ok(near(light.chest, deep.chest, 5) && near(light.thigh, deep.thigh, 5));
   await page.getByRole('button', { name: 'Original skin tone', exact: true }).click();
   await choice('Facial hair', 'Original').click();
-  checks.push('Skin tone changes the cheek and hand, all five facial hair choices repaint the jaw, and both choices survive reload.');
+  checks.push('Skin tone changes the cheek and both hands, all five facial hair choices repaint the jaw, and both choices survive reload.');
   const fittedFaces = PRESET_FACES.filter((face) => face.front);
   const fitted = fittedFaces[0];
   for (const face of fittedFaces) {
@@ -473,10 +502,12 @@ try {
     await swatch('Gi Pants', BLACK).click();
     const tinted = await painted(stageFigure(), `${face.label}, navy jacket and black pants`);
     assert.ok(white.chest[0] - tinted.chest[0] > 50 && white.thigh[0] - tinted.thigh[0] > 50);
-    for (const key of ['face', 'cheek', 'hand', 'belt']) assert.ok(near(white[key], tinted[key], 5), key);
+    checkProfilePose(white, tinted, face.label);
+    for (const key of ['face', 'cheek', 'belt']) assert.ok(near(white[key], tinted[key], 5), key);
     await swatch('Gi Jacket', '#f8fbff').click();
     await swatch('Gi Pants', '#f8fbff').click();
   }
+  checks.push('Both jacket cuts show hands resting on the hips, open space inside the elbows, and sleeves that follow the jacket color.');
   await faceChoice(PRESET_FACES.at(-1).id).click();
   await page.reload();
   await nav('Profile');
@@ -621,13 +652,14 @@ try {
   assert.ok(whiteGi.chest.every((value) => value >= 180) && whiteGi.thigh.every((value) => value >= 150), `a white gi paints white (${JSON.stringify(whiteGi)})`);
   await swatch('Gi Jacket', NAVY).click();
   const navy = await painted(stageFigure(), 'Dean, navy jacket');
+  checkProfilePose(whiteGi, navy, 'Dean');
   assert.ok(navy.chest[2] - navy.chest[0] >= 30 && navy.chest[0] <= 110, `the jacket turns navy (${navy.chest})`);
   assert.ok(near(navy.thigh, whiteGi.thigh, 6) && near(navy.belt, whiteGi.belt, 6), 'the jacket color leaves the pants and belt alone');
   await swatch('Gi Pants', BLACK).click();
   const black = await painted(stageFigure(), 'Dean, navy jacket, black pants');
   assert.ok(black.thigh.every((value) => value <= 80), `the pants turn black (${black.thigh})`);
   assert.ok(near(black.chest, navy.chest, 6) && near(black.belt, whiteGi.belt, 6), 'the pants color leaves the jacket and belt alone');
-  for (const point of ['crown', 'cheek', 'hand']) assert.ok(near(black[point], whiteGi[point], 5) && near(navy[point], whiteGi[point], 5), `gi colors never tint the ${point}`);
+  for (const point of ['crown', 'cheek', 'hand', 'farHand']) assert.ok(near(black[point], whiteGi[point], 5) && near(navy[point], whiteGi[point], 5), `gi colors never tint the ${point}`);
   await athleteShows(stageFigure(), chosen);
   await capture('desktop-dean-navy-jacket-black-pants');
   checks.push('With another face and hairstyle chosen, a jacket color and a pants color still repaint only that garment; head, hands and belt are unchanged.');

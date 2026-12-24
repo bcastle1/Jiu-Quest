@@ -8,6 +8,39 @@ import { loadSharp } from '../tools/build_unreal_athlete_heads.mjs';
 
 const { width, height } = UNREAL_ATHLETE;
 
+for (const cut of ['standard', 'fitted']) {
+  test(`Profile keeps the ${cut} hands over the belt and clears the resting arms`, async () => {
+    const sharp = loadSharp();
+    const file = new URL(`../public/assets/unreal-athlete/profile/hips-${cut}.webp`, import.meta.url);
+    const { data, info } = await sharp(readFileSync(file)).raw().toBuffer({ resolveWithObject: true });
+    assert.deepEqual([info.width, info.height, info.channels], [width, 740, 4]);
+    const pixel = (x, y) => {
+      const start = ((y - 280) * width + x) * 4;
+      return [...data.subarray(start, start + 4)];
+    };
+    for (const x of [244, 624]) {
+      const [cloth, skin, , alpha] = pixel(x, 760);
+      assert.ok(skin > 100 && cloth === 0 && alpha === 255, 'hand has independent shading');
+    }
+    for (const x of [156, 743]) {
+      const [cloth, skin, , alpha] = pixel(x, 560);
+      assert.ok(cloth > 100 && skin === 0 && alpha === 255, 'elbow follows jacket');
+    }
+    for (const [x, y] of [[250, 610], [634, 610], [202, 930], [710, 930]]) {
+      assert.deepEqual(pixel(x, y), [0, 0, 0, 255], 'clear space at elbow and thigh');
+    }
+    assert.equal(pixel(545, 420)[3], 0, 'chest patch area');
+    assert.equal(pixel(395, 765)[3], 0, 'belt knot');
+
+    const field = frontGiField(cut === 'fitted', true);
+    const svg = decodeURIComponent(field.slice(field.indexOf(',') + 1));
+    const map = await sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer();
+    const red = (x, y) => map[3 * (y * width + x)];
+    assert.equal(red(289, 700), 128, 'do not bend the wrist with the old waist fit');
+    assert.notEqual(red(221, 1208), 128, 'keep the trouser fit');
+  });
+}
+
 for (const face of ['original', 'tuya']) {
   test(`Profile fits the ${face} gi and belt without shifting the face, hands or feet`, async () => {
     const sharp = loadSharp();

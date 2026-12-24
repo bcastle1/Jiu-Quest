@@ -30,8 +30,7 @@ const trouserControls = [
 // Fit the assembled layers once, keeping the lapels, emblem and belt aligned.
 // The red channel spans 8% of the image width (72 pixels). Green stays
 // neutral so the belt height and the fall of the two tails stay unchanged.
-function makeGiField(fitted) {
-  const controls = [...frontTorsoControls(fitted), ...trouserControls];
+function makeGiField(controls) {
   const gradients = controls.map(([x, y, rx, ry, offset], i) => {
     const red = Math.round(127.5 + offset * 255 / 72);
     return `<radialGradient id="g${i}">
@@ -46,7 +45,12 @@ function makeGiField(fitted) {
 }
 
 const fields = new Map();
-export function frontGiField(fitted) {
-  if (!fields.has(fitted)) fields.set(fitted, makeGiField(fitted));
-  return fields.get(fitted);
+export function frontGiField(fitted, handsOnHips = false) {
+  // The bent sleeves already follow the waist. Keep the fingers fixed over the belt.
+  const key = handsOnHips ? 'trousers' : fitted;
+  if (!fields.has(key)) {
+    const controls = handsOnHips ? trouserControls : [...frontTorsoControls(fitted), ...trouserControls];
+    fields.set(key, makeGiField(controls));
+  }
+  return fields.get(key);
 }

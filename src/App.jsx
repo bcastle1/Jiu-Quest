@@ -1532,7 +1532,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
   return (
     <section className="profile-grid">
       <div className="profile-stage panel">
-        <FighterProfileArt fighter={fighter} beltStatus={beltStatus} />
+        <FighterProfileArt fighter={fighter} beltStatus={beltStatus} handsOnHips />
         <div className="profile-rank">
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           <div>
@@ -1628,7 +1628,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
         {!unrealLook && <Swatches label="Hair Color" value={fighter.hairColor} options={customizationOptions.hairColors} onChange={(hairColor) => updateFighter({ hairColor })} />}
         {!unrealLook && <ClassicFacialHairPicker fighter={fighter} onChange={updateFighter} />}
         <div className={giPreview ? "gi-colors with-athlete" : "gi-colors"}>
-          {giPreview && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="gi-colors-athlete" label="Gi color preview" />}
+          {giPreview && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="gi-colors-athlete" label="Gi color preview" handsOnHips />}
           <Swatches label="Gi Jacket" value={fighter.giTop} options={customizationOptions.giColors} onChange={(giTop) => updateFighter({ giTop })} />
           <Swatches label="Gi Pants" value={fighter.giPants} options={customizationOptions.giColors} onChange={(giPants) => updateFighter({ giPants })} />
         </div>
@@ -2559,9 +2559,9 @@ function EmblemMark({ emblem, className = "" }) {
   return <img className={`emblem-mark ${className}`.trim()} src={src} alt={`${titleCase(emblem)} emblem`} />;
 }
 
-function FighterProfileArt({ fighter, beltStatus, className = "" }) {
+function FighterProfileArt({ fighter, beltStatus, className = "", handsOnHips = false }) {
   if (usesUnrealAthlete(fighter)) {
-    return <UnrealAthleteStage fighter={fighter} beltStatus={beltStatus} className={className} auraColor={auraColors[fighter.aura] ?? "#8a5cff"} />;
+    return <UnrealAthleteStage fighter={fighter} beltStatus={beltStatus} className={className} auraColor={auraColors[fighter.aura] ?? "#8a5cff"} handsOnHips={handsOnHips} />;
   }
   const stancePoseId = getFighterPose(fighter);
   const countryBackground = countryFlagBackgrounds[fighter.country] ?? countryFlagBackgrounds["United States"];

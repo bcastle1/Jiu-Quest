@@ -5,6 +5,7 @@ import { frontGiField, hasFeminineBody } from '../unreal/athleteBody.js';
 import { UNREAL_ATHLETE_FLOOR, fittedFloorStyle } from '../unreal/athleteFloor.js';
 import { PUBLISHED_ATHLETE_PICTURE as PUBLISHED_PICTURE, athleteHeadPicture } from '../unreal/athleteHeads.js';
 import FrontAppearance from './FrontAppearance.jsx';
+import ProfileArms from './ProfileArms.jsx';
 import './UnrealAthlete.css';
 
 const lookCopy = {
@@ -12,15 +13,17 @@ const lookCopy = {
   classic: { label: 'Classic', detail: 'Original art. Skin tone, hairstyle, emblem and gi colors.', isNew: false },
 };
 
-// One load per file, shared by every athlete on the page. A load settles even
-// if the file fails, so a missing file can never hide the athlete for good. A
-// failed load is not remembered: the next athlete that needs the file tries again.
+// Share pending loads and a few recent outfits. The pose reads the loaded
+// images, so avoid keeping a full-size render for every face visited.
 const loads = new Map();
 function loadFile(url) {
   if (!loads.has(url)) {
     loads.set(url, new Promise((resolve) => {
       const image = new Image();
-      image.onload = () => resolve(true);
+      image.onload = () => {
+        if (loads.size > 24) loads.delete(loads.keys().next().value);
+        resolve(image);
+      };
       image.onerror = () => { loads.delete(url); resolve(false); };
       image.src = url;
     }));
@@ -45,13 +48,16 @@ const RETRY_DELAYS = [4000, 15000];
 // again; `attempt` counts the tries, so the page can load its own copies again
 // (an element that failed keeps its broken picture while its address stays the
 // same).
-function useAthletePicture(wanted) {
-  const [decided, setDecided] = useState({ id: null, shown: null, waiting: false, attempt: 0 });
+function useAthletePicture(wanted, handsOnHips) {
+  const [decided, setDecided] = useState({ id: null, shown: null, pose: null, waiting: false, attempt: 0 });
   const [retry, setRetry] = useState({ id: null, count: 0 });
   const headUrl = wanted.head?.url ?? null;
   const hairUrl = wanted.hair?.url ?? null;
+  const armsUrl = handsOnHips && (hasFeminineBody(wanted.key?.split('/')[0])
+    ? '/assets/unreal-athlete/profile/hips-fitted.webp'
+    : '/assets/unreal-athlete/profile/hips-standard.webp');
   // A picture is named by its files; `wanted` is a new object on every render.
-  const id = [wanted.base, wanted.jacket, wanted.pants, wanted.belt, headUrl, hairUrl].join('|');
+  const id = [wanted.base, wanted.jacket, wanted.pants, wanted.belt, headUrl, hairUrl, armsUrl].join('|');
   const tries = retry.id === id ? retry.count : 0;
   useEffect(() => {
     let mounted = true;
@@ -61,16 +67,20 @@ function useAthletePicture(wanted) {
     const headFiles = [headUrl, hairUrl].filter(Boolean);
     const shared = wanted.pants ? [] : [PUBLISHED_PICTURE.jacket, UNREAL_ATHLETE.layers.pants, UNREAL_ATHLETE.layers.belt];
     const files = [...body, ...headFiles, ...shared];
+    if (armsUrl) files.push(armsUrl);
     Promise.all(files.map(loadFile)).then((arrived) => {
       if (!mounted) return;
       const hasBody = arrived.slice(0, body.length).every(Boolean);
       const hasHead = arrived.slice(body.length, body.length + headFiles.length).every(Boolean);
       const fallback = wanted.fallbackPortrait ?? PUBLISHED_PICTURE;
       const shown = !hasBody ? fallback : hasHead ? wanted : { ...wanted, key: wanted.baseKey, head: null, hair: null };
+      // Never cover a fallback body with a different fighter's sleeves.
+      const arms = hasBody && armsUrl && arrived.at(-1);
+      const pose = arms ? { arms, base: arrived[0] } : null;
       // `attempt` only ever grows, and only after a try that followed a failure: a new choice never changes it.
       // `waiting` says another try is on its way.
       const waiting = !arrived.every(Boolean) && tries < RETRY_DELAYS.length;
-      setDecided((previous) => ({ id, shown, waiting, attempt: tries > 0 ? previous.attempt + 1 : previous.attempt }));
+      setDecided((previous) => ({ id, shown, pose, waiting, attempt: tries > 0 ? previous.attempt + 1 : previous.attempt }));
       if (waiting) timer = setTimeout(() => setRetry({ id, count: tries + 1 }), RETRY_DELAYS[tries]);
     });
     return () => { mounted = false; clearTimeout(timer); };
@@ -78,19 +88,19 @@ function useAthletePicture(wanted) {
   }, [id, tries]);
   // A choice is on its way until it is decided, and for as long as a failed file is still to be tried again: the
   // stand-in shows another head than the pressed buttons, so the athlete keeps saying that it is working on it.
-  return { shown: decided.shown, changing: decided.id !== id || decided.waiting, attempt: decided.attempt };
+  return { shown: decided.shown, pose: decided.pose, changing: decided.id !== id || decided.waiting, attempt: decided.attempt };
 }
 
 // The Unreal athlete with the head and in the gi and belt colors of one
 // fighter. The browser adds the gi layers to the base; see
 // src/unreal/athlete.js for the arithmetic and src/unreal/athleteHeads.js for
 // the head.
-export default function UnrealAthlete({ fighter, belt = 'white', className = '', label, transparent = false }) {
+export default function UnrealAthlete({ fighter, belt = 'white', className = '', label, transparent = false, handsOnHips = false }) {
   const wanted = athleteHeadPicture(fighter);
   if (wanted.portrait) {
     return <PresetPortrait picture={wanted} name={label || fighter?.name} className={className} />;
   }
-  return <LayeredAthlete fighter={fighter} belt={belt} className={className} label={label} wanted={wanted} transparent={transparent} />;
+  return <LayeredAthlete fighter={fighter} belt={belt} className={className} label={label} wanted={wanted} transparent={transparent} handsOnHips={handsOnHips} />;
 }
 
 function PresetPortrait({ picture, name, className }) {
@@ -135,9 +145,9 @@ function AthleteOutline({ layerUrl }) {
   </>;
 }
 
-function LayeredAthlete({ fighter, belt, className, label, wanted, transparent }) {
+function LayeredAthlete({ fighter, belt, className, label, wanted, transparent, handsOnHips }) {
   const giFit = useId();
-  const { shown, changing, attempt } = useAthletePicture(wanted);
+  const { shown, pose, changing, attempt } = useAthletePicture(wanted, handsOnHips);
   // Until the first picture is decided, the wanted one loads in place, unseen.
   const picture = shown ?? wanted;
   // Keep the fit and emblem registered to the visible body during a face change.
@@ -175,7 +185,7 @@ function LayeredAthlete({ fighter, belt, className, label, wanted, transparent }
   return (<>
     <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
       <filter id={giFit} x="0" y="0" width="1" height="1" filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
-        <feImage href={frontGiField(fitted)} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="gi" />
+        <feImage href={frontGiField(fitted, Boolean(pose))} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="gi" />
         <feDisplacementMap in="SourceGraphic" in2="gi" xChannelSelector="R" yChannelSelector="G" scale=".08" result="fit" />
         {/* Smooth the pixel steps on the displaced cloth only. Leave the face and feet at native sharpness. */}
         <feConvolveMatrix in="fit" x=".08" y=".14" width=".84" height=".36" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="cloth" />
@@ -199,6 +209,7 @@ function LayeredAthlete({ fighter, belt, className, label, wanted, transparent }
       {layer('jacket')}
       {layer('pants')}
       {layer('belt')}
+      {pose && <ProfileArms pose={pose} fighter={fighter} jacket={colors.jacket} />}
       <JacketPatch fitted={fitted} emblem={fighter?.emblem} jacketColor={colors.jacket} />
       {picture.hair && <img key={`hair-${attempt}`} className="unreal-athlete-hair" src={picture.hair.url} alt="" style={picture.hair.style} draggable={false} onLoad={settle('hair')} onError={settle('hair')} />}
     </span>
@@ -210,7 +221,7 @@ function LayeredAthlete({ fighter, belt, className, label, wanted, transparent }
 // athlete's outline that keeps it behind him. Both files stay in the page, and
 // the floor is painted only once both have loaded there: without the outline it
 // would lie over his legs. If either fails, the stage is the black studio.
-export function UnrealAthleteStage({ fighter, beltStatus, className = '', auraColor = '#8a5cff' }) {
+export function UnrealAthleteStage({ fighter, beltStatus, className = '', auraColor = '#8a5cff', handsOnHips = false }) {
   const [inPage, setInPage] = useState({ picture: false, silhouette: false });
   const settle = (part) => async (event) => {
     const loaded = event.type === 'load';
@@ -227,7 +238,7 @@ export function UnrealAthleteStage({ fighter, beltStatus, className = '', auraCo
   }
   return (
     <div className={`profile-art unreal-athlete-stage ${onMat ? 'has-floor' : ''} ${className}`.replace(/\s+/g, ' ').trim()} style={{ '--athlete-aura': auraColor }}>
-      <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="unreal-athlete-stage-figure" />
+      <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="unreal-athlete-stage-figure" handsOnHips={handsOnHips} />
       <span className="unreal-athlete-floor-files" hidden>
         <img src={UNREAL_ATHLETE_FLOOR.picture.url} alt="" onLoad={settle('picture')} onError={settle('picture')} />
         <img src={UNREAL_ATHLETE_FLOOR.silhouette.url} alt="" onLoad={settle('silhouette')} onError={settle('silhouette')} />

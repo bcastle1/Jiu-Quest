@@ -835,7 +835,7 @@ test('a head picture that cannot load leaves the chosen face as its base shows i
   assert.match(component, /changing: decided\.id !== id \|\| decided\.waiting,/);
   // After a try that followed a failure every picture is a new element (one that failed keeps its broken picture
   // while its address is the same); a new choice alone never makes them anew.
-  assert.match(component, /setDecided\(\(previous\) => \(\{ id, shown, waiting, attempt: tries > 0 \? previous\.attempt \+ 1 : previous\.attempt \}\)\);/);
+  assert.match(component, /setDecided\(\(previous\) => \(\{ id, shown, pose, waiting, attempt: tries > 0 \? previous\.attempt \+ 1 : previous\.attempt \}\)\);/);
   for (const key of ['key={`base-${attempt}`}', 'key={`head-${attempt}`}', 'key={`${name}-${attempt}`}']) assert.ok(component.includes(key), key);
   assert.match(component, /return \(\) => \{ mounted = false; clearTimeout\(timer\); \};/);
   // the first time an athlete shows, its own images are in the page; after that it stays shown

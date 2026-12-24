@@ -28,6 +28,16 @@
   visibility: visible;
 }
 
+/* The arm pass covers rows 280–1019 of the 900 × 1760 portrait. */
+.athlete-profile-arms {
+  position: absolute;
+  top: calc(100% * 280 / 1760);
+  left: 0;
+  width: 100%;
+  height: calc(100% * 740 / 1760);
+  pointer-events: none;
+}
+
 /* The head a player chose: a small picture laid over the base's head, under
    the gi layers. Its box is set inline as percentages of the 900 x 1760
    picture. Its edges are soft and end fully transparent, so it needs no trim. */
@@ -44,6 +54,10 @@
 .athlete-gi-patch {
   opacity: 0;
   transition: opacity 0.2s ease-out;
+}
+
+.unreal-athlete:not(.is-ready) .athlete-profile-arms {
+  visibility: hidden;
 }
 
 .unreal-athlete.is-ready > img,
