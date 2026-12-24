@@ -41,7 +41,7 @@ async function run(mobile, playerWins, reduced = false) {
     if (request.method() !== 'GET') return route.abort();
     if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 0, availability } });
     if (url.origin !== new URL(origin).origin) return route.abort();
-    if (url.pathname === callFile) return route.continue();
+    if (url.pathname === callFile || url.pathname === '/assets/arena/intro/gus-vs-ryu-tanaka.mp3') return route.continue();
     if (/\.(?:mp3|wav|ogg|m4a|jqm|flac|opus|aac|oga)$/i.test(url.pathname)) return route.abort();
     return route.continue();
   });

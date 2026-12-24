@@ -64,6 +64,8 @@ import {
 } from "./storage";
 import TrainingPositionReference from "./components/TrainingPositionReference.jsx";
 import ArenaFaceoff from "./components/ArenaFaceoff.jsx";
+import { introductionCall } from './arena/matchCalls.js';
+import { useMatchAnnouncer } from './audio/useMatchAnnouncer.js';
 import { matchPoints, trainingPoints } from "./arena/bonuses.js";
 import GrapplingStage from "./components/GrapplingStage.jsx";
 import UnityCombatPreview from "./components/UnityCombatPreview.jsx";
@@ -347,6 +349,7 @@ function App() {
   const [musicOn, setMusicOn] = useState(false);
   const selectedOpponent = store.npcs.find(npc => npc.id === store.selectedOpponentId) ?? store.npcs[0];
   const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
+  const announcer = useMatchAnnouncer(view === "combat" && combat.active && !combat.result);
   const arenaMode = combat.arenaMode ?? shared.defaultArenaMode;
 
   // A fresh visit uses the published default. A match in progress keeps its mode.
@@ -687,6 +690,8 @@ function App() {
       notify(unlockedMoves.length ? "Choose a starting position for one of your unlocked techniques." : "You have no unlocked techniques available in the Arena.", "info");
       return;
     }
+    const intro = introductionCall(fighter.name, npc.name);
+    announcer.introduce(intro);
     setCombat({
       ...createCombatState(npc),
       active: true,
@@ -698,7 +703,7 @@ function App() {
       // once in the Arena if Unreal has rendered one. The flag is never saved,
       // and it is cleared when the greeting ends or anything takes its place.
       greeting: createArenaState(startPosition).position === "standing",
-      log: [`Match started from ${getArenaPositionLabel(createArenaState(startPosition))}. Choose your first action.`],
+      log: [intro.text, `Match started from ${getArenaPositionLabel(createArenaState(startPosition))}. Choose your first action.`],
     });
   };
 
@@ -925,6 +930,7 @@ function App() {
             beltStatus={beltStatus}
             combat={combat}
             setCombat={setCombat}
+            announcer={announcer}
             arenaMode={arenaMode}
             arenaSeconds={shared.arenaSeconds}
             onModeChange={mode => setCombat(current => ({ ...current, arenaMode: mode }))}

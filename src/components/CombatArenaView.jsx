@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, BookOpen, Check, Play, RotateCcw, Shield, Swords, Trophy } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, Play, RotateCcw, Shield, Swords, Trophy, Volume2, VolumeX } from "lucide-react";
 import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { beltLabels, trainingStartPositions } from "../data/curriculum.js";
@@ -50,6 +50,7 @@ export default function CombatArenaView({
   beltStatus,
   combat,
   setCombat,
+  announcer,
   arenaMode = defaultArenaMode,
   arenaSeconds = defaultArenaSeconds,
   onModeChange,
@@ -328,9 +329,19 @@ export default function CombatArenaView({
           <h1>Grappling arena</h1>
           <p>Win by submission. Each exchange starts where the last one ended.</p>
         </div>
-        <button type="button" className="ghost-button" title="Restart match" disabled={!canStartFrom(combat.startPosition ?? "standing")} onClick={restart}>
-          <RotateCcw size={16} />Restart match
-        </button>
+        <span className="arena-match-tools">
+          {!showVictory && announcer && (
+            <button type="button" className="ghost-button" aria-label="Match announcer"
+              aria-pressed={announcer.enabled && !announcer.retry}
+              title={announcer.retry ? "Play fighter introductions" : announcer.enabled ? "Mute match announcer" : "Enable match announcer"}
+              onClick={announcer.retry ?? (() => announcer.setEnabled(!announcer.enabled))}>
+              {announcer.enabled && !announcer.retry ? <Volume2 size={17} /> : <VolumeX size={17} />}Announcer
+            </button>
+          )}
+          <button type="button" className="ghost-button" title="Restart match" disabled={!canStartFrom(combat.startPosition ?? "standing")} onClick={restart}>
+            <RotateCcw size={16} />Restart match
+          </button>
+        </span>
       </div>
 
       <section className="combat-grid" aria-label="Grappling match">
@@ -362,6 +373,8 @@ export default function CombatArenaView({
             {showVictory ? (
               <ArenaVictory
                 key={resultSignal}
+                voice={announcer?.enabled}
+                onVoiceChange={announcer?.setEnabled}
                 athlete={combat.result.matchPlayerWins ? fighter : opponent}
                 belt={combat.result.matchPlayerWins ? beltStatus.belt : opponent.belt}
                 side={combat.result.matchPlayerWins ? "fighter" : "opponent"}

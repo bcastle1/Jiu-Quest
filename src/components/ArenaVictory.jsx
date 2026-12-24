@@ -1,16 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { RotateCcw, Trophy, Volume2, VolumeX } from 'lucide-react';
-import { playVictoryCall } from '../audio/victoryAnnouncer.js';
-import { victoryCall } from '../arena/victoryCall.js';
+import { playAnnouncement } from '../audio/matchAnnouncer.js';
+import { victoryCall } from '../arena/matchCalls.js';
 import { studyLook } from '../unreal/studyCast.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import '../game/arenaVictory.css';
-
-const announcerKey = 'jiuquest:announcer';
-function announcerOn() {
-  try { return localStorage.getItem(announcerKey) !== 'off'; }
-  catch { return true; }
-}
 
 function Confetti() {
   return <div className="victory-confetti" aria-hidden="true">
@@ -22,14 +16,13 @@ function Confetti() {
   </div>;
 }
 
-export default function ArenaVictory({ athlete, belt, side, name, technique, moveId, autoPlay }) {
+export default function ArenaVictory({ athlete, belt, side, name, technique, moveId, autoPlay, voice, onVoiceChange }) {
   const { winner, text, src, useDevice } = victoryCall({ name, side, moveId, technique });
   const look = studyLook(athlete, side);
   const canvas = useRef(null);
   const audio = useRef(null);
   const [replay, setReplay] = useState(0);
   const [status, setStatus] = useState('loading');
-  const [voice, setVoice] = useState(announcerOn);
   const [blocked, setBlocked] = useState(false);
   const [voiceRequest, setVoiceRequest] = useState(0);
   const animate = autoPlay || replay > 0;
@@ -64,15 +57,13 @@ export default function ArenaVictory({ athlete, belt, side, name, technique, mov
   const ready = status !== 'loading';
   useEffect(() => {
     if (!ready || !voice || (!animate && !voiceRequest)) return;
-    return playVictoryCall(audio.current, text, useDevice, () => setBlocked(true));
+    return playAnnouncement(audio.current, text, useDevice, () => setBlocked(true));
   }, [ready, voice, animate, replay, voiceRequest, text, useDevice, src]);
 
   function toggleVoice() {
     const enabled = !voice || blocked;
-    setVoice(enabled);
+    onVoiceChange(enabled);
     setBlocked(false);
-    try { localStorage.setItem(announcerKey, enabled ? 'on' : 'off'); }
-    catch { /* The control still works for this match. */ }
     if (enabled) setVoiceRequest(count => count + 1);
   }
 

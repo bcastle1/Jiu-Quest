@@ -19,6 +19,19 @@
   }
 }
 
+.app-shell.jq-game .arena-match-tools { display: flex; align-items: center; gap: 0.45rem; }
+.app-shell.jq-game .arena-match-tools [aria-pressed="true"] svg { color: var(--gold-strong); }
+@media (max-width: 760px) {
+  .app-shell.jq-game .arena-match-tools > .ghost-button {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.6rem;
+    gap: 0;
+    font-size: 0;
+  }
+}
+
 /* Mode can be changed until the first technique is chosen. */
 .app-shell.jq-game .arena-mode {
   margin-bottom: 1rem;
@@ -352,11 +365,6 @@
   .app-shell.jq-game .combat-group button { min-height: 52px; }
 }
 @media (max-width: 520px) {
-  .app-shell.jq-game .arena-page-heading > .ghost-button {
-    width: 44px;
-    min-width: 44px;
-    min-height: 44px;
-  }
   .app-shell.jq-game .arena-top { min-height: 5.6rem; padding: 0.4rem 0.6rem; }
   .app-shell.jq-game .fighter-card strong { font-size: 1.15rem; }
   .app-shell.jq-game .round-core { min-width: 5.4rem; padding: 0.25rem 0.9rem; }

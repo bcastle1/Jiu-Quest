@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { victoryCall } from '../src/arena/victoryCall.js';
-import { playVictoryCall } from '../src/audio/victoryAnnouncer.js';
+import { victoryCall } from '../src/arena/matchCalls.js';
+import { playAnnouncement } from '../src/audio/matchAnnouncer.js';
 import { allMoves } from '../src/data/curriculum.js';
 import { loadState } from '../src/storage.js';
 
@@ -63,7 +63,7 @@ function device(voices) {
     speechSynthesis: synth,
   };
   const audio = { play: async () => { stats.plays++; }, pause: () => stats.pauses++ };
-  const call = (custom = true) => playVictoryCall(audio, 'Alex wins by submission with a triangle choke.',
+  const call = (custom = true) => playAnnouncement(audio, 'Alex wins by submission with a triangle choke.',
     custom, () => stats.blocked++, host);
   return { stats, synth, host, audio, call };
 }
@@ -124,4 +124,21 @@ test('a browser playback denial offers retry only if this call is still active',
   call(false)();
   await Promise.resolve();
   assert.equal(stats.blocked, 1);
+});
+
+test('restarting during a custom victory call cannot cancel the new introduction', () => {
+  const { stats, call, audio, host } = device([localVoice]);
+  const leaveResult = call();
+  const win = stats.calls[0];
+  win.onstart();
+  const stopIntro = playAnnouncement(audio, 'Alex versus Jordan. Fight!', true, assert.fail, host);
+  const intro = stats.calls[1];
+  assert.equal(stats.cancels, 1, 'clear the existing speech queue before starting a new match');
+  assert.equal(win.onerror, null);
+  intro.onstart();
+  leaveResult();
+  assert.equal(stats.cancels, 1, 'late React cleanup leaves the introduction alone');
+  intro.onend();
+  stopIntro();
+  assert.equal(stats.plays, 0);
 });

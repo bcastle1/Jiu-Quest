@@ -1,6 +1,23 @@
-// A user can mute, replay, or leave the result while the device is still
+const announcerKey = 'jiuquest:announcer';
+
+export function announcerOn() {
+  try { return localStorage.getItem(announcerKey) !== 'off'; }
+  catch { return true; }
+}
+
+export function saveAnnouncerSetting(enabled) {
+  try { localStorage.setItem(announcerKey, enabled ? 'on' : 'off'); }
+  catch { /* The switch still controls this session. */ }
+}
+
+// A new match can begin before React unmounts the previous victory.
+// Cancel that call before queueing the next one on the same device.
+const activeCalls = new WeakMap();
+
+// A user can mute, replay, or leave the Arena while the device is still
 // loading voices. Stop the request as well as anything already playing.
-export function playVictoryCall(audio, text, useDevice, onBlocked, host = window) {
+export function playAnnouncement(audio, text, useDevice, onBlocked, host = window) {
+  activeCalls.get(host)?.();
   let active = true;
   let synth, speech, timer;
   let usingRecording = false;
@@ -18,8 +35,8 @@ export function playVictoryCall(audio, text, useDevice, onBlocked, host = window
     synth.cancel();
   }
 
-  // The recorded fallback still announces the real submission if speech
-  // services are disabled or the device has no local English voice.
+  // With no local English voice, the fallback still calls "Fight!" at
+  // the start or names the submission at the end.
   function playRecording() {
     if (!active || usingRecording) return;
     usingRecording = true;
@@ -60,9 +77,13 @@ export function playVictoryCall(audio, text, useDevice, onBlocked, host = window
   } else {
     playRecording();
   }
-  return () => {
+  function stop() {
+    if (!active) return;
     active = false;
+    activeCalls.delete(host);
     stopSpeech();
     audio.pause();
-  };
+  }
+  activeCalls.set(host, stop);
+  return stop;
 }

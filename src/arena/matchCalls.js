@@ -10,6 +10,21 @@ const voices = new Map([
   ['new rival', 'new-rival'],
 ]);
 
+const cleanName = name => typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : '';
+
+export function introductionCall(fighter, opponent) {
+  const left = cleanName(fighter) || 'Your fighter';
+  const right = cleanName(opponent) || 'Your opponent';
+  const first = voices.get(left.toLowerCase());
+  const second = voices.get(right.toLowerCase());
+  const recorded = first && second;
+  return {
+    text: left + ' versus ' + right + '. Fight!',
+    src: '/assets/arena/intro/' + (recorded ? first + '-vs-' + second : 'fight') + '.mp3',
+    useDevice: !recorded,
+  };
+}
+
 // Keep spoken articles and common short names separate from lesson titles.
 const finishes = new Map([
   ['americana-armlock', 'an Americana arm lock'],
@@ -28,7 +43,7 @@ const finishes = new Map([
 ]);
 
 export function victoryCall({ name, side, moveId, technique }) {
-  const named = name?.trim().replace(/\s+/g, ' ');
+  const named = cleanName(name);
   const winner = named || (side === 'fighter' ? 'Your fighter' : 'Your opponent');
   const voice = voices.get(winner.toLowerCase());
   const finish = finishes.get(moveId);
