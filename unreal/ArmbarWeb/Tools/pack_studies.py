@@ -152,8 +152,8 @@ def main():
         # Resolve the neck against the finished lapels without changing the
         # camera or the initial grip solve. Aim the eyes from the new sockets
         # and clear the moving hands from the faces before publishing.
-        fit_necks(rig, palette, grip_surfaces["draped"], cloth_grips.core, slug, cloth_grips.sleeves)
-        palette = add_eyes(rig, palette[:, :130], detailed=True)
+        release = fit_necks(rig, palette, grip_surfaces["draped"], cloth_grips.core, slug, cloth_grips.sleeves)
+        palette = add_eyes(rig, palette[:, :130], detailed=True, chin_release=release)
         cloth_grips.finish(palette, opening=slug == MOUNT, precise=True, posture=True,
                            fish_hook=slug == "elbow-escape-fish-hook")
         hair.fit(palette, slug)

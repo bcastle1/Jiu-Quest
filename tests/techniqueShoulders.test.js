@@ -82,6 +82,6 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
       assert.ok(change > .3 && change < 4.5, slug + ' role ' + actor + ' drop change ' + change);
     }
   }
-  // Includes the paired contact fit and the sweep grips at the open trouser hems.
-  assert.equal(tracks.digest('hex'), 'e35a16ffaa95e4e1d918828f2b04b228e7eeeb709d16fda839e025e3c70b42c2');
+  // Includes paired contact, sweep grips and the reclining head and eye adjustments.
+  assert.equal(tracks.digest('hex'), '8cdc7572d0d44705824ddb3fa775193c83a3dae1c9ff17efb78f013a01c1c84c');
 });

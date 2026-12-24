@@ -186,6 +186,53 @@ test('the nape and both sides of every neck stay inside the moving gi collar', (
   }
 });
 
+test('reclining fighters can lift the chin without losing a tuck during a hold or landing', () => {
+  // Frame ranges are inclusive at 24 fps. Check the lead and partner roles
+  // independently, including the change of position in the mounted arm lock.
+  const free = [
+    ['purple-omoplata', 0, 40, 108], ['triangle-choke', 0, 0, 256],
+    ['kimura-guard', 0, 0, 20], ['elevator-sweep', 0, 0, 60],
+    ['elbow-escape-fish-hook', 0, 302, 323], ['double-leg-takedown', 1, 94, 126],
+    ['double-ankle-sweep', 0, 0, 48], ['double-ankle-sweep', 1, 98, 165],
+    ['hook-sweep', 0, 60, 71], ['hook-sweep', 1, 101, 117],
+    ['straight-armlock-mount', 1, 23, 139], ['straight-armlock-mount', 0, 246, 290],
+  ];
+  const tucked = [
+    ['guillotine-defense', 0, 170, 190], ['straight-armlock-guard', 0, 8, 34],
+    ['straight-armlock-mount', 1, 181, 239], ['double-leg-takedown', 1, 152, 189],
+    ['double-ankle-sweep', 1, 70, 75],
+  ];
+  for (const ranges of [free, tucked]) for (const [slug, actor, first, last] of ranges) {
+    const data = unpack('take-' + slug);
+    const count = data.readUInt32LE(8);
+    const poses = new Float32Array(data.buffer, data.byteOffset + 104 + count * 16, count * 134 * 12);
+    for (let f = first; f <= last; f++) {
+      const frame = poses.subarray(f * 134 * 12);
+      const up = chestUp(frame, actor);
+      const head = (actor * 65 + 54) * 12;
+      const axis = i => new Vector3(frame[head+i], frame[head+i+4], frame[head+i+8]);
+      const pitch = Math.atan2(up.dot(axis(1)), up.dot(axis(2))) * 180 / Math.PI;
+      const label = slug + ' frame ' + f + ' actor ' + actor;
+      if (ranges === tucked) {
+        assert.ok(pitch < -16, label + ' lost its tuck at ' + pitch);
+        continue;
+      }
+      assert.ok(pitch > -12 && pitch < 0, label + ' head pitch ' + pitch);
+      const chin = skin(frame, actor, { x: 0, y: -27, z: 149.6, joints: [54], weights: [1] });
+      for (const [lip] of lapels) {
+        const room = chin.clone().sub(skin(frame, actor, jacket[lip])).dot(up);
+        // The lapel rises briefly as the grip closes just after the reference pose.
+        let minimum = .8;
+        if (slug === 'purple-omoplata') {
+          minimum = f >= 55 && f <= 59 ? 1.4 : 1.5;
+          if (f === 51) minimum = 1.6;
+        }
+        assert.ok(room > minimum, label + ' chin clearance ' + room);
+      }
+    }
+  }
+});
+
 test('both athletes keep a supported neck and a clear chin through every paired technique', () => {
   const takes = Object.keys(assets).filter(key => key.startsWith('take-'));
   assert.ok(takes.includes('take-purple-omoplata') && takes.includes('take-straight-armlock-mount'));

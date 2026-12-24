@@ -30,4 +30,7 @@ export const neckShading = `
         normal = normalize(mix(normal, neckNormal, joint));
         roughnessFactor = mix(roughnessFactor, .86, joint);
         diffuseColor.rgb = mix(diffuseColor.rgb, neckTone * (.9 - .08 * front), joint);
+        // Keep the underside of the jaw legible across the blended skin.
+        float underJaw = smoothstep(.047, .074, -p.y + .20 * abs(p.x));
+        diffuseColor.rgb *= 1. - .34 * joint * front * underJaw;
       }`;
