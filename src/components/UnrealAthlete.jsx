@@ -85,12 +85,12 @@ function useAthletePicture(wanted) {
 // fighter. The browser adds the gi layers to the base; see
 // src/unreal/athlete.js for the arithmetic and src/unreal/athleteHeads.js for
 // the head.
-export default function UnrealAthlete({ fighter, belt = 'white', className = '', label }) {
+export default function UnrealAthlete({ fighter, belt = 'white', className = '', label, transparent = false }) {
   const wanted = athleteHeadPicture(fighter);
   if (wanted.portrait) {
     return <PresetPortrait picture={wanted} name={label || fighter?.name} className={className} />;
   }
-  return <LayeredAthlete fighter={fighter} belt={belt} className={className} label={label} wanted={wanted} />;
+  return <LayeredAthlete fighter={fighter} belt={belt} className={className} label={label} wanted={wanted} transparent={transparent} />;
 }
 
 function PresetPortrait({ picture, name, className }) {
@@ -116,7 +116,26 @@ function JacketPatch({ fitted, jacketColor, emblem = 'lion' }) {
   );
 }
 
-function LayeredAthlete({ fighter, belt, className, label, wanted }) {
+// The portrait layers are lit on black. Include the untinted garments in the
+// outline so even a black gi stays solid, then fit it with the same field.
+function AthleteOutline({ layerUrl }) {
+  return <>
+    {['jacket', 'pants', 'belt'].map(name =>
+      <feImage key={name} href={layerUrl(name)} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result={name} />)}
+    <feBlend in="SourceGraphic" in2="jacket" mode="lighten" />
+    <feBlend in2="pants" mode="lighten" />
+    <feBlend in2="belt" mode="lighten" />
+    {/* Close small dark gaps between strands of hair and in the folds. */}
+    <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  12 12 12 0 -.16" />
+    <feMorphology operator="dilate" radius=".008 .004" />
+    <feMorphology operator="erode" radius=".008 .004" />
+    <feDisplacementMap in2="gi" xChannelSelector="R" yChannelSelector="G" scale=".08" />
+    <feGaussianBlur stdDeviation=".004 .002" result="outline" />
+    <feComposite in="dressed" operator="in" in2="outline" />
+  </>;
+}
+
+function LayeredAthlete({ fighter, belt, className, label, wanted, transparent }) {
   const giFit = useId();
   const { shown, changing, attempt } = useAthletePicture(wanted);
   // Until the first picture is decided, the wanted one loads in place, unseen.
@@ -162,7 +181,8 @@ function LayeredAthlete({ fighter, belt, className, label, wanted }) {
         <feConvolveMatrix in="fit" x=".08" y=".14" width=".84" height=".36" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="cloth" />
         <feConvolveMatrix in="fit" x=".2" y=".58" width=".29" height=".31" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="far" />
         <feConvolveMatrix in="fit" x=".49" y=".58" width=".31" height=".35" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="near" />
-        <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="cloth" /><feMergeNode in="far" /><feMergeNode in="near" /></feMerge>
+        <feMerge result="dressed"><feMergeNode in="SourceGraphic" /><feMergeNode in="cloth" /><feMergeNode in="far" /><feMergeNode in="near" /></feMerge>
+        {transparent && <AthleteOutline layerUrl={layerUrl} />}
       </filter>
     </svg>
     <span

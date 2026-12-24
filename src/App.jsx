@@ -68,6 +68,7 @@ import GrapplingStage from "./components/GrapplingStage.jsx";
 import UnityCombatPreview from "./components/UnityCombatPreview.jsx";
 import UnrealCharacterPreview from "./components/UnrealCharacterPreview.jsx";
 import UnrealAthlete, { FighterLookPicker, UnrealAthleteStage } from "./components/UnrealAthlete.jsx";
+import { studioUrl } from './unreal/studioTexture.js';
 import AthleteHeadPicker from "./components/AthleteHeadPicker.jsx";
 import { isUnityEnabled, resolveUnityMove } from "./unity/bridge.js";
 import { resolveCombatRenderer } from './unreal/renderer.js';
@@ -1859,6 +1860,24 @@ function Training({
   );
 }
 
+function RankPortrait({ fighter, beltStatus }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <FighterProfileArt fighter={fighter} beltStatus={beltStatus} className="progress-profile-art" />;
+  const unreal = usesUnrealAthlete(fighter);
+  return (
+    <div className={`progress-profile-art rank-portrait${unreal ? ' unreal-athlete-stage' : ''}`}
+      data-setting="indoor-dojo" style={{ '--studio': `url(${studioUrl})` }}>
+      <img className="rank-wall" src={studioUrl} alt="" onError={() => setFailed(true)} />
+      <div className="rank-mat" aria-hidden="true" />
+      <div className="rank-athlete">
+        {unreal
+          ? <UnrealAthlete fighter={fighter} belt={beltStatus.belt} transparent />
+          : <FighterArt fighter={fighter} beltStatus={beltStatus} className="profile-main-fighter" showAura={false} />}
+      </div>
+    </div>
+  );
+}
+
 function ProgressLab({ fighter, beltStatus, insightsMoves }) {
   const blue = visibleBlueProgress(fighter, insightsMoves);
   const progressLabel = belt => {
@@ -1871,7 +1890,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves }) {
   return (
     <section className="progress-grid">
       <div className="panel progress-hero">
-        <FighterProfileArt fighter={fighter} beltStatus={beltStatus} className="progress-profile-art" />
+        <RankPortrait fighter={fighter} beltStatus={beltStatus} />
         <div>
           <h1>{fighter.name}'s Rank Path</h1>
           <p>{blue.total === beltStatus.blueTotal ? beltStatus.next : 'Rank reflects the full curriculum. Progress below covers visible techniques.'}</p>

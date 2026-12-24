@@ -18,25 +18,90 @@
   .app-shell.jq-game .progress-table { order: 4; }
 }
 
-/* Rank hero. The portrait has a fixed height, so the figure always fits its
-   column; the column itself is painted black to the bottom of the card by the
-   first background layer. No plate tick here. */
+/* Give the portrait room to show the studio beside the rank details. */
 .app-shell.jq-game .progress-hero {
-  grid-template-columns: 13rem minmax(0, 1fr);
-  align-items: start;
+  grid-template-columns: clamp(13rem, 37%, 26rem) minmax(0, 1fr);
+  align-items: stretch;
   gap: 0;
   padding: 0;
   overflow: hidden;
-  background:
-    linear-gradient(#000000, #000000) 0 0 / 13rem 100% no-repeat,
-    var(--jq-panel-fill);
+  background: var(--jq-panel-fill);
 }
 .app-shell.jq-game .progress-hero .progress-profile-art {
-  height: 22rem;
-  min-height: 0;
+  min-height: 22rem;
   border: 0;
   border-radius: 0;
   box-shadow: none;
+}
+.rank-portrait {
+  position: relative;
+  container-type: inline-size;
+  --studio-height: min(100%, 217cqw);
+  overflow: hidden;
+  background: #657380;
+}
+/* The first 468px of the 2940px atlas are the sign wall. Center its
+   lettering over the athlete even when the sides are cropped on phones. */
+.rank-wall {
+  position: absolute;
+  top: calc(-.05 * var(--studio-height));
+  left: 50%;
+  height: calc(2.7 * var(--studio-height));
+  clip-path: inset(0 0 84.1%);
+  width: auto;
+  max-width: none;
+  transform: translateX(-50%);
+  filter: brightness(.88);
+}
+.rank-mat {
+  position: absolute;
+  top: calc(.377 * var(--studio-height));
+  left: 50%;
+  height: 95%;
+  aspect-ratio: 1.5;
+  /* Crop the floor at y=1532 in the atlas for this 3:2 plane. */
+  background: var(--studio) center 73.42% / 120% auto no-repeat;
+  transform-origin: center top;
+  transform: translateX(-50%) perspective(32rem) rotateX(62deg);
+  filter: brightness(.92);
+}
+.rank-portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 38%, #07142c52);
+  pointer-events: none;
+}
+.rank-athlete {
+  position: absolute;
+  z-index: 1;
+  bottom: 3%;
+  left: 50%;
+  /* Render the composited portrait at twice its display size for clean edges. */
+  will-change: transform;
+  transform: translateX(-50%) scale(.5);
+  transform-origin: bottom center;
+  height: min(158%, 402cqw);
+  aspect-ratio: 900 / 1760;
+}
+.rank-athlete::before {
+  content: '';
+  position: absolute;
+  inset: 85% 0 0;
+  background:
+    radial-gradient(ellipse 20% 14% at 24% 57%, #0a111ed9, transparent),
+    radial-gradient(ellipse 15% 19% at 72% 75%, #0a111ed9, transparent),
+    radial-gradient(ellipse 55% 38% at 50% 62%, #0a111e7d, transparent);
+  transform: skewY(8deg);
+}
+.rank-athlete .profile-main-fighter { filter: drop-shadow(0 3px 4px #10203452); }
+.rank-portrait:not(.unreal-athlete-stage) .rank-athlete::before {
+  inset: 94% 0 -2%;
+  background:
+    radial-gradient(ellipse 20% 27% at 16% 61%, #0a111ed9, transparent),
+    radial-gradient(ellipse 20% 27% at 84% 61%, #0a111ed9, transparent),
+    radial-gradient(ellipse 54% 48% at 50% 50%, #0a111e66, transparent);
+  transform: none;
 }
 .app-shell.jq-game .progress-hero > div:last-child {
   display: grid;
@@ -161,12 +226,9 @@
 }
 @media (max-width: 760px) {
   .app-shell.jq-game .progress-hero {
-    grid-template-columns: 7.5rem minmax(0, 1fr);
-    background:
-      linear-gradient(#000000, #000000) 0 0 / 7.5rem 100% no-repeat,
-      var(--jq-panel-fill);
+    grid-template-columns: clamp(7.5rem, 36%, 15rem) minmax(0, 1fr);
   }
-  .app-shell.jq-game .progress-hero .progress-profile-art { height: 13.5rem; }
+  .app-shell.jq-game .progress-hero .progress-profile-art { min-height: 13.5rem; }
   .app-shell.jq-game .progress-hero > div:last-child { padding: 1rem; }
   .app-shell.jq-game .progress-hero h1 { font-size: 1.85rem; }
   .app-shell.jq-game .belt-roadmap { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0.4rem 1rem; }
@@ -184,8 +246,15 @@
   .app-shell.jq-game .progress-row { grid-template-columns: minmax(0, 1fr) 6.5rem; }
 }
 
-/* ---- Lead fix after the build (not in the design spec) ---- */
-
-/* Classic look: the stance card that rides on the classic picture would cover
-   the fighter in this narrow portrait column. Found in review. */
+/* If the studio is unavailable, center the Classic profile without its
+   stance inset. Keep the patch aligned to the figure on tall cards. */
+.progress-hero .profile-art { container-type: inline-size; }
+.progress-hero .profile-character-shell {
+  bottom: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  height: min(96%, 195cqw);
+  width: auto;
+  aspect-ratio: 900 / 1760;
+}
 .app-shell.jq-game .progress-hero .stance-reference-card { display: none; }

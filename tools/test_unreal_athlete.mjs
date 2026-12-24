@@ -10,6 +10,7 @@ import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
 import { UNREAL_ATHLETE_FLOOR } from '../src/unreal/athleteFloor.js';
+import { studioUrl } from '../src/unreal/studioTexture.js';
 import unrealStancePictures from '../src/unreal/stancePictures.data.js';
 import { beltColors, moves } from '../src/data/curriculum.js';
 import { runnerNetwork } from './runner_network.mjs';
@@ -156,7 +157,7 @@ async function fittedPatch(figure, emblem) {
 }
 
 // Average color of a small patch at each named place, read from what the browser painted.
-async function painted(figure, label) {
+async function painted(figure, label, points = POINTS) {
   const data = (await figure.screenshot()).toString('base64');
   const colors = await page.evaluate(async ({ data, points }) => {
     const image = new Image();
@@ -172,9 +173,30 @@ async function painted(figure, label) {
       for (let index = 0; index < pixels.length; index += 4) for (let channel = 0; channel < 3; channel += 1) sum[channel] += pixels[index + channel];
       return [name, sum.map((value) => Math.round(value / (pixels.length / 4)))];
     }));
-  }, { data, points: POINTS });
+  }, { data, points });
   samples.push({ label, colors });
   return colors;
+}
+
+async function rankStudio(classic = false) {
+  await nav('Insights');
+  const stage = page.locator('.progress-profile-art[data-setting="indoor-dojo"]');
+  const wall = stage.locator('.rank-wall');
+  await wall.evaluate(image => image.decode());
+  assert.equal(await wall.getAttribute('src'), studioUrl);
+  const mat = stage.locator('.rank-mat');
+  assert.ok(await mat.evaluate((el, url) => el.offsetWidth > 0 && getComputedStyle(el).backgroundImage.includes(url), studioUrl));
+  if (classic) {
+    await stage.locator('.profile-main-fighter').waitFor();
+  } else {
+    const figure = stage.locator('.unreal-athlete');
+    await athleteReady(figure);
+    // A point inside the portrait rectangle, beside the lower leg, must show
+    // the blue-grey mat through the originally black portrait background.
+    const { floor } = await painted(figure, 'Rank Path studio', { floor: [.08, .79] });
+    assert.ok(floor[0] > 40 && floor[2] > floor[0], `studio beside the athlete: ${floor}`);
+  }
+  assert.ok(await fits(), 'the rank portrait fits with the rank details');
 }
 
 // The athlete stands on the tatami mat: the floor is in the stage once he shows,
@@ -482,10 +504,9 @@ try {
   // The same athlete beside the proficiency test and on the rank path.
   await nav('Training');
   await athleteReady(page.locator('.belt-mini .unreal-athlete.mini-fighter'));
-  await nav('Insights');
-  await athleteReady(page.locator('.progress-profile-art.unreal-athlete-stage .unreal-athlete'));
+  await rankStudio();
   await capture('desktop-insights');
-  checks.push('A new fighter starts as the Unreal athlete, which also appears in Training and on the rank path in Insights.');
+  checks.push('A new fighter starts as the Unreal athlete and appears in Training and in the studio on the Insights rank path.');
   await desktop.close();
 
   // ---- A returning visitor ----
@@ -498,6 +519,7 @@ try {
     ],
   });
   await page.goto(`${base}/?engine=snapshot`);
+  await rankStudio(true);
   await nav('Profile');
   assert.equal(await look('Classic').getAttribute('aria-pressed'), 'true', 'a fighter someone designed keeps its classic art');
   assert.equal(await page.locator('.app-shell .unreal-athlete').count(), 0);
@@ -547,6 +569,7 @@ try {
     await nav('Training');
     await athleteReady(page.locator('.belt-mini .unreal-athlete.mini-fighter'));
     assert.equal(await fits(), true, `${viewport.width}-pixel Training must not scroll sideways`);
+    await rankStudio();
     await phone.close();
   }
   checks.push('At 390 and 320 pixels the athlete is tall, nothing scrolls sideways, and a copy beside the gi swatches repaints as colors are tapped.');
