@@ -64,7 +64,30 @@ test("a full old roster keeps every fighter and selection and gains Gus only onc
   assert.equal(reloaded.fighters.length, 6);
   reloaded.fighters.pop();
   assert.ok(saveState(reloaded).ok);
-  assert.deepEqual(loadState().fighters, fighters, "a deleted starter stays deleted");
+  const restored = loadState();
+  assert.deepEqual(restored.fighters.slice(0, 5), fighters);
+  assert.equal(restored.fighters.at(-1).name, "Gus", "the default is available after an earlier deletion");
+  assert.equal(restored.selectedFighterId, "old-4");
+});
+
+test("a returning player with six saved fighters can select Gus without replacing any of them", () => {
+  const fighters = Array.from({ length: MAX_FIGHTERS }, (_, i) => createFighter({
+    id: i === 0 ? "fighter-gus" : "saved-" + i, name: "Player " + i, wins: i, progress: { "hip-toss": i },
+  }));
+  values.set("jiuquest:v1", JSON.stringify({ fighters, selectedFighterId: fighters[0].id, gusStarterApplied: true }));
+  const state = loadState();
+  assert.equal(state.selectedFighterId, fighters[0].id);
+  const gus = state.fighters.at(-1);
+  assert.equal(gus.name, "Gus");
+  assert.equal(new Set(state.fighters.map(f => f.id)).size, MAX_FIGHTERS + 1);
+  assert.equal(getTrainingTotals(gus).attempts, 300);
+  state.selectedFighterId = gus.id;
+  gus.progress["hip-toss"]++;
+  assert.ok(saveState(state).ok);
+  const restored = loadState();
+  assert.equal(restored.selectedFighterId, gus.id);
+  assert.deepEqual(restored.fighters.slice(0, MAX_FIGHTERS), fighters);
+  assert.deepEqual(restored.fighters.slice(MAX_FIGHTERS), [gus]);
 });
 
 test("an existing Gus receives credit in place without losing customization, better results or later edits", () => {
@@ -85,7 +108,10 @@ test("an existing Gus receives credit in place without losing customization, bet
   assert.equal(getTrainingTotals(reset.fighters[0]).attempts, 0);
   reset.fighters[0].name = "Renamed";
   assert.ok(saveState(reset).ok);
-  assert.deepEqual(loadState().fighters.map(f => f.name), ["Renamed"]);
+  const restored = loadState();
+  assert.deepEqual(restored.fighters.map(f => f.name), ["Renamed", "Gus"]);
+  assert.equal(restored.selectedFighterId, saved.id);
+  assert.deepEqual(restored.fighters[0], reset.fighters[0]);
 });
 
 test("saved customization and training survive a reload", () => {
@@ -112,7 +138,7 @@ test("quota errors return useful failure feedback without deleting stored progre
 test("blocked storage reads and writes produce recoverable status rather than throwing", () => {
   Object.defineProperty(window, "localStorage", { get: () => { throw new DOMException("Denied", "SecurityError"); } });
   const state = loadState();
-  assert.ok(state.fighters.length);
+  assert.equal(state.fighters.find(f => f.id === state.selectedFighterId).name, "Gus");
   assert.equal(getStorageStatus().ok, false);
   assert.equal(saveState(state).ok, false);
 });

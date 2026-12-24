@@ -3,7 +3,7 @@ import { athleteHeadFields } from "./unreal/athleteHeadOptions.js";
 import { selectedAthleteSkinTone } from "./unreal/athleteSkin.js";
 import { FACIAL_HAIR_STYLES, classicFacialHair } from "./unreal/facialHair.js";
 
-// Leave room for the starter even on a previously full five-fighter roster.
+// Keep the creation limit. A full roster can also hold the built-in Gus.
 export const MAX_FIGHTERS = 6;
 const STORAGE_KEY = "jiuquest:v1";
 const RECOVERY_KEY = `${STORAGE_KEY}:recovery`;
@@ -250,19 +250,28 @@ const gus = {
   },
 };
 
-const createGus = () => createFighter({ ...gus, matches: gus.wins + gus.losses });
+const createGus = (id = gus.id) => createFighter({ ...gus, id, matches: gus.wins + gus.losses });
+const isGus = fighter => typeof fighter.name === "string" && fighter.name.trim().toLowerCase() === "gus";
+
+export function rosterWithGus(fighters) {
+  if (fighters.some(isGus)) return fighters;
+  // A renamed starter still owns his ID, selection and progress.
+  let id = gus.id;
+  for (let n = 2; fighters.some(fighter => fighter.id === id); n++) id = `${gus.id}-${n}`;
+  return [...fighters, createGus(id)];
+}
+
+export function isOnlyGus(fighter, fighters) {
+  return isGus(fighter) && !fighters.some(other => other.id !== fighter.id && isGus(other));
+}
 
 // Some players already customized the original demo fighter as Gus. Give
 // that slot the starter credit once and retain its ID, look and extra reps.
 function applyGusStarter(fighters, selectedId) {
-  const isGus = fighter => typeof fighter.name === "string" && fighter.name.trim().toLowerCase() === "gus";
-  const existing = fighters.find(fighter => fighter.id === gus.id)
+  const existing = fighters.find(fighter => fighter.id === gus.id && isGus(fighter))
     ?? fighters.find(fighter => fighter.id === selectedId && isGus(fighter))
     ?? fighters.find(isGus);
-  if (!existing) {
-    if (fighters.length < MAX_FIGHTERS) fighters.push(createGus());
-    return;
-  }
+  if (!existing) return;
   for (const [id, reps] of Object.entries(gus.progress)) {
     existing.progress[id] = Math.max(reps, clampProgress(existing.progress[id]));
   }
@@ -306,7 +315,7 @@ const defaultState = () => ({
 function normalizeState(state) {
   const fallback = defaultState();
   const validFighters = Array.isArray(state?.fighters) ? state.fighters.filter(isRecord) : [];
-  const fighters = validFighters.length ? validFighters.slice(0, MAX_FIGHTERS) : fallback.fighters;
+  const fighters = validFighters.length ? validFighters.slice(0, MAX_FIGHTERS + 1) : fallback.fighters;
   const normalizedFighters = fighters.map((fighter) => ({
     ...createFighter(fighter),
     ...fighter,
@@ -314,10 +323,11 @@ function normalizeState(state) {
     stance: normalizeStance(fighter.stance),
     progress: { ...defaultProgress(), ...(fighter.progress ?? {}) },
   }));
-  // A later rename, deletion or Clear Progress must survive the next load.
+  // Credit a legacy Gus once. Clear Progress must survive every later load.
   if (validFighters.length && state.gusStarterApplied !== true) {
     applyGusStarter(normalizedFighters, state.selectedFighterId);
   }
+  const roster = rosterWithGus(normalizedFighters);
   const validNpcs = Array.isArray(state?.npcs) ? state.npcs.filter(isRecord) : [];
   const rawNpcs = validNpcs.length ? validNpcs : fallback.npcs;
   const normalizedNpcs = rawNpcs.map((npc, index) => ({
@@ -362,9 +372,9 @@ function normalizeState(state) {
   return {
     gusStarterApplied: true,
     selectedFighterId:
-      normalizedFighters.some((fighter) => fighter.id === state?.selectedFighterId) ? state.selectedFighterId : normalizedFighters[0].id,
+      roster.some((fighter) => fighter.id === state?.selectedFighterId) ? state.selectedFighterId : roster[0].id,
     selectedOpponentId: normalizedNpcs.find(npc => npc.id === state?.selectedOpponentId)?.id ?? normalizedNpcs[0].id,
-    fighters: normalizedFighters,
+    fighters: roster,
     npcs: normalizedNpcs,
     adminSettings: {
       ...defaultAdminSettings,

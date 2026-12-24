@@ -57,8 +57,10 @@ import {
   getBeltStatus,
   getTrainingTotals,
   isMoveUnlocked,
+  isOnlyGus,
   loadState,
   MAX_FIGHTERS,
+  rosterWithGus,
   saveState,
   getStorageStatus,
 } from "./storage";
@@ -378,6 +380,12 @@ function App() {
     () => store.fighters.find((item) => item.id === store.selectedFighterId) ?? store.fighters[0],
     [store.fighters, store.selectedFighterId],
   );
+  // Derive the extra choice while typing a new name. Typing "Gus" back
+  // before switching fighters must not leave two copies on the roster.
+  const roster = useMemo(() => rosterWithGus(store.fighters), [store.fighters]);
+  const selectFighter = id => setStore(current => ({
+    ...current, fighters: rosterWithGus(current.fighters), selectedFighterId: id,
+  }));
   const beltStatus = useMemo(() => getBeltStatus(fighter), [fighter]);
   const trainingTotals = useMemo(() => getTrainingTotals(fighter), [fighter]);
   const unlockedMoves = useMemo(
@@ -587,32 +595,28 @@ function App() {
   };
 
   const createNewFighter = () => {
-    if (store.fighters.length >= MAX_FIGHTERS) { notify("Your roster is full. Remove a fighter before creating another.", "error"); return; }
+    if (roster.length >= MAX_FIGHTERS) { notify("Your roster is full. Remove a fighter before creating another.", "error"); return; }
     const next = createFighter({
-      name: `Fighter ${store.fighters.length + 1}`,
-      giTop: customizationOptions.giColors[store.fighters.length % customizationOptions.giColors.length],
-      aura: customizationOptions.auras[store.fighters.length % customizationOptions.auras.length],
+      name: `Fighter ${roster.length + 1}`,
+      giTop: customizationOptions.giColors[roster.length % customizationOptions.giColors.length],
+      aura: customizationOptions.auras[roster.length % customizationOptions.auras.length],
     });
     setStore((current) => ({
       ...current,
       selectedFighterId: next.id,
-      fighters: [...current.fighters, next],
+      fighters: [...rosterWithGus(current.fighters), next],
     }));
     setView("profile");
     notify(`${next.name} created. Customize your fighter below.`);
   };
 
   const deleteFighter = (fighterId) => {
-    const target = store.fighters.find((item) => item.id === fighterId);
-    if (!target) return;
+    const target = roster.find((item) => item.id === fighterId);
+    if (!target || isOnlyGus(target, roster)) return;
     const confirmed = window.confirm(`Delete ${target.name} permanently? This fighter's training and combat record will be lost.`);
     if (!confirmed) return;
     setStore((current) => {
-      const nextFighters = current.fighters.filter((item) => item.id !== fighterId);
-      if (!nextFighters.length) {
-        const replacement = createFighter({ name: "New Challenger" });
-        return { ...current, fighters: [replacement], selectedFighterId: replacement.id };
-      }
+      const nextFighters = rosterWithGus(current.fighters).filter((item) => item.id !== fighterId);
       return {
         ...current,
         fighters: nextFighters,
@@ -827,9 +831,9 @@ function App() {
       </div>}
       <Header
         fighter={fighter}
-        fighters={store.fighters}
+        fighters={roster}
         selectedId={store.selectedFighterId}
-        setStore={setStore}
+        selectFighter={selectFighter}
         beltStatus={beltStatus}
         musicOn={musicOn}
         setMusicOn={setMusicOn}
@@ -867,12 +871,12 @@ function App() {
         {view === "dashboard" && (
           <Dashboard
             fighter={fighter}
-            fighters={store.fighters}
+            fighters={roster}
             beltStatus={beltStatus}
             trainingTotals={trainingTotals}
             arenaMoveCount={shared.snapshot ? unlockedMoves.length : "—"}
             trainingMoves={trainingMoves}
-            setStore={setStore}
+            selectFighter={selectFighter}
             createNewFighter={createNewFighter}
             deleteFighter={deleteFighter}
             setView={setView}
@@ -888,7 +892,8 @@ function App() {
             beltStatus={beltStatus}
             updateFighter={updateFighter}
             createNewFighter={createNewFighter}
-            canCreate={store.fighters.length < MAX_FIGHTERS}
+            canCreate={roster.length < MAX_FIGHTERS}
+            reservedName={roster.length > MAX_FIGHTERS && isOnlyGus(fighter, roster)}
             resetProgress={resetProgress}
             saveStatus={saveStatus}
           />
@@ -1007,7 +1012,7 @@ function Header({
   fighter,
   fighters,
   selectedId,
-  setStore,
+  selectFighter,
   beltStatus,
   musicOn,
   setMusicOn,
@@ -1071,12 +1076,7 @@ function Header({
         <select
           aria-label="Active fighter"
           value={selectedId}
-          onChange={(event) =>
-            setStore((current) => ({
-              ...current,
-              selectedFighterId: event.target.value,
-            }))
-          }
+          onChange={(event) => selectFighter(event.target.value)}
         >
           {fighters.map((item) => (
             <option key={item.id} value={item.id}>
@@ -1157,7 +1157,7 @@ function Dashboard({
   trainingTotals,
   arenaMoveCount,
   trainingMoves,
-  setStore,
+  selectFighter,
   createNewFighter,
   deleteFighter,
   setView,
@@ -1180,7 +1180,7 @@ function Dashboard({
                 type="button"
                 className={`fighter-slot ${item.id === fighter.id ? "selected" : ""}`}
                 aria-pressed={item.id === fighter.id}
-                onClick={() => setStore((current) => ({ ...current, selectedFighterId: item.id }))}
+                onClick={() => selectFighter(item.id)}
               >
                 <MiniPortrait fighter={item} beltStatus={getBeltStatus(item)} />
                 <span>
@@ -1189,7 +1189,7 @@ function Dashboard({
                 </span>
                 {item.id === fighter.id ? <Check size={18} /> : null}
               </button>
-              {fighters.length > 1 ? (
+              {!isOnlyGus(item, fighters) ? (
                 <button type="button" className="slot-delete" aria-label={`Delete ${item.name}`} onClick={() => deleteFighter(item.id)}>
                   <Trash2 size={15} />
                 </button>
@@ -1350,7 +1350,7 @@ function athleteLookNote(face, fighter) {
   return 'Choose your fighter’s face, hair and beard. Your portraits and standing animations in Training and the Arena use this look and your gi colors.';
 }
 
-function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, canCreate, resetProgress, saveStatus }) {
+function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, canCreate, reservedName, resetProgress, saveStatus }) {
   const face = athleteFace(fighter.athleteFace);
   const giPreview = !face.portrait || face.front;
   return (
@@ -1387,7 +1387,8 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
 
         <div className="form-grid athlete-form">
           <Field label="Name">
-            <input value={fighter.name} onChange={(event) => updateFighter({ name: event.target.value })} maxLength={28} />
+            <input value={fighter.name} readOnly={reservedName} onChange={(event) => updateFighter({ name: event.target.value })} maxLength={28} />
+            {reservedName && <small>This extra slot is reserved for Gus. Free a roster slot to rename him.</small>}
           </Field>
           <Field label="Country">
             <select value={fighter.country} onChange={(event) => updateFighter({ country: event.target.value })}>
