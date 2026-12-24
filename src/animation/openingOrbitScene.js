@@ -6,11 +6,14 @@ import {
 import { animationCastPath, animationSkinTone } from '../unreal/animationCast.js';
 import { openingFacialHair } from '../unity/castAppearance.js';
 import { fitOpeningHair } from './openingHair.js';
+import { wristContacts } from '../unreal/wristVolume.js';
+import grips from '../../unreal/ArmbarWeb/Source/ArmbarWeb/WristContacts.inl?raw';
 import { prepareOpeningSleeves } from './openingSleeves.js';
 import { blendOpeningSkin } from './openingSkin.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+const wristLimits = wristContacts(grips, 'straight-armlock-mount');
 const openingUrl = '/assets/orbit/straight-arm-lock-opening.glb';
 // A three-quarter view across the mat keeps the lower player's face in sight.
 const startingDirection = new Vector3(0.77, 0.53, 0.36).normalize();
@@ -130,7 +133,7 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
     if (!isReady() || state !== 'playing' || document.hidden) return;
     if (lastFrame) {
       mixer.update((time - lastFrame) / 1000);
-      updateSleeves();
+      updateSleeves(wristLimits[Math.round(action.time*24)]);
     }
     lastFrame = time;
     render();
@@ -199,7 +202,7 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
     action.clampWhenFinished = true;
     action.play();
     mixer.setTime(0);
-    updateSleeves();
+    updateSleeves(wristLimits[0]);
     const bounds = new Box3().setFromObject(model, true);
     if (bounds.isEmpty()) throw new Error('3D opening has no visible geometry');
     bounds.getCenter(controls.target);

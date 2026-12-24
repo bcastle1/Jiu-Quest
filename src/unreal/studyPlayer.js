@@ -1,6 +1,7 @@
 // Inline playback of the Unreal skinning palette. MP4 is the clock, including
 // seeks and reduced motion. No pose estimation or screen-space image warping.
 import * as THREE from 'three';
+import { prepareWrists, wristContacts } from './wristVolume.js';
 import { prepareSleeves, sleeveContacts } from './sleeveBend.js';
 import { midtone, neckShading } from './neckShading.js';
 import { loadStudio } from './studio.js';
@@ -58,7 +59,7 @@ function pairedGeometry(blocks) {
   const bones = new Uint16Array(count * 4);
   const neckRole = new Uint8Array(count);
   const triangles = new Uint32Array(blocks.reduce((n, b) => n + b.indices, 0));
-  const sleeves = [];
+  const sleeves = [], wrists = [];
   let vertex = 0, index = 0;
   for (const { name, vertices, indices, bytes, actor, tint, skin } of blocks) {
     const first = vertex;
@@ -87,19 +88,28 @@ function pairedGeometry(blocks) {
         weights[vertex*4+k] = f32[p+9+k];
       }
     }
-    if (name === 'jacket') {
-      // Leave the rest of the cast on the GPU. Each athlete gets a final
-      // transform for their already posed sleeves, including the Y reflection.
+    if (name === 'body' || name === 'jacket') {
+      // The sleeves and wrist skin are posed in rig space. A shared final
+      // transform reflects them into the scene while the rest stays on the GPU.
       const start = first*3, size = vertices*3;
-      const pose = prepareSleeves(positions.subarray(start,start+size),normals.subarray(start,start+size),
-        faces,bones.slice(first*4,vertex*4).map(j => j-actor*65),weights.slice(first*4,vertex*4));
-      for (let i = first; i < vertex; i++) {
-        if (Math.abs(positions[i*3]) <= 16) continue;
-        bones[4*i] = 134+actor;
-        weights[4*i] = 1;
-        weights.fill(0,4*i+1,4*i+4);
+      const xyz = positions.subarray(start,start+size), normal = normals.subarray(start,start+size);
+      const joints = bones.slice(first*4,vertex*4).map(j => j-actor*65);
+      const mass = weights.subarray(first*4,vertex*4);
+      function usePosedVertex(i) {
+        const j = 4*(first+i);
+        bones[j] = 134+actor;
+        weights[j] = 1;
+        weights.fill(0,j+1,j+4);
       }
-      sleeves[actor] = { pose, start, size };
+      if (name === 'body') {
+        const fit = prepareWrists(xyz,normal,joints,mass,true);
+        fit.vertices.forEach(usePosedVertex);
+        wrists[actor] = { pose:fit.pose, start, size };
+      } else {
+        const pose = prepareSleeves(xyz,normal,faces,joints,mass.slice());
+        for (let i = 0; i < vertices; i++) if (Math.abs(xyz[i*3]) > 16) usePosedVertex(i);
+        sleeves[actor] = { pose, start, size };
+      }
     }
   }
   const mesh = new THREE.BufferGeometry();
@@ -109,7 +119,7 @@ function pairedGeometry(blocks) {
     ['skinIndex',bones,4], ['skinWeight',weights,4]]) mesh.setAttribute(key, new THREE.BufferAttribute(values, size));
   mesh.attributes.position.setUsage(THREE.DynamicDrawUsage);
   mesh.attributes.normal.setUsage(THREE.DynamicDrawUsage);
-  return { geometry:mesh, sleeves };
+  return { geometry:mesh, sleeves, wrists };
 }
 
 function dojo() {
@@ -168,7 +178,7 @@ function shadeNecks(mesh, blocks, skeleton) {
 // Keep the stance picker on its neutral mat. Match and Training playback
 // share the studio, wardrobe, skeleton, lights and camera projection.
 function makeStage(canvas, blocks, signal, card = false, responsive = false) {
-  const { geometry, sleeves } = pairedGeometry(blocks);
+  const { geometry, sleeves, wrists } = pairedGeometry(blocks);
   const gl = canvas.getContext('webgl2', { antialias:true, alpha:false, preserveDrawingBuffer:true });
   if (!gl) throw new Error('Use the film on this device');
   const renderer = new THREE.WebGLRenderer({ canvas, context:gl, antialias:true, preserveDrawingBuffer:true });
@@ -230,14 +240,16 @@ function makeStage(canvas, blocks, signal, card = false, responsive = false) {
     renderer.dispose();
     renderer.forceContextLoss();
   }, { once:true });
-  function drape(actor, palette, base, offset, pressure) {
-    const { pose, start, size } = sleeves[actor];
-    pose(palette,base,pressure);
+  function drape(actor, palette, base, offset, pressure, volume) {
+    const wrist = wrists[actor], sleeve = sleeves[actor];
+    wrist.pose(palette,base,volume);
+    sleeve.pose(palette,base,pressure);
     const s = offset !== undefined && actor ? -1 : 1;
     skeleton.bones[134+actor].matrixWorld.makeScale(s,-s,1)
       .setPosition(0,s*(offset ?? 0),offset === undefined ? 0 : -2.75);
     for (const a of [geometry.attributes.position,geometry.attributes.normal]) {
-      a.addUpdateRange(start,size);
+      a.addUpdateRange(wrist.start,wrist.size);
+      a.addUpdateRange(sleeve.start,sleeve.size);
       a.needsUpdate = true;
     }
   }
@@ -246,11 +258,13 @@ function makeStage(canvas, blocks, signal, card = false, responsive = false) {
 
 export async function mountStudy({ canvas, video, slug, cast, opponentWins, signal }) {
   const roles = opponentWins ? [cast[1], cast[0]] : cast;
-  const [table, take, ...blocks] = await Promise.all([
+  const [table, grips, take, ...blocks] = await Promise.all([
     import('../../unreal/ArmbarWeb/Source/ArmbarWeb/SleeveContacts.inl?raw'),
+    import('../../unreal/ArmbarWeb/Source/ArmbarWeb/WristContacts.inl?raw'),
     load('take-' + slug), ...parts(roles[0],0), ...parts(roles[1],1),
   ]);
   const pressure = sleeveContacts(table.default,slug);
+  const volume = wristContacts(grips.default,slug);
   if (signal.aborted) return;
   const header = new DataView(take);
   const count = header.getUint32(8,true), fps = header.getFloat32(12,true);
@@ -270,8 +284,8 @@ export async function mountStudy({ canvas, video, slug, cast, opponentWins, sign
       bones[i].matrixWorld.set(m[j],-m[j+1],m[j+2],m[j+3],
         -m[j+4],m[j+5],-m[j+6],-m[j+7], m[j+8],-m[j+9],m[j+10],m[j+11], 0,0,0,1);
     }
-    drape(0,poses,frame*134*12,undefined,pressure[frame]?.[0]);
-    drape(1,poses,(frame*134+65)*12,undefined,pressure[frame]?.[1]);
+    drape(0,poses,frame*134*12,undefined,pressure[frame]?.[0],volume[frame]?.[0]);
+    drape(1,poses,(frame*134+65)*12,undefined,pressure[frame]?.[1],volume[frame]?.[1]);
     aim(track[frame*4],track[frame*4+1],track[frame*4+2],
       .92*track[frame*4+3]/Math.tan(18.5*Math.PI/180),yaw,pitch);
     canvas.dataset.frame = String(frame);

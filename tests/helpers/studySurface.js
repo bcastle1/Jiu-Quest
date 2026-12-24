@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { Box3, Ray, Vector3 } from 'three';
 import { sleeveBend, sleevePanels } from '../../src/unreal/sleeveBend.js';
+import { prepareWrists } from '../../src/unreal/wristVolume.js';
 import assets from '../../src/unreal/studyAssets.json' with { type: 'json' };
 
 export function load(name) {
@@ -18,6 +19,18 @@ export function geometry(name) {
   const indices = new Uint32Array(v.buffer, v.byteOffset + v.byteLength, bytes.readUInt32LE(4));
   assert.ok(count > 0 && indices.length > 0 && indices.length % 3 === 0 && indices.every(i => i < count));
   return { count, v, joints, indices };
+}
+
+export function bodyWrists(points, { count, v, joints } = geometry('body')) {
+  const bones = new Uint16Array(count*4), weights = new Float32Array(count*4);
+  const normals = new Float32Array(count*3);
+  for (let i = 0; i < count; i++) {
+    points.set(v.subarray(i*13, i*13+3), i*3);
+    normals.set(v.subarray(i*13+3, i*13+6), i*3);
+    bones.set(joints.subarray(i*26+14, i*26+18), i*4);
+    weights.set(v.subarray(i*13+9, i*13+13), i*4);
+  }
+  return prepareWrists(points,normals,bones,weights);
 }
 
 // Partition each garment once in bind space, then refit the boxes to the
@@ -69,6 +82,7 @@ export function mesh(name, { drape = false, select } = {}) {
     for (let i = 0; i < count; i++) points.set(v.subarray(i*13, i*13+3), i*3);
     sleeves = sleevePanels(points, indices);
   }
+  const wrists = name === 'body' && bodyWrists(points, { count, v, joints });
   let version = 0;
 
   // Cache the boxes of small groups. Descend to individual triangles
@@ -92,7 +106,7 @@ export function mesh(name, { drape = false, select } = {}) {
     box.max.set(u, v, w);
     return box;
   }
-  function skin(m, pressure) {
+  function skin(m, pressure, volume) {
     const left = sleeves && sleeveBend(m, 0, 1, pressure?.[0]);
     const right = sleeves && sleeveBend(m, 0, -1, pressure?.[1]);
     for (let p = 0; p < (active ? active.length : count); p++) {
@@ -110,6 +124,7 @@ export function mesh(name, { drape = false, select } = {}) {
       points[3*i] = px; points[3*i+1] = py; points[3*i+2] = pz;
       if (sleeves?.[i] && Math.abs(x) > 16) (x > 0 ? left : right).adjust(x, points, 3*i, y, z);
     }
+    if (wrists) wrists.pose(m,0,volume);
     version++;
   }
   function triangle(start, out) {

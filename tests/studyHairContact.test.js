@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { wristContacts } from '../src/unreal/wristVolume.js';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
 import { crosses, geometry, load, mesh } from './helpers/studySurface.js';
 
@@ -52,12 +54,14 @@ test('the loose bob clears both raised hairstyles through the Elevator Sweep tur
 test('posed hair clears both gis, hands and feet through every technique', () => {
   assert.ok(takes.length >= 20);
   assert.ok(takes.includes('take-guillotine-defense') && takes.includes('take-straight-armlock-mount'));
+  const grips = readFileSync(new URL('../unreal/ArmbarWeb/Source/ArmbarWeb/WristContacts.inl', import.meta.url), 'utf8');
   const fringe = mesh('hair-fringe');
   const hair = styles.filter(name => name !== fringe.name).map(name => mesh(name));
   const parts = [0, 1].map(() => ['jacket', 'pants', 'belt', 'body', 'face-original'].map(name => mesh(name)));
   const pair = [new Float32Array(67*12), new Float32Array(67*12)];
   let sample = 0, sweeps = 0;
   for (const id of takes) {
+    const volume = wristContacts(grips, id.slice(5));
     const bytes = load(id), frames = bytes.readUInt32LE(8);
     assert.equal(bytes.length, 104 + frames * (16 + 134*48));
     const all = new Float32Array(bytes.buffer, bytes.byteOffset + 104 + frames*16, frames*134*12);
@@ -83,7 +87,7 @@ test('posed hair clears both gis, hands and feet through every technique', () =>
       const shin = id === 'take-headlock-escape-2' && f === 66;
       if (f % 8 && f !== frames-1 && !close && !elbowEscape && !shin) continue;
       const sweep = shin || (id === 'take-guillotine-defense' && f === 164)
-        || (id === 'take-rear-naked-choke' && f === 103)
+        || (id === 'take-rear-naked-choke' && [103,111,112].includes(f))
         || (id === 'take-straight-armlock-mount' && (f === 212 || f === 231));
       if (sweep) sweeps++;
       const cuts = sweep ? hair : [hair[sample++ % hair.length]];
@@ -91,7 +95,7 @@ test('posed hair clears both gis, hands and feet through every technique', () =>
         const start = (f*134+65*actor)*12, eyes = (f*134+130+2*actor)*12;
         pair[actor].set(all.subarray(start, start+65*12));
         pair[actor].set(all.subarray(eyes, eyes+24), 65*12);
-        for (const part of parts[actor]) part.skin(pair[actor]);
+        for (const part of parts[actor]) part.skin(pair[actor], undefined, volume[f]?.[actor]);
       }
       // These two cuts brush past each other as the heads turn.
       if (elbowEscape) {
@@ -124,5 +128,5 @@ test('posed hair clears both gis, hands and feet through every technique', () =>
     }
   }
   assert.ok(sample >= hair.length);
-  assert.equal(sweeps, 5);
+  assert.equal(sweeps, 7);
 });

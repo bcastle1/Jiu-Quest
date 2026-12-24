@@ -1,9 +1,10 @@
 import { Bone, DynamicDrawUsage, Matrix4, Skeleton } from 'three';
+import { prepareWrists } from '../unreal/wristVolume.js';
 import { prepareSleeves } from '../unreal/sleeveBend.js';
 
-function prepareJacket(mesh) {
-  // Both athletes share the GLB's jacket buffers. Only the moving vertices on
-  // this jacket should bypass GPU skinning after the elbow correction.
+function prepareMesh(mesh, body) {
+  // Both athletes share the GLB buffers. Bypass GPU skinning only for the
+  // vertices posed in rig space at the elbows and wrists.
   const source = mesh.geometry;
   const geometry = mesh.geometry = source.clone();
   const { position, normal, skinIndex, skinWeight } = geometry.attributes;
@@ -26,15 +27,18 @@ function prepareJacket(mesh) {
     normals[j] = normal.getX(i);
     normals[j+1] = normal.getZ(i);
     normals[j+2] = normal.getY(i);
-    if (Math.abs(xyz[j]) <= 16) continue;
-    sleeves.push(i);
+    if (!body && Math.abs(xyz[j]) > 16) sleeves.push(i);
+  }
+  const joints = source.attributes.skinIndex.array, weights = source.attributes.skinWeight.array;
+  const wrists = body && prepareWrists(xyz,normals,joints,weights);
+  const vertices = body ? wrists.vertices : sleeves;
+  for (const i of vertices) {
     skinIndex.setXYZW(i, bones.length, 0, 0, 0);
     skinWeight.setXYZW(i, 1, 0, 0, 0);
   }
   const pose = new Float32Array(bones.length * 12);
-  const bend = prepareSleeves(xyz, normals, source.index.array,
-    source.attributes.skinIndex.array, source.attributes.skinWeight.array);
-  return () => {
+  const bend = body ? wrists.pose : prepareSleeves(xyz,normals,source.index.array,joints,weights);
+  return strength => {
     skeleton.update();
     const m = skeleton.boneMatrices;
     for (let i = 0, j = 0; j < pose.length; i += 16, j += 12) {
@@ -43,8 +47,8 @@ function prepareJacket(mesh) {
       pose[j+4] = m[i+2]; pose[j+5] = m[i+10]; pose[j+6] = m[i+6]; pose[j+7] = 100 * m[i+14];
       pose[j+8] = m[i+1]; pose[j+9] = m[i+9];  pose[j+10] = m[i+5]; pose[j+11] = 100 * m[i+13];
     }
-    bend(pose, 0);
-    for (const i of sleeves) {
+    bend(pose, 0, strength);
+    for (const i of vertices) {
       const j = 3 * i;
       position.setXYZ(i, xyz[j] / 100, xyz[j+2] / 100, xyz[j+1] / 100);
       normal.setXYZ(i, normals[j], normals[j+2], normals[j+1]);
@@ -54,11 +58,15 @@ function prepareJacket(mesh) {
 }
 
 export function prepareOpeningSleeves(model) {
-  const upper = prepareJacket(model.getObjectByName('UpperGiJacket'));
-  const lower = prepareJacket(model.getObjectByName('LowerGiJacket'));
-  return () => {
+  const pair = ['Upper', 'Lower'].map(role => ({
+    jacket: prepareMesh(model.getObjectByName(role+'GiJacket'), false),
+    body: prepareMesh(model.getObjectByName(role+'Body'), true),
+  }));
+  return volume => {
     model.updateMatrixWorld(true);
-    upper();
-    lower();
+    for (const [actor, { jacket, body }] of pair.entries()) {
+      jacket();
+      body(volume?.[actor]);
+    }
   };
 }

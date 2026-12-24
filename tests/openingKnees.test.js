@@ -185,6 +185,39 @@ test('the opening keeps both players’ sleeves on opposite sides of each elbow 
   assert.equal(repaired.size, 4);
 });
 
+test('the orbit opening supports the wrist without pulling the fingertips off their tracks', async () => {
+  const { scene, animations } = await loadModel(opening);
+  const mixer = new AnimationMixer(scene);
+  mixer.clipAction(animations[0]).play();
+  const bodies = ['UpperBody','LowerBody'].map(name => scene.getObjectByName(name));
+  const originals = bodies.map(mesh => mesh.clone());
+  const update = prepareOpeningSleeves(scene);
+  const a = new Vector3(), b = new Vector3();
+  for (const frame of [0, 11.5, 35, 70, 0]) {
+    mixer.setTime(frame/24);
+    update();
+    for (const [actor,body] of bodies.entries()) {
+      const original = originals[actor], rest = original.geometry.attributes.position;
+      for (const side of [-1,1]) {
+        const ring = [], fingers = [];
+        for (let i = 0; i < rest.count; i++) {
+          const x = side*rest.getX(i);
+          if (Math.abs(x-.7032873) < .00005) ring.push(i);
+          if (x > .8) fingers.push(i);
+        }
+        assert.ok(ring.length > 35 && fingers.length > 100);
+        const lo = ring.reduce((i,j) => rest.getY(i) < rest.getY(j) ? i : j);
+        const hi = ring.reduce((i,j) => rest.getY(i) > rest.getY(j) ? i : j);
+        const depth = body.getVertexPosition(hi,a).distanceTo(body.getVertexPosition(lo,b));
+        assert.ok(depth > .047 && depth < .055, body.name + ' lost wrist thickness at frame ' + frame);
+        for (const i of fingers) {
+          assert.deepEqual(body.getVertexPosition(i,a),original.getVertexPosition(i,b));
+        }
+      }
+    }
+  }
+});
+
 test('the opening keeps one skin swatch and light direction across the moving jaw in either role', async () => {
   for (const reversed of [false, true]) {
     const { scene, animations } = await loadModel(opening);
