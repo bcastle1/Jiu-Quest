@@ -1,3 +1,6 @@
+import { positionLabels } from '../data/curriculum.js';
+import { getArenaSnapshot, otherArenaSide } from './outcome.js';
+
 // Spoken names match the current profile, even when a fighter has been renamed
 // or a player uses a name usually seen on the other side of the mat.
 const voices = new Map([
@@ -183,14 +186,63 @@ export function defenseCall(result) {
   };
 }
 
-export function exchangeCall(result) {
-  const defense = defenseCall(result);
-  const counter = moveCall(result);
-  if (!defense || !counter) return defense ?? counter;
+const positions = new Map([
+  ['side', 'in side control'],
+  ['mount', 'in full mount'],
+  ['guard', 'in guard'],
+  ['back', 'back'],
+  ['turtle', 'in the turtle position'],
+  ['headlock', 'in a headlock'],
+  ['standing-headlock', 'in a standing headlock'],
+  ['rear-clinch', 'in a rear clinch'],
+  ['open-guard', 'in open guard'],
+  ['guard-side', 'set up for a back take'],
+  ['half-guard', 'in half guard'],
+  ['standing', 'are standing'],
+  ['kneeling', 'are on their knees'],
+  ['clinch', 'are in the clinch'],
+  ['scramble', 'are in a scramble'],
+]);
+
+export function positionCall(result) {
+  if (result?.outcome !== 'exchange' || result.finished || !result.move || result.move.isSubmission
+      || typeof result.actorIsPlayer !== 'boolean' || !Object.hasOwn(positionLabels, result.end?.position)) return null;
+
+  // Read the actual settled roles. A sweep can put the winner on top
+  // inside the other athlete's guard. In guard the bottom athlete holds
+  // the position, while pins and back control have an explicit controller.
+  const { family, controlSide, topSide } = getArenaSnapshot(result.end);
+  const phrase = positions.get(family);
+  if (!phrase) return null;
+  const actor = result.actorIsPlayer ? 'fighter' : 'opponent';
+  const holder = controlSide ?? otherArenaSide(topSide);
+  const lead = holder ?? actor;
+  const partner = otherArenaSide(lead);
+  const first = cleanName(lead === actor ? result.actorName : result.otherName);
+  const second = cleanName(lead === actor ? result.otherName : result.actorName);
+  const left = first || 'Your ' + lead;
+  const right = second || 'your ' + partner;
+  const subject = voices.get(first.toLowerCase());
+  const object = voices.get(second.toLowerCase());
+  const root = '/assets/arena/positions/';
+  const whole = family === 'side' && ((subject === 'gus' && object === 'ryu-tanaka')
+    || (subject === 'ryu-tanaka' && object === 'gus'));
+  const connector = holder ? ' now has ' : ' and ';
   return {
-    ...defense,
-    text: defense.text + ' ' + counter.text,
-    following: [...defense.following, counter.src],
-    useDevice: defense.useDevice || counter.useDevice,
+    text: left + connector + right + (family === 'back' ? "'s " : ' ') + phrase + '.',
+    src: whole ? root + subject + '-vs-' + object + '/side.mp3'
+      : root + (holder ? 'has/' : 'and/') + (subject ?? lead) + '.mp3',
+    following: whole ? [] : [root + family + '/' + (object ?? partner) + '.mp3'],
+    useDevice: Boolean((first && !subject) || (second && !object)),
+  };
+}
+
+export function exchangeCall(result) {
+  const calls = [defenseCall(result), moveCall(result), positionCall(result)].filter(Boolean);
+  if (calls.length < 2) return calls[0] ?? null;
+  const [src, ...following] = calls.flatMap(call => [call.src, ...(call.following ?? [])]);
+  return {
+    text: calls.map(call => call.text).join(' '),
+    src, following, useDevice: calls.some(call => call.useDevice),
   };
 }

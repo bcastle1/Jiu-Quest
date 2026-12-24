@@ -29,11 +29,15 @@ test('either athlete can stop a hip toss and land a counter in the same exchange
     text: "Ryu Tanaka defends Gus's hip toss.",
     src: '/assets/arena/defenses/ryu-tanaka-vs-gus/hip-toss.mp3', following: [], useDevice: false,
   });
-  assert.equal(exchangeCall(ryu).following.at(-1), '/assets/arena/moves/ryu-tanaka/double-leg-takedown.mp3');
+  assert.deepEqual(exchangeCall(ryu).following, [
+    '/assets/arena/moves/ryu-tanaka/double-leg-takedown.mp3',
+    '/assets/arena/positions/ryu-tanaka-vs-gus/side.mp3',
+  ]);
   const gus = resolve('standing', 'double-leg-takedown', ['hip-toss'], 1);
-  assert.equal(exchangeCall(gus).text, "Gus defends Ryu Tanaka's hip toss. Gus executes a double leg takedown.");
+  assert.equal(exchangeCall(gus).text, "Gus defends Ryu Tanaka's hip toss. Gus executes a double leg takedown. Gus now has Ryu Tanaka in side control.");
   assert.deepEqual(exchangeCall(gus).following, [
     '/assets/arena/defenses/ryu-tanaka/hip-toss.mp3', '/assets/arena/moves/gus/double-leg-takedown.mp3',
+    '/assets/arena/positions/gus-vs-ryu-tanaka/side.mp3',
   ]);
 });
 
@@ -58,21 +62,24 @@ test('on a defended submission the lower scorer stops the attempt and no counter
 test('an inapplicable counter, defensive posture or absent threat is never announced as a blocked attack', () => {
   const invalid = resolve('standing', 'guillotine-defense', ['hip-toss', 'guillotine-choke'], 50);
   assert.equal(invalid.playerScore.eligible, false);
-  assert.equal(exchangeCall(invalid).text, 'Ryu Tanaka executes a hip toss.');
+  assert.equal(exchangeCall(invalid).text, 'Ryu Tanaka executes a hip toss. Ryu Tanaka now has Gus in side control.');
   const posture = resolve('standing', 'hip-toss', ['protect-position'], 1);
-  assert.equal(exchangeCall(posture).text, 'Gus executes a hip toss.');
+  assert.equal(exchangeCall(posture).text, 'Gus executes a hip toss. Gus now has Ryu Tanaka in side control.');
   assert.equal(defenseCall(null), null);
 });
 
 test('custom names use one local call with safe recorded fallbacks', () => {
   const result = resolve('standing', 'hip-toss', ['double-leg-takedown'], 100);
-  const custom = { ...result, actorName: 'Jordan Lee', defense: {
+  const custom = { ...result, actorName: 'Jordan Lee', otherName: 'Alex Cruz', defense: {
     ...result.defense, defenderName: 'Jordan Lee', attackerName: ' Alex   Cruz ',
   } };
   assert.deepEqual(exchangeCall(custom), {
-    text: "Jordan Lee defends Alex Cruz's hip toss. Jordan Lee executes a double leg takedown.",
+    text: "Jordan Lee defends Alex Cruz's hip toss. Jordan Lee executes a double leg takedown. Jordan Lee now has Alex Cruz in side control.",
     src: '/assets/arena/defenses/opponent.mp3', useDevice: true,
-    following: ['/assets/arena/defenses/fighter/hip-toss.mp3', '/assets/arena/moves/opponent/double-leg-takedown.mp3'],
+    following: [
+      '/assets/arena/defenses/fighter/hip-toss.mp3', '/assets/arena/moves/opponent/double-leg-takedown.mp3',
+      '/assets/arena/positions/has/opponent.mp3', '/assets/arena/positions/side/fighter.mp3',
+    ],
   });
   assert.equal(defenseCall({ ...result, defense: { ...result.defense, moveId: '../other' } }), null);
 });

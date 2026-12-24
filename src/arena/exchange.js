@@ -146,7 +146,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     round: current.round, playerWins, actorIsPlayer: playerWins,
     matchPlayerWins: finished ? playerWins : null, finished,
     outcome: finished ? 'submission' : 'exchange',
-    actorName, techniqueName, winnerName: finished ? actorName : null,
+    actorName, otherName, techniqueName, winnerName: finished ? actorName : null,
     winningTechniqueName: finished ? techniqueName : null,
     headline, defense, move: winnerMove, startedFrom: getPositionForSide(current, actor),
     start, end: next, fighterMoveId: move.id, opponentMoveId: npcMove?.id ?? null,
