@@ -105,7 +105,7 @@ const [name,file,mode]=process.argv.slice(1);
 const ref=unpackGlb(readFileSync('public/assets/orbit/straight-arm-lock-opening.glb'));
 const model=fitLegacyGarments(readFileSync('public/animations/bjj/'+name),ref,name);
 const keys=mode==='provisional'?JSON.parse(readFileSync(file+'.keys','utf8')):undefined;
-writeFileSync(file,(mode==='bake'?model:fitLegacyContacts(model,name,keys)).bytes);
+writeFileSync(file,(mode==='bake'?model:fitLegacyContacts(model,name,keys,{fitSkin:mode!=='planted'})).bytes);
 """
     subprocess.run(
         [
@@ -115,7 +115,9 @@ writeFileSync(file,(mode==='bake'?model:fitLegacyContacts(model,name,keys)).byte
             code,
             path.name,
             str(path),
-            "provisional" if keys is not None else ("check" if check else "bake"),
+            "provisional"
+            if keys is not None
+            else ("planted" if check == "planted" else "check" if check else "bake"),
         ],
         cwd=ROOT,
         check=True,
@@ -680,7 +682,7 @@ def check_held_grip(scene):
     """Keep the authored hold and require separation on both moving leg chains."""
     original = Scene(fitted(scene.name, False), True)
     legs = np.zeros(MAX_BONES, bool)
-    legs[55:65] = legs[PALETTE + 55:PALETTE + 65] = True
+    legs[55:65] = legs[PALETTE + 55 : PALETTE + 65] = True
     # Includes the actual hands, helper joints and both alternate fits.
     if not np.array_equal(scene.base[:, :, ~legs], original.base[:, :, ~legs]):
         raise ValueError("Contact fit moved the held grip")
@@ -725,7 +727,14 @@ def main():
         if name == "rear_naked_choke":
             # Its single calibrated thigh/calf pose holds both pairs of feet
             # stationary. A free root/shoulder solve pulls the grip apart.
-            check_held_grip(Scene(fitted(name, True), True))
+            check_held_grip(Scene(fitted(name, "planted"), True))
+            # Sample the final skin as well as the unchanged grip rig. Allow
+            # no carryover of the original upper-body intersections.
+            skin = Scene(fitted(name, True), True)
+            h = skin.contacts(skin.base)
+            if np.any((h["b"] >= 0) & (h["gap"] <= 0)):
+                raise ValueError("Opponent contact in the fitted rear choke")
+            print(name, skin.F, "clear poses", flush=True)
             continue
         scene = Scene(fitted(name, args.check), args.check)
         if args.check:

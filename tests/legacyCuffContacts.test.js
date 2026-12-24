@@ -274,3 +274,27 @@ test('opponents clear one another at the tightest Classic contacts and during tr
     }
   }
 });
+
+test('Classic rear choke keeps the blocking hand on the sleeve and both heads clear', () => {
+  const { model, clip } = published('rear_naked_choke');
+  const body = mesh(opening, 'UpperBody').positions;
+  const jacket = mesh(opening, 'UpperGiJacket').positions;
+  const attacker = mesh(model, 'JQ_Attacker_Body');
+  const defender = mesh(model, 'JQ_Defender_Body');
+  const skull = (x, y) => Math.abs(x) < .12 && y > 1.50;
+  const heads = [attacker, defender].map(m => patch(m, body, skull));
+  const arm = patch(mesh(model, 'JQ_Attacker_GiJacket'), jacket, x => x < -.44);
+  const hands = patch(defender, body, x => Math.abs(x) > .7165);
+  const collar = patch(mesh(model, 'JQ_Defender_GiJacket'), jacket, (x, y) => Math.abs(x) < .18 && y > 1.39);
+  for (const key of [0, 54, 85, 110]) {
+    const world = clip.sample(clip.times[key]);
+    const [a, b] = [attacker, defender].map(m =>
+      m.bones.map(({ id, bind }) => world[id].clone().multiply(bind)));
+    const sleeve = arm(a), grip = hands(b), label = ' at key ' + key;
+    assert.ok(!intersects(heads[0](a), heads[1](b)), 'heads cross' + label);
+    assert.ok(!intersects(sleeve, collar(b)), 'sleeve cuts through lapel' + label);
+    assert.ok(!intersects(sleeve, grip), 'grip cuts through sleeve' + label);
+    assert.ok(grip.vertices.some(v => sleeve.vertices.some(w => v.point.distanceToSquared(w.point) < .025**2)),
+      'blocking hand loses contact' + label);
+  }
+});
