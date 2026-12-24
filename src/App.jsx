@@ -92,12 +92,13 @@ import { selectTrainingSession, updateTrainingOrder, updateTrainingResult } from
 import { groupTechniques } from './data/techniqueSteps.js';
 import CombatArena from "./components/CombatArenaView";
 import GrapplingLab from "./components/GrapplingPositionLab";
-import { createArenaState, getPositionForSide, getArenaPositionLabel, isArenaCounterApplicable, resolveArenaOutcome } from "./arena/outcome.js";
+import { createArenaState, getArenaPositionLabel } from "./arena/outcome.js";
+import { playerOptions } from "./arena/positionActions.js";
+import { correctRatio, settleExchange } from "./arena/exchange.js";
 import {
   BJJ_ANIMATION_KEYS,
   bjjAnimationCatalog,
   getBjjAnimationForMove,
-  getBjjAnimationKeyForMove,
 } from "./animation/bjjAnimationMap";
 import { createMusicEngine, musicTrackKind } from "./audio/musicEngine.js";
 import {
@@ -232,22 +233,6 @@ const musicWorkflowSteps = [
   "If no samples or stem tools are available, generate synthetic drums, bass, synth stabs, drones, and impacts so the workflow still produces a usable instrumental loop.",
 ];
 
-const beltOrderBonus = {
-  white: 0,
-  blue: 6,
-  purple: 10,
-  brown: 14,
-  black: 18,
-};
-
-const npcBeltBase = {
-  white: 42,
-  blue: 58,
-  purple: 70,
-  brown: 80,
-  black: 90,
-};
-
 function shuffle(list) {
   return [...list]
     .map((item) => ({ item, sort: Math.random() }))
@@ -299,11 +284,6 @@ function techniqueArtworkForMove(move) {
 function chooseArenaKey(belt = "white") {
   const scenes = arenaSceneGroups[belt] ?? arenaSceneGroups.white;
   return scenes[Math.floor(Math.random() * scenes.length)] ?? "studio";
-}
-
-function correctRatio(order, steps) {
-  const correct = order.filter((step, index) => step === steps[index]).length;
-  return correct / steps.length;
 }
 
 function App() {
@@ -401,13 +381,19 @@ function App() {
     () => arenaMoves.filter((move) => isMoveUnlocked(fighter, move)),
     [fighter, arenaMoves],
   );
+  const fittingMoves = useMemo(
+    () => playerOptions(combat, unlockedMoves, arenaMoves),
+    [combat, unlockedMoves, arenaMoves],
+  );
+  const canStartFrom = position =>
+    playerOptions({ ...createArenaState(position), npc: combat.npc }, unlockedMoves, arenaMoves).length > 0;
   useEffect(() => {
     if (combat.phase !== 'ordering') return;
-    const move = unlockedMoves.find(item => item.id === combat.selectedMoveId);
+    const move = fittingMoves.find(item => item.id === combat.selectedMoveId);
     if (move) return;
     setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [] }));
     notify('Arena availability changed. Choose another technique.', 'info');
-  }, [arenaMoves, unlockedMoves, combat.phase, combat.selectedMoveId, notify]);
+  }, [fittingMoves, combat.phase, combat.selectedMoveId, notify]);
   const musicTracks = useMemo(() => {
     const tracks = store.adminSettings.music?.tracks;
     return Array.isArray(tracks) && tracks.length ? tracks : defaultMusicTracks;
@@ -696,7 +682,7 @@ function App() {
   };
 
   const startCombat = (npc = combat.npc, startPosition = fighter.startPose) => {
-    if (!unlockedMoves.some((move) => move.starts.includes(startPosition))) {
+    if (!canStartFrom(startPosition)) {
       notify(unlockedMoves.length ? "Choose a starting position for one of your unlocked techniques." : "You have no unlocked techniques available in the Arena.", "info");
       return;
     }
@@ -716,8 +702,12 @@ function App() {
   };
 
   const chooseCombatMove = (move) => {
-    if (!combat.active || combat.phase !== "selecting" || !unlockedMoves.includes(move) || !move.starts.includes(getPositionForSide(combat))) {
+    if (!combat.active || combat.phase !== "selecting" || !fittingMoves.includes(move)) {
       notify("That technique is unavailable from your current position.", "error");
+      return;
+    }
+    if (move.type === 'position') {
+      submitExchange(move);
       return;
     }
     notify(`${move.name} selected. Order the steps, then submit.`, "info");
@@ -731,151 +721,22 @@ function App() {
       secondsLeft,
       orderDeadline,
       phase: "ordering",
-      result: null,
       greeting: false,
       log: [
         `${move.name} selected. Put the steps in order before the timer ends.`,
-        ...(current.active ? [] : [`Gate opened from ${positionLabels[current.position]}.`]),
         ...current.log,
       ].slice(0, 8),
     }));
   };
 
-  const resolveCombatTurn = () => {
-    if (!combat.active || combat.phase !== "ordering" || !combat.selectedMoveId) return;
-    const npcPosition = getPositionForSide(combat, "opponent");
-    const playerMoveForTurn = unlockedMoves.find((move) => move.id === combat.selectedMoveId);
-    if (!playerMoveForTurn) {
-      setCombat((current) => ({ ...current, phase: "selecting", selectedMoveId: null, order: [] }));
-      notify("This exchange is no longer available. Choose another move or starting position.", "info");
-      return;
-    }
-    const npcMoveForTurn = shuffle(npcResponses(combat.npc, npcPosition, playerMoveForTurn, arenaMoves))[0] ?? null;
-    const npcScoreForTurn = scoreNpc({
-      npc: combat.npc,
-      move: npcMoveForTurn,
-      position: npcPosition,
-      settings: store.adminSettings,
-    });
-    const resolutionTimestamp = Date.now();
-    setCombat((current) => {
-      if (!current.active || current.phase !== "ordering" || !current.selectedMoveId) return current;
-      const move = unlockedMoves.find((item) => item.id === current.selectedMoveId);
-      if (!move || !move.starts.includes(getPositionForSide(current))) return { ...current, phase: "selecting", selectedMoveId: null };
-      const npcMove = npcMoveForTurn;
-      const playerCounterApplies = isArenaCounterApplicable(move, current, npcMove, "fighter");
-      const playerScore = scoreMove({
-        move,
-        fighter,
-        position: current.position,
-        order: current.order,
-        settings: store.adminSettings,
-        belt: beltStatus.belt,
-      });
-      if (!playerCounterApplies) playerScore.total = 0;
-      const npcScore = npcScoreForTurn;
-      const exchangePlayerWins = playerCounterApplies && playerScore.total >= npcScore.total;
-      const winnerMove = exchangePlayerWins ? move : npcMove;
-      const losingMove = exchangePlayerWins ? npcMove : move;
-      const actorName = exchangePlayerWins ? fighter.name : current.npc.name;
-      const opponentName = exchangePlayerWins ? current.npc.name : fighter.name;
-      const actorScore = exchangePlayerWins ? playerScore.total : npcScore.total;
-      const opponentScore = exchangePlayerWins ? npcScore.total : playerScore.total;
-      const techniqueName = winnerMove?.name ?? null;
-      const nextArenaState = resolveArenaOutcome(current, winnerMove, exchangePlayerWins ? "fighter" : "opponent", { opposingMove: losingMove });
-      const submission = winnerMove?.isSubmission === true && Math.max(playerScore.total, npcScore.total) >= 52;
-      const finished = submission || current.round >= 8;
-      const nextPlayerExchanges = (current.playerExchanges ?? 0) + (exchangePlayerWins ? 1 : 0);
-      const nextNpcExchanges = (current.npcExchanges ?? 0) + (exchangePlayerWins ? 0 : 1);
-      const nextPlayerPoints = (current.playerPoints ?? 0) + playerScore.total;
-      const nextNpcPoints = (current.npcPoints ?? 0) + npcScore.total;
-      const nextBestPlayer = exchangePlayerWins && (!current.bestPlayer || playerScore.total >= current.bestPlayer.score)
-        ? { move, score: playerScore.total }
-        : current.bestPlayer;
-      const nextBestNpc = !exchangePlayerWins && npcMove && (!current.bestNpc || npcScore.total >= current.bestNpc.score)
-        ? { move: npcMove, score: npcScore.total }
-        : current.bestNpc;
-      const decisionPlayerWins = nextPlayerExchanges === nextNpcExchanges
-        ? nextPlayerPoints >= nextNpcPoints
-        : nextPlayerExchanges > nextNpcExchanges;
-      const matchPlayerWins = submission ? exchangePlayerWins : finished ? decisionPlayerWins : null;
-      const winningMove = submission
-        ? winnerMove
-        : finished
-          ? (matchPlayerWins ? nextBestPlayer?.move : nextBestNpc?.move)
-          : null;
-      const winnerName = finished ? (matchPlayerWins ? fighter.name : current.npc.name) : null;
-      const winningTechniqueName = winningMove?.name ?? null;
-      const animationKey = winnerMove ? getBjjAnimationKeyForMove(winnerMove) : null;
-      const outcome = submission ? "submission" : finished ? "decision" : "exchange";
-      const animationHeadline = winnerMove
-        ? `${actorName} successfully executes ${techniqueName}`
-        : `${actorName} resists ${move.name} and holds position`;
-      const headline = submission
-        ? `${winnerName} wins by submission with ${winningTechniqueName}`
-        : finished
-          ? `${winnerName} wins by decision${winningTechniqueName ? " — winning technique: " + winningTechniqueName : ""}`
-          : animationHeadline;
-      const counterFeedback = playerCounterApplies ? "" : `${fighter.name}'s ${move.name} could not trigger because ${current.npc.name} did not use the required attack. `;
-      const resolutionLine = counterFeedback + (npcMove
-        ? `${animationHeadline} at ${formatPercent(actorScore)}. ${opponentName}'s ${losingMove.name} scores ${formatPercent(opponentScore)}.`
-        : `${animationHeadline}. ${fighter.name} scores ${formatPercent(playerScore.total)} against ${current.npc.name}'s resistance of ${formatPercent(npcScore.total)}.`);
-      const outcomeLine = submission
-        ? `${winnerName} wins by submission with ${winningTechniqueName}. ${opponentName} taps.`
-        : finished
-          ? `${winnerName} wins the match by decision.${winningTechniqueName ? " Winning technique: " + winningTechniqueName + "." : ""}`
-          : `${actorName} takes the exchange${techniqueName ? " with " + techniqueName : ""}. Prepare for next action.`;
-      const result = {
-        round: current.round,
-        playerWins: finished ? matchPlayerWins : exchangePlayerWins,
-        actorIsPlayer: exchangePlayerWins,
-        matchPlayerWins,
-        finished,
-        outcome,
-        actorName,
-        techniqueName,
-        winnerName,
-        winningTechniqueName,
-        headline,
-        animationHeadline,
-        move: winnerMove,
-        // Where the exchange started, seen from the winner's side: the position
-        // id the winning technique was offered by (move.starts). Its Unreal clip
-        // plays only from its clip start (src/unreal/techniqueIds.js).
-        startedFrom: getPositionForSide(current, exchangePlayerWins ? "fighter" : "opponent"),
-        animationKey,
-        animationSignal: `${winnerMove?.id ?? "resisted"}-${current.round}-${resolutionTimestamp}`,
-        animationSucceeded: Boolean(winnerMove),
-        playerScore,
-        npcScore,
-        line: resolutionLine,
-        positionLabel: getArenaPositionLabel(nextArenaState),
-      };
-
-      return {
-        ...current,
-        phase: finished ? "finished" : "result",
-        active: !finished,
-        round: finished ? current.round : current.round + 1,
-        ...nextArenaState,
-        playerExchanges: nextPlayerExchanges,
-        npcExchanges: nextNpcExchanges,
-        playerPoints: nextPlayerPoints,
-        npcPoints: nextNpcPoints,
-        bestPlayer: nextBestPlayer,
-        bestNpc: nextBestNpc,
-        selectedMoveId: null,
-        secondsLeft: 0,
-        orderDeadline: null,
-        result,
-        greeting: false,
-        log: [
-          outcomeLine,
-          result.line,
-          ...current.log,
-        ].slice(0, 8),
-      };
-    });
+  const resolveCombatTurn = () => submitExchange(null);
+  const submitExchange = action => {
+    const turn = {
+      action, fighter, belt: beltStatus.belt, settings: store.adminSettings, arenaMoves, unlockedMoves,
+      draw: Math.random(), variance: Math.random(), timestamp: Date.now(),
+    };
+    setCombat(current => current.round === combat.round && current.orderDeadline === combat.orderDeadline && current.selectedMoveId === combat.selectedMoveId
+      ? settleExchange(current, turn) : current);
   };
 
   const recordCombatResult = (win, loss) => {
@@ -1011,6 +872,7 @@ function App() {
             setView={setView}
             setSelectedMoveId={setSelectedMoveId}
             startCombat={startCombat}
+            matchActive={combat.active}
           />
         )}
 
@@ -1068,6 +930,8 @@ function App() {
             npcs={store.npcs}
             onOpponentChange={id => setStore(current => ({ ...current, selectedOpponentId: id }))}
             unlockedMoves={unlockedMoves}
+            fittingMoves={fittingMoves}
+            canStartFrom={canStartFrom}
             canTrainForArena={trainingMoves.some(move => arenaMoves.includes(move))}
             chooseCombatMove={chooseCombatMove}
             resolveCombatTurn={resolveCombatTurn}
@@ -1292,6 +1156,7 @@ function Dashboard({
   setView,
   setSelectedMoveId,
   startCombat,
+  matchActive,
 }) {
   const blue = visibleBlueProgress(fighter, trainingMoves);
   const featured = ["take-the-back-mount", "rear-naked-choke", "guillotine-choke", "double-leg-takedown"];
@@ -1451,7 +1316,7 @@ function Dashboard({
           <button
             className="danger-button full"
             onClick={() => {
-              startCombat();
+              if (!matchActive) startCombat();
               setView("combat");
             }}
           >
@@ -2328,10 +2193,6 @@ function createCombatState(npc) {
     orderDeadline: null,
     playerExchanges: 0,
     npcExchanges: 0,
-    playerPoints: 0,
-    npcPoints: 0,
-    bestPlayer: null,
-    bestNpc: null,
     result: null,
     greeting: false,
     // The picture chosen for a finished match that has a match moment clip:
@@ -2340,60 +2201,6 @@ function createCombatState(npc) {
     // another screen, and like the rest of the match it is never saved.
     resultView: null,
     log: ["Choose a standing, kneeling, or position start to begin your match."],
-  };
-}
-
-function npcResponses(npc, position, opposingMove, arenaMoves) {
-  const known = arenaMoves.filter((move) => {
-    if (move.belt === "white") return true;
-    const beltRank = BELTS.indexOf(move.belt);
-    const npcRank = BELTS.indexOf(npc.belt);
-    return beltRank <= Math.max(1, npcRank + 1) && !move.preview;
-  });
-  const fitting = known.filter((move) => move.starts.includes(position) && isArenaCounterApplicable(move, { position }, opposingMove));
-  return fitting.length ? fitting : known.filter((move) => move.id === "protect-position");
-}
-
-function scoreMove({ move, fighter, position, order, settings, belt }) {
-  const ratio = correctRatio(order, move.steps);
-  const progress = fighter.progress?.[move.id] ?? 0;
-  const trainingBonus = trainingPoints(progress, settings.algorithm);
-  const matchBonus = matchPoints(fighter.matches, settings.algorithm);
-  const rankBonus = (beltOrderBonus[belt] ?? 0) * settings.algorithm.beltBonus;
-  const category = settings.categoryWeights[move.category] ?? 1;
-  const scenario =
-    move.good.includes(position) ? 12 : move.poor.includes(position) ? -50 : move.starts.includes(position) ? 4 : -25;
-  const basicPenalty = move.type === "basic" ? settings.algorithm.basicMovePenalty : 1;
-  const total =
-    ((move.weight * settings.algorithm.baseTechnique * category * basicPenalty) +
-      ratio * 35 * settings.algorithm.stepAccuracy +
-      trainingBonus +
-      matchBonus +
-      rankBonus +
-      scenario * settings.algorithm.scenarioBonus) /
-    1.55;
-  return {
-    total: Math.max(0, Math.min(100, total)),
-    ratio,
-    trainingBonus,
-    matchBonus,
-    rankBonus,
-    scenario,
-  };
-}
-
-function scoreNpc({ npc, move, position, settings }) {
-  // With no enabled reply the rival still resists at their normal difficulty.
-  // Resistance cannot earn a technique bonus, change position or submit the player.
-  const scenario = !move ? 0 : move.good.includes(position) ? 10 : move.poor.includes(position) ? -35 : move.starts.includes(position) ? 3 : -18;
-  const base = npc.difficulty ?? npcBeltBase[npc.belt] ?? 44;
-  const random = Math.random() * settings.algorithm.npcVariance;
-  const stripeBonus = (npc.stripes ?? 0) * 2;
-  const category = move ? settings.categoryWeights[move.category] ?? 1 : 1;
-  return {
-    total: Math.max(0, Math.min(100, base * category + random + stripeBonus + scenario)),
-    scenario,
-    ratio: Math.random(),
   };
 }
 

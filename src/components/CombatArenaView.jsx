@@ -5,7 +5,6 @@ import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } fr
 import { beltLabels, trainingStartPositions } from "../data/curriculum.js";
 import { rotoEdgeFirst } from '../data/rotoEdge.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
-import IllustratedTechnique from './IllustratedTechnique.jsx';
 import { usesIllustrations } from '../unreal/gameplayClips.js';
 import GrapplingSnapshotStage from "./GrapplingSnapshotStage.jsx";
 import GrapplingStage from "./GrapplingStage.jsx";
@@ -17,13 +16,26 @@ import { MATCH_GREETING, findMatchMoment, matchResultMoment, prefersReducedMotio
 import { findStance, stanceLoop } from "../unreal/stances.js";
 import { resolveArenaClipPlayback } from "../unreal/techniqueIds.js";
 
-function startsFrom(move, position) {
-  return move.id === "protect-position" || move.starts?.includes(position);
+const counters = {
+  'guillotine-defense': 'Guillotine Choke',
+  'haymaker-defense': 'Straight Punch',
+  'standing-headlock-defense': 'a standing headlock',
+};
+
+function requiredPosition(move, position) {
+  if (move.id === 'standing-headlock-defense') return 'Requires a standing headlock.';
+  if (move.starts.includes(position) && counters[move.id]) return `Requires ${counters[move.id]} from your opponent.`;
+  const labels = [...new Set(move.starts.map(start => getArenaPositionLabel(start).toLowerCase()))];
+  return `Requires ${labels.join(" or ")}.`;
 }
 
-function requiredPosition(move) {
-  const labels = [...new Set((move.starts ?? []).map((position) => getArenaPositionLabel(position)))];
-  return labels.length ? `Requires ${labels.join(" or ").toLowerCase()}.` : "Unavailable in this position.";
+function moveHint(move, position) {
+  if (move.isSubmission) return 'Submission · Win by tap';
+  const counter = counters[move.id];
+  const action = counter && position !== 'standing-headlock' ? `Against ${counter}` : move.category;
+  const destination = move.category !== 'strike' && move.endsIn && move.endsIn !== position
+    ? getArenaPositionLabel(move.endsIn) : 'Hold position';
+  return `${action} → ${destination}`;
 }
 
 // The visible name beside each portrait also identifies it to screen readers.
@@ -51,6 +63,8 @@ export default function CombatArenaView({
   onModeChange,
   npcs,
   unlockedMoves,
+  fittingMoves,
+  canStartFrom,
   canTrainForArena,
   chooseCombatMove,
   resolveCombatTurn,
@@ -78,40 +92,28 @@ export default function CombatArenaView({
   const opponent = combat.npc;
   const position = getPositionForSide(combat, "fighter");
   const positionLabel = getArenaPositionLabel(combat);
-  const selectedMove = unlockedMoves.find((move) => move.id === combat.selectedMoveId);
-  const fittingMoves = unlockedMoves.filter((move) => startsFrom(move, position));
-  const unavailableMoves = unlockedMoves.filter((move) => !startsFrom(move, position));
-  const canStartFrom = (start) => unlockedMoves.some((move) => startsFrom(move, start));
+  const selectedMove = fittingMoves.find((move) => move.id === combat.selectedMoveId);
+  const unavailableMoves = unlockedMoves.filter(move => !fittingMoves.includes(move));
   const positionStart = canStartFrom(preferredStart) ? preferredStart : trainingStartPositions.find(canStartFrom) ?? preferredStart;
   const isOrdering = combat.active && combat.phase === "ordering";
   const canChoose = combat.active && combat.phase === "selecting";
   const isFinished = combat.phase === "finished" || combat.result?.finished === true;
   const canStart = !combat.active || isFinished;
   const canSetMode = canStart || (canChoose && combat.round === 1);
-  // After a transition, a limited set of unlocked moves can leave the player
-  // without a response. Return to a playable position for the next exchange.
-  const resumeStart = !canStart && !fittingMoves.length && unlockedMoves.length
-    ? (canStartFrom(combat.startPosition) ? combat.startPosition : unlockedMoves[0].starts[0])
-    : null;
-  const nextStep = !unlockedMoves.length
+  const nextStep = !unlockedMoves.length && !combat.active
     ? (canTrainForArena ? "Complete 5 clean reps of an Arena technique in Training to unlock it." : "No unlocked techniques are available. Check Arena availability in Admin.")
-    : resumeStart ? `Continue from ${getArenaPositionLabel(resumeStart).toLowerCase()} with the current round and score.`
     : canStart ? "Start your match, then choose a move for the current position."
     : isOrdering ? "Arrange the selected technique below, then execute."
     : combat.phase === "result" ? "Prepare your next action to continue from the settled position."
     : `Select your response from ${positionLabel.toLowerCase()}.`;
   const selectedOrder = combat.order ?? [];
-  const unityPlayback = resolveArenaUnityPlayback(combat.result);
-  // The Unreal clip the settled exchange asks for. Every technique has a clip
-  // id, also one Unity cannot animate. Nothing plays until every performer the
-  // technique needs has published clips (techniqueClipPerformers), except the
-  // one owner-published draft, for its own performer, and only
-  // after an exchange that started from the technique's clip start. Without one
-  // the stage is told null, so it plays no clip at all.
+  // Both renderers must start from the winning athlete's actual position.
   const clipPlayback = resolveArenaClipPlayback(combat.result);
-  const illustrated = Boolean(combat.result?.move) && usesIllustrations();
-  // Both athletes on their feet and no exchange result on screen (choosing a
-  // technique clears it, in any round): the stance is what shows.
+  const unityPlayback = clipPlayback ? resolveArenaUnityPlayback(combat.result) : null;
+  const settledPosition = combat.result && (canChoose || isOrdering) ? positionLabel : null;
+  // Hip Toss stops before the follow-down to side control. Headlock Escape 2
+  // shows a different variation. Show the actual pin for the next exchange.
+  const needsPinSnapshot = settledPosition && ['hip-toss', 'headlock-escape-2'].includes(combat.result.move?.id);
   const idleStanding = !combat.result && combat.position === 'standing';
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
@@ -239,10 +241,6 @@ export default function CombatArenaView({
       orderDeadline: null,
       playerExchanges: 0,
       npcExchanges: 0,
-      playerPoints: 0,
-      npcPoints: 0,
-      bestPlayer: null,
-      bestNpc: null,
       result: null,
       greeting: false,
       resultView: null,
@@ -252,22 +250,12 @@ export default function CombatArenaView({
   };
 
   const prepareNextAction = () => {
-    if (!unlockedMoves.length) return;
-    const reset = resumeStart ? createArenaState(resumeStart) : null;
-    const label = getArenaPositionLabel(reset ?? combat);
-    const message = reset
-      ? `Exchange ${combat.round} returns to ${label.toLowerCase()}. The score is unchanged.`
-      : `Ready for exchange ${combat.round}. Choose a technique from ${label.toLowerCase()}.`;
-    setCombat((current) => ({
+    const message = `Ready for exchange ${combat.round}. Choose a technique from ${positionLabel.toLowerCase()}.`;
+    setCombat(current => current.active && current.phase === "result" ? {
       ...current,
-      ...reset,
-      result: reset ? null : current.result,
-      active: true,
       phase: "selecting",
-      selectedMoveId: null,
-      order: [],
-      log: [message, ...(current.log ?? [])].slice(0, 8),
-    }));
+      log: [message, ...current.log].slice(0, 8),
+    } : current);
     announce(message);
   };
 
@@ -306,11 +294,15 @@ export default function CombatArenaView({
       data-category={move.category}
       onClick={() => {
         chooseCombatMove(move);
+        if (move.type === 'position') return;
         announce(`${move.name} selected. You have ${arenaSeconds[arenaMode]} seconds to order ${move.steps.length} steps.`);
       }}
     >
       <span>{move.name}</span>
-      <small>{available ? `${move.category} · ${move.steps.length} steps` : requiredPosition(move)}</small>
+      {available && move.scenario && canChoose && <em className="arena-cue">{move.scenario}</em>}
+      <small>{available
+        ? [moveHint(move, position), move.type === 'position' ? 'Arena basic' : move.steps.length + ' steps'].join(' · ')
+        : requiredPosition(move, position)}</small>
     </button>
   );
 
@@ -319,7 +311,7 @@ export default function CombatArenaView({
       <div className="arena-page-heading">
         <div>
           <h1>Grappling arena</h1>
-          <p>Choose your technique. See who earns control.</p>
+          <p>Win by submission. Each exchange starts where the last one ended.</p>
         </div>
         <button type="button" className="ghost-button" title="Restart match" disabled={!canStartFrom(combat.startPosition ?? "standing")} onClick={restart}>
           <RotateCcw size={16} />Restart match
@@ -333,7 +325,7 @@ export default function CombatArenaView({
           <div className="arena-top" aria-label="Match scoreboard">
             <AthleteScore athlete={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} />
             <div className="round-core">
-              <span>{isFinished ? "Final score" : `Round ${combat.round} of 8`}</span>
+              <span>{isFinished ? "Match over" : `Exchange ${combat.round}`}</span>
               <strong key={`${combat.playerExchanges ?? 0}-${combat.npcExchanges ?? 0}`} aria-label={`${fighter.name}: ${combat.playerExchanges ?? 0} exchanges. ${opponent.name}: ${combat.npcExchanges ?? 0} exchanges.`}>
                 {combat.playerExchanges ?? 0}<span aria-hidden="true"> : </span>{combat.npcExchanges ?? 0}
               </strong>
@@ -356,7 +348,7 @@ export default function CombatArenaView({
               idleStanding={idleStanding}
               moveId={unityPlayback?.moveId}
               performerSide={unityPlayback?.performerSide}
-              clipMoveId={clipPlayback ? clipPlayback.clipMoveId : null}
+              clipMoveId={clipPlayback && !needsPinSnapshot ? clipPlayback.clipMoveId : null}
               clipPerformerSide={clipPlayback?.performerSide}
               moveLabel={combat.result?.techniqueName}
               signal={combat.result?.animationSignal}
@@ -366,10 +358,9 @@ export default function CombatArenaView({
               fighterBelt={beltStatus}
               opponent={opponent}
               unavailableReason={!combat.result ? 'The settled position is shown until a supported exchange succeeds.' : 'This exchange has no matching successful Unity animation yet.'}
-              illustrated={illustrated}
-              fallback={illustrated
-                ? <IllustratedTechnique move={combat.result.move} result={combat.result} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} />
-                : <GrapplingSnapshotStage standingCast={idleStanding} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
+              settledPosition={settledPosition}
+              illustrated={Boolean(settledPosition) || usesIllustrations()}
+              fallback={<GrapplingSnapshotStage standingCast={idleStanding} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={isOrdering ? null : combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
             />
           </div>
 
@@ -390,7 +381,7 @@ export default function CombatArenaView({
             />
           )}
 
-          {combat.result && (
+          {combat.result && !isOrdering && (
             <div
               className={`arena-outcome ${combat.result.playerWins ? "success" : "is-opponent"}`}
               role="status"
@@ -425,8 +416,8 @@ export default function CombatArenaView({
                 <button type="button" className="primary-button" onClick={resolveCombatTurn} disabled={!selectedMove}><Check size={16} />Execute Technique</button>
                 <span className="clock-pill" role="timer" aria-live="off">{combat.secondsLeft}s remaining · the displayed order submits when time ends</span>
               </>
-            ) : combat.phase === "result" || !fittingMoves.length ? (
-              <button type="button" ref={nextActionRef} className="primary-button" disabled={!unlockedMoves.length} onClick={prepareNextAction}><Play size={16} />Prepare Next Action</button>
+            ) : combat.phase === "result" ? (
+              <button type="button" ref={nextActionRef} className="primary-button" onClick={prepareNextAction}><Play size={16} />Prepare Next Action</button>
             ) : (
               <span className="clock-pill">Choose a technique for {positionLabel.toLowerCase()}.</span>
             )}
@@ -458,13 +449,22 @@ export default function CombatArenaView({
             </div>
             <Swords size={22} />
           </div>
+          {combat.active && (
+            <dl className="arena-roles" aria-label="Current positions">
+              <div><dt>You</dt><dd>{positionLabel}</dd></div>
+              <div><dt>{opponent.name}</dt><dd>{getArenaPositionLabel(combat, "opponent")}</dd></div>
+            </dl>
+          )}
           <div className="combat-moves">
             <div className="combat-group">
               <h3>Available from this position · {fittingMoves.length}</h3>
               {rotoEdgeFirst(fittingMoves).map((move) => renderTechnique(move, true))}
-              {!fittingMoves.length && unlockedMoves.length > 0 && <p className="arena-help">{resumeStart
-                ? "No unlocked move starts here. Prepare your next action to continue the match."
-                : "No unlocked move starts here. Pick a starting position for one of your techniques."}</p>}
+              {fittingMoves.some(move => move.type === 'position') && (
+                <p className="arena-help">An Arena basic plays immediately when you choose it.</p>
+              )}
+              {!fittingMoves.length && unlockedMoves.length > 0 && <p className="arena-help">{combat.active
+                ? "Train a technique for this position to continue."
+                : "Choose a starting position for one of your techniques."}</p>}
             </div>
             {unavailableMoves.length > 0 && <details className="unavailable-techniques">
               <summary>Other positions · {unavailableMoves.length}</summary>
@@ -483,6 +483,7 @@ export default function CombatArenaView({
               <div className="section-heading" ref={orderRef} tabIndex={-1}>
                 <div>
                   <h2>{selectedMove.name}</h2>
+                  <p className="arena-setup">{positionLabel} · {moveHint(selectedMove, position)}</p>
                   <p>{arenaModeLabels[arenaMode]} mode · Use the arrows to order the steps. Your order submits when time runs out.</p>
                 </div>
               </div>
@@ -507,7 +508,7 @@ export default function CombatArenaView({
             <div className={`result-card ${combat.result.playerWins ? "success" : "danger"}`} data-finished={isFinished ? "true" : undefined}>
               <h2>{isFinished ? "Match complete" : "Exchange settled"}</h2>
               <p>{combat.result.headline}</p>
-              <p>{isFinished ? "Start a new match when you are ready." : resumeStart || !unlockedMoves.length ? nextStep : "The next exchange begins from the position shown above."}</p>
+              <p>{isFinished ? "Start a new match when you are ready." : "The next exchange begins from the position shown above."}</p>
             </div>
           ) : (
             <div className="empty-state">

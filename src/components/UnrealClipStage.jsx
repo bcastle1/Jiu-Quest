@@ -50,7 +50,7 @@ function frameStill(video, clip) {
   }
 }
 
-function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLabel, fighter, opponent, study = false, fallback = null, camera: chosenCamera, onCameraChange, rate: chosenRate, onRateChange, onUnavailable }) {
+function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLabel, settledPosition, fighter, opponent, study = false, fallback = null, camera: chosenCamera, onCameraChange, rate: chosenRate, onRateChange, onUnavailable }) {
   const id = useId();
   const [orbitOpen, setOrbitOpen] = useState(false);
   const orbitTrigger = useRef(null);
@@ -63,13 +63,16 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   const allViews = trainingClip ? [trainingClip] : gameplayClipViews(moveId, performerSide);
   const views = allViews.filter((view) => !failed.includes(view.camera));
   const wanted = chosenCamera ?? ownCamera;
-  const clip = views.find((view) => view.camera === wanted) ?? views[0] ?? null;
   const [state, dispatch] = useReducer(playbackReducer, undefined, () => initialPlayback({
     reducedMotion: Boolean(reducedMotionQuery()?.matches),
     hidden: typeof document !== 'undefined' && document.hidden === true,
     canWatchView: typeof window !== 'undefined' && typeof window.IntersectionObserver === 'function',
     rate: chosenRate ?? 1,
   }));
+  // Preparing the next exchange keeps the completed pair on the same frame.
+  // A skipped, paused or newly remounted film would show an earlier pose.
+  // In that case display the settled position supplied by the Arena instead.
+  const clip = settledPosition && !state.ended ? null : views.find((view) => view.camera === wanted) ?? views[0] ?? null;
   // The film of a whole technique (src/unreal/gameplayClips.js): one directed
   // shot, so it names no camera, and its note says how it was made.
   const film = clip?.kind === 'film';
@@ -192,19 +195,19 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   // so the parent can follow what is on screen.
   const toldUnavailable = useRef(false);
   useEffect(() => {
-    if (hasClip || toldUnavailable.current) return;
+    if (hasClip || settledPosition || toldUnavailable.current) return;
     toldUnavailable.current = true;
     onUnavailable?.(moveId);
-  }, [hasClip]);
+  }, [hasClip, settledPosition]);
 
   if (!clip) return fallback;
 
-  const title = moveLabel || 'Technique';
+  const title = settledPosition || moveLabel || 'Technique';
   const fighterName = fighter?.name || 'Your fighter';
   const opponentName = opponent?.name || 'Opponent';
   const performerName = performerSide === 'opponent' ? opponentName : fighterName;
-  const clipLabel = film ? 'Technique animation' : 'Unreal Engine clip';
-  const performs = (side) => (side === performerSide ? ' · performs the technique' : '');
+  const clipLabel = settledPosition ? 'Current position' : film ? 'Technique animation' : 'Unreal Engine clip';
+  const performs = (side) => (!settledPosition && side === performerSide ? ' · performs the technique' : '');
   const face = transportFace(state);
   const lastFrame = clip.frames - 1;
   const noteId = `${id}-note`;
@@ -256,7 +259,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     <section
       className={study ? 'unreal-clip-stage is-technique is-study' : 'unreal-clip-stage is-technique'}
       aria-label={`${title}, ${clipLabel}`}
-      aria-describedby={noteId}
+      aria-describedby={settledPosition ? undefined : noteId}
       data-kind="technique"
       data-setting={scene && status !== 'fallback' ? 'indoor-dojo' : undefined}
       data-move={clip.moveId}
@@ -283,7 +286,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             playsInline
             disableRemotePlayback
             preload="auto"
-            aria-label={film ? `${title}. ${performerName} performs the whole technique, from start to finish. ${fighterName} in the ${wardrobe.fighter.gi} gi and ${opponentName} in the ${wardrobe.opponent.gi} gi.` : `${title}. ${performerName} performs the technique. ${fighterName} in the white gi and ${opponentName} in the navy gi, seen from the ${clip.camera}.`}
+            aria-label={settledPosition || (film ? `${title}. ${performerName} performs the whole technique, from start to finish. ${fighterName} in the ${wardrobe.fighter.gi} gi and ${opponentName} in the ${wardrobe.opponent.gi} gi.` : `${title}. ${performerName} performs the technique. ${fighterName} in the white gi and ${opponentName} in the navy gi, seen from the ${clip.camera}.`)}
             onLoadedData={loaded}
             onEnded={() => dispatch({ type: 'ended', lastFrame })}
             onError={failedView}
@@ -300,7 +303,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
           {appearanceTrack && <TechniqueFaceCanvas key={castKey} face={chosenFace} whiteTone={whiteTone} blueTone={blueTone} facialHair={facialHair} whiteFit={whiteFit} blueFit={blueFit} track={appearanceTrack} clip={clip} videoRef={videoRef} castKey={castKey} onSettled={setSettledFace} />}
           {waitingForFace && <div className="technique-face-loading" role="status">Loading your fighter…</div>}
         </div>
-        <div className="unreal-clip-controls">
+        {!settledPosition && <div className="unreal-clip-controls">
           <button type="button" className="unreal-clip-play" onClick={press}>
             {face === 'Pause' ? <Pause size={16} aria-hidden="true" /> : face === 'Replay' ? <RotateCcw size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             {face}
@@ -351,14 +354,14 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
               onChange={(event) => seek(Number(event.target.value))}
             />
           )}
-        </div>
+        </div>}
         <div className="unreal-clip-legend">
           <span data-side="fighter"><i style={{ background: wardrobe.fighter.swatch }} aria-hidden="true" />{fighterName} (you): {wardrobe.fighter.gi} gi{performs('fighter')}</span>
           <span data-side="opponent"><i style={{ background: wardrobe.opponent.swatch }} aria-hidden="true" />{opponentName}: {wardrobe.opponent.gi} gi{performs('opponent')}</span>
           <small>{status !== 'fallback' ? 'Selected fighters' : appearanceTrack ? 'Gi colors are fixed in this clip.' : 'Athletes and colors are fixed in this clip.'}</small>
         </div>
       </div>
-      <p className="unreal-clip-note" id={noteId}>{clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : ''}{techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion: state.reducedMotion, film })}</p>
+      {!settledPosition && <p className="unreal-clip-note" id={noteId}>{clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : ''}{techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion: state.reducedMotion, film })}</p>}
       {orbitOpen && <OpeningOrbitDialog
         face={chosenFace} rivalFace={rivalFace}
         whiteTone={cast?.fighter.skin ?? (chosenFace ? renderedAthleteSkinTone(fighter) : studioSkinTone(fighter?.skinTone))}

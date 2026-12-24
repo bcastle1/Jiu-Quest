@@ -66,7 +66,7 @@ jobs:
 
       - name: Verify combat, persistence and release safety
         if: ${{ !inputs.full_checks }}
-        run: node --test tests/outcome.test.js tests/storage.test.js
+        run: node --test tests/outcome.test.js tests/arenaEligibility.test.js tests/arenaExchange.test.js tests/storage.test.js
 
       # The release build restores and verifies Unity itself. Only the full
       # suite also needs the unpacked player before the build.

@@ -1,0 +1,147 @@
+import { canExecuteArenaMove, getArenaPositionLabel, getPositionForSide, resolveArenaOutcome } from './outcome.js';
+import { npcResponses, playerOptions } from './positionActions.js';
+import { matchPoints, trainingPoints } from './bonuses.js';
+
+const beltOrderBonus = { white: 0, blue: 6, purple: 10, brown: 14, black: 18 };
+const npcBeltBase = { white: 42, blue: 58, purple: 70, brown: 80, black: 90 };
+const clamp = value => Math.max(0, Math.min(100, value));
+
+export function correctRatio(order, steps) {
+  const correct = order.filter((step, index) => step === steps[index]).length;
+  return correct / steps.length;
+}
+
+// Both athletes use the same role-specific preferences, after eligibility.
+// A mount attack benefits from control. Guard instead favors the sweep or pass.
+const advantages = {
+  standing: { takedown: 4 },
+  clinch: { takedown: 5, submission: 3 },
+  'mount-top': { submission: 6 },
+  'back-control': { submission: 8 },
+  'side-top': { transition: 5, submission: 3 },
+  'guard-bottom': { sweep: 5, submission: 2 },
+  'open-guard-bottom': { sweep: 5 },
+  'guard-top': { pass: 5 },
+  'open-guard-top': { pass: 5 },
+  'half-guard-top': { pass: 5 },
+};
+
+// Common opportunities within a legal role can increase a score but
+// never override a required position or a counter's actual threat.
+function positionBonus(move, position, reply) {
+  if (move.poor.includes(position)) return -35;
+  const base = move.good.includes(position) ? 10 : 3;
+  const opportunity =
+    (move.id === 'elevator-sweep' && reply?.category === 'pass')
+    || (move.id === 'elbow-escape-side' && reply?.endsIn === 'mount-top')
+    || (move.id === 'pull-guard' && reply?.category === 'takedown')
+    || (move.id === 'trap-roll-escape' && reply?.category === 'submission')
+    || (move.id === 'guillotine-defense' && reply?.id === 'guillotine-choke')
+    || (move.id === 'haymaker-defense' && reply?.id === 'basic-punch');
+  return base + (advantages[position]?.[move.category] ?? 0) + (opportunity ? 6 : 0);
+}
+
+function categoryWeight(move, settings) {
+  return settings.categoryWeights[move.category] ?? 1;
+}
+
+// The opponent can vary its play while favoring moves that fit the current
+// position. Only replies legal against this specific attack enter the draw.
+export function chooseResponse(current, move, arenaMoves, settings, roll) {
+  const replies = npcResponses(current, move, arenaMoves);
+  const position = getPositionForSide(current, 'opponent');
+  const weights = replies.map(reply => {
+    const fit = positionBonus(reply, position, move) * settings.algorithm.scenarioBonus;
+    const counter = canExecuteArenaMove(reply, current, 'opponent') ? 1 : 2;
+    return Math.max(1, reply.weight * categoryWeight(reply, settings) + fit) * counter;
+  });
+  let draw = roll * weights.reduce((sum, weight) => sum + weight, 0);
+  return replies.find((_, index) => (draw -= weights[index]) < 0) ?? replies.at(-1) ?? null;
+}
+
+export function scoreMove({ move, current, opposingMove, fighter, settings, belt }) {
+  if (!canExecuteArenaMove(move, current, 'fighter', opposingMove)) return { total: 0, eligible: false };
+  const { algorithm } = settings;
+  const ratio = move.type === 'position' ? 0 : correctRatio(current.order, move.steps);
+  const trainingBonus = trainingPoints(fighter.progress?.[move.id] ?? 0, algorithm);
+  const matchBonus = matchPoints(fighter.matches ?? 0, algorithm);
+  const rankBonus = (beltOrderBonus[belt] ?? 0) * algorithm.beltBonus;
+  const scenario = positionBonus(move, getPositionForSide(current), opposingMove);
+  const penalty = move.type === 'basic' ? algorithm.basicMovePenalty : 1;
+  const total = (
+    move.weight * algorithm.baseTechnique * categoryWeight(move, settings) * penalty +
+    ratio * 35 * algorithm.stepAccuracy + trainingBonus + matchBonus + rankBonus +
+    scenario * algorithm.scenarioBonus
+  ) / 1.55;
+  return { total: clamp(total), eligible: true, ratio, trainingBonus, matchBonus, rankBonus, scenario };
+}
+
+export function scoreNpc({ current, move, opposingMove, settings, variance }) {
+  if (move && !canExecuteArenaMove(move, current, 'opponent', opposingMove)) return { total: 0, eligible: false };
+  const { npc } = current;
+  const base = npc.difficulty ?? npcBeltBase[npc.belt] ?? 44;
+  // With no reply the opponent can resist, but cannot advance or submit.
+  const scenario = move ? positionBonus(move, getPositionForSide(current, 'opponent'), opposingMove) : 0;
+  const category = move ? categoryWeight(move, settings) : 1;
+  const total = base * category + variance * settings.algorithm.npcVariance
+    + (npc.stripes ?? 0) * 2 + scenario * settings.algorithm.scenarioBonus;
+  return { total: clamp(total), eligible: true, scenario };
+}
+
+// A single resolution path for the button and the clock. Inputs include the
+// two random draws so a repeated React state update produces the same result.
+export function settleExchange(current, { fighter, belt, settings, arenaMoves, unlockedMoves, draw, variance, timestamp, action }) {
+  if (!current.active || current.phase !== (action ? 'selecting' : 'ordering')) return current;
+  const choices = playerOptions(current, unlockedMoves, arenaMoves);
+  const move = choices.find(item => item.id === (action?.id ?? current.selectedMoveId));
+  if (action && (move !== action || move.type !== 'position')) return current;
+  const cleared = { selectedMoveId: null, order: [], secondsLeft: 0, orderDeadline: null, greeting: false };
+  if (!move) return { ...current, ...cleared, phase: 'selecting' };
+
+  const npcMove = chooseResponse(current, move, arenaMoves, settings, draw);
+  const playerScore = scoreMove({ move, current, opposingMove: npcMove, fighter, settings, belt });
+  const npcScore = scoreNpc({ move: npcMove, current, opposingMove: move, settings, variance });
+  const playerWins = playerScore.eligible && playerScore.total >= npcScore.total;
+  const actor = playerWins ? 'fighter' : 'opponent';
+  const actorName = playerWins ? fighter.name : current.npc.name;
+  const otherName = playerWins ? current.npc.name : fighter.name;
+  const attack = playerWins ? move : npcMove;
+  const opposingMove = playerWins ? npcMove : move;
+  const score = playerWins ? playerScore.total : npcScore.total;
+  // A weak submission can be defended even when it wins the exchange. It
+  // cannot trigger a finish animation, a change of position or a match record.
+  const defended = attack?.isSubmission && score < 52;
+  const winnerMove = defended ? null : attack;
+  const finished = winnerMove?.isSubmission === true;
+  const next = resolveArenaOutcome(current, winnerMove, actor, { opposingMove });
+  const techniqueName = winnerMove?.name ?? null;
+  const headline = finished ? `${actorName} wins by submission with ${techniqueName}`
+    : defended ? `${otherName} defends ${attack.name}. No tap.`
+    : winnerMove ? `${actorName} successfully executes ${techniqueName}`
+    : `${actorName} resists ${move.name} and holds position`;
+  const feedback = playerScore.eligible ? '' : `${move.name} needed a different attack. `;
+  const reply = npcMove?.name ?? 'resistance';
+  const line = feedback + `${fighter.name} · ${move.name} ${Math.round(playerScore.total)}% vs. ${current.npc.name} · ${reply} ${Math.round(npcScore.total)}%.`;
+  const positionLabel = getArenaPositionLabel(next);
+  const result = {
+    round: current.round, playerWins, actorIsPlayer: playerWins,
+    matchPlayerWins: finished ? playerWins : null, finished,
+    outcome: finished ? 'submission' : 'exchange',
+    actorName, techniqueName, winnerName: finished ? actorName : null,
+    winningTechniqueName: finished ? techniqueName : null,
+    headline, move: winnerMove, startedFrom: getPositionForSide(current, actor),
+    animationSignal: `${winnerMove?.id ?? 'resisted'}-${current.round}-${timestamp}`,
+    animationSucceeded: Boolean(winnerMove && winnerMove.type !== 'position'),
+    playerScore, npcScore, line, positionLabel,
+  };
+  const logEntry = finished ? `${headline}. ${otherName} taps.` : `${headline} · ${positionLabel}`;
+  return {
+    ...current, ...cleared, ...next, result,
+    phase: finished ? 'finished' : 'result',
+    active: !finished,
+    round: finished ? current.round : current.round + 1,
+    playerExchanges: (current.playerExchanges ?? 0) + (playerWins ? 1 : 0),
+    npcExchanges: (current.npcExchanges ?? 0) + (playerWins ? 0 : 1),
+    log: [logEntry, line, ...current.log].slice(0, 8),
+  };
+}

@@ -79,6 +79,18 @@ export function getPositionForSide(current, side = "fighter") {
   return stateFromRoles(parsed.family, otherArenaSide(state.topSide), otherArenaSide(state.controlSide)).position;
 }
 
+// Eligibility is absolute. A high score can never make up for the wrong role.
+export function startsFrom(move, position) {
+  return Array.isArray(move?.starts) && move.starts.includes(position);
+}
+
+export function canExecuteArenaMove(move, current, actorSide, opposingMove) {
+  return SIDES.has(actorSide)
+    && Boolean(parsePosition(typeof current === "string" ? current : current?.position))
+    && startsFrom(move, getPositionForSide(current, actorSide))
+    && isArenaCounterApplicable(move, current, opposingMove, actorSide);
+}
+
 /** Counter techniques need their actual threat, not merely a compatible stance. */
 export function isArenaCounterApplicable(move, current, opposingMove, actorSide = "fighter") {
   const counter = move?.id;
@@ -106,7 +118,7 @@ export function isArenaCounterApplicable(move, current, opposingMove, actorSide 
 export function resolveArenaOutcome(current, winnerMove, actorSide = "fighter", { successful = true, opposingMove = null } = {}) {
   const before = normalizeArenaState(current);
   if (!successful || !winnerMove || !SIDES.has(actorSide)) return before;
-  if (!isArenaCounterApplicable(winnerMove, before, opposingMove, actorSide)) return before;
+  if (!canExecuteArenaMove(winnerMove, current, actorSide, opposingMove)) return before;
   const destination = parsePosition(winnerMove.endsIn);
   if (!destination || winnerMove.category === "strike") return before;
   const from = parsePosition(before.position);

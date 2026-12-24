@@ -101,11 +101,11 @@ test('the film is headed as the full technique, is studied like any technique cl
   const stage = source('src/components/UnrealClipStage.jsx');
   assert.match(stage, /const film = clip\?\.kind === 'film';/);
   // One directed shot: the spoken label names no camera.
-  assert.match(stage, /aria-label=\{film \? `\$\{title\}\. \$\{performerName\} performs the whole technique, from start to finish\. \$\{fighterName\} in the \$\{wardrobe\.fighter\.gi\} gi and \$\{opponentName\} in the \$\{wardrobe\.opponent\.gi\} gi\.` : /);
+  assert.match(stage, /aria-label=\{settledPosition \|\| \(film \? `\$\{title\}\. \$\{performerName\} performs the whole technique, from start to finish\. \$\{fighterName\} in the \$\{wardrobe\.fighter\.gi\} gi and \$\{opponentName\} in the \$\{wardrobe\.opponent\.gi\} gi\.` : /);
   // Training offers the speeds and the scrubber, as for every technique clip.
   assert.match(stage, /\{study && \(\s*<div className="unreal-clip-speeds" role="group" aria-label="Playback speed">/);
   assert.match(stage, /\{study && \(\s*<input\s+className="unreal-clip-scrubber"/);
-  assert.match(stage, /const performs = \(side\) => \(side === performerSide \? ' · performs the technique' : ''\);/);
+  assert.match(stage, /const performs = \(side\) => \(!settledPosition && side === performerSide \? ' · performs the technique' : ''\);/);
   // Nothing is left of the match finish the film replaced.
   for (const text of [app, stage, source('src/unreal/clipPlayback.js'), source('src/unreal/gameplayClips.js')]) {
     assert.doesNotMatch(text, /Match finish|· wins|· taps|unreal-outcomes|kind === 'outcome'/);

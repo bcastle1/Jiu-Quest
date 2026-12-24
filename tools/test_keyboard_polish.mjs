@@ -58,9 +58,9 @@ async function staticSite() {
 }
 
 // Every check starts in a new browser context: nothing saved, nothing cached.
-async function open(options) {
+async function open(options, curriculum) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
-  await enableFullCurriculum(context);
+  await enableFullCurriculum(context, curriculum);
   // These checks are about how the track menu behaves, with the tracks every build has.
   // A build that also carries licensed music is told it has none (tools/test_music_engine.mjs
   // covers licensed music).
@@ -339,7 +339,9 @@ const openArena = async () => {
 };
 
 async function arenaByKeyboard() {
-  const context = await open(size.options);
+  // One legal standing technique for each fighter guarantees a non-finishing
+  // exchange. Either winner must leave the player a response on the ground.
+  const context = await open(size.options, { arena: ['hip-toss'] });
   await openArena();
   await page.getByLabel('Choose opponent', { exact: true }).selectOption('npc-dante');
   const standing = startButton('Standing Start');
@@ -359,28 +361,13 @@ async function arenaByKeyboard() {
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('aside[aria-label="Technique selection"] .combat-moves button:not([disabled])')), true, `one Tab reaches the first technique that can be chosen, past the greeting (focus is on ${await focused()})`);
 
-  // One exchange. The rival picks its technique at random, and about one pick
-  // in four from standing is a submission that ends the match there and then.
-  // Such a match is simply started again, so the check never depends on the
-  // rival: twenty in a row would be needed to run out of tries.
   const outcome = page.locator('.arena-outcome');
-  let settled = false, exchanges = 0;
-  for (let attempt = 1; attempt <= 20 && !settled; attempt += 1) {
-    exchanges = attempt;
-    if (attempt > 1) {
-      await standing.focus();
-      await page.keyboard.press('Enter');
-      await hint('Select your response from standing.');
-      await page.keyboard.press('Tab');
-    }
-    await page.keyboard.press('Enter');
-    await page.locator('.sequence-panel .order-stack').waitFor();
-    await startButton('Submit sequence').focus();
-    await page.keyboard.press('Enter');
-    await outcome.waitFor();
-    settled = await outcome.getAttribute('data-finished') !== 'true';
-  }
-  assert.ok(settled, 'an exchange settled with the match still running');
+  await page.keyboard.press('Enter');
+  await page.locator('.sequence-panel .order-stack').waitFor();
+  await startButton('Submit sequence').focus();
+  await page.keyboard.press('Enter');
+  await outcome.waitFor();
+  assert.equal(await outcome.getAttribute('data-finished'), null, 'a throw cannot end a match');
   await startButton('Prepare Next Action').waitFor();
   assert.equal(await focused(), 'button: Prepare Next Action', 'a settled exchange puts focus on Prepare Next Action');
   let atResult = await arenaView();
@@ -397,6 +384,7 @@ async function arenaByKeyboard() {
   }
   await page.keyboard.press('Enter');
   await hint('Select your response from');
+  assert.equal(await page.locator('.mat-window .grappling-snapshot-stage').getAttribute('data-position'), 'side-control');
   assert.equal(await focused(), HEADING, 'Prepare Next Action leaves focus on the technique heading, not on the page');
   const prepared = await arenaView();
   if (size.touch) assert.equal(prepared.scrollY, atResult.scrollY, `Prepare Next Action does not scroll the page: ${JSON.stringify({ atResult, prepared })}`);
@@ -404,7 +392,7 @@ async function arenaByKeyboard() {
   await capture(`${size.name}-arena-keyboard-next-action`);
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('aside[aria-label="Technique selection"] .combat-moves button:not([disabled])')), true, 'one Tab reaches the first technique again');
-  layouts.push({ check: 'arena by keyboard', size: size.name, viewport: page.viewportSize(), exchanges, atStart, started, atResult, prepared });
+  layouts.push({ check: 'arena by keyboard', size: size.name, viewport: page.viewportSize(), atStart, started, atResult, prepared });
   await context.close();
 }
 

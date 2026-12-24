@@ -22,10 +22,9 @@ const IDLE_CLIP = Object.freeze({ moveId: 'standing_stance', label: 'Standing st
 // `momentId` asks for a match moment (src/unreal/matchMoments.js) in the place
 // of the usual picture: the greeting before a match that starts on the feet,
 // or the win or the loss after a finished match. `onMomentDone` is told that
-// id when the moment is over or cannot be shown here. All five are taken out
-// here, so the engine stages below receive exactly the props they always
-// received.
-export default function GrapplingStage({ idleStanding = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, illustrated = false, ...props }) {
+// id when the moment is over or cannot be shown here. `settledPosition` names
+// the position to hold while the fighters choose their next actions.
+export default function GrapplingStage({ idleStanding = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, illustrated = false, settledPosition, ...props }) {
   const local = localUnrealAllowed(window.location.href, import.meta.env.DEV);
   const [engine, setEngine] = useState(() => resolveCombatRenderer(window.location.href, { development: import.meta.env.DEV, configuredEngine: import.meta.env.VITE_COMBAT_ENGINE }));
   // The person's choice of view and speed outlives the remount on a new move.
@@ -75,7 +74,7 @@ export default function GrapplingStage({ idleStanding = false, onRendererChange,
   const usual = idleClip
     ? <UnrealClipStage key="stance" moveId={idle.moveId} performerSide={idle.performerSide} mirrored={idle.mirrored} opponentMoveId={idle.opponentMoveId} opponentPerformerSide={idle.opponentPerformerSide} moveLabel={IDLE_CLIP.label} camera={stanceCamera} onCameraChange={setStanceCamera} wantsPlay={stancePlays} onWantsPlayChange={setStancePlays} opening={handover} fighterBelt={props.fighterBelt} opponentBelt={props.opponentBelt} fighter={props.fighter} opponent={props.opponent} compact={props.compact} fallback={props.fallback} />
     : picture && picture.kind === 'clip'
-      ? <UnrealClipStage key={`technique:${picture.moveId}:${picture.performerSide}:${props.signal ?? ''}`} kind="technique" moveId={picture.moveId} performerSide={picture.performerSide} trainingClip={picture.trainingClip} moveLabel={props.moveLabel} study={Boolean(props.compact)} camera={camera ?? picture.camera} onCameraChange={setCamera} rate={rate} onRateChange={setRate} fighter={props.fighter} opponent={props.opponent} onUnavailable={onClipUnavailable} fallback={stage} />
+      ? <UnrealClipStage key={`technique:${picture.moveId}:${picture.performerSide}:${props.signal ?? ''}`} kind="technique" moveId={picture.moveId} performerSide={picture.performerSide} trainingClip={picture.trainingClip} moveLabel={props.moveLabel} settledPosition={settledPosition} study={Boolean(props.compact)} camera={camera ?? picture.camera} onCameraChange={setCamera} rate={rate} onRateChange={setRate} fighter={props.fighter} opponent={props.opponent} onUnavailable={onClipUnavailable} fallback={stage} />
       : stage;
   // A match moment takes that picture's place once its clip is published, and
   // never over the local live preview. The greeting plays only where the

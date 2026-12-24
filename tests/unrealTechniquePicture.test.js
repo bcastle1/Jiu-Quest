@@ -55,8 +55,8 @@ const stagePicture = ({ moveId, performerSide, clipMoveId, clipPerformerSide, tr
 const trainingProps = (move) => ({ moveId: resolveUnityMove(move.id), clipMoveId: unrealClipMoveId(move.id) });
 // The props the Arena gives it for a settled exchange (src/components/CombatArenaView.jsx).
 const arenaProps = (result) => {
-  const unityPlayback = resolveArenaUnityPlayback(result);
   const clipPlayback = resolveArenaClipPlayback(result);
+  const unityPlayback = clipPlayback ? resolveArenaUnityPlayback(result) : null;
   return { moveId: unityPlayback?.moveId, performerSide: unityPlayback?.performerSide, clipMoveId: clipPlayback ? clipPlayback.clipMoveId : null, clipPerformerSide: clipPlayback?.performerSide };
 };
 
@@ -467,7 +467,7 @@ test('Training and the Arena hand the stage the clip id beside the engine move i
   // props (tests/unrealMatchMoments.test.js) are taken out before the rest is
   // spread, so the Unity stage, the local Unreal stage and the fallback get
   // the props they always got.
-  assert.match(stage, /export default function GrapplingStage\(\{ idleStanding = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, illustrated = false, \.\.\.props \}\) \{/);
+  assert.match(stage, /export default function GrapplingStage\(\{ idleStanding = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, illustrated = false, settledPosition, \.\.\.props \}\) \{/);
   assert.doesNotMatch(stage, /props\.(?:clip(?:MoveId|PerformerSide)|trainingClip|onClipUnavailable|momentId|onMomentDone)/);
   // The callback goes to the technique clip stage and nowhere else.
   assert.equal(stage.match(/onClipUnavailable/g).length, 3, 'named in the comment, taken out, handed on');
@@ -489,14 +489,13 @@ test('Training and the Arena hand the stage the clip id beside the engine move i
   assert.match(app, /const movementPreview = illustrated\s+\? clipGaveWay !== clipMoveId && gameplayClipViews\(clipMoveId\)\.length > 0\s+: techniqueMoves\(\{ engine: renderer, moveId: resolveUnityMove\(selectedMove\.id\), clipMoveId: clipGaveWay === clipMoveId \? null : clipMoveId, trainingClip, search: window\.location\.search, views: gameplayClipViews \}\);/);
   assert.match(app, /<GrapplingStage onRendererChange=\{setRenderer\} fallbackLabel="Position reference" moveId=\{resolveUnityMove\(selectedMove\.id\)\} clipMoveId=\{clipMoveId\} trainingClip=\{trainingClip\} onClipUnavailable=\{setClipGaveWay\} moveLabel=\{selectedMove\.name\} /);
 
-  // Arena: the clip of the settled exchange beside Unity's playback, which
-  // stays as it was. An exchange that asks for no clip passes null, so the
-  // stage does not fall back to the engine move id.
+  // Both renderers require a matching start. The stage receives null when
+  // the pin needs its own snapshot after the film.
   const arena = source('src/components/CombatArenaView.jsx');
   assert.match(arena, /import \{ resolveArenaClipPlayback \} from "\.\.\/unreal\/techniqueIds\.js";/);
-  assert.match(arena, /const unityPlayback = resolveArenaUnityPlayback\(combat\.result\);/);
+  assert.match(arena, /const unityPlayback = clipPlayback \? resolveArenaUnityPlayback\(combat\.result\) : null;/);
   assert.match(arena, /const clipPlayback = resolveArenaClipPlayback\(combat\.result\);/);
-  assert.match(arena, /<GrapplingStage\s+idleStanding=\{idleStanding\}\s+moveId=\{unityPlayback\?\.moveId\}\s+performerSide=\{unityPlayback\?\.performerSide\}\s+clipMoveId=\{clipPlayback \? clipPlayback\.clipMoveId : null\}\s+clipPerformerSide=\{clipPlayback\?\.performerSide\}\s+moveLabel=\{combat\.result\?\.techniqueName\}\s+signal=\{combat\.result\?\.animationSignal\}/);
+  assert.match(arena, /<GrapplingStage\s+idleStanding=\{idleStanding\}\s+moveId=\{unityPlayback\?\.moveId\}\s+performerSide=\{unityPlayback\?\.performerSide\}\s+clipMoveId=\{clipPlayback && !needsPinSnapshot \? clipPlayback\.clipMoveId : null\}\s+clipPerformerSide=\{clipPlayback\?\.performerSide\}\s+moveLabel=\{combat\.result\?\.techniqueName\}\s+signal=\{combat\.result\?\.animationSignal\}/);
 });
 
 test('the Leg Hook Takedown lesson plays its own Unreal preview and preserves explicit renderer choices', () => {
@@ -541,13 +540,13 @@ test('every curriculum technique plays its own clips in Training and in the Aren
     // One that does not say where it started (a result recorded before clip
     // starts existed) asks for no clip at all: the Arena passes null, so the
     // stage does not look the clip up by the engine move id either, not even
-    // for Unity's four. Unity still gets the move it got before.
+    // for Unity's four. Both renderers require a matching start.
     for (const actorIsPlayer of [true, false]) {
       const unsaid = { ...won(actorIsPlayer), startedFrom: undefined };
       const props = arenaProps(unsaid);
       assert.equal(props.clipMoveId, null, move.id);
       assert.deepEqual(stagePicture(props, 'unity', '', views), { kind: 'engine' }, move.id);
-      assert.deepEqual([props.moveId, props.performerSide], [resolveUnityMove(move.id) ?? undefined, resolveUnityMove(move.id) === null ? undefined : actorIsPlayer ? 'fighter' : 'opponent'], move.id);
+      assert.deepEqual([props.moveId, props.performerSide], [undefined, undefined], move.id);
     }
     // Position pictures only, Unity kept for the visit, the local live preview: no clip.
     for (const [engine, search] of [['snapshot', '?engine=snapshot'], ['unity', '?engine=snapshot'], ['unity', '?engine=unity'], ['unreal', '?engine=unreal'], ['unreal', '']]) {
@@ -652,7 +651,8 @@ test('coverage: which curriculum techniques have Unreal clips for each performer
 
 test('in the Arena a technique that starts in more than one position plays its clip only after a win from its clip start; after another start it shows what it shows today', () => {
   const multi = allMoves.filter((move) => move.starts.length > 1);
-  assert.ok(multi.length >= 8, 'all original multi-start techniques remain covered');
+  assert.deepEqual(allMoves.find(move => move.id === 'brown-crucifix').starts, ['turtle-top']);
+  assert.ok(multi.length >= 7, 'the remaining multi-start techniques are covered');
   for (const move of multi) {
     const clipMoveId = unrealClipMoveId(move.id);
     assert.equal(resolveUnityMove(move.id), null, `${move.id} is not one Unity animates`);

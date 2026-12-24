@@ -47,16 +47,16 @@ const MULTI_START = Object.freeze({
   'basic-punch': 'standing',
   'basic-tackle': 'standing',
   'guillotine-choke': 'standing',
+  'kimura-guard': 'guard-bottom',
   'standing-headlock-defense': 'standing-headlock',
   'guillotine-defense': 'clinch',
   'purple-darce': 'side-top',
-  'brown-crucifix': 'back-control',
 });
 
 // What the Arena records when `winnerSide` wins with `move` from `state`: who
 // performs, and where the exchange started, seen from the winner's side. The
 // test 'the Arena records where each exchange started ...' pins the lines of
-// src/App.jsx this repeats.
+// src/arena/exchange.js this repeats.
 const settle = (state, move, winnerSide) => ({ move, actorIsPlayer: winnerSide === 'fighter', animationSucceeded: true, startedFrom: getPositionForSide(state, winnerSide) });
 const SIDES = Object.freeze(['fighter', 'opponent']);
 
@@ -239,24 +239,11 @@ test('an exchange that does not say where it started, or started elsewhere, asks
 });
 
 test('the Arena records where each exchange started, seen from the winner, in the ids it offers techniques by', () => {
-  const app = readFileSync(fileURLToPath(new URL('../src/App.jsx', import.meta.url)), 'utf8');
-  const result = /const result = \{(?<body>[\s\S]*?)\n {6}\};/.exec(app)?.groups.body;
-  assert.ok(result, 'src/App.jsx builds the exchange result');
-  // The winner's side, worked out from the state before the exchange settles.
-  assert.match(result, /\n {8}startedFrom: getPositionForSide\(current, exchangePlayerWins \? "fighter" : "opponent"\),\r?\n/);
-  assert.match(result, /\n {8}actorIsPlayer: exchangePlayerWins,\r?\n/);
-  assert.match(result, /\n {8}move: winnerMove,\r?\n/);
-  assert.match(app, /const winnerMove = exchangePlayerWins \? move : npcMove;/);
-  assert.match(app, /const nextArenaState = resolveArenaOutcome\(current, winnerMove, exchangePlayerWins \? "fighter" : "opponent", \{ opposingMove: losingMove \}\);/);
-  // The player is offered a technique where it starts, seen from the player's side ...
-  assert.match(app, /if \(!combat\.active \|\| combat\.phase !== "selecting" \|\| !unlockedMoves\.includes\(move\) \|\| !move\.starts\.includes\(getPositionForSide\(combat\)\)\) \{/);
-  assert.match(app, /if \(!move \|\| !move\.starts\.includes\(getPositionForSide\(current\)\)\) return \{ \.\.\.current, phase: "selecting", selectedMoveId: null \};/);
-  // ... and the rival chooses one where it starts, seen from the rival's side,
-  // or falls back to Protect Your Position only when enabled in the Arena.
-  assert.match(app, /const npcPosition = getPositionForSide\(combat, "opponent"\);/);
-  assert.match(app, /const npcMoveForTurn = shuffle\(npcResponses\(combat\.npc, npcPosition, playerMoveForTurn, arenaMoves\)\)\[0\] \?\? null;/);
-  assert.match(app, /const fitting = known\.filter\(\(move\) => move\.starts\.includes\(position\) && isArenaCounterApplicable\(move, \{ position \}, opposingMove\)\);/);
-  assert.match(app, /return fitting\.length \? fitting : known\.filter\(\(move\) => move\.id === "protect-position"\);/);
+  const source = readFileSync(fileURLToPath(new URL('../src/arena/exchange.js', import.meta.url)), 'utf8');
+  assert.match(source, /const actor = playerWins \? 'fighter' : 'opponent';/);
+  assert.match(source, /actorIsPlayer: playerWins,/);
+  assert.match(source, /move: winnerMove, startedFrom: getPositionForSide\(current, actor\)/);
+  assert.match(source, /resolveArenaOutcome\(current, winnerMove, actor, \{ opposingMove \}\)/);
 
   // Every start of every technique, won by either athlete: the winner stood
   // in that start, the result says so, and only the clip start asks for the clip.

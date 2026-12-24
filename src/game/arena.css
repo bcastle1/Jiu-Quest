@@ -221,7 +221,34 @@
   .app-shell.jq-game .combat-actions:has(> .position-start-choice) > .secondary-button:last-child { grid-column: 2 / -1; }
 }
 
+/* Keep each role visible while choosing a move. */
+.app-shell.jq-game .arena-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin: 0.9rem 0 1rem;
+  padding: 0.8rem 0;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.app-shell.jq-game .arena-roles dt {
+  font-size: 0.82rem;
+  color: #e8c27a;
+}
+.app-shell.jq-game .arena-roles div + div dt { color: #8ac1ff; }
+.app-shell.jq-game .arena-roles dd {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.app-shell.jq-game .sequence-panel .arena-setup { color: #e8c27a; }
+
 /* Choose a technique. */
+.app-shell.jq-game .combat-group .arena-cue {
+  font: italic 400 .91rem/1.4 var(--body, system-ui);
+  color: #cad7e1;
+  text-transform: none;
+}
 .app-shell.jq-game .combat-group h3 { margin-bottom: 0.3rem; }
 .app-shell.jq-game .combat-group button {
   min-height: 3.9rem;

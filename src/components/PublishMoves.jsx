@@ -140,7 +140,7 @@ export default function PublishMoves({ shared }) {
       </div>
       {controls}
       <MoveAvailability availability={draft?.availability ?? snapshot?.availability ?? {}}
-        onChange={edit} disabled={disabled} />
+        onChange={edit} disabled={disabled} draft={Boolean(draft)} />
     </section>
   );
 }

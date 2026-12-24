@@ -40,11 +40,11 @@ const NARROW = { name: 'phone-320', touch: true, options: { viewport: { width: 3
 // whatever order its steps are in: the player always wins.
 const WINNER = { selectedFighterId: 'clipper', fighters: [{ id: 'clipper', name: 'Clipper', matches: 1000, progress: { 'guillotine-choke': 50 } }] };
 const WINNING_TECHNIQUE = 'Guillotine choke';
-// A new player against the third rival loses every exchange with Protect Your
-// Position, which is offered from every position: the player always loses, by
-// submission or on points after eight rounds.
+// Only a choke and its counter are enabled in these finish fixtures. A rookie
+// defending against the third rival faces the choke as the sole legal attack.
+const ROOKIE = { selectedFighterId: 'rookie', fighters: [{ id: 'rookie', name: 'Rookie', progress: { 'guillotine-defense': 5 } }] };
 const STRONG_RIVAL = defaultNpcs[2];
-const LOSING_TECHNIQUE = 'Protect Your Position';
+const LOSING_TECHNIQUE = 'Guillotine Defense';
 // Math.random is replaced by this seeded generator, so a run repeats and the
 // test bundle and the release build play the same match.
 const SEED = 20261115;
@@ -161,7 +161,7 @@ function watchPage() {
 async function open({ saved = null, blocked = [], reducedMotion = 'no-preference', release = false } = {}) {
   bundle = release ? dist : bundles.moments;
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion, ...size.options });
-  await enableFullCurriculum(context);
+  await enableFullCurriculum(context, saved ? { arena: ['guillotine-choke', 'guillotine-defense'] } : {});
   await seedRivalStance(context, DEFAULT_STANCE, saved);
   await context.addInitScript((seed) => {
     let state = seed >>> 0;
@@ -499,18 +499,14 @@ async function playToTheEnd({ techniqueName, rival = null, expectToggle }) {
   await page.evaluate((expect) => { window.__expectToggle = expect; }, expectToggle);
   await press(button('Standing Start'));
   const outcome = page.locator('.arena-outcome');
-  for (let round = 1; round <= 8; round += 1) {
-    await technique(techniqueName).waitFor();
-    await press(technique(techniqueName));
-    await page.locator('.sequence-panel .order-stack').waitFor();
-    await press(button('Submit sequence'));
-    await outcome.waitFor();
-    if (await outcome.getAttribute('data-finished') === 'true') {
-      return { rounds: round, playerWins: (await outcome.getAttribute('class')).includes('success'), headline: (await outcome.locator('span').first().innerText()).replace(/\s+/g, ' ').trim() };
-    }
-    await press(button('Prepare Next Action'));
-  }
-  return assert.fail('the match did not finish within eight rounds');
+  await press(technique(techniqueName));
+  await page.locator('.sequence-panel .order-stack').waitFor();
+  await press(button('Submit sequence'));
+  await outcome.waitFor();
+  const headline = (await outcome.locator('span').first().innerText()).replace(/\s+/g, ' ').trim();
+  assert.equal(await outcome.getAttribute('data-finished'), 'true', headline);
+  assert.match(headline, /wins by submission with Guillotine choke/i);
+  return { rounds: 1, playerWins: (await outcome.getAttribute('class')).includes('success'), headline };
 }
 
 // What the mat window shows under its header, with nothing that differs from
@@ -833,8 +829,8 @@ try {
     await delayedMiddlePose();
     // A win, on the release default: the final exchange is the position picture under Unity's note.
     await finishedMatch({ id: MATCH_WIN, saved: WINNER, techniqueName: WINNING_TECHNIQUE, expectWin: true });
-    // A loss, with position pictures only: up to eight rounds against the third rival.
-    await finishedMatch({ id: MATCH_LOSS, saved: null, techniqueName: LOSING_TECHNIQUE, rival: STRONG_RIVAL, search: '?engine=snapshot', expectWin: false });
+    // A loss, with position pictures only, against the third rival.
+    await finishedMatch({ id: MATCH_LOSS, saved: ROOKIE, techniqueName: LOSING_TECHNIQUE, rival: STRONG_RIVAL, search: '?engine=snapshot', expectWin: false });
     await resultChoiceIsKept();
     await finishedReducedMotion();
     await resultCannotLoad();

@@ -17,14 +17,14 @@ const move = (id) => {
   return found;
 };
 
-test("a takedown-versus-takedown exchange shows the winning side on top", () => {
+test("a double leg finishes across the torso with the winning side on top", () => {
   for (const actorSide of ["fighter", "opponent"]) {
     const state = resolveArenaOutcome(createArenaState(), move("double-leg-takedown"), actorSide);
     assert.equal(state.topSide, actorSide);
-    assert.equal(state.position, actorSide === "fighter" ? "guard-top" : "guard-bottom");
+    assert.equal(state.position, actorSide === "fighter" ? "side-top" : "side-bottom");
     assert.equal(getArenaSnapshot(state).leadSide, actorSide);
-    assert.equal(getArenaSnapshot(state).key, "guard");
-    assert.equal(getPositionForSide(state, actorSide), "guard-top");
+    assert.equal(getArenaSnapshot(state).key, "side-control");
+    assert.equal(getPositionForSide(state, actorSide), "side-top");
   }
 });
 
@@ -47,7 +47,7 @@ test("Hip Toss takes either performer from standing to control at the opponent's
 });
 
 test("an NPC mount takedown makes the player defend mount and NPC choose top moves", () => {
-  const state = resolveArenaOutcome("standing", move("leg-hook-takedown"), "opponent");
+  const state = resolveArenaOutcome("clinch", move("leg-hook-takedown"), "opponent");
   assert.deepEqual(state, { position: "mount-bottom", topSide: "opponent", controlSide: "opponent" });
   assert.equal(getPositionForSide(state, "opponent"), "mount-top");
   assert.equal(getArenaPositionLabel(state), "Under mount");
@@ -95,7 +95,7 @@ test("trap and roll is an escape that does put its performer on top", () => {
 
 test("pulling guard deliberately places the successful actor on bottom", () => {
   for (const actorSide of ["fighter", "opponent"]) {
-    const state = resolveArenaOutcome("standing", move("pull-guard"), actorSide);
+    const state = resolveArenaOutcome("clinch", move("pull-guard"), actorSide);
     assert.notEqual(state.topSide, actorSide);
     assert.equal(getPositionForSide(state, actorSide), "guard-bottom");
     assert.equal(getArenaSnapshot(state).leadSide, state.topSide);

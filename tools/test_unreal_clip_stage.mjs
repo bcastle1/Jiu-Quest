@@ -23,7 +23,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { arenaPlaybackClip } from '../src/arena/playbackClip.js';
-import { createArenaState, getArenaSnapshot } from '../src/arena/outcome.js';
+import { createArenaState, getArenaSnapshot, resolveArenaOutcome } from '../src/arena/outcome.js';
 import { techniqueReference } from '../src/arena/techniqueReference.js';
 import { resolveUnityMove } from '../src/unity/bridge.js';
 import { findUnrealClip, unrealClipViews } from '../src/unreal/techniqueClips.js';
@@ -154,6 +154,19 @@ async function illustratedTechnique(scope, move, winner = 'fighter') {
     assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Position reference', label);
     if (move.id === 'leg-hook-takedown') assert.equal(await stage.getAttribute('data-position'), 'standing');
   }
+}
+
+async function settledArenaPosition(move, winner) {
+  const start = createArenaState(move.starts[0], winner);
+  const expected = getArenaSnapshot(resolveArenaOutcome(start, move, winner));
+  const stage = page.locator(`${MAT} .grappling-snapshot-stage[data-ready="ready"]`);
+  await stage.waitFor({ timeout: 15000 });
+  const label = move.name + ' (' + winner + ')';
+  assert.equal(await stage.locator('.snapshot-position > span').textContent(), expected.label, label);
+  assert.equal(await stage.getAttribute('data-position'), expected.key, label);
+  assert.equal(await stage.getAttribute('data-top-side'), expected.topSide ?? 'neutral', label);
+  assert.equal(await stage.getAttribute('data-control-side'), expected.controlSide ?? 'neutral', label);
+  assert.equal(await page.locator(MAT).locator('.unreal-clip-stage, .unity-stage, video').count(), 0, label);
 }
 const nav = async (name) => { await page.getByRole('button', { name, exact: true }).click(); };
 // The stance clip. A technique clip is the same component with data-kind="technique".
@@ -390,13 +403,13 @@ try {
       onWin: async win => {
         const exchange = page.getByRole('button', { name: 'Final exchange', exact: true });
         if (await exchange.isVisible() && await exchange.getAttribute('aria-pressed') === 'false') await exchange.click();
-        await illustratedTechnique(MAT, move, win.performer);
+        await settledArenaPosition(move, win.performer);
         assert.deepEqual(unity.since(win.unityMark), [], win.headline);
       },
     });
     assert.equal(new URL(page.url()).search, '');
     await fight.close();
-    checks.push(move.name + ' shows an illustration for either winner on the default Arena route.');
+    checks.push(move.name + ' shows the resulting position for either winner on the default Arena route.');
   }
   for (const moveId of ready) {
     const views = { fighter: unrealClipViews(moveId, 'fighter'), opponent: unrealClipViews(moveId, 'opponent') };

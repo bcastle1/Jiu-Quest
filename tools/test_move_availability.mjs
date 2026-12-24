@@ -61,25 +61,26 @@ async function checkAnimationBadges(page, moves = allMoves) {
   assert.ok(fits, 'badges fit beside the availability switches');
 }
 
+async function orderSteps(page, move) {
+  const cards = page.getByRole('list', { name: move.name + ' step order' }).getByRole('listitem');
+  await cards.first().waitFor();
+  const text = cards.locator('> p');
+  for (const [target, step] of move.steps.entries()) {
+    const from = (await text.allTextContents()).indexOf(step);
+    assert.ok(from >= target, 'every ' + move.name + ' step appears on its own card');
+    for (let i = from; i > target; i--) {
+      await cards.nth(i).getByRole('button', { name: /^Move step \d+ up:/ }).click();
+    }
+  }
+  assert.deepEqual(await text.allTextContents(), move.steps);
+}
+
 async function checkTrainingUnlocks({ page, go }) {
   const toss = allMoves.find(item => item.id === 'hip-toss');
   const chain = allMoves.find(item => item.id === 'purple-omoplata');
   assert.equal(chain.name, 'Omoplata Chain');
   assert.equal(chain.belt, 'purple');
   const arena = move => page.locator('.combat-moves button').filter({ hasText: move.name });
-  async function orderSteps(move) {
-    const cards = page.getByRole('list', { name: move.name + ' step order' }).getByRole('listitem');
-    await cards.first().waitFor();
-    const text = cards.locator('> p');
-    for (const [target, step] of move.steps.entries()) {
-      const from = (await text.allTextContents()).indexOf(step);
-      assert.ok(from >= target, 'every ' + move.name + ' step appears on its own card');
-      for (let i = from; i > target; i--) {
-        await cards.nth(i).getByRole('button', { name: /^Move step \d+ up:/ }).click();
-      }
-    }
-    assert.deepEqual(await text.allTextContents(), move.steps);
-  }
   await go('Training');
   for (const move of [toss, chain]) {
     await page.locator('.belt-tabs [data-belt="' + move.belt + '"]').click();
@@ -95,7 +96,7 @@ async function checkTrainingUnlocks({ page, go }) {
     assert.doesNotMatch(lesson.join(' '), /coming soon|preview/i);
     await page.locator('.training-animation-head').getByText('Full technique').waitFor();
     for (let rep = 1; rep <= 5; rep++) {
-      await orderSteps(move);
+      await orderSteps(page, move);
       await page.getByRole('button', { name: 'Perform Technique', exact: true }).click();
       await page.locator('.technique-head').getByText(rep + '/50', { exact: true }).waitFor();
       if (rep === 4) {
@@ -119,10 +120,87 @@ async function checkTrainingUnlocks({ page, go }) {
   await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await arena(toss).click();
-  await orderSteps(toss);
+  await orderSteps(page, toss);
   await page.getByRole('button', { name: 'Execute Technique', exact: true }).click();
   await page.clock.resume();
   await page.locator('.arena-outcome').getByText('Test successfully executes Hip Toss', { exact: true }).waitFor();
+  // This fighter has no side-control technique. The old recovery reset the
+  // match to standing and made a second Hip Toss immediately available.
+  await page.getByRole('button', { name: 'Prepare Next Action' }).click();
+  assert.ok(await arena(toss).isDisabled(), 'Hip Toss stays unavailable on the ground');
+  const advance = page.locator('.combat-moves button:enabled').filter({ hasText: 'Advance to Mount' });
+  const stage = page.locator('.mat-window .grappling-snapshot-stage');
+  assert.equal(await stage.getAttribute('data-position'), 'side-control');
+  assert.equal(await stage.getAttribute('data-top-side'), 'fighter');
+  await go('Overview');
+  await page.getByRole('button', { name: 'Open Arena', exact: true }).click();
+  assert.equal(await stage.getAttribute('data-position'), 'side-control', 'Overview resumes the existing match');
+  await advance.click();
+  await page.locator('.arena-outcome').filter({ hasText: 'Advance to Mount' }).waitFor();
+  assert.equal(await page.locator('.order-stack').count(), 0, 'position decisions add no step sequence');
+  assert.ok(['mount', 'guard'].includes(await stage.getAttribute('data-position')));
+  await page.close();
+}
+
+async function checkArenaChain(playerWins) {
+  // The two sides have different legal replies after the first exchange.
+  // The scoring gap makes the outcome independent of shuffling and variance.
+  const enabled = ['hip-toss', 'side-mount-to-full-mount', 'elbow-escape-side', 'trap-roll-escape', 'americana-armlock'];
+  if (playerWins) enabled.push('twisting-arm-control');
+  const availability = Object.fromEntries(allMoves.map(({ id }) => [id, { arena: enabled.includes(id) }]));
+  const progress = Object.fromEntries(enabled.map(id => [id, playerWins ? 50 : 5]));
+  const { page, go } = await device(false, { availability, progress, difficulty: playerWins ? 42 : 90, search: '?engine=snapshot' });
+  const name = id => allMoves.find(move => move.id === id).name;
+  const press = label => page.getByRole('button', { name: label, exact: true }).click();
+  const outcome = page.locator('.arena-outcome');
+  const record = () => page.evaluate(() => {
+    const { matches, wins, losses } = JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f => f.id === 'test');
+    return [matches, wins, losses];
+  });
+  const winner = playerWins ? 'Test' : 'Rival';
+  const side = playerWins ? 'fighter' : 'opponent';
+  async function exchange(winningMove, losingMove, position) {
+    const choice = playerWins ? winningMove : losingMove;
+    const reply = playerWins ? losingMove : winningMove;
+    const move = allMoves.find(item => item.id === choice);
+    await page.locator('.combat-moves button:enabled').filter({ hasText: move.name }).click();
+    await orderSteps(page, move);
+    await press('Submit sequence');
+    await outcome.waitFor();
+    const text = await outcome.textContent();
+    assert.ok(text.includes('Rival · ' + name(reply)), 'the rival chose ' + name(reply) + ' from its own position: ' + text);
+    if (!position) return;
+    assert.equal(await outcome.getAttribute('data-finished'), null, text);
+    assert.ok(text.includes(winner + ' successfully executes ' + name(winningMove)), text);
+    assert.deepEqual(await record(), [0, 0, 0], 'a non-finishing exchange never changes the record');
+    await press('Prepare Next Action');
+    const stage = page.locator('.mat-window .grappling-snapshot-stage');
+    assert.equal(await stage.getAttribute('data-position'), position);
+    assert.equal(await stage.getAttribute('data-top-side'), side);
+    assert.equal(await stage.getAttribute('data-control-side'), side);
+    const labels = position === 'mount' ? ['Top mount', 'Under mount'] : ['Top side control', 'Under side control'];
+    assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(), playerWins ? labels : labels.reverse());
+    const role = (position === 'mount' ? 'mount' : 'side') + (playerWins ? '-top' : '-bottom');
+    const legal = allMoves.filter(item => enabled.includes(item.id) && item.starts.includes(role));
+    assert.deepEqual((await page.locator('.combat-moves button:enabled span').allTextContents()).sort(),
+      legal.map(item => item.name).sort(), 'only techniques from ' + role + ' can be selected');
+  }
+  await go('Arena');
+  await press('Standing Start');
+  await exchange('hip-toss', 'hip-toss', 'side-control');
+  await exchange('side-mount-to-full-mount', 'elbow-escape-side', 'mount');
+  if (playerWins) {
+    for (let round = 3; round <= 9; round++) await exchange('twisting-arm-control', 'trap-roll-escape', 'mount');
+  }
+  await exchange('americana-armlock', 'trap-roll-escape');
+  assert.equal(await outcome.getAttribute('data-finished'), 'true');
+  assert.ok((await outcome.textContent()).includes(winner + ' wins by submission with Americana Armlock'));
+  const expected = playerWins ? [1, 1, 0] : [1, 0, 1];
+  await go('Insights');
+  assert.deepEqual(await record(), expected);
+  await go('Arena');
+  await outcome.waitFor();
+  assert.deepEqual(await record(), expected, 'reviewing the finish does not count a second match');
   await page.close();
 }
 
@@ -178,13 +256,14 @@ async function device(mobile = false, fixture) {
     }
     return route.fulfill({ json: published });
   });
-  if (!fixture?.fresh) await page.addInitScript(progress => {
+  if (!fixture?.fresh) await page.addInitScript(({ progress, difficulty }) => {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
       selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress }],
+      npcs: difficulty ? [{ id: 'rival', name: 'Rival', difficulty }] : undefined,
     }));
-  }, fixture?.progress ?? (mobile ? {} : { 'rear-naked-choke': 7 }));
+  }, { progress: fixture?.progress ?? (mobile ? {} : { 'rear-naked-choke': 7 }), difficulty: fixture?.difficulty });
   if (!mobile) await page.clock.install();
-  await page.goto(origin, { waitUntil: 'domcontentloaded' });
+  await page.goto(origin + (fixture?.search ?? ''), { waitUntil: 'domcontentloaded' });
   const press = target => mobile ? target.tap() : target.click();
   const go = name => press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }));
   const toggle = (move, area) => page.getByRole('switch', { name: move + ' in ' + area, exact: true });
@@ -208,6 +287,8 @@ try {
     channel: process.env.JIUQUEST_BROWSER_CHANNEL,
     executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE,
   });
+  await checkArenaChain(true);
+  await checkArenaChain(false);
   const starter = await device(false, { fresh: true, availability: {} });
   await starter.page.locator('.fighter-select strong').filter({ hasText: /^Gus$/ }).waitFor();
   await starter.go('Insights');
@@ -430,7 +511,7 @@ try {
   await checkTimer(page, 12);
   await page.clock.resume();
   assert.deepEqual(errors, []);
-  console.log('Hip Toss and Omoplata Chain scoring, move availability, Arena defaults and timers passed using a local publisher, desktop Chromium and touch emulation.');
+  console.log('Arena chains, submissions, move availability, defaults and timers passed using a local publisher, desktop Chromium and touch emulation.');
 } finally {
   await browser?.close();
   await server.close();

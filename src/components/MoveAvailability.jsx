@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import ArenaMap from './ArenaMap.jsx';
 import { Search, Video, VideoOff } from 'lucide-react';
 import { allMoves, BELTS, beltColors, beltLabels } from '../data/curriculum.js';
 import { splitByAnimation } from '../data/rotoEdge.js';
@@ -20,7 +21,8 @@ function AnimationBadge({ move }) {
   );
 }
 
-export default function MoveAvailability({ availability, onChange, disabled }) {
+export default function MoveAvailability({ availability, onChange, disabled, draft }) {
+  const map = useRef(null);
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
   const [animation, setAnimation] = useState('');
@@ -35,6 +37,7 @@ export default function MoveAvailability({ availability, onChange, disabled }) {
 
   return (
     <>
+      <ArenaMap ref={map} availability={availability} draft={draft} />
       <div>
         <div className="availability-heading">
           <h2 id="move-availability-title">Move availability</h2>
@@ -77,7 +80,8 @@ export default function MoveAvailability({ availability, onChange, disabled }) {
                 <th scope="row">
                   <div className="availability-move">
                     <div>
-                      {move.name}
+                      <button type="button" className="trace-move" aria-label={`Show ${move.name} in technique flow chart`}
+                        onClick={() => map.current.show(move)}>{move.name}</button>
                       <small>
                         <i style={{ background: beltColors[move.belt] }} aria-hidden="true" />
                         {beltLabels[move.belt]}<span> · {move.category}</span>
