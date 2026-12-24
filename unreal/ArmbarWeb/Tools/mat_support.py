@@ -2,7 +2,7 @@
 
 import numpy as np
 import technique_contacts as tc
-from fish_hook_support import follow_left_heel, stabilize_fish
+from fish_hook_support import stabilize_fish
 from guard_contacts import _ankles, _clear
 from kneeling_support import ground_support
 from mount_support import (
@@ -114,13 +114,7 @@ def fit_support(paired, src, slug, wardrobe, ref):
     if slug == "elbow-escape-fish-hook":
         out = finish_heel(paired, finish_fish(paired, src, slug), slug, wardrobe)
         out = round_fish_calf(out, wardrobe)
-        out = stabilize_fish(paired, out, ref, wardrobe)
-        # The partner yields at the knee during the transfer, then adjusts
-        # the right foot slightly to maintain the hook against the trouser leg.
-        d[:, 1, 11, 2] = -1.9 * tc.ease(t, 106, 110) * tc.ease(t, 114, 110)
-        d[:, 1, 12, :2] = (tc.ease(t, 133, 136) * tc.ease(t, 140, 137))[:, None] * [0.26, -0.36]
-        out = round_fish_calf(tc.deform(out, d), wardrobe)
-        return follow_left_heel(out, ref, wardrobe)
+        return stabilize_fish(paired, out, ref, wardrobe)
     return finish_ground(paired, src, slug, wardrobe)
 
 
