@@ -305,6 +305,7 @@ try {
   await page.goto(`${base}/?engine=snapshot`);
 
   const heroAthlete = page.locator('.hero-stage.has-athlete .hero-athlete .unreal-athlete');
+  await heroAthlete.locator('canvas[data-layer="arms"]').waitFor();
   for (const width of [1600, 1024]) {
     await page.setViewportSize({ width, height: 1000 });
     await athleteReady(heroAthlete);
@@ -343,6 +344,20 @@ try {
     await capture(`phone-overview-hero-${width}`, { fullPage: false });
   }
   checks.push('At 760, 390 and 320 pixels Overview centers the fighter portrait above the title.');
+  await nav('Lab');
+  const labPortrait = page.locator('.position-lab-portrait');
+  await labPortrait.locator('.is-ready canvas[data-layer="arms"]').waitFor();
+  for (const width of [320, 390, 760, 1024, 1600]) {
+    await page.setViewportSize({ width, height: 844 });
+    const frame = await labPortrait.boundingBox();
+    const figure = await labPortrait.locator('.unreal-athlete').boundingBox();
+    const heading = await page.locator('.position-lab-header h1').boundingBox();
+    assert.ok(figure.x >= frame.x && figure.x + figure.width <= frame.x + frame.width, 'both elbows fit the Lab portrait');
+    assert.ok(figure.y >= frame.y && figure.y + figure.height * 855 / 1760 < frame.y + frame.height * .87,
+      'both hands are visible above the Lab portrait fade');
+    assert.ok(heading.x + heading.width <= frame.x && await fits(), `the ${width}px Lab heading fits beside the fighter`);
+  }
+  checks.push('The Lab header frames the selected fighter from head through hands on phones and desktops.');
   await page.setViewportSize({ width: 1440, height: 1000 });
 
   await nav('Profile');

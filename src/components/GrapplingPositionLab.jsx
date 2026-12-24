@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { ArrowLeftRight, Check, Compass, Info, RotateCcw } from 'lucide-react';
 import GrapplingSnapshotStage from './GrapplingSnapshotStage.jsx';
+import UnrealAthlete from './UnrealAthlete.jsx';
 import { createArenaState, getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
 import standing from '../assets/position-lab/01-standing.webp';
 import kneeling from '../assets/position-lab/02-kneeling-start.webp';
@@ -165,7 +166,12 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
           <h1>Position Lab</h1>
           <p>Explore eight grappling positions and switch roles to study each side.</p>
         </div>
-        <span className="position-lab-level">{beltStatus?.belt ? `${beltStatus.belt} belt progression` : 'Your position library'}</span>
+        <div className="position-lab-fighter">
+          <span className="position-lab-level">{beltStatus?.belt ? `${beltStatus.belt} belt progression` : 'Your position library'}</span>
+          <div className="position-lab-portrait" aria-hidden="true">
+            <UnrealAthlete fighter={fighter} belt={beltStatus?.belt} handsOnHips />
+          </div>
+        </div>
       </header>
 
       <div className="panel position-lab-viewer">

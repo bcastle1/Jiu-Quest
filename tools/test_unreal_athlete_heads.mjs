@@ -144,7 +144,7 @@ async function athleteShows(figure, key) {
     return {
       base: [new URL(base.currentSrc).pathname, base.naturalWidth, base.naturalHeight],
       bodyVersions: [base.currentSrc, ...layerFiles].map(url => new URL(url).searchParams.get('v')),
-      handsOnHips: element.matches('.hero-athlete .unreal-athlete, .profile-stage .unreal-athlete-stage-figure, .gi-colors-athlete'),
+      handsOnHips: element.matches('.hero-athlete .unreal-athlete, .position-lab-portrait .unreal-athlete, .profile-stage .unreal-athlete-stage-figure, .gi-colors-athlete'),
       arms: Boolean(element.querySelector(':scope > canvas[data-layer="arms"]')),
       groom: groom ? new URL(groom.currentSrc).pathname : null,
       head: head ? { src: new URL(head.currentSrc).pathname, natural: [head.naturalWidth, head.naturalHeight], place: place(head), opacity: getComputedStyle(head).opacity, blend: getComputedStyle(head).mixBlendMode } : null,
@@ -156,7 +156,7 @@ async function athleteShows(figure, key) {
     };
   });
   const feminine = hasFeminineBody(face);
-  assert.equal(state.arms, state.handsOnHips, 'Overview, Profile and its gi preview share the hands-on-hips pose');
+  assert.equal(state.arms, state.handsOnHips, 'Overview, Lab, Profile and its gi preview share the hands-on-hips pose');
   const details = state.patches.length ? ['patch-jacket'] : [];
   if (state.handsOnHips) details.unshift('arms');
   if (state.patches.length) {
@@ -681,6 +681,8 @@ try {
   await athleteShows(page.locator('.hero-stage.has-athlete .hero-athlete .unreal-athlete'), chosen);
   await page.setViewportSize({ width: 1440, height: 1000 });
   assert.equal(await page.locator('.combat-card video').getAttribute('src'), '/assets/home/faceoff.mp4', 'the fixed Overview faceoff remains available after changing the player’s head');
+  await nav('Lab');
+  await athleteShows(page.locator('.position-lab-portrait .unreal-athlete'), chosen);
   await nav('Training');
   await athleteShows(page.locator('.belt-mini .unreal-athlete.mini-fighter'), chosen);
   await technique('Guillotine choke');
@@ -692,7 +694,7 @@ try {
   await capture('desktop-training-standing', { fullPage: false });
   await nav('Insights');
   await athleteShows(page.locator('.progress-profile-art .unreal-athlete'), chosen);
-  checks.push('The top bar portrait, Overview hero, Training figure and standing picture, and Insights rank path show the chosen head. Scenario Readiness keeps the faceoff video.');
+  checks.push('The top bar portrait, Overview hero, Lab header, Training figure and standing picture, and Insights rank path show the chosen head. Scenario Readiness keeps the faceoff video.');
 
   // The Arena keeps position references for headlocks and animates standing starts.
   await nav('Arena');

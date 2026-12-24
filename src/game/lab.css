@@ -29,6 +29,31 @@
   text-transform: uppercase;
 }
 .app-shell.jq-game .position-lab-header p { color: #aab6c2; font-size: 1rem; }
+.position-lab-fighter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* Keep the selected fighter separate from the two athletes demonstrating grips. */
+.position-lab-portrait {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  height: 8rem;
+  aspect-ratio: 1.5;
+  overflow: hidden;
+  background:
+    linear-gradient(transparent 10%, black 72%),
+    url('../assets/enso.webp') center 48% / auto 130% no-repeat;
+  mask-image: linear-gradient(black 87%, transparent), linear-gradient(90deg, transparent, black 18% 82%, transparent);
+  mask-composite: intersect;
+  mix-blend-mode: screen;
+}
+.position-lab-portrait .unreal-athlete {
+  height: 172%;
+  mix-blend-mode: screen;
+}
+.position-lab-portrait .unreal-preset-portrait { height: 90%; }
 .app-shell.jq-game .position-lab-level {
   padding: 0.25rem 0.6rem;
   border: 1px solid #222e3a;
@@ -165,6 +190,8 @@
    DOM order is unchanged. */
 @media (max-width: 760px) {
   .app-shell.jq-game .position-lab-header h1 { font-size: 2.1rem; }
+  .app-shell.jq-game .position-lab-header { align-items: center; }
+  .position-lab-portrait { height: 4.75rem; margin-block: -0.5rem; }
   /* The sentence repeats the title; hiding it saves about 47px. */
   .app-shell.jq-game .position-lab-header p { display: none; }
   .app-shell.jq-game .position-lab-observation p { font-size: 0.93rem; }
