@@ -1,4 +1,6 @@
-"""Maintain hand contact through the sustained holds of paired takes."""
+"""Maintain hand and leg contact through the sustained holds of paired takes."""
+
+import copy
 
 import gi_self_contact as sc
 import numpy as np
@@ -43,18 +45,26 @@ def _groups(b, part):
         "hand": group[2:],
         "wrist": group[1:4],
         "cuff": group[1:3],
-        "foot": b.idx["body"][side*6:side*6+6],
-        "ankle": b.idx["leg"][side*13:side*13+4],
-        "thigh": b.idx["leg"][side*13+5:side*13+12],
+        "foot": b.idx["body"][side * 6 : side * 6 + 6],
+        "heel": b.idx["body"][side * 6 : side * 6 + 2],
+        "toes": b.idx["body"][side * 6 + 2 : side * 6 + 5],
+        "shin": b.idx["leg"][side * 13 : side * 13 + 6],
+        "calf": b.idx["leg"][side * 13 + 2 : side * 13 + 6],
+        "knee": b.idx["leg"][side * 13 + 4 : side * 13 + 8],
+        "hip": b.idx["leg"][side * 13 + 9 : side * 13 + 12],
+        "leg": b.idx["leg"][side * 13 : side * 13 + 12],
+        "waist": np.r_[b.idx["coat"][:6], b.idx["coat"][13:]],
+        "jacket": b.idx["coat"][:13],
+        "arm": b.idx["s" + str(side)][1:],
+        "ankle": b.idx["leg"][side * 13 : side * 13 + 4],
+        "thigh": b.idx["leg"][side * 13 + 5 : side * 13 + 12],
         "belt": np.r_[b.idx["coat"][:5], b.idx["coat"][13:]],
         "upper": b.idx["s" + str(side)][2:6],
         "fore": b.idx["s" + str(side)][5:],
         "head": np.r_[b.idx["face"], b.idx["hair"]],
         "chest": b.idx["coat"][3:13],
     }
-    return (
-        ids[part[2:] if len(part) > 2 and part[1] in "LR" else part[1:]] + int(part[0] == "B") * b.count
-    )
+    return ids[part[2:] if len(part) > 2 and part[1] in "LR" else part[1:]] + int(part[0] == "B") * b.count
 
 
 def _cover_head(src):
@@ -85,7 +95,7 @@ def _fit_triangle_ankle(poses):
     # The paired contact solve shears the cuff nearly flat against the back.
     # Recover part of its perpendicular section while retaining the leg's roll.
     axis = unit(knee - ankle)
-    radial = np.column_stack(([1., 0., 0.], np.cross(axis, [1., 0., 0.])))
+    radial = np.column_stack(([1.0, 0.0, 0.0], np.cross(axis, [1.0, 0.0, 0.0])))
     basis = shin[:, :, :3].astype(float)
     direction = unit(basis @ axis)
     x, y = (basis @ radial).transpose(2, 0, 1)
@@ -125,9 +135,27 @@ def fit_holds(paired, src, slug):
 
 
 def _solve(
-    paired, src, slug, windows, *, wraps=None, padding=0.10, reach=27,
-    shoulders=False, pull=None, preserve=None, smoothing=1.0,
-    fade=None, wrist_margin=None, compression=None, contact_limit=None, releases=(), mobile=(),
+    paired,
+    src,
+    slug,
+    windows,
+    *,
+    wraps=None,
+    padding=0.10,
+    reach=27,
+    shoulders=False,
+    pull=None,
+    preserve=None,
+    smoothing=1.0,
+    fade=None,
+    wrist_margin=None,
+    compression=None,
+    contact_limit=None,
+    releases=(),
+    mobile=(),
+    legs=False,
+    guard_fit=False,
+    uncross=False,
 ):
     if wraps is None:
         wraps = [WRAPS[slug]] if slug in WRAPS else []
@@ -135,7 +163,17 @@ def _solve(
         pull = 32 if slug == "triangle-choke" else 14
     if wrist_margin is None:
         wrist_margin = 0.23 if slug == "double-leg-takedown" else 0.42
-    b = sc._sections(paired.b, slug)
+    b = sc._sections(paired.b, slug, legs=legs)
+    if guard_fit:
+        # In a tight guard the two calves may start on the wrong side of
+        # each other. Group the overlapping sections into one exit per actor.
+        leg_ids = np.r_[b.idx["body"][:12], b.idx["leg"]]
+        actors = {int(part[0] == "B") for part, *_ in [*windows, *mobile]}
+        chosen = np.concatenate([leg_ids + actor * b.count for actor in actors])
+        mask = np.isin(b.pairs, chosen).any(1)
+        b.actions = [b.actions[k] for k in np.flatnonzero(mask)]
+        for name in ("pairs", "margins", "kinds", "panel", "hand"):
+            setattr(b, name, getattr(b, name)[mask])
     b.margins = b.margins.copy()
     start = max(min(a for _, _, a, _ in windows) - 12, 0)
     stop = min(max(z for _, _, _, z in windows) + 13, len(src))
@@ -148,19 +186,20 @@ def _solve(
     # Quick posts need a shorter approach and release than a sustained lock.
     if fade is None:
         fade = 5 if slug in {"double-leg-takedown", "guillotine-choke"} else 10
-    for hand, other, a, z in windows:
+    for limb, other, a, z in windows:
         w = tc.ease(time, a - fade, a) * tc.ease(time, z + fade, z)
-        for part in (hand, other):
-            if part[1] in "LR" and part[2:] not in ("ankle", "thigh", "foot"):
+        for part in (limb,) if legs else (limb, other):
+            if part[1] in "LR" and (legs or part[2:] not in ("ankle", "thigh", "foot")):
                 k = 2 * int(part[0] == "B") + int(part[1] == "R")
                 used[:, k] = np.maximum(w, used[:, k])
-        first, second = _groups(b, hand + "hand"), _groups(b, other)
+        first = _groups(b, limb if legs else limb + "hand")
+        second = _groups(b, other) if other != "mat" else [-1]
         on = (np.isin(i, first) & np.isin(j, second)) | (np.isin(j, first) & np.isin(i, second))
         if not on.any():
-            raise ValueError((slug, hand, other))
+            raise ValueError((slug, limb, other))
         b.margins[on] = reach
         targets.append((on, w))
-    # Let a compressed wrist yield without giving it a grip of its own.
+    # Let the opposite limb yield without adding a second target.
     for hand, a, z in mobile:
         k = 2 * int(hand[0] == "B") + int(hand[1] == "R")
         w = tc.ease(time, a - fade, a) * tc.ease(time, z + fade, z)
@@ -172,22 +211,24 @@ def _solve(
         left = _groups(b, actor + "Lhand")
         right = _groups(b, actor + "Rhand")
         on = (np.isin(i, left) & np.isin(j, right)) | (np.isin(i, right) & np.isin(j, left))
-        b.margins[on] = np.maximum(8., b.margins[on])
+        b.margins[on] = np.maximum(8.0, b.margins[on])
         clearances.append((on, (time >= first) & (time <= last)))
     # For a long reach let the shoulder follow its elbow and wrist.
-    # Feet, knees and torso stay on the original trajectories.
+    # Leg passes move knees and ankles only. All grip controls stay fixed.
     controls = 3 if shoulders else 2
-    sel = np.array([(k // 2) * tc.N + (k % 2) * 3 + 6 - controls + q for k in range(4) for q in range(controls)])
-    all_links = sparse.kron(
-        sparse.eye(length), np.kron(np.eye(2 * tc.N)[:, sel], np.eye(3)), format="csc"
+    sel = np.array(
+        [(k // 2) * tc.N + (k % 2) * 3 + 6 - controls + q for k in range(4) for q in range(controls)]
     )
-    moved = np.repeat(used.reshape(-1) > 0, 3*controls)
+    if legs:
+        sel = np.r_[9:13, tc.N + 9 : tc.N + 13]
+    all_links = sparse.kron(sparse.eye(length), np.kron(np.eye(2 * tc.N)[:, sel], np.eye(3)), format="csc")
+    moved = np.repeat(used.reshape(-1) > 0, 3 * controls)
     link = all_links[:, moved]
     cost = link.T @ tc.penalty(length) @ link * smoothing
     x = np.zeros(link.shape[1])
     raw = ~b.panel.any(1) | (b.kinds == "mat") | b.hand | b.panel.all(1)
     wrist = np.isin(b.pairs % b.count, np.r_[b.idx["p0"][1:3], b.idx["p1"][1:3]]).any(1)
-    weight = (np.repeat(1 - used, 3*controls, axis=1).ravel()[moved]) ** 3
+    weight = (np.repeat(1 - used, 3 * controls, axis=1).ravel()[moved]) ** 3
     # Ease displacement back to zero outside each hold.
     cost += sparse.diags(70 * weight)
     active = np.repeat(used[:, :, None], controls, axis=-1).reshape(length, -1)
@@ -195,10 +236,15 @@ def _solve(
     # of this take. Fixed surfaces can already be closer than 1 mm.
     if preserve is not None:
         base_gap = np.full((length, len(b.actions)), 0.42, "f")
-    for step in range(17):
+    if uncross:
+        seed = copy.copy(b)
+        seed.kinds = np.where(b.kinds == "cross", "pair", "safe")
+        seed.region = b.pairs[:, 0] // b.count
+    iterations = 21 if uncross else 18 if guard_fit else 17
+    for step in range(iterations):
         d = (link @ x).reshape(length, 2, tc.N, 3)
         m = tc.deform(ref, d)
-        h = b.detect(m, refine=4)
+        h = seed.seed(m) if uncross and step < 3 else b.detect(m, refine=4)
         if step >= 4:
             cloth = tc.draped(b, m, slug, start)
             surfaces = [h[raw[h["pair"]]], cloth]
@@ -241,6 +287,8 @@ def _solve(
             # a wrist or another hand instead of the jacket or trousers.
             keep = np.minimum(margin, base_gap[at])
             margin = keep if preserve == "all" else np.where(wrist[h["pair"]], margin, keep)
+        if guard_fit or uncross:
+            margin[b.kinds[h["pair"]] == "cross"] = 0.11
         for on, released in clearances:
             free = on[h["pair"]] & released[h["f"]]
             margin[free] = 2.0
@@ -248,8 +296,11 @@ def _solve(
         rows.add(h["f"][close], jac[close], h["n"][close], (margin - gap)[close], 2.5)
         tc.limits(m, d, rows, loss)
         paired.cloth.fit(rows, m)
+        # Ease out the attraction once the overlapping legs separate.
+        # Keep the clearance constraints active as the fabric settles.
+        settle = max(0.01, 0.55 ** (step - 10)) if uncross and step >= 11 else 1.0
         for on, w in targets:
-            # Follow the closest points as the fingers roll across the target.
+            # Follow the closest points as the limb rolls across the target.
             select = np.flatnonzero(on[h["pair"]] & (w[h["f"]] > 0))
             order = select[gap[select].argsort()]
             take = order[np.unique(h["f"][order], return_index=True)[1]]
@@ -258,20 +309,39 @@ def _solve(
                 keys,
                 jac[take],
                 h["n"][take],
-                0.13 - gap[take],
-                pull * w[keys] ** 2,
+                np.where(b.kinds[h["pair"][take]] == "mat", -2.35, 0.13) - gap[take],
+                pull * w[keys] ** 2 * settle,
             )
-            if contact_limit is not None:
+            if contact_limit is not None and settle == 1:
                 # Limit separation only inside the hold, never during the
                 # approach or release. Skin clearance still takes priority.
-                lock = take[w[keys] >= 1]
-                rows.add(h["f"][lock], jac[lock], -h["n"][lock], gap[lock] - contact_limit, .2)
+                lock = take[(w[keys] >= 1) & (b.kinds[h["pair"][take]] != "mat")]
+                rows.add(h["f"][lock], jac[lock], -h["n"][lock], gap[lock] - contact_limit, 0.2)
         worst = (margin - gap).max(initial=0)
-        if step >= 8 and worst < 0.06:
+        # On a crossed leg the supporting cells can overlap slightly even
+        # when the underlying triangles clear. The guard pass also checks
+        # the ankle seam after fitting its shin. Never accept a deep overlap.
+        settled = (guard_fit or (uncross and worst < 0.25)) and step == iterations - 1
+        if step >= 8 and (worst < 0.06 or settled):
             result = src.copy()
             result[start:stop] = m
             return result
         change = tc.advance(cost, x, rows, loss, min(11, step + 1)) - x
         size = np.linalg.norm((link @ change).reshape(length, -1, 3), axis=-1).max(1)
-        x += change * np.repeat(np.minimum(1, 3 / np.maximum(0.01, size)), 12*controls)[moved]
+        x += change * np.repeat(np.minimum(1, 3 / np.maximum(0.01, size)), 12 * controls)[moved]
     raise ValueError(f"{slug} unresolved at {time[h['f'][(margin - gap).argmax()]]}")
+
+
+def fit_legs(paired, src, slug, windows, **overrides):
+    """Fit knee and ankle controls on the original frame clock, in centimetres."""
+    options = {
+        "legs": True,
+        "fade": 4,
+        "smoothing": 0.85,
+        "reach": 36,
+        "pull": 34,
+        "preserve": "all",
+        "wraps": [],
+        "contact_limit": 0.75,
+    }
+    return _solve(paired, src, slug, windows, **dict(options, **overrides))

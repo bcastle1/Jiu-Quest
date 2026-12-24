@@ -92,12 +92,13 @@ def main():
     from gi_grips import Grips
     from gi_hair import PairedHair
     from gi_self_contact import clear_arms
+    from grip_transfers import fit_transfers
     from guillotine_grip import fit_guillotine
     from kimura_grip import fit as fit_kimura_grip
+    from leg_contacts import fit_legs_and_feet
     from library_parts import build_wardrobe, publish
     from library_style import add_eyes
     from rear_choke_grip import fit_rear_choke
-    from grip_transfers import fit_transfers
     from source_holds import follow_source
     from technique_contacts import PairedContacts
     from technique_holds import fit_holds
@@ -122,7 +123,7 @@ def main():
     draped = PairedSleeves(rig, grip_surfaces["draped"], faces)
     cloth_grips = Grips(rig, draped, DATA / "Wardrobe", contact)
     print(f"Packed {len(inventory)} wardrobe parts", flush=True)
-    for row in studies + [dict(slug=MOUNT, title="Straight Arm Lock")]:
+    for row in studies + [{"slug": MOUNT, "title": "Straight Arm Lock"}]:
         slug = row["slug"]
         motion = rig.palette() if slug == MOUNT else np.load(MOTIONS / (slug + ".npy"), allow_pickle=False)
         if slug != MOUNT and len(motion) != row["frames"]:
@@ -178,6 +179,7 @@ def main():
             palette = fit_guillotine(rig, opponents, palette, motion)
         palette = follow_source(rig, opponents, palette, slug, motion)
         palette = fit_transfers(opponents, palette, slug)
+        palette = fit_legs_and_feet(opponents, palette, slug, motion, DATA / "Wardrobe")
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

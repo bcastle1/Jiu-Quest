@@ -34,24 +34,24 @@ class _Rows(tc.Rows):
         return matrix[use], rhs[use]
 
 
-def _sections(source, slug):
+def _sections(source, slug, *, legs=False):
     b = copy.copy(source)
     b.actions = list(source.actions)
     for actor in range(2):
         start = actor * b.count
 
-        def pair(left, right, kind):
+        def pair(left, right, kind, start=start, actor=actor):
             for i, j in product(left, right):
                 b.actions.append((start + i, start + j, kind, 0.68, actor, actor, "arm", kind))
 
-        if slug in KNEE_ROOM:
+        if legs or slug in KNEE_ROOM:
             # Keep the existing leg crossing as the arm slips past the knee.
-            legs = b.idx["leg"].reshape(2, 13)
+            trousers = b.idx["leg"].reshape(2, 13)
             feet = b.idx["body"][:12].reshape(2, 6)
-            left, right = [np.r_[foot, leg[:11]] for foot, leg in zip(feet, legs)]
+            left, right = [np.r_[foot, leg[:11]] for foot, leg in zip(feet, trousers)]
             pair(left[:12], right, "cross")
             pair(left[12:], right[:12], "cross")
-            for leg in legs:
+            for leg in trousers:
                 pair(leg[:2], leg[7:11], "fold")
         for k in range(2):
             arm = b.idx[f"s{k}"]
