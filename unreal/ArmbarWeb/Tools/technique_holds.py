@@ -42,6 +42,10 @@ def _groups(b, part):
     ids = {
         "hand": group[2:],
         "wrist": group[1:4],
+        "cuff": group[1:3],
+        "ankle": b.idx["leg"][side*13:side*13+4],
+        "thigh": b.idx["leg"][side*13+5:side*13+12],
+        "belt": np.r_[b.idx["coat"][:5], b.idx["coat"][13:]],
         "upper": b.idx["s" + str(side)][2:6],
         "fore": b.idx["s" + str(side)][5:],
         "head": np.r_[b.idx["face"], b.idx["hair"]],
@@ -119,7 +123,15 @@ def fit_holds(paired, src, slug):
     return _solve(paired, src, slug, HOLDS[slug])
 
 
-def _solve(paired, src, slug, windows):
+def _solve(
+    paired, src, slug, windows, *, wraps=None, padding=0.10, reach=27,
+    shoulders=False, pull=None, preserve=None, smoothing=1.0,
+):
+    if wraps is None:
+        wraps = [WRAPS[slug]] if slug in WRAPS else []
+    if pull is None:
+        pull = 32 if slug == "triangle-choke" else 14
+    wrist_margin = 0.23 if slug == "double-leg-takedown" else 0.42
     b = sc._sections(paired.b, slug)
     b.margins = b.margins.copy()
     start = max(min(a for _, _, a, _ in windows) - 12, 0)
@@ -134,31 +146,36 @@ def _solve(paired, src, slug, windows):
         fade = 5 if slug in {"double-leg-takedown", "guillotine-choke"} else 10
         w = tc.ease(time, a - fade, a) * tc.ease(time, z + fade, z)
         for part in (hand, other):
-            if part[1] in "LR":
+            if part[1] in "LR" and part[2:] not in ("ankle", "thigh"):
                 k = 2 * int(part[0] == "B") + int(part[1] == "R")
                 used[:, k] = np.maximum(w, used[:, k])
         first, second = _groups(b, hand + "hand"), _groups(b, other)
         on = (np.isin(i, first) & np.isin(j, second)) | (np.isin(j, first) & np.isin(i, second))
         if not on.any():
             raise ValueError((slug, hand, other))
-        b.margins[on] = 27
+        b.margins[on] = reach
         targets.append((on, w))
-    # Keep every other joint fixed. The paired rig has three controls per
-    # arm (shoulder, elbow, wrist). Only the last two participate here.
-    sel = np.array([(k // 2) * tc.N + (k % 2) * 3 + 4 + q for k in range(4) for q in range(2)])
+    # For a long reach let the shoulder follow its elbow and wrist.
+    # Feet, knees and torso stay on the original trajectories.
+    controls = 3 if shoulders else 2
+    sel = np.array([(k // 2) * tc.N + (k % 2) * 3 + 6 - controls + q for k in range(4) for q in range(controls)])
     all_links = sparse.kron(
         sparse.eye(length), np.kron(np.eye(2 * tc.N)[:, sel], np.eye(3)), format="csc"
     )
-    moved = np.repeat(used.reshape(-1) > 0, 6)
+    moved = np.repeat(used.reshape(-1) > 0, 3*controls)
     link = all_links[:, moved]
-    cost = link.T @ tc.penalty(length) @ link
+    cost = link.T @ tc.penalty(length) @ link * smoothing
     x = np.zeros(link.shape[1])
     raw = ~b.panel.any(1) | (b.kinds == "mat") | b.hand | b.panel.all(1)
     wrist = np.isin(b.pairs % b.count, np.r_[b.idx["p0"][1:3], b.idx["p1"][1:3]]).any(1)
-    weight = (np.repeat(1 - used, 6, axis=1).ravel()[moved]) ** 3
+    weight = (np.repeat(1 - used, 3*controls, axis=1).ravel()[moved]) ** 3
     # Ease displacement back to zero outside each hold.
     cost += sparse.diags(70 * weight)
-    active = np.repeat(used[:, :, None], 2, axis=-1).reshape(length, -1)
+    active = np.repeat(used[:, :, None], controls, axis=-1).reshape(length, -1)
+    # Keep pre-existing close contacts within the validated clearance
+    # of this take. Fixed surfaces can already be closer than 1 mm.
+    if preserve is not None:
+        base_gap = np.full((length, len(b.actions)), 0.42, "f")
     for step in range(17):
         d = (link @ x).reshape(length, 2, tc.N, 3)
         m = tc.deform(ref, d)
@@ -166,12 +183,14 @@ def _solve(paired, src, slug, windows):
         if step >= 4:
             cloth = tc.draped(b, m, slug, start)
             surfaces = [h[raw[h["pair"]]], cloth]
-            if slug in WRAPS and start <= WRAPS[slug][2]:
-                left, a, z = WRAPS[slug]
+            for left, a, z in wraps:
+                a, z = max(a, start), min(z, stop - 1)
+                if z < a:
+                    continue
                 padded = _wrist_contacts(b, m[a - start : z + 1 - start], left=left)
                 padded["f"] += a - start
-                # Padded surfaces need only the ordinary cloth clearance.
-                padded["gap"] += np.where(wrist[padded["pair"]], 0.32, 0)
+                # Measure the rounded wrist as well as the base skin.
+                padded["gap"] += np.where(wrist[padded["pair"]], round(0.42 - padding, 3), 0)
                 surfaces.append(padded)
             h = np.concatenate(surfaces)
         jac = b.jac(h)
@@ -184,8 +203,19 @@ def _solve(paired, src, slug, windows):
         margin = np.where(
             b.kinds[h["pair"]] == "mat",
             -2.48,
-            np.where(wrist[h["pair"]], 0.23 if slug == "double-leg-takedown" else 0.42, 0.10),
+            np.where(wrist[h["pair"]], wrist_margin, 0.10),
         )
+        if preserve is not None:
+            at = h["f"], h["pair"]
+            if step == 0:
+                clearance = gap - 0.002
+                if preserve == "draped":
+                    clearance = np.maximum(0.065, clearance)
+                np.minimum.at(base_gap, at, clearance)
+            # Keep full wrist clearance when the hand closes around
+            # a wrist or another hand instead of the jacket or trousers.
+            keep = np.minimum(margin, base_gap[at])
+            margin = keep if preserve == "all" else np.where(wrist[h["pair"]], margin, keep)
         close = gap < margin + 0.6
         rows.add(h["f"][close], jac[close], h["n"][close], (margin - gap)[close], 2.5)
         tc.limits(m, d, rows, loss)
@@ -201,7 +231,7 @@ def _solve(paired, src, slug, windows):
                 jac[take],
                 h["n"][take],
                 0.13 - gap[take],
-                (32 if slug == "triangle-choke" else 14) * w[keys] ** 2,
+                pull * w[keys] ** 2,
             )
         worst = (margin - gap).max(initial=0)
         if step >= 8 and worst < 0.06:
@@ -210,5 +240,5 @@ def _solve(paired, src, slug, windows):
             return result
         change = tc.advance(cost, x, rows, loss, min(11, step + 1)) - x
         size = np.linalg.norm((link @ change).reshape(length, -1, 3), axis=-1).max(1)
-        x += change * np.repeat(np.minimum(1, 3 / np.maximum(0.01, size)), 24)[moved]
+        x += change * np.repeat(np.minimum(1, 3 / np.maximum(0.01, size)), 12*controls)[moved]
     raise ValueError(f"{slug} unresolved at {time[h['f'][(margin - gap).argmax()]]}")

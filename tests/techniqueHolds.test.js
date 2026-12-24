@@ -52,15 +52,45 @@ test('Lion Killer closes the right hand on the inside of the left biceps', () =>
 
 // Test contact on the moving skin and gi throughout each sustained hold.
 // The frame ranges exclude the release and the transfer to the next grip.
-for (const [slug, actor, side, target, first, last] of [
+for (const [slug, actor, side, target, first, last, limit = 1.5] of [
+  ['americana-armlock', 0, 1, 'left wrist', 32, 119, 1],
+  ['americana-armlock', 0, -1, 'own left wrist', 80, 119, 1],
+  ['double-ankle-sweep', 0, 1, 'ankle', 31, 77],
+  ['double-ankle-sweep', 0, -1, 'ankle', 31, 76],
+  ['double-ankle-sweep', 0, -1, 'right wrist', 133, 144],
+  ['double-ankle-sweep', 0, -1, 'right wrist', 168, 200],
+  ['double-ankle-sweep', 0, -1, 'forearm', 132, 200],
+  ['double-leg-takedown', 0, 1, 'thigh', 33, 90],
+  ['double-leg-takedown', 0, -1, 'thigh', 33, 54],
+  ['elbow-escape-fish-hook', 0, 1, 'hands', 276, 314],
+  ['guillotine-defense', 1, 1, 'hands', 32, 138],
+  ['guillotine-defense', 0, 1, 'right wrist', 49, 138],
+  ['headlock-escape-2', 1, 1, 'hands', 0, 65],
+  ['headlock-escape-2', 0, 1, 'hands', 33, 70],
+  ['hip-toss', 0, -1, 'belt', 14, 56],
+  ['hook-sweep', 0, -1, 'ankle', 34, 60, 1],
+  ['kimura-guard', 0, 1, 'right wrist', 115, 163],
+  ['kimura-guard', 0, -1, 'own left wrist', 135, 163],
+  ['purple-omoplata', 0, 1, 'right wrist', 0, 28],
+  ['purple-omoplata', 0, -1, 'left wrist', 0, 32],
+  ['rear-naked-choke', 0, 1, 'hands', 0, 13, 2],
+  ['rear-takedown', 0, 1, 'hands', 0, 67],
+  ['standing-headlock-defense', 1, 1, 'hands', 18, 73],
+  ['straight-armlock-guard', 0, 1, 'right wrist', 102, 116],
+  ['straight-armlock-mount', 0, 1, 'right hand', 211, 289],
+  ['straight-armlock-mount', 0, 1, 'right wrist', 245, 289],
+  ['straight-armlock-mount', 0, -1, 'forearm', 210, 290],
+  ['trap-roll-punch-block', 0, 1, 'hands', 28, 57, 2],
+  ['trap-roll-punch-block', 0, 1, 'chest', 25, 57],
+  ['trap-roll-punch-block', 0, -1, 'chest', 25, 57],
   ['rear-takedown', 1, 1, 'hands', 49, 76],
   ['rear-takedown', 1, 1, 'hands', 91, 104],
   ['standing-headlock-defense', 1, 1, 'hands', 92, 144],
-  ['double-leg-takedown', 0, 1, 'hands', 170, 186],
-  ['guillotine-choke', 0, 1, 'hands', 28, 39],
+  ['double-leg-takedown', 0, 1, 'hands', 170, 196],
+  ['guillotine-choke', 0, 1, 'hands', 28, 96],
   ['guillotine-defense', 0, 1, 'wrist', 184, 210],
-  ['straight-armlock-guard', 0, -1, 'forearm', 110, 127],
-  ['straight-armlock-guard', 0, 1, 'hands', 118, 127],
+  ['straight-armlock-guard', 0, -1, 'forearm', 104, 127],
+  ['straight-armlock-guard', 0, 1, 'hands', 105, 127],
   ['trap-roll-punch-block', 0, -1, 'chest', 96, 115],
   ['trap-roll-punch-block', 0, 1, 'upper arm', 152, 167],
   ['elbow-escape-fish-hook', 0, -1, 'chest', 91, 111],
@@ -70,11 +100,19 @@ for (const [slug, actor, side, target, first, last] of [
   ['triangle-choke', 0, 1, 'hands', 240, 256],
   ['triangle-choke', 0, -1, 'head', 227, 256],
 ]) {
-  test(slug + ' maintains contact at the ' + target + ' from frame ' + first, () => {
+  test(slug + (side > 0 ? ' left hand' : ' right hand') + ' maintains contact at the ' + target + ' from frame ' + first, () => {
     const source = hand(side);
     // Test the head hold against a dressed scalp. Hair occupies space
     // between the bare face mesh and the hand.
+    const wrist = sign => mesh('body', { select: x => x*sign > 65 && x*sign < 76 });
     const other = {
+      'left wrist': () => wrist(1),
+      'own left wrist': () => wrist(1),
+      'right wrist': () => wrist(-1),
+      'right hand': () => hand(-1),
+      ankle: () => mesh('pants', { select: (x, y, z) => x*side < 0 && z < 36 }),
+      thigh: () => mesh('pants', { select: (x, y, z) => x*side < 0 && z > 47 && z < 98 }),
+      belt: () => mesh('belt'),
       hands: () => hand(-side),
       wrist: () => mesh('body', { select: x => x < -65 && x > -81 }),
       forearm: () => sleeve((x, y, z) => x < -42 && z > 120),
@@ -84,9 +122,9 @@ for (const [slug, actor, side, target, first, last] of [
     }[target]();
     checkFrames(slug, first, last, (pose, frame, label) => {
       pose(source, actor);
-      pose(other, target === 'hands' ? actor : 1-actor);
+      pose(other, target === 'hands' || target.startsWith('own ') ? actor : 1-actor);
       assert.ok(!crosses(source, other), label + ' crossed the ' + target);
-      assert.ok(touches(source, other, 1.5), label + ' lost contact at the ' + target);
+      assert.ok(touches(source, other, limit), label + ' lost contact at the ' + target);
     });
   });
 }

@@ -6,8 +6,8 @@
     "fps": 24,
     "frames": 321,
     "durationSeconds": 13.375,
-    "bytes": 4442540,
-    "sha256": "ea3a974260ff6428e813ab07a0b7667715eafb0e5ea341e7550fdf228d5b4ad0",
+    "bytes": 4438450,
+    "sha256": "9a81fb966900618a7a8938e22c578eb7d89c5fe3aa5276f5dcd4427c9eae80a7",
     "posterBytes": 43716,
     "posterSha256": "66091b64ed598b1e021d137ad8ded8b6580041a8ff7c951d61ce62144ebf32f0"
   },
@@ -18,8 +18,8 @@
     "fps": 24,
     "frames": 321,
     "durationSeconds": 13.375,
-    "bytes": 4533655,
-    "sha256": "ea941353b34512584bbc32b1b04b9ab9465196cb44154a7a17d00141afdd4d2c",
+    "bytes": 4527113,
+    "sha256": "961b685895aa12fa12ece870d44ce1e28d598ccf8b3b3a38bf9ffd36c8ebce40",
     "posterBytes": 43100,
     "posterSha256": "df50df038bd3a1f1b4ab72f28bdcc1484c817703c69da92ff49bb2a65f16a001"
   }

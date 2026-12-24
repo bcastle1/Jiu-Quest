@@ -33,7 +33,7 @@ const workflow = readFileSync('.github/workflows/deploy-pages.yml', 'utf8').repl
 
 test('routine releases run the essential tests and package the verified site only once', () => {
   assert.match(workflow, /full_checks:[\s\S]*?type: boolean\s+default: false/);
-  assert.ok(workflow.includes('if: ${{ !inputs.full_checks }}\n        run: node --test tests/outcome.test.js tests/storage.test.js'));
+  assert.ok(workflow.includes('if: ${{ !inputs.full_checks }}\n        run: node --test tests/outcome.test.js tests/arenaEligibility.test.js tests/arenaExchange.test.js tests/storage.test.js'));
   for (const command of ['pnpm test\n', 'pnpm exec playwright install', 'pnpm test:browser']) {
     const step = workflow.split('      - name: ').find(part => part.includes(command));
     assert.ok(step?.includes('if: inputs.full_checks\n'), command);

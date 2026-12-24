@@ -92,10 +92,12 @@ def main():
     from gi_grips import Grips
     from gi_hair import PairedHair
     from gi_self_contact import clear_arms
+    from guillotine_grip import fit_guillotine
     from kimura_grip import fit as fit_kimura_grip
     from library_parts import build_wardrobe, publish
     from library_style import add_eyes
     from rear_choke_grip import fit_rear_choke
+    from source_holds import follow_source
     from technique_contacts import PairedContacts
     from technique_holds import fit_holds
     from technique_wrist_grips import fit_wrist_grips
@@ -171,6 +173,9 @@ def main():
             palette = fit_kimura_grip(rig, opponents, palette)
         palette = fit_wrist_grips(rig, opponents, palette, slug)
         palette = fit_holds(opponents, palette, slug)
+        if slug == "guillotine-choke":
+            palette = fit_guillotine(rig, opponents, palette, motion)
+        palette = follow_source(rig, opponents, palette, slug)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

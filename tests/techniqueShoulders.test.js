@@ -82,6 +82,6 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
       assert.ok(change > .3 && change < 4.5, slug + ' role ' + actor + ' drop change ' + change);
     }
   }
-  // Includes the Triangle Choke right ankle fit, paired grips, gaze and hair clearance.
-  assert.equal(tracks.digest('hex'), 'd14db6f6839997df612b1bc11fb6c48ad028b659dba0f82af314638c701e7444');
+  // Includes the Triangle Choke right ankle fit, sustained RotoEdge grips, gaze and hair clearance.
+  assert.equal(tracks.digest('hex'), '61e99636a92b97de7159e24c54adfe0d9bcda20fa1ee6c5e715700e137c33e9c');
 });
