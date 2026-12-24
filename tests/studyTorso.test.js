@@ -42,9 +42,9 @@ test('the gi follows the ribs into the belt and opens over the hips', () => {
   assert.ok(span(ribs, 'x') > band * 1.1 && span(chest, 'x') > span(ribs, 'x') * 1.1);
 });
 
-// Measure across the local spine, even when a fighter turns or bows.
-function posedWidth(rows, pose, spine) {
-  const i = spine * 12, dx = pose[i], dy = pose[i+4], dz = pose[i+8];
+// Follow the joint's local axis even when a fighter turns, bows or lies down.
+function posedInterval(rows, pose, joint, axis) {
+  const i = joint * 12 + axis, dx = pose[i], dy = pose[i+4], dz = pose[i+8];
   let lo = Infinity, hi = -Infinity;
   for (const { x, y, z, joints, weights } of rows) {
     let lateral = 0;
@@ -59,8 +59,63 @@ function posedWidth(rows, pose, spine) {
     lo = Math.min(lo, lateral);
     hi = Math.max(hi, lateral);
   }
-  return (hi-lo) / Math.hypot(dx, dy, dz);
+  const length = Math.hypot(dx, dy, dz);
+  return [lo / length, hi / length];
 }
+
+function posedWidth(rows, pose, joint, axis = 0) {
+  const [lo, hi] = posedInterval(rows, pose, joint, axis);
+  return hi - lo;
+}
+
+test('both legs retain depth from the upper thigh to the calf through all stances and techniques', () => {
+  // A straight rest mesh can pass the taper checks even when blending the
+  // thigh and shin across too many rows collapses the raised leg in half.
+  const cloth = section(load(assets.pants), 30, 80);
+  const bands = [];
+  for (const [side, thigh] of [[1, 55], [-1, 60]]) {
+    for (const [z, joint, minimum] of [[32, thigh + 1, 14], [59, thigh, 17], [73, thigh, 19]]) {
+      const rows = cloth.filter(v => side * v.x > 0 && v.z >= z && v.z < z + 4);
+      assert.ok(rows.length > 30);
+      bands.push({ rows, joint, z, minimum });
+    }
+  }
+  const takes = Object.entries(assets).filter(([name]) => name.startsWith('take-'));
+  assert.ok(takes.length >= 20);
+  for (const [name, file] of [...takes, ...Object.entries(stances.files)]) {
+    const data = load(file);
+    const paired = name.startsWith('take-');
+    const offset = paired ? 104 + 16 * data.readUInt32LE(8) : 0;
+    const stride = (paired ? 134 : 67) * 12;
+    const poses = new Float32Array(data.buffer, data.byteOffset + offset, (data.length - offset) / 4);
+    for (let start = 0; start < poses.length; start += stride) {
+      for (let role = 0; role < (paired ? 2 : 1); role++) {
+        const pose = poses.subarray(start + role * 65 * 12);
+        for (const { rows, joint, z, minimum } of bands) {
+          const depth = posedWidth(rows, pose, joint, 1);
+          assert.ok(depth > minimum, `${name} frame ${start/stride}, role ${role}, joint ${joint} at ${z} cm collapsed to ${depth} cm`);
+        }
+      }
+    }
+  }
+});
+
+test('the rear jacket hem covers the centre of the seat in a wide mount', () => {
+  // The blue front panel used to show between the white trousers here.
+  // Compare the two rear edges along the moving pelvis, independent of camera.
+  const rear = v => Math.abs(v.x) < 5 && v.y < -43;
+  const hem = section(jacket, 78, 86).filter(rear);
+  const seat = section(load(assets.pants), 78, 86).filter(rear);
+  assert.ok(hem.length > 50 && seat.length > 5);
+  const data = load(assets['take-trap-roll-punch-block']);
+  const start = data.byteOffset + 104 + 16 * data.readUInt32LE(8);
+  for (let frame = 78; frame <= 90; frame++) {
+    const pose = new Float32Array(data.buffer, start + (frame * 134 + 65) * 48, 65 * 12);
+    const [edge] = posedInterval(hem, pose, 1, 2);
+    const [seam] = posedInterval(seat, pose, 1, 2);
+    assert.ok(edge < seam, 'exposed seat at frame ' + frame);
+  }
+});
 
 test('the belt hugs the narrower waist through every starting stance and the bow', () => {
   for (const [name, file] of Object.entries(stances.files)) {

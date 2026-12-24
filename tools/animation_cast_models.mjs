@@ -654,7 +654,11 @@ function fitChokeJacket(target, i, point, attacker, sleeveToBind) {
     }
     const waist = .2 * ease(y, .31, .46);
     const chest = (.42 + .18 * ease(x, .11, .20)) * ease(y, .51, .63);
-    return -(waist + chest) * (1 - ease(y, .72, .82)) * Math.max(0, z + .11);
+    // The held grip presses the lapel against the upper back. Gather
+    // only this front panel, leaving the shoulders and belt in place.
+    const lapel = .04 * ease(x, -.12, -.02) * ease(-x, -.24, -.15) *
+      ease(y, .28, .38) * ease(-y, -.64, -.54) * ease(z, -.18, -.07);
+    return -(waist + chest) * (1 - ease(y, .72, .82)) * Math.max(0, z + .11) - lapel;
   }
   const shift = offset(x, y, z);
   if (Math.abs(shift) < 1e-7) return;
