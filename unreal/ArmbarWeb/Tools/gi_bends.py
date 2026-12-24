@@ -75,6 +75,59 @@ def knee_weights(rig, position, joints, weights):
         _assign(joints, weights, band, chain, mass)
 
 
+def fold_trousers(position, joints, weights):
+    """Let the rear cotton panels fold together without pulling in the hem."""
+    import json
+    from pathlib import Path
+    from scipy.spatial.distance import cdist
+
+    def ease(t):
+        t = np.clip(t, 0, 1)
+        return t*t*(3 - 2*t)
+
+    x, y, z = position.T
+    d = 51.2368 - z
+    t = d / np.where(d > 0, 28, 15.7)
+    # Leave the kneecap, side seams, lined ankle and seat on their controls.
+    # Behind the knee, share a longer crease over the thigh and shin.
+    fold = ease((np.abs(d) - 1.9) / 5) * ease((-y - 36.31 - .064*d - .5) / 5)
+    new_joints, new_weights = joints.copy(), weights.copy()
+    for side, chain in zip((1, -1), LEGS):
+        use = (abs(t) < 1) & (x*side > .15) & (fold > 0)
+        source = np.column_stack([(weights[use] * (joints[use] == k)).sum(1) for k in chain])
+        source[:, -1] += np.maximum(1 - source.sum(1), 0)
+        u = t[use]
+        calf = .5 + .5*u*(.73 + .27*u*u)
+        target = np.zeros_like(source)
+        target[:, 0], target[:, -1] = 1 - calf, calf
+        mass = np.maximum(source + (target - source) * fold[use, None], 0)
+        order = np.argsort(-mass, axis=1)[:, :4]
+        value = np.take_along_axis(mass, order, axis=1)
+        new_joints[use] = np.asarray(chain)[order]
+        new_weights[use] = value / value.sum(1, keepdims=True)
+
+    # The mask stores how much of the new fold fits at each pressure point
+    # on the shared mesh. It was measured against partner, hand and mat
+    # contact planes over the 20 takes. Fade each stop out over 4 cm so
+    # both sides of a duplicated UV seam receive the same correction.
+    stops = json.loads(Path(__file__).with_name("gi_knee_relief.json").read_text(encoding="ascii"))
+    points = position[np.array(list(stops), int)]
+    affected = np.flatnonzero((z > 22) & (z < 67))
+    influence = np.maximum(0, 1 - cdist(position[affected], points) / 4)
+    blend = 1 - np.max(influence * (1 - np.array(list(stops.values()))), axis=1)
+    for i, amount in zip(affected, blend):
+        if amount <= .001:
+            continue
+        mass = np.zeros(65)
+        np.add.at(mass, new_joints[i], new_weights[i] * amount)
+        np.add.at(mass, joints[i], weights[i] * (1 - amount))
+        if np.count_nonzero(mass > 1e-5) > 4:
+            continue
+        ids = np.argsort(-mass)[:4]
+        joints[i] = ids
+        weights[i] = mass[ids] / mass[ids].sum()
+
+
 def _rotation(matrix):
     # Closest rigid orientation. Strip limb-length scaling before bisecting
     # the turn, otherwise limb extension would skew the fabric.

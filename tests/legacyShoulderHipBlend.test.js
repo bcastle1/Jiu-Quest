@@ -32,7 +32,7 @@ test('both legacy athletes wear the tapered jacket, matching belt and folded gi 
     fitLegacyKnees(source);
     const fitted = fitLegacyShouldersAndHips(unpackGlb(Buffer.from(source.bytes)), opening);
     for (const model of [source, fitted]) fitLegacyElbows(model);
-    for (const name of ['GiJacket', 'GiPantsMesh', 'Belt']) {
+    for (const name of ['GiJacket', 'GiPantsMesh', 'Belt', 'BeltStripe_1', 'BeltStripe_2', 'BeltStripe_3', 'BeltStripe_4']) {
       const ref = garment(opening, 'Upper' + name);
       for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
         const label = move + ' ' + role + name;
@@ -51,15 +51,17 @@ test('both legacy athletes wear the tapered jacket, matching belt and folded gi 
         for (let i = 0; i < count; i++) {
           const x = Math.abs(ref.POSITION[3*i]), y = ref.POSITION[3*i+1], z = ref.POSITION[3*i+2];
           const arm = name === 'GiJacket' && y > 1.21 && x < .33;
-          const hip = y >= .69 && y <= .962;
-          const torso = y > .83 && y < 1.33 && x < .24;
+          const hip = y >= .69 && y <= 1.14;
+          const tucked = name === 'GiPantsMesh' && y > .69 && y < .88 && x < .17;
+          const tail = name.startsWith('Belt') && y < 1 && z > -.22;
+          const torso = tail || (y > .83 && y < 1.33 && x < .24);
           const leg = name === 'GiPantsMesh' && y >= .27 && y <= .83;
           // The buried sleeve extends behind both lapels. The folded lower
           // panels carry fitted normals up to the chest.
           p.fromArray(g.NORMAL,3*i);
           const turned = p.distanceTo(q.fromArray(initial.NORMAL,3*i)) > 1e-5;
           collar[i] = arm && x < .12 && y > 1.28 && z > -.39 && !turned;
-          const fixed = name === 'Belt' || (!arm && !hip) || collar[i];
+          const fixed = (!arm && !hip) || collar[i];
           let sum = 0;
           for (let k = 4*i; k < 4*i + 4; k++) {
             const j = g.JOINTS_0[k], w = g.WEIGHTS_0[k];
@@ -71,6 +73,11 @@ test('both legacy athletes wear the tapered jacket, matching belt and folded gi 
               let match = 0;
               for (let slot = 4*i; slot < 4*i+4; slot++) {
                 if (ref.JOINTS_0[slot] === j) match += ref.WEIGHTS_0[slot];
+              }
+              if (tail) {
+                const pull = ref.WEIGHTS_0.subarray(4*i,4*i+4).reduce((sum, value, n) =>
+                  sum + ([55,60].includes(ref.JOINTS_0[4*i+n]) ? value : 0), 0);
+                match *= [55,60].includes(j) ? .30 : 1 + .70*pull/(1-pull);
               }
               if (Math.abs(match - w) > 1e-6) assert.fail(label + ' opening weight mismatch at vertex ' + i);
             }
@@ -109,15 +116,18 @@ test('both legacy athletes wear the tapered jacket, matching belt and folded gi 
             calf.after.expandByPoint(p.applyMatrix4(toOpening));
           }
           if (delta > 0 && torso) {
-            assert.ok(delta < .045, label);
+            assert.ok(delta < (tail ? .11 : tucked ? .07 : .045), label);
             tapered++;
           } else if (delta > 0) {
-            assert.ok(leg && delta < .035, label);
+            assert.ok(leg && delta < (tucked ? .07 : .035), label);
             if (y > .74) seat++;
           }
         }
         assert.deepEqual(bounds.min.toArray(), g.bounds.min, label);
         assert.deepEqual(bounds.max.toArray(), g.bounds.max, label);
+        // Rank stripes are entirely on the hanging tail. Their positions,
+        // normals and skinning must match the fitted opening like the knot.
+        if (name.startsWith('BeltStripe_')) continue;
         const widthRatio = newBand.getSize(p).x / oldBand.getSize(q).x;
         assert.ok(widthRatio > .79 && widthRatio < .84, label + ' waist ' + widthRatio);
         if (name === 'GiJacket') {
@@ -125,10 +135,6 @@ test('both legacy athletes wear the tapered jacket, matching belt and folded gi 
           assert.deepEqual(g.bounds, original.bounds, label);
         } else if (name === 'Belt') {
           assert.ok(!shoulder && !seat && tapered > 1000, label);
-          for (let i = 1; i <= 4; i++) {
-            const stripe = role + 'BeltStripe_' + i;
-            assert.deepEqual(garment(fitted, stripe).POSITION, garment(raw, stripe).POSITION);
-          }
         } else {
           assert.ok(seat > 100 && !shoulder && tapered > 900 && folds > 1000, label);
           for (const calf of calves) {

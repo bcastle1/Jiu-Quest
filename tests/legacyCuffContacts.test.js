@@ -241,6 +241,7 @@ test('opponents clear one another at the tightest Classic contacts and during tr
   const shin = side => ['GiPantsMesh', (x, y) => side * x > 0 && y < .55];
   const thigh = side => ['GiPantsMesh', (x, y) => side * x > 0 && y > .45];
   const torso = ['GiJacket', x => Math.abs(x) < .22];
+  const belt = ['Belt', () => true];
   const ref = new Map();
   // Zero-based key numbers. Fractional keys exercise the player's interpolation.
   const contacts = [
@@ -252,6 +253,9 @@ test('opponents clear one another at the tightest Classic contacts and during tr
     ['guard_pass', [0], shin(-1), shin(1)],
     ['mount', [44], shin(-1), shin(1)],
     ['rear_naked_choke', [0, 34, 66.5, 87, 119], torso, torso],
+    ['rear_naked_choke', [0, 68], belt, belt],
+    ['rear_naked_choke', [0, 68], belt, ['GiJacket', (x,y) => y < 1.17]],
+    ['rear_naked_choke', [0, 68], belt, ['GiPantsMesh', (x,y) => y > .65]],
     ['reset_neutral', [13], hand(-1), hand(1)],
     ['side_control', [0], torso, thigh(-1)],
     ['single_leg', [36, 37.5], sleeve(-1), hand(1)],
@@ -271,6 +275,76 @@ test('opponents clear one another at the tightest Classic contacts and during tr
       const world = clip.sample(clip.subframeTimes[4 * key]);
       const [a, b] = regions.map(pose => pose(world));
       assert.ok(!intersects(a, b), `${move} opponent collision at key ${key}`);
+    }
+  }
+});
+
+test('Classic trouser panels turn without folding through themselves on deeply flexed knees', () => {
+  const { positions, normals } = mesh(opening, 'UpperGiPantsMesh');
+  for (const [move, keys] of [
+    ['armbar', [35, 56.5, 77]], ['double_leg', [43, 60.5, 74, 82, 103]],
+    ['trap_roll_escape', [0, 48.5, 137, 149]], ['rear_naked_choke', [0, 67.5]],
+    ['triangle_choke', [0, 34.5, 61, 92]],
+  ]) {
+    const { model, clip } = published(move);
+    const frames = keys.map(key => clip.sample(clip.subframeTimes[4*key]));
+    for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
+      const pants = mesh(model, role + 'GiPantsMesh');
+      for (const side of [-1, 1]) {
+        // Separate the outer cloth from the lining with the radial normal.
+        // Include both the inside of the knee and the front of the shin.
+        const knee = patch(pants, positions, (x, y, z, i) =>
+          side*x > 0 && y > .23 && y < .69 &&
+          (x - side*.114)*normals[3*i] + (z + .39)*normals[3*i+2] > 0);
+        for (const [k, world] of frames.entries()) {
+          const pose = pants.bones.map(({ id, bind }) => world[id].clone().multiply(bind));
+          assert.ok(!folded(knee(pose)), move + ' ' + role + side + ' frame ' + keys[k]);
+        }
+      }
+    }
+  }
+});
+
+test('Classic keeps the wrap and both belt tails outside the gi while grappling', () => {
+  const belt = mesh(opening, 'UpperBelt').positions;
+  const jacket = mesh(opening, 'UpperGiJacket').positions;
+  const pants = mesh(opening, 'UpperGiPantsMesh').positions;
+  for (const [move, key] of [['armbar', 35], ['trap_roll_escape', 104.5],
+    ['rear_naked_choke', 68], ['triangle_choke', 103.5]]) {
+    const { model, clip } = published(move);
+    const world = clip.sample(clip.subframeTimes[4*key]);
+    for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
+      const wrap = mesh(model, role + 'Belt');
+      const pose = wrap.bones.map(({ id, bind }) => world[id].clone().multiply(bind));
+      const band = patch(wrap, belt, () => true)(pose);
+      for (const [name, positions] of [['GiJacket', jacket], ['GiPantsMesh', pants]]) {
+        const waist = patch(mesh(model, role + name), positions, (x,y) => y > .65 && y < 1.17);
+        assert.ok(!intersects(band, waist(pose)), move + ' ' + role + name + ' at ' + key);
+      }
+    }
+  }
+});
+
+test('Classic keeps crossed feet clear of the opposite shin and pant leg', () => {
+  const pants = mesh(opening, 'UpperGiPantsMesh').positions;
+  const body = mesh(opening, 'UpperBody').positions;
+  for (const [move, role, keys] of [
+    ['armbar', 'JQ_Attacker_', [0, 31.5, 45, 77]],
+    ['triangle_choke', 'JQ_Attacker_', [0, 35, 45.5, 80]],
+    ['trap_roll_escape', 'JQ_Defender_', [143, 146.5, 149]],
+  ]) {
+    const { model, clip } = published(move);
+    const legs = mesh(model, role + 'GiPantsMesh'), feet = mesh(model, role + 'Body');
+    const sides = [-1,1].map(side => [
+      patch(legs, pants, (x,y) => side*x > 0 && y < .65),
+      patch(feet, body, (x,y) => side*x > 0 && y < .26),
+    ]);
+    for (const key of keys) {
+      const world = clip.sample(clip.subframeTimes[4*key]);
+      const pose = legs.bones.map(({ id, bind }) => world[id].clone().multiply(bind));
+      for (const left of sides[0]) for (const right of sides[1]) {
+        assert.ok(!intersects(left(pose),right(pose)), move + ' at ' + key);
+      }
     }
   }
 });

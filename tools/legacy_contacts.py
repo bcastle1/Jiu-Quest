@@ -3,7 +3,8 @@
 From game/, run python tools/legacy_contacts.py in a C++ compiler shell.
 Supply one or more motion names to update only those tracks. Use --check
 to sample the published, quantized tracks at quarter-key intervals.
-The Vite build needs only the JSON cache, never Python or the solver.
+For small cloth edits use --refit with the existing tracks and verify with
+--check. The Vite build needs only the JSON cache, never Python or the solver.
 """
 
 import argparse
@@ -86,7 +87,7 @@ native = library()
 extra = {
     "triangle_choke": list(range(21, 50)),
     "double_leg": list(range(68, 105)),
-    "trap_roll_escape": list(range(135, 150 - 1)),
+    "trap_roll_escape": [*range(85, 108), *range(135, 149)],
     "armbar": list(range(7, 15)),
     "single_leg": list(range(30, 45)),
 }
@@ -338,6 +339,16 @@ class Scene:
         pairs = [
             (i, j) for i in range(self.count) for j in range(self.count, 2 * self.count)
         ]
+        # Check each foot and shin against the opposite leg of the same
+        # athlete. Stop below the thigh to exclude the shared seat seam.
+        legs = []
+        for side in (0, 100):
+            cells_on_leg = [f"Body{side + k}" for k in (20, 21)] + [
+                f"GiPantsMesh{side + k}" for k in range(1, 6)
+            ]
+            legs.append([self.labels.index(key) for key in cells_on_leg])
+        for actor in (0, self.count):
+            pairs.extend((actor + i, actor + j) for i in legs[0] for j in legs[1])
         self.pairs = np.array(pairs + [(i, -1) for i in range(2 * self.count)], "i4")
         self.axes = axes(48)
         self.margin = np.full(len(self.pairs), 0.012, "f4")
@@ -428,8 +439,9 @@ class Scene:
         # weighted lever arms only for descendants of the active pivot.
         J = np.zeros((len(h), 2, N, 3))
         f = h["f"]
-        # Floor rows for the second actor have their only vertex in column a.
-        for a, key, sign in [(0, "a", 1), (1, "b", -1), (1, "a", 1)]:
+        # Two legs of the same actor share a root. Accumulate both sides
+        # so their signed root derivatives cancel for a self contact.
+        for a, key, sign in [(0, "a", 1), (1, "b", -1), (1, "a", 1), (0, "b", -1)]:
             sel = np.flatnonzero(
                 (h[key] >= 0) & (self.v["j"][h[key], 0] // MAX_BONES == a)
             )
@@ -437,7 +449,7 @@ class Scene:
             bones = v["j"] % MAX_BONES
             normal = h["n"][sel] * sign
             idx = f[sel]
-            J[sel, a, 0] = normal
+            J[sel, a, 0] += normal
             pts = m[idx[:, None], a, bones]
             pts = (pts[:, :, :, :3] @ v["p"][:, None, :, None])[:, :, :, 0] + pts[
                 :, :, :, 3
@@ -446,7 +458,7 @@ class Scene:
                 mass = self.affects[a, c, bones] * v["w"]
                 origin = self.origins[idx, a, c]
                 arm = np.einsum("hk,hki->hi", mass, pts - origin[:, None])
-                J[sel, a, c] = np.einsum(
+                J[sel, a, c] += np.einsum(
                     "hi,hij->hj", np.cross(arm, normal), self.frames[idx, a, c]
                 )
         return J.reshape(len(h), D)
@@ -494,13 +506,17 @@ def starting_pose(scene, d):
         d[:, 1, 3, 2] = -0.38
         d[:, 1, 4, 2] = 0.38
     if name == "armbar":
+        # The right foot passes along the chest below the left shin.
+        d[:, 0, 5, 1] = 0.18
+        d[:, 0, 6, 1] = -0.25
+        d[:, 0, 8, 1] = -0.12
         d[:, 0, 5, 2] = -0.22
         d[:, 0, 6, 2] = -0.35
         d[:, 0, 0, 1] = 0.045
         d[:, 0, 0, 0] = 0.04
 
 
-def solve(scene):
+def solve(scene, previous=None):
     f = scene.count_keys
     eye = sparse.eye(f, format="csr")
     v = eye[1:] - eye[:-1]
@@ -527,9 +543,17 @@ def solve(scene):
     st.direct_solve_method = "qdldl"
     st.max_threads = 1
     st.tol_gap_abs = st.tol_gap_rel = st.tol_feas = 1e-5
+    # A cloth refit should stay on the existing side of a close contact.
+    # Start at the published solution and damp movement away from it.
     d = np.zeros((f, 2, N, 3))
-    starting_pose(scene, d)
-    goal = np.zeros_like(d)
+    if previous is None:
+        starting_pose(scene, d)
+    elif previous:
+        d[:] = np.asarray(previous).reshape(d.shape) * 0.0001
+    goal = d.copy() if previous is not None else np.zeros_like(d)
+    minimum = 20 if fast else 21
+    if previous is not None or not np.any(d):
+        minimum = 0
     for step in range(42):
         m = scene.pose(scene.interpolate(d))
         h = scene.contacts(m)
@@ -539,7 +563,7 @@ def solve(scene):
         err = target - h["gap"]
         active = ~mat
         worst = err[active].max(initial=0)
-        if worst < 0.0015 and (step >= (20 if fast else 21) or not np.any(d)):
+        if worst < 0.0015 and step >= minimum:
             break
         # Couple subframe contacts to their two bracketing keyframes.
         use = err > -0.018
@@ -591,7 +615,7 @@ def solve(scene):
         d += u / np.maximum(1, lim.max(axis=(1, 2)))[:, None, None, None]
     else:
         raise ValueError(f"{scene.name}: contact solver did not converge")
-    if scene.name == "double_leg":
+    if previous is None and scene.name == "double_leg":
         # A grazing hair/sleeve contact occurs halfway through the entry.
         d[:, 0, 0, 0] += 0.0016 * np.interp(
             np.arange(len(d)), [48, 51, 60, 62], [0, 1, 1, 0]
@@ -712,7 +736,9 @@ def check_held_grip(scene):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--refit", action="store_true")
     parser.add_argument("names", nargs="*")
     args = parser.parse_args()
     moves = sorted(
@@ -736,7 +762,7 @@ def main():
                 raise ValueError("Opponent contact in the fitted rear choke")
             print(name, skin.F, "clear poses", flush=True)
             continue
-        scene = Scene(fitted(name, args.check), args.check)
+        scene = Scene(fitted(name, args.check), args.check or args.refit)
         if args.check:
             h = scene.contacts(scene.base)
             colliding = h[(h["b"] >= 0) & (h["gap"] <= 0)]
@@ -745,7 +771,7 @@ def main():
                 raise ValueError(f"{name}: no separating plane at frame {row['f'] / 4}")
             print(name, scene.F, "clear poses", flush=True)
         else:
-            keys = solve(scene)
+            keys = solve(scene, tracks[name + ".glb"] if args.refit else None)
             variants = Scene(fitted(name, True, keys), True)
             tracks[name + ".glb"] = fit_variants(variants, keys)
             print(name, scene.count_keys, "keys", flush=True)
