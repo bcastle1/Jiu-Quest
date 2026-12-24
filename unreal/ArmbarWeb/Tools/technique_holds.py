@@ -126,12 +126,14 @@ def fit_holds(paired, src, slug):
 def _solve(
     paired, src, slug, windows, *, wraps=None, padding=0.10, reach=27,
     shoulders=False, pull=None, preserve=None, smoothing=1.0,
+    wrist_margin=None, compression=None, contact_limit=None,
 ):
     if wraps is None:
         wraps = [WRAPS[slug]] if slug in WRAPS else []
     if pull is None:
         pull = 32 if slug == "triangle-choke" else 14
-    wrist_margin = 0.23 if slug == "double-leg-takedown" else 0.42
+    if wrist_margin is None:
+        wrist_margin = 0.23 if slug == "double-leg-takedown" else 0.42
     b = sc._sections(paired.b, slug)
     b.margins = b.margins.copy()
     start = max(min(a for _, _, a, _ in windows) - 12, 0)
@@ -183,6 +185,12 @@ def _solve(
         if step >= 4:
             cloth = tc.draped(b, m, slug, start)
             surfaces = [h[raw[h["pair"]]], cloth]
+            # A figure four can bring both padded wrists together. Measure
+            # their combined volume before guiding the hands any closer.
+            if compression is not None:
+                padded = _wrist_contacts(b, m, left=None, start=start, compression=compression)
+                padded["gap"] += np.where(wrist[padded["pair"]], wrist_margin - padding, 0)
+                surfaces.append(padded)
             for left, a, z in wraps:
                 a, z = max(a, start), min(z, stop - 1)
                 if z < a:
@@ -233,6 +241,11 @@ def _solve(
                 0.13 - gap[take],
                 pull * w[keys] ** 2,
             )
+            if contact_limit is not None:
+                # Limit separation only inside the hold, never during the
+                # approach or release. Skin clearance still takes priority.
+                lock = take[w[keys] >= 1]
+                rows.add(h["f"][lock], jac[lock], -h["n"][lock], gap[lock] - contact_limit, .2)
         worst = (margin - gap).max(initial=0)
         if step >= 8 and worst < 0.06:
             result = src.copy()

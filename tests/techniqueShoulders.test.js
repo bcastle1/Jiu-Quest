@@ -83,5 +83,5 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
     }
   }
   // Includes the Triangle Choke right ankle fit, sustained RotoEdge grips, gaze and hair clearance.
-  assert.equal(tracks.digest('hex'), '61e99636a92b97de7159e24c54adfe0d9bcda20fa1ee6c5e715700e137c33e9c');
+  assert.equal(tracks.digest('hex'), '034820d23e39a292563d78774d55adaac04398f4804fce54e0a556cc130a14f0');
 });

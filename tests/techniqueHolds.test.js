@@ -69,22 +69,26 @@ for (const [slug, actor, side, target, first, last, limit = 1.5] of [
   ['headlock-escape-2', 0, 1, 'hands', 33, 70],
   ['hip-toss', 0, -1, 'belt', 14, 56],
   ['hook-sweep', 0, -1, 'ankle', 34, 60, 1],
-  ['kimura-guard', 0, 1, 'right wrist', 115, 163],
-  ['kimura-guard', 0, -1, 'own left wrist', 135, 163],
+  // The lead captures the forearm, then the wrist. The second hand
+  // threads through to complete the figure four and stays to the finish.
+  ['kimura-guard', 0, 1, 'forearm', 16, 24, 1],
+  ['kimura-guard', 0, 1, 'right wrist', 21, 224, 1],
+  ['kimura-guard', 0, -1, 'own left wrist', 64, 224],
   ['purple-omoplata', 0, 1, 'right wrist', 0, 28],
   ['purple-omoplata', 0, -1, 'left wrist', 0, 32],
-  ['rear-naked-choke', 0, 1, 'hands', 0, 13, 2],
-  ['rear-takedown', 0, 1, 'hands', 0, 67],
+  ['rear-naked-choke', 0, 1, 'hands', 0, 14, 1],
+  ['rear-takedown', 0, 1, 'hands', 0, 74],
+  ['rear-takedown', 0, 1, 'chest', 66, 76, 1],
+  ['rear-takedown', 0, -1, 'chest', 66, 77, 1],
   ['standing-headlock-defense', 1, 1, 'hands', 18, 73],
   ['straight-armlock-guard', 0, 1, 'right wrist', 102, 116],
   ['straight-armlock-mount', 0, 1, 'right hand', 211, 289],
-  ['straight-armlock-mount', 0, 1, 'right wrist', 245, 289],
-  ['straight-armlock-mount', 0, -1, 'forearm', 210, 290],
-  ['trap-roll-punch-block', 0, 1, 'hands', 28, 57, 2],
+  ['straight-armlock-mount', 0, 1, 'right wrist', 210, 293],
+  ['straight-armlock-mount', 0, -1, 'forearm', 210, 293, 1],
+  ['trap-roll-punch-block', 0, 1, 'hands', 28, 57, 1],
   ['trap-roll-punch-block', 0, 1, 'chest', 25, 57],
   ['trap-roll-punch-block', 0, -1, 'chest', 25, 57],
-  ['rear-takedown', 1, 1, 'hands', 49, 76],
-  ['rear-takedown', 1, 1, 'hands', 91, 104],
+  ['rear-takedown', 1, 1, 'hands', 49, 104],
   ['standing-headlock-defense', 1, 1, 'hands', 92, 144],
   ['double-leg-takedown', 0, 1, 'hands', 170, 196],
   ['guillotine-choke', 0, 1, 'hands', 28, 96],
@@ -128,3 +132,12 @@ for (const [slug, actor, side, target, first, last, limit = 1.5] of [
     });
   });
 }
+
+test('Rear Takedown releases the waist clasp on frame 75 so the hands can post', () => {
+  const left = hand(1), right = hand(-1);
+  checkFrames('rear-takedown', 75, 79, (pose, frame, label) => {
+    pose(left, 0);
+    pose(right, 0);
+    assert.ok(!touches(left, right, 1.5), label + ' held the clasp past the release');
+  });
+});

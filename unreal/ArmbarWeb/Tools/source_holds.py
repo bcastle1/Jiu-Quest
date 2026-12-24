@@ -15,10 +15,28 @@ from scipy.spatial.transform import Rotation
 from technique_holds import _solve
 
 
+def _rest(rig):
+    inv = rig.array(rig.doc["skins"][0]["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
+    return np.linalg.inv(inv)[:, AXES, 3].astype(float) * 100
+
+
+def _joint(src, rest, j):
+    return src[:, j] @ np.r_[rest[j % 65], 1.]
+
+
+def _rotate_hand(out, src, j, pivot, rotation):
+    # Keep the sleeve controls attached to the elbow.
+    ids = [i for i in range(j, j + 21) if i not in CLOTH_SLOTS]
+    group = src[:, ids].astype(float)
+    group[..., 3] -= pivot[:, None]
+    group = rotation[:, None] @ group
+    group[..., 3] += pivot[:, None]
+    out[:, ids] = group
+
+
 def _reach(rig, src, targets, open_fingers=None):
     """Guide each hand toward the moving palm or wrist before fitting the gi."""
-    inv = rig.array(rig.doc["skins"][0]["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
-    rest = np.linalg.inv(inv)[:, AXES, 3].astype(float)*100
+    rest = _rest(rig)
     out = src.copy()
     t = np.arange(len(src))
 
@@ -33,14 +51,7 @@ def _reach(rig, src, targets, open_fingers=None):
         swing = turn(src[:,hand,:,0] * (1 if hand == 8 else -1), target - pivot, degrees)
         angle = gaussian_filter1d(Rotation.from_matrix(swing).as_rotvec(), 2, axis=0)
         rotation = Rotation.from_rotvec(angle * weight(first, last)[:,None]).as_matrix()
-        # Rotate the fingers around their common cuff pivot. The spare
-        # joints that drape the sleeves must stay attached to the elbows.
-        ids = [j for j in range(hand, hand+21) if j not in CLOTH_SLOTS]
-        group = src[:,ids].astype(float)
-        group[...,3] -= pivot[:,None]
-        group = rotation[:,None] @ group
-        group[...,3] += pivot[:,None]
-        out[:,ids] = group
+        _rotate_hand(out, src, hand, pivot, rotation)
 
     if open_fingers:
         first, last, degrees = open_fingers
@@ -50,7 +61,108 @@ def _reach(rig, src, targets, open_fingers=None):
     return out
 
 
-def follow_source(rig, paired, src, slug):
+def _mount_wrist(paired, src, slug):
+    """Follow the captured wrist in the palm frame through the fall and lock."""
+    t = np.arange(len(src))
+    wrist = src[:, 8] @ [70.64873, -39.24, 142.54689, 1]
+    other = src[:, 97] @ [-70.64873, -39.24, 142.54689, 1]
+    # Keep the wrist inside the fingers during the turn. A nearest-point
+    # constraint alone can transfer the hold across the partner's knuckles.
+    delta = other - wrist - src[:, 8, :, :3] @ [9., -1., -7.]
+    strength = tc.ease(t, 209, 215) * tc.ease(t, 296, 292)
+    delta *= np.minimum(1., 17. / np.maximum(.01, np.linalg.norm(delta, axis=1)))[:, None]
+    offsets = np.zeros((len(src), 2, tc.N, 3))
+    offsets[:, 0, 5] = (delta * strength[:, None]) * .72
+    offsets[:, 0, 4] = offsets[:, 0, 5] * .35
+    offsets[:, 1, 8] = (delta * strength[:, None]) * (-.28)
+    offsets[:, 1, 7] = offsets[:, 1, 8] * .35
+    src = tc.deform(src, offsets)
+    return _solve(paired, src, slug, [
+        ("AL", "BRcuff", 212, 291), ("AR", "BRfore", 214, 291)
+    ], wraps=[(False, 202, 303), (True, 202, 303)], padding=0.32, reach=45,
+        preserve="draped", shoulders=True, smoothing=.8, pull=36)
+
+
+def _body_lock(rig, paired, src, slug, options):
+    """Carry the waist clasp with the partner through the roll, then let go."""
+    rest = _rest(rig)
+    t = np.arange(len(src))
+    # In the original take the hands stay together as the shoulders
+    # turn over the partner. The fingers separate on frame 75.
+    weight = tc.ease(t, 64, 69) * tc.ease(t, 80, 74)
+    chest = _joint(src, rest, 69)
+    shift = chest - chest[65]
+    d = np.zeros((len(src), 2, tc.N, 3))
+    out = src.copy()
+    for j, anchor in ((8, 5), (32, 8)):
+        pivot = _joint(src, rest, j)
+        d[:, 0, anchor] = (pivot[65] + shift - pivot) * weight[:, None]
+        d[:, 0, anchor - 1] = d[:, 0, anchor] * .42
+        roll = src[65, j, :, :3] @ src[:, j, :, :3].transpose(0, 2, 1)
+        angles = Rotation.from_matrix(roll).as_rotvec()
+        rotation = Rotation.from_rotvec(angles * weight[:, None]).as_matrix()
+        _rotate_hand(out, src, j, pivot, rotation)
+    out[weight == 0] = src[weight == 0]
+    out = tc.deform(out, d)
+    fingers = tc.ease(t, 71, 74) * tc.ease(t, 80, 74)
+    active = fingers > 0
+    tail = out[active].copy()
+    Fingers(rig).flex(tail, np.radians(fingers[active, None] * [-32, -32 * .65, 0, 0]))
+    out[active] = tail
+    options = dict(options, wraps=[(True, 46, 85), (False, 46, 85)])
+    return _solve(paired, out, slug, [("AL", "ARhand", 60, 74)], **options, smoothing=.55, pull=42)
+
+
+def _figure_four(rig, paired, src, motion, slug):
+    """Guide the locking hand with the original paired wrists through the turn."""
+    rest = _rest(rig)
+    t = np.arange(len(src))
+    out = src.copy()
+    # Restore part of the original palm orientation at the thread.
+    w = .25 * tc.ease(t, 55, 65) * tc.ease(t, 143, 132)
+    axes = motion[:, 32, :, :3] @ src[:, 32, :, :3].transpose(0, 2, 1)
+    angles = Rotation.from_matrix(axes).as_rotvec()
+    rotation = Rotation.from_rotvec(angles * w[:, None]).as_matrix()
+    _rotate_hand(out, src, 32, _joint(src, rest, 32), rotation)
+    out[w == 0] = src[w == 0]
+
+    # Allow for the two cuffs. The captured hand moves with the lead's
+    # left wrist, while the right elbow follows the wrapping hand.
+    def span(pose):
+        return _joint(pose, rest, 32) - _joint(pose, rest, 8)
+
+    w = tc.ease(t, 55, 68) * tc.ease(t, 148, 133)
+    travel = (span(motion) * 1.19 - span(out)) * w[:, None] * .5
+    d = np.zeros((len(out), 2, tc.N, 3))
+    d[:, 0, 8] = travel * .72
+    d[:, 0, 5] = d[:, 1, 8] = -travel * .28
+    for k in (5, 8):
+        d[:, :, k - 1] = d[:, :, k] * .35
+    out = tc.deform(out, d)
+    w = tc.ease(t, 60, 72) * tc.ease(t, 144, 133)
+    Fingers(rig).flex(out, np.radians(w[:, None] * [0, -37, 0, 0]))
+    options = dict(reach=45, preserve="draped", shoulders=True)
+    out = _solve(paired, out, slug, [("AL", "BRcuff", 55, 143), ("AR", "ALcuff", 67, 143)],
+                 **options, compression=(), wrist_margin=.23, padding=.12, pull=46)
+
+    # During the hip turn, roll the gripping fingers around the cuff
+    # instead of following the partner's knuckles across the palm.
+    pivot = _joint(out, rest, 32)
+    direction = out[:, 32, :, :3] @ [-10, 2, -4]
+    swing = turn(direction, _joint(out, rest, 8) - pivot, 12)
+    angles = gaussian_filter1d(Rotation.from_matrix(swing).as_rotvec(), 1.25, axis=0)
+    w = tc.ease(t, 112, 119) * tc.ease(t, 140, 134)
+    rotation = Rotation.from_rotvec(angles * w[:, None]).as_matrix()
+    _rotate_hand(out, out, 32, pivot, rotation)
+    # Match the three sustained wrist compressions in WristContacts.inl.
+    pressure = [(0, 8, 116, 130, .26), (1, 32, 114, 136, .25), (0, 32, 133, 141, .35)]
+    out = _solve(paired, out, slug, [("AL", "BRcuff", 112, 135), ("AR", "ALcuff", 112, 137)],
+                 **options, compression=pressure, wrist_margin=.12, contact_limit=.7, pull=35)
+    return _solve(paired, out, slug, [("AL", "BRcuff", 21, 45)],
+                  **options, wraps=[(True, 6, 55), (False, 6, 55)], padding=.32, pull=30)
+
+
+def follow_source(rig, paired, src, slug, motion):
     # The opening contact solve is complete. For the leg catches let the
     # fingers follow the trousers without pulling the knees off their path.
     if slug == "hook-sweep":
@@ -80,7 +192,8 @@ def follow_source(rig, paired, src, slug):
             ("AL", "ARhand", 276, 314), ("AR", "Bhead", 276, 315)
         ])
     if slug == "rear-naked-choke":
-        return _solve(paired, src, slug, [("AL", "ARhand", 0, 13)], reach=48, preserve="all")
+        src = _solve(paired, src, slug, [("AL", "ARhand", 0, 13)], reach=48, preserve="all")
+        return _solve(paired, src, slug, [("AL", "ARhand", 5, 13)], shoulders=True, preserve="all", pull=38)
     if slug == "standing-headlock-defense":
         return _solve(paired, src, slug, [("BL", "BRhand", 18, 73)], preserve="cloth")
     if slug == "headlock-escape-2":
@@ -112,12 +225,15 @@ def follow_source(rig, paired, src, slug):
                        reach=45, preserve="draped", shoulders=True)
         src = _solve(paired, src, slug, [("AL", "ARhand", 0, 70)], **options, smoothing=1.5, pull=15)
         src = _reach(rig, src, [(8, 32, 17, 68, 17), (32, 8, 17, 68, 15)])
-        return _solve(paired, src, slug, [("AL", "ARhand", 15, 69)], **options, pull=24)
+        src = _solve(paired, src, slug, [("AL", "ARhand", 15, 69)], **options, pull=24)
+        return _body_lock(rig, paired, src, slug, options)
     if slug == "trap-roll-punch-block":
         src = _reach(rig, src, [(8, 32, 28, 57, 40), (32, 8, 28, 57, 34)], (28, 57, 119))
-        return _solve(paired, src, slug, [
-            ("AL", "ARhand", 28, 57), ("AL", "Bchest", 25, 57), ("AR", "Bchest", 25, 57)
-        ], wraps=[], reach=45, preserve="draped", shoulders=True, smoothing=1.5, pull=23)
+        holds = [("AL", "ARhand", 28, 57), ("AL", "Bchest", 25, 57), ("AR", "Bchest", 25, 57)]
+        src = _solve(paired, src, slug, holds, wraps=[], reach=45, preserve="draped",
+                     shoulders=True, smoothing=1.5, pull=23)
+        # Close the palms together without lifting either one off the chest.
+        return _solve(paired, src, slug, holds, shoulders=True, preserve="draped", pull=38)
     if slug == "kimura-guard":
         # Follow the captured wrist first, then settle the second hand
         # against the leading wrist as the defender rolls to the side.
@@ -127,11 +243,13 @@ def follow_source(rig, paired, src, slug):
                        reach=45, preserve="draped", shoulders=True, pull=23)
         src = _solve(paired, src, slug, holds, **options, smoothing=1.5)
         src = _reach(rig, src, [(32, 8, 124, 137, 18)])
-        return _solve(paired, src, slug, holds, **options)
+        src = _solve(paired, src, slug, holds, **options)
+        return _figure_four(rig, paired, src, motion, slug)
     if slug == "straight-armlock-mount":
         src = _reach(rig, src, [(8, 97, 238, 254, 12)])
-        return _solve(paired, src, slug, [
+        src = _solve(paired, src, slug, [
             ("AL", "BRcuff", 211, 289), ("AR", "BRfore", 210, 290)
         ], wraps=[(False, 206, 296), (True, 205, 293)], padding=0.32, reach=45, preserve="draped",
             shoulders=True, smoothing=1.5, pull=17)
+        return _mount_wrist(paired, src, slug)
     return src

@@ -114,10 +114,7 @@ def _aim(rig, src, roll):
     return posed
 
 
-def _wrist_contacts(source, m, left=False):
-    """Match the wrist volume in wristVolume.js for the uncompressed hold."""
-    b = copy(source)
-    b.v = source.v.copy()
+def _rounded_hand(b, source, m, left, start, compression):
     section = b.idx["p0" if left else "p1"]
     lo, hi = b.offsets[section[0]], b.offsets[section[-1] + 1]
     part = b.v.reshape(2, b.nv)[:, lo:hi]
@@ -133,6 +130,11 @@ def _wrist_contacts(source, m, left=False):
     dy = a * 1.21 - u
     dz = np.cross(axis, a) * 1.32 - v
     offset = np.einsum("fak,v->favk", dy, y*fade) + np.einsum("fak,v->favk", dz, z*fade)
+    for actor, side, first, last, strength in compression:
+        if side == j:
+            t = np.arange(start, start + len(m))
+            w = tc.ease(t, first - 6, first) * tc.ease(t, last + 6, last)
+            offset[:, actor] *= (1 - (1 - strength) * w)[:, None, None]
     points = np.empty_like(offset)
     skin = tc.skin(source.v[lo:hi])
     for actor in (0, 1):
@@ -146,10 +148,20 @@ def _wrist_contacts(source, m, left=False):
     part["joints"][:, :, 0] = [[1], [66]]
     part["weights"] = 0
     part["weights"][:, :, 0] = 1
-    hands = np.isin(b.pairs % b.count, section).any(1)
+    return part, posed, section
+
+
+def _wrist_contacts(source, m, left=False, *, start=0, compression=()):
+    """Round the selected wrist, or both together for an interlocked grip."""
+    b = copy(source)
+    b.v = source.v.copy()
+    sides = (True, False) if left is None else (left,)
+    wrists = [_rounded_hand(b, source, m, side, start, compression) for side in sides]
+    hands = b.hand if left is None else np.isin(b.pairs % b.count, wrists[0][2]).any(1)
     hits = []
-    for i, p in enumerate(posed):
-        part["position"] = p
+    for i in range(len(m)):
+        for part, posed, _ in wrists:
+            part["position"] = posed[i]
         h = b.detect(m[i:i+1], refine=4)
         h = h[hands[h["pair"]]]
         h["f"] = i

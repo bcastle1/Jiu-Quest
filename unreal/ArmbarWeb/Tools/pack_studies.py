@@ -175,7 +175,7 @@ def main():
         palette = fit_holds(opponents, palette, slug)
         if slug == "guillotine-choke":
             palette = fit_guillotine(rig, opponents, palette, motion)
-        palette = follow_source(rig, opponents, palette, slug)
+        palette = follow_source(rig, opponents, palette, slug, motion)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,
