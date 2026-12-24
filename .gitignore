@@ -3,6 +3,8 @@ dist
 .vite
 .env
 .env.*
+supabase/.temp/
+supabase/.branches/
 npm-debug.log*
 pnpm-debug.log*
 yarn-debug.log*

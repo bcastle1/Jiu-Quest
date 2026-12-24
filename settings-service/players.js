@@ -1,0 +1,180 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { origins, signedIn } from './handler.js';
+
+const digest = value => createHash('sha256').update(value).digest('hex');
+const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
+const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
+const emailAddress = value => typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+  ? value.trim().toLowerCase() : null;
+const validPassword = value => typeof value === 'string' && Buffer.byteLength(value) <= 72 && [...value].length >= 10;
+const maxBytes = 128 * 1024;
+const site = 'https://jiuquest.com/';
+const badLogin = 'Unable to log in. Check your details, confirm your email or reset your password to unlock your account.';
+const emailMessage = 'If this account can be recovered, a reset link will arrive by email.';
+const signupMessage = 'Check your email to confirm your account. If you already registered, log in or request a password reset.';
+
+function validProgress(value) {
+  if (!isObject(value) || Object.keys(value).some(k => !['fighters','selectedFighterId','gusStarterApplied','selectedOpponentId'].includes(k))) return false;
+  const { fighters, selectedFighterId } = value;
+  if (!Array.isArray(fighters) || !fighters.length || fighters.length > 7 ||
+      new Set(fighters.map(f => f?.id)).size !== fighters.length || !fighters.some(f => f?.id === selectedFighterId)) return false;
+  return fighters.every(f => isObject(f) && typeof f.id === 'string' && f.id.length <= 128 &&
+    typeof f.name === 'string' && f.name.length <= 100 && isObject(f.progress) &&
+    Object.values(f.progress).every(n => Number.isInteger(n) && n >= 0 && n <= 50) &&
+    ['wins','losses','matches'].every(k => Number.isSafeInteger(f[k]) && f[k] >= 0));
+}
+
+// Auth verifies passwords and delivers mail. Only this service can access the
+// private player data. Supabase tokens and admin keys never reach the game.
+export function playerHandler({ env = process.env, request = fetch } = {}) {
+  return async function handler(req, res) {
+    const origin = req.headers.origin;
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const reply = (status, body = {}) => res.status(status).json(body);
+    const error = (status, message) => reply(status, { message });
+    if (!origins.has(origin)) return reply(403);
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Max-Age', '600');
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    if (req.method !== 'POST') return reply(405);
+    if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'])) return reply(415);
+    if (Number(req.headers['content-length']) > maxBytes || Buffer.byteLength(JSON.stringify(req.body ?? {})) > maxBytes) return reply(413);
+    const { action, ...input } = req.body ?? {};
+    if (typeof action !== 'string') return reply(400);
+    const admin = action.startsWith('admin-');
+    if (admin && (!/^[a-f0-9]{64}$/.test(env.ADMIN_SESSION_KEY) || !signedIn(req.headers.authorization, env.ADMIN_SESSION_KEY))) return reply(401);
+    const root = env.SUPABASE_URL?.replace(/\/$/, '');
+    const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+    const enabled = Boolean(/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(root) && key && env.PLAYER_ACCOUNTS_ENABLED === 'true');
+    if (action === 'status') return reply(200, { enabled });
+    if (!enabled) return reply(503);
+
+    async function call(path, body, method = 'POST') {
+      const result = await request(root + path, {
+        method, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10000),
+        headers: { apikey: key, 'Content-Type': 'application/json',
+          ...(key.startsWith('eyJ') ? { Authorization: 'Bearer ' + key } : {}) },
+        body: JSON.stringify(body),
+      });
+      const data = await result.json().catch(() => ({}));
+      if (result.status === 429) throw new Error('rate');
+      if (result.status >= 500 || result.status === 401 || (result.status === 403 && data.error_code !== 'otp_expired')) throw new Error('unavailable');
+      return { ok: result.ok, data };
+    }
+    async function rpc(action, payload) {
+      const { ok, data } = await call('/rest/v1/rpc/jq_player', { action, payload });
+      if (!ok || !isObject(data)) throw new Error('unavailable');
+      return data;
+    }
+    const limited = async (scope, value, max, seconds) => {
+      const result = await rpc('rate', { key: digest(scope + ':' + value), max, seconds });
+      if (result.limited) throw new Error('rate');
+    };
+    const ip = req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
+    const denied = () => error(401, 'Your session ended. Log in again.');
+    const resetLink = address => call('/auth/v1/recover?redirect_to=' + encodeURIComponent(site), { email: address });
+    const change = async (id, password) => {
+      const result = await call('/auth/v1/admin/users/' + id, { password, app_metadata: { must_change_password: false } }, 'PUT');
+      if (!result.ok) return error(400, 'Choose a different, stronger password. Request a fresh link if necessary.');
+      await rpc('password-reset', { id });
+      return reply(200, { message: 'Password updated. Log in with your new password.' });
+    };
+
+    try {
+      if (admin) {
+        if (action === 'admin-list') {
+          const { page, search = '' } = input;
+          if (!Number.isSafeInteger(page) || page < 1 || page > 1000000 || typeof search !== 'string' || search.length > 254) return reply(400);
+          return reply(200, await rpc(action, { page, search }));
+        }
+        if (action === 'admin-limit') {
+          if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 100) return reply(400);
+          return reply(200, await rpc(action, { limit: input.limit }));
+        }
+        if (!uuid(input.id) || !['admin-unlock','admin-reset'].includes(action)) return reply(400);
+        const result = await rpc(action, { id: input.id });
+        if (result.missing) return reply(404);
+        if (action === 'admin-reset') {
+          await limited('reset', result.email, 3, 3600);
+          if (!(await resetLink(result.email)).ok) return reply(503);
+        }
+        return reply(200);
+      }
+      const { password } = input;
+      if (['login', 'register', 'forgot'].includes(action)) {
+        const email = emailAddress(input.email);
+        if (!email) return error(400, 'Enter a valid email address.');
+        if (action === 'forgot') {
+          await limited('mail', ip, 10, 900);
+          try {
+            await limited('reset', email, 3, 3600);
+            await resetLink(email);
+          } catch (err) {
+            if (err.message !== 'rate') throw err;
+          }
+          return reply(200, { message: emailMessage });
+        }
+        if (action === 'register') {
+          if (!validPassword(password)) return error(400, 'Use at least 10 characters and no more than 72 bytes.');
+          await limited('register', ip, 10, 900);
+          const { ok, data } = await call('/auth/v1/signup?redirect_to=' + encodeURIComponent(site), { email, password });
+          if (!ok && !['user_already_exists','email_exists'].includes(data.error_code)) {
+            return error(400, 'Registration failed. Check your email address and choose a stronger password.');
+          }
+          return reply(200, { message: signupMessage });
+        }
+        if (!password || typeof password !== 'string' || Buffer.byteLength(password) > 256) return error(401, badLogin);
+        await limited('login', ip, 60, 300);
+        const { ok, data } = await call('/auth/v1/token?grant_type=password', { email, password });
+        if (!ok && !['invalid_credentials', 'email_not_confirmed', 'user_banned'].includes(data.error_code)) return reply(503);
+        const valid = ok && uuid(data.user?.id) && !!data.user.email_confirmed_at;
+        const token = randomBytes(32).toString('hex');
+        const session = await rpc('login', { email, valid, ...(valid && { id: data.user.id, hash: digest(token) }) });
+        if (!valid || session.denied || session.user?.id !== data.user.id) return error(401, badLogin);
+        return reply(200, { ...session, token });
+      }
+      if (action === 'reset') {
+        if (!validPassword(password) || typeof input.tokenHash !== 'string' || !/^[a-zA-Z0-9_-]{32,256}$/.test(input.tokenHash)) return reply(400);
+        await limited('recovery', ip, 20, 900);
+        const { ok, data } = await call('/auth/v1/verify', { type: 'recovery', token_hash: input.tokenHash });
+        if (!ok || !uuid(data.user?.id)) return error(400, 'This link expired or was already used. Request a new reset link.');
+        return await change(data.user.id, password);
+      }
+
+      const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization)?.[1];
+      if (!token) return denied();
+      const hash = digest(token);
+      if (action === 'change') {
+        if (!validPassword(password) || !input.currentPassword || typeof input.currentPassword !== 'string' ||
+          Buffer.byteLength(input.currentPassword) > 256 || password === input.currentPassword) return error(400, 'Choose a different password.');
+        const { user } = await rpc('session', { hash });
+        if (!user) return denied();
+        await limited('login', ip, 60, 300);
+        const { ok, data } = await call('/auth/v1/token?grant_type=password', { email: user.email, password: input.currentPassword });
+        if (!ok && data.error_code === 'invalid_credentials') {
+          await rpc('login', { email: user.email, valid: false });
+          return error(400, 'Check your current password.');
+        }
+        if (!ok || data.user?.id !== user.id) return denied();
+        return await change(user.id, password);
+      }
+      if (!['save','session','logout'].includes(action)) return reply(400);
+      const payload = { hash };
+      if (action === 'save') {
+        if (!Number.isSafeInteger(input.version) || input.version < 0 || !validProgress(input.progress)) return reply(400);
+        Object.assign(payload, { version: input.version, progress: input.progress });
+      }
+      const result = await rpc(action, payload);
+      if (result.denied) return denied();
+      if (result.conflict) return error(409, 'Another device saved newer progress. Reload to use that save.');
+      return reply(200, result);
+    } catch (err) {
+      if (err.message === 'rate') return error(429, 'Too many requests. Please try again later.');
+      return reply(503);
+    }
+  };
+}

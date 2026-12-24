@@ -44,6 +44,9 @@ import {
   positionLabels,
 } from "./data/curriculum";
 import PublishMoves from './components/PublishMoves.jsx';
+import PlayerAccount from './components/PlayerAccount.jsx';
+import PlayerAdmin from './components/PlayerAdmin.jsx';
+import { usePlayerAccount } from './usePlayerAccount.js';
 import { rotoEdgeFirst } from './data/rotoEdge.js';
 import { isMoveVisible, preferredTechnique, visibleBlueProgress } from './moveAvailability.js';
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
@@ -60,7 +63,9 @@ import {
   isOnlyGus,
   loadState,
   MAX_FIGHTERS,
+  playerProgress,
   rosterWithGus,
+  saveDeviceSettings,
   saveState,
   getStorageStatus,
 } from "./storage";
@@ -290,10 +295,13 @@ function chooseArenaKey(belt = "white") {
   return scenes[Math.floor(Math.random() * scenes.length)] ?? "studio";
 }
 
-function App() {
-  const [store, setStore] = useState(loadState);
-  const [saveStatus, setSaveStatus] = useState(getStorageStatus);
-  const previousStorageOkRef = useRef(saveStatus.ok);
+function App({ account }) {
+  const [store, setStore] = useState(() => account.initial ?? loadState());
+  const [localStatus, setLocalStatus] = useState(getStorageStatus);
+  const previousStorageOkRef = useRef(localStatus.ok);
+  const saveStatus = account.user
+    ? { ok: !account.syncError, message: account.syncError || account.status }
+    : localStatus;
   const [notice, setNotice] = useState(null);
   const noticeTimer = useRef(null);
   const notify = useCallback((message, tone = "success") => {
@@ -430,13 +438,27 @@ function App() {
   const activeMusicTrack = music.track ?? musicTracks.find((track) => track.id === selectedMusicId) ?? musicTracks[0] ?? defaultMusicTracks[0];
 
   useEffect(() => {
+    if (account.queue) {
+      if (!account.user.mustChangePassword) account.queue.update(playerProgress(store));
+      return;
+    }
     const status = saveState(store);
     const recoveredStorage = previousStorageOkRef.current === false && status.ok;
     previousStorageOkRef.current = status.ok;
-    setSaveStatus(status);
+    setLocalStatus(status);
     if (!status.ok || status.recovered) notify(status.message, status.ok ? "info" : "error");
     else if (recoveredStorage) notify(status.message, "success");
-  }, [store, notify]);
+  }, [store, notify, account.queue, account.user]);
+
+  useEffect(() => {
+    if (!account.user) return;
+    const status = saveDeviceSettings(store);
+    if (!status.ok) notify('Device preferences could not be saved.', 'error');
+  }, [account.user, store.adminSettings, store.npcs, store.selectedOpponentId, notify]);
+
+  useEffect(() => {
+    if (account.notice) notify(account.notice, 'info');
+  }, [account.notice, notify]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -830,6 +852,7 @@ function App() {
         <span>{notice.message}</span><button aria-label="Dismiss notification" onClick={() => setNotice(null)}><X size={16} /></button>
       </div>}
       <Header
+        account={account}
         fighter={fighter}
         fighters={roster}
         selectedId={store.selectedFighterId}
@@ -858,9 +881,10 @@ function App() {
           <span role="status">{saveStatus.message}</span>
           {saveStatus.ok === false && (
             <button className="save-retry" type="button" onClick={() => {
+              if (account.user) return account.retry().catch(error => notify(error.message, 'error'));
               const status = saveState(store);
               previousStorageOkRef.current = status.ok;
-              setSaveStatus(status);
+              setLocalStatus(status);
               notify(status.message, status.ok ? "success" : "error");
             }}>
               <RotateCcw size={13} aria-hidden="true" />
@@ -967,6 +991,8 @@ function App() {
 
         {view === "admin" && adminAuthed && (
           <AdminPanel
+            accountToken={account.enabled ? adminToken : null}
+            onExpired={() => setAdminExpired(true)}
             shared={shared}
             store={store}
             setStore={setStore}
@@ -1009,6 +1035,7 @@ function App() {
 }
 
 function Header({
+  account,
   fighter,
   fighters,
   selectedId,
@@ -1086,6 +1113,7 @@ function Header({
         </select>
         <ChevronDown size={18} />
       </label>
+      {account.enabled && <PlayerAccount account={account} Modal={Modal} />}
       <button className={`music-toggle ${musicOn ? "active" : ""}`} aria-label={musicOn ? "Turn music off" : "Turn music on"} aria-pressed={musicOn} onClick={() => { if (!musicOn) primeMusic(); setMusicOn((value) => !value); }}>
         <Music size={19} />
         <span>Music</span>
@@ -1441,7 +1469,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
         <div className="button-row">
           <span className={`save-indicator ${saveStatus.ok === false ? 'form-error' : ''}`} role="status">
             <Save size={18} />
-            {saveStatus.ok === false ? 'Changes could not be saved on this device' : 'Appearance saved on this device'}
+            {saveStatus.message}
           </span>
           <button className="secondary-button" onClick={resetProgress}>
             <RotateCcw size={18} />
@@ -1739,7 +1767,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
   );
 }
 
-function AdminPanel({ store, setStore, setView, shared }) {
+function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired }) {
   const [adminMode, setAdminMode] = useState("console");
   const music = store.adminSettings.music ?? defaultAdminSettings.music;
   const tracks = Array.isArray(music.tracks) && music.tracks.length ? music.tracks : defaultMusicTracks;
@@ -1869,6 +1897,7 @@ function AdminPanel({ store, setStore, setView, shared }) {
       </div>
 
       <PublishMoves shared={shared} />
+      <PlayerAdmin token={accountToken} onExpired={onExpired} />
 
       <div className="panel">
         <h2>Algorithm Weights</h2>
@@ -2800,9 +2829,15 @@ function Modal({ title, children, onClose }) {
   );
 }
 
+function PlayerGame() {
+  const account = usePlayerAccount();
+  // Remount the game when the account changes so no game state crosses users.
+  return <App key={account.generation ?? 'guest'} account={account} />;
+}
+
 export default function AppEntry() {
   const preview = resolvePreviewPage(window.location.search);
   if (preview === 'unity') return <UnityCombatPreview />;
   if (preview === 'unreal') return <UnrealCharacterPreview />;
-  return <App />;
+  return <PlayerGame />;
 }

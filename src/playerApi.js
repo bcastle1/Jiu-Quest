@@ -1,0 +1,26 @@
+const live = ['jiuquest.com', 'www.jiuquest.com'].includes(window.location.hostname);
+const endpoint = live ? 'https://jiuquest-settings.vercel.app/api/players'
+  : import.meta.env.VITE_PLAYER_ACCOUNTS === 'true' ? '/api/players' : null;
+export const canUseAccounts = Boolean(endpoint);
+
+export async function accountRequest(action, body = {}, token) {
+  const unavailable = 'Player accounts are unavailable. Please try again shortly.';
+  if (!endpoint) throw new Error(unavailable);
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST', cache: 'no-store', credentials: 'omit', redirect: 'error',
+      referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(25000),
+      headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+      body: JSON.stringify({ ...body, action }),
+    });
+  } catch {
+    throw new Error(unavailable);
+  }
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) {
+    const fallback = response.status === 413 ? 'This roster is too large to save.' : unavailable;
+    throw Object.assign(new Error(result?.message || fallback), { status: response.status });
+  }
+  return result;
+}

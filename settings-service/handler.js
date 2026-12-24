@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from '../src/arenaModes.js';
 
 const derive = promisify(pbkdf2);
-const origins = new Set(['https://jiuquest.com', 'https://www.jiuquest.com']);
+export const origins = new Set(['https://jiuquest.com', 'https://www.jiuquest.com']);
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
 const sessionDuration = 30 * 60 * 1000;
 const failures = new Map();
@@ -27,7 +27,7 @@ function signature(expires, secret) {
   return createHmac('sha256', secret).update('jiuquest-moves:' + expires).digest('hex');
 }
 
-function signedIn(auth, secret) {
+export function signedIn(auth, secret) {
   const match = /^Bearer (\d{13})\.([a-f0-9]{64})$/.exec(auth);
   return match && Number(match[1]) > Date.now()
     && timingSafeEqual(Buffer.from(signature(match[1], secret)), Buffer.from(match[2]));

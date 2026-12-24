@@ -431,6 +431,29 @@ export function getStorageStatus() {
   return { ...storageStatus };
 }
 
+// Only fighter records travel with a player. A downloaded save cannot supply
+// device settings, opponents or custom music URLs.
+export function playerProgress(state) {
+  return {
+    fighters: rosterWithGus(state.fighters),
+    selectedFighterId: state.selectedFighterId,
+    gusStarterApplied: true,
+  };
+}
+
+export function playerState(progress, device) {
+  return normalizeState({
+    ...device,
+    ...playerProgress(progress ?? defaultState()),
+  });
+}
+
+export function saveDeviceSettings({ adminSettings, npcs, selectedOpponentId }) {
+  const guest = loadState();
+  if (!storageStatus.ok) return getStorageStatus();
+  return saveState({ ...guest, adminSettings, npcs, selectedOpponentId });
+}
+
 export function saveState(state) {
   if (typeof window === "undefined") {
     storageStatus = { ok: false, error: "unavailable", message: "Device storage is unavailable. Changes have not been saved." };

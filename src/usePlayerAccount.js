@@ -1,0 +1,158 @@
+import { useEffect, useRef, useState } from 'react';
+import { accountRequest, canUseAccounts } from './playerApi.js';
+import { loadState, playerProgress, playerState } from './storage.js';
+import { playerSync } from './playerSync.js';
+
+const sessionKey = 'jiuquest:session:v1';
+const fragment = new URLSearchParams(window.location.hash.slice(1));
+const recoveryKey = fragment.get('reset');
+// Email links carry credentials only in the fragment. Remove it before
+// navigation, and never persist a recovery token or a Supabase session.
+if (recoveryKey || fragment.has('access_token') || fragment.has('error_code')) {
+  history.replaceState(history.state, '', location.pathname + location.search);
+}
+function remember(token) {
+  try {
+    if (token) sessionStorage.setItem(sessionKey, token);
+    else sessionStorage.removeItem(sessionKey);
+  } catch { /* In-memory sign-in still works when storage is blocked. */ }
+}
+function remembered() {
+  try { return sessionStorage.getItem(sessionKey); } catch { return null; }
+}
+
+function guestEdited(guest) {
+  const original = playerState(null, guest);
+  const comparable = state => JSON.stringify(playerProgress(state), (key, value) =>
+    key === 'createdAt' || key === 'updatedAt' ? undefined : value);
+  return comparable(guest) !== comparable(original);
+}
+
+export function usePlayerAccount() {
+  const [enabled, setEnabled] = useState(false);
+  const [recovery, setRecovery] = useState(recoveryKey);
+  const [session, setSession] = useState(null);
+  const [sync, setSync] = useState({});
+  const [notice, setNotice] = useState('');
+  const active = useRef(null);
+  const generation = useRef(0);
+
+  function leave(message = '') {
+    remember(null);
+    active.current = null;
+    setSession(null);
+    setSync({});
+    setNotice(message);
+  }
+
+  function enter({ token, user, progress, version }, importing) {
+    const device = loadState();
+    const useGuest = !user.mustChangePassword && !progress && importing && guestEdited(device) &&
+      window.confirm('This account has no saved fighters. Copy this browser’s guest roster to your account? Choose Cancel to start with Gus and Ryon.');
+    const initial = playerState(useGuest ? device : progress, device);
+    const status = user.mustChangePassword ? 'Change your password to play.' : 'Progress saved to your account.';
+    const queue = playerSync({
+      // JSONB may reorder object keys. Compare the normalized in-game data.
+      version, saved: progress && playerProgress(initial),
+      write: body => accountRequest('save', body, token),
+      report(status, error) {
+        if (active.current !== queue) return;
+        if (error?.status === 401) return leave(error.message);
+        setSync({ status, syncError: error?.message });
+      },
+    });
+    remember(token);
+    active.current = queue;
+    setNotice('');
+    setSync({ status });
+    setSession({ token, user, initial, queue, generation: ++generation.current });
+  }
+
+  useEffect(() => {
+    if (!canUseAccounts) return;
+    let canceled = false;
+    const token = recoveryKey ? null : remembered();
+    const request = token ? accountRequest('session', {}, token) : accountRequest('status');
+    request.then(result => {
+      if (canceled) return;
+      setEnabled(token ? true : result.enabled === true);
+      if (token) enter({ ...result, token }, false);
+    }).catch(error => {
+      if (canceled) return;
+      if (error.status === 401) remember(null);
+      if (token || recoveryKey) {
+        setEnabled(true);
+        setNotice(token ? 'Playing as a guest. Log in again to resume your saved progress.' : error.message);
+      }
+    });
+    return () => { canceled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    const { queue, token, user } = session;
+    const beforeLeave = event => {
+      if (!queue.dirty) return;
+      queue.flush();
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    const resume = async () => {
+      if (document.hidden) { await queue.flush(); return; }
+      try {
+        const latest = await accountRequest('session', {}, token);
+        if (active.current !== queue || queue.dirty) return;
+        if (latest.user.id === user.id && latest.version > queue.version) enter({ ...latest, token }, false);
+      } catch (error) {
+        if (active.current === queue && error.status === 401) leave(error.message);
+      }
+    };
+    window.addEventListener('beforeunload', beforeLeave);
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      window.removeEventListener('beforeunload', beforeLeave);
+      document.removeEventListener('visibilitychange', resume);
+    };
+  }, [session]);
+
+  async function retry() {
+    if (!session) return;
+    if (session.queue.error?.status === 409) {
+      if (!window.confirm('Load the newer account save and discard unsynced changes on this device?')) return;
+      const result = await accountRequest('session', {}, session.token);
+      enter({ ...result, token: session.token }, false);
+    } else await session.queue.flush();
+  }
+
+  return {
+    enabled, user: session?.user, initial: session?.initial, queue: session?.queue, generation: session?.generation,
+    recovery: Boolean(recovery), notice, ...sync, retry,
+    async login(email, password) {
+      enter(await accountRequest('login', { email, password }), true);
+    },
+    register: (email, password) => accountRequest('register', { email, password }),
+    requestReset: email => accountRequest('forgot', { email }),
+    cancelRecovery: () => setRecovery(null),
+    async resetPassword(password) {
+      const result = await accountRequest('reset', { password, tokenHash: recovery });
+      setRecovery(null);
+      leave();
+      return result;
+    },
+    async changePassword(currentPassword, password) {
+      await session.queue.flush();
+      if (session.queue.dirty) throw new Error('Sync your progress before changing your password.');
+      const result = await accountRequest('change', { currentPassword, password }, session.token);
+      leave(result.message);
+      return result;
+    },
+    async logout() {
+      await session.queue.flush();
+      if (session.queue.dirty && !window.confirm('Your last changes have not synced. Log out and discard them?')) {
+        throw new Error('You are still logged in.');
+      }
+      leave();
+      await accountRequest('logout', {}, session.token).catch(() => {});
+    },
+  };
+}

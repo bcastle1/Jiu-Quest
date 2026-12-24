@@ -1,0 +1,90 @@
+/* Keep player access alongside the active fighter at every screen width. */
+.app-shell.jq-game .topbar:has(> .player-account-trigger) {
+  grid-template-columns: minmax(max-content, 1fr) minmax(10rem, 15rem) auto auto minmax(9rem, 17rem);
+}
+
+.app-shell.jq-game .topbar > .player-account-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-width: 44px;
+  min-height: max(44px, 3.1rem);
+  padding: 0 .85rem;
+  border: 1px solid #a57f38;
+  border-radius: var(--jq-r-row);
+  background: var(--jq-control-fill);
+  box-shadow: var(--jq-raised);
+  color: var(--jq-gold-hi);
+  font-size: .92rem;
+  white-space: nowrap;
+}
+
+.app-shell.jq-game .player-account-trigger[data-state="signed-in"] { border-color: #405269; color: #f2f5f8; }
+.app-shell.jq-game .player-account-trigger[data-state="signed-in"] svg { color: var(--jq-jade); }
+.app-shell.jq-game .player-account-trigger[data-state="error"] { border-color: #ff5d6c; color: #ff99a4; }
+.app-shell.jq-game .topbar > .player-account-trigger:hover { border-color: var(--jq-gold); }
+
+@media (max-width: 980px) {
+  .app-shell.jq-game .topbar:has(> .player-account-trigger) {
+    grid-template-columns: max-content minmax(0, 1fr) 3.1rem auto minmax(0, 12rem);
+  }
+  .app-shell.jq-game .topbar:has(> .player-account-trigger) > .player-track-select { grid-column: 5; min-width: 0; }
+  .app-shell.jq-game .topbar > .player-account-trigger { padding: 0; }
+  .app-shell.jq-game .player-account-trigger > span { display: none; }
+}
+
+@media (max-width: 760px) {
+  .app-shell.jq-game .topbar:has(> .player-account-trigger) {
+    grid-template-columns: auto minmax(0, 1fr) repeat(3, 44px);
+  }
+  .app-shell.jq-game .topbar > .player-account-trigger { grid-column: 3; grid-row: 1; min-height: 44px; }
+  .app-shell.jq-game .topbar:has(> .player-account-trigger) > .music-toggle { grid-column: 4; }
+}
+
+@media (max-width: 400px) {
+  .app-shell.jq-game .topbar:has(> .player-account-trigger) > .fighter-select {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px;
+    padding-inline: 5px;
+  }
+  .app-shell.jq-game .topbar:has(> .player-account-trigger) > .fighter-select .mini-portrait { display: none; }
+}
+
+.app-shell.jq-game .modal:has(> .player-account) {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(1rem, 5vw, 1.5rem);
+}
+
+.app-shell.jq-game .player-account {
+  grid-template-columns: minmax(0, 1fr);
+  gap: .9rem;
+  color: #b5c1cf;
+  font-size: .96rem;
+  line-height: 1.45;
+}
+.app-shell.jq-game .player-account p { margin: 0; overflow-wrap: anywhere; }
+.app-shell.jq-game .player-account .account-address { color: #fff; font-size: 1.05rem; }
+.app-shell.jq-game .player-account .account-notice { color: var(--jq-jade); }
+.app-shell.jq-game .player-account label { display: grid; gap: .3rem; color: #e0e6ed; }
+.app-shell.jq-game .player-account input { min-width: 0; min-height: 44px; font-size: 1rem; }
+.app-shell.jq-game .player-account small { margin-top: -.6rem; }
+.app-shell.jq-game .account-links { display: flex; justify-content: space-between; flex-wrap: wrap; }
+.app-shell.jq-game .player-account .account-links button,
+.app-shell.jq-game .player-account .account-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: .94rem;
+  color: var(--jq-gold-hi);
+}
+.app-shell.jq-game .player-account .account-links button:last-child { color: #c3d1e0; }
+.app-shell.jq-game .player-account .account-links button:hover,
+.app-shell.jq-game .player-account .account-link:hover { text-decoration: underline; }
