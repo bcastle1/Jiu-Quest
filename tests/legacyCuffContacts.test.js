@@ -5,7 +5,7 @@ import { Box3, Matrix4, Ray, Vector3 } from 'three';
 import { unpackGlb } from '../tools/animation_cast_models.mjs';
 import { fitLegacyShoulders } from '../tools/legacy_shoulders.mjs';
 import { readPairedPose } from '../tools/readPairedPose.mjs';
-import animationCastModels from '../tools/vite_animation_cast.mjs';
+import animationCastModels, { fitLegacyGarments } from '../tools/vite_animation_cast.mjs';
 
 const plugin = animationCastModels();
 const version = JSON.parse(plugin.config().define.__JQ_ANIMATION_CAST_VERSION__);
@@ -150,6 +150,7 @@ test('Classic Rear Naked Choke keeps both forearms clear of the shoulders withou
   const { model, clip } = published('rear_naked_choke');
   const source = readFileSync(new URL('../public/animations/bjj/rear_naked_choke.glb', import.meta.url));
   const original = readPairedPose(fitLegacyShoulders(source));
+  const dressed = readPairedPose(fitLegacyGarments(source, opening, 'rear_naked_choke.glb').bytes);
   assert.deepEqual(clip.subframeTimes, original.subframeTimes);
   const jacket = mesh(model, 'JQ_Defender_GiJacket'), body = mesh(model, 'JQ_Defender_Body');
   const { positions, faces } = mesh(opening, 'UpperGiJacket');
@@ -175,11 +176,11 @@ test('Classic Rear Naked Choke keeps both forearms clear of the shoulders withou
   }));
   assert.deepEqual(body.bones, jacket.bones);
   for (const time of clip.subframeTimes) {
-    const world = clip.sample(time), authored = original.sample(time);
-    // The added tracks belong to the gi alone. Compare both full skeletons,
-    // including every finger and wrist, against the Classic pose before dressing it.
+    const world = clip.sample(time), authored = original.sample(time), fitted = dressed.sample(time);
+    // Check the garment pass before fitting the two opponents together,
+    // then check both sleeve clearances on the final published motion.
     for (const { joints } of original.gltf.skins) for (const id of joints) {
-      assert.ok(world[id].equals(authored[id]), original.gltf.nodes[id].name + ' at ' + time);
+      assert.ok(fitted[id].equals(authored[id]), original.gltf.nodes[id].name + ' at ' + time);
     }
     const pose = jacket.bones.map(({ id, bind }) => world[id].clone().multiply(bind));
     for (const { side, shoulder, forearm, wrist } of arms) {
@@ -226,3 +227,43 @@ for (const move of ['double_leg', 'trap_roll_escape']) {
     }
   });
 }
+
+test('opponents clear one another at the tightest Classic contacts and during transitions', () => {
+  const hand = side => ['Body', x => side * x > .50];
+  const sleeve = side => ['GiJacket', x => side * x > .42];
+  const shin = side => ['GiPantsMesh', (x, y) => side * x > 0 && y < .55];
+  const thigh = side => ['GiPantsMesh', (x, y) => side * x > 0 && y > .45];
+  const torso = ['GiJacket', x => Math.abs(x) < .22];
+  const ref = new Map();
+  // Zero-based key numbers. Fractional keys exercise the player's interpolation.
+  const contacts = [
+    ['armbar', [10.5, 76], sleeve(1), hand(-1)],
+    ['back_control', [47], hand(-1), torso],
+    ['closed_guard', [59], shin(-1), shin(1)],
+    ['double_leg', [37, 52.5], torso, hand(1)],
+    ['grip_fighting', [65], hand(-1), hand(1)],
+    ['guard_pass', [0], shin(-1), shin(1)],
+    ['mount', [44], shin(-1), shin(1)],
+    ['rear_naked_choke', [87], torso, torso],
+    ['reset_neutral', [13], hand(-1), hand(1)],
+    ['side_control', [0], torso, thigh(-1)],
+    ['single_leg', [36, 37.5], sleeve(-1), hand(1)],
+    ['tap_out', [47], hand(1), torso],
+    ['trap_roll_escape', [68, 96.5], torso, torso],
+    ['triangle_choke', [29.5, 38.5, 69], shin(1), torso],
+  ];
+  for (const [move, keys, a, b] of contacts) {
+    const { model, clip } = published(move);
+    const regions = [a, b].map(([name, filter], i) => {
+      if (!ref.has(name)) ref.set(name, mesh(opening, 'Upper' + name).positions);
+      const body = mesh(model, (i ? 'JQ_Defender_' : 'JQ_Attacker_') + name);
+      const skin = patch(body, ref.get(name), filter);
+      return world => skin(body.bones.map(({ id, bind }) => world[id].clone().multiply(bind)));
+    });
+    for (const key of keys) {
+      const world = clip.sample(clip.subframeTimes[4 * key]);
+      const [a, b] = regions.map(pose => pose(world));
+      assert.ok(!intersects(a, b), `${move} opponent collision at key ${key}`);
+    }
+  }
+});

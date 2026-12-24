@@ -221,6 +221,8 @@ def contact_library():
 
 
 class Bounds:
+    capacity = 280
+
     def __init__(self, folder, sleeves, body=None):
         self.sleeves = sleeves
         lib = contact_library()
@@ -307,7 +309,7 @@ class Bounds:
         m = np.ascontiguousarray(m, dtype="f")
         if m.ndim != 4 or m.shape[1:] != (134, 3, 4) or not np.isfinite(m).all():
             raise ValueError("Expected a finite 134-joint paired take")
-        out = np.empty(len(m) * 280, HIT)
+        out = np.empty(len(m) * self.capacity, HIT)
         dist = np.empty((len(out), len(AXES)), "f") if deep else None
 
         def ptr(x):

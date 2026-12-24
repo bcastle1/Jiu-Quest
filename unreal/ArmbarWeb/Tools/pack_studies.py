@@ -92,6 +92,7 @@ def camera(asset, vertices, motion, slug):
 def main():
     from gi_contact import PairedSleeves
     from gi_hair import PairedHair
+    from technique_contacts import PairedContacts
     from gi_grips import Grips
     from library_style import add_eyes
     from library_parts import build_wardrobe, publish
@@ -107,6 +108,7 @@ def main():
     samples, jacket, faces, pants = build_wardrobe(rig, inventory, grip_surfaces=grip_surfaces)
     sleeves = PairedSleeves(rig, jacket, faces)
     hair = PairedHair(DATA / "Wardrobe", sleeves.sleeves, grip_surfaces["dressed-body"])
+    opponents = PairedContacts(DATA / "Wardrobe", sleeves.sleeves)
     grips = Grips(rig, sleeves, DATA / "Wardrobe", grip_surfaces)
     upper = PairedSleeves(rig, grip_surfaces["upper-sleeves"], faces)
     contact = {"body": grip_surfaces["dressed-body"]}
@@ -157,6 +159,7 @@ def main():
         hair.fit(palette, slug)
         share_wrist_twist(rig, palette, slug)
         fit_cuff_contacts(palette, slug, sleeves.sleeves)
+        palette = opponents.fit(palette, slug)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

@@ -8,6 +8,7 @@ import { animationCastVariant } from '../src/unreal/animationCast.js';
 import { fitFace, fitLegacyCollars, fitLegacyCuffs, fitLegacyElbows, fitLegacyKnees, fitLegacyShouldersAndHips,
   fitLegacyUpperArms, prepareCast, unpackGlb, jsonGlb } from './animation_cast_models.mjs';
 import { fitLegacyShoulders } from './legacy_shoulders.mjs';
+import { fitLegacyContacts } from './legacy_contacts.mjs';
 
 const root = fileURLToPath(new URL('../public/', import.meta.url));
 const dir = '/assets/animation-cast/';
@@ -18,6 +19,17 @@ const models = new Map(readdirSync(resolve(root,'animations/bjj')).filter(n=>n.e
 models.set('opening.glb','/assets/orbit/straight-arm-lock-opening.glb');
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex').slice(0,16);
+
+// The offline contact fit and the published cast must see the same surfaces.
+export function fitLegacyGarments(bytes, opening, name) {
+  const clip = unpackGlb(fitLegacyShoulders(bytes));
+  const shaped = fitLegacyUpperArms(fitLegacyCollars(clip, opening), opening);
+  // Derive the knee blend from the smooth garment before adding folds.
+  fitLegacyKnees(shaped);
+  const garment = fitLegacyShouldersAndHips(shaped, opening);
+  fitLegacyElbows(garment);
+  return fitLegacyCuffs(garment, opening, name, { fitSleeves:true });
+}
 
 export default function animationCastModels() {
   const prepared = new Map(), faces = new Map(), collars = new Map();
@@ -35,7 +47,8 @@ export default function animationCastModels() {
   }
   for (const path of ['assets/unreal-athlete/animated-heads','assets/unreal-athlete/face-angles',
     'assets/unreal-athlete/film-head-angles','assets/unreal-athlete/facial-hair-geometry','assets/unreal-athlete/facial-hair','assets/unreal-athlete/facial-hair-angles','assets/clip-face-tracks','assets/orbit']) addTree(resolve(root,path));
-  for (const file of ['./vite_animation_cast.mjs','./animation_cast_models.mjs','./legacy_shoulders.mjs','./readPairedPose.mjs','../src/unreal/animationCast.js','../src/unreal/animationSkinColors.json']) {
+  for (const file of ['./vite_animation_cast.mjs','./animation_cast_models.mjs','./legacy_shoulders.mjs',
+    './legacy_contacts.mjs','./legacy_contacts.json','./readPairedPose.mjs','../src/unreal/animationCast.js','../src/unreal/animationSkinColors.json']) {
     fingerprint.update(readFileSync(new URL(file,import.meta.url)));
   }
   fingerprint.update(readFileSync(new URL('../public/jiuquest-cast-worker.js',import.meta.url)));
@@ -53,13 +66,8 @@ export default function animationCastModels() {
     if (name === 'opening.glb') return { url: models.get(name), source: opening };
     if (!fitted.has(name)) {
       const url = motion + name;
-      const clip = unpackGlb(fitLegacyShoulders(read(models.get(name))));
-      const shaped = fitLegacyUpperArms(fitLegacyCollars(clip, opening), opening);
-      // Derive the knee blend from the smooth garment before adding folds.
-      fitLegacyKnees(shaped);
-      const garment = fitLegacyShouldersAndHips(shaped, opening);
-      fitLegacyElbows(garment);
-      const source = fitLegacyCuffs(garment, opening, name, { fitSleeves:true });
+      const dressed = fitLegacyGarments(read(models.get(name)), opening, name);
+      const source = fitLegacyContacts(dressed, name);
       const { template } = prepareCast(source, posix.relative('/animations/bjj/',url), null);
       fitted.set(name, { url, source, alias: jsonGlb(template) });
     }

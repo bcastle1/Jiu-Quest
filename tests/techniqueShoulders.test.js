@@ -82,6 +82,6 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
       assert.ok(change > .3 && change < 4.5, slug + ' role ' + actor + ' drop change ' + change);
     }
   }
-  // Includes the two sweep grips and Omoplata hair clearance at the open trouser hems.
-  assert.equal(tracks.digest('hex'), 'e72016c03d5e8fbc8c1faf78c30e568d3088fa642396c6731fbcdc620ac416d8');
+  // Includes the paired contact fit and the sweep grips at the open trouser hems.
+  assert.equal(tracks.digest('hex'), 'e35a16ffaa95e4e1d918828f2b04b228e7eeeb709d16fda839e025e3c70b42c2');
 });

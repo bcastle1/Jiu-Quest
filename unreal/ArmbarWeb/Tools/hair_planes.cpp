@@ -7,6 +7,12 @@
 #include <cstdint>
 #include <vector>
 
+// Classic uses Y-up and padded skin palettes. Packed study clips keep
+// their existing Z-up world and their original 134-bone stride.
+#ifndef JQ_CONTACT_STRIDE
+#define JQ_CONTACT_STRIDE 134
+#endif
+
 struct Point {
     float x, y, z;
     Point operator+(Point b) const { return {x + b.x, y + b.y, z + b.z}; }
@@ -16,6 +22,14 @@ struct Point {
     Point cross(Point b) const { return {y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x}; }
     Point unit() const { return (*this) * (1.f / std::sqrt(std::max(1.e-15f, dot(*this)))); }
 };
+
+#ifdef JQ_CONTACT_Y_UP
+constexpr Point up = {0, 1, 0};
+inline float height(Point p) { return p.y; }
+#else
+constexpr Point up = {0, 0, 1};
+inline float height(Point p) { return p.z; }
+#endif
 
 struct Vertex {
     Point p, n;
@@ -50,7 +64,7 @@ struct Cell {
         floor = first;
         for (int i = first + 1; i < last; i++) {
             Point v = p[i];
-            if (v.z < l.z)
+            if (height(v) < height(l))
                 floor = i;
             l = {std::min(l.x, v.x), std::min(l.y, v.y), std::min(l.z, v.z)};
             h = {std::max(h.x, v.x), std::max(h.y, v.y), std::max(h.z, v.z)};
@@ -107,7 +121,7 @@ extern "C" EXPORT int planes(int frames, const Matrix *poses, const Vertex *v, i
     std::vector<float> cache(count * n);
     int total = 0;
     for (int f = 0; f < frames; f++) {
-        const Matrix *pose = poses + 134 * f;
+        const Matrix *pose = poses + JQ_CONTACT_STRIDE * f;
         for (int i = 0; i < offsets[count]; i++) {
             const Vertex &a = v[i];
             Point q = (pose[a.joint[0]] * a.p) * a.w[0];
@@ -123,10 +137,10 @@ extern "C" EXPORT int planes(int frames, const Matrix *poses, const Vertex *v, i
             Cell &a = cells[ia];
             float margin = margins[pair];
             if (ib < 0) {
-                if (p[a.floor].z < margin) {
+                if (height(p[a.floor]) < margin) {
                     if (total >= capacity)
                         return -1;
-                    hits[total++] = {f, pair, a.floor, -1, {0, 0, 1}, p[a.floor].z};
+                    hits[total++] = {f, pair, a.floor, -1, up, height(p[a.floor])};
                 }
                 continue;
             }

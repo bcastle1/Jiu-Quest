@@ -102,7 +102,7 @@ export function sleeveContacts(table, slug) {
 // The skirt can be wider than the shoulder. As in StudyWardrobe.cpp and
 // gi_collar.py, follow the connected fabric from each forearm and stop at
 // the shoulder seam. Compute the panel membership once per jacket.
-function sleevePanels(rest, index) {
+export function sleevePanels(rest, index) {
   const panel = new Uint8Array(rest.length / 3);
   for (let i = 0; i < panel.length; i++) panel[i] = Math.abs(rest[3*i]) > 50;
   let changed;
