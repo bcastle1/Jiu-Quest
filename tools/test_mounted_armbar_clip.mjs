@@ -386,14 +386,21 @@ async function checkOpeningRecovery() {
   expectedMissingPath = null;
   const video = stage.locator('video');
   assert.equal(await video.evaluate(el => el.error?.code ?? null), null);
-  const start = stage.getByRole('button', { name: /^(Play|Replay)$/ });
-  if (await start.isVisible()) await start.click();
-  const resumedAt = await video.evaluate(el => el.currentTime);
-  await page.waitForFunction(({ scope, time }) => {
-    const el = document.querySelector(scope + ' video');
-    return el && el.currentTime > time;
-  }, { scope: CARD, time: resumedAt });
+  // A slow capture can leave only a frame or two before Replay replaces
+  // Pause. Use the real Training controls to give recovery a full run.
+  await stage.getByRole('slider', { name: 'Review movement' }).press('Home');
+  await page.waitForFunction(scope => {
+    const film = document.querySelector(scope + ' video');
+    return film?.paused && !film.seeking && film.currentTime < 1 / 24;
+  }, CARD);
+  await stage.getByRole('button', { name: '0.5×', exact: true }).click();
+  await stage.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.waitForFunction(scope => {
+    const film = document.querySelector(scope + ' video');
+    return film && !film.paused && film.currentTime > .1;
+  }, CARD);
   await stage.getByRole('button', { name: 'Pause', exact: true }).click();
+  assert.ok(await video.evaluate(el => el.paused && !el.ended), 'Pause stops the recovered film before the end');
   await inspectOpening(CARD, 'fighter', async (view, model) => {
     assert.equal(await model.getAttribute('data-playback'), 'paused', 'Reduced motion starts paused');
     const first = await canvasSample(model.locator('canvas'), 'reduced-opening-still');
