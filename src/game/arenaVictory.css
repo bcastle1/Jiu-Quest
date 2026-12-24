@@ -1,0 +1,184 @@
+.arena-victory {
+  container-type: inline-size;
+  width: 100%;
+  color: white;
+  background: #0b1220;
+}
+.victory-scene {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: max(58cqw, 350px);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 34% 64% at 73% 40%, #ffe6a38c, transparent 95%),
+    linear-gradient(112deg, #070f1e 2%, #14253a 58%, #26344a 79%, #0c1424);
+}
+.victory-scene::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  width: 41cqw;
+  aspect-ratio: 1;
+  left: 52.5%;
+  top: 48%;
+  transform: translateY(-50%);
+  border: 1px solid #ffda8470;
+  box-shadow: 0 0 0 1.5cqw #ffcf6508, 0 0 0 calc(1.5cqw + 1px) #ffcf6538, inset 0 0 5cqw #ffc7611c;
+}
+.victory-cast {
+  position: absolute;
+  right: 2%;
+  bottom: 0;
+  height: 100%;
+  aspect-ratio: 4 / 5;
+  max-width: 52%;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+}
+.victory-cast canvas {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  display: block;
+  mask-image: linear-gradient(black 85%, #0008);
+}
+.victory-cast .unreal-athlete {
+  position: absolute;
+  top: 5%;
+  width: 88%;
+  height: auto;
+  background: transparent;
+}
+.arena-victory[data-state="loading"] .victory-cast::before {
+  content: '';
+  position: absolute;
+  align-self: center;
+  width: 30px;
+  height: 30px;
+  border: 3px solid #ffffff40;
+  border-top-color: #ffda85;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arena-victory[data-state="loading"] .victory-cast::before { animation: victory-loading .8s linear infinite; }
+}
+@keyframes victory-loading { to { transform: rotate(360deg); } }
+.victory-copy {
+  position: relative;
+  text-align: center;
+  padding: 4cqw 0;
+  margin-left: 3%;
+  width: 46%;
+}
+.victory-medal, .victory-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.victory-medal { color: #ffda85; margin-bottom: 2cqw; }
+.victory-medal svg { width: 5cqw; height: 5cqw; }
+.victory-medal::before, .victory-medal::after {
+  content: '';
+  width: 10cqw;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+.victory-medal::after { transform: rotate(180deg); }
+.app-shell.jq-game .arena-victory .victory-copy h2 {
+  color: white;
+  font-size: 6.5cqw;
+  line-height: 1;
+  text-transform: uppercase;
+  margin: 0;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.victory-copy h2 strong {
+  display: block;
+  font-weight: 900;
+  font-style: italic;
+  font-size: 12.5cqw;
+  padding: 0 .1em .075em 0;
+  line-height: 1;
+  color: #ffcb60;
+  background: linear-gradient(#ffefba 15%, #ffc74e 75%, #e89321);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.app-shell.jq-game .arena-victory .victory-method {
+  font-size: max(11px, 1.5cqw);
+  letter-spacing: .21em;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #fcd687;
+  margin: 1.6cqw 0 .6cqw;
+}
+.victory-technique {
+  font: 650 max(19px, 3.2cqw)/1.14 var(--display);
+  text-wrap: balance;
+}
+.victory-controls { margin-top: max(20px, 4cqw); gap: 7px; }
+.victory-controls button {
+  border-radius: 99px;
+  border: 1px solid #ffffff40;
+  min-height: 40px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #fff;
+  background: #0a1626c9;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.victory-controls button[aria-pressed] { width: 40px; padding: 0; }
+.victory-controls button:hover { background: #253b55; }
+.victory-controls button:focus-visible { outline: 2px solid #ffda85; outline-offset: 2px; }
+.victory-confetti { position: absolute; inset: 0; z-index: -1; mask-image: linear-gradient(90deg, #0003 28%, black 61%); }
+.victory-confetti i {
+  position: absolute;
+  width: max(.55cqw, 3px);
+  height: max(1.5cqw, 8px);
+  background: #ffcf6c;
+  opacity: .8;
+  transform: rotate(var(--angle));
+}
+.victory-confetti i:nth-child(3n) { background: #8bc9ff; opacity: .56; }
+.victory-confetti i:nth-child(4n) { background: #fff2cd; height: .75cqw; }
+@media (prefers-reduced-motion: no-preference) {
+  .victory-scene[data-motion="true"] .victory-confetti i { animation: victory-toss 3s var(--delay) both ease-out; }
+  .victory-scene[data-motion="true"] .victory-copy h2 strong { animation: victory-wins .5s ease-out; }
+}
+@keyframes victory-toss {
+  from { transform: translate(var(--drift), -70cqw) rotate(0deg); }
+  to { transform: rotate(calc(540deg + var(--angle))); }
+}
+@keyframes victory-wins {
+  from { transform: scale(.76); opacity: .25; }
+}
+@container (max-width: 530px) {
+  .victory-scene {
+    background: radial-gradient(ellipse 75% 44% at 50% 32%, #a79573, #26374b 60%, #0a1423);
+  }
+  .victory-scene::before { top: 40cqw; width: 70cqw; left: 15%; }
+  .victory-cast { width: 73%; top: 0; bottom: auto; right: 13.5%; height: auto; max-width: none; }
+  .victory-copy {
+    width: 100%;
+    margin: 62cqw 0 0;
+    padding: 11cqw 4cqw 5cqw;
+    background: linear-gradient(transparent, #0a1423e0 22%, #0a1423 40%);
+  }
+  .victory-medal { display: none; }
+  .app-shell.jq-game .arena-victory .victory-copy h2, .victory-copy h2 strong { font-size: 9cqw; }
+  .victory-copy h2 strong { display: inline; }
+  .app-shell.jq-game .arena-victory .victory-method { margin: 3cqw 0 1cqw; }
+  .victory-technique { font-size: max(20px, 5.5cqw); }
+  .victory-confetti { mask-image: none; }
+}

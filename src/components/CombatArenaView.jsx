@@ -5,7 +5,8 @@ import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } fr
 import { beltLabels, trainingStartPositions } from "../data/curriculum.js";
 import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
-import { usesIllustrations } from '../unreal/gameplayClips.js';
+import { gameplayClipViews, usesIllustrations } from '../unreal/gameplayClips.js';
+import ArenaVictory from "./ArenaVictory.jsx";
 import GrapplingSnapshotStage from "./GrapplingSnapshotStage.jsx";
 import GrapplingStage from "./GrapplingStage.jsx";
 import StancePicker from "./StancePicker.jsx";
@@ -117,12 +118,16 @@ export default function CombatArenaView({
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
   const greeting = combat.greeting === true && idleStanding;
-  // A finished match ends on a match moment once Unreal has rendered it: the
-  // win or the loss. The mat window then offers that clip and the final
-  // exchange side by side. Someone who asks for reduced motion starts on the
-  // final exchange, which is the picture a finished match showed before.
+  // Watch a successful submission through its real end, including any pauses.
+  // A move without a film can go straight to the winner.
   const resultMoment = isFinished ? matchResultMoment(combat.result) : null;
-  const resultSignal = resultMoment && findMatchMoment(resultMoment) ? combat.result.animationSignal ?? null : null;
+  const personalVictory = Boolean(resultMoment && combat.result.winnerName && combat.result.outcome === "submission" && usesIllustrations());
+  const resultSignal = resultMoment && (personalVictory || findMatchMoment(resultMoment)) ? combat.result.animationSignal ?? null : null;
+  const watchFinish = personalVictory && !prefersReducedMotion() && clipPlayback
+    && gameplayClipViews(clipPlayback.clipMoveId, clipPlayback.performerSide).length > 0;
+  // Returning to a completed result should hold the salute without making
+  // another announcement. The player can still replay it on demand.
+  const [reviewedSignal, setReviewedSignal] = useState(combat.resultView?.signal);
   // The picture the finished match is showing: "result" (its match moment),
   // "exchange" (the final exchange) or "none" (the moment could not be shown,
   // so there is nothing to choose). It is kept with the match, for the one
@@ -130,7 +135,7 @@ export default function CombatArenaView({
   // this screen: after a visit to Training the picture the player chose is
   // still the one that shows. Until it is kept, the match shows the picture it
   // opens on.
-  const openingView = prefersReducedMotion() ? "exchange" : "result";
+  const openingView = (personalVictory ? watchFinish : prefersReducedMotion()) ? "exchange" : "result";
   const resultView = combat.resultView?.signal === resultSignal ? combat.resultView.view : openingView;
   const resultChoice = resultSignal !== null && resultView !== "none";
   // The match moment the stage is asked for now, if any.
@@ -158,8 +163,18 @@ export default function CombatArenaView({
   // The picture a finished match opens on is settled once, when its result
   // first shows here, so it does not change under the player afterwards.
   useEffect(() => {
-    if (resultSignal !== null) keepResultView(openingView, true);
+    if (resultSignal === null || combat.resultView?.signal === resultSignal) return;
+    if (personalVictory) {
+      matRef.current?.scrollIntoView({ behavior: "instant", block: "center" });
+    }
+    // Leave the first playback pending. An explicit choice or the end of
+    // the film settles it, so reviewing the exchange never redirects again.
+    if (!watchFinish) keepResultView(openingView, true);
   }, [resultSignal]);
+
+  const showVictory = personalVictory && resultChoice && resultView === "result";
+  const finishPlayback = watchFinish && combat.resultView?.signal !== resultSignal
+    ? () => keepResultView("result", true) : undefined;
 
   // The stage says when a match moment is over or cannot be shown.
   const momentDone = (id) => {
@@ -179,6 +194,7 @@ export default function CombatArenaView({
 
   const showResultView = (view) => {
     if (resultView === view) return;
+    if (showVictory) setReviewedSignal(resultSignal);
     keepResultView(view);
     // The pressed button shows the choice. This says it once, spoken only.
     setAnnouncement(view === "result" ? "Showing the match result." : "Showing the final exchange.");
@@ -343,25 +359,37 @@ export default function CombatArenaView({
                 </div>
               </header>
             )}
-            <GrapplingStage
-              idleStanding={idleStanding}
-              moveId={unityPlayback?.moveId}
-              performerSide={unityPlayback?.performerSide}
-              clipMoveId={clipPlayback && !needsPinSnapshot ? clipPlayback.clipMoveId : null}
-              clipPerformerSide={clipPlayback?.performerSide}
-              moveLabel={combat.result?.techniqueName}
-              signal={combat.result?.animationSignal}
-              momentId={momentId}
-              onMomentDone={momentDone}
-              continuity={combat.result && { heldFrame, openingPose: combat.result.openingPose, endPose: combat.result.endPose, pinCorrection }}
-              fighter={fighter}
-              fighterBelt={beltStatus}
-              opponent={opponent}
-              unavailableReason={!combat.result ? 'The settled position is shown until a supported exchange succeeds.' : 'This exchange has no matching successful Unity animation yet.'}
-              settledPosition={settledPosition}
-              illustrated={Boolean(settledPosition) || usesIllustrations()}
-              fallback={<GrapplingSnapshotStage heldFrame={heldFrame} arenaPair={(combat.active || isFinished) && usesIllustrations()} standingCast={idleStanding} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={isOrdering ? null : combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
-            />
+            {showVictory ? (
+              <ArenaVictory
+                key={resultSignal}
+                athlete={combat.result.matchPlayerWins ? fighter : opponent}
+                belt={combat.result.matchPlayerWins ? beltStatus.belt : opponent.belt}
+                side={combat.result.matchPlayerWins ? "fighter" : "opponent"}
+                name={combat.result.winnerName}
+                technique={combat.result.winningTechniqueName}
+                autoPlay={reviewedSignal !== resultSignal && !prefersReducedMotion()}
+              />
+            ) : (
+              <GrapplingStage
+                idleStanding={idleStanding}
+                moveId={unityPlayback?.moveId}
+                performerSide={unityPlayback?.performerSide}
+                clipMoveId={clipPlayback && !needsPinSnapshot ? clipPlayback.clipMoveId : null}
+                clipPerformerSide={clipPlayback?.performerSide}
+                moveLabel={combat.result?.techniqueName}
+                signal={combat.result?.animationSignal}
+                momentId={momentId}
+                onMomentDone={momentDone}
+                continuity={combat.result && { heldFrame, openingPose: combat.result.openingPose, endPose: combat.result.endPose, pinCorrection, onFinish: finishPlayback }}
+                fighter={fighter}
+                fighterBelt={beltStatus}
+                opponent={opponent}
+                unavailableReason={!combat.result ? 'The settled position is shown until a supported exchange succeeds.' : 'This exchange has no matching successful Unity animation yet.'}
+                settledPosition={settledPosition}
+                illustrated={Boolean(settledPosition) || usesIllustrations()}
+                fallback={<GrapplingSnapshotStage heldFrame={heldFrame} arenaPair={(combat.active || isFinished) && usesIllustrations()} standingCast={idleStanding} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={isOrdering ? null : combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
+              />
+            )}
           </div>
 
           {idleStanding && onStanceChange && (

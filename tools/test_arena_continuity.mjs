@@ -82,6 +82,7 @@ async function run(mobile) {
     if (compare) assert.ok(delta < 0.5, name + ' must start on the same fitted pair and camera');
   }
   async function openFilm(name, side, previous) {
+    if (await outcome.getAttribute('data-finished') === 'true') await press('Final exchange');
     assert.equal(await clip.getAttribute('data-performer'), side);
     assert.equal(await clip.getAttribute('data-opening-pose'), previous);
     await sample(film, name, true);

@@ -209,6 +209,15 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     onUnavailable?.(moveId);
   }, [hasClip, settledPosition]);
 
+  // Let the last frame read before revealing the winner. A failed film
+  // can yield immediately. Pausing or restarting cancels the handoff.
+  const onFinish = continuity?.onFinish;
+  useEffect(() => {
+    if (!onFinish || (hasClip && !state.ended)) return;
+    const timer = setTimeout(onFinish, hasClip ? 400 : 0);
+    return () => clearTimeout(timer);
+  }, [onFinish, hasClip, state.ended]);
+
   if (!clip) return fallback;
 
   const still = openingPose && heldFrame?.current?.pose === openingPose ? heldFrame.current.image : null;

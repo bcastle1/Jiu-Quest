@@ -6,6 +6,7 @@ import { prepareSleeves, sleeveContacts } from './sleeveBend.js';
 import { midtone, neckShading } from './neckShading.js';
 import { loadStudio } from './studio.js';
 import { readStudy, studyFrame, studyHandoff } from './studyHandoff.js';
+import { victoryPose, VICTORY_SECONDS } from './victoryPose.js';
 import stanceAssets from './stanceAssets.json' with { type: 'json' };
 import files from './studyAssets.json' with { type: 'json' };
 
@@ -178,13 +179,14 @@ function shadeNecks(mesh, blocks, skeleton) {
 
 // Keep the stance picker on its neutral mat. Match and Training playback
 // share the studio, wardrobe, skeleton, lights and camera projection.
-function makeStage(canvas, blocks, signal, card = false, responsive = false) {
+function makeStage(canvas, blocks, signal, format = 'film') {
+  const victory = format === 'victory', card = victory || format === 'card', responsive = format === 'standing';
   const { geometry, sleeves, wrists } = pairedGeometry(blocks);
-  const gl = canvas.getContext('webgl2', { antialias:true, alpha:false, preserveDrawingBuffer:true });
+  const gl = canvas.getContext('webgl2', { antialias:true, alpha:victory, preserveDrawingBuffer:true });
   if (!gl) throw new Error('Use the film on this device');
-  const renderer = new THREE.WebGLRenderer({ canvas, context:gl, antialias:true, preserveDrawingBuffer:true });
-  const size = card ? 480 : Math.min(1280, Math.max(640, Math.round(canvas.clientWidth * Math.min(devicePixelRatio || 1, 1.5))));
-  renderer.setSize(size, card ? 600 : Math.round(size*9/16), false);
+  const renderer = new THREE.WebGLRenderer({ canvas, context:gl, antialias:true, alpha:victory, preserveDrawingBuffer:true });
+  const size = victory ? 640 : card ? 480 : Math.min(1280, Math.max(640, Math.round(canvas.clientWidth * Math.min(devicePixelRatio || 1, 1.5))));
+  renderer.setSize(size, card ? size*5/4 : Math.round(size*9/16), false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(37, card ? 4/5 : 16/9, 3, 5000);
@@ -212,6 +214,18 @@ function makeStage(canvas, blocks, signal, card = false, responsive = false) {
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = true;
   scene.add(mesh, mat, sky, sun, sun.target, rim);
+  if (victory) {
+    scene.remove(mat);
+    scene.background = null;
+    renderer.setClearColor(0, 0);
+    sun.position.set(-150, -300, 310);
+    sun.target.position.set(0, 0, 135);
+    sun.intensity = 2.28;
+    sky.intensity = 2.25;
+    rim.color.setHex(0xffd594);
+    rim.position.set(100, 360, 200);
+    rim.intensity = 4.8;
+  }
   if (!card) loadStudio(signal, room => {
     scene.remove(mat);
     scene.add(room);
@@ -341,16 +355,51 @@ export function poseGuard(bones, track, frame, actor, offset, drape) {
 
 export async function renderStanceCard(canvas, cast, id, signal) {
   const [track, ...blocks] = await Promise.all([standingTrack(id), ...parts(cast[0],0)]);
-  const { bones, aim, drape } = makeStage(canvas, blocks, signal, true);
+  const { bones, aim, drape } = makeStage(canvas, blocks, signal, 'card');
   poseGuard(bones, track, 0, 0, 0, drape);
   const [x,y,z,distance,yaw,pitch] = stanceAssets.cards[id];
   aim(x,y,z-2.75,distance,yaw*Math.PI/180,pitch*Math.PI/180);
 }
 
+// A solo, transparent 4:5 portrait uses the same cast and gi fitting as the
+// match. Keep the last draw on the canvas until the result is dismissed.
+export async function mountVictory({ canvas, look, signal, reducedMotion, done }) {
+  const [track, ...blocks] = await Promise.all([standingTrack('boxing'), ...parts(look, 0)]);
+  if (signal.aborted) return;
+  const { bones, aim, drape } = makeStage(canvas, blocks, signal, 'victory');
+  const { fps } = stanceAssets;
+  const last = VICTORY_SECONDS * fps;
+  let tick, started, frame = -1;
+  function draw(next) {
+    if (frame === next) return;
+    frame = next;
+    const t = frame / fps;
+    const palette = victoryPose(track.palette, t);
+    poseGuard(bones, { palette }, 0, 0, 0, drape);
+    const lift = THREE.MathUtils.smoothstep(t, .05, .86);
+    const settle = THREE.MathUtils.smoothstep(t, .9, 3.9);
+    aim(1, 6, 124 + 8*lift, 241 - 11*settle, (97 - 8*settle)*Math.PI/180, -.045);
+    canvas.dataset.frame = String(frame);
+  }
+  function animate(now) {
+    if (signal.aborted) return;
+    started ??= now;
+    draw(Math.min(last, Math.floor((now-started)*fps/1000)));
+    if (frame < last) tick = requestAnimationFrame(animate);
+    else done?.();
+  }
+  draw(reducedMotion ? last : 0);
+  canvas.dataset.lead = look.split('.')[0];
+  canvas.dataset.ready = 'true';
+  if (reducedMotion) { done?.(); return; }
+  signal.addEventListener('abort', () => cancelAnimationFrame(tick), { once: true });
+  tick = requestAnimationFrame(animate);
+}
+
 export async function mountStanding({canvas, cast, signal, done, fail}) {
   const blocks = await Promise.all([...parts(cast[0],0), ...parts(cast[1],1)]);
   if (signal.aborted) return;
-  const { bones, aim, drape } = makeStage(canvas, blocks, signal, false, true);
+  const { bones, aim, drape } = makeStage(canvas, blocks, signal, 'standing');
   const { spacing, fps } = stanceAssets;
   let tick, start, elapsed = 0, prior = -1, revision = 0;
   let player, rival, camera = 'side', playing = false, finished = false;

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createArenaState, getArenaPositionLabel } from '../src/arena/outcome.js';
+import { hasRotoEdgeAnimation } from '../src/data/rotoEdge.js';
 import { allMoves } from '../src/data/curriculum.js';
 import { UNITY_PREVIEWS } from '../src/unity/bridge.js';
 import * as momentIds from '../src/unreal/matchMomentIds.js';
@@ -302,25 +303,25 @@ test('the Arena asks the stage for the greeting only at the idle standing start,
   assert.equal(arena.match(/\bstanceFocusRef\b/g).length, 4, 'declared, noted by Restart match, and read and cleared by the greeting\'s arrival: nothing else');
 });
 
-test('a finished match offers its match moment and the final exchange, starting on the final exchange under reduced motion', () => {
+test('a finished match offers a personalized celebration or published moment alongside the final exchange', () => {
   const arena = source('src/components/CombatArenaView.jsx');
-  // Only a finished match, only once its clip is published, and for one result at a time.
+  // Only a finished match, with a personal victory or published clip, for one result at a time.
   assert.match(arena, /const resultMoment = isFinished \? matchResultMoment\(combat\.result\) : null;/);
-  assert.match(arena, /const resultSignal = resultMoment && findMatchMoment\(resultMoment\) \? combat\.result\.animationSignal \?\? null : null;/);
+  assert.match(arena, /const resultSignal = resultMoment && \(personalVictory \|\| findMatchMoment\(resultMoment\)\) \? combat\.result\.animationSignal \?\? null : null;/);
   // The picture is the one kept with the match for this result; until one is kept, the one the match opens on.
-  assert.match(arena, /const openingView = prefersReducedMotion\(\) \? "exchange" : "result";\r?\n {2}const resultView = combat\.resultView\?\.signal === resultSignal \? combat\.resultView\.view : openingView;\r?\n {2}const resultChoice = resultSignal !== null && resultView !== "none";/);
+  assert.match(arena, /const openingView = \(personalVictory \? watchFinish : prefersReducedMotion\(\)\) \? "exchange" : "result";\r?\n {2}const resultView = combat\.resultView\?\.signal === resultSignal \? combat\.resultView\.view : openingView;\r?\n {2}const resultChoice = resultSignal !== null && resultView !== "none";/);
   // It is kept through setCombat, for the result on screen, and the opening picture is kept once,
   // when the result first shows. The screen has no state of its own for it: its state is gone
   // when the player leaves the Arena (the last test in this file runs the Arena through such a visit).
   assert.match(arena, /const keepResultView = \(view, opening = false\) => setCombat\(\(current\) => \(\r?\n {4}current\.result\?\.animationSignal === resultSignal && !\(opening && current\.resultView\?\.signal === resultSignal\)\r?\n {6}\? \{ \.\.\.current, resultView: \{ signal: resultSignal, view \} \}\r?\n {6}: current\r?\n {2}\)\);/);
-  assert.match(arena, /useEffect\(\(\) => \{\r?\n {4}if \(resultSignal !== null\) keepResultView\(openingView, true\);\r?\n {2}\}, \[resultSignal\]\);/);
+  assert.match(arena, /useEffect\(\(\) => \{\r?\n {4}if \(resultSignal === null \|\| combat.resultView\?\.signal === resultSignal\) return;[\s\S]*?if \(!watchFinish\) keepResultView\(openingView, true\);\r?\n {2}\}, \[resultSignal\]\);/);
   assert.doesNotMatch(arena, /\[(resultView|resultChoice|resultMoment),\s*\w+\]\s*=\s*useState\(/, 'the finished match picture belongs to the match');
   // The toggle: two buttons in one named group, each saying whether it is the one pressed.
   assert.match(arena, /\{resultChoice && \(\r?\n\s+<header className="mat-window-header">\r?\n\s+<div className="segmented mat-view-toggle" role="group" aria-label="Match picture">/);
   assert.match(arena, /\{\[\["result", "Match result"\], \["exchange", "Final exchange"\]\]\.map\(\(\[view, label\]\) => \(\r?\n\s+<button key=\{view\} type="button" className=\{resultView === view \? "active" : undefined\} aria-pressed=\{resultView === view\} onClick=\{\(\) => showResultView\(view\)\}>\{label\}<\/button>/);
   // It sits in the mat window, above the one stage.
   assert.match(arena, /<div ref=\{matRef\} className=\{`mat-window cinematic-mode \$\{combat\.result \? "result-mode" : ""\}`\}>\r?\n\s+\{resultChoice && \(/);
-  assert.match(arena, /<\/header>\r?\n\s+\)\}\r?\n\s+<GrapplingStage\r?\n/);
+  assert.match(arena, /<\/header>\r?\n\s+\)\}\r?\n\s+\{showVictory \? \(\s+<ArenaVictory[\s\S]+?\) : \(\s+<GrapplingStage\r?\n/);
   // A moment the stage could not show leaves nothing to choose: the toggle goes and the final exchange shows.
   assert.match(arena, /\} else if \(id === resultMoment\) \{[\s\S]*?keepResultView\("none"\);\r?\n {4}\}/);
   // Easy to tap, in the app's own segmented-control look, across the whole mat window
@@ -1043,6 +1044,7 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
   '../data/curriculum.js': repoModule('src/data/curriculum.js'),
   '../arena/outcome.js': repoModule('src/arena/outcome.js'),
   '../unreal/gameplayClips.js': repoModule('src/unreal/gameplayClips.js'),
+  './ArenaVictory.jsx': standInComponent('ArenaVictory'),
   './GrapplingSnapshotStage.jsx': standInComponent('GrapplingSnapshotStage'),
   './GrapplingStage.jsx': standInComponent('GrapplingStage'),
   './StancePicker.jsx': standInComponent('StancePicker'),
@@ -1123,6 +1125,43 @@ const finishedMatch = (playerWins, animationSignal) => {
     greeting: false, resultView: null, log: [],
   };
 };
+
+test('every submission celebrates the winner and only waits on a matching film', async t => {
+  useGlobals(t, { window: undefined, document: { activeElement: null, body: null }, __hookRunner: undefined, __published: [] });
+  const { default: Arena } = await loadArena();
+  const fighter = { name: 'Clipper', belt: 'blue' };
+  for (const move of allMoves.filter(item => item.isSubmission)) {
+    for (const start of move.starts) for (const playerWins of [true, false]) {
+      const winner = playerWins ? fighter : RIVAL;
+      const signal = [move.id, start, playerWins].join('-');
+      let combat = finishedMatch(playerWins, signal);
+      combat.result = { ...combat.result, move, startedFrom: start, techniqueName: move.name,
+        winnerName: winner.name, winningTechniqueName: move.name };
+      const setCombat = change => { combat = change(combat); };
+      const runner = globalThis.__hookRunner = createHookRunner();
+      const render = () => runner.render(Arena, { fighter, beltStatus: fighter, combat, setCombat,
+        npcs: [RIVAL], unlockedMoves: [], canStartFrom: () => true });
+      const opening = render();
+      const film = findElement(opening, named('GrapplingStage'));
+      assert.equal(Boolean(film), hasRotoEdgeAnimation(move) && start === move.starts[0], signal);
+      if (film) {
+        assert.equal(findElement(opening, named('ArenaVictory')), null);
+        film.props.continuity.onFinish();
+      }
+      const victory = findElement(render(), named('ArenaVictory')).props;
+      assert.equal(victory.athlete, winner);
+      assert.equal(victory.side, playerWins ? 'fighter' : 'opponent');
+      assert.equal(victory.name, winner.name);
+      assert.equal(victory.technique, move.name);
+      assert.equal(victory.autoPlay, true);
+      if (film) {
+        const next = combat = finishedMatch(!playerWins, 'next-match');
+        film.props.continuity.onFinish();
+        assert.equal(combat, next, 'a late callback cannot replace a newer result');
+      }
+    }
+  }
+});
 
 test('the picture chosen for a finished match is kept with the match: it still shows after the player leaves the Arena and comes back', async (t) => {
   useGlobals(t, { window: undefined, document: { activeElement: null, body: null }, __hookRunner: undefined, __published: undefined });
