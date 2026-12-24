@@ -85,7 +85,7 @@ function bindPose(source, doc, skin) {
 // The paired GLBs have different rest orientations. Measure along each limb
 // in bind space, in metres from its joint. The outer limits feather the fit
 // back to the authored cloth before the shoulder, hips or cuffs.
-function fitGarmentBend(source, garment, chain, start, end, blend) {
+function fitGarmentBend(source, garment, chain, [start, from, to, end]) {
   const { doc } = source;
   for (const node of doc.nodes.filter(node => node.name?.endsWith(garment))) {
     const { jointIndex, origin } = bindPose(source, doc, doc.skins[node.skin]);
@@ -95,7 +95,7 @@ function fitGarmentBend(source, garment, chain, start, end, blend) {
     if (doc.accessors[attr.WEIGHTS_0].componentType !== 5126) throw Error('Expected float garment weights');
     for (const side of ['l', 'r']) {
       const [upper, lower, tip] = chain.map(name => jointIndex(name + '_' + side));
-      const pivot = origin(lower), axis = origin(tip ?? lower).sub(origin(upper)).normalize();
+      const pivot = origin(lower), axis = origin(tip).sub(origin(upper)).normalize();
       for (let i = 0; i < pos.count; i++) {
         const d = point.set(pos.get(i,0), pos.get(i,1), pos.get(i,2)).sub(pivot).dot(axis);
         if (d <= start || d >= end) continue;
@@ -108,9 +108,9 @@ function fitGarmentBend(source, garment, chain, start, end, blend) {
           if (bone === lower) below += w;
         }
         if (above + below < .5) continue;
-        // The low shin rings can carry up to 3% stray foot influence.
-        if (above + below < (garment === 'GiPantsMesh' ? .96 : .99)) throw Error('Ambiguous garment weights at ' + node.name);
-        const b = blend(d, below);
+        if (above + below < .99) throw Error('Ambiguous garment weights at ' + node.name);
+        const fade = MathUtils.smoothstep(d,start,from) * MathUtils.smoothstep(-d,-end,-to);
+        const b = MathUtils.lerp(below, MathUtils.smoothstep(d,from,to), fade);
         // Unity expects the largest influence first.
         joints.set(i,0,b > .5 ? lower : upper);
         joints.set(i,1,b > .5 ? upper : lower);
@@ -126,22 +126,13 @@ function fitGarmentBend(source, garment, chain, start, end, blend) {
 }
 
 export function fitLegacyElbows(source) {
-  const start = -.11, from = -.085, to = .075, end = .08;
-  fitGarmentBend(source, 'GiJacket', ['upperarm','lowerarm','hand'], start, end, (d, below) => {
-    const fade = MathUtils.smoothstep(d,start,from) * MathUtils.smoothstep(-d,-end,-to);
-    return MathUtils.lerp(below, MathUtils.smoothstep(d,from,to), fade);
-  });
+  fitGarmentBend(source, 'GiJacket', ['upperarm','lowerarm','hand'], [-.11,-.085,.075,.08]);
 }
 
 export function fitLegacyKnees(source) {
-  // Measure down the thigh axis so the front and back of the knee turn
-  // together. Ease the slope at the knee and spread the turn farther down
-  // the shin to keep the cloth from doubling back in a deep crouch.
-  const above = .165, below = .23;
-  fitGarmentBend(source, 'GiPantsMesh', ['thigh','calf'], -above, below, d => {
-    const t = d / (d < 0 ? above : below);
-    return .5 + .5 * t * (.73 + .27*t*t);
-  });
+  // The wider trouser leg needs more room to turn. Bias the blend slightly
+  // toward the thigh so the planted knee in Double Leg stays above the mat.
+  fitGarmentBend(source, 'GiPantsMesh', ['thigh','calf','foot'], [-.175,-.14,.11,.145]);
 }
 
 // Mark whole sleeve panels, including the lining at the base of the neck.
@@ -191,21 +182,12 @@ function garmentPart(model, name) {
   };
 }
 
-function transferWeights(ref, target, i, tail = false) {
-  const weights = [0,1,2,3].map(k => ref.weights.get(i,k));
-  if (tail) {
-    // Classic folds the thighs closer to the chest in Armbar. Let the knot
-    // carry more of each hanging end, including every rank stripe on it.
-    const thigh = k => [55,60].includes(ref.joints.get(i,k));
-    const pull = weights.reduce((sum, w, k) => sum + (thigh(k) ? w : 0), 0);
-    const waist = (1 - .30*pull) / (1 - pull);
-    for (let k = 0; k < 4; k++) weights[k] *= thigh(k) ? .30 : waist;
-  }
+function transferWeights(ref, target, i) {
   // Unity expects the largest influence first.
-  const order = [0,1,2,3].sort((a,b) => weights[b] - weights[a]);
+  const order = [0,1,2,3].sort((a,b) => ref.weights.get(i,b) - ref.weights.get(i,a));
   order.forEach((slot,k) => {
     target.joints.set(i,k,ref.joints.get(i,slot));
-    target.weights.set(i,k,weights[slot]);
+    target.weights.set(i,k,ref.weights.get(i,slot));
   });
 }
 
@@ -303,7 +285,7 @@ export function fitLegacyShouldersAndHips(source, opening) {
     for (let k = 0; k < 3; k++) field.set(i,k,v.getComponent(k));
   }
   const point = new Vector3(), original = new Vector3(), normal = new Vector3(), tangent = new Vector3();
-  for (const name of ['GiJacket','GiPantsMesh','Belt','BeltStripe_1','BeltStripe_2','BeltStripe_3','BeltStripe_4']) {
+  for (const name of ['GiJacket','GiPantsMesh','Belt']) {
     const ref = garmentPart(opening, 'Upper' + name), jacket = name === 'GiJacket';
     const sleeves = jacket && openingSleeves(opening, ref);
     for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
@@ -316,20 +298,16 @@ export function fitLegacyShouldersAndHips(source, opening) {
       for (let i = 0; i < target.pos.count; i++) {
         read(point, ref.pos, i);
         const x = Math.abs(point.x), { y, z } = point;
-        // Match the wrap and both layers of tucked cloth to the same waist.
-        // The rank stripes below the band must also follow the hanging ends.
-        const tail = name.startsWith('Belt') && y < 1 && z > -.22;
-        const torso = tail || (y > .83 && y < 1.33 && x < .24 && (!jacket || !sleeves[i]));
+        // Copy the fitted surfaces once, including the folds over the belt.
+        // The hanging stripes are below the fitted band. Keep the original
+        // joint weights so the belt and jacket follow each legacy waist.
+        const torso = y > .83 && y < 1.33 && x < .24 && (!jacket || !sleeves[i]);
         // fitLegacyCuffs transfers the ankle rings below 27 cm. Copy the
         // trouser legs up through the seat in the same pass as the waistband.
         const leg = name === 'GiPantsMesh' && y >= .27 && y <= .83;
         if (torso || leg) {
           const inset = point.applyMatrix4(bind).distanceTo(read(original, target.pos, i));
-          // Only the front panel tucked under the skirt and the shorter
-          // belt ends travel farther than the taper at the waist.
-          const tucked = name === 'GiPantsMesh' && y > .69 && y < .88 && x < .17;
-          const limit = tail ? .11 : tucked ? .07 : torso ? .045 : .035;
-          if (inset > limit) throw Error('Incompatible ' + name + ' geometry');
+          if (inset > (torso ? .045 : .035)) throw Error('Incompatible ' + name + ' geometry');
           if (inset > 1e-6) write(point, target.pos, i);
           read(normal, ref.normal, i).transformDirection(bind);
           read(tangent, ref.tangent, i).transformDirection(bind).projectOnPlane(normal).normalize();
@@ -337,6 +315,7 @@ export function fitLegacyShouldersAndHips(source, opening) {
           write(tangent, target.tangent, i);
         }
         bounds.expandByPoint(read(original, target.pos, i));
+        if (name === 'Belt') continue;
         // The underarm extends behind the lapel. Follow the connected sleeve
         // all the way in and include the overlapping chest panel beside it.
         if (jacket && x < .33 && (sleeves[i] || (x > .12 && y > 1.26 && z < -.27))) {
@@ -351,8 +330,8 @@ export function fitLegacyShouldersAndHips(source, opening) {
             write(normal, target.normal, i);
             write(tangent, target.tangent, i);
           }
-        } else if (y < .69 || y > 1.14) continue;
-        transferWeights(ref, target, i, tail);
+        } else if (y < .69 || y > .962) continue;
+        transferWeights(ref, target, i);
       }
       target.bounds.min = bounds.min.toArray();
       target.bounds.max = bounds.max.toArray();
@@ -575,35 +554,6 @@ function sleeveWeights(opening, ref, target, elbows) {
   }
 }
 
-function anchorPanel(target, i, anchor, tuck) {
-  const mass = new Map([[anchor,tuck]]);
-  for (let k = 0; k < 4; k++) {
-    const bone = target.joints.get(i,k);
-    const w = target.weights.get(i,k) * (1 - tuck);
-    if (w) mass.set(bone, (mass.get(bone) ?? 0) + w);
-  }
-  const sorted = [...mass].sort((a,b) => b[1] - a[1]).slice(0,4);
-  const sum = sorted.reduce((s,v) => s + v[1], 0);
-  for (let k = 0; k < 4; k++) {
-    target.joints.set(i,k,sorted[k]?.[0] ?? 0);
-    target.weights.set(i,k,(sorted[k]?.[1] ?? 0) / sum);
-  }
-}
-
-// The left knee comes up against the front of the belt in Triangle Choke.
-// Hold the inner thigh panel under the knot with the same waist joint as
-// the wrap. Fade into the knee and both seams before the outside of the leg.
-function tuckRaisedThigh(ref, target) {
-  const fade = MathUtils.smoothstep;
-  for (let i = 0; i < ref.pos.count; i++) {
-    const x = ref.pos.get(i), y = ref.pos.get(i,1), z = ref.pos.get(i,2);
-    const tuck = .6 * fade(y,.54,.72) * fade(-y,-.85,-.75) *
-      fade(x,-.05,.04) * fade(-x,-.22,-.09) * fade(z,-.49,-.365);
-    if (!tuck) continue;
-    anchorPanel(target, i, 2, tuck);
-  }
-}
-
 function cuffWeights(ref, target, i, { turns, shins }) {
   const influences = [0,1,2,3].map(k => ({joint:ref.joints.get(i,k), weight:ref.weights.get(i,k)}));
   const b = influences.find(v => v.weight && turns.has(v.joint));
@@ -689,10 +639,10 @@ function extendLegacyCuffs(source, opening, roll, fitSleeves, rearChoke) {
 // The attacker leans into the defender's back. In this take both torso
 // panels are stationary in bind space. Take up the slack under the chest
 // and between the belts instead of pulling the athletes out of their hold.
-function fitChokeGarment(target, i, point, attacker, name, sleeveToBind) {
+function fitChokeJacket(target, i, point, attacker, sleeveToBind) {
   const { x, y, z } = point;
   const ease = MathUtils.smoothstep;
-  function jacket(x, y, z) {
+  function offset(x, y, z) {
     if (sleeveToBind) {
       // Let the outer left sleeve round over the gripping fingertips.
       // Use the opening's sleeve coordinates, as for the elbow blend.
@@ -705,21 +655,6 @@ function fitChokeGarment(target, i, point, attacker, name, sleeveToBind) {
     const waist = .2 * ease(y, .31, .46);
     const chest = (.42 + .18 * ease(x, .11, .20)) * ease(y, .51, .63);
     return -(waist + chest) * (1 - ease(y, .72, .82)) * Math.max(0, z + .11);
-  }
-  function offset(x, y, z) {
-    const local = name === 'GiJacket' ? jacket(x,y,z) : 0;
-    if (sleeveToBind) return local;
-    // Leave room for the knot between the two torsos. Apply the pressure
-    // to each layer in the same bind frame, including the rank stripes.
-    const depth = z + local;
-    return local + (attacker
-      ? -.036 * ease(depth,-.28,-.105) * ease(y,-.06,.12) * ease(-y,-.61,-.38)
-      :  .038 * ease(-depth,-.1,.06) * ease(y,-.09,.09) * ease(-y,-.47,-.29));
-  }
-  if (attacker && name === 'GiPantsMesh') {
-    // The legs spread at the hip while the seat stays with the pelvis.
-    const tuck = .29 * ease(y,-.02,.07) * ease(-y,-.205,-.13) * ease(-Math.abs(x-.1),-.085,-.014);
-    if (tuck) anchorPanel(target, i, 1, tuck);
   }
   const shift = offset(x, y, z);
   if (Math.abs(shift) < 1e-7) return;
@@ -748,9 +683,7 @@ export function fitLegacyCuffs(source, opening, name, { fitSleeves = false } = {
   const fitted = extendLegacyCuffs(source, opening, roll, fitSleeves, rearChoke);
   const point = new Vector3(), normal = new Vector3(), tangent = new Vector3();
   const read = (v, field, i) => v.set(field.get(i), field.get(i,1), field.get(i,2));
-  const parts = ['Body', 'GiJacket', 'GiPantsMesh'];
-  if (rearChoke) parts.push('Belt', 'BeltStripe_1', 'BeltStripe_2', 'BeltStripe_3', 'BeltStripe_4');
-  for (const name of parts) {
+  for (const name of ['Body', 'GiJacket', 'GiPantsMesh']) {
     const ref = garmentPart(opening, 'Upper' + name);
     const sleeves = rearChoke && name === 'GiJacket' && openingSleeves(opening, ref);
     for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
@@ -781,10 +714,10 @@ export function fitLegacyCuffs(source, opening, name, { fitSleeves = false } = {
           if (name === 'Body') cuffWeights(ref, target, i, fitted.turns.get(role));
           else if (ref.weights.get(i) === 1) transferWeights(ref, target, i);
         }
-        if (rearChoke && name !== 'Body' && !sleeves[i]) {
-          fitChokeGarment(target, i, read(point, target.pos, i), attacker, name);
+        if (sleeves && !sleeves[i]) {
+          fitChokeJacket(target, i, read(point, target.pos, i), attacker);
         } else if (sleeveToBind && x < .46) {
-          fitChokeGarment(target, i, read(point, ref.pos, i), attacker, name, sleeveToBind);
+          fitChokeJacket(target, i, read(point, ref.pos, i), attacker, sleeveToBind);
         }
         bounds.expandByPoint(read(point, target.pos, i));
       }
@@ -794,9 +727,6 @@ export function fitLegacyCuffs(source, opening, name, { fitSleeves = false } = {
       target.bounds.min = bounds.min.toArray();
       target.bounds.max = bounds.max.toArray();
     }
-  }
-  if (name === 'triangle_choke.glb') {
-    tuckRaisedThigh(garmentPart(opening, 'UpperGiPantsMesh'), garmentPart(fitted, 'JQ_Attacker_GiPantsMesh'));
   }
   return withUpdatedBounds(fitted);
 }

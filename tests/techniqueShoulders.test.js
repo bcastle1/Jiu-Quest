@@ -82,6 +82,6 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
       assert.ok(change > .3 && change < 4.5, slug + ' role ' + actor + ' drop change ' + change);
     }
   }
-  // Includes paired grips, gaze, hair clearance, bent sleeves and the fitted waist and legs.
-  assert.equal(tracks.digest('hex'), '0655f204719911227db75e0db56173bf2a2dbd788bdfed5b627327f870e1fe9b');
+  // Includes paired contact, sweep grips, the reclining gaze and Elevator Sweep hair clearance.
+  assert.equal(tracks.digest('hex'), '063f6315c5742d5508851976d74eeb99289cc0045e0f56968b0aee317d6e5bd5');
 });

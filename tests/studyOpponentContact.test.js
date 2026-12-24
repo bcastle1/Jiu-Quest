@@ -8,9 +8,7 @@ import { crosses, load, mesh } from './helpers/studySurface.js';
 test('both athletes clear the opposing body, head and draped gi in every technique frame', () => {
   const table = readFileSync(new URL('../unreal/ArmbarWeb/Source/ArmbarWeb/SleeveContacts.inl', import.meta.url), 'utf8');
   const takes = Object.keys(assets).filter(name => name.startsWith('take-'));
-  const parts = [0, 1].map(() => [
-    'jacket', 'pants', 'belt', 'stripe-1', 'stripe-2', 'stripe-3', 'stripe-4', 'body', 'face-original',
-  ]
+  const parts = [0, 1].map(() => ['jacket', 'pants', 'belt', 'body', 'face-original']
     .map(name => mesh(name, { drape: true })));
   const pose = new Float32Array(67*12);
   let checked = 0;

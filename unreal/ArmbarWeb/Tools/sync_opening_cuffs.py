@@ -5,9 +5,8 @@ import struct
 import numpy as np
 
 from gi_cuffs import blend_cuff_skin, fit_cuffs
-from gi_bends import fold_trousers, knee_weights, sleeve_weights
+from gi_bends import knee_weights, sleeve_weights
 from gi_torso import fit_torso
-from gi_waist import fit_waist
 from gi_trousers import fit_trousers
 from gi_hips import hem_weights, hip_weights
 from gi_shoulders import blend_shoulders
@@ -72,15 +71,13 @@ def fitted(rig, name, key):
         p[inset, AXES[1]] = rest[inset, 1] / 100
     if key == "body":
         blend_cuff_skin(rig, p[:, AXES] * 100, j, w)
-    if key in ("jacket", "pants", "belt") or key.startswith("stripe-"):
+    if key in ("jacket", "pants", "belt"):
         rest = p[:, AXES] * 100
         adjusted = rest.copy()
         normals = n[:, AXES].copy()
         fit_torso(key, adjusted, normals, tri)
         if key == "pants":
             fit_trousers(adjusted, normals, shadow)
-            fold_trousers(adjusted, j, w)
-        fit_waist(key, adjusted, normals, j, w)
         changed = (adjusted != rest).any(axis=1)
         p[changed] = adjusted[changed][:, AXES] / 100
         n[:, AXES] = normals
@@ -107,15 +104,13 @@ def sync(rig, opening):
     # Each actor references the same bind-space streams but retains its own
     # skeleton, motion, textures and materials.
     views = [opening.view(i) for i in range(len(doc["bufferViews"]))]
-    parts = [("Body", "body"), ("GiJacket", "jacket"), ("GiPantsMesh", "pants"), ("Belt", "belt")]
-    parts.extend((f"BeltStripe_{i}", f"stripe-{i}") for i in range(1, 5))
-    for name, key in parts:
+    for name, key in [("Body", "body"), ("GiJacket", "jacket"), ("GiPantsMesh", "pants"), ("Belt", "belt")]:
         upper, lower = (primitive(opening, player + name) for player in ("Upper", "Lower"))
         attrs = upper["attributes"]
         if attrs != lower["attributes"] or upper["indices"] != lower["indices"]:
             raise ValueError(f"Expected shared opening geometry for {name}")
         arrays = fitted(rig, name, key)
-        if key in ("body", "jacket", "pants") and "COLOR_0" not in attrs:
+        if key != "belt" and "COLOR_0" not in attrs:
             attrs["COLOR_0"] = lower["attributes"]["COLOR_0"] = len(doc["accessors"])
             doc["accessors"].append({"bufferView": len(views), "componentType": 5121,
                                      "normalized": True, "type": "VEC4"})
