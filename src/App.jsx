@@ -1353,7 +1353,7 @@ function Dashboard({
         >
           <div className="dojo-backdrop" />
           <div className="hero-athlete" aria-hidden="true">
-            <UnrealAthlete fighter={fighter} belt={beltStatus.belt} />
+            <UnrealAthlete fighter={fighter} belt={beltStatus.belt} handsOnHips />
           </div>
           <div className="hero-content">
             <span className="dashboard-kicker">JiuQuest Platform</span>

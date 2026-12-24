@@ -86,6 +86,13 @@
       --hero-athlete-x: var(--portrait-center);
       mix-blend-mode: screen;
     }
+    /* Keep the outstretched elbows clear of the title and the card edge. */
+    .app-shell.jq-game .hero-stage.has-athlete .hero-content {
+      max-width: min(34rem, 55cqw);
+    }
+    .app-shell.jq-game .hero-stage.has-athlete .hero-athlete .unreal-athlete {
+      height: min(166%, 92cqw);
+    }
     .app-shell.jq-game .hero-stage.has-athlete .dojo-backdrop::before {
       content: "";
       position: absolute;
@@ -404,11 +411,12 @@
     overflow: hidden;
     pointer-events: none;
     mix-blend-mode: screen;
-    mask-image: linear-gradient(black 72%, #000d 82%, transparent);
+    mask-image: linear-gradient(black 87%, transparent);
   }
   .app-shell.jq-game .hero-athlete .unreal-athlete {
-    height: 300%;
-    margin-top: 5.5cqw;
+    /* Frame the hands and belt above the lower fade. */
+    height: 168%;
+    margin-top: 3cqw;
   }
   .app-shell.jq-game .hero-athlete .unreal-preset-portrait {
     height: 90%;

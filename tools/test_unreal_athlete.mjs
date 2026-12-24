@@ -317,9 +317,9 @@ try {
     return {
       width: stage.width,
       words: Math.max(right(document.querySelector('.hero-content h1')), right(document.querySelector('.hero-content p')), document.querySelector('.hero-metrics').getBoundingClientRect().right),
-      // The arms begin about a sixth of the way into the figure's box.
-      body: figure.x + figure.width * 0.15,
-      insideRight: figure.x + figure.width * 0.85 <= stage.right,
+      // The elbows span x=88 to x=831 in the 900-pixel Profile portrait.
+      body: figure.x + figure.width * 88 / 900,
+      insideRight: figure.x + figure.width * 831 / 900 <= stage.right,
     };
   });
   assert.ok(hero.body >= hero.words, `the headline, summary and totals stay clear of the athlete (${JSON.stringify(hero)})`);
@@ -342,8 +342,8 @@ try {
     const figure = await heroAthlete.boundingBox();
     const title = await page.locator('.dashboard-kicker').boundingBox();
     assert.ok(Math.abs(figure.x + figure.width / 2 - portrait.x - portrait.width / 2) < 1, 'the selected athlete is centered');
-    assert.ok(figure.y >= portrait.y && figure.y + figure.height * POINTS.chest[1] < portrait.y + portrait.height,
-      'the portrait includes the head and jacket');
+    assert.ok(figure.y >= portrait.y && figure.y + figure.height * 855 / 1760 < portrait.y + portrait.height * .87,
+      'both hands are visible above the portrait fade');
     assert.ok(portrait.y + portrait.height <= title.y, 'the portrait stays above the title');
     assert.ok(await fits(), `the ${width}px Overview fits the screen`);
     await capture(`phone-overview-hero-${width}`, { fullPage: false });

@@ -144,7 +144,7 @@ async function athleteShows(figure, key) {
     return {
       base: [new URL(base.currentSrc).pathname, base.naturalWidth, base.naturalHeight],
       bodyVersions: [base.currentSrc, ...layerFiles].map(url => new URL(url).searchParams.get('v')),
-      profile: element.matches('.profile-stage .unreal-athlete-stage-figure, .gi-colors-athlete'),
+      handsOnHips: element.matches('.hero-athlete .unreal-athlete, .profile-stage .unreal-athlete-stage-figure, .gi-colors-athlete'),
       arms: Boolean(element.querySelector(':scope > canvas[data-layer="arms"]')),
       groom: groom ? new URL(groom.currentSrc).pathname : null,
       head: head ? { src: new URL(head.currentSrc).pathname, natural: [head.naturalWidth, head.naturalHeight], place: place(head), opacity: getComputedStyle(head).opacity, blend: getComputedStyle(head).mixBlendMode } : null,
@@ -156,9 +156,9 @@ async function athleteShows(figure, key) {
     };
   });
   const feminine = hasFeminineBody(face);
-  assert.equal(state.arms, state.profile, 'only Profile and its gi color preview use the hands-on-hips pose');
+  assert.equal(state.arms, state.handsOnHips, 'Overview, Profile and its gi preview share the hands-on-hips pose');
   const details = state.patches.length ? ['patch-jacket'] : [];
-  if (state.profile) details.unshift('arms');
+  if (state.handsOnHips) details.unshift('arms');
   if (state.patches.length) {
     assert.equal(state.patches.length, 1, 'The jacket carries the only patch');
     const [x, y, w, h] = state.patches[0];
