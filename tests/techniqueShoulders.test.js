@@ -82,6 +82,6 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
       assert.ok(change > .3 && change < 4.5, slug + ' role ' + actor + ' drop change ' + change);
     }
   }
-  // Includes final arm clearance, paired contact, sweep grips, gaze and hair clearance.
-  assert.equal(tracks.digest('hex'), 'e6f8e55b23443ce0b5dc0572959eea3d15577187a01975a1d9005ca9f077c20b');
+  // Includes final arm clearance, paired contact, sustained grips, gaze and hair clearance.
+  assert.equal(tracks.digest('hex'), 'b63b47ce256aa4239b8a4e24acec621525ec3ef53cf226b086ac0b450762e9e4');
 });

@@ -1,12 +1,10 @@
 """Build private UE playback assets and the web film index from synchronized palettes."""
-from pathlib import Path
 import json
 import struct
 
 import numpy as np
-
 from gi_bends import ARMS, LEGS, cloth_rotations, compress_on_mat, fit_posted_hands
-from pack_armbar import Armbar, ROOT, FPS, AXES
+from pack_armbar import AXES, FPS, ROOT, Armbar
 from rotoedge import MOUNT, study_index
 from technique_cuffs import fit_cuff_contacts, fit_limb_pivots, share_wrist_twist
 from technique_neck import fit_necks
@@ -91,12 +89,16 @@ def camera(asset, vertices, motion, slug):
 
 def main():
     from gi_contact import PairedSleeves
+    from gi_grips import Grips
     from gi_hair import PairedHair
     from gi_self_contact import clear_arms
-    from technique_contacts import PairedContacts
-    from gi_grips import Grips
-    from library_style import add_eyes
+    from kimura_grip import fit as fit_kimura_grip
     from library_parts import build_wardrobe, publish
+    from library_style import add_eyes
+    from rear_choke_grip import fit_rear_choke
+    from technique_contacts import PairedContacts
+    from technique_holds import fit_holds
+    from technique_wrist_grips import fit_wrist_grips
     takes = json.loads((MOTIONS / "index.json").read_text(encoding="utf8"))
     studies = study_index(takes, FPS)
     for study in studies:
@@ -162,6 +164,13 @@ def main():
         fit_cuff_contacts(palette, slug, sleeves.sleeves)
         palette = opponents.fit(palette, slug)
         palette = clear_arms(opponents, palette, slug)
+        # Restore sustained grips against the final dressed surfaces.
+        if slug == "rear-naked-choke":
+            palette = fit_rear_choke(rig, opponents, palette)
+        if slug == "kimura-guard":
+            palette = fit_kimura_grip(rig, opponents, palette)
+        palette = fit_wrist_grips(rig, opponents, palette, slug)
+        palette = fit_holds(opponents, palette, slug)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { Box3, Ray, Vector3 } from 'three';
+import { Box3, Ray, Triangle, Vector3 } from 'three';
 import { sleeveBend, sleevePanels } from '../../src/unreal/sleeveBend.js';
 import { prepareWrists } from '../../src/unreal/wristVolume.js';
 import assets from '../../src/unreal/studyAssets.json' with { type: 'json' };
@@ -163,6 +163,27 @@ export function crosses(source, target, a = source.root, b = target.root) {
       target.triangle(j, second);
       if (ba.intersectsBox(bb.setFromPoints(second)) && (pierces(first, second) || pierces(second, first))) return true;
     }
+  }
+  return false;
+}
+
+// Check the distance between posed surfaces in cm. The joint centres
+// alone cannot distinguish a fingertip hold from a hovering hand.
+export function touches(hand, target, gap) {
+  const points = [new Vector3(), new Vector3(), new Vector3()];
+  const face = new Triangle(), closest = new Vector3();
+  function near(p, node) {
+    if (target.refit(node).distanceToPoint(p) > gap) return false;
+    if (node.left) return near(p, node.left) || near(p, node.right);
+    for (let j = node.start; j < node.end; j += 3) {
+      target.triangle(j, [face.a, face.b, face.c]);
+      if (face.closestPointToPoint(p, closest).distanceTo(p) <= gap) return true;
+    }
+    return false;
+  }
+  for (let j = 0; j < hand.root.end; j += 3) {
+    hand.triangle(j, points);
+    if (points.some(p => near(p, target.root))) return true;
   }
   return false;
 }

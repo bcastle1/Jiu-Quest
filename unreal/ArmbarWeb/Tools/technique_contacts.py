@@ -414,13 +414,13 @@ const n=Number(process.argv[2]), data=readFileSync(0);
 const v=new Float32Array(data.buffer,data.byteOffset,n*13);
 const j=new Uint16Array(data.buffer,data.byteOffset,n*26);
 const m=new Float32Array(data.buffer,data.byteOffset+n*52,(data.length-52*n)/4);
-const frames=m.length/(134*12);
+const frames=m.length/(134*12), start=Number(process.argv[3]);
 const out=new Float32Array(frames*2*n*3);
 let r=0;
 for(let f=0;f<frames;f++)for(let a=0;a<2;a++){
   const base=(f*134+a*65)*12;
-  const left=sleeveBend(m,base,1,pressure[f]?.[a]?.[0]);
-  const right=sleeveBend(m,base,-1,pressure[f]?.[a]?.[1]);
+  const left=sleeveBend(m,base,1,pressure[start+f]?.[a]?.[0]);
+  const right=sleeveBend(m,base,-1,pressure[start+f]?.[a]?.[1]);
   for(let i=0;i<n;i++,r+=3){
     const k=i*13,x=v[k],y=v[k+1],z=v[k+2];
     for(let axis=0;axis<3;axis++){
@@ -438,7 +438,7 @@ writeFileSync(1,Buffer.from(out.buffer));
 """
 
 
-def draped(b, m, slug):
+def draped(b, m, slug, start=0):
     import subprocess
 
     from pack_armbar import ROOT
@@ -447,7 +447,7 @@ def draped(b, m, slug):
     end = b.offsets[b.idx["s1"][-1] + 1]
     rest = b.v[first:end]
     run = subprocess.run(
-        ["node", "--input-type=module", "-e", BEND, slug, str(len(rest))],
+        ["node", "--input-type=module", "-e", BEND, slug, str(len(rest)), str(start)],
         input=rest.tobytes() + m.tobytes(),
         cwd=ROOT.parents[1],
         stdout=subprocess.PIPE,

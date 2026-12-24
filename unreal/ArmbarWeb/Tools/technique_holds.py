@@ -1,0 +1,180 @@
+"""Maintain hand contact through the sustained holds of paired takes."""
+
+import gi_self_contact as sc
+import numpy as np
+import technique_contacts as tc
+from gi_contact import CLOTH_SLOTS, unit
+from scipy import sparse
+from scipy.spatial.transform import Rotation
+from technique_wrist_grips import _wrist_contacts
+
+# Where the wrists fold against a partner, constrain the thickened
+# surface as well as the underlying skin. Times are inclusive.
+WRAPS = {
+    "straight-armlock-guard": (False, 110, 125),
+    "trap-roll-punch-block": (True, 148, 162),
+    "triangle-choke": (False, 0, 60),
+}
+
+# Contact intervals on the original 24 fps clock. A, B denote the lead
+# and partner. L, R identify the anatomical hand in each role.
+HOLDS = {
+    "rear-takedown": [("BL", "BRhand", 49, 76), ("BL", "BRhand", 91, 104)],
+    "double-leg-takedown": [("AL", "ARhand", 170, 186)],
+    "guillotine-choke": [("AL", "ARhand", 28, 39)],
+    "guillotine-defense": [("AL", "BRwrist", 184, 210)],
+    "straight-armlock-guard": [("AR", "BRfore", 110, 127), ("AL", "ARhand", 118, 127)],
+    "trap-roll-punch-block": [("AL", "BRupper", 145, 167), ("AR", "Bchest", 96, 115)],
+    "triangle-choke": [
+        ("AL", "BRfore", 0, 44),
+        ("AR", "BRfore", 47, 78),
+        ("AL", "ARhand", 220, 256),
+        ("AR", "Bhead", 227, 256),
+    ],
+    "elbow-escape-fish-hook": [("AR", "Bchest", 91, 111), ("AR", "Bchest", 140, 161)],
+    "standing-headlock-defense": [("BL", "BRhand", 92, 144)],
+}
+
+
+def _groups(b, part):
+    side = int(part[1] == "R")
+    group = b.idx["p" + str(side)]
+    ids = {
+        "hand": group[2:],
+        "wrist": group[1:4],
+        "upper": b.idx["s" + str(side)][2:6],
+        "fore": b.idx["s" + str(side)][5:],
+        "head": np.r_[b.idx["face"], b.idx["hair"]],
+        "chest": b.idx["coat"][3:13],
+    }
+    return (
+        ids[part[2:] if len(part) > 2 and part[1] in "LR" else part[1:]] + int(part[0] == "B") * b.count
+    )
+
+
+def _cover_head(src):
+    # Settle the left hand toward the back of the right as it covers the head.
+    start = 208
+    part = src[start:]
+    wrist = part[:, 8]
+    pivot = wrist @ np.array([70.64873, -39.24, 142.54689, 1])
+    idx = [j for j in range(8, 29) if j not in CLOTH_SLOTS]
+    hand = part[:, idx].astype(float)
+    hand[:, :, :, 3] -= pivot[:, None]
+    f = np.arange(start, len(src))
+    angle = 0.33 * tc.ease(f, 219, 226) * tc.ease(f, 252, 239)
+    axis = unit(wrist[:, :, 1]) * 0.50 - unit(wrist[:, :, 2]) * angle[:, None]
+    turn = Rotation.from_rotvec(axis * tc.ease(f, start, 221)[:, None])
+    hand = turn.as_matrix()[:, None] @ hand
+    hand[:, :, :, 3] += pivot[:, None]
+    part[:, idx] = hand
+
+
+def fit_holds(paired, src, slug):
+    if slug not in HOLDS:
+        return src
+    if slug == "triangle-choke":
+        # The wrist capture and head control are independent, separated by
+        # the leg transfer. Leave the release free of hand constraints.
+        result = _solve(paired, src, slug, HOLDS[slug][:2])
+        # Smooth the one-frame right ankle spike as the legs lock. Keep
+        # the knee and cloth controls and the adjacent poses unchanged.
+        result[193, 61:64] = 0.5 * src[193, 61:64] + 0.25 * (src[192, 61:64] + src[194, 61:64])
+        _cover_head(result)
+        return _solve(paired, result, slug, HOLDS[slug][2:])
+    return _solve(paired, src, slug, HOLDS[slug])
+
+
+def _solve(paired, src, slug, windows):
+    b = sc._sections(paired.b, slug)
+    b.margins = b.margins.copy()
+    start = max(min(a for _, _, a, _ in windows) - 12, 0)
+    stop = min(max(z for _, _, _, z in windows) + 13, len(src))
+    time = np.arange(start, stop)
+    ref = src[start:stop]
+    length = len(time)
+    used = np.zeros((length, 4))
+    targets = []
+    i, j = b.pairs.T
+    for hand, other, a, z in windows:
+        fade = 5 if slug in {"double-leg-takedown", "guillotine-choke"} else 10
+        w = tc.ease(time, a - fade, a) * tc.ease(time, z + fade, z)
+        for part in (hand, other):
+            if part[1] in "LR":
+                k = 2 * int(part[0] == "B") + int(part[1] == "R")
+                used[:, k] = np.maximum(w, used[:, k])
+        first, second = _groups(b, hand + "hand"), _groups(b, other)
+        on = (np.isin(i, first) & np.isin(j, second)) | (np.isin(j, first) & np.isin(i, second))
+        if not on.any():
+            raise ValueError((slug, hand, other))
+        b.margins[on] = 27
+        targets.append((on, w))
+    # Keep every other joint fixed. The paired rig has three controls per
+    # arm (shoulder, elbow, wrist). Only the last two participate here.
+    sel = np.array([(k // 2) * tc.N + (k % 2) * 3 + 4 + q for k in range(4) for q in range(2)])
+    all_links = sparse.kron(
+        sparse.eye(length), np.kron(np.eye(2 * tc.N)[:, sel], np.eye(3)), format="csc"
+    )
+    moved = np.repeat(used.reshape(-1) > 0, 6)
+    link = all_links[:, moved]
+    cost = link.T @ tc.penalty(length) @ link
+    x = np.zeros(link.shape[1])
+    raw = ~b.panel.any(1) | (b.kinds == "mat") | b.hand | b.panel.all(1)
+    wrist = np.isin(b.pairs % b.count, np.r_[b.idx["p0"][1:3], b.idx["p1"][1:3]]).any(1)
+    weight = (np.repeat(1 - used, 6, axis=1).ravel()[moved]) ** 3
+    # Ease displacement back to zero outside each hold.
+    cost += sparse.diags(70 * weight)
+    active = np.repeat(used[:, :, None], 2, axis=-1).reshape(length, -1)
+    for step in range(17):
+        d = (link @ x).reshape(length, 2, tc.N, 3)
+        m = tc.deform(ref, d)
+        h = b.detect(m, refine=4)
+        if step >= 4:
+            cloth = tc.draped(b, m, slug, start)
+            surfaces = [h[raw[h["pair"]]], cloth]
+            if slug in WRAPS and start <= WRAPS[slug][2]:
+                left, a, z = WRAPS[slug]
+                padded = _wrist_contacts(b, m[a - start : z + 1 - start], left=left)
+                padded["f"] += a - start
+                # Padded surfaces need only the ordinary cloth clearance.
+                padded["gap"] += np.where(wrist[padded["pair"]], 0.32, 0)
+                surfaces.append(padded)
+            h = np.concatenate(surfaces)
+        jac = b.jac(h)
+        act = (np.abs(jac.reshape(len(jac), -1)[:, sel]) * active[h["f"]]).sum(1) > 1e-5
+        h, jac = h[act], jac[act]
+        rows, loss = sc._Rows(link), sc._Rows(link)
+        gap = h["gap"]
+        # Leave room for the runtime wrist padding. Mat contacts use the
+        # same allowance as the original paired solve.
+        margin = np.where(
+            b.kinds[h["pair"]] == "mat",
+            -2.48,
+            np.where(wrist[h["pair"]], 0.23 if slug == "double-leg-takedown" else 0.42, 0.10),
+        )
+        close = gap < margin + 0.6
+        rows.add(h["f"][close], jac[close], h["n"][close], (margin - gap)[close], 2.5)
+        tc.limits(m, d, rows, loss)
+        paired.cloth.fit(rows, m)
+        for on, w in targets:
+            # Follow the closest points as the fingers roll across the target.
+            select = np.flatnonzero(on[h["pair"]] & (w[h["f"]] > 0))
+            order = select[gap[select].argsort()]
+            take = order[np.unique(h["f"][order], return_index=True)[1]]
+            keys = h["f"][take]
+            loss.add(
+                keys,
+                jac[take],
+                h["n"][take],
+                0.13 - gap[take],
+                (32 if slug == "triangle-choke" else 14) * w[keys] ** 2,
+            )
+        worst = (margin - gap).max(initial=0)
+        if step >= 8 and worst < 0.06:
+            result = src.copy()
+            result[start:stop] = m
+            return result
+        change = tc.advance(cost, x, rows, loss, min(11, step + 1)) - x
+        size = np.linalg.norm((link @ change).reshape(length, -1, 3), axis=-1).max(1)
+        x += change * np.repeat(np.minimum(1, 3 / np.maximum(0.01, size)), 24)[moved]
+    raise ValueError(f"{slug} unresolved at {time[h['f'][(margin - gap).argmax()]]}")
