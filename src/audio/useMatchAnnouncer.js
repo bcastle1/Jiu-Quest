@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { moveCall } from '../arena/matchCalls.js';
+import { exchangeCall } from '../arena/matchCalls.js';
 import { announcerOn, playAnnouncement, saveAnnouncerSetting } from './matchAnnouncer.js';
 
 export function useMatchAnnouncer(inArena, { active, phase, result }) {
@@ -24,7 +24,7 @@ export function useMatchAnnouncer(inArena, { active, phase, result }) {
     const audio = new Audio();
     audio.preload = 'none';
     audio.src = call.src;
-    stop.current = playAnnouncement(audio, call.text, call.useDevice, retry);
+    stop.current = playAnnouncement(audio, call.text, call.useDevice, retry, window, call.following);
   }, [dismiss, enabled]);
 
   // Announce only a newly settled exchange. Remember it even while muted
@@ -34,7 +34,7 @@ export function useMatchAnnouncer(inArena, { active, phase, result }) {
     const fresh = signal && previousSignal.current !== signal;
     previousSignal.current = signal;
     if (!inMatch) dismiss();
-    else if (fresh && phase === 'result') announce(moveCall(result));
+    else if (fresh && phase === 'result') announce(exchangeCall(result));
   }, [inMatch, phase, result, announce, dismiss]);
 
   function setEnabled(next) {

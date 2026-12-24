@@ -14,7 +14,7 @@ const server = address ? null : await createServer({
 });
 let browser;
 
-async function run(mobile) {
+async function run(mobile, strongRival = false) {
   const origin = address || 'http://127.0.0.1:' + server.httpServer.address().port;
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
@@ -24,13 +24,14 @@ async function run(mobile) {
   page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(45000);
 
-  const ids = mobile ? ['hip-toss', 'americana-armlock'] : ['trap-roll-escape', 'elevator-sweep', 'americana-armlock'];
+  const standing = mobile || strongRival;
+  const ids = standing ? ['hip-toss', 'americana-armlock'] : ['trap-roll-escape', 'elevator-sweep', 'americana-armlock'];
   const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: ids.includes(move.id) }]));
   const save = loadState();
   save.selectedFighterId = 'fighter-gus';
   save.selectedOpponentId = 'npc-ryu';
   save.fighters.find(f => f.id === 'fighter-gus').progress['americana-armlock'] = 50;
-  save.npcs = save.npcs.map(npc => ({ ...npc, difficulty: mobile ? 42 : 55 }));
+  save.npcs = save.npcs.map(npc => ({ ...npc, difficulty: strongRival ? 95 : mobile ? 42 : 55 }));
   // On the phone the reversed Americana scores 50, enough to win the
   // exchange but below the tap threshold. The correct sequence finishes.
   save.adminSettings = { algorithm: { npcVariance: 0 }, categoryWeights: mobile ? { submission: 0.5 } : {} };
@@ -41,30 +42,48 @@ async function run(mobile) {
     if (request.method() !== 'GET') return route.abort();
     if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 0, availability } });
     if (url.origin !== new URL(origin).origin) return route.abort();
-    if (/^\/assets\/arena\/(?:intro|moves|calls)\/[\w/-]+\.mp3$/.test(url.pathname)) return route.continue();
+    if (/^\/assets\/arena\/(?:intro|defenses|moves|calls)\/[\w/-]+\.mp3$/.test(url.pathname)) return route.continue();
     if (/\.(?:mp3|wav|ogg|m4a|jqm|flac|opus|aac|oga)$/i.test(url.pathname)) return route.abort();
     return route.continue();
   });
   await page.addInitScript(({ save, availability }) => {
     if (location.hostname === '127.0.0.1') window.__jqMoveAvailabilityForTests = availability;
     localStorage.setItem('jiuquest:v1', JSON.stringify(save));
-    // Capture detached Audio objects as well as the mounted winner's voice.
+    // Keep a snapshot per play, even if an ended handler immediately
+    // replaces the source or starts the next preloaded part.
     const calls = window.arenaCalls = [];
+    const active = new Map();
+    function observe(audio) {
+      const pause = audio.pause.bind(audio);
+      audio.pause = () => {
+        pause();
+        active.get(audio).stopped = audio.paused;
+      };
+      audio.addEventListener('playing', () => {
+        const call = active.get(audio);
+        call.audible = !audio.muted && audio.volume > 0;
+        if (window.interruptDefense && call.path.startsWith('/assets/arena/defenses/')) {
+          const interrupt = window.interruptDefense;
+          delete window.interruptDefense;
+          interrupt(call);
+        }
+      }, true);
+      audio.addEventListener('ended', () => {
+        Object.assign(active.get(audio), { ended: true, duration: audio.duration,
+          played: audio.played.length ? audio.played.end(0) : 0 });
+      }, true);
+      audio.addEventListener('error', () => { active.get(audio).error = audio.error?.message || 'media error'; }, true);
+    }
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (...args) {
       if (this instanceof HTMLAudioElement && this.src) {
         const path = new URL(this.src).pathname;
         if (path.startsWith('/assets/arena/')) {
-          const previous = calls.at(-1);
+          if (!active.has(this)) observe(this);
           const film = document.querySelector('.mat-window [data-kind="technique"] video');
-          const call = { path, audio: this, overlapping: previous && !previous.audio.paused,
-            stoppedIntro: previous?.stopped, filmEnded: film?.ended === true };
-          if (path.startsWith('/assets/arena/intro/')) {
-            // On a slow device the intro may finish while ordering. Verify
-            // explicit cleanup before the next play without slowing the media.
-            const pause = this.pause.bind(this);
-            this.pause = () => { call.stopped = true; pause(); };
-          }
+          const call = { path, overlapping: [...active.keys()].some(element => !element.paused),
+            afterEnd: calls.at(-1)?.ended === true, filmEnded: film?.ended === true };
+          active.set(this, call);
           calls.push(call);
         }
       }
@@ -77,34 +96,37 @@ async function run(mobile) {
   const menu = name => click(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }));
   const choose = name => click(page.locator('.combat-moves button:enabled').filter({ has: page.getByText(name, { exact: true }) }));
   const outcome = page.locator('.arena-outcome');
-  const expected = ['/assets/arena/intro/gus-vs-ryu-tanaka.mp3'];
-  const checkCalls = async () => assert.deepEqual(await page.evaluate(() => window.arenaCalls.map(call => call.path)), expected);
+  const asset = path => '/assets/arena/' + path + '.mp3';
+  const intro = asset('intro/gus-vs-ryu-tanaka');
+  const expected = [intro];
+  async function checkCalls() {
+    const calls = await page.evaluate(() => window.arenaCalls);
+    assert.deepEqual(calls.map(call => call.path), expected);
+    for (const call of calls) {
+      assert.ok(!call.error && !call.overlapping, JSON.stringify(call));
+    }
+    return calls;
+  }
 
-  async function hear(path) {
-    expected.push('/assets/arena/' + path + '.mp3');
-    await page.waitForFunction(count => window.arenaCalls.length >= count, expected.length, { timeout: 10000 });
-    await checkCalls();
-    await page.waitForFunction(() => {
-      const { audio } = window.arenaCalls.at(-1);
-      return audio.ended || Boolean(audio.error);
-    }, null, { timeout: 20000 });
-    const recording = await page.evaluate(() => {
-      const { audio, ...details } = window.arenaCalls.at(-1);
-      return { ...details, duration: audio.duration, played: audio.played.length ? audio.played.end(0) : 0,
-        audible: !audio.muted && audio.volume > 0, ended: audio.ended, error: audio.error?.message };
-    });
-    assert.ok(recording.ended && recording.audible && recording.duration > 0 && recording.played > 0, JSON.stringify(recording));
-    assert.equal(recording.overlapping, false, 'Previous call must stop before the next starts');
-    if (expected.length === 2) assert.equal(recording.stoppedIntro, true, 'Stop the introduction before calling the move');
-    if (path.startsWith('moves/')) assert.equal(recording.filmEnded, false, 'Call the move when it settles');
-    await checkCalls();
-    console.log(mobile ? 'phone' : 'desktop', path, recording.duration, 'seconds');
+  async function hear(...paths) {
+    const start = expected.length;
+    expected.push(...paths.map(asset));
+    await page.waitForFunction(count => window.arenaCalls[count - 1]?.ended
+      || window.arenaCalls.some(call => call.error), expected.length, { timeout: 30000 });
+    const calls = await checkCalls();
+    if (start === 1) assert.equal(calls[0].stopped, true, 'Stop the introduction before announcing the exchange');
+    if (paths[0].startsWith('defenses/')) assert.equal(calls[start].filmEnded, false, 'Announce the defense when it settles');
+    for (const [index, clip] of calls.slice(start).entries()) {
+      assert.ok(clip.ended && clip.audible && clip.duration > 0 && clip.played > 0, JSON.stringify(clip));
+      if (index) assert.ok(clip.afterEnd, 'Wait for the previous phrase to end before ' + clip.path);
+    }
+    console.log(mobile ? 'phone' : 'desktop', paths.join(' → '));
   }
 
   async function submit(id, reverse = false) {
     const { name, steps } = allMoves.find(move => move.id === id);
     await choose(name);
-    // Gus wins Hip Toss in any order. Submit immediately while the intro plays.
+    // The standing fixtures have a clear winner in any order.
     if (id !== 'hip-toss') {
       const cards = page.locator('.order-stack .order-card');
       const desired = reverse ? [...steps].reverse() : steps;
@@ -127,17 +149,70 @@ async function run(mobile) {
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await menu('Arena');
-  if (mobile) await press('Standing Start');
+  if (standing) await press('Standing Start');
   else {
     await page.getByLabel('Your starting position').selectOption('mount-bottom');
     await press('Position Start');
   }
-  await page.waitForFunction(() => window.arenaCalls[0]?.audio.currentTime > 0);
+  await page.waitForFunction(() => window.arenaCalls[0]?.audible);
   await checkCalls();
+  if (strongRival) {
+    const defense = 'defenses/ryu-tanaka-vs-gus/hip-toss';
+    await submit('hip-toss');
+    assert.match(await outcome.innerText(), /Ryu Tanaka successfully executes Hip Toss/);
+    await hear(defense, 'moves/ryu-tanaka/hip-toss');
+    for (const action of ['mute', 'leave', 'advance']) {
+      page.once('dialog', dialog => dialog.accept());
+      await press('Restart match');
+      expected.push(intro);
+      await choose('Hip Toss');
+      await checkCalls();
+      // Act on the native playing event so a slow browser driver cannot
+      // miss the first clip. Use the same buttons a player presses.
+      await page.evaluate(action => {
+        window.interruptDefense = call => {
+          if (action === 'mute') document.querySelector('button[aria-label="Match announcer"]').click();
+          else if (action === 'leave') document.querySelector('nav[aria-label="Main"] button[aria-label="Overview"]').click();
+          else {
+            document.querySelector('.combat-actions button').click();
+            requestAnimationFrame(() => {
+              call.activeAfterPrepare = !call.stopped && !call.ended;
+              const moves = [...document.querySelectorAll('.combat-moves button:enabled')];
+              moves.find(move => move.querySelector('span').textContent === 'Recover Guard').click();
+            });
+          }
+        };
+      }, action);
+      const index = expected.length;
+      expected.push(asset(defense));
+      await press('Submit sequence');
+      await page.waitForFunction(index => {
+        const call = window.arenaCalls[index];
+        return call?.stopped || call?.ended || call?.error;
+      }, index, { timeout: 15000 });
+      const interrupted = await page.evaluate(index => window.arenaCalls[index], index);
+      assert.ok(interrupted.audible && interrupted.stopped && !interrupted.ended, action + ' should stop the active call');
+      if (action === 'mute') {
+        await press('Match announcer');
+      } else if (action === 'leave') {
+        await press('Open Arena');
+        await outcome.waitFor();
+      } else {
+        assert.ok(interrupted.activeAfterPrepare, 'Preparation alone must not truncate the defense');
+        await page.locator('.arena-outcome[data-fighter-move="arena-recover"]').waitFor();
+        await hear('defenses/ryu-tanaka', 'defenses/gus/arena-recover', 'moves/ryu-tanaka/arena-mount');
+      }
+      await checkCalls();
+      console.log('Interrupted defense without replaying its queued counter on', action);
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+    return;
+  }
   if (mobile) {
     await submit('hip-toss');
     assert.match(await outcome.innerText(), /Gus successfully executes Hip Toss/);
-    await hear('moves/gus/hip-toss');
+    await hear('defenses/gus', 'defenses/ryu-tanaka/hip-toss', 'moves/gus/hip-toss');
     await menu('Overview');
     await press('Open Arena');
     await outcome.waitFor();
@@ -146,22 +221,25 @@ async function run(mobile) {
     await choose('Advance to Mount');
     assert.equal(await outcome.getAttribute('data-fighter-move'), 'arena-mount');
     assert.match(await outcome.innerText(), /Gus successfully executes Advance to Mount/);
-    await hear('moves/gus/arena-mount');
+    await hear('defenses/gus', 'defenses/ryu-tanaka/arena-recover', 'moves/gus/arena-mount');
     await prepare();
     await submit('americana-armlock', true);
     assert.match(await outcome.innerText(), /Ryu Tanaka defends Americana Armlock\. No tap\./);
+    assert.ok(await outcome.evaluate(node => node.classList.contains('is-opponent')));
+    assert.equal(await page.locator('.result-card.danger').count(), 1);
+    await hear('defenses/ryu-tanaka', 'defenses/gus/americana-armlock');
     await prepare();
     await submit('americana-armlock');
   } else {
     await submit('trap-roll-escape');
     assert.match(await outcome.innerText(), /Gus successfully executes Trap and Roll Escape/);
-    await hear('moves/gus/trap-roll-escape');
+    await hear('defenses/gus', 'defenses/ryu-tanaka/americana-armlock', 'moves/gus/trap-roll-escape');
     await prepare();
     await choose('Pass to Side Control');
     assert.equal(await outcome.getAttribute('data-fighter-move'), 'arena-pass');
     assert.equal(await outcome.getAttribute('data-opponent-move'), 'elevator-sweep');
     assert.match(await outcome.innerText(), /Ryu Tanaka successfully executes Elevator sweep/);
-    await hear('moves/ryu-tanaka/elevator-sweep');
+    await hear('defenses/ryu-tanaka', 'defenses/gus/arena-pass', 'moves/ryu-tanaka/elevator-sweep');
     await prepare();
     await submit('trap-roll-escape', true);
   }
@@ -190,6 +268,7 @@ try {
     channel: process.env.JIUQUEST_BROWSER_CHANNEL, executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE });
   await run(true);
   await run(false);
+  await run(false, true);
 } finally {
   await browser?.close();
   await server?.close();

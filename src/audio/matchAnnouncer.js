@@ -16,11 +16,11 @@ const activeCalls = new WeakMap();
 
 // A user can mute, replay, or leave the Arena while the device is still
 // loading voices. Stop the request as well as anything already playing.
-export function playAnnouncement(audio, text, useDevice, onBlocked, host = window) {
+export function playAnnouncement(audio, text, useDevice, onBlocked, host = window, following = []) {
   activeCalls.get(host)?.();
   let active = true;
   let synth, speech, timer;
-  let usingRecording = false;
+  let recordings;
 
   function stopWaiting() {
     clearTimeout(timer);
@@ -38,17 +38,35 @@ export function playAnnouncement(audio, text, useDevice, onBlocked, host = windo
   // With no local English voice, the fallback still calls "Fight!" at
   // the start or names the move for the appropriate side of the mat.
   function playRecording() {
-    if (!active || usingRecording) return;
-    usingRecording = true;
+    if (!active || recordings) return;
     stopSpeech();
-    audio.currentTime = 0;
-    audio.play().catch(error => {
-      if (active && error.name !== 'AbortError') onBlocked();
-    });
+    // Fetch the rest of this exchange while the first phrase plays. Only
+    // the ending of the current part can release the next one.
+    recordings = [audio, ...following.map(src => {
+      const next = new host.Audio();
+      next.preload = 'auto';
+      next.src = src;
+      return next;
+    })];
+    function playPart(index) {
+      if (!active) return;
+      const part = recordings[index];
+      part.currentTime = 0;
+      if (index + 1 < recordings.length) {
+        part.onended = () => {
+          part.onended = null;
+          playPart(index + 1);
+        };
+      }
+      part.play().catch(error => {
+        if (active && error.name !== 'AbortError') onBlocked();
+      });
+    }
+    playPart(0);
   }
 
   function speak() {
-    if (!active || usingRecording || speech) return;
+    if (!active || recordings || speech) return;
     try {
       const voices = synth.getVoices();
       if (!voices.length) return; // Some browsers populate this list later.
@@ -82,7 +100,10 @@ export function playAnnouncement(audio, text, useDevice, onBlocked, host = windo
     active = false;
     activeCalls.delete(host);
     stopSpeech();
-    audio.pause();
+    for (const part of recordings ?? [audio]) {
+      part.onended = null;
+      part.pause();
+    }
   }
   activeCalls.set(host, stop);
   return stop;

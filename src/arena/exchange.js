@@ -120,6 +120,17 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const defended = attack?.isSubmission && score < 52;
   const winnerMove = defended ? null : attack;
   const finished = winnerMove?.isSubmission === true;
+  // A defended submission reverses the roles even though the attacker
+  // outscored the defender. Otherwise the higher score stops the opposing
+  // attempt, with or without a successful counter of its own.
+  const opposingAttempt = playerWins ? npcMove : playerScore.eligible ? move : null;
+  const stopped = defended ? attack : opposingAttempt;
+  const defense = !finished && stopped && stopped.category !== 'defense' ? {
+    defenderIsPlayer: defended ? !playerWins : playerWins,
+    defenderName: defended ? otherName : actorName,
+    attackerName: defended ? actorName : otherName,
+    moveId: stopped.id,
+  } : null;
   const start = normalizeArenaState(current);
   const next = winnerMove ? winningRoute.next : start;
   const techniqueName = winnerMove?.name ?? null;
@@ -137,7 +148,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     outcome: finished ? 'submission' : 'exchange',
     actorName, techniqueName, winnerName: finished ? actorName : null,
     winningTechniqueName: finished ? techniqueName : null,
-    headline, move: winnerMove, startedFrom: getPositionForSide(current, actor),
+    headline, defense, move: winnerMove, startedFrom: getPositionForSide(current, actor),
     start, end: next, fighterMoveId: move.id, opponentMoveId: npcMove?.id ?? null,
     animationSignal: `${winnerMove?.id ?? 'resisted'}-${current.round}-${timestamp}`,
     animationSucceeded: Boolean(winnerMove && winnerMove.type !== 'position'),

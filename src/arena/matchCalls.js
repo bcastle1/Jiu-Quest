@@ -128,3 +128,69 @@ export function moveCall(result) {
     useDevice: Boolean(name && !voice),
   };
 }
+
+// Most calls already contain the technique after "executes a" or
+// "executes an". These actions need a noun when another fighter stops them.
+const attempts = new Map([
+  ['take-the-back-mount', 'back take'],
+  ['establish-clinch', 'clinch entry'],
+  ['side-mount-to-full-mount', 'transition from side mount to full mount'],
+  ['pull-guard', 'guard pull'],
+  ['take-back-guard-head-arm', 'head and arm control'],
+  ['take-back-guard-final-getup', 'back take from guard'],
+  ['twisting-arm-control', 'twisting arm control'],
+  ['take-back-modified-mount', 'back take from modified mount'],
+  ['brown-crucifix', 'crucifix control'],
+  ['arena-pass', 'pass to side control'],
+  ['arena-mount', 'advance to mount'],
+  ['arena-recover', 'guard recovery'],
+  ['arena-sweep', 'sweep'],
+  ['arena-back-escape', 'back escape'],
+  ['arena-turtle-escape', 'guard recovery from turtle'],
+  ['arena-turtle-ride', 'back take from turtle'],
+  ['arena-back-to-mount', 'transition to mount'],
+  ['arena-clinch-entry', 'drag to guard'],
+  ['arena-turn-in', 'turn into the clinch'],
+  ['arena-mat-return', 'mat return'],
+]);
+
+export function defenseCall(result) {
+  const defense = result?.defense;
+  if (result?.outcome !== 'exchange' || result.finished || typeof defense?.defenderIsPlayer !== 'boolean') return null;
+  const { moveId, defenderIsPlayer } = defense;
+  const technique = attempts.get(moveId)
+    ?? finishes.get(moveId)?.replace(/^an? /, '')
+    ?? actions.get(moveId)?.match(/^executes (?:an? )?(.+)$/)?.[1];
+  if (!technique) return null;
+
+  const defender = cleanName(defense.defenderName);
+  const attacker = cleanName(defense.attackerName);
+  const left = defender || (defenderIsPlayer ? 'Your fighter' : 'Your opponent');
+  const right = attacker || (defenderIsPlayer ? 'your opponent' : 'your fighter');
+  const first = voices.get(defender.toLowerCase());
+  const second = voices.get(attacker.toLowerCase());
+  const root = '/assets/arena/defenses/';
+  const subject = first ?? (defenderIsPlayer ? 'fighter' : 'opponent');
+  const object = second ?? (defenderIsPlayer ? 'opponent' : 'fighter');
+  // A whole take is available for this matchup. Reusing the defender
+  // and possessive phrases keeps the rest of the roster interchangeable.
+  const full = first === 'ryu-tanaka' && second === 'gus' && moveId === 'hip-toss';
+  return {
+    text: left + ' defends ' + right + "'s " + technique + '.',
+    src: full ? root + 'ryu-tanaka-vs-gus/hip-toss.mp3' : root + subject + '.mp3',
+    following: full ? [] : [root + object + '/' + moveId + '.mp3'],
+    useDevice: Boolean((defender && !first) || (attacker && !second)),
+  };
+}
+
+export function exchangeCall(result) {
+  const defense = defenseCall(result);
+  const counter = moveCall(result);
+  if (!defense || !counter) return defense ?? counter;
+  return {
+    ...defense,
+    text: defense.text + ' ' + counter.text,
+    following: [...defense.following, counter.src],
+    useDevice: defense.useDevice || counter.useDevice,
+  };
+}

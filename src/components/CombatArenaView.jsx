@@ -101,6 +101,8 @@ export default function CombatArenaView({
   const canChoose = combat.active && combat.phase === "selecting";
   const isFinished = combat.phase === "finished" || combat.result?.finished === true;
   const canStart = !combat.active || isFinished;
+  // On a no-tap result the defender can have the lower score.
+  const playerSucceeded = combat.result?.defense?.defenderIsPlayer ?? combat.result?.playerWins;
   const canSetMode = canStart || (canChoose && combat.round === 1);
   const nextStep = !unlockedMoves.length && !combat.active
     ? (canTrainForArena ? "Complete 5 clean reps of an Arena technique in Training to unlock it." : "No unlocked techniques are available. Check Arena availability in Admin.")
@@ -425,7 +427,7 @@ export default function CombatArenaView({
 
           {combat.result && !isOrdering && (
             <div
-              className={`arena-outcome ${combat.result.playerWins ? "success" : "is-opponent"}`}
+              className={`arena-outcome ${playerSucceeded ? "success" : "is-opponent"}`}
               role="status"
               aria-live="polite"
               aria-atomic="true"
@@ -551,7 +553,7 @@ export default function CombatArenaView({
               </div>
             </>
           ) : combat.result ? (
-            <div className={`result-card ${combat.result.playerWins ? "success" : "danger"}`} data-finished={isFinished ? "true" : undefined}>
+            <div className={`result-card ${playerSucceeded ? "success" : "danger"}`} data-finished={isFinished ? "true" : undefined}>
               <h2>{isFinished ? "Match complete" : "Exchange settled"}</h2>
               <p>{combat.result.headline}</p>
               <p>{isFinished ? "Start a new match when you are ready." : "The next exchange begins from the position shown above."}</p>
