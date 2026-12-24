@@ -1,17 +1,12 @@
 import { useEffect, useId, useState } from 'react';
 import { beltColors } from '../data/curriculum.js';
-import { FIGHTER_LOOKS, UNREAL_ATHLETE, emblemAssets, patchEdge, unrealAthleteColors } from '../unreal/athlete.js';
+import { UNREAL_ATHLETE, emblemAssets, patchEdge, unrealAthleteColors } from '../unreal/athlete.js';
 import { frontGiField, hasFeminineBody } from '../unreal/athleteBody.js';
 import { UNREAL_ATHLETE_FLOOR, fittedFloorStyle } from '../unreal/athleteFloor.js';
 import { PUBLISHED_ATHLETE_PICTURE as PUBLISHED_PICTURE, athleteHeadPicture } from '../unreal/athleteHeads.js';
 import FrontAppearance from './FrontAppearance.jsx';
 import ProfileArms from './ProfileArms.jsx';
 import './UnrealAthlete.css';
-
-const lookCopy = {
-  unreal: { label: 'Unreal athlete', detail: 'MetaHuman faces, gi colors and patches.', isNew: true },
-  classic: { label: 'Classic', detail: 'Original art. Skin tone, hairstyle, emblem and gi colors.', isNew: false },
-};
 
 // Share pending loads and a few recent outfits. The pose reads the loaded
 // images, so avoid keeping a full-size render for every face visited.
@@ -246,26 +241,6 @@ export function UnrealAthleteStage({ fighter, beltStatus, className = '', auraCo
       {onMat && (
         <span className="unreal-athlete-floor" data-floor={UNREAL_ATHLETE_FLOOR.surface.id} style={inPage.silhouette} aria-hidden="true" />
       )}
-    </div>
-  );
-}
-
-// Chooses between the Unreal athlete and the classic art for one fighter.
-export function FighterLookPicker({ value, onChange }) {
-  return (
-    <div className="fighter-look-picker" role="group" aria-label="Athlete">
-      {FIGHTER_LOOKS.map((look) => (
-        <button
-          key={look}
-          type="button"
-          aria-pressed={value === look}
-          className={value === look ? 'active' : ''}
-          onClick={() => onChange(look)}
-        >
-          <strong>{lookCopy[look].label}{lookCopy[look].isNew && <em>New</em>}</strong>
-          <small>{lookCopy[look].detail}</small>
-        </button>
-      ))}
     </div>
   );
 }

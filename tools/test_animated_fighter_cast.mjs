@@ -22,9 +22,9 @@ try {
   const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, reducedMotion: 'reduce' });
   await enableFullCurriculum(context);
   const progress = { 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50, 'trap-roll-escape': 50 };
-  const fighters = ['tuya', 'omari', 'classic'].map(id => ({
-    id, name: 'Cast ' + id, look: id === 'classic' ? 'classic' : 'unreal', athleteFace: id,
-    matches: 1000, progress,
+  const fighters = ['tuya', 'omari', 'original'].map(id => ({
+    id, name: 'Cast ' + id, matches: 1000, progress,
+    ...(id === 'original' ? { look: 'classic', gender: 'boy' } : { look: 'unreal', athleteFace: id }),
   }));
   await context.addInitScript(saved => {
     if (!sessionStorage.getItem('cast-test-seeded')) {
@@ -51,15 +51,14 @@ try {
   async function ready(stage, id) {
     await stage.and(page.locator('[data-unity-status="ready"], [data-unity-status="error"]')).waitFor({ timeout: 110000 });
     assert.equal(await stage.getAttribute('data-unity-status'), 'ready', await stage.innerText());
-    assert.equal(await stage.getAttribute('data-face'), id === 'classic' ? null : id);
+    assert.equal(await stage.getAttribute('data-face'), id);
     assert.ok(await stage.getByRole('slider', { name: 'Review movement' }).isEnabled());
   }
   const requested = (requests, suffix) => requests.some(url => url.endsWith(suffix));
   function assertLoaded(requests, id, role, move, fitRival = false) {
     const suffix = fitRival ? '-fitted-rival' : '';
     assert.ok(requested(requests, '/' + id + '/' + role + suffix + '/Bjj/' + move + '.glb'), 'The real player loads the ' + id + ' ' + role + ' model');
-    if (id === 'classic') assert.ok(requests.every(path => !path.includes('/animated-heads/')), 'Classic keeps the native head');
-    else assert.ok(requested(requests, '/animated-heads/' + id + '.glb'), 'The selected native head buffer is loaded');
+    assert.ok(requested(requests, '/animated-heads/' + id + '.glb'), 'The selected native head buffer is loaded');
     const opposite = role === 'lead' ? 'other' : 'lead';
     assert.ok(!requested(requests, '/' + id + '/' + opposite + suffix + '/Bjj/' + move + '.glb'), 'The other role is not fitted with the player head');
   }
@@ -85,7 +84,7 @@ try {
   }
   await page.goto(base + '?engine=unity');
   const savedFrames = [];
-  for (const id of ['tuya', 'omari', 'classic']) {
+  for (const { id } of fighters) {
     await page.getByRole('button', { name: 'Overview', exact: true }).click();
     await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption(id);
     const mark = paths.length;
@@ -96,11 +95,6 @@ try {
     const requests = paths.slice(mark);
     assert.ok(requests.some(url => /^\/animations\/[a-f0-9]{16}\/Bjj\/rear_naked_choke\.glb$/.test(url)),
       id + ' uses the fitted shoulder motion');
-    if (id === 'classic') {
-      assert.ok(requests.every(url => !url.includes('/animation-cast/')), 'A Classic profile uses its original Unity pipeline');
-      assert.ok(requested(requests, '/Bjj/rear_naked_choke.glb'), 'Unity loads the Classic clip');
-      continue;
-    }
     assertLoaded(requests, id, 'lead', 'rear_naked_choke');
     const pixels = await picture(stage, id + '-training');
     assert.ok(Math.max(...pixels) - Math.min(...pixels) > 40, 'Unity renders a visible athlete scene');
@@ -108,17 +102,19 @@ try {
   }
   assert.ok(savedFrames[0].some((v,i) => Math.abs(v - savedFrames[1][i]) > 10), 'Two selected faces produce distinguishable pixels at the same pose');
 
-  // Reopen a saved roster with a fitted opponent, keeping the Classic player.
+  // Reopen the migrated player with a fitted opponent.
+  const migrated = await page.evaluate(() => JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f => f.id === 'original'));
+  assert.deepEqual([migrated.look, migrated.athleteFace], ['unreal', 'original']);
   await page.evaluate(() => {
     const roster = JSON.parse(localStorage.getItem('jiuquest:v1'));
     for (const npc of roster.npcs) Object.assign(npc, { look: 'unreal', athleteFace: 'vivian' });
     localStorage.setItem('jiuquest:v1', JSON.stringify(roster));
   });
   await page.reload();
-  const classicMark = paths.length;
+  const migratedMark = paths.length;
   await page.getByRole('button', { name: 'Training', exact: true }).click();
-  await ready(page.locator('.training-animation-card .unity-stage'), 'classic');
-  assertLoaded(paths.slice(classicMark), 'classic', 'lead', 'rear_naked_choke', true);
+  await ready(page.locator('.training-animation-card .unity-stage'), 'original');
+  assertLoaded(paths.slice(migratedMark), 'original', 'lead', 'rear_naked_choke', true);
 
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption('tuya');
@@ -142,7 +138,7 @@ try {
     try {
       const player = { ...fighters[0],id:'groomed',look:'unreal',athleteFace:'original',
         athleteSkinTone:'#120805',athleteFacialHair:'moustache' };
-      const rival = {...defaultNpcs[0],look:'classic',gender:'boy',classicFacialHair:'goatee'};
+      const rival = {...defaultNpcs[0],look:'unreal',athleteFace:'original',athleteFacialHair:'goatee'};
       await fresh.addInitScript(saved=>localStorage.setItem('jiuquest:v1',JSON.stringify(saved)),
         {selectedFighterId:player.id,fighters:[player],selectedOpponentId:rival.id,npcs:[rival]});
       const first = await fresh.newPage();
@@ -175,7 +171,7 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(badAssets, []);
-  console.log('Unity rendered two saved faces, a Classic player with both opponent fits, and two fitted fighters in a reversed Arena exchange.');
+  console.log('Unity rendered two saved faces, a migrated player with both opponent fits, and two fitted fighters in a reversed Arena exchange.');
 } finally {
   await browser.close();
   await server?.close();

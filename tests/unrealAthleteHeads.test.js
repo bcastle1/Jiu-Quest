@@ -764,14 +764,14 @@ test('classic pictures use the stand-in and Unity matches the selected face’s 
   const player = createFighter({ name: 'Stand-in', look: 'unreal', gender: 'girl', skinTone: '#120805', hairColor: '#f8f4ea', hairStyle: 'long hair', emblem: 'lion', ...withHead({ face: 'dean', hair: 'shaved', hairColor: 'grey', beard: 'stubble' }) });
   const drawn = classicStandIn(player);
   assert.notEqual(drawn, player);
-  // no patch either: the Unreal athlete's gi has none, and the Fighter Creator offers none for it
+  // The Unity stand-in omits the jacket patch.
   assert.deepEqual(classicFields.map((field) => drawn[field]), ['boy', '#a86b4d', 'bald', '#6b6f86', 'none']);
   // everything else is the fighter's own: the name, the gi colors, the head fields
   for (const [field, value] of Object.entries(player)) if (!classicFields.includes(field)) assert.deepEqual(drawn[field], value, field);
-  // the fighter keeps its own classic fields, for the day it wears the Classic look again
+  // Rendering a stand-in does not overwrite the original fields.
   assert.deepEqual(classicFields.map((field) => player[field]), ['girl', '#120805', 'long hair', '#f8f4ea', 'lion']);
   // a fighter with the Classic look, an opponent and nothing at all come back as they are
-  const classic = createFighter({ look: 'classic', hairStyle: 'mohawk' });
+  const classic = { look: 'classic', hairStyle: 'mohawk' };
   assert.equal(classicStandIn(classic), classic);
   const rival = { name: 'Ryu Tanaka', hairStyle: 'short fade', skinTone: '#d99b71' };
   assert.equal(classicStandIn(rival), rival);
@@ -807,11 +807,10 @@ test('classic pictures use the stand-in and Unity matches the selected face’s 
 
 // ---- The Arena scoreboard (src/components/CombatArenaView.jsx) ----
 
-test('the Arena scoreboard shows the round portrait of a player with the Unreal athlete, at every width', () => {
+test('the Arena scoreboard shows both athletes’ round portraits at every width', () => {
   const arena = repoFile('src/components/CombatArenaView.jsx').toString('utf8');
-  assert.match(arena, /const portrait = usesUnrealAthlete\(athlete\);/);
-  // the portrait where the two gi swatches stand for everyone else; the name beside it says who it is
-  assert.match(arena, /\{portrait \? \(\r?\n\s+<span className="mini-portrait" aria-hidden="true">\r?\n\s+<UnrealAthlete fighter=\{athlete\} belt=\{belt\} \/>\r?\n\s+<\/span>\r?\n\s+\) : \(\r?\n\s+<span className="snapshot-kit" aria-hidden="true">/);
+  assert.match(arena, /<span className="mini-portrait" aria-hidden="true">\s+<UnrealAthlete fighter=\{athlete\} belt=\{belt\} \/>\s+<\/span>/);
+  assert.doesNotMatch(arena, /snapshot-kit/);
   const css = repoFile('src/game/arena.css').toString('utf8');
   // older rules hide a portrait in this bar at some widths
   assert.match(css, /\.app-shell\.jq-game \.fighter-card \.mini-portrait \{[^}]*display: block;[^}]*border-radius: 50%;[^}]*\}/);

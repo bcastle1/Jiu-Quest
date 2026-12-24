@@ -68,7 +68,7 @@ import { matchPoints, trainingPoints } from "./arena/bonuses.js";
 import GrapplingStage from "./components/GrapplingStage.jsx";
 import UnityCombatPreview from "./components/UnityCombatPreview.jsx";
 import UnrealCharacterPreview from "./components/UnrealCharacterPreview.jsx";
-import UnrealAthlete, { FighterLookPicker, UnrealAthleteStage } from "./components/UnrealAthlete.jsx";
+import UnrealAthlete, { UnrealAthleteStage } from "./components/UnrealAthlete.jsx";
 import { studioUrl } from './unreal/studioTexture.js';
 import AthleteHeadPicker from "./components/AthleteHeadPicker.jsx";
 import { isUnityEnabled, resolveUnityMove } from "./unity/bridge.js";
@@ -79,9 +79,9 @@ import legHookTakedownTrainingClip from './unreal/legHookTakedownTrainingClip.js
 import { chooseTechniquePicture, techniqueMoves } from './unreal/techniquePicture.js';
 import { unrealClipMoveId } from './unreal/techniqueIds.js';
 import { resolvePreviewPage } from './unreal/characterPreview.js';
-import { emblemAssets, patchEdge, usesUnrealAthlete } from './unreal/athlete.js';
+import { emblemAssets, patchEdge } from './unreal/athlete.js';
 import { selectedAthleteSkinTone } from './unreal/athleteSkin.js';
-import { FACIAL_HAIR_STYLES, classicFacialHair } from './unreal/facialHair.js';
+import { classicFacialHair } from './unreal/facialHair.js';
 import { athleteFace } from './unreal/athleteHeadOptions.js';
 import showcaseFighters from './showcaseCards.data.js';
 import unrealStancePictures from './unreal/stancePictures.data.js';
@@ -185,39 +185,13 @@ const stancePose = {
   "sambo crouch": "sambo",
 };
 
-// The Unreal athlete in each stance, for fighters that wear the Unreal look.
 const unrealStanceArt = Object.fromEntries(unrealStancePictures.map((picture) => [picture.stance, standingMediaUrl(picture.src)]));
-
-const stanceArt = {
-  "wrestling stance": "/assets/stances/wrestling-stance-realistic-v2.webp",
-  "boxer shell": "/assets/stances/boxing-stance-realistic-v2.webp",
-  "karate stance": "/assets/stances/karate-stance-realistic-v2.webp",
-  "muay thai guard": "/assets/stances/muay-thai-stance-realistic-v2.webp",
-  "sambo crouch": "/assets/stances/sambo-stance-realistic-v2.webp",
-};
-
 
 const techniqueArtwork = {
   guard: { src: "/assets/techniques/guard-position.png", label: "Guard Position" },
   headlock: { src: "/assets/techniques/headlock-position.png", label: "Headlock Position" },
   mount: { src: "/assets/techniques/mount-position.png", label: "Mount Position" },
   rearChoke: { src: "/assets/techniques/rear-choke-position.png", label: "Rear Choke Position" },
-};
-
-const countryFlagBackgrounds = {
-  "United States":
-    "radial-gradient(circle at 18% 24%, rgba(60,59,110,0.68) 0 20%, transparent 21%), repeating-linear-gradient(180deg, rgba(178,34,52,0.44) 0 8%, rgba(248,248,248,0.26) 8% 16%)",
-  Brazil:
-    "radial-gradient(circle at 69% 34%, rgba(0,39,118,0.68) 0 12%, transparent 13%), linear-gradient(135deg, transparent 0 21%, rgba(255,223,0,0.52) 22% 40%, transparent 41%), linear-gradient(90deg, rgba(0,156,59,0.7), rgba(0,86,42,0.58))",
-  Japan: "radial-gradient(circle at 62% 34%, rgba(188,0,45,0.58) 0 17%, transparent 18%), linear-gradient(120deg, rgba(255,255,255,0.46), rgba(210,214,224,0.24))",
-  Mexico: "linear-gradient(90deg, rgba(0,104,71,0.62) 0 33%, rgba(255,255,255,0.28) 33% 66%, rgba(206,17,38,0.56) 66%)",
-  Canada: "linear-gradient(90deg, rgba(255,0,0,0.58) 0 25%, rgba(255,255,255,0.28) 25% 75%, rgba(255,0,0,0.58) 75%)",
-  Philippines:
-    "linear-gradient(135deg, rgba(255,255,255,0.4) 0 28%, transparent 29%), linear-gradient(180deg, rgba(0,56,168,0.62) 0 50%, rgba(206,17,38,0.58) 50%), radial-gradient(circle at 24% 50%, rgba(252,209,22,0.52) 0 9%, transparent 10%)",
-  France: "linear-gradient(90deg, rgba(0,35,149,0.62) 0 33%, rgba(255,255,255,0.26) 33% 66%, rgba(237,41,57,0.58) 66%)",
-  Nigeria: "linear-gradient(90deg, rgba(0,135,81,0.62) 0 33%, rgba(255,255,255,0.28) 33% 66%, rgba(0,135,81,0.62) 66%)",
-  "United Kingdom":
-    "linear-gradient(45deg, transparent 0 43%, rgba(255,255,255,0.35) 44% 49%, rgba(200,16,46,0.48) 50% 55%, transparent 56%), linear-gradient(-45deg, transparent 0 43%, rgba(255,255,255,0.35) 44% 49%, rgba(200,16,46,0.48) 50% 55%, transparent 56%), linear-gradient(90deg, rgba(1,33,105,0.68), rgba(1,33,105,0.5))",
 };
 
 const arenaSceneGroups = {
@@ -475,24 +449,6 @@ function App() {
   useEffect(() => {
     if (view !== "combat") setCombat((current) => (current.greeting ? { ...current, greeting: false } : current));
   }, [view]);
-
-  useEffect(() => {
-    const sources = [
-      resolveFighterArtSource("profile", fighter.hairStyle),
-      fighterArtSources[getFighterPose(fighter)] ?? fighterArtSources.profile,
-    ];
-    const urls = new Set(sources.map((source) => source.image));
-    sources.forEach((source) => {
-      [source.pose === "profile" ? "body-no-belt" : "body-no-hair-no-belt", "skin", "hair", "jacket", "pants", "belt"].forEach((mask) => {
-        urls.add(fighterMaskUrl(source, mask));
-      });
-    });
-    urls.forEach((url) => {
-      const image = new Image();
-      image.decoding = "async";
-      image.src = url;
-    });
-  }, [fighter.hairStyle, fighter.stance]);
 
   useEffect(() => {
     const nextNpc = store.npcs.find((npc) => npc.id === combat.npc?.id);
@@ -1392,15 +1348,13 @@ function Dashboard({
 
       <section className="dashboard-center">
         <div
-          className={usesUnrealAthlete(fighter) ? "hero-stage has-athlete" : "hero-stage"}
-          style={usesUnrealAthlete(fighter) ? { "--athlete-aura": auraColors[fighter.aura] ?? "#8a5cff" } : undefined}
+          className="hero-stage has-athlete"
+          style={{ "--athlete-aura": auraColors[fighter.aura] ?? "#8a5cff" }}
         >
           <div className="dojo-backdrop" />
-          {usesUnrealAthlete(fighter) && (
-            <div className="hero-athlete" aria-hidden="true">
-              <UnrealAthlete fighter={fighter} belt={beltStatus.belt} />
-            </div>
-          )}
+          <div className="hero-athlete" aria-hidden="true">
+            <UnrealAthlete fighter={fighter} belt={beltStatus.belt} />
+          </div>
           <div className="hero-content">
             <span className="dashboard-kicker">JiuQuest Platform</span>
             <h1>JIUQUEST <span>JIU-JITSU</span></h1>
@@ -1525,10 +1479,8 @@ function athleteLookNote(face, fighter) {
 }
 
 function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, canCreate, resetProgress, saveStatus }) {
-  const unrealLook = usesUnrealAthlete(fighter);
   const face = athleteFace(fighter.athleteFace);
-  const portrait = unrealLook && face.portrait;
-  const giPreview = unrealLook && (!portrait || face.front);
+  const giPreview = !face.portrait || face.front;
   return (
     <section className="profile-grid">
       <div className="profile-stage panel">
@@ -1557,16 +1509,11 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
           </button>
         </div>
 
-        <FighterLookPicker value={fighter.look} onChange={(look) => updateFighter({ look })} />
-        {unrealLook && (
-          <p className="fighter-look-note">{athleteLookNote(face, fighter)}</p>
-        )}
-        {unrealLook && <>
-          <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} />
-          <AthleteSkinPicker fighter={fighter} onChange={updateFighter} />
-        </>}
+        <p className="fighter-look-note">{athleteLookNote(face, fighter)}</p>
+        <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} />
+        <AthleteSkinPicker fighter={fighter} onChange={updateFighter} />
 
-        <div className={unrealLook ? "form-grid athlete-form" : "form-grid"}>
+        <div className="form-grid athlete-form">
           <Field label="Name">
             <input value={fighter.name} onChange={(event) => updateFighter({ name: event.target.value })} maxLength={28} />
           </Field>
@@ -1577,14 +1524,6 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
               ))}
             </select>
           </Field>
-          {!unrealLook && <Field label="Gender">
-            <Segmented
-              label="Gender"
-              value={fighter.gender}
-              options={customizationOptions.genders}
-              onChange={(gender) => updateFighter({ gender })}
-            />
-          </Field>}
           <Field label="Start Position">
             <Segmented
               label="Start position"
@@ -1593,40 +1532,12 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
               onChange={(startPose) => updateFighter({ startPose })}
             />
           </Field>
-          {!unrealLook && <Field label="Hair Style">
-            <select value={fighter.hairStyle} onChange={(event) => updateFighter({ hairStyle: event.target.value })}>
-              {customizationOptions.hairStyles.map((style) => (
-                <option key={style}>{style}</option>
-              ))}
-            </select>
-          </Field>}
           <Field label="Fighting Stance">
-            <ImageSelect
-              className={unrealLook ? "unreal-stances" : ""}
-              value={fighter.stance}
-              options={customizationOptions.stances}
-              onChange={(stance) => updateFighter({ stance })}
-              getImage={(stance) => (unrealLook ? unrealStanceArt[stance] : null) ?? stanceArt[stance] ?? stanceArt["wrestling stance"]}
-              renderPreview={unrealLook ? undefined : (stance) => (
-                <FighterArt
-                  fighter={fighter}
-                  beltStatus={beltStatus}
-                  pose={stancePose[stance] ?? "wrestling"}
-                  className="image-select-fighter"
-                  showAura={false}
-                  showPatch={false}
-                />
-              )}
-              getLabel={titleCase}
-              getMeta={(stance) => stanceCopy[stance]}
-            />
+            <StancePicker value={fighter.stance} onChange={(stance) => updateFighter({ stance })} />
             <small>{stanceCopy[fighter.stance] ?? stanceCopy["wrestling stance"]}</small>
           </Field>
         </div>
 
-        {!unrealLook && <Swatches label="Skin Tone" value={fighter.skinTone} options={customizationOptions.skinTones} onChange={(skinTone) => updateFighter({ skinTone })} />}
-        {!unrealLook && <Swatches label="Hair Color" value={fighter.hairColor} options={customizationOptions.hairColors} onChange={(hairColor) => updateFighter({ hairColor })} />}
-        {!unrealLook && <ClassicFacialHairPicker fighter={fighter} onChange={updateFighter} />}
         <div className={giPreview ? "gi-colors with-athlete" : "gi-colors"}>
           {giPreview && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="gi-colors-athlete" label="Gi color preview" handsOnHips />}
           <Swatches label="Gi Jacket" value={fighter.giTop} options={customizationOptions.giColors} onChange={(giTop) => updateFighter({ giTop })} />
@@ -1853,9 +1764,7 @@ function Training({
           )}
         </div>
         <div className="belt-mini">
-          {usesUnrealAthlete(fighter)
-            ? <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="mini-fighter" />
-            : <FighterArt fighter={fighter} beltStatus={beltStatus} pose="profile" className="mini-fighter" />}
+          <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="mini-fighter" />
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
         </div>
       </div>
@@ -1866,16 +1775,13 @@ function Training({
 function RankPortrait({ fighter, beltStatus }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <FighterProfileArt fighter={fighter} beltStatus={beltStatus} className="progress-profile-art" />;
-  const unreal = usesUnrealAthlete(fighter);
   return (
-    <div className={`progress-profile-art rank-portrait${unreal ? ' unreal-athlete-stage' : ''}`}
+    <div className="progress-profile-art rank-portrait unreal-athlete-stage"
       data-setting="indoor-dojo" style={{ '--studio': `url(${studioUrl})` }}>
       <img className="rank-wall" src={studioUrl} alt="" onError={() => setFailed(true)} />
       <div className="rank-mat" aria-hidden="true" />
       <div className="rank-athlete">
-        {unreal
-          ? <UnrealAthlete fighter={fighter} belt={beltStatus.belt} transparent />
-          : <FighterArt fighter={fighter} beltStatus={beltStatus} className="profile-main-fighter" showAura={false} />}
+        <UnrealAthlete fighter={fighter} belt={beltStatus.belt} transparent />
       </div>
     </div>
   );
@@ -2138,12 +2044,7 @@ function AdminPanel({ store, setStore, setView, shared }) {
         {store.npcs.map((npc) => (
           <div className="npc-editor" key={npc.id}>
             <div className="npc-preview-card">
-              {usesUnrealAthlete(npc) ? <UnrealAthlete fighter={npc} belt={npc.belt} /> : <FighterArt
-                fighter={npc}
-                beltStatus={{ belt: npc.belt, stripes: npc.stripes }}
-                pose={getFighterPose(npc)}
-                className="admin-npc-fighter"
-              />}
+              <UnrealAthlete fighter={npc} belt={npc.belt} />
             </div>
             <div className="npc-admin-fields">
               <label className="npc-field">
@@ -2183,33 +2084,8 @@ function AdminPanel({ store, setStore, setView, shared }) {
               </label>
               <div className="npc-field npc-field-wide">
                 <span>Fighting Stance</span>
-                <ImageSelect
-                  compact
-                  value={npc.stance ?? customizationOptions.stances[0]}
-                  options={customizationOptions.stances}
-                  onChange={(stance) => updateNpc(npc.id, { stance })}
-                  getImage={(stance) => stanceArt[stance] ?? stanceArt["wrestling stance"]}
-                  renderPreview={(stance) => (
-                    <FighterArt
-                      fighter={npc}
-                      beltStatus={{ belt: npc.belt, stripes: npc.stripes }}
-                      pose={stancePose[stance] ?? "wrestling"}
-                      className="image-select-fighter"
-                      showAura={false}
-                      showPatch={false}
-                    />
-                  )}
-                  getLabel={(stance) => titleCase(stance)}
-                  getMeta={(stance) => stanceCopy[stance]}
-                />
+                <StancePicker compact value={npc.stance} onChange={(stance) => updateNpc(npc.id, { stance })} />
               </div>
-              <label className="npc-field">
-                <span>Fighter look</span>
-                <select value={usesUnrealAthlete(npc) ? 'unreal' : 'classic'} onChange={(event) => updateNpc(npc.id, { look: event.target.value })}>
-                  <option value="classic">Classic</option>
-                  <option value="unreal">Unreal athlete</option>
-                </select>
-              </label>
               <label className="npc-field">
                 <span>Aura</span>
                 <select value={npc.aura ?? "void violet"} onChange={(event) => updateNpc(npc.id, { aura: event.target.value })}>
@@ -2220,42 +2096,10 @@ function AdminPanel({ store, setStore, setView, shared }) {
                   ))}
                 </select>
               </label>
-              {usesUnrealAthlete(npc) ? (
-                <div className="npc-head-picker">
-                  <AthleteHeadPicker fighter={npc} belt={npc.belt} onChange={(patch) => updateNpc(npc.id, patch)} />
-                  <AthleteSkinPicker fighter={npc} onChange={(patch) => updateNpc(npc.id, patch)} />
-                </div>
-              ) : <>
-                <label className="npc-field">
-                  <span>Gender</span>
-                  <select value={npc.gender ?? "boy"} onChange={(event) => updateNpc(npc.id, { gender: event.target.value })}>
-                    {customizationOptions.genders.map((gender) => (
-                      <option key={gender} value={gender}>
-                        {gender}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="npc-field">
-                  <span>Hair Style</span>
-                  <select value={npc.hairStyle ?? "shadow spikes"} onChange={(event) => updateNpc(npc.id, { hairStyle: event.target.value })}>
-                    {customizationOptions.hairStyles.map((style) => (
-                      <option key={style} value={style}>
-                        {style}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="npc-field npc-swatch-field">
-                  <span>Skin</span>
-                  <SwatchInput options={customizationOptions.skinTones} value={npc.skinTone} onChange={(skinTone) => updateNpc(npc.id, { skinTone })} label="NPC skin tone" />
-                </div>
-                <div className="npc-field npc-swatch-field">
-                  <span>Hair</span>
-                  <SwatchInput options={customizationOptions.hairColors} value={npc.hairColor} onChange={(hairColor) => updateNpc(npc.id, { hairColor })} label="NPC hair color" />
-                </div>
-                <ClassicFacialHairPicker fighter={npc} onChange={(patch) => updateNpc(npc.id, patch)} />
-              </>}
+              <div className="npc-head-picker">
+                <AthleteHeadPicker fighter={npc} belt={npc.belt} onChange={(patch) => updateNpc(npc.id, patch)} />
+                <AthleteSkinPicker fighter={npc} onChange={(patch) => updateNpc(npc.id, patch)} />
+              </div>
               <label className="npc-field">
                 <span>Patch</span>
                 <select value={npc.emblem ?? "phoenix"} onChange={(event) => updateNpc(npc.id, { emblem: event.target.value })}>
@@ -2560,23 +2404,7 @@ function EmblemMark({ emblem, className = "" }) {
 }
 
 function FighterProfileArt({ fighter, beltStatus, className = "", handsOnHips = false }) {
-  if (usesUnrealAthlete(fighter)) {
-    return <UnrealAthleteStage fighter={fighter} beltStatus={beltStatus} className={className} auraColor={auraColors[fighter.aura] ?? "#8a5cff"} handsOnHips={handsOnHips} />;
-  }
-  const stancePoseId = getFighterPose(fighter);
-  const countryBackground = countryFlagBackgrounds[fighter.country] ?? countryFlagBackgrounds["United States"];
-  return (
-    <div className={`profile-art ${className}`.trim()} style={{ "--country-flag": countryBackground }}>
-      <div className="profile-character-shell">
-        <FighterArt fighter={fighter} beltStatus={beltStatus} pose="profile" className="profile-main-fighter" />
-      </div>
-      <aside className="stance-reference-card">
-        <span>Starting Stance</span>
-        <strong>{titleCase(fighter.stance)}</strong>
-        <FighterArt fighter={fighter} beltStatus={beltStatus} pose={stancePoseId} className="stance-reference-fighter" showAura={false} />
-      </aside>
-    </div>
-  );
+  return <UnrealAthleteStage fighter={fighter} beltStatus={beltStatus} className={className} auraColor={auraColors[fighter.aura] ?? "#8a5cff"} handsOnHips={handsOnHips} />;
 }
 
 function FighterArt({ fighter, beltStatus, pose = "profile", className = "", facing = "front", showAura = true, showPatch = true }) {
@@ -2703,18 +2531,7 @@ function MiniPortrait({ fighter, beltStatus }) {
       style={{ "--portrait-aura": auraColors[fighter.aura] ?? "#8a5cff" }}
       aria-label={`${fighter.name} portrait`}
     >
-      {usesUnrealAthlete(fighter) ? (
-        <UnrealAthlete fighter={fighter} belt={beltStatus.belt} label={`${fighter.name} portrait`} />
-      ) : (
-        <FighterArt
-          fighter={fighter}
-          beltStatus={beltStatus}
-          pose="profile"
-          className="mini-portrait-fighter"
-          showAura={false}
-          showPatch={false}
-        />
-      )}
+      <UnrealAthlete fighter={fighter} belt={beltStatus.belt} label={`${fighter.name} portrait`} />
     </span>
   );
 }
@@ -2953,9 +2770,24 @@ function Segmented({ label = "Options", value, options, onChange }) {
   );
 }
 
-function ImageSelect({ value, options, onChange, getImage, renderPreview, getLabel, getMeta, compact = false, className = "" }) {
+function StancePicker({ value, onChange, compact }) {
+  return (
+    <ImageSelect
+      className="unreal-stances"
+      compact={compact}
+      value={value ?? customizationOptions.stances[0]}
+      options={customizationOptions.stances}
+      onChange={onChange}
+      getImage={(stance) => unrealStanceArt[stance]}
+      getLabel={titleCase}
+      getMeta={(stance) => stanceCopy[stance]}
+    />
+  );
+}
+
+function ImageSelect({ value, options, onChange, getImage, getLabel, getMeta, compact = false, className = "" }) {
   const [open, setOpen] = useState(false);
-  const previewFor = (option) => renderPreview?.(option) ?? <img src={getImage(option)} alt="" decoding="async" />;
+  const previewFor = (option) => <img src={getImage(option)} alt="" decoding="async" />;
   return (
     <span
       className={`image-select ${open ? "open" : ""} ${compact ? "compact" : ""} ${className}`.replace(/\s+/g, " ").trim()}
@@ -3007,16 +2839,6 @@ function ImageSelect({ value, options, onChange, getImage, renderPreview, getLab
 function AthleteSkinPicker({ fighter, onChange }) {
   return <Swatches label="Skin Tone" value={selectedAthleteSkinTone(fighter)} options={customizationOptions.skinTones}
     onChange={(athleteSkinTone) => onChange({ athleteSkinTone })} originalLabel="Original skin tone" />;
-}
-
-function ClassicFacialHairPicker({ fighter, onChange }) {
-  if (fighter.gender === 'girl') return null;
-  return <label className="npc-field">
-    <span>Facial hair</span>
-    <select value={classicFacialHair(fighter) ?? 'none'} onChange={event => onChange({ classicFacialHair: event.target.value })}>
-      {FACIAL_HAIR_STYLES.map(style => <option key={style.id} value={style.id}>{style.label}</option>)}
-    </select>
-  </label>;
 }
 
 function Swatches({ label, value, options, onChange, originalLabel }) {

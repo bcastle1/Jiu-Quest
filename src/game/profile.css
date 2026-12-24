@@ -54,25 +54,6 @@
   line-height: 1;
   text-transform: uppercase;
 }
-.app-shell.jq-game .fighter-look-picker button {
-  border: 1px solid #222e3a;
-  border-radius: 10px 3px 10px 3px;
-  background: #0d131a;
-  color: #f2f5f8;
-}
-.app-shell.jq-game .fighter-look-picker button:hover { border-color: #5b6f84; }
-.app-shell.jq-game .fighter-look-picker button.active {
-  border-color: #e8c27a;
-  background: var(--jq-selected), #0d131a;
-  box-shadow: inset 3px 0 0 #e8c27a;
-}
-.app-shell.jq-game .fighter-look-picker button small { color: #aab6c2; font-size: 0.86rem; }
-.app-shell.jq-game .fighter-look-picker button em {
-  border: 1px solid #a57f38;
-  border-radius: 6px 2px 6px 2px;
-  color: #f6d999;
-  font-size: 0.79rem;
-}
 .app-shell.jq-game .fighter-look-note {
   padding: 0.1rem 0 0.1rem 0.85rem;
   border: 0;

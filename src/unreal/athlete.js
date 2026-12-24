@@ -8,12 +8,7 @@
 // base is the black-gi, black-belt render. With every color white the sum gives
 // back the white-gi render; every other color is computed, not rendered.
 // Nothing here starts a stream or selects the combat renderer.
-export const FIGHTER_LOOKS = Object.freeze(['unreal', 'classic']);
-
-// New fighters start as the Unreal athlete.
-export const NEW_FIGHTER_LOOK = 'unreal';
-
-// The picker and both full-body portraits use the same transparent artwork.
+// The patch picker and full-body portrait share the same transparent artwork.
 export const emblemAssets = Object.freeze({
   none: '/assets/emblems/none.png',
   triangle: '/assets/emblems/triangle.png',
@@ -23,10 +18,6 @@ export const emblemAssets = Object.freeze({
   phoenix: '/assets/emblems/phoenix.png',
   mountain: '/assets/emblems/mountain.png',
 });
-
-// These fields identify a customized Classic fighter in saves that predate
-// the look picker. Unreal stores its own head and skin choices separately.
-export const CLASSIC_ONLY_CHOICES = Object.freeze(['gender', 'skinTone', 'hairColor', 'hairStyle', 'emblem']);
 
 const ASSET_ROOT = '/assets/unreal-athlete/athlete-01';
 
@@ -67,20 +58,6 @@ const safeColor = safeHexColor;
 export function patchEdge(garment) {
   const [r, g, b] = safeColor(garment).slice(1).match(/../g).map(pair => parseInt(pair, 16));
   return .21 * r + .72 * g + .07 * b < 115 ? 'rgba(255,244,216,.9)' : 'rgba(15,12,9,.48)';
-}
-
-export function normalizeFighterLook(value, fallback = NEW_FIGHTER_LOOK) {
-  return FIGHTER_LOOKS.includes(value) ? value : fallback;
-}
-
-// The look for a fighter saved before the Unreal athlete existed. A fighter that
-// still has the stock face, hair, skin and emblem moves to the new athlete. One
-// that had any of them changed keeps the classic art those choices were made
-// for, so nobody loses a fighter they designed. A saved look always wins.
-export function savedFighterLook(fighter, stock) {
-  if (FIGHTER_LOOKS.includes(fighter?.look)) return fighter.look;
-  const customized = CLASSIC_ONLY_CHOICES.some((key) => fighter?.[key] != null && fighter[key] !== stock?.[key]);
-  return customized ? 'classic' : 'unreal';
 }
 
 export function usesUnrealAthlete(fighter) {

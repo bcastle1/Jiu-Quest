@@ -2,7 +2,7 @@
 //
 // Classic position art and the Unity bridge use a palette and named haircuts.
 // Translate the saved Unreal look for those renderers, including any explicit
-// skin tone. The fighter keeps its Classic settings for switching looks.
+// skin tone.
 import { usesUnrealAthlete } from './athlete.js';
 import { selectedAthleteSkinTone } from './athleteSkin.js';
 import { selectedFacialHair } from './facialHair.js';

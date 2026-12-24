@@ -1,12 +1,12 @@
 import { beltColors } from '../data/curriculum.js';
-import { customizationOptions, getBeltStatus } from '../storage.js';
+import { customizationOptions, getBeltStatus, savedAthleteAppearance } from '../storage.js';
 import { animationSkinTone } from './animationCast.js';
 import { safeHexColor } from './athlete.js';
 import { hasFeminineBody } from './athleteBody.js';
 import { ATHLETE_HAIR_COLORS, athleteFace, athleteHeadOf, usesPresetHair } from './athleteHeadOptions.js';
-import { renderedAthleteSkinTone, studioSkinTone } from './athleteSkin.js';
+import { renderedAthleteSkinTone } from './athleteSkin.js';
 import { standInAppearance } from './athleteStandIn.js';
-import { classicFacialHair, selectedFacialHair } from './facialHair.js';
+import { selectedFacialHair } from './facialHair.js';
 
 // The standalone viewer has no roster on its first visit.
 const pilot = {
@@ -14,25 +14,9 @@ const pilot = {
   opponent: { look: 'unreal', athleteFace: 'tuya', belt: 'purple', emblem: 'phoenix', giTop: '#112a58', giPants: '#112a58' },
 };
 
-// Classic saves specify a silhouette and a haircut. Use the closest 3D groom.
-const classicCuts = new Map([
-  ['shadow spikes', 'fringe'], ['short fade', 'coily-fade'], ['braided top', 'twisted-braids'],
-  ['curly guard', 'afro-fade'], ['wave cut', '360-waves'], ['storm tail', 'braided-updo'],
-  ['bald', 'shaved'], ['crew cut', 'skin-fade'], ['mohawk', 'swept-up'],
-  ['long hair', 'layered-bob'], ['slicked back', 'swept-up'],
-]);
-
 function studyHead(fighter) {
-  if (fighter.look === 'classic' || (!fighter.look && !fighter.athleteFace)) {
-    return {
-      face: fighter.gender === 'girl' ? 'tuya' : 'original',
-      hair: classicCuts.get(fighter.hairStyle) ?? 'fringe',
-      beard: classicFacialHair(fighter) ?? 'none',
-      skin: studioSkinTone(fighter.skinTone),
-      hairColor: fighter.hairColor,
-    };
-  }
-
+  // The standalone viewer can receive a roster from before the profile upgrade.
+  if (fighter.look !== 'unreal') fighter = savedAthleteAppearance(fighter);
   const head = athleteHeadOf(fighter);
   const face = athleteFace(head.face);
   const native = usesPresetHair(fighter);

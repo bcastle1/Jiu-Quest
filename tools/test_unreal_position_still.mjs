@@ -328,7 +328,7 @@ async function stillShown(base) {
   await desktop.close();
   for (const url of Object.values(STILL.layers)) assert.ok(stillRequests.includes(url),'the personalized standing picture requested '+url);
 
-  // ---- A fighter someone designed keeps the classic picture ----
+  // ---- A fighter designed before the look selector now uses the personalized Unreal scene ----
   stillRequests.length = 0;
   const designed = await open({ viewport: { width: 1440, height: 900 } }, DESIGNED);
   await page.goto(`${base}/?studies=off`);
@@ -337,9 +337,11 @@ async function stillShown(base) {
   await technique('Guillotine choke');
   await selectStandingStill(page);
   stage = page.locator('main .grappling-snapshot-stage[data-picture="unreal"][data-ready="ready"]');
-  const mixed = stage.locator('canvas.snapshot-canvas');
-  assert.ok(await mixed.evaluate(canvas => canvas.toDataURL().length > 10000),'the mixed standing picture includes the designed Classic fighter');
-  checks.push('The mixed standing picture uses the saved Classic fighter and the same native scene as the animation.');
+  const custom = stage.locator('canvas.snapshot-canvas');
+  assert.ok(await custom.evaluate(canvas => canvas.toDataURL().length > 10000), 'the custom skin tone is rendered in the standing scene');
+  const [fighter] = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).fighters, STORAGE_KEY);
+  assert.deepEqual([fighter.look, fighter.athleteFace, fighter.athleteSkinTone], ['unreal', 'tuya', '#a86b4d']);
+  checks.push('A returning player’s customized fighter uses the Unreal standing scene with her saved skin tone.');
   await designed.close();
 
   // ---- A layer that cannot load ----

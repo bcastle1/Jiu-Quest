@@ -179,7 +179,7 @@ try {
           const save = JSON.parse(localStorage.getItem('jiuquest:v1'));
           const player = save.fighters.find(f=>f.id===save.selectedFighterId) || save.fighters[0];
           Object.assign(player,{look:'unreal',athleteFace:'original',athleteSkinTone:tone});
-          save.npcs = [{...save.npcs[0],look:'classic'}];
+          save.npcs = [{...save.npcs[0],look:'unreal',athleteFace:'original',athleteSkinTone:null}];
           localStorage.setItem('jiuquest:v1',JSON.stringify(save));
         },tone);
         await page.reload();

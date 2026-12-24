@@ -1,8 +1,7 @@
 import { allMoves, beltMoveCount, moves } from "./data/curriculum.js";
-import { NEW_FIGHTER_LOOK, normalizeFighterLook, savedFighterLook } from "./unreal/athlete.js";
 import { athleteHeadFields } from "./unreal/athleteHeadOptions.js";
 import { selectedAthleteSkinTone } from "./unreal/athleteSkin.js";
-import { FACIAL_HAIR_STYLES } from "./unreal/facialHair.js";
+import { FACIAL_HAIR_STYLES, classicFacialHair } from "./unreal/facialHair.js";
 
 // Leave room for the starter even on a previously full five-fighter roster.
 export const MAX_FIGHTERS = 6;
@@ -23,14 +22,49 @@ const defaultFightingStance = "wrestling stance";
 
 const normalizeStance = (stance) => (fightingStances.includes(stance) ? stance : defaultFightingStance);
 
-function savedAthleteAppearance(fighter) {
-  const facialHair = FACIAL_HAIR_STYLES.find(style => style.id === fighter.athleteFacialHair)?.id ?? null;
+// Classic saves specify a silhouette and a haircut. Use the closest 3D groom.
+const classicCuts = new Map([
+  ['shadow spikes', 'fringe'], ['short fade', 'coily-fade'], ['braided top', 'twisted-braids'],
+  ['curly guard', 'afro-fade'], ['wave cut', '360-waves'], ['storm tail', 'braided-updo'],
+  ['bald', 'shaved'], ['crew cut', 'skin-fade'], ['mohawk', 'swept-up'],
+  ['long hair', 'layered-bob'], ['slicked back', 'swept-up'],
+]);
+
+const classicColors = new Map([
+  ["#11131c", "black"], ["#3b251b", "brown"], ["#8a5b2d", "brown"],
+  ["#d7c09a", "blond"], ["#6b6f86", "grey"], ["#f8f4ea", "grey"],
+]);
+
+function upgradeClassicAppearance(fighter) {
+  const female = fighter.gender === "girl";
+  const hair = classicCuts.get(fighter.hairStyle);
   return {
-    athleteSkinTone: selectedAthleteSkinTone(fighter),
+    athleteFace: female ? "tuya" : "original",
+    athleteHair: hair,
+    athleteHairStyled: Boolean(hair || fighter.hairColor),
+    athleteHairColor: classicColors.get(typeof fighter.hairColor === "string" ? fighter.hairColor.toLowerCase() : null),
+    athleteFacialHair: classicFacialHair(fighter),
+    // Standard already has the warm light tone. Keep its native lighting.
+    athleteSkinTone: !female && fighter.skinTone === palette.skin[1] ? null : fighter.skinTone,
+  };
+}
+
+export function savedAthleteAppearance(fighter) {
+  // Classic records can contain inactive Unreal defaults. Earlier Unreal
+  // records without a look flag can already have a custom head.
+  const legacy = fighter.look === "classic" || (fighter.look !== "unreal" &&
+    !fighter.athleteFace && !fighter.athleteHair && !fighter.athleteHairColor &&
+    !fighter.athleteBeard && !fighter.athleteFacialHair && !fighter.athleteSkinTone);
+  const appearance = legacy ? upgradeClassicAppearance(fighter) : fighter;
+  const facialHair = FACIAL_HAIR_STYLES.find(style => style.id === appearance.athleteFacialHair)?.id ?? null;
+  return {
+    look: "unreal",
+    ...athleteHeadFields(appearance),
+    athleteHairStyled: appearance.athleteHairStyled === true,
+    athleteSkinTone: selectedAthleteSkinTone(appearance),
     athleteFacialHair: facialHair,
     // Standard and Dean use a native clean or stubble layer beneath the style.
     ...(facialHair && { athleteBeard: facialHair === 'stubble' ? 'stubble' : 'none' }),
-    classicFacialHair: FACIAL_HAIR_STYLES.some(style => style.id === fighter.classicFacialHair) ? fighter.classicFacialHair : null,
   };
 }
 
@@ -143,7 +177,7 @@ export const defaultNpcs = [
     aura: "void violet",
     emblem: "mountain",
   },
-];
+].map((npc) => ({ ...npc, ...savedAthleteAppearance(npc) }));
 
 const defaultProgress = () =>
   allMoves.reduce((progress, move) => {
@@ -151,7 +185,7 @@ const defaultProgress = () =>
     return progress;
   }, {});
 
-// The classic appearance a fighter has before anyone changes it.
+// Palette defaults for illustrated positions and the Unity bridge.
 const stockAppearance = Object.freeze({
   gender: "boy",
   skinTone: palette.skin[1],
@@ -167,11 +201,7 @@ export function createFighter(overrides = {}) {
     name: overrides.name ?? "New Challenger",
     country: overrides.country ?? "United States",
     gender: overrides.gender ?? stockAppearance.gender,
-    look: normalizeFighterLook(overrides.look, NEW_FIGHTER_LOOK),
-    // The head of the Unreal athlete: face, hairstyle, hair color and beard.
-    ...athleteHeadFields(overrides),
     ...savedAthleteAppearance(overrides),
-    athleteHairStyled: overrides.athleteHairStyled === true,
     skinTone: overrides.skinTone ?? stockAppearance.skinTone,
     hairColor: overrides.hairColor ?? stockAppearance.hairColor,
     hairStyle: overrides.hairStyle ?? stockAppearance.hairStyle,
@@ -280,14 +310,7 @@ function normalizeState(state) {
   const normalizedFighters = fighters.map((fighter) => ({
     ...createFighter(fighter),
     ...fighter,
-    // Saved before the Unreal athlete existed: the stock fighter moves to it,
-    // a customized fighter keeps its classic art.
-    look: savedFighterLook(fighter, stockAppearance),
-    // Saved before the athlete had head choices, or with a choice that no
-    // longer exists: the published athlete's head.
-    ...athleteHeadFields(fighter),
     ...savedAthleteAppearance(fighter),
-    athleteHairStyled: fighter.athleteHairStyled === true,
     stance: normalizeStance(fighter.stance),
     progress: { ...defaultProgress(), ...(fighter.progress ?? {}) },
   }));
@@ -300,7 +323,6 @@ function normalizeState(state) {
   const normalizedNpcs = rawNpcs.map((npc, index) => ({
     ...(fallback.npcs[index % fallback.npcs.length] ?? fallback.npcs[0]),
     ...npc,
-    ...((npc.athleteFace || npc.athleteHair) && athleteHeadFields(npc)),
     ...savedAthleteAppearance(npc),
     stance: normalizeStance(npc.stance),
   }));

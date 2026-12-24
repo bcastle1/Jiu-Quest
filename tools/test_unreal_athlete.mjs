@@ -73,7 +73,13 @@ const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= d
 const nav = async (name) => { await page.getByRole('button', { name, exact: true }).click(); };
 const stage = () => page.locator('.profile-stage .profile-art');
 const stageFigure = () => page.locator('.profile-stage .unreal-athlete-stage-figure');
-const look = (name) => page.getByRole('group', { name: 'Athlete', exact: true }).getByRole('button', { name: new RegExp(`^${name}`) });
+async function unrealOnly() {
+  const panel = page.locator('.builder-panel');
+  await panel.locator('.athlete-head-picker').waitFor();
+  assert.equal(await panel.locator('.fighter-look-picker, option[value="classic"]').count(), 0);
+  assert.equal(await panel.getByRole('button', { name: /^(Classic\b|Unreal athlete\b|Gender:)/i }).count(), 0);
+  assert.equal(await panel.getByRole('combobox', { name: /^(Fighter look|Hair Style|Facial hair)$/i }).count(), 0);
+}
 const swatch = (label, color) => page.getByRole('button', { name: `${label}: ${color}`, exact: true });
 const savedState = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORAGE_KEY);
 const stanceField = () => page.locator('.builder-panel .field').filter({ hasText: 'Fighting Stance' });
@@ -181,7 +187,7 @@ async function painted(figure, label, points = POINTS) {
   return colors;
 }
 
-async function rankStudio(classic = false) {
+async function rankStudio() {
   await nav('Insights');
   const stage = page.locator('.progress-profile-art[data-setting="indoor-dojo"]');
   const wall = stage.locator('.rank-wall');
@@ -189,16 +195,12 @@ async function rankStudio(classic = false) {
   assert.equal(await wall.getAttribute('src'), studioUrl);
   const mat = stage.locator('.rank-mat');
   assert.ok(await mat.evaluate((el, url) => el.offsetWidth > 0 && getComputedStyle(el).backgroundImage.includes(url), studioUrl));
-  if (classic) {
-    await stage.locator('.profile-main-fighter').waitFor();
-  } else {
-    const figure = stage.locator('.unreal-athlete');
-    await athleteReady(figure);
-    // A point inside the portrait rectangle, beside the lower leg, must show
-    // the blue-grey mat through the originally black portrait background.
-    const { floor } = await painted(figure, 'Rank Path studio', { floor: [.08, .79] });
-    assert.ok(floor[0] > 40 && floor[2] > floor[0], `studio beside the athlete: ${floor}`);
-  }
+  const figure = stage.locator('.unreal-athlete');
+  await athleteReady(figure);
+  // A point inside the portrait rectangle, beside the lower leg, must show
+  // the blue-grey mat through the originally black portrait background.
+  const { floor } = await painted(figure, 'Rank Path studio', { floor: [.08, .79] });
+  assert.ok(floor[0] > 40 && floor[2] > floor[0], `studio beside the athlete: ${floor}`);
   assert.ok(await fits(), 'the rank portrait fits with the rank details');
 }
 
@@ -351,8 +353,7 @@ try {
 
   await nav('Profile');
   await page.getByRole('heading', { level: 1, name: 'Fighter Creator', exact: true }).waitFor();
-  assert.equal(await look('Unreal athlete').getAttribute('aria-pressed'), 'true');
-  assert.equal(await look('Classic').getAttribute('aria-pressed'), 'false');
+  await unrealOnly();
   await athleteReady(stageFigure());
   assert.deepEqual(await formLabels(), { fields: ['Name', 'Country', 'Start Position', 'Fighting Stance', 'Aura', 'Patch Emblem'], swatches: ['Hair Color', 'Skin Tone', 'Gi Jacket', 'Gi Pants'] });
   const patchField = page.locator('.builder-panel .field').filter({ hasText: 'Patch Emblem' });
@@ -362,7 +363,7 @@ try {
     ['No Patch', 'Triangle', 'Lion', 'Wave', 'Star', 'Phoenix', 'Mountain']);
   await patchField.getByRole('option').filter({ hasText: 'No Patch' }).click();
   await fittedPatch(stageFigure(), 'none');
-  // The athlete's own head choices (tools/test_unreal_athlete_heads.mjs checks them) stand in for the classic ones.
+  // The full head editor is exercised in tools/test_unreal_athlete_heads.mjs.
   assert.match(await page.locator('.fighter-look-note').innerText(), /face, hair and beard/);
   assert.equal(await page.locator('.athlete-head-picker').count(), 1);
   const desktopLayout = await insideStage();
@@ -435,41 +436,6 @@ try {
   assert.ok(Math.abs((circle.y - figure.y) / figure.height - top / UNREAL_ATHLETE.height) < 0.02, 'the portrait starts above the hair');
   checks.push('The round portrait in the top bar is the same athlete, cropped to the head and collar.');
 
-  // Classic and back: the choices the Unreal athlete cannot wear appear and disappear.
-  await look('Classic').click();
-  assert.equal(await look('Classic').getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.locator('.app-shell .unreal-athlete').count(), 0, 'the classic look shows no Unreal athlete anywhere');
-  assert.equal(await page.locator('.profile-stage .profile-art:not(.unreal-athlete-stage)').count(), 1);
-  assert.deepEqual(await formLabels(), { fields: ['Name', 'Country', 'Gender', 'Start Position', 'Hair Style', 'Fighting Stance', 'Aura', 'Patch Emblem'], swatches: ['Skin Tone', 'Hair Color', 'Gi Jacket', 'Gi Pants'] });
-  assert.equal(await page.locator('.fighter-look-note').count(), 0);
-  assert.equal(await page.locator('.athlete-head-picker').count(), 0, 'the classic look has its own hair and skin choices');
-  const classicFacialHair = page.getByRole('combobox', { name: 'Facial hair', exact: true });
-  await classicFacialHair.selectOption('goatee');
-  const beardLayer = page.locator('.profile-main-fighter .classic-facial-hair');
-  await beardLayer.evaluate(async el => {
-    const image = new Image();
-    image.src = el.style.backgroundImage.match(/url\("(.*)"\)/)[1];
-    await image.decode();
-  });
-  await page.getByRole('button', { name: 'Gender: girl', exact: true }).click();
-  assert.equal(await classicFacialHair.count(), 0);
-  assert.equal(await beardLayer.count(), 0);
-  await page.getByRole('button', { name: 'Gender: boy', exact: true }).click();
-  assert.equal(await classicFacialHair.inputValue(), 'goatee');
-  await classicFacialHair.selectOption('none');
-  assert.deepEqual([await stanceField().locator('.image-select.unreal-stances').count(), await stanceField().locator('.image-select-trigger .image-select-fighter').count()], [0, 1], 'the classic look keeps its own stance figures');
-  assert.equal(await stage().locator('.fighter-art-emblem').count(), 0, 'No Patch also clears both Classic figures');
-  await capture('desktop-classic');
-  await nav('Overview');
-  assert.equal(await page.locator('.app-shell .unreal-athlete, .hero-stage.has-athlete').count(), 0, 'a classic fighter keeps the classic hero and portraits');
-  assert.match(await heroArt(), /side-control\.png/, 'a classic fighter keeps the classic hero art');
-  await nav('Profile');
-  await look('Unreal athlete').focus(); await page.keyboard.press('Enter');
-  assert.equal(await look('Unreal athlete').getAttribute('aria-pressed'), 'true');
-  await athleteReady(stageFigure());
-  assert.ok(near((await painted(stageFigure(), 'back from classic')).chest, navy.chest, 6), 'the gi colors survive a change of look');
-  checks.push('Classic and Unreal athlete switch by pointer and keyboard; each shows only the appearance choices it can wear.');
-
   // Saved on the device, and still there after a reload.
   await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) ?? '{}').fighters?.[0]?.look === 'unreal', STORAGE_KEY);
   const first = (await savedState()).fighters[0];
@@ -477,7 +443,7 @@ try {
   await page.reload();
   await nav('Profile');
   await athleteReady(stageFigure());
-  assert.equal(await look('Unreal athlete').getAttribute('aria-pressed'), 'true');
+  await unrealOnly();
   assert.equal(await swatch('Gi Pants', BLACK).getAttribute('aria-pressed'), 'true');
   assert.equal(await patchField.locator('.image-select-trigger strong').textContent(), 'No Patch');
   await fittedPatch(stageFigure(), 'none');
@@ -495,30 +461,15 @@ try {
   await athleteReady(stageFigure());
   await fittedPatch(stageFigure(), 'phoenix');
   await capture('desktop-unreal-jacket-patch');
-  await look('Classic').click();
-  for (const portrait of ['.profile-main-fighter', '.stance-reference-fighter']) {
-    const figure = stage().locator(portrait);
-    const mark = figure.locator('.fighter-art-emblem');
-    assert.equal(await mark.count(), 1, portrait + ' has only one emblem');
-    assert.equal(await mark.getAttribute('src'), '/assets/emblems/phoenix.png');
-    assert.ok(await mark.evaluate(async image => {
-      await image.decode();
-      const emblem = image.getBoundingClientRect(), body = image.parentElement.getBoundingClientRect();
-      return image.classList.contains('heart') && emblem.width > 0 && emblem.bottom < body.top + body.height / 2;
-    }), portrait + ' shows the emblem on the chest');
-  }
-  await capture('desktop-classic-jacket-patch');
-  await look('Unreal athlete').click();
-  await athleteReady(stageFigure());
-  await fittedPatch(stageFigure(), 'phoenix');
-  checks.push('The selected patch stays on the jacket alone after reload and switching between Classic and Unreal.');
+  await unrealOnly();
+  checks.push('The selected patch stays on the jacket alone after reload.');
 
   // A new fighter starts as the Unreal athlete.
   await page.getByRole('button', { name: 'New Slot', exact: true }).click();
   await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) ?? '{}').fighters?.length === 2, STORAGE_KEY);
   assert.deepEqual((await savedState()).fighters.map((fighter) => fighter.look), ['unreal', 'unreal']);
   await athleteReady(stageFigure());
-  assert.equal(await look('Unreal athlete').getAttribute('aria-pressed'), 'true');
+  await unrealOnly();
 
   // The same athlete beside the proficiency test and on the rank path.
   await nav('Training');
@@ -533,32 +484,44 @@ try {
   const returning = await open({ viewport: { width: 1440, height: 1000 } }, {
     selectedFighterId: 'designed',
     fighters: [
-      { id: 'designed', name: 'Designed', gender: 'girl', hairStyle: 'braided top', skinTone: '#a86b4d', hairColor: '#3b251b', emblem: 'lion', giTop: '#1d7d68', giPants: '#f8fbff' },
+      { id: 'designed', name: 'Designed', look: 'classic', gender: 'girl', hairStyle: 'braided top', skinTone: '#a86b4d', hairColor: '#3b251b', emblem: 'lion', giTop: '#1d7d68', giPants: '#f8fbff', wins: 17, progress: { 'hip-toss': 12 } },
       { id: 'stock-blue', name: 'Stock Blue', giTop: '#f8fbff', giPants: '#f8fbff', progress: blueMoves },
     ],
   });
   await page.goto(`${base}/?engine=snapshot`);
-  await rankStudio(true);
   await nav('Profile');
-  assert.equal(await look('Classic').getAttribute('aria-pressed'), 'true', 'a fighter someone designed keeps its classic art');
-  assert.equal(await page.locator('.app-shell .unreal-athlete').count(), 0);
-  assert.equal(await page.getByRole('button', { name: 'Gender: girl', exact: true }).getAttribute('aria-pressed'), 'true');
-  await look('Unreal athlete').click();
-  await athleteReady(stageFigure());
-  await look('Classic').click();
-  assert.equal(await page.locator('.builder-panel .field').filter({ hasText: 'Hair Style' }).locator('select').inputValue(), 'braided top', 'the hair style is kept while the Unreal athlete is worn');
-  assert.equal(await page.getByRole('button', { name: 'Gender: girl', exact: true }).getAttribute('aria-pressed'), 'true');
+  await unrealOnly();
+  const migratedFigure = stageFigure().and(page.locator('.is-ready[data-head^="tuya/"]'));
+  await migratedFigure.waitFor();
+  const migrated = (await savedState()).fighters[0];
+  assert.deepEqual([migrated.id, migrated.look, migrated.athleteFace, migrated.athleteHairColor, migrated.athleteSkinTone,
+    migrated.giTop, migrated.giPants, migrated.emblem, migrated.wins, migrated.progress['hip-toss']],
+    ['designed', 'unreal', 'tuya', 'brown', '#a86b4d', '#1d7d68', '#f8fbff', 'lion', 17, 12]);
+  const migratedHead = await migratedFigure.getAttribute('data-head');
+  assert.equal(migratedHead, `tuya/${migrated.athleteHair}/brown`);
+  await nav('Insights');
+  const rankFigure = page.locator('.progress-profile-art .unreal-athlete.is-ready');
+  await rankFigure.waitFor();
+  assert.equal(await rankFigure.getAttribute('data-head'), migratedHead);
+  await page.reload();
+  await nav('Profile');
+  await unrealOnly();
+  await migratedFigure.waitFor();
+  assert.equal(await migratedFigure.getAttribute('data-head'), migratedHead);
+  const [restored] = (await savedState()).fighters;
+  assert.deepEqual([restored.look, restored.giTop, restored.giPants, restored.emblem, restored.wins, restored.progress['hip-toss']],
+    ['unreal', '#1d7d68', '#f8fbff', 'lion', 17, 12]);
 
   await page.getByLabel('Active fighter').selectOption('stock-blue');
-  await athleteReady(stageFigure());
-  assert.equal(await look('Unreal athlete').getAttribute('aria-pressed'), 'true', 'a stock fighter moves to the Unreal athlete');
+  await athleteReady(stageFigure().and(page.locator('[data-head="original/fringe/black/none"]')));
+  await unrealOnly();
   assert.match(await page.locator('.profile-stage .profile-art-tags').innerText(), /BLUE BELT/i);
   const blue = await painted(stageFigure(), 'white gi, blue belt');
   assert.equal(beltColors.blue, '#2368ff');
   assert.ok(blue.belt[2] >= 150 && blue.belt[2] - blue.belt[0] >= 80, `the belt follows the rank (${blue.belt})`);
   assert.ok(bright(blue.chest, 180) && bright(blue.thigh, 150), 'the belt color leaves the gi alone');
   await capture('returning-blue-belt');
-  checks.push('A returning visitor keeps a designed fighter in classic art with every saved choice; a stock fighter moves to the Unreal athlete, whose belt follows the rank.');
+  checks.push('The migrated fighter keeps her colors, patch, wins and reps after reload. A stock fighter wears the earned belt.');
   await returning.close();
 
   // ---- Phones ----
@@ -570,7 +533,7 @@ try {
     assert.equal(await fits(), true, `${viewport.width}-pixel Profile must not scroll sideways`);
     const layout = await insideStage();
     assert.ok(layout.figure.height >= 380, 'an upright phone shows a tall athlete');
-    for (const name of ['Unreal athlete', 'Classic']) assert.ok((await look(name).boundingBox()).height >= 44, `${name} is easy to tap`);
+    await unrealOnly();
     const copy = page.locator('.gi-colors-athlete');
     await copy.scrollIntoViewIfNeeded();
     await athleteReady(copy);

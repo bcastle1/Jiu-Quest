@@ -8,9 +8,6 @@ import { UNREAL_STANCES } from '../src/unreal/stances.js';
 import { unrealClipViews } from '../src/unreal/techniqueClips.js';
 import { findStandingMotion } from '../src/unreal/standingMotion.js';
 import { standingAnimationAppearance, standingHeadCut } from '../src/unreal/standingAnimationAppearance.js';
-import { classicStandingHairBox, standingSourceFighter } from '../src/unreal/classicStanceLook.js';
-import profileSprites from '../public/assets/arena/hair/atlas-layout.json' with { type:'json' };
-import frontSprites from '../public/assets/arena/hair/front-atlas-layout.json' with { type:'json' };
 
 const roles = ['lead', 'other'];
 const cameras = ['side', 'front'];
@@ -26,9 +23,15 @@ const rival = {
   athleteFace: 'isaiah', athleteHair: 'twisted-braids', athleteHairColor: 'blond',
   athleteHairStyled: true, giTop: '#112a58', giPants: white,
 };
-const classic = {
-  look: 'classic', gender: 'girl', skinTone: '#a86b4d', hairStyle: 'mohawk',
-  hairColor: '#d9b16f', emblem: 'none',
+// The player switched to Classic after editing an Unreal face. The rival
+// predates the look picker and has no stored Unreal fields.
+const oldAppearance = {
+  gender: 'girl', skinTone: '#a86b4d', hairStyle: 'mohawk', hairColor: '#d7c09a', emblem: 'none',
+};
+const classicPlayer = { ...player, ...oldAppearance, look: 'classic' };
+const oldRival = {
+  id: rival.id, name: rival.name, stance: rival.stance, giTop: rival.giTop, giPants: rival.giPants,
+  ...oldAppearance,
 };
 const variants = {
   saved: [player,rival],
@@ -38,14 +41,30 @@ const variants = {
   otherPants: [player,{ ...rival, giPants:green }],
   leadBody: [{ ...player, athleteFace:'isaiah', athleteHair:'shaved' },rival],
   otherFace: [player,{ ...rival, athleteFace:'jelena' }],
-  classic: [{ ...player, ...classic },rival],
-  classicHair: [{ ...player, ...classic, hairStyle:'bald' },rival],
-  classicSkin: [{ ...player, ...classic, skinTone:'#6f432f' },rival],
-  classicRival: [player,{ ...rival, ...classic, look:undefined }],
-  bothClassic: [{ ...player, ...classic },{ ...rival, ...classic, look:undefined }],
-  classicRivalHair: [player,{ ...rival, ...classic, look:undefined, hairStyle:'bald' }],
-  classicRivalFace: [player,{ ...rival, ...classic, look:undefined, gender:'non-binary' }],
+  classic: [classicPlayer,rival],
+  classicHair: [{ ...classicPlayer, hairStyle:'bald' },rival],
+  classicSkin: [{ ...classicPlayer, skinTone:'#6f432f' },rival],
+  classicRival: [player,oldRival],
+  bothClassic: [classicPlayer,oldRival],
+  classicRivalHair: [player,{ ...oldRival, hairStyle:'bald' }],
+  classicRivalFace: [player,{ ...oldRival, gender:'non-binary' }],
 };
+
+async function savedPair(page, seeds) {
+  const pair = await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem('jiuquest:v1'));
+    return [state.fighters.find(f=>f.id===state.selectedFighterId), state.npcs.find(n=>n.id===state.selectedOpponentId)];
+  });
+  for (const [index, seed] of seeds.entries()) {
+    const saved = pair[index];
+    assert.deepEqual([saved.id, saved.look, saved.giTop, saved.giPants], [seed.id, 'unreal', seed.giTop, seed.giPants]);
+    if (seed.look === 'unreal') continue;
+    assert.deepEqual([saved.athleteFace, saved.athleteHair, saved.athleteHairColor, saved.athleteSkinTone, saved.emblem],
+      [seed.gender === 'girl' ? 'tuya' : 'original', seed.hairStyle === 'bald' ? 'shaved' : 'swept-up',
+        'blond', seed.skinTone, seed.emblem], seed.name+' keeps the closest Unreal appearance');
+  }
+  return pair;
+}
 
 // Scene-space regions cover the two independently rendered characters, with
 // floor below their feet and clear backdrop above/beside their silhouettes.
@@ -67,14 +86,14 @@ function corners([x,y,w,h]) { return [[x,y],[x+w,y],[x+w,y+h],[x,y+h]]; }
 
 // All named stances have their own native registration. The player and the
 // rival retain their identities even when the rival is the one doing the move.
-async function namedFrames(page, sharp, pair, mixed, receipts, classicLayout) {
+async function namedFrames(page, sharp, pair, migrated, receipts) {
   const result = {};
   const select = name => page.getByRole('radio',{name,exact:true}).check();
   const stage = page.locator('.mat-window '+stanceStage);
   for (const actor of ['fighter','opponent']) {
     for (const stance of UNREAL_STANCES.filter(item=>item.id!=='wrestling')) {
       const offered = unrealClipViews(stance.loopMoveId,actor);
-      const views = mixed ? offered.filter(v=>v.moveId==='stance_sambo' &&
+      const views = migrated ? offered.filter(v=>v.moveId==='stance_sambo' &&
         v.camera===(actor==='fighter'?'front':'side')) : offered;
       if (!views.length) continue;
       if (actor==='opponent') {
@@ -101,16 +120,12 @@ async function namedFrames(page, sharp, pair, mixed, receipts, classicLayout) {
           const slot = wardrobe.headSlots[role];
           const [a,b,c,d,e,f] = slot.affine;
           const sourceView = slot.camera ?? camera, sourceRole = slot.role ?? role;
-          const headBoxes = standingHeadCut(sourceView,sourceRole,standingSourceFighter(pair[index])).map(m=>m.box);
-          const fit = classicLayout[sourceView][sourceRole];
-          regions[role+'FaceVisible'] = fit.view !== 'rear';
-          if (pair[index].look !== 'unreal' && pair[index].hairStyle !== 'bald') {
-            const cuts = fit.view === 'profile' ? profileSprites.hair.styles : frontSprites.styles;
-            headBoxes.push(classicStandingHairBox(fit,cuts[pair[index].hairStyle] ?? cuts['shadow spikes']));
-          }
+          const headBoxes = standingHeadCut(sourceView,sourceRole,pair[index]).map(m=>m.box);
           const head = headBoxes.flatMap(corners).map(([x,y])=>[a*x+c*y+e,b*x+d*y+f]);
+          const body = corners(wardrobe.bodyRoles[role].box);
           regions[role+'Head'] = sampleBox(space,head,displacement);
-          regions[role+'Body'] = sampleBox(space,corners(wardrobe.bodyRoles[role].box),displacement);
+          regions[role+'Body'] = sampleBox(space,body,displacement);
+          regions[role+'Figure'] = sampleBox(space,[...head,...body],displacement);
         }
         result[key] = { frame:await sharp(frame).removeAlpha().raw().toBuffer({resolveWithObject:true}),...regions };
       }
@@ -435,7 +450,6 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
   const sharp = loadSharp(), pictures = {}, measurements = [], errors = [];
   const folder = join(artifacts,'standing-animation');
   const { shots:receipts }=JSON.parse(await readFile(new URL('./standing_motion_receipts.json',import.meta.url),'utf8'));
-  const classicLayout=JSON.parse(await readFile(new URL('../public/assets/unreal-positions/standing/classic/layout.json',import.meta.url),'utf8'));
   await mkdir(folder,{recursive:true});
   for (const [name, [fighter, opponent]] of Object.entries(variants)) {
     const mobile = name.startsWith('classicRival');
@@ -463,6 +477,7 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
         return sharp(png).removeAlpha().raw().toBuffer({resolveWithObject:true});
       };
       await active.waitFor();
+      await savedPair(page,[fighter,opponent]);
       assert.equal(await page.getByRole('group',{name:'Standing view',exact:true}).count(),0);
       pictures[name] = {};
       for (const camera of cameras) {
@@ -521,7 +536,8 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
         // Arena for the separate selection of each saved rival's own stance.
         await page.reload();
         await nav('Arena');
-        pictures[name].named = await namedFrames(page,sharp,[fighter,opponent],name.startsWith('classic'),receipts,classicLayout);
+        const pair = await savedPair(page,[fighter,opponent]);
+        pictures[name].named = await namedFrames(page,sharp,pair,name.startsWith('classic'),receipts);
       }
     } finally { await context.close(); }
   }
@@ -565,13 +581,13 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
     }
   }
   for (const [base,variant,region] of [['saved','leadHair','leadHead'],['saved','otherHair','otherHead'],['saved','otherPants','otherBody'],
-    ['classic','classicHair','leadHead'],['classicRival','classicRivalHair','otherHead'],['classicRival','classicRivalFace','otherHead']]) {
+    ['classic','classicHair','leadHead'],['classicRival','classicRivalHair','otherHead'],['classicRival','classicRivalFace','otherFigure']]) {
     for (const [key,saved] of Object.entries(pictures[base].named)) {
       const edited = pictures[variant].named[key];
       const scene = changed(saved.frame,edited.frame,[0,0,1,1]);
-      if (variant==='classicRivalFace' && !saved.otherFaceVisible) {
-        assert.equal(scene,0,key+' preserves the back of the rival’s head when only hidden facial features change');
-        continue;
+      if (variant==='classicRivalFace') {
+        // Tuya and Standard have different body fits even from the back.
+        assert.ok(changed(saved.frame,edited.frame,saved.otherHead)>6,key+' changes the migrated rival’s head');
       }
       const owned = changed(saved.frame,edited.frame,saved[region]);
       assert.ok(owned>6 && scene-owned<Math.max(10,scene*.04), key+' '+variant+' painted '+owned+' of '+scene+' changed pixels on the selected fighter');

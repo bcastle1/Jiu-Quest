@@ -4,12 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  CLASSIC_ONLY_CHOICES,
-  FIGHTER_LOOKS,
-  NEW_FIGHTER_LOOK,
   UNREAL_ATHLETE,
-  normalizeFighterLook,
-  savedFighterLook,
   unrealAthleteColors,
   usesUnrealAthlete,
 } from '../src/unreal/athlete.js';
@@ -77,17 +72,10 @@ test('the portrait rule in the stylesheet matches the portrait square', () => {
   assert.ok(Math.abs(percent('top') + (top / size) * 100) < 0.01);
 });
 
-test('only the two known looks are accepted', () => {
-  assert.deepEqual([...FIGHTER_LOOKS], ['unreal', 'classic']);
-  assert.equal(NEW_FIGHTER_LOOK, 'unreal');
-  assert.equal(normalizeFighterLook('unreal'), 'unreal');
-  assert.equal(normalizeFighterLook('classic'), 'classic');
-  for (const value of [undefined, null, '', 'Unreal', 'CLASSIC', 'unity', 3, {}, ['unreal']]) {
-    assert.equal(normalizeFighterLook(value), 'unreal');
-    assert.equal(normalizeFighterLook(value, 'classic'), 'classic');
+test('creation always selects Unreal, including stale and invalid look overrides', () => {
+  for (const look of ['unreal', 'classic', undefined, null, '', 'Unreal', 'CLASSIC', 'unity', 3, {}, ['unreal']]) {
+    assert.equal(createFighter({ look }).look, 'unreal');
   }
-  assert.equal(usesUnrealAthlete({ look: 'unreal' }), true);
-  for (const fighter of [{ look: 'classic' }, {}, null, undefined, { look: 'Unreal' }]) assert.equal(usesUnrealAthlete(fighter), false);
 });
 
 test('only six-digit hex colors reach the athlete', () => {
@@ -103,53 +91,56 @@ test('only six-digit hex colors reach the athlete', () => {
   for (const [belt, color] of Object.entries(beltColors)) assert.equal(unrealAthleteColors({}, color).belt, color.toLowerCase(), belt);
 });
 
-test('a new fighter and a first visit start as the Unreal athlete', () => {
-  assert.equal(createFighter().look, 'unreal');
-  assert.equal(createFighter({ look: 'classic' }).look, 'classic');
-  assert.equal(createFighter({ look: 'something else' }).look, 'unreal');
+test('the entire first-visit roster uses Unreal athletes', () => {
   onDevice(null, () => {
-    const state = loadState();
-    assert.equal(state.fighters[0].look, 'unreal');
+    const { fighters, npcs } = loadState();
+    assert.ok([...fighters, ...npcs].every(usesUnrealAthlete));
+    assert.deepEqual(npcs.map(npc => npc.athleteFace), ['original', 'tuya', 'original']);
+    assert.equal(npcs[0].athleteSkinTone, null);
   });
 });
 
-test('a saved stock fighter moves to the Unreal athlete and a customized one keeps its classic art', () => {
-  const stock = createFighter();
-  assert.equal(savedFighterLook({}, stock), 'unreal');
-  assert.equal(savedFighterLook({ giTop: '#7d52ff', giPants: '#151922', aura: 'mat gold', stance: 'sambo crouch' }, stock), 'unreal', 'gi, aura and stance carry over');
-  for (const key of CLASSIC_ONLY_CHOICES) assert.equal(savedFighterLook({ [key]: stock[key] }, stock), 'unreal', `${key} left as stock`);
-  const changed = { gender: 'girl', skinTone: '#6f432f', hairColor: '#d7c09a', hairStyle: 'bald', emblem: 'none' };
-  assert.deepEqual(Object.keys(changed), [...CLASSIC_ONLY_CHOICES]);
-  for (const [key, value] of Object.entries(changed)) assert.equal(savedFighterLook({ [key]: value }, stock), 'classic', `${key} was customized`);
-  // A look that was already saved always wins.
-  assert.equal(savedFighterLook({ look: 'classic' }, stock), 'classic');
-  assert.equal(savedFighterLook({ look: 'unreal', ...changed }, stock), 'unreal');
-  assert.equal(savedFighterLook({ look: 'nonsense', hairStyle: 'bald' }, stock), 'classic');
-  assert.equal(savedFighterLook(null, stock), 'unreal');
-});
-
-test('fighters saved before the Unreal athlete load with the right look and keep every saved choice', () => {
-  const saved = [
-    { id: 'stock', name: 'Stock', giTop: '#b61f2b', progress: { 'double-leg-takedown': 7 } },
-    { id: 'designed', name: 'Designed', gender: 'girl', hairStyle: 'braided top', skinTone: '#a86b4d', hairColor: '#3b251b', emblem: 'lion', giTop: '#1d7d68' },
-    { id: 'chose-classic', name: 'Chose classic', look: 'classic' },
-  ];
-  onDevice(saved, (values) => {
+test('old and Classic saves upgrade to Unreal once without changing rank, gear, records or selection', () => {
+  const legacy = {
+    id: 'designed', name: 'Designed', gender: 'girl', hairStyle: 'braided top', skinTone: '#a86b4d',
+    hairColor: '#3b251b', emblem: 'lion', giTop: '#1d7d68', giPants: '#151922', stance: 'karate stance',
+    progress: { 'double-leg-takedown': 7 }, matches: 21, wins: 17, losses: 4,
+  };
+  const rival = {
+    id: 'rival', name: 'Rival', look: 'classic', athleteFace: 'vivian', athleteHair: 'curly-bob',
+    gender: 'boy', hairStyle: 'bald', hairColor: '#d7c09a', classicFacialHair: 'goatee', belt: 'purple', stripes: 3,
+  };
+  onDevice(null, values => {
+    values.set(STORAGE_KEY, JSON.stringify({
+      selectedFighterId: legacy.id, selectedOpponentId: rival.id, gusStarterApplied: true,
+      fighters: [legacy, { ...rival, id: 'classic-player' }],
+      npcs: [{ ...legacy, id: 'other' }, rival],
+    }));
     const state = loadState();
-    assert.deepEqual(state.fighters.map((fighter) => fighter.look), ['unreal', 'classic', 'classic', 'unreal']);
-    assert.equal(state.fighters[0].giTop, '#b61f2b');
-    assert.equal(state.fighters[0].progress['double-leg-takedown'], 7);
-    const designed = state.fighters[1];
-    assert.deepEqual([designed.gender, designed.hairStyle, designed.skinTone, designed.hairColor, designed.emblem, designed.giTop], ['girl', 'braided top', '#a86b4d', '#3b251b', 'lion', '#1d7d68']);
-
-    // Switching looks is saved, and the choices the Unreal athlete cannot show are kept for the way back.
-    designed.look = 'unreal';
-    state.fighters[0].look = 'classic';
+    assert.ok([...state.fighters, ...state.npcs].every(usesUnrealAthlete));
+    assert.deepEqual([state.selectedFighterId, state.selectedOpponentId], [legacy.id, rival.id]);
+    for (const athlete of [state.fighters[0], state.npcs[0]]) {
+      assert.deepEqual([athlete.athleteFace, athlete.athleteHair, athlete.athleteHairStyled, athlete.athleteHairColor, athlete.athleteSkinTone],
+        ['tuya', 'twisted-braids', true, 'brown', '#a86b4d']);
+    }
+    for (const athlete of [state.fighters[1], state.npcs[1]]) {
+      assert.deepEqual([athlete.athleteFace, athlete.athleteHair, athlete.athleteHairColor, athlete.athleteFacialHair],
+        ['original', 'shaved', 'blond', 'goatee']);
+    }
+    assert.deepEqual([state.npcs[1].belt, state.npcs[1].stripes], ['purple', 3]);
+    const player = state.fighters[0];
+    for (const [key, value] of Object.entries(legacy)) {
+      if (key !== 'progress') assert.equal(player[key], value, key);
+    }
+    assert.equal(player.progress['double-leg-takedown'], 7);
+    player.athleteHair = 'braided-updo';
+    state.npcs[1].look = 'classic';
     assert.equal(saveState(state).ok, true);
-    const reloaded = loadState();
-    assert.deepEqual(reloaded.fighters.map((fighter) => fighter.look), ['classic', 'unreal', 'classic', 'unreal']);
-    assert.deepEqual([reloaded.fighters[1].gender, reloaded.fighters[1].hairStyle, reloaded.fighters[1].emblem], ['girl', 'braided top', 'lion']);
-    assert.match(values.get(STORAGE_KEY), /"look":"unreal"/);
+    assert.doesNotMatch(values.get(STORAGE_KEY), /"look":"classic"/);
+    const restored = loadState();
+    assert.equal(restored.fighters[0].athleteHair, 'braided-updo');
+    assert.equal(restored.npcs[1].athleteFacialHair, 'goatee');
+    assert.deepEqual(restored.fighters[0].progress, player.progress);
   });
 });
 

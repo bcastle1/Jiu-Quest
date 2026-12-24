@@ -360,9 +360,11 @@ async function styleRival(roster) {
     // Cold Vite startup can exceed 30 seconds on the local editor fixture.
     await page.goto(`http://127.0.0.1:${fixture.httpServer.address().port}/tools/__tests__/standing-rival.html`, { timeout: 120000 });
     const editor = page.locator('.npc-editor').first();
-    const look = editor.getByRole('combobox', { name: 'Fighter look', exact: true });
-    assert.equal(await look.inputValue(), 'classic', 'an existing rival starts in the classic editor');
-    await look.selectOption('unreal');
+    await editor.locator('.athlete-head-picker').waitFor({ timeout: 120000 });
+    assert.equal(await editor.getByRole('combobox', { name: /^(Fighter look|Hair Style|Gender|Facial hair)$/i }).count(), 0);
+    assert.equal(await editor.locator('option[value="classic"], .fighter-look-picker').count(), 0);
+    await page.waitForFunction(key => JSON.parse(localStorage.getItem(key))?.npcs[0].look === 'unreal', STORAGE_KEY);
+    assert.equal((await savedState()).npcs[0].id, 'standing-rival', 'the saved rival opens directly in the Unreal editor');
     const patch = editor.getByRole('combobox', { name: 'Patch', exact: true });
     await patch.selectOption('phoenix');
     const pick = (group, name) => editor.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true });
@@ -381,13 +383,9 @@ async function styleRival(roster) {
     await editor.getByRole('combobox', { name: 'Belt', exact: true }).selectOption('blue');
     const preview = editor.locator('.npc-preview-card .unreal-athlete.is-ready[data-head="isaiah/twisted-braids/blond"]');
     await preview.locator('.unreal-athlete-hair').evaluate((image) => image.decode());
-    await look.selectOption('classic');
-    assert.equal(await editor.locator('.athlete-head-picker').count(), 0);
-    assert.equal(await patch.inputValue(), 'phoenix');
-    await look.selectOption('unreal');
-    await preview.locator('.unreal-athlete-hair').evaluate((image) => image.decode());
     await page.reload();
     await preview.locator('.unreal-athlete-hair').evaluate((image) => image.decode());
+    assert.equal(await patch.inputValue(), 'phoenix');
     assert.equal(await pick('Hair', 'Twisted braids').getAttribute('aria-pressed'), 'true');
     assert.ok(await fits(), 'the NPC appearance editor fits the phone viewport');
     const result = await savedState();
@@ -732,7 +730,7 @@ try {
   const roster = savedFighter(mobileFighter);
   roster.fighters.push({ ...roster.fighters[0], ...styledJelena, id: 'second-athlete', name: 'Second Athlete' });
   roster.fighters.push({ id: 'original-athlete', name: 'Original Athlete', look: 'unreal' });
-  roster.npcs = [{ id: 'standing-rival', name: 'Standing Rival' }];
+  roster.npcs = [{ id: 'standing-rival', name: 'Standing Rival', look: 'classic', gender: 'boy' }];
   const edited = await styleRival(roster);
   const [mobileRival] = edited.npcs;
   const styledPhone = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' }, edited);
@@ -814,23 +812,25 @@ try {
   await trainingWithRyu.close();
   checks.push('Choosing the second rival in Arena changes the rendered pair and persists into Training after reload. A removed rival falls back to the first remaining opponent.');
 
-  const classicPlayer = { ...edited.fighters[0], id: 'classic-player', look: 'classic' };
-  async function classicOpeningWith(rival) {
+  const oldPlayer = { id: 'classic-player', name: 'Returning player', look: 'classic', gender: 'girl', hairStyle: 'braided top' };
+  async function migratedOpeningWith(rival) {
     const context = await open({ viewport: { width: 390, height: 844 } },
-      { ...edited, selectedFighterId: classicPlayer.id, fighters: [classicPlayer], npcs: [rival] });
+      { ...edited, selectedFighterId: oldPlayer.id, fighters: [oldPlayer], npcs: [rival] });
     try {
       await page.goto(`${base}/`);
       await nav('Arena');
+      const [player] = (await savedState()).fighters;
+      assert.deepEqual([player.id, player.look, player.athleteFace], [oldPlayer.id, 'unreal', 'tuya']);
       await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
       const image = await canvasFrame(page, '.mat-window', 'side', 0);
       assert.equal(await page.locator('.mat-window video').count(), 0);
       return image;
     } finally { await context.close(); }
   }
-  const classicWithTwists = await classicOpeningWith(mobileRival);
-  const classicWithShavedRival = await classicOpeningWith({ ...mobileRival, athleteHair: 'shaved' });
-  assert.notDeepEqual(classicWithTwists, classicWithShavedRival, 'only the rival haircut changed in the Classic stance');
-  checks.push('For a Classic player, changing only the rival’s haircut repaints the first frame of the standing animation.');
+  const withTwists = await migratedOpeningWith(mobileRival);
+  const withShavedRival = await migratedOpeningWith({ ...mobileRival, athleteHair: 'shaved' });
+  assert.notDeepEqual(withTwists, withShavedRival, 'the rival haircut changes the personalized stance after migration');
+  checks.push('A migrated player sees the edited rival’s haircut in the first frame of the standing animation.');
 
   const standingFaces = PRESET_FACES.filter((face) => face.standing);
   report.standingPresets = [];
@@ -1105,7 +1105,7 @@ try {
 
   assert.deepEqual(errors, []);
   report.standingAnimation = await verifyStandingAppearance({ browser, base, artifacts });
-  checks.push('Side and Front animate both saved athletes. Independent face, haircut, skin and garment edits change the intended fighter in the moving pixels, including mixed Classic and Unreal pairs.');
+  checks.push('Side and Front animate both saved athletes. Independent face, haircut, skin and garment edits change the intended fighter in the moving pixels.');
   assert.deepEqual(consoleErrors, [], 'Unexpected browser console errors');
   assert.deepEqual(failedResponses, [], 'Every head picture must load');
   report.status = 'passed';

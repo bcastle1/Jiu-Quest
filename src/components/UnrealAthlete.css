@@ -374,61 +374,6 @@
   border-radius: 8px;
 }
 
-/* ---------- Athlete choice in the Fighter Creator ---------- */
-
-.fighter-look-picker {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
-}
-
-.fighter-look-picker button {
-  display: grid;
-  gap: 0.3rem;
-  min-height: 4.4rem;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: linear-gradient(180deg, #111a22, #0c1319);
-  color: var(--text);
-  text-align: left;
-}
-
-.fighter-look-picker button strong {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-family: var(--display);
-  font-size: 1.2rem;
-  font-weight: 700 !important;
-  letter-spacing: 0.03em !important;
-  line-height: 1.1;
-  text-transform: uppercase;
-}
-
-.fighter-look-picker button em {
-  padding: 0.1rem 0.4rem;
-  border: 1px solid rgba(232, 194, 122, 0.55);
-  border-radius: 4px;
-  color: var(--gold-strong);
-  font-size: 0.72rem;
-  font-style: normal;
-  font-weight: 600 !important;
-  letter-spacing: 0.1em !important;
-}
-
-.fighter-look-picker button small {
-  color: var(--muted);
-  font-size: 0.8rem;
-  line-height: 1.4;
-}
-
-.fighter-look-picker button.active {
-  border-color: rgba(232, 194, 122, 0.7);
-  background: linear-gradient(90deg, rgba(232, 194, 122, 0.2), rgba(232, 194, 122, 0.04));
-  box-shadow: inset 3px 0 0 var(--gold);
-}
-
 .fighter-look-note {
   margin: 0;
   padding: 0.7rem 0.85rem;
@@ -472,12 +417,6 @@
     height: 11.5rem;
     border: 1px solid var(--line);
     border-radius: 8px;
-  }
-}
-
-@media (max-width: 520px) {
-  .fighter-look-picker {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
