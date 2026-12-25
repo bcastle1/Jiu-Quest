@@ -5,7 +5,7 @@ import { moveSurfaces } from '../src/moveAvailability.js';
 
 const catalog = Object.fromEntries(allMoves.map(move => [move.id, moveSurfaces]));
 const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'players.js'].map(file => ({
+const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'players.js', 'playerMail.js'].map(file => ({
   file, data: source('settings-service/' + file),
 }));
 files.push({ file: 'arenaModes.js', data: source('src/arenaModes.js') });

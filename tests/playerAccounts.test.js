@@ -28,6 +28,10 @@ const username = 'gus_7-1';
 const alias = username + '@players.jiuquest.invalid';
 const namedAccount = { ...upstream.user, email: alias };
 const mailPaused = { PLAYER_EMAIL_PAUSED: 'true' };
+const mailEndpoint = 'https://api.resend.com/emails';
+const mailEnabled = {
+  PLAYER_EMAIL_PAUSED: 'false', PLAYER_EMAIL_FROM: 'accounts@jiuquest.com', RESEND_API_KEY: 're_' + random(),
+};
 
 test('trusted provisioning creates only new players and requires a password change', async () => {
   const env = { SUPABASE_URL: 'https://test.supabase.co', SUPABASE_SECRET_KEY: random(), JIUQUEST_TEMPORARY_PASSWORD: random() };
@@ -71,16 +75,20 @@ function fixture(responses = {}, configuration = {}) {
   const calls = [];
   const handler = playerHandler({ env, async request(url, options) {
     const body = JSON.parse(options.body);
-    const path = url.slice(env.SUPABASE_URL.length);
+    const path = url.startsWith(env.SUPABASE_URL + '/') ? url.slice(env.SUPABASE_URL.length) : url;
     const rpc = path === '/rest/v1/rpc/jq_player';
     const route = rpc ? body.action : path;
+    if (url === mailEndpoint) {
+      assert.ok(new Headers(options.headers).get('Authorization') === 'Bearer ' + env.RESEND_API_KEY);
+      assert.ok(!JSON.stringify(options).includes(env.SUPABASE_SECRET_KEY));
+    }
     calls.push({ route, method: options.method, input: rpc ? body.payload : body });
     const result = responses[route] ?? (route === 'rate' ? { limited: false } : Response.json({}, { status: 500 }));
     return result instanceof Response ? result.clone() : Response.json(result);
   } });
   const send = async (action, input = {}, token, headers, method) => {
     const result = await post(handler, { action, ...input }, token, headers, method);
-    for (const secret of [env.SUPABASE_SECRET_KEY, env.ADMIN_SESSION_KEY, password, upstream.access_token, upstream.refresh_token]) {
+    for (const secret of [env.SUPABASE_SECRET_KEY, env.ADMIN_SESSION_KEY, env.RESEND_API_KEY, password, upstream.access_token, upstream.refresh_token]) {
       if (secret) assert.ok(!JSON.stringify(result).includes(secret), 'Private credentials must stay server-side');
     }
     return result;
@@ -193,6 +201,114 @@ test('registration validates the password byte limit and does not expose duplica
   assert.deepEqual(calls.at(-1).input, { email, password });
   const existing = fixture({ [signupPath]: Response.json({ error_code: 'user_already_exists' }, { status: 422 }) });
   assert.deepEqual(await existing.send('register', credentials), created);
+});
+
+function deliveryFixture(type = 'invite', players = []) {
+  const link = { id: user.id, email, verification_type: type, hashed_token: random(), action_link: 'https://unrelated.invalid/' };
+  const responses = {
+    'admin-list': { players, total: players.length, limit: 10 }, 'admin-reset': { email },
+    [invitePath]: link, [mailEndpoint]: { id: randomUUID() },
+    [verifyPath]: upstream, [updatePath]: {}, 'password-reset': { ok: true },
+  };
+  return { ...fixture(responses, mailEnabled), responses, link };
+}
+
+function checkDelivery(calls, link, fragment) {
+  const messages = calls.filter(c => c.route === mailEndpoint);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].method, 'POST');
+  const mail = messages[0].input;
+  assert.deepEqual(mail.to, [email]);
+  assert.equal(mail.from, 'JiuQuest <accounts@jiuquest.com>');
+  assert.ok(mail.subject && !mail.subject.includes(link.hashed_token));
+  const url = origin + '/#' + fragment + '=' + (fragment === 'reset' ? '' : user.id + '.') + link.hashed_token;
+  assert.ok(mail.text.includes(url) && mail.html.includes(url));
+  for (const value of [password, link.action_link, mailEnabled.RESEND_API_KEY]) assert.ok(!JSON.stringify(mail).includes(value));
+  assert.deepEqual(calls.find(c => c.route === invitePath).input, { email, type: link.verification_type });
+}
+
+test('email signup sends a private activation link and sets a password only after verification', async () => {
+  const { send, calls, responses, link } = deliveryFixture();
+  assert.equal((await send('status')).body.emailDelivery, true);
+  const created = await send('register', { email: credentials.email, redirect_to: link.action_link });
+  assert.equal(created.status, 200);
+  assert.deepEqual(Object.keys(created.body), ['message']);
+  assert.ok(!JSON.stringify(created).includes(link.hashed_token));
+  checkDelivery(calls, link, 'signup');
+  assert.ok(!calls.some(c => c.route === updatePath || c.route === createPath));
+  for (const state of [{ confirmed: true }, { archived: true }]) {
+    calls.length = 0;
+    responses['admin-list'].players = [{ ...user, ...state }];
+    assert.deepEqual(await send('register', { email }), created);
+    assert.ok(!calls.some(c => c.route === mailEndpoint || c.route === invitePath));
+  }
+  calls.length = 0;
+  const activation = { tokenHash: user.id + '.' + link.hashed_token, password };
+  assert.equal((await send('accept-signup', activation)).status, 200);
+  assert.deepEqual(calls.find(c => c.route === verifyPath).input, { type: 'invite', token_hash: link.hashed_token });
+  assert.ok(calls.some(c => c.route === updatePath));
+  responses[verifyPath] = Response.json({ error_code: 'otp_expired' }, { status: 403 });
+  assert.equal((await send('accept-signup', activation)).status, 400);
+  assert.equal(calls.at(-1).route, verifyPath);
+});
+
+test('Admin can send a pending invitation directly without receiving the private link', async () => {
+  const { send, calls, env, link } = deliveryFixture('invite', [{ ...user, confirmed: false }]);
+  const input = { email, send: true, to: ['other@example.invalid'], redirect_to: link.action_link };
+  assert.equal((await send('admin-invite', input)).status, 401);
+  assert.equal(calls.length, 0);
+  const token = await adminToken(env);
+  assert.equal((await send('admin-list', { page: 1 }, token)).body.emailDelivery, true);
+  const result = await send('admin-invite', input, token);
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { sent: true, email });
+  checkDelivery(calls, link, 'invite');
+  calls.length = 0;
+  env.PLAYER_EMAIL_PAUSED = 'true';
+  assert.equal((await send('admin-invite', input, token)).status, 503);
+  env.PLAYER_EMAIL_PAUSED = 'false';
+  delete env.RESEND_API_KEY;
+  assert.equal((await send('admin-invite', input, token)).status, 503);
+  assert.ok(!calls.some(c => c.route === invitePath || c.route === mailEndpoint));
+});
+
+test('public and Admin reset emails target only the active confirmed player', async () => {
+  const active = { ...user, confirmed: true, archived: false };
+  const { send, calls, env, responses, link } = deliveryFixture('recovery', [active]);
+  const sent = await send('forgot', { email });
+  assert.equal(sent.status, 200);
+  assert.ok(!JSON.stringify(sent).includes(link.hashed_token));
+  checkDelivery(calls, link, 'reset');
+  for (const players of [[], [{ ...active, email: 'other-' + email }], [{ ...active, archived: true }], [{ ...active, confirmed: false }]]) {
+    calls.length = 0;
+    responses['admin-list'].players = players;
+    assert.deepEqual(await send('forgot', { email }), sent);
+    assert.ok(!calls.some(c => c.route === mailEndpoint || c.route === invitePath));
+  }
+  calls.length = 0;
+  responses['admin-list'].players = [active];
+  const token = await adminToken(env);
+  const reset = await send('admin-reset', { id: user.id, email: 'other@example.invalid' }, token);
+  assert.equal(reset.status, 200);
+  assert.ok(!JSON.stringify(reset).includes(link.hashed_token));
+  checkDelivery(calls, link, 'reset');
+});
+
+test('delivery rejects recipient lists and keeps provider errors, credentials and links private', async () => {
+  const { send, calls, env, responses, link } = deliveryFixture();
+  const token = await adminToken(env);
+  for (const address of [alias, email + '\r\nBcc: other@example.invalid', 'person,player@example.invalid', 'Player<' + email + '>']) {
+    for (const action of ['register', 'forgot', 'admin-invite']) {
+      assert.equal((await send(action, { email: address, send: true }, token)).status, 400);
+    }
+  }
+  assert.ok(!calls.some(c => c.route === mailEndpoint || c.route === invitePath));
+  responses[mailEndpoint] = Response.json({ message: [email, password, link.hashed_token, env.RESEND_API_KEY].join(' ') }, { status: 500 });
+  const failed = await send('admin-invite', { email, send: true }, token);
+  assert.equal(failed.status, 503);
+  assert.ok(calls.some(c => c.route === mailEndpoint));
+  assert.ok(!JSON.stringify(failed).includes(email));
+  assert.ok(!JSON.stringify(failed).includes(link.hashed_token));
 });
 
 test('locked players are denied even after successful Auth verification, with the same response as a bad password', async () => {
@@ -361,7 +477,7 @@ test('Admin creates a username with a server-generated temporary password and no
 });
 
 test('Admin can create a private invitation link with mail paused, only for new or pending players', async () => {
-  const pending = { email, confirmed: false, archived: false };
+  const pending = { id: user.id, email, confirmed: false, archived: false };
   const invite = { id: user.id, email, verification_type: 'invite', hashed_token: random(), action_link: 'https://unrelated.invalid/' };
   const responses = { 'admin-list': { players: [] }, [invitePath]: invite };
   const { send, env, calls } = fixture(responses, mailPaused);
@@ -378,7 +494,7 @@ test('Admin can create a private invitation link with mail paused, only for new 
   assert.deepEqual(calls[2].input, { email, type: 'invite' });
   responses['admin-list'].players = [pending];
   assert.equal((await request(email)).status, 200);
-  for (const invalid of [{ verification_type: 'recovery' }, { email: 'wrong@example.invalid' }, { hashed_token: 'bad' }]) {
+  for (const invalid of [{ id: randomUUID() }, { verification_type: 'recovery' }, { email: 'wrong@example.invalid' }, { hashed_token: 'bad' }]) {
     responses[invitePath] = { ...invite, ...invalid };
     assert.equal((await request(email)).status, 503);
   }

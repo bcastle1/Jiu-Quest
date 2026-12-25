@@ -36,21 +36,27 @@ The game loads published settings on startup and checks for updates when a tab r
 
 Guest play works independently. The account controls appear when the production player API reports that accounts are enabled. A signed-in player's roster, appearance, selected fighter, training progress and match record sync to Supabase. The first sign-in to an empty account offers to copy an edited guest roster. Declining starts a fresh roster and leaves the guest save intact. A second device cannot silently overwrite a newer version. The player can use Retry sync to review a conflict and load the newer save.
 
-**Create account** beside **Log in** lets guests choose a username and password. Usernames are case-insensitive. The server maps each username to an internal identifier under `@players.jiuquest.invalid`. These accounts have no mailbox or email recovery. Existing email accounts continue to sign in with their email.
+With email delivery enabled, **Create account** opens the Email form. A single-use link verifies the address and lets the player choose a password. **Log in → Forgot password?** requests a reset link. Signup and recovery use generic responses to keep account membership private.
+
+Players can also choose a username and password. Usernames are case-insensitive. The server maps each username to an internal identifier under `@players.jiuquest.invalid`. These accounts have no mailbox or email recovery. Existing email accounts continue to sign in with their email.
 
 Open **Admin Console → Player accounts → Manage accounts** to manage players.
 
 - **Add player** creates a username with a temporary password. The player must change it before playing.
-- **Invite player** creates a private single-use link for an email address. Copy it and share it securely with the intended player only. The game sends no email. A pending invitation can be replaced. The player sets a password and then logs in with that address.
+- **Invite player → Send invitation** emails a single-use link to the specified address. **Create invite link** lets an admin share a private link manually. Replacing a pending invitation invalidates its previous link. The player sets a password and then logs in with that address.
 - **Archive** revokes game sessions and blocks access while preserving progress. **Restore** reopens the account without clearing a login lock. **Delete** requires archiving first and typing the exact username or email. Deletion permanently removes the player’s Auth record and cloud saves.
 
 1. Use a dedicated JiuQuest Supabase project. The directory lists the project's Auth users. Apply [the initial player migration](supabase/migrations/202612240001_player_accounts.sql), then [the lifecycle migration](supabase/migrations/202612240002_player_lifecycle.sql). Only the service role can execute the game RPC.
-2. Enable email and password registration, require email confirmation, set the Site URL to `https://jiuquest.com/` and configure production SMTP with a verified sender. Use the standard confirmation email. In the Reset Password email template, use `<a href="https://jiuquest.com/#reset={{ .TokenHash }}">Choose a new password</a>`. The game removes the fragment and submits the one-time token to the account API when the player chooses a password.
+2. Enable email and password authentication, require email confirmation and set the Site URL to `https://jiuquest.com/`. The API requests single-use links from Supabase Auth and sends them through the configured mail provider. The game removes the URL fragment and submits the token when the player chooses a password.
 3. In the production environment for `jiuquest-settings`, set `SUPABASE_URL` and a sensitive `SUPABASE_SECRET_KEY`. The legacy service role key is also supported via `SUPABASE_SERVICE_ROLE_KEY`. Keep these values out of Pages, local saves and source control.
 4. To provision a pre-approved player, inject those Supabase values and `JIUQUEST_TEMPORARY_PASSWORD` from the vault into a one-time process and run `node tools/create_player.mjs <email>`. It refuses to overwrite a matching registration and requires the player to change the temporary password before accessing progress. Do not set the temporary password in the site or service environment.
 5. Set `PLAYER_ACCOUNTS_ENABLED=true` in the service production environment and deploy the packaged service. Verify a confirmed login, save and reload on another device, and a password reset with an approved recipient. To suspend accounts without affecting guest play, unset the flag and redeploy.
 
-If the mail provider is unavailable, set `PLAYER_EMAIL_PAUSED=true` in the service and redeploy. Username registration, private invitation links, login and saves keep working. Self-service email signup and reset emails resume after SMTP is ready and the service is redeployed with this flag set to `false`.
+### Outgoing player mail
+
+Use a verified JiuQuest sending domain in Resend. Keep the website and inbound mail records unchanged. Add only the provider's sending records and turn off click tracking for authentication links. In the production environment of `jiuquest-settings`, store the domain-restricted sending key as sensitive `RESEND_API_KEY` and set `PLAYER_EMAIL_FROM` to a single sender address on the verified JiuQuest domain. Set `PLAYER_EMAIL_PAUSED=false` and redeploy the service. The status response should include `emailDelivery: true`. Test signup, a direct invitation and recovery with approved recipients. Confirm delivery in the inbox and that each link works only once.
+
+If the provider is unavailable, set `PLAYER_EMAIL_PAUSED=true` and redeploy. Username registration, private invitation links, login and saves keep working. The optional lifecycle release tests use real Auth links with an in-memory outbox and never send test email.
 
 Run `pnpm test:players` for the account API, sync and browser tests. Use [the rollback fixture](supabase/tests/player_lifecycle.sql) in an isolated test database. For an existing settings project with the initial schema, the optional `node tools/settings_release.mjs --player-lifecycle` package runs the upgrade once using the linked Supabase connection at build time. It checks signup, provisioning, invite acceptance, login, archive, restore and deletion with disposable players. Routine releases use the standard package without that flag.
 

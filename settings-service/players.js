@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { origins, signedIn } from './handler.js';
+import { hasPlayerMailer, sendPlayerMail } from './playerMail.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -10,7 +11,7 @@ const playerSuffix = '@players.jiuquest.invalid';
 const usernameAddress = value => typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{2,23}$/i.test(value.trim())
   ? value.trim().toLowerCase() + playerSuffix : null;
 const emailAddress = value => typeof value === 'string' && value.length <= 254 &&
-  !value.trim().toLowerCase().endsWith(playerSuffix) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+  !value.trim().toLowerCase().endsWith(playerSuffix) && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value.trim())
   ? value.trim().toLowerCase() : null;
 function playerIdentity(player) {
   const { email, ...other } = player;
@@ -35,7 +36,7 @@ function validProgress(value) {
     ['wins','losses','matches'].every(k => Number.isSafeInteger(f[k]) && f[k] >= 0));
 }
 
-// Auth verifies passwords and delivers mail. Only this service can access the
+// Auth verifies passwords and issues one-time links. Only this service can access the
 // private player data. Supabase tokens and admin keys never reach the game.
 export function playerHandler({ env = process.env, request = fetch } = {}) {
   return async function handler(req, res) {
@@ -61,7 +62,8 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
     const root = env.SUPABASE_URL?.replace(/\/$/, '');
     const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
     const enabled = Boolean(/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(root) && key && env.PLAYER_ACCOUNTS_ENABLED === 'true');
-    const mail = env.PLAYER_EMAIL_PAUSED === 'true' ? { emailPaused: true } : {};
+    const mail = env.PLAYER_EMAIL_PAUSED === 'true' ? { emailPaused: true } :
+      hasPlayerMailer(env) ? { emailDelivery: true } : {};
     if (action === 'status') return reply(200, { enabled, ...mail });
     if (!enabled) return reply(503);
     if (mail.emailPaused && (action === 'forgot' || action === 'admin-reset' ||
@@ -94,7 +96,24 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
     const denied = () => error(401, 'Your session ended. Log in again.');
     const accountResponse = result => reply(200, { ...result, user: playerIdentity(result.user), ...mail });
     const inactive = () => error(409, 'This player is unavailable. Refresh the player list and try again.');
-    const resetLink = address => call('/auth/v1/recover?redirect_to=' + encodeURIComponent(site), { email: address });
+    async function findPlayer(email) {
+      const { players } = await rpc('admin-list', { page: 1, search: email });
+      return players.find(player => player.email === email);
+    }
+    async function privateLink(email, kind, existing) {
+      const type = kind === 'reset' ? 'recovery' : 'invite';
+      const { ok, data } = await call('/auth/v1/admin/generate_link', { type, email });
+      if (!ok || !uuid(data.id) || (existing && data.id !== existing.id) || data.email !== email ||
+          data.verification_type !== type || !/^[a-zA-Z0-9_-]{32,256}$/.test(data.hashed_token)) throw new Error('unavailable');
+      return site + '#' + kind + '=' + (type === 'invite' ? data.id + '.' : '') + data.hashed_token;
+    }
+    async function resetLink(email) {
+      if (!mail.emailDelivery) return call('/auth/v1/recover?redirect_to=' + encodeURIComponent(site), { email });
+      const player = await findPlayer(email);
+      if (!player?.confirmed || player.archived) return { ok: false };
+      await sendPlayerMail(env, request, email, 'reset', await privateLink(email, 'reset', player));
+      return { ok: true };
+    }
     const change = async (id, password) => {
       const result = await call('/auth/v1/admin/users/' + id, { password, app_metadata: { must_change_password: false } }, 'PUT');
       if (!result.ok) return error(400, 'Choose a different, stronger password. Request a fresh link if necessary.');
@@ -131,15 +150,15 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
         if (action === 'admin-invite') {
           const email = emailAddress(input.email);
           if (!email) return error(400, 'Enter a valid email address.');
+          if (input.send === true && !mail.emailDelivery) return error(503, 'Email delivery is unavailable. Create a private link instead.');
           await limited(action, ip, 50, 900);
-          const { players } = await rpc('admin-list', { page: 1, search: email });
-          const existing = players.find(p => p.email === email);
+          const existing = await findPlayer(email);
           if (existing?.archived || existing?.confirmed) return error(409, 'This player already has an account.');
-          const { ok, data } = await call('/auth/v1/admin/generate_link', { type: 'invite', email });
-          if (!ok) return error(400, 'Couldn’t create an invitation. Check the address and existing accounts.');
-          if (!uuid(data.id) || data.email !== email || data.verification_type !== 'invite' ||
-              !/^[a-zA-Z0-9_-]{32,256}$/.test(data.hashed_token)) return reply(503);
-          return reply(200, { email, inviteUrl: site + '#invite=' + data.id + '.' + data.hashed_token });
+          if (input.send === true) await limited('invite-email', email, 5, 3600);
+          const inviteUrl = await privateLink(email, 'invite', existing);
+          if (input.send !== true) return reply(200, { email, inviteUrl });
+          await sendPlayerMail(env, request, email, 'invite', inviteUrl);
+          return reply(200, { email, sent: true });
         }
         if (action === 'admin-limit') {
           if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 100) return reply(400);
@@ -181,6 +200,16 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
           return reply(200, { message: emailMessage });
         }
         if (action === 'register') {
+          if (mail.emailDelivery) {
+            await limited('register', ip, 10, 900);
+            await limited('signup-email', email, 3, 3600);
+            const existing = await findPlayer(email);
+            if (!existing?.confirmed && !existing?.archived) {
+              const link = await privateLink(email, 'signup', existing);
+              await sendPlayerMail(env, request, email, 'signup', link);
+            }
+            return reply(200, { message: signupMessage });
+          }
           if (!validPassword(password)) return error(400, 'Use at least 10 characters and no more than 72 bytes.');
           await limited('register', ip, 10, 900);
           const { ok, data } = await call('/auth/v1/signup?redirect_to=' + encodeURIComponent(site), { email, password });
@@ -199,7 +228,7 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
         if (!valid || session.denied || session.user?.id !== data.user.id) return error(401, badLogin);
         return accountResponse({ ...session, token });
       }
-      if (action === 'reset' || action === 'accept-invite') {
+      if (action === 'reset' || action === 'accept-invite' || action === 'accept-signup') {
         const type = action === 'reset' ? 'recovery' : 'invite';
         if (!validPassword(password) || typeof input.tokenHash !== 'string') return reply(400);
         const [inviteId, hash, extra] = type === 'invite' ? input.tokenHash.split('.') : [null, input.tokenHash];
@@ -247,6 +276,7 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
       if (action === 'session') return accountResponse(result);
       return reply(200, result);
     } catch (err) {
+      if (err.message === 'mail') return error(503, 'Couldn’t send the email. Please try again later.');
       if (err.message === 'rate') return error(429, 'Too many requests. Please try again later.');
       return reply(503);
     }

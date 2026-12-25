@@ -42,24 +42,34 @@ function AccountPanel({ token, onExpired }) {
   );
 }
 
-function CreatePlayer({ action, run, busy, cancel }) {
+function CreatePlayer({ action, run, busy, cancel, emailDelivery }) {
   const invite = action === 'admin-invite';
+  const canSend = invite && emailDelivery;
   const field = invite ? 'email' : 'username';
   return (
     <form className="player-admin-editor" onSubmit={event => {
       event.preventDefault();
-      run(action, { [field]: new FormData(event.currentTarget).get(field).trim() });
+      if (busy) return;
+      const body = { [field]: new FormData(event.currentTarget).get(field).trim() };
+      if (canSend && event.nativeEvent.submitter?.value === 'send') body.send = true;
+      run(action, body);
     }}>
       <label>{invite ? 'Email' : 'Username'}
         <input autoFocus required name={field} type={invite ? 'email' : 'text'} autoComplete="off"
           autoCapitalize="none" spellCheck={false} disabled={busy} aria-describedby="player-admin-hint"
           maxLength={invite ? 254 : 24} pattern={invite ? undefined : '[A-Za-z0-9][A-Za-z0-9_\\-]{2,23}'} />
       </label>
-      <p id="player-admin-hint">{invite
-        ? 'You’ll get a private link to share with this player. No email will be sent.'
+      <p id="player-admin-hint">{canSend
+        ? 'Send a single-use invitation by email or create a private link to share yourself. Creating a link sends no email.'
+        : invite ? 'You’ll get a private link to share with this player. No email will be sent.'
         : 'Use 3–24 letters, numbers, underscores or hyphens. Start with a letter or number. The player must change the temporary password at first login.'}</p>
       <div className="player-admin-bar">
-        <button type="submit" className="primary-button" disabled={busy}>{invite ? 'Create invite link' : 'Create account'}</button>
+        {canSend && <button type="submit" className="primary-button" value="send" disabled={busy}>
+          <Mail size={16} /> Send invitation
+        </button>}
+        <button type="submit" className={canSend ? 'secondary-button' : 'primary-button'} disabled={busy}>
+          {invite ? 'Create invite link' : 'Create account'}
+        </button>
         <button type="button" className="secondary-button" disabled={busy} onClick={cancel}>Cancel</button>
       </div>
     </form>
@@ -139,6 +149,7 @@ function Directory({ token, expire }) {
   const valid = Number.isInteger(limit) && limit >= 1 && limit <= 100;
   const changed = valid && limit !== directory?.limit;
   const pages = Math.max(1, Math.ceil((directory?.total ?? 0) / pageSize));
+  const emailDelivery = directory?.emailDelivery === true;
 
   function edit(next) {
     setPrivateResult(null);
@@ -183,7 +194,11 @@ function Directory({ token, expire }) {
       } else {
         completed = true;
         if (action === 'admin-add' || action === 'admin-invite') {
-          setPrivateResult(result);
+          if (action === 'admin-invite' && result.sent === true) {
+            setFeedback({ message: `Invitation sent to ${result.email}.` });
+          } else if (action === 'admin-invite' && !result.inviteUrl) {
+            setFeedback({ error: true, message: 'Couldn’t confirm the invitation. Check the player list before trying again.' });
+          } else setPrivateResult(result);
           setSearch('');
           await refresh(1, '');
         } else {
@@ -212,16 +227,21 @@ function Directory({ token, expire }) {
     return () => { active = false; };
   }, []);
 
-  function confirmAction(action, player) {
+  function confirmAction(action, player, send = false) {
     const name = playerName(player);
     const prompt = {
       'admin-reset': `Send a password reset link to ${name}?`,
       'admin-unlock': `Unlock ${name} and clear failed login attempts?`,
       'admin-archive': `Archive ${name}? This signs the player out and blocks login. You can restore their account and saved progress later.`,
       'admin-restore': `Restore access for ${name} with their saved progress?`,
-      'admin-invite': `Create a new invitation link for ${name}? The previous link will stop working.`,
+      'admin-invite': send
+        ? `Email a new invitation to ${name}? The previous link will stop working.`
+        : `Create a new invitation link for ${name}? The previous link will stop working. No email will be sent.`,
     }[action];
-    if (window.confirm(prompt)) run(action, action === 'admin-invite' ? { email: player.email } : { id: player.id }, player);
+    if (!window.confirm(prompt)) return;
+    const body = action === 'admin-invite' ? { email: player.email } : { id: player.id };
+    if (send && emailDelivery) body.send = true;
+    run(action, body, player);
   }
 
   const notice = feedback && <p role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>;
@@ -258,7 +278,7 @@ function Directory({ token, expire }) {
         </div>
       )}
       {(editor === 'admin-add' || editor === 'admin-invite') &&
-        <CreatePlayer key={editor} action={editor} run={run} busy={busy} cancel={() => edit(null)} />}
+        <CreatePlayer key={editor} action={editor} run={run} busy={busy} cancel={() => edit(null)} emailDelivery={emailDelivery} />}
       {privateResult && <PrivateResult result={privateResult} dismiss={() => setPrivateResult(null)} />}
       {directory && (
         <div className="player-admin-bar">
@@ -306,10 +326,16 @@ function Directory({ token, expire }) {
                   aria-label={`Unlock ${playerName(player)}`} onClick={() => confirmAction('admin-unlock', player)}>
                   <Unlock size={16} /> Unlock
                 </button>}
-                {!player.username && !player.confirmed && <button type="button" className="secondary-button" disabled={busy}
-                  aria-label={`Create new invite link for ${player.email}`} onClick={() => confirmAction('admin-invite', player)}>
-                  <Link2 size={16} /> New invite link
-                </button>}
+                {!player.username && !player.confirmed && <>
+                  {emailDelivery && <button type="button" className="secondary-button" disabled={busy}
+                    aria-label={`Resend invitation to ${player.email}`} onClick={() => confirmAction('admin-invite', player, true)}>
+                    <Mail size={16} /> Resend invitation
+                  </button>}
+                  <button type="button" className="secondary-button" disabled={busy}
+                    aria-label={`Create new invite link for ${player.email}`} onClick={() => confirmAction('admin-invite', player)}>
+                    <Link2 size={16} /> New invite link
+                  </button>
+                </>}
                 {!player.username && player.confirmed && !directory.emailPaused && <button type="button" className="secondary-button" disabled={busy}
                   aria-label={`Send password reset link to ${player.email}`} onClick={() => confirmAction('admin-reset', player)}>
                   <Mail size={16} /> Send reset link

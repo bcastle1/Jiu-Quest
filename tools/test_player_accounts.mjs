@@ -18,6 +18,9 @@ try {
   for (const width of [390, 1280]) {
     const password = randomBytes(16).toString('hex');
     const invite = randomUUID() + '.' + randomBytes(32).toString('hex');
+    const email = 'player7@example.invalid';
+    const signup = randomUUID() + '.' + randomBytes(32).toString('hex');
+    const reset = randomBytes(32).toString('hex');
     const session = { user: { id: randomUUID(), username: 'player7' }, version: 0,
       progress: null, token: randomBytes(32).toString('hex') };
     const page = await browser.newPage({ viewport: { width, height: 800 } });
@@ -27,7 +30,7 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem('jiuquest:v1',
       JSON.stringify({ adminSettings: { music: { enabled: false } } })));
-    let registered = false, accepted = false;
+    let registered = false, accepted = false, mail = false;
     await page.route('**/*', route => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
@@ -36,7 +39,14 @@ try {
       if (path !== '/api/players') return route.continue();
       const body = req.postDataJSON();
       const respond = json => route.fulfill({ json });
-      if (body.action === 'status') return respond({ enabled: true, emailPaused: true });
+      if (body.action === 'status') return respond({ enabled: true, emailPaused: !mail, emailDelivery: mail });
+      if (mail && body.email === email && !('password' in body)) {
+        if (body.action === 'register') return respond({ message: 'Check your email to confirm your account.' });
+        if (body.action === 'forgot') return respond({ message: 'Check your email for a reset link.' });
+      }
+      if (mail && body.password === password &&
+          ((body.action === 'accept-signup' && body.tokenHash === signup) ||
+          (body.action === 'reset' && body.tokenHash === reset))) return respond({ message: 'Password updated.' });
       if (body.action === 'register' && body.username === 'player7' && !body.email && body.password === password) {
         registered = true;
         return respond({ message: 'Account created. Log in with your username and password.' });
@@ -87,8 +97,29 @@ try {
     await submit();
     await form.getByText(/Password updated/).waitFor();
     assert.ok(accepted);
+    mail = true;
+    await page.goto(url + '?test=email', { waitUntil: 'domcontentloaded' });
+    await join.click();
+    await form.getByRole('button', { name: 'Send confirmation link' }).waitFor();
+    assert.equal(await field('password').count(), 0);
+    await field('username').fill(email);
+    await submit();
+    await form.getByText(/Check your email to confirm/).waitFor();
+    await form.getByRole('button', { name: 'Forgot password?' }).click();
+    await field('username').fill(email);
+    await submit();
+    await form.getByText(/Check your email for a reset/).waitFor();
+    for (const [kind, value] of [['signup', signup], ['reset', reset]]) {
+      await page.goto(url + '?test=' + kind + '#' + kind + '=' + value, { waitUntil: 'domcontentloaded' });
+      await field('confirm').waitFor();
+      assert.ok(!page.url().includes('#'));
+      await field('password').fill(password);
+      await field('confirm').fill(password);
+      await submit();
+      await form.getByText(/Password updated/).waitFor();
+    }
     assert.deepEqual(errors, []);
-    console.log('Registration, login, logout and invite passed at ' + width + 'px');
+    console.log('Username and email signup, login, logout, invite and reset passed at ' + width + 'px');
     await page.close();
   }
 } finally {

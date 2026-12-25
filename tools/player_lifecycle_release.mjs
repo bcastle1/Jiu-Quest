@@ -44,7 +44,24 @@ async function upgrade() {
     PLAYER_EMAIL_PAUSED: 'true', ADMIN_SESSION_KEY: random() + random(),
     ADMIN_CODE_VERIFIER: salt + ':' + pbkdf2Sync(code, salt, 600000, 32, 'sha256').toString('hex'),
   };
-  const players = playerHandler({ env });
+  // Exercise real one-time Auth links without sending anything to an inbox.
+  // This transport has no production mail credential and cannot contact Resend.
+  const outbox = [];
+  const players = playerHandler({ env, request: async (url, options) => {
+    if (new URL(url).origin === new URL(SUPABASE_URL).origin) return fetch(url, options);
+    check(url === 'https://api.resend.com/emails');
+    const message = JSON.parse(options.body);
+    check(message.to.length === 1 && message.to[0].endsWith('@tests.jiuquest.invalid'));
+    outbox.push(message);
+    return Response.json({ id: random() });
+  } });
+  function delivered(email, kind) {
+    const mail = outbox.shift();
+    check(mail?.to[0] === email && !outbox.length);
+    const link = mail.text.split('\n').find(line => line.startsWith('https://jiuquest.com/#' + kind + '='));
+    check(link && mail.html.includes(link));
+    return new URLSearchParams(new URL(link).hash.slice(1)).get(kind);
+  }
   const testIP = random();
   async function invoke(handler, body, token, expected = 200) {
     let status, result;
@@ -63,18 +80,40 @@ async function upgrade() {
   const call = (action, data, token, expected) => invoke(players, { ...data, action }, token, expected);
   const lookup = async name => (await call('admin-list', { page: 1, search: name }, admin))
     .players.find(p => (p.username || p.email) === name);
-  for (const mode of ['register', 'admin-add', 'admin-invite']) {
+  for (const mode of ['register', 'admin-add', 'admin-invite', 'email-signup', 'email-invite']) {
     const username = 'jqtest_' + random().slice(0, 17);
     const email = username + '@tests.jiuquest.invalid';
-    const name = mode === 'admin-invite' ? email : username;
-    const identity = mode === 'admin-invite' ? { email } : { username };
-    const password = random();
+    const checkEmail = mode.startsWith('email-');
+    const name = mode === 'admin-invite' || checkEmail ? email : username;
+    const identity = name === email ? { email } : { username };
+    let password = random();
     stage = mode + ' preflight';
     check(!await lookup(name));
     try {
       stage = mode;
-      const created = await call(mode, mode === 'register' ? { username, password } : identity,
-        mode === 'register' ? null : admin);
+      let created;
+      if (checkEmail) {
+        Object.assign(env, { PLAYER_EMAIL_PAUSED: 'false', RESEND_API_KEY: random(), PLAYER_EMAIL_FROM: 'accounts@jiuquest.com' });
+        const kind = mode === 'email-signup' ? 'signup' : 'invite';
+        if (kind === 'signup') await call('register', { email });
+        else check((await call('admin-invite', { email, send: true }, admin)).sent);
+        const tokenHash = delivered(email, kind);
+        stage = mode + ' activation';
+        await call('accept-' + kind, { tokenHash, password });
+        await call('accept-' + kind, { tokenHash, password }, null, 400);
+        const original = await call('login', { email, password });
+        stage = mode + ' reset';
+        if (kind === 'signup') await call('forgot', { email });
+        else await call('admin-reset', { id: original.user.id }, admin);
+        const reset = delivered(email, 'reset');
+        password = random();
+        await call('reset', { tokenHash: reset, password });
+        await call('reset', { tokenHash: reset, password }, null, 400);
+        await call('session', {}, original.token, 401);
+      } else {
+        created = await call(mode, mode === 'register' ? { username, password } : identity,
+          mode === 'register' ? null : admin);
+      }
       if (mode === 'admin-invite') {
         stage = 'replace invite';
         const replacement = await call(mode, identity, admin);

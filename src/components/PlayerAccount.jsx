@@ -3,9 +3,12 @@ import { createPortal } from 'react-dom';
 import { CloudAlert, KeyRound, LogIn, LogOut, UserRoundCheck, UserRoundPlus } from 'lucide-react';
 import './PlayerAccount.css';
 
+const registrationIntro = 'Save your fighters, training progress and match records across devices.';
 const screens = {
   login: ['Log in', 'Log in', 'Pick up your roster and training progress on any device.'],
-  register: ['Create account', 'Create account', 'Save your fighters, training progress and match records across devices.'],
+  emailRegister: ['Create account', 'Send confirmation link', registrationIntro],
+  register: ['Create account', 'Create account', registrationIntro],
+  signup: ['Finish registration', 'Set password', 'Choose a password, then log in with the email address you registered.'],
   forgot: ['Forgot password?', 'Send reset link', 'Enter your account email to request a password reset link.'],
   reset: ['Choose a password', 'Reset password'],
   invite: ['Accept invitation', 'Set password', 'Choose a password, then log in with the email address your admin invited.'],
@@ -23,12 +26,16 @@ export default function PlayerAccount({ account, Modal }) {
   const [error, setError] = useState('');
   const { user, recovery, syncError } = account;
   const forced = user?.mustChangePassword;
-  const page = account.invitation ? 'invite' : recovery ? 'reset' : forced ? 'change' : view;
+  const page = account.invitation ? 'invite' : account.signup ? 'signup' : recovery ? 'reset' : forced ? 'change' : view;
   const [title, action, intro] = screens[page] ?? [];
   const pending = sending || account.busy;
-  const identityLabel = page === 'forgot' ? 'Email' :
-    page === 'register' && account.emailPaused ? 'Username' : 'Username or email';
-  const newPassword = ['register', 'reset', 'invite', 'change'].includes(page);
+  const canEmail = account.emailDelivery && !account.emailPaused;
+  const registrationPage = canEmail ? 'emailRegister' : 'register';
+  const registering = page === 'emailRegister' || page === 'register';
+  const needsEmail = page === 'emailRegister' || page === 'forgot';
+  const identityLabel = needsEmail ? 'Email' : page === 'register' ? 'Username' : 'Username or email';
+  const linkPassword = ['signup', 'reset', 'invite'].includes(page);
+  const newPassword = page === 'register' || page === 'change' || linkPassword;
   const playerName = user?.username || user?.email;
   const Icon = syncError ? CloudAlert : user ? UserRoundCheck : LogIn;
 
@@ -39,8 +46,8 @@ export default function PlayerAccount({ account, Modal }) {
     setView(next);
     setMessage(notice);
     setError('');
-    if (!next || (next === 'register' && account.emailPaused && identifier.includes('@')) ||
-        (next === 'forgot' && !identifier.includes('@'))) setIdentifier('');
+    if (!next || (next === 'register' && identifier.includes('@')) ||
+        ((next === 'forgot' || next === 'emailRegister') && !identifier.includes('@'))) setIdentifier('');
   }
 
   function openDialog(event, next) {
@@ -69,7 +76,7 @@ export default function PlayerAccount({ account, Modal }) {
 
   function close() {
     if (sending) return;
-    if (recovery) account.cancelRecovery();
+    if (linkPassword) account.cancelRecovery();
     else if (forced) return logout();
     show(null);
   }
@@ -78,7 +85,7 @@ export default function PlayerAccount({ account, Modal }) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const address = identifier.trim();
-    const password = data.get('password');
+    const password = data.get('password') ?? '';
     run(async () => {
       if (newPassword) {
         if (Array.from(password).length < 10) throw new Error('Use at least 10 characters.');
@@ -88,14 +95,15 @@ export default function PlayerAccount({ account, Modal }) {
       if (page === 'login') {
         await account.login(address, password);
         show(null);
-      } else if (page === 'register') {
+      } else if (registering) {
+        if (page === 'register' && address.includes('@')) throw new Error('Enter a username without an email address.');
         const result = await account.register(address, password);
         if (result?.message) show('login', result.message);
         else show(null);
       } else if (page === 'forgot') {
         const result = await account.requestReset(address);
         show('login', result?.message || 'If the account exists, check your email for a reset link.');
-      } else if (page === 'reset' || page === 'invite') {
+      } else if (linkPassword) {
         const result = await account.resetPassword(password);
         show('login', result?.message || 'Password reset. Log in with your new password.');
       } else if (page === 'change') {
@@ -119,7 +127,7 @@ export default function PlayerAccount({ account, Modal }) {
       </button>
       {!user && <button type="button" className="player-account-trigger" aria-haspopup="dialog"
         aria-label="Create account" data-state="register" title="Create account"
-        onClick={event => openDialog(event, 'register')}>
+        onClick={event => openDialog(event, registrationPage)}>
         <UserRoundPlus size={20} aria-hidden="true" />
         <span>Create<span className="account-label-detail"> account</span></span>
       </button>}
@@ -140,23 +148,28 @@ export default function PlayerAccount({ account, Modal }) {
               <KeyRound size={17} /> Change password
             </button>
           </>}
-          {['login', 'register', 'forgot'].includes(page) && <label>{identityLabel}
-            <input autoFocus required type={page === 'forgot' ? 'email' : 'text'} name="username"
+          {registering && canEmail && <div className="segmented" role="group" aria-label="Register with">
+            {['emailRegister', 'register'].map(method => <button key={method} type="button" disabled={pending}
+              aria-pressed={page === method} className={page === method ? 'active' : ''}
+              onClick={() => show(method)}>{method === 'emailRegister' ? 'Email' : 'Username'}</button>)}
+          </div>}
+          {(page === 'login' || registering || page === 'forgot') && <label>{identityLabel}
+            <input autoFocus required type={needsEmail ? 'email' : 'text'} name="username"
               autoComplete="username" autoCapitalize="none" spellCheck={false}
-              aria-describedby={page === 'register' ? 'account-name-hint' : undefined}
-              maxLength={page === 'register' && account.emailPaused ? 24 : 254}
+              aria-describedby={registering ? 'account-name-hint' : undefined}
+              maxLength={page === 'register' ? 24 : 254}
               value={identifier} onChange={event => setIdentifier(event.target.value)} />
           </label>}
-          {page === 'register' && <small id="account-name-hint">
-            {identifier.includes('@') && !account.emailPaused ? 'Check your email to confirm your account.' :
+          {registering && <small id="account-name-hint">
+            {needsEmail ? 'We’ll email you a link to confirm your address and set your password.' :
               'Use 3–24 letters, numbers, underscores or hyphens. Start with a letter or number. Save your password. Username accounts have no email reset.'}
           </small>}
           {page === 'change' && <label>Current password
             <input autoFocus type="password" name="current" autoComplete="current-password" required />
           </label>}
           {(newPassword || page === 'login') && <label>
-            {page === 'change' || recovery ? 'New password' : 'Password'}
-            <input autoFocus={recovery} required name="password" type="password"
+            {page === 'change' || linkPassword ? 'New password' : 'Password'}
+            <input autoFocus={linkPassword} required name="password" type="password"
               autoComplete={newPassword ? 'new-password' : 'current-password'} minLength={newPassword ? 10 : undefined}
               aria-describedby={newPassword ? 'account-password-hint' : undefined} />
           </label>}
@@ -172,10 +185,10 @@ export default function PlayerAccount({ account, Modal }) {
             {pending ? 'Please wait…' : action}
           </button>}
           {page === 'login' && <div className="account-links">
-            <button type="button" disabled={pending} onClick={() => show('register')}>Create account</button>
+            <button type="button" disabled={pending} onClick={() => show(registrationPage)}>Create account</button>
             {!account.emailPaused && <button type="button" disabled={pending} onClick={() => show('forgot')}>Forgot password?</button>}
           </div>}
-          {(page === 'forgot' || page === 'register') &&
+          {(page === 'forgot' || registering) &&
             <button type="button" className="account-link" disabled={pending} onClick={() => show('login')}>Back to login</button>}
           {page === 'change' && !forced &&
             <button type="button" className="account-link" disabled={pending} onClick={() => show('account')}>Back to account</button>}
