@@ -92,8 +92,11 @@ def main():
     from gi_grips import Grips
     from gi_hair import PairedHair
     from gi_self_contact import clear_arms
+    from americana_grip import fit as fit_americana_grip
     from grip_transfers import fit_transfers
     from guillotine_grip import fit_guillotine
+    from hand_clearance import clear_self_contacts
+    from hand_transitions import fit_hand_transitions
     from kimura_grip import fit as fit_kimura_grip
     from leg_contacts import fit_legs_and_feet
     from library_parts import build_wardrobe, publish
@@ -198,6 +201,12 @@ def main():
             # so the partner's side doesn't obscure it at the waist.
             yaw, pitch = 82, 19
             palette = fit_rear_takedown_grip(rig, opponents, palette)
+        if slug == "americana-armlock":
+            palette = fit_americana_grip(palette)
+        # The last grip and support fits can introduce sharp turns during
+        # transfers and leave the lead wrist trapped against the gi.
+        palette = fit_hand_transitions(palette, slug)
+        clear_self_contacts(slug, palette)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,
