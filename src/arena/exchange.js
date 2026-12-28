@@ -3,9 +3,9 @@ import { exchangePoses } from './continuity.js';
 import { arenaRoutes } from './positionActions.js';
 import { matchPoints, trainingPoints } from './bonuses.js';
 import { fighterSlot, matchNames, namedResult, opponentSlot } from './matchText.js';
+import { npcBaseDifficulty } from '../rivalDifficulty.js';
 
 const beltOrderBonus = { white: 0, blue: 6, purple: 10, brown: 14, black: 18 };
-const npcBeltBase = { white: 42, blue: 58, purple: 70, brown: 80, black: 90 };
 const clamp = value => Math.max(0, Math.min(100, value));
 
 export function correctRatio(order, steps) {
@@ -92,7 +92,7 @@ export function scoreMove({ move, current, opposingMove, fighter, settings, belt
 export function scoreNpc({ current, move, opposingMove, settings, variance }) {
   if (move && !canExecuteArenaMove(move, current, 'opponent', opposingMove)) return { total: 0, eligible: false };
   const { npc } = current;
-  const base = npc.difficulty ?? npcBeltBase[npc.belt] ?? 44;
+  const base = npcBaseDifficulty(npc);
   // With no reply the opponent can resist, but cannot advance or submit.
   const scenario = move ? positionBonus(move, getPositionForSide(current, 'opponent'), opposingMove) : 0;
   const category = move ? categoryWeight(move, settings) : 1;

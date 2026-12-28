@@ -114,7 +114,7 @@ const won = { finished: true, matchPlayerWins: true };
 const blueRival = { id: "rival-blue", belt: "blue" };
 const purpleRival = { id: "rival-purple", belt: "purple" };
 const winAgainst = (fighter, opponent) =>
-  withMatchResult(fighter, won, "easy", 1, promotionChallenge(fighter, opponent));
+  withMatchResult(fighter, won, "easy", 1, promotionChallenge(fighter, opponent), opponent);
 
 test("the final rep earns the fourth stripe and only a later match win earns the belt", () => {
   const fighter = createFighter({ progress: { ...completed("blue"), "hip-toss": 4 } });
@@ -177,11 +177,13 @@ test("guest rivals cover missing ranks without changing saved opponents or repla
   assert.equal(choices.at(-1).belt, "blue");
   assert.equal(custom.length, 1);
   const promoted = winAgainst(fighter, choices.at(-1));
+  assert.equal(promoted.rivalDifficultyWon, 58 - 20);
   const purple = arenaOpponents(npcs, getBeltStatus(promoted)).at(-1);
   assert.equal(purple.belt, "purple");
   assert.equal(purple.promotionGuest, true);
   const final = winAgainst(promoted, purple);
   assert.equal(final.earnedBelt, "purple");
+  assert.equal(final.rivalDifficultyWon, (58 - 20) + (70 - 20));
   assert.ok(arenaOpponents(npcs, getBeltStatus(final), purple).some(npc => npc.id === purple.id));
   assert.deepEqual(arenaOpponents(npcs, getBeltStatus(final)), npcs);
   assert.ok(npcs.every(npc => !npc.promotionGuest));
@@ -284,8 +286,55 @@ test("finished matches count once per result, assigning difficulty only to known
   const final = withMatchResult(hard, win, "legendary", 7);
   assert.deepEqual([final.matches, final.wins, final.losses], [8, 6, 2]);
   assert.deepEqual(final.winsByMode, { easy: 1, traditional: 1, legendary: 2 });
+  assert.equal(final.rivalDifficultyWon, 0, "historical wins without opponent ratings earn no rival bonus");
   const upload = playerProgress({ fighters: [final], selectedFighterId: final.id });
   assert.deepEqual(playerState(upload, loadState()).fighters[0], final);
+});
+
+test("rival wins preserve the difficulty fought independently of Arena mode and later Admin changes", () => {
+  const state = loadState();
+  assert.deepEqual(state.fighters.map(fighter => fighter.rivalDifficultyWon), [0, 0]);
+  const start = state.fighters[0];
+  const rival = { ...state.npcs[0], difficulty: 97 };
+  const easy = withMatchResult(start, won, "easy", 1, null, rival);
+  assert.equal(easy.rivalDifficultyWon, 77);
+  assert.deepEqual(withMatchResult(start, won, "easy", 1, null, rival), easy, "React can replay the same updater");
+  rival.difficulty = 20;
+  const traditional = withMatchResult(easy, won, "traditional", 2, null, rival);
+  assert.equal(traditional.rivalDifficultyWon, 77);
+  rival.difficulty = 98;
+  const legendary = withMatchResult(traditional, won, "legendary", 3, null, rival);
+  assert.equal(legendary.rivalDifficultyWon, 155);
+  assert.deepEqual(legendary.winsByMode, { easy: 1, traditional: 1, legendary: 1 });
+  const lost = withMatchResult(legendary, { ...won, matchPlayerWins: false }, "legendary", 4, null, rival);
+  assert.equal(lost.rivalDifficultyWon, 155);
+  for (const result of [{ ...won, finished: false }, { ...won, matchPlayerWins: null }]) {
+    assert.equal(withMatchResult(lost, result, "legendary", 5, null, rival), lost);
+  }
+  state.fighters[0] = lost;
+  assert.ok(saveState(state).ok);
+  for (const restored of [loadState(), playerState(playerProgress(state), loadState())]) {
+    assert.deepEqual(restored.fighters.map(fighter => fighter.rivalDifficultyWon), [155, 0]);
+  }
+});
+
+test("missing or invalid rival difficulties never become bonus credit", () => {
+  const fighter = createFighter({ wins: 8, matches: 8 });
+  for (const opponent of [
+    undefined, null, {}, { belt: "black" }, { promotionGuest: true, belt: "unknown" },
+    ...[0, 19, 99, 98.1, 64.5, "74", true, null, NaN].map(difficulty => ({ belt: "blue", difficulty })),
+  ]) {
+    const after = withMatchResult(fighter, won, "traditional", 1, null, opponent);
+    assert.equal(after.rivalDifficultyWon, 0);
+    assert.equal(after.winsByMode.traditional, 1);
+  }
+  const device = loadState();
+  for (const invalid of [-1, 1.2, "10", null, undefined, 79]) {
+    const roster = playerProgress(device);
+    const first = { ...roster.fighters[0], wins: 76, matches: 121, rivalDifficultyWon: invalid };
+    const restored = playerState({ ...roster, fighters: [first] }, device);
+    assert.equal(restored.fighters[0].rivalDifficultyWon, 0, "starter wins cannot support a rival bonus");
+  }
 });
 
 test("legacy starters retain customization and historical wins without guessing mode", () => {
@@ -294,6 +343,7 @@ test("legacy starters retain customization and historical wins without guessing 
   for (const f of roster.fighters) {
     delete f.starterCredit;
     delete f.winsByMode;
+    delete f.rivalDifficultyWon;
   }
   Object.assign(gus, { id: "legacy", name: "Renamed", matches: 121, wins: 76 });
   ryon.name = "Custom";
@@ -303,6 +353,7 @@ test("legacy starters retain customization and historical wins without guessing 
   assert.equal(state.fighters[0].name, "Renamed");
   assert.equal(state.fighters[0].wins, 76);
   assert.deepEqual(state.fighters[0].winsByMode, { easy: 0, traditional: 0, legendary: 0 });
+  assert.deepEqual(state.fighters.map(fighter => fighter.rivalDifficultyWon), [0, 0, 0]);
   assert.equal(starterCreditFor({ ...gus, matches: 0 }), undefined);
   assert.equal(starterCreditFor({ ...ryon, id: "other" }), undefined);
   assert.equal(starterCreditFor({ ...gus, progress: Object.fromEntries(allMoves.map(({ id }) => [id, 50])) }), undefined);
@@ -312,8 +363,9 @@ test("legacy starters retain customization and historical wins without guessing 
 test("clearing progress removes starter credit and mode bonuses through reload and subsequent play", () => {
   const state = loadState();
   const win = { finished: true, matchPlayerWins: true };
-  const gus = withMatchResult(state.fighters[0], win, "legendary", 1);
+  const gus = withMatchResult(state.fighters[0], win, "legendary", 1, null, state.npcs[0]);
   assert.equal(gus.winsByMode.legendary, 1);
+  assert.equal(gus.rivalDifficultyWon, 22);
   state.fighters[0] = { ...gus, ...clearedProgress() };
   assert.ok(saveState(state).ok);
   const [cleared] = loadState().fighters;
@@ -321,7 +373,9 @@ test("clearing progress removes starter credit and mode bonuses through reload a
   assert.equal(getBeltStatus(cleared).rank, 0);
   assert.equal(getTrainingTotals(cleared).attempts, 0);
   assert.equal(cleared.matches, 0);
-  const first = withMatchResult(cleared, win, "traditional", 2);
+  assert.equal(cleared.rivalDifficultyWon, 0);
+  const first = withMatchResult(cleared, win, "traditional", 2, null, { difficulty: 52 });
+  assert.equal(first.rivalDifficultyWon, 32);
   assert.deepEqual(first.winsByMode, { easy: 0, traditional: 1, legendary: 0 });
   assert.equal(first.wins, 1);
   assert.equal(starterCreditFor({ ...first, ...starterCredits.gus }), "cleared");

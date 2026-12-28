@@ -1,5 +1,6 @@
 import { savedAthleteAppearance } from './athleteAppearance.js';
 import { MAX_STRIPES } from './beltProgress.js';
+import { minRivalDifficulty, maxRivalDifficulty } from './rivalDifficulty.js';
 import { customizationOptions as choices } from './customizationOptions.js';
 import { BELTS } from './data/curriculum.js';
 import { defaultNameFilter } from './nameModeration.js';
@@ -42,7 +43,7 @@ export function normalizeRivals(rivals, filter = defaultNameFilter) {
         || /[<>@\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]|:\/\//u.test(npc.name)) return null;
     const name = npc.name.trim();
     if (!name || filter.safeFighterName(name) !== name) return null;
-    if (!BELTS.includes(belt) || !inRange(stripes, 0, MAX_STRIPES) || !inRange(difficulty, 20, 98)
+    if (!BELTS.includes(belt) || !inRange(stripes, 0, MAX_STRIPES) || !inRange(difficulty, minRivalDifficulty, maxRivalDifficulty)
         || !choices.countries.includes(country) || !choices.stances.includes(stance)
         || !choices.auras.includes(aura) || !choices.emblems.includes(emblem)
         || !choices.genders.includes(gender) || !choices.hairStyles.includes(hairStyle)) return null;

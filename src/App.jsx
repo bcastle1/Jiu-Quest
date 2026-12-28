@@ -59,6 +59,7 @@ import { clampStripes, MAX_STRIPES, promotionAwards, promotionChallenge } from '
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
 import { useSharedRivals } from './useSharedRivals.js';
 import { maxRivalNameLength, maxRivals } from './rivals.js';
+import { minRivalDifficulty, maxRivalDifficulty } from './rivalDifficulty.js';
 import {
   clampProgress,
   arenaOpponents,
@@ -822,7 +823,7 @@ function App({ account }) {
   const recordCombatResult = (result) => {
     const timestamp = Date.now();
     const challenge = combat.challenge?.opponentId === combat.npc.id ? combat.challenge : null;
-    const record = item => withMatchResult(item, result, combat.arenaMode, timestamp, challenge);
+    const record = item => withMatchResult(item, result, combat.arenaMode, timestamp, challenge, combat.npc);
     const awards = promotionAwards(beltStatus, getBeltStatus(record(fighter)));
     if (awards.length) setCombat(current => ({ ...current, awards }));
     setStore((current) => ({
@@ -2197,8 +2198,8 @@ function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken,
                 </span>
                 <input
                   type="range"
-                  min="20"
-                  max="98"
+                  min={minRivalDifficulty}
+                  max={maxRivalDifficulty}
                   value={npc.difficulty}
                   onChange={(event) => updateNpc(npc.id, { difficulty: Number(event.target.value) })}
                   aria-label="NPC difficulty"

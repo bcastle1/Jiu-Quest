@@ -3,6 +3,7 @@ import { createNameFilter, defaultNameFilter } from "./nameModeration.js";
 import { clampStripes, getBeltStatus, migrateEarnedBelt, qualifiesForBelt } from "./beltProgress.js";
 export { getBeltStatus } from "./beltProgress.js";
 import { arenaModes, validArenaMode } from "./arenaModes.js";
+import { maxRivalDifficulty, minRivalDifficulty, rivalWinCredit } from "./rivalDifficulty.js";
 import { starterCreditFor, starterCredits } from "./starterCredits.js";
 import { palette, savedAthleteAppearance, gusAppearance } from "./athleteAppearance.js";
 import { customizationOptions } from "./customizationOptions.js";
@@ -157,7 +158,15 @@ function modeWins(counts) {
   ]));
 }
 
-export function withMatchResult(fighter, result, mode, timestamp, challenge) {
+function savedRivalDifficulty(fighter) {
+  const value = fighter.rivalDifficultyWon;
+  if (!Number.isSafeInteger(value) || value <= 0) return 0;
+  const starter = starterCredits[starterCreditFor(fighter)];
+  const earnedWins = fighter.wins - (starter?.wins ?? 0);
+  return value <= earnedWins * (maxRivalDifficulty - minRivalDifficulty) ? value : 0;
+}
+
+export function withMatchResult(fighter, result, mode, timestamp, challenge, opponent) {
   if (!result?.finished || typeof result.matchPlayerWins !== "boolean") return fighter;
   const win = result.matchPlayerWins;
   const winsByMode = modeWins(fighter.winsByMode);
@@ -172,6 +181,7 @@ export function withMatchResult(fighter, result, mode, timestamp, challenge) {
     wins: fighter.wins + (win ? 1 : 0),
     losses: fighter.losses + (win ? 0 : 1),
     winsByMode,
+    rivalDifficultyWon: savedRivalDifficulty(fighter) + (win ? rivalWinCredit(opponent) : 0),
     updatedAt: timestamp,
   };
 }
@@ -179,7 +189,7 @@ export function withMatchResult(fighter, result, mode, timestamp, challenge) {
 export function clearedProgress() {
   return {
     progress: defaultProgress(), earnedBelt: "white", matches: 0, wins: 0, losses: 0,
-    winsByMode: modeWins(), starterCredit: "cleared",
+    winsByMode: modeWins(), rivalDifficultyWon: 0, starterCredit: "cleared",
   };
 }
 
@@ -207,6 +217,7 @@ export function createFighter(overrides = {}, filter = defaultNameFilter) {
     wins: overrides.wins ?? 0,
     losses: overrides.losses ?? 0,
     winsByMode: modeWins(overrides.winsByMode),
+    rivalDifficultyWon: savedRivalDifficulty(overrides),
     ...(starterCredit && { starterCredit }),
     createdAt: overrides.createdAt ?? now,
     updatedAt: now,
@@ -306,8 +317,8 @@ function normalizeState(state, filter = defaultNameFilter) {
   const fallback = defaultState();
   const validFighters = Array.isArray(state?.fighters) ? state.fighters.filter(isRecord) : [];
   const fighters = validFighters.length ? validFighters.slice(0, MAX_FIGHTERS + 1) : fallback.fighters;
-  const normalizedFighters = fighters.map(({ name, ...fighter }) => ({
-    ...createFighter({ ...fighter, name }, filter),
+  const normalizedFighters = fighters.map(({ name, rivalDifficultyWon, ...fighter }) => ({
+    ...createFighter({ ...fighter, name, rivalDifficultyWon }, filter),
     ...fighter,
     earnedBelt: migrateEarnedBelt(fighter),
     winsByMode: modeWins(fighter.winsByMode),

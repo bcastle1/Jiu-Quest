@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, ListOrdered, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
 import { beltColors, beltLabels } from '../data/curriculum.js';
 import { leaderboardSize } from '../leaderboardWeights.js';
+import { minRivalDifficulty, rivalWinCredit } from '../rivalDifficulty.js';
 import { accountRequest } from '../playerApi.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
 import { shavedCrownFace } from '../unreal/shavedCrown.js';
@@ -67,7 +68,10 @@ function CurrentRank({ belt, stripes }) {
 }
 
 const scoreGroups = [
-  ['Arena', { match: 'Completed matches', win: 'All wins', traditional: 'Traditional bonus', legendary: 'Legendary bonus' }],
+  ['Arena', {
+    match: 'Completed matches', win: 'All wins', traditional: 'Traditional bonus',
+    legendary: 'Legendary bonus', rivalDifficulty: 'Rival difficulty bonus',
+  }],
   ['Rank', { stripe: 'Earned stripes', belt: 'Belt promotions' }],
   ['Training', { rep: 'Clean reps', learned: 'Techniques learned', mastered: 'Techniques mastered' }],
 ];
@@ -121,7 +125,8 @@ function ScoreBreakdown({ row, weights, onClose }) {
             </dl>
           </div>
         ))}
-        <p>Traditional and Legendary bonuses stack with the win points.
+        <p>Rival difficulty counts the levels above {minRivalDifficulty} across all recorded wins.
+          This bonus stacks with the win and mode points.
           Techniques earn bonuses at 5 and 50 reps. Starter credits are excluded.</p>
       </div>
       <div className="score-total">Total score <strong>{points(score)}</strong></div>
@@ -233,6 +238,9 @@ function ScoringGuide({ weights: w }) {
           <p>Each completed match earns that fighter <strong>{points(w.match)}</strong>.
             A win adds <strong>{number(w.win)}</strong> on Easy, <strong>{number(w.win + w.traditional)}</strong> on Traditional
             or <strong>{number(w.win + w.legendary)}</strong> on Legendary. Older wins without a recorded mode get the Easy bonus.</p>
+          <p>Each win earns <strong>{points(w.rivalDifficulty)}</strong> per rival difficulty level above {minRivalDifficulty}.
+            Beating a difficulty 83 rival adds <strong>{points(rivalWinCredit({ difficulty: 83 }) * w.rivalDifficulty)}</strong>.
+            Wins without a recorded rival difficulty earn no rival bonus.</p>
         </div>
         <div>
           <h3>Rank</h3>

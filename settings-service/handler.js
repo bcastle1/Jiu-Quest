@@ -1,7 +1,7 @@
 import { createHmac, pbkdf2, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from '../src/arenaModes.js';
-import { storedLeaderboardWeights, validLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { completeLeaderboardWeights, storedLeaderboardWeights, validLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { createNameFilter, storedBlockedWords, validBlockedWords } from '../src/nameModeration.js';
 import { normalizeRivals } from '../src/rivals.js';
 
@@ -156,15 +156,16 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
       if (!validChanges(availability, allowed)) return reply(400);
       if (arenaSeconds !== undefined && !validArenaSeconds(arenaSeconds)) return reply(400);
       if (mode !== undefined && !validArenaMode(mode)) return reply(400);
-      if (leaderboardWeights !== undefined && !validLeaderboardWeights(leaderboardWeights)) return reply(400);
+      if (leaderboardWeights !== undefined && !validLeaderboardWeights(completeLeaderboardWeights(leaderboardWeights))) return reply(400);
       const current = await read();
       if (current.snapshot.version !== version) return reply(409);
+      const priorWeights = storedLeaderboardWeights(current.snapshot);
       const updated = {
         ...current.snapshot,
         availability,
         arenaSeconds: arenaSeconds ?? storedArenaSeconds(current.snapshot),
         defaultArenaMode: mode ?? storedDefaultArenaMode(current.snapshot),
-        leaderboardWeights: leaderboardWeights ?? storedLeaderboardWeights(current.snapshot),
+        leaderboardWeights: completeLeaderboardWeights(leaderboardWeights, priorWeights) ?? priorWeights,
         version: version + 1,
       };
       if (!(await write(updated, current.etag))) return reply(409);

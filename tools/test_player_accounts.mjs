@@ -18,7 +18,9 @@ const fighters = ['Mina', 'Gus', 'Leon', 'Marco', 'Rhea', 'Kira', 'Gus', 'Sora',
   ...Array.from({ length: 14 }, (_, index) => 'Challenger ' + (index + 12))];
 const zero = Object.fromEntries(Object.keys(weights).map(key => [key, 0]));
 const countsByFighter = [
-  { belt: 1, stripe: 3, match: 80, win: 40, traditional: 12, legendary: 8, rep: 275, learned: 36, mastered: 2 },
+  // Two wins with recorded rival difficulty, plus earlier wins without a difficulty.
+  { belt: 1, stripe: 3, match: 80, win: 40, traditional: 12, legendary: 8,
+    rivalDifficulty: (83 - 20) + (98 - 20), rep: 275, learned: 36, mastered: 2 },
   // Gus starts with two displayed stripes, but no points for the starter credit.
   { ...zero, match: 80, win: 40 },
   { ...zero, stripe: 3, match: 40, win: 22, rep: 140, learned: 27 },
@@ -273,7 +275,14 @@ try {
       await dialog.waitFor();
       await checkDialogFit(dialog);
       const factors = dialog.locator('[data-factor]');
-      assert.equal(await factors.count(), 9);
+      assert.equal(await factors.count(), 10);
+      const rivalLabel = dialog.locator('[data-factor="rivalDifficulty"] dt');
+      assert.ok(await rivalLabel.isVisible());
+      assert.match(await rivalLabel.innerText(), /rival/i);
+      const arena = ['match', 'win', 'traditional', 'legendary', 'rivalDifficulty']
+        .reduce((sum, key) => sum + counts[key] * weights[key], 0);
+      assert.equal(await dialog.locator('.score-group:has([data-factor="match"]) h3 span').textContent(),
+        arena.toLocaleString('en-US') + ' points');
       for (const [key, weight] of Object.entries(weights)) {
         const line = dialog.locator('[data-factor="' + key + '"]');
         assert.equal(await line.locator('.score-math').innerText(), counts[key] + ' × ' + weight);
@@ -323,8 +332,14 @@ try {
     assert.equal(await rank(4).locator('.leaderboard-belt i').count(), 3);
     await checkFighterProfile(top.locator('tr[data-place="1"]'), 0, 'face');
     await checkFighterProfile(top.locator('tr[data-place="2"]'), 1, 'name');
-    await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,615', true);
+    await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,756', true);
     await checkBreakdown(top.locator('tr[data-place="2"]'), countsByFighter[1], '1,800');
+    if (process.argv.includes('--rival-bonus-only')) {
+      assert.deepEqual(errors, []);
+      console.log('Leaderboard totals with and without rival bonuses passed at ' + width + 'px');
+      await page.close();
+      continue;
+    }
     await openRankings();
     await checkMatchRecord(rankings, 12, 0, 65, 65);
     assert.deepEqual(await allRows.locator('.leaderboard-name').allTextContents(), places(25).map(n => 'challenger' + n));

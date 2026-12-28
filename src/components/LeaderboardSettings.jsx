@@ -1,10 +1,14 @@
 import {
   defaultLeaderboardWeights, leaderboardLabels, leaderboardSize, maxLeaderboardWeight, validLeaderboardWeights,
 } from '../leaderboardWeights.js';
+import { rivalWinCredit } from '../rivalDifficulty.js';
 import './LeaderboardSettings.css';
 
+const exampleRival = { difficulty: 83 };
+
 export default function LeaderboardSettings({ weights, disabled, onChange }) {
-  const baseWin = weights.match + weights.win;
+  const bonus = rivalWinCredit(exampleRival) * weights.rivalDifficulty;
+  const baseWin = weights.match + weights.win + bonus;
   const fields = keys => keys.map(key => (
     <label key={key}>
       {leaderboardLabels[key]}
@@ -32,10 +36,10 @@ export default function LeaderboardSettings({ weights, disabled, onChange }) {
       <div className="leaderboard-settings-groups">
         <div role="group" aria-label="Match points">
           <h3>Match points</h3>
-          {fields(['match', 'win', 'traditional', 'legendary'])}
+          {fields(['match', 'win', 'traditional', 'legendary', 'rivalDifficulty'])}
           {validLeaderboardWeights(weights) && (
             <p className="leaderboard-win-preview" aria-live="polite">
-              <strong>Points per win</strong>
+              <strong>Difficulty {exampleRival.difficulty} adds {bonus} points</strong>
               <span>Easy {baseWin}</span>
               <span>Traditional {baseWin + weights.traditional}</span>
               <span>Legendary {baseWin + weights.legendary}</span>
@@ -47,7 +51,9 @@ export default function LeaderboardSettings({ weights, disabled, onChange }) {
           {fields(['belt', 'stripe', 'rep', 'learned', 'mastered'])}
         </div>
       </div>
-      <p>Every completed match counts. Wins add the win bonus, plus any extra for the recorded mode.
+      <p>Wins earn both the mode and rival bonuses. Publishing a new rate recalculates all wins with a recorded rival difficulty.
+        Set the rate to 0 to turn off the rival bonus. Editing a rival only affects future matches.</p>
+      <p>Every completed match counts.
         Fighters keep stripe points after promotion and earn technique bonuses at 5 and 50 clean reps.</p>
     </section>
   );

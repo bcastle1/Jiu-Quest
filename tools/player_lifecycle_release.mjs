@@ -200,9 +200,11 @@ async function upgrade() {
         gus.wins++;
         gus.matches++;
         gus.winsByMode.legendary++;
+        gus.rivalDifficultyWon = 63;
         await call('save', { version: 1, progress }, token);
         const { self: final, roster } = await call('leaderboard', {}, token);
-        check(final.name === null && final.score === 35 && final.matches === 1 && final.wins === 1);
+        check(final.name === null && final.score === 98 && final.counts.rivalDifficulty === 63 &&
+          final.matches === 1 && final.wins === 1);
         check(roster.length === 2 && roster[0].active && roster[0].fighterId === gus.id &&
           !roster[1].active && roster[1].score === 0 && roster[1].place === null);
         stage = 'request email change';

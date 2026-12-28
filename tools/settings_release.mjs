@@ -10,7 +10,7 @@ const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'pl
   file, data: source('settings-service/' + file).replaceAll('../src/', './'),
 }));
 for (const file of ['arenaModes.js', 'beltProgress.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
-  'nameModeration.js', 'customizationOptions.js', 'rivals.js',
+  'nameModeration.js', 'customizationOptions.js', 'rivals.js', 'rivalDifficulty.js',
   'unreal/athlete.js', 'unreal/athleteHeadOptions.js', 'unreal/athleteBody.js', 'unreal/athleteSkin.js', 'unreal/facialHair.js',
   'unreal/athletePresetFronts.json', 'unreal/athletePresetStanding.json', 'unreal/feminineBodyFaces.json',
   'unreal/animationSkinColors.json', 'unreal/shavedCrown.js', 'unreal/athleteScalps.json']) {
@@ -39,7 +39,7 @@ if (standings || usernameSchema || queryOnly || process.argv.includes('--usernam
     files.push({ file: 'portraits.sql', data: source('supabase/migrations/202612270003_leaderboard_portraits.sql') });
   }
   if (standings || queryOnly) {
-    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612280008_promotion_matches.sql') });
+    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612280009_rival_win_bonus.sql') });
   }
   if (usernameSchema) {
     files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });

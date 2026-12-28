@@ -1,4 +1,4 @@
--- Run after the username default migration in an empty, isolated database.
+-- Run after the rival win bonus migration in an empty, isolated database.
 begin;
 set local plpgsql.check_asserts = on;
 
@@ -10,11 +10,11 @@ declare
   address text := champion::text || '@test.invalid';
   rookie_session jsonb := jsonb_build_object('hash', repeat(md5(rookie::text), 2));
   champion_session jsonb := jsonb_build_object('hash', repeat(md5(champion::text), 2));
-  weights jsonb := '{"match":20,"win":5,"traditional":5,"legendary":10,
+  weights jsonb := '{"match":20,"win":5,"traditional":5,"legendary":10,"rivalDifficulty":2,
                      "rep":1,"learned":15,"mastered":30,"stripe":100,"belt":500}';
   board jsonb := jsonb_build_object('weights', weights);
   boosted jsonb := jsonb_set(board, '{weights,legendary}', '2000');
-  zeroes jsonb := '{"belt":0,"stripe":0,"match":0,"win":0,"traditional":0,"legendary":0,
+  zeroes jsonb := '{"belt":0,"stripe":0,"match":0,"win":0,"traditional":0,"legendary":0,"rivalDifficulty":0,
                     "rep":0,"learned":0,"mastered":0}';
   saved jsonb := '{"version":0,"progress":{"selectedFighterId":"shared-id","fighters":[{"id":"shared-id","name":"Rook"}]},
     "stats":{"fighters":[{"fighterId":"shared-id","match":1,"win":1,"legendary":1,"rank":0,"character":"Rook",
@@ -29,11 +29,12 @@ declare
           "fighterId":"shared-id","email":"hidden@test.invalid","progress":{"private-marker":7},
           "techniques":{"hip-toss":5,"trap-roll-escape":50,"triangle-choke":4,"elevator-sweep":51,
             "americana-armlock":"10","double-ankle-sweep":5.5,"private@hidden.invalid":10,"data":{"private-marker":10}}},
-        "rank":4,"character":"Ace","portrait":{"look":"unreal","athleteFace":"dean"}},
+        "rank":5,"character":"Ace","portrait":{"look":"unreal","athleteFace":"dean"}},
       {"fighterId":"second","match":1,"win":0,"stripe":3,"rank":3,"character":"Ace",
         "profile":{"giTop":"#b61f2b","giPants":"#151922","emblem":"star","cleanReps":49,"techniques":{"triangle-choke":49}},
         "portrait":{"look":"unreal","athleteFace":"tuya"}},
-      {"fighterId":"third","match":8,"win":1,"rep":55,"learned":1,"mastered":1,"rank":0,"character":"Mira"},
+      {"fighterId":"third","match":8,"win":1,"rep":55,"learned":1,"mastered":1,"rank":0,"character":"Mira",
+        "rivalDifficulty":4,"rivalHistory":[{"name":"private-marker","difficulty":98}]},
       {"fighterId":"fourth","match":13,"win":0,"rank":0,"character":"Rook",
         "profile":{"giTop":"#151922","giPants":"#f8fbff","emblem":"wave","cleanReps":11,"techniques":{"hip-toss":11}}},
       {"fighterId":"fifth","match":13,"win":0,"rank":0,"character":"Rook",
@@ -78,7 +79,8 @@ begin
   assert jsonb_array_length(result->'leaders') = 6;
   assert result->'self' = result#>'{leaders,0}';
   assert result#>'{leaders,0}' = '{"place":1,"character":"Ace","name":null,"score":1090,
-    "counts":{"belt":1,"stripe":3,"match":12,"win":5,"traditional":1,"legendary":0,"rep":5,"learned":1,"mastered":0},
+    "counts":{"belt":1,"stripe":3,"match":12,"win":5,"traditional":1,"legendary":0,"rivalDifficulty":0,
+              "rep":5,"learned":1,"mastered":0},
     "profile":{"giTop":"#112a58","giPants":"#f8fbff","emblem":"lion","cleanReps":65,
                "techniques":{"hip-toss":5,"trap-roll-escape":50}},
     "portrait":{"look":"unreal","athleteFace":"dean"},"belt":"blue","stripes":0,"matches":12,"wins":5}'::jsonb;
@@ -86,7 +88,9 @@ begin
   assert result#>>'{leaders,1,belt}' = 'white' and result#>>'{leaders,1,stripes}' = '3';
   assert result#>>'{leaders,1,portrait,athleteFace}' = 'tuya';
   assert result#>'{leaders,1,profile}' = champion_save#>'{stats,fighters,1,profile}';
-  assert result#>>'{leaders,2,score}' = '265' and result#>'{leaders,2,profile}' = 'null'::jsonb;
+  assert result#>>'{leaders,2,score}' = '273' and result#>'{leaders,2,profile}' = 'null'::jsonb;
+  assert result#>>'{leaders,2,counts,rivalDifficulty}' = '4';
+  assert result#>>'{self,counts,rivalDifficulty}' = '0', 'old wins have no rival difficulty data';
   assert result#>>'{leaders,3,character}' = 'Rook' and result#>>'{leaders,4,character}' = 'Rook';
   assert result#>>'{leaders,3,score}' = '260' and result#>>'{leaders,4,score}' = '260';
   assert result#>>'{leaders,5,score}' = '35' and result#>>'{leaders,5,name}' = 'Rookie';
@@ -109,7 +113,7 @@ begin
   for entry in select value from jsonb_array_elements((result->'leaders') || mine || jsonb_build_array(result->'self')) loop
     assert entry->'profile' = 'null'::jsonb or
       (entry->'profile') - array['giTop','giPants','emblem','cleanReps','techniques'] = '{}'::jsonb;
-    assert (select count(*) from jsonb_object_keys(entry->'counts')) = 9;
+    assert (select count(*) from jsonb_object_keys(entry->'counts')) = 10;
     assert not exists (select from jsonb_each(entry->'counts') c
       where not (zeroes ? c.key) or jsonb_typeof(c.value) <> 'number' or c.value::text !~ '^[0-9]+$');
     assert (select sum(c.value::bigint * (weights->>c.key)::bigint) from jsonb_each_text(entry->'counts') c)
@@ -121,6 +125,21 @@ begin
   assert exists (select from jsonb_array_elements(mine) f where f->>'fighterId' = 'sixth'
     and f->'place' = 'null'::jsonb and f->>'score' = '0' and f->'active' = 'false'::jsonb and f->'counts' = zeroes);
   assert (select count(distinct f->>'place') from jsonb_array_elements(mine) f) = 5;
+
+  -- Only Mira earned rival credits. Disabling this weight leaves her other
+  -- points intact. Raising it moves her above Ace without changing either save.
+  result := public.jq_account('leaderboard', jsonb_set(board, '{weights,rivalDifficulty}', '0') || champion_session);
+  assert result#>>'{leaders,2,score}' = '265' and result#>>'{leaders,2,counts,rivalDifficulty}' = '4';
+  assert result = public.jq_account('leaderboard', (board #- '{weights,rivalDifficulty}') || champion_session);
+  result := public.jq_account('leaderboard', jsonb_set(board, '{weights,rivalDifficulty}', '300') || champion_session);
+  assert result#>>'{leaders,0,character}' = 'Mira' and result#>>'{leaders,0,score}' = '1465';
+  assert result#>>'{self,place}' = '2' and result#>>'{self,score}' = '1090';
+  assert result#>'{self,profile}' = mine#>'{0,profile}';
+  assert (select count(*) from jsonb_array_elements(result->'roster') f
+    where f#>>'{counts,rivalDifficulty}' <> '0') = 1;
+  assert exists (select from jsonb_array_elements(result->'roster') f where f->>'fighterId' = 'third'
+    and f#>>'{counts,rivalDifficulty}' = '4' and f->>'place' = '1');
+  assert position('private-marker' in result::text) = 0 and position(address in result::text) = 0;
 
   -- Ten eligible opponents, three ineligible high scorers and fifteen
   -- lower-ranked opponents who opted into email display for the top 10.
@@ -203,7 +222,7 @@ begin
   assert result#>'{self,counts}' = zeroes;
   assert result#>'{self,profile}' = 'null'::jsonb;
   assert result#>>'{self,portrait,athleteFace}' = 'tuya' and jsonb_array_length(result->'roster') = 6;
-  assert result#>'{leaders,0}' = leaders->0 and result#>>'{leaders,1,score}' = '265';
+  assert result#>'{leaders,0}' = leaders->0 and result#>>'{leaders,1,score}' = '273';
   assert result#>>'{leaders,2,score}' = '260' and result#>>'{leaders,3,score}' = '260';
   champion_save := champion_save #- '{progress,fighters,2}' #- '{stats,fighters,2}';
   assert public.jq_account('save', champion_session || champion_save || '{"version":3}'::jsonb) = '{"version":4}'::jsonb;
@@ -260,12 +279,12 @@ begin
   assert public.jq_game('leaderboard', boosted)#>>'{leaders,0,score}' = '1090';
 
   -- Each new belt resets the displayed stripes, independent of score credits.
-  for n in 0..16 loop
+  for n in 0..20 loop
     update jq.players set score_stats = jsonb_set(score_stats, '{fighters,0,rank}', to_jsonb(n))
       where user_id = champion;
     entry := public.jq_game('leaderboard', board)#>'{leaders,0}';
-    assert entry->>'belt' = (array['white','blue','purple','brown','black'])[1 + n / 4];
-    assert (entry->>'stripes')::integer = n % 4;
+    assert entry->>'belt' = (array['white','blue','purple','brown','black'])[1 + n / 5];
+    assert (entry->>'stripes')::integer = n % 5;
   end loop;
 end;
 $test$;

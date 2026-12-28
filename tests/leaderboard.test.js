@@ -15,7 +15,7 @@ const points = stats => Object.entries(weights).reduce((sum, [key, value]) => su
 const blue = moves.filter(move => move.belt === 'blue' && !move.preview && hasRotoEdgeAnimation(move)).map(move => move.id);
 const learned = ids => Object.fromEntries(ids.map(id => [id, 5]));
 const finish = (fighter, mode, won = true, opponent) => withMatchResult(
-  fighter, { finished: true, matchPlayerWins: won }, mode, 1, promotionChallenge(fighter, opponent),
+  fighter, { finished: true, matchPlayerWins: won }, mode, 1, promotionChallenge(fighter, opponent), opponent,
 );
 const blueRival = { id: 'blue-rival', belt: 'blue' };
 const purpleRival = { id: 'purple-rival', belt: 'purple' };
@@ -23,10 +23,10 @@ const purpleRival = { id: 'purple-rival', belt: 'purple' };
 test('breakdowns reconcile with the published weights, including starters and zero-weight bonuses', () => {
   const [gus] = loadState().fighters;
   const seed = statsFor(gus);
-  assert.deepEqual(Object.values(scoreCounts(seed, weights, 0)), Array(9).fill(0));
+  assert.deepEqual(Object.values(scoreCounts(seed, weights, 0)), Array(10).fill(0));
   const played = statsFor(finish(gus, 'legendary'));
   assert.deepEqual(scoreCounts(played, { ...weights, win: 0 }, 30), {
-    belt: 0, stripe: 0, match: 1, win: 1, traditional: 0, legendary: 1, rep: 0, learned: 0, mastered: 0,
+    belt: 0, stripe: 0, match: 1, win: 1, traditional: 0, legendary: 1, rivalDifficulty: 0, rep: 0, learned: 0, mastered: 0,
   });
   assert.equal(scoreCounts(played, weights, 30), null, 'never display a mismatched total');
   for (const count of [-1, null, undefined, 1.5, '1', Number.MAX_SAFE_INTEGER + 1]) {
@@ -62,6 +62,39 @@ test('finishes pay for participation and add successively larger bonuses for win
   }
   const mixed = finish(createFighter({ matches: 7, wins: 4, losses: 3 }), 'legendary');
   assert.equal(points(statsFor(mixed)), 8 * 20 + 5 * 5 + 10, 'only the new win gets a mode bonus');
+});
+
+test('rival bonuses increase at every level and reprice just the winning fighter’s recorded levels', () => {
+  const [gus, ryon] = loadState().fighters;
+  for (let difficulty = 20; difficulty <= 98; difficulty++) {
+    const opponent = { ...blueRival, difficulty };
+    assert.equal(points(statsFor(finish(gus, 'easy', true, opponent))), 25 + difficulty - 20);
+    assert.equal(points(statsFor(finish(gus, 'legendary', false, opponent))), 20);
+  }
+  const opponent = { ...blueRival, difficulty: 83 };
+  const first = finish(gus, 'legendary', true, opponent);
+  opponent.difficulty = 98;
+  assert.equal(points(statsFor(first)), 98);
+  const [a, b] = rowsFor(finish(first, 'easy', true, opponent), ryon);
+  assert.deepEqual([a.rivalDifficulty, b.rivalDifficulty], [141, 0]);
+  for (const rate of [0, 1, 3]) {
+    const custom = { ...weights, rivalDifficulty: rate };
+    assert.equal(scoreCounts(a, custom, 60 + 141 * rate).rivalDifficulty, 141);
+    assert.equal(scoreCounts(b, custom, 0).rivalDifficulty, 0);
+  }
+});
+
+test('rival credit is limited by non-starter wins and optional for legacy saves', () => {
+  const [gus] = loadState().fighters;
+  assert.equal(validRecord({ ...gus, rivalDifficultyWon: 1 }), false);
+  const win = finish(gus, 'traditional', true, { ...blueRival, difficulty: 98 });
+  assert.equal(validRecord(win), true);
+  for (const rivalDifficultyWon of [-1, 79, '1', null, 1.5, Number.MAX_SAFE_INTEGER]) {
+    assert.equal(validRecord({ ...win, rivalDifficultyWon }), false);
+  }
+  delete win.rivalDifficultyWon;
+  assert.equal(validRecord(win), true);
+  assert.equal(points(statsFor(win)), 30);
 });
 
 test('mode counters must be known, nonnegative whole wins within the earned record', () => {

@@ -46,6 +46,7 @@
 }
 .app-shell.jq-game .leaderboard-settings input[type="number"]:invalid { border-color: #ffa5ab; }
 .leaderboard-win-preview { min-height: 44px; }
+.leaderboard-win-preview strong { flex-basis: 100%; }
 @container (max-width: 45rem) {
   .leaderboard-settings-groups { grid-template-columns: minmax(0, 1fr); }
 }

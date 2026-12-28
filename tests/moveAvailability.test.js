@@ -372,6 +372,7 @@ test('leaderboard scoring defaults on legacy saves and requires complete, ordere
   for (const leaderboardWeights of [
     null, false, '20', [], {}, missingStripe, { ...missingStripe, other: stripe }, { ...defaults, extra: 2 },
     ...[-1, maxLeaderboardWeight + 1, 1.5, '20', true, null].map(rep => ({ ...defaults, rep })),
+    ...[-1, maxLeaderboardWeight + 1, 1.5, '20', true, null].map(rivalDifficulty => ({ ...defaults, rivalDifficulty })),
     { ...defaults, traditional: 0 }, { ...defaults, legendary: defaults.traditional },
     { ...defaults, legendary: defaults.traditional - 1 },
   ]) {
@@ -389,6 +390,23 @@ test('leaderboard scoring defaults on legacy saves and requires complete, ordere
   assert.equal(legacy.status, 200);
   assert.deepEqual(legacy.body, { ...draft, version: 2, defaultArenaMode: 'legendary' });
   assert.deepEqual((await send('GET')).body, legacy.body);
+});
+
+test('older admin editors preserve the published rival bonus, including zero', async () => {
+  const { send, code } = settingsFixture();
+  const { token } = (await send('POST', { code })).body;
+  const { rivalDifficulty, ...legacy } = { ...defaultLeaderboardWeights, belt: 670 };
+  assert.equal(rivalDifficulty, 1);
+  assert.deepEqual(storedLeaderboardWeights({ leaderboardWeights: legacy }), { ...legacy, rivalDifficulty: 1 });
+  let snapshot = (await send('GET')).body;
+  for (const rate of [3, 0]) {
+    const published = await send('PUT', { ...snapshot, leaderboardWeights: { ...legacy, rivalDifficulty: rate } }, token);
+    assert.equal(published.status, 200);
+    const older = await send('PUT', { ...published.body, leaderboardWeights: { ...legacy, belt: 700 } }, token);
+    assert.equal(older.status, 200);
+    snapshot = (await send('GET')).body;
+    assert.deepEqual(snapshot.leaderboardWeights, { ...legacy, belt: 700, rivalDifficulty: rate });
+  }
 });
 
 test('a later Pages release can add move switches without another settings deployment', async () => {

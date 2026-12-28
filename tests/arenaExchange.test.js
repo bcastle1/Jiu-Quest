@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { allMoves, positionLabels } from '../src/data/curriculum.js';
 import { hasRotoEdgeAnimation } from '../src/data/rotoEdge.js';
-import { defaultAdminSettings as settings, withMatchResult } from '../src/storage.js';
+import { createFighter, defaultAdminSettings as settings, withMatchResult } from '../src/storage.js';
 import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
 import { exchangeCall, moveCall } from '../src/arena/matchCalls.js';
 import { matchIntroduction, presentCombat } from '../src/arena/matchText.js';
 import { npcResponses, playerOptions } from '../src/arena/positionActions.js';
-import { scoreMove, settleExchange } from '../src/arena/exchange.js';
+import { scoreMove, scoreNpc, settleExchange } from '../src/arena/exchange.js';
 import { resolveArenaClipPlayback } from '../src/unreal/techniqueIds.js';
 
 const byId = id => allMoves.find(move => move.id === id);
@@ -26,6 +26,18 @@ const continueWithBasic = (current, id, options) => {
   assert.equal(action.steps, undefined);
   return settleExchange({ ...current, phase: 'selecting' }, { ...turn, ...options, action });
 };
+
+test('Arena resistance retains its original belt defaults and explicit ratings, independent of leaderboard limits', () => {
+  const resistance = rival => scoreNpc({ current: { npc: rival }, settings, variance: 0 }).total;
+  for (const [belt, base] of Object.entries({ white: 42, blue: 58, purple: 70, brown: 80, black: 90 })) {
+    const guest = { belt, promotionGuest: true };
+    assert.equal(resistance(guest), base);
+    const record = withMatchResult(createFighter(), { finished: true, matchPlayerWins: true }, 'easy', 1, null, guest);
+    assert.equal(record.rivalDifficultyWon, base - 20);
+  }
+  assert.equal(resistance({}), 44);
+  for (const difficulty of [0, 20, 73, 98, 100]) assert.equal(resistance({ belt: 'purple', difficulty }), difficulty);
+});
 
 // Use the real chooser and scoring path. A correct order earns exactly 70%
 // or exceeds the 100% cap, independent of the technique's category.
@@ -88,7 +100,7 @@ test('ties without a unique defense preserve the pose and roles, award nothing a
         'matchPlayerWins', 'winningTechniqueName', 'startedFrom', 'move', 'defense']) assert.equal(result[key], null, key);
       assert.equal(exchangeCall(result), null);
       assert.equal(resolveArenaClipPlayback(result), null);
-      assert.equal(withMatchResult(fighter, result, 'easy', 1), fighter);
+      assert.equal(withMatchResult(fighter, result, 'easy', 1, null, after.npc), fighter);
       assert.deepEqual([after.playerExchanges, after.npcExchanges, after.round], [2, 3, 7]);
       assert.equal(after.phase, 'result');
       assert.equal(after.active, true);
@@ -446,6 +458,9 @@ test('giving up mount opens guard submissions from the first exchange without gr
   const finish = submit(after, byId('triangle-choke'), { unlockedMoves });
   assert.equal(finish.result.matchPlayerWins, true);
   assert.equal(finish.position, 'guard-bottom');
+  const record = createFighter();
+  assert.equal(withMatchResult(record, after.result, 'traditional', 1, null, after.npc), record);
+  assert.equal(withMatchResult(record, finish.result, 'traditional', 2, null, finish.npc).rivalDifficultyWon, 22);
 });
 
 test('guard break has a flat 50% chance and seats the opponent for either follow-up', () => {

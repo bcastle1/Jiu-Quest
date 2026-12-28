@@ -4,6 +4,7 @@ import { getBeltStatus, migrateEarnedBelt } from '../src/beltProgress.js';
 import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { minRivalDifficulty, maxRivalDifficulty } from '../src/rivalDifficulty.js';
 import { emblemAssets, safeHexColor } from '../src/unreal/athlete.js';
 import { defaultNameFilter } from '../src/nameModeration.js';
 
@@ -72,11 +73,15 @@ export function validRecord(fighter) {
   // Curriculum updates can add lessons to a previously completed path.
   // getBeltStatus limits the scored rank to the still-complete paths.
   if (earnedBelt !== undefined && !BELTS.includes(earnedBelt)) return false;
+  const earnedWins = Math.max(0, wins - (baseline(fighter)?.wins ?? 0));
+  const { rivalDifficultyWon } = fighter;
+  if (rivalDifficultyWon !== undefined && (!Number.isSafeInteger(rivalDifficultyWon) || rivalDifficultyWon < 0
+      || rivalDifficultyWon > earnedWins * (maxRivalDifficulty - minRivalDifficulty))) return false;
   if (winsByMode === undefined) return true;
   return winsByMode !== null && typeof winsByMode === 'object' && !Array.isArray(winsByMode)
     && Object.keys(winsByMode).length === arenaModes.length
     && arenaModes.every(mode => Number.isSafeInteger(winsByMode[mode]) && winsByMode[mode] >= 0)
-    && Object.values(winsByMode).reduce((sum, n) => sum + n, 0) <= Math.max(0, wins - (baseline(fighter)?.wins ?? 0));
+    && Object.values(winsByMode).reduce((sum, n) => sum + n, 0) <= earnedWins;
 }
 
 // Cache counts for each fighter. The database applies the current published
@@ -95,7 +100,7 @@ function fighterStats(fighter, filter) {
     profile: { ...uniform(fighter), cleanReps: 0, techniques: {} },
     rank, stripe: Math.max(0, earnedStripes - starter.earnedStripes),
     belt: Math.max(0, promotions - starter.promotions),
-    match: 0, win: 0, traditional: 0, legendary: 0, rep: 0, learned: 0, mastered: 0,
+    match: 0, win: 0, traditional: 0, legendary: 0, rivalDifficulty: 0, rep: 0, learned: 0, mastered: 0,
   };
   if (validRecord(fighter)) {
     // Count settled results only, and leave starter matches out of every bonus.
@@ -103,6 +108,7 @@ function fighterStats(fighter, filter) {
     stats.win = Math.max(0, fighter.wins - (credit?.wins ?? 0));
     stats.traditional = fighter.winsByMode?.traditional ?? 0;
     stats.legendary = fighter.winsByMode?.legendary ?? 0;
+    stats.rivalDifficulty = fighter.rivalDifficultyWon ?? 0;
   }
   for (const { id } of allMoves) {
     const reps = fighter.progress[id];

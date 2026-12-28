@@ -7,6 +7,7 @@ import { allMoves } from '../src/data/curriculum.js';
 import { pairedStudies } from '../src/data/rotoEdge.js';
 import { getArenaPositionLabel, getArenaSnapshot, getPositionForSide } from '../src/arena/outcome.js';
 import { techniqueMap } from '../src/arena/techniqueMap.js';
+import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
 
 const code = randomBytes(18).toString('hex');
 const salt = randomBytes(16).toString('hex');
@@ -325,9 +326,10 @@ async function device(mobile = false, fixture) {
     if (url.pathname !== '/move-availability') return route.continue();
     if (fixture) return route.fulfill({ json: { version: 0, availability: fixture.availability } });
     if (request.method() === 'PUT') {
-      const { availability, arenaSeconds = published.arenaSeconds, defaultArenaMode = published.defaultArenaMode, version } = request.postDataJSON();
+      const { availability, arenaSeconds = published.arenaSeconds, defaultArenaMode = published.defaultArenaMode,
+        leaderboardWeights = published.leaderboardWeights, version } = request.postDataJSON();
       if (version !== published.version) return route.fulfill({ status: 409 });
-      published = { availability, arenaSeconds, defaultArenaMode, version: version + 1 };
+      published = { availability, arenaSeconds, defaultArenaMode, leaderboardWeights, version: version + 1 };
     }
     return route.fulfill({ json: published });
   });
@@ -356,13 +358,49 @@ async function device(mobile = false, fixture) {
   return { page, go, toggle, admin, publish };
 }
 
-try {
-  await server.listen();
-  browser = await chromium.launch({
-    args: ['--enable-unsafe-swiftshader'],
-    channel: process.env.JIUQUEST_BROWSER_CHANNEL,
-    executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE,
-  });
+async function checkRivalBonus() {
+  // A nine-factor save should keep its custom values when the bonus is introduced.
+  const legacy = { ...defaultLeaderboardWeights, belt: 650 };
+  delete legacy.rivalDifficulty;
+  published = { availability: {}, version: 0, leaderboardWeights: legacy };
+  const { page, admin, publish } = await device();
+  await admin();
+  const bonus = page.getByRole('spinbutton', { name: 'Rival bonus per level above 20', exact: true });
+  const publishButton = page.getByRole('button', { name: 'Publish changes' });
+  const preview = page.locator('.leaderboard-win-preview');
+  async function checkPreview(extra) {
+    const text = (await preview.textContent()).replace(/\s+/g, ' ');
+    for (const label of ['Difficulty 83 adds ' + extra + ' points', 'Easy ' + (25 + extra),
+      'Traditional ' + (30 + extra), 'Legendary ' + (35 + extra)]) {
+      assert.ok(text.includes(label), 'Win preview should show ' + label);
+    }
+  }
+  assert.equal(await bonus.inputValue(), '1');
+  await checkPreview(63);
+  for (const invalid of ['', '-1', '1.5', '10001']) {
+    await bonus.fill(invalid);
+    assert.ok(await publishButton.isDisabled(), 'Reject invalid rival bonus: ' + invalid);
+  }
+  await bonus.fill('0');
+  assert.ok(await publishButton.isEnabled(), 'Zero can disable the bonus');
+  await bonus.fill('3');
+  await checkPreview(189);
+  assert.equal(published.version, 0);
+  await publish();
+  assert.deepEqual(published.leaderboardWeights, { ...legacy, rivalDifficulty: 3 });
+  await page.reload();
+  await admin();
+  assert.equal(await bonus.inputValue(), '3');
+  await checkPreview(189);
+  await page.getByRole('button', { name: 'Restore scoring defaults' }).click();
+  assert.equal(await bonus.inputValue(), '1');
+  await checkPreview(63);
+  await publish();
+  assert.deepEqual(published.leaderboardWeights, defaultLeaderboardWeights);
+  await page.close();
+}
+
+async function checkAvailability() {
   await checkChartParity();
   const starter = await device(false, { fresh: true, availability: {} });
   await starter.page.locator('.fighter-select strong').filter({ hasText: /^Gus$/ }).waitFor();
@@ -586,8 +624,23 @@ try {
   await page.locator('.combat-moves button').filter({ hasText: punch }).click();
   await checkTimer(page, 12);
   await page.clock.resume();
+  await page.close();
+  await phone.page.close();
   assert.deepEqual(errors, []);
   console.log('Arena chains, submissions, move availability, defaults and timers passed using a local publisher, desktop Chromium and touch emulation.');
+}
+
+try {
+  await server.listen();
+  browser = await chromium.launch({
+    args: ['--enable-unsafe-swiftshader'],
+    channel: process.env.JIUQUEST_BROWSER_CHANNEL,
+    executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE,
+  });
+  if (!process.argv.includes('--rival-bonus-only')) await checkAvailability();
+  await checkRivalBonus();
+  assert.deepEqual(errors, []);
+  console.log('Rival bonus validation, publishing, reload and restore passed using a local publisher.');
 } finally {
   await browser?.close();
   await server.close();
