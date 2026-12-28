@@ -16,7 +16,7 @@ function Confetti() {
   </div>;
 }
 
-export default function ArenaVictory({ athlete, belt, side, name, technique, moveId, autoPlay, voice, onVoiceChange }) {
+export default function ArenaVictory({ athlete, belt, stripes, side, name, technique, moveId, autoPlay, voice, onVoiceChange }) {
   const { winner, text, src, useDevice } = victoryCall({ name, side, moveId, technique });
   const look = studyLook(athlete, side);
   const canvas = useRef(null);
@@ -73,7 +73,7 @@ export default function ArenaVictory({ athlete, belt, side, name, technique, mov
         <Confetti key={replay} />
         <div className="victory-cast" aria-hidden="true">
           {status === 'portrait'
-            ? <UnrealAthlete fighter={athlete} belt={belt} transparent handsOnHips />
+            ? <UnrealAthlete fighter={athlete} belt={belt} stripes={stripes} transparent handsOnHips />
             : <canvas key={look + replay} ref={canvas} data-face={look.split('.')[0]} />}
         </div>
         <div className="victory-copy">

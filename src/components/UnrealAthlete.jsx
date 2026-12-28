@@ -91,12 +91,12 @@ function useAthletePicture(wanted, handsOnHips) {
 // fighter. The browser adds the gi layers to the base; see
 // src/unreal/athlete.js for the arithmetic and src/unreal/athleteHeads.js for
 // the head.
-export default function UnrealAthlete({ fighter, belt = 'white', className = '', label, transparent = false, handsOnHips = false }) {
+export default function UnrealAthlete({ fighter, belt = 'white', stripes = fighter?.stripes, className = '', label, transparent = false, handsOnHips = false }) {
   const wanted = athleteHeadPicture(fighter);
   if (wanted.portrait) {
     return <PresetPortrait picture={wanted} name={label || fighter?.name} className={className} />;
   }
-  return <LayeredAthlete fighter={fighter} belt={belt} className={className} label={label} wanted={wanted} transparent={transparent} handsOnHips={handsOnHips} />;
+  return <LayeredAthlete fighter={fighter} belt={belt} stripes={stripes} className={className} label={label} wanted={wanted} transparent={transparent} handsOnHips={handsOnHips} />;
 }
 
 function PresetPortrait({ picture, name, className }) {
@@ -137,7 +137,23 @@ function AthleteOutline() {
   </>;
 }
 
-function LayeredAthlete({ fighter, belt, className, label, wanted, transparent, handsOnHips }) {
+// Both front renders have the same hanging belt end. Follow its curved
+// edges in the original 900 × 1760 frame, underneath the hands and sleeves.
+function RankTape({ stripes }) {
+  const count = Math.min(4, Math.trunc(stripes ?? 0));
+  if (!(count > 0)) return null;
+  return (
+    <svg className="athlete-rank-tape" viewBox="0 0 900 1760" aria-hidden="true" data-stripes={count}>
+      <path fill="#11141a" d="M427 871 Q455 866 480 853 Q492 908 494 943 Q465 956 441 973 Q434 911 427 871Z" />
+      {Array.from({ length: count }, (_, i) => (
+        <path key={i} fill="#f7f3e9" transform={`translate(${i * 2.6} ${i * 19})`}
+          d="M430 886 Q458 880 484 868 L486 880 Q460 892 432 898Z" />
+      ))}
+    </svg>
+  );
+}
+
+function LayeredAthlete({ fighter, belt, stripes, className, label, wanted, transparent, handsOnHips }) {
   const giFit = useId();
   const { shown, pose, changing, attempt } = useAthletePicture(wanted, handsOnHips);
   // Until the first picture is decided, the wanted one loads in place, unseen.
@@ -204,6 +220,7 @@ function LayeredAthlete({ fighter, belt, className, label, wanted, transparent, 
       {layer('jacket')}
       {layer('pants')}
       {layer('belt')}
+      <RankTape stripes={stripes} />
       {pose && <ProfileArms pose={pose} fighter={fighter} jacket={colors.jacket} />}
       <JacketPatch fitted={fitted} emblem={fighter?.emblem} jacketColor={colors.jacket} />
       {picture.hair && <img key={`hair-${attempt}`} className="unreal-athlete-hair" src={picture.hair.url} alt="" style={picture.hair.style} draggable={false} onLoad={settle('hair')} onError={settle('hair')} />}
@@ -233,7 +250,7 @@ export function UnrealAthleteStage({ fighter, beltStatus, className = '', auraCo
   }
   return (
     <div className={`profile-art unreal-athlete-stage ${onMat ? 'has-floor' : ''} ${className}`.replace(/\s+/g, ' ').trim()} style={{ '--athlete-aura': auraColor }}>
-      <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="unreal-athlete-stage-figure" handsOnHips={handsOnHips} />
+      <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} className="unreal-athlete-stage-figure" handsOnHips={handsOnHips} />
       <span className="unreal-athlete-floor-files" hidden>
         <img src={UNREAL_ATHLETE_FLOOR.picture.url} alt="" onLoad={settle('picture')} onError={settle('picture')} />
         <img src={UNREAL_ATHLETE_FLOOR.silhouette.url} alt="" onLoad={settle('silhouette')} onError={settle('silhouette')} />

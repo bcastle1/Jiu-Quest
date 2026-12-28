@@ -411,6 +411,7 @@
    and lost its right edge. Found in review. */
 @media (min-width: 981px) and (max-width: 1120px) {
   .app-shell.jq-game .player-track-select { min-width: 0; }
+  .app-shell.jq-game .fighter-select small { font-size: .73rem; }
 }
 
 /* At 980 pixels and below the tab bar is fixed over the page, and a browser

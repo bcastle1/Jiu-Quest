@@ -379,6 +379,7 @@ export default function CombatArenaView({
                 onVoiceChange={announcer?.setEnabled}
                 athlete={combat.result.matchPlayerWins ? fighter : opponent}
                 belt={combat.result.matchPlayerWins ? beltStatus.belt : opponent.belt}
+                stripes={combat.result.matchPlayerWins ? beltStatus.stripes : opponent.stripes}
                 side={combat.result.matchPlayerWins ? "fighter" : "opponent"}
                 name={combat.result.winnerName}
                 technique={combat.result.winningTechniqueName}

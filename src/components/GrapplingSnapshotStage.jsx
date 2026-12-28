@@ -5,7 +5,7 @@ import { positionPose } from '../arena/continuity.js';
 import { studyPair } from '../unreal/studyCast.js';
 import { getArenaAppearanceKey, renderArenaAppearance } from '../arena/appearance.js';
 import { usesUnrealAthlete } from '../unreal/athlete.js';
-import { athleteFace } from '../unreal/athleteHeadOptions.js';
+import { athleteFace, athleteHeadOf, usesPresetHair } from '../unreal/athleteHeadOptions.js';
 import { selectedAthleteSkinTone } from '../unreal/athleteSkin.js';
 import { needsStandingFacialHair } from '../unreal/standingFacialHair.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
@@ -16,13 +16,16 @@ import { chooseUnrealPositionStill } from '../unreal/positionStills.js';
 import UnrealPositionStill, { useUnrealPositionStill } from './UnrealPositionStill.jsx';
 import './GrapplingSnapshotStage.css';
 
-const hasCustomSkinOrBeard = athlete => usesUnrealAthlete(athlete) && Boolean(selectedAthleteSkinTone(athlete) || needsStandingFacialHair(athlete));
+const needsStandingLayers = athlete => usesUnrealAthlete(athlete) && Boolean(
+  selectedAthleteSkinTone(athlete) || needsStandingFacialHair(athlete) ||
+  (!usesPresetHair(athlete) && athleteHeadOf(athlete).hair === 'shaved')
+);
 
 function AthleteKey({ athlete, role, player }) {
   const unreal = usesUnrealAthlete(athlete);
   const portrait = unreal && athleteFace(athlete.athleteFace).portrait;
   return <div className="snapshot-athlete">
-    {unreal && (!portrait || athlete.athleteHairStyled || hasCustomSkinOrBeard(athlete)
+    {unreal && (!portrait || athlete.athleteHairStyled || needsStandingLayers(athlete)
       ? <span className="mini-portrait snapshot-preset-portrait" aria-hidden="true"><UnrealAthlete fighter={athlete} /></span>
       : <img className="snapshot-preset-portrait" src={portrait} alt="" />)}
     <span className="snapshot-kit" aria-hidden="true"><i style={{ background: athlete.giTop }} /><i style={{ background: athlete.giPants }} /></span>
@@ -141,7 +144,7 @@ function PositionPicture({ state, fighter, opponent, fighterBelt, opponentBelt, 
   // of its files cannot load, and for every position Unreal has not rendered.
   // A caller whose words describe the classic picture turns the stills off.
   const unreal = unrealStills && !mixedStanding && usesUnrealAthlete(fighter) ? chooseUnrealPositionStill(snapshot) : null;
-  const composedStanding = mixedStanding || (Boolean(unreal) && (hasCustomSkinOrBeard(lead) || hasCustomSkinOrBeard(other)));
+  const composedStanding = mixedStanding || (Boolean(unreal) && (needsStandingLayers(lead) || needsStandingLayers(other)));
   const castKey = composedStanding ? JSON.stringify({ fighter: lead, opponent: other, fighterBelt: leadBelt, opponentBelt: otherBelt }) : '';
   const renderKey = `${sceneKey}-${attempt}-${replay}-${castKey}`;
   const stillStatus = useUnrealPositionStill(composedStanding ? null : unreal?.still ?? null, lead, other);

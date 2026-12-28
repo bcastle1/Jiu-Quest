@@ -1096,7 +1096,7 @@ function Header({
         <MiniPortrait fighter={fighter} beltStatus={beltStatus} />
         <span>
           <strong>{fighter.name}</strong>
-          <small>{beltLabels[beltStatus.belt]}</small>
+          <small>{rankLabel(beltStatus)}</small>
         </span>
         <select
           aria-label="Active fighter"
@@ -1213,7 +1213,7 @@ function Dashboard({
                 <MiniPortrait fighter={item} beltStatus={getBeltStatus(item)} />
                 <span>
                   <strong>{item.name}</strong>
-                  <small>{beltLabels[getBeltStatus(item).belt]}</small>
+                  <RosterRank rank={getBeltStatus(item)} />
                 </span>
                 {item.id === fighter.id ? <Check size={18} /> : null}
               </button>
@@ -1253,7 +1253,7 @@ function Dashboard({
         >
           <div className="dojo-backdrop" />
           <div className="hero-athlete" aria-hidden="true">
-            <UnrealAthlete fighter={fighter} belt={beltStatus.belt} handsOnHips />
+            <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} handsOnHips />
           </div>
           <div className="hero-content">
             <span className="dashboard-kicker">JiuQuest Platform</span>
@@ -1271,7 +1271,7 @@ function Dashboard({
                 <em>{arenaMoveCount}</em>
               </span>
               <span>
-                <small>Rank path</small>
+                <small>{stripeLabel(beltStatus.stripes) || "Rank path"}</small>
                 <em>{beltLabels[beltStatus.belt]}</em>
               </span>
             </div>
@@ -1311,7 +1311,7 @@ function Dashboard({
         <div className="rank-card panel">
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           <div>
-            <h2>{beltLabels[beltStatus.belt]}</h2>
+            <h2>{rankLabel(beltStatus)}</h2>
             <p>{blue.total === beltStatus.blueTotal ? beltStatus.next : 'Current Training progress'}</p>
             {blue.total > 0 && <ProgressBar value={blue.percent} label={`${blue.learned}/${blue.total} Blue Belt Path`} />}
           </div>
@@ -1394,7 +1394,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
             <p>{fighter.country} - {fighter.stance}</p>
           </div>
           <div className="profile-art-tags">
-            <span>{beltLabels[beltStatus.belt]}</span>
+            <span>{rankLabel(beltStatus)}</span>
           </div>
         </div>
       </div>
@@ -1442,7 +1442,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
         </div>
 
         <div className={giPreview ? "gi-colors with-athlete" : "gi-colors"}>
-          {giPreview && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="gi-colors-athlete" label="Gi color preview" handsOnHips />}
+          {giPreview && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} className="gi-colors-athlete" label="Gi color preview" handsOnHips />}
           <Swatches label="Gi Jacket" value={fighter.giTop} options={customizationOptions.giColors} onChange={(giTop) => updateFighter({ giTop })} />
           <Swatches label="Gi Pants" value={fighter.giPants} options={customizationOptions.giColors} onChange={(giPants) => updateFighter({ giPants })} />
         </div>
@@ -1667,7 +1667,7 @@ function Training({
           )}
         </div>
         <div className="belt-mini">
-          <UnrealAthlete fighter={fighter} belt={beltStatus.belt} className="mini-fighter" />
+          <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} className="mini-fighter" />
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
         </div>
       </div>
@@ -1684,7 +1684,7 @@ function RankPortrait({ fighter, beltStatus }) {
       <img className="rank-wall" src={studioUrl} alt="" onError={() => setFailed(true)} />
       <div className="rank-mat" aria-hidden="true" />
       <div className="rank-athlete">
-        <UnrealAthlete fighter={fighter} belt={beltStatus.belt} transparent handsOnHips />
+        <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} transparent handsOnHips />
       </div>
     </div>
   );
@@ -1708,7 +1708,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
           <p>{blue.total === beltStatus.blueTotal ? beltStatus.next : 'Rank reflects the full curriculum. Progress below covers visible techniques.'}</p>
           <div className="profile-art-tags">
             <span>{fighter.country}</span>
-            <span>{beltLabels[beltStatus.belt]}</span>
+            <span>{rankLabel(beltStatus)}</span>
           </div>
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           {blue.total > 0 && <ProgressBar value={blue.percent} label={`${blue.learned}/${blue.total} blue-belt techniques learned`} />}
@@ -2382,14 +2382,26 @@ function MiniPortrait({ fighter, beltStatus }) {
   );
 }
 
+function stripeLabel(stripes) {
+  return stripes ? `${stripes} ${stripes === 1 ? "stripe" : "stripes"}` : "";
+}
+
+function rankLabel({ belt, stripes }) {
+  return [beltLabels[belt], stripeLabel(stripes)].filter(Boolean).join(" · ");
+}
+
+function RosterRank({ rank }) {
+  return <small>{beltLabels[rank.belt]}{rank.stripes > 0 && <span className="roster-stripes">{stripeLabel(rank.stripes)}</span>}</small>;
+}
+
 function Belt({ belt, stripes = 0 }) {
   return (
     <span className={`belt-rank belt-${belt}`} role="img" aria-label={`${beltLabels[belt]}, ${stripes} stripe${stripes === 1 ? "" : "s"}`}>
       <span className="belt-wrap" style={{ background: beltColors[belt] }}>
         <i />
-        {Array.from({ length: stripes }).map((_, index) => (
-          <b key={index} />
-        ))}
+        {stripes > 0 && <span className="belt-rank-bar">
+          {Array.from({ length: stripes }, (_, index) => <b key={index} />)}
+        </span>}
       </span>
     </span>
   );
@@ -2534,7 +2546,7 @@ function FighterCard({ fighter, beltStatus, reverse = false }) {
       <span>
         <strong>{fighter.name}</strong>
         <small>
-          {beltLabels[beltStatus.belt]} {beltStatus.stripes ? `- ${beltStatus.stripes} stripe` : ""}
+          {rankLabel(beltStatus)}
         </small>
       </span>
     </div>

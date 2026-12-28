@@ -55,6 +55,27 @@ test('Full 3D selects the lesson and matching fallback film for each winner', ()
   }
 });
 
+test('Full 3D gives only the shaved athlete a fitted face and retains their beard and pigment in both roles', () => {
+  const scripts = read('index.html').toString().matchAll(/<script>([\s\S]*?)<\/script>/g);
+  const [, selectTake] = [...scripts].find(([, script]) => script.includes('study-film'));
+  const shaved = { look: 'unreal', athleteFace: 'omari', athleteHair: 'shaved', athleteHairStyled: true,
+    athleteFacialHair: 'goatee', athleteSkinTone: '#f1c6a8' };
+  const groomed = { ...shaved, athleteHairStyled: false, athleteSkinTone: '#120805' };
+  for (const side of ['fighter', 'opponent']) {
+    const [clip] = gameplayClipViews('straight_armlock_mount', side);
+    for (const players of [[shaved, groomed], [groomed, shaved]]) {
+      const { fragment, pair } = clip.appearance(...players);
+      const location = { search: '?performer=' + side, hash: fragment };
+      const window = {}, document = { getElementById: () => ({ setAttribute() {} }) };
+      runInNewContext(selectTake, { URLSearchParams, location, window, document });
+      const expected = pair.map((look, i) => players[i] === shaved ? 'shaved-' + look : look);
+      assert.ok(window.ueExtraArgs.includes('-JQPlayer=' + expected[0]));
+      assert.ok(window.ueExtraArgs.includes('-JQRival=' + expected[1]));
+      assert.equal(window.ueExtraArgs.includes('-JQBlue'), side === 'opponent');
+    }
+  }
+});
+
 test('the compressed Unreal module and each asset match the staged loader hashes', () => {
   const files = JSON.parse(read('wasm-cache.json'));
   for (const asset of JSON.parse(read('wasm-manifest.json'))) {

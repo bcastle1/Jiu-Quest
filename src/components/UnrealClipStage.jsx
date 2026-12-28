@@ -8,8 +8,8 @@ import OpeningOrbitDialog from './OpeningOrbitDialog.jsx';
 import StandingPair from './StandingPair.jsx';
 import TechniqueFaceCanvas from './TechniqueFaceCanvas.jsx';
 import { hasFeminineBody } from '../unreal/athleteBody.js';
-import { renderedAthleteSkinTone, selectedAthleteSkinTone, studioSkinTone } from '../unreal/athleteSkin.js';
-import { classicFacialHair, selectedFacialHair } from '../unreal/facialHair.js';
+import { selectedAthleteSkinTone } from '../unreal/athleteSkin.js';
+import { selectedFacialHair } from '../unreal/facialHair.js';
 import { clipFaceTrack, selectedAnimationFace } from '../unreal/clipFace.js';
 import { CLIP_SPEEDS, PASSING_MOMENT_PATIENCE, clipFrameAt, clipFrameTime, initialPlayback, keepsMoment, nextViewAfterFailure, playbackReducer, scrubberText, shouldPlay, speedLabel, techniqueNote, transportFace } from '../unreal/clipPlayback.js';
 import './UnrealClipStage.css';
@@ -386,10 +386,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
       </div>
       {!settledPosition && <p className="unreal-clip-note" id={noteId}>{clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : ''}{techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion: state.reducedMotion, film })}</p>}
       {orbitOpen && <OpeningOrbitDialog
-        face={chosenFace} rivalFace={rivalFace}
-        whiteTone={cast?.fighter.skin ?? (chosenFace ? renderedAthleteSkinTone(fighter) : studioSkinTone(fighter?.skinTone))}
-        blueTone={cast?.opponent.skin ?? (rivalFace ? renderedAthleteSkinTone(opponent) : studioSkinTone(opponent?.skinTone))}
-        facialHair={classicFacialHair(fighter)} rivalFacialHair={classicFacialHair(opponent)}
+        fighter={fighter} opponent={opponent}
         performerSide={performerSide} triggerRef={orbitTrigger} onDismiss={() => setOrbitOpen(false)}
       />}
     </section>

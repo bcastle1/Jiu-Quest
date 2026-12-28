@@ -1778,16 +1778,19 @@ main {
   transform: rotate(8deg);
 }
 
-.belt-wrap b {
-  position: relative;
-  top: 13%;
-  left: 68%;
-  display: inline-block;
-  width: 0.24rem;
-  height: 72%;
-  margin-left: 0.16rem;
-  border-radius: 2px;
-  background: #111;
+.belt-rank-bar {
+  position: absolute;
+  inset: 0 8% 0 auto;
+  display: flex;
+  gap: 2px;
+  width: 24px;
+  padding-inline: 3px;
+  background: #11141a;
+}
+
+.belt-rank-bar b {
+  width: 3px;
+  background: #f7f3e9;
 }
 
 .progress-bar {

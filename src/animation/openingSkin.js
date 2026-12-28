@@ -60,13 +60,16 @@ function blend(mesh, head, tone) {
     const declarations = 'varying float vNeck;\nuniform mat4 headFromCamera;\nuniform vec3 neckTone;\n';
     shader.fragmentShader = declarations + shader.fragmentShader.replace('#include <normal_fragment_maps>', `
       #include <normal_fragment_maps>
-      // Preserve photographic detail while limiting blue casts in lifted shadows.
+      // Only photographic maps need this adjustment. The wardrobe's vertex
+      // colors already carry the selected pigment and untinted eyes.
+      #ifdef USE_MAP
       vec3 detail = diffuseColor.rgb / max(neckTone, vec3(.0001));
       float light = dot(detail, vec3(.55, .4, .05));
       detail = mix(vec3(light), detail, vec3(.78, .78, .4));
       detail.g = min(detail.g, detail.r + .08);
       detail.b = min(detail.b, min(detail.r + .09, detail.g + .44));
       diffuseColor.rgb = mix(diffuseColor.rgb, neckTone * min(detail, vec3(1.45)), vNeck);
+      #endif
 
       // The opening extends the back of the portrait further into the gi.
       // Keep the shared lighting profile through that extra overlap.
@@ -80,12 +83,23 @@ function blend(mesh, head, tone) {
   };
 }
 
-export function blendOpeningSkin(model, reversed, white, blue, native) {
+export function blendOpeningSkin(model, reversed, white, blue, native, shaved = []) {
   const player = model.getObjectByName(reversed ? 'LowerBody' : 'UpperBody');
   const rival = model.getObjectByName(reversed ? 'UpperBody' : 'LowerBody');
   const tone = midtone(white);
   tint(player, tone);
-  tint(rival, midtone(blue));
+  const rivalTone = midtone(blue);
+  tint(rival, rivalTone);
+
+  if (shaved[1]) {
+    blend(shaved[1], shaved[1].parent, rivalTone);
+    blend(rival, shaved[1].parent, rivalTone);
+  }
+  if (shaved[0]) {
+    blend(shaved[0], shaved[0].parent, tone);
+    blend(player, shaved[0].parent, tone);
+    return;
+  }
 
   const head = model.getObjectByName('SelectedFighterHead');
   // The eyes have a separate primitive sharing the face texture.

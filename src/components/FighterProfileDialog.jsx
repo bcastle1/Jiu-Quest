@@ -62,7 +62,7 @@ export default function FighterProfileDialog({ row, rank, score, onClose }) {
         </button>
       </div>
       <div className="fighter-profile-body">
-        <UnrealAthleteStage fighter={fighter} beltStatus={{ belt }} className="fighter-profile-figure"
+        <UnrealAthleteStage fighter={fighter} beltStatus={{ belt, stripes: row.stripes }} className="fighter-profile-figure"
           auraColor={belt === 'blue' ? '#5496ed' : '#e8c27a'} handsOnHips />
         <div className="fighter-profile-stats">
           <div className="fighter-profile-rank">

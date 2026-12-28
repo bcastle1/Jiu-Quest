@@ -3,6 +3,7 @@ import { classicStandingGroom, standingSourceFighter } from './classicStanceLook
 import { hasFeminineBody } from './athleteBody.js';
 import { drawStandingHandContact, fitStandingRole, standingFitRegions } from './standingBodyFit.js';
 import { eraseStandingBeard, standingBeardErase, standingGroomCut, standingHeadCut } from './standingAnimationAppearance.js';
+import { standingCutImage } from './standingCrown.js';
 
 // A chosen standing pair can supply several registered poses in one loop.
 // Cache the cropped photographed head and its own groom once per neutral view.
@@ -27,7 +28,7 @@ async function prepareHead(neutral, camera, role, fighter, { makeCanvas, loadIma
   const bottom = Math.min(neutral.height, Math.max(...boxes.map(box => box[1]+box[3])));
   const makePatch = () => makeCanvas(right-x, bottom-y);
   async function drawParts(context, parts) {
-    const images = await Promise.all(parts.map(part => loadImage(part.url)));
+    const images = await Promise.all(parts.map(part => standingCutImage(neutral, part.url, loadImage)));
     for (const [i, part] of parts.entries()) {
       const [left,top,w,h] = part.box;
       context.drawImage(images[i], left-x, top-y, w, h);

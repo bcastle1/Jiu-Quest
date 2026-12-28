@@ -9,6 +9,7 @@ import { applyPresentation, bareStandingFighter, composeNamedStance, prepareName
 import { referenceNeckFit, standingShoulderFit } from './standingPoseFit.js';
 import { hasFeminineBody } from './athleteBody.js';
 import { fitStandingRole } from './standingBodyFit.js';
+import { registerStandingCrown, standingCutImage } from './standingCrown.js';
 
 
 export function makeCanvas(width, height) {
@@ -108,22 +109,29 @@ async function drawSelectedSkinAndBeard(context, appearance, camera, role, fight
   if (!transform) return;
   // The studio floor also has warm hues. Use the native exposed-skin, head
   // and ownership mattes to keep each tone on its own fighter.
-  const { width, height } = context.canvas;
-  const region = makeCanvas(width,height).getContext('2d', { willReadFrequently: true });
   const body = await standingExposedBody(camera, role);
-  region.drawImage(body.canvas, ...body.box);
-  for (const cut of standingHeadCut(camera, role, fighter)) {
-    region.drawImage(await loadImage(cut.url), ...cut.box);
+  const owner = await loadImage(appearance.otherMask);
+  function tint(image, [x,y,w,h], grade, scalpRows = 0) {
+    const region = makeCanvas(w,h).getContext('2d', { willReadFrequently: true });
+    region.drawImage(image, 0, 0, w, h);
+    region.globalCompositeOperation = role === 'lead' ? 'destination-out' : 'destination-in';
+    region.drawImage(owner, -x, -y);
+    excludeGroom(region, x, y);
+    region.globalCompositeOperation = 'source-in';
+    region.drawImage(context.canvas, -x, -y);
+    const photo = region.getImageData(0, 0, w, h);
+    tintPortraitSkin(photo.data, grade, scalpRows * w);
+    region.putImageData(photo, 0, 0);
+    return [region.canvas, x, y];
   }
-  region.globalCompositeOperation = role === 'lead' ? 'destination-out' : 'destination-in';
-  region.drawImage(await loadImage(appearance.otherMask), 0, 0);
-  excludeGroom(region, 0, 0);
-  region.globalCompositeOperation = 'source-in';
-  region.drawImage(context.canvas, 0, 0);
-  const photo = region.getImageData(0, 0, width, height);
-  tintPortraitSkin(photo.data, transform);
-  region.putImageData(photo, 0, 0);
-  context.drawImage(region.canvas, 0, 0);
+  // Both regions sample the original photograph, including at the throat.
+  // Named poses read the wrists here to match their hands and feet.
+  const [head] = standingHeadCut(camera, role, fighter);
+  const bare = fighter.athleteHair === 'shaved' && !transferredHair && !grooms.length;
+  // The highest brow in either camera is 54 pixels below the shaved cut.
+  const face = tint(await loadImage(head.url), head.box, transform, bare ? 52 : 0);
+  context.drawImage(...tint(body.canvas, body.box, portraitSkin(fighter, true)));
+  context.drawImage(...face);
 }
 
 export async function drawNeutral(camera, cast, loadImage = loadStanceImage) {
@@ -162,6 +170,7 @@ export async function drawNeutral(camera, cast, loadImage = loadStanceImage) {
   await drawOverlays(context, picture.hairs, loadImage);
   for (const [role, fighter] of roles) {
     if (fighter?.look !== 'unreal') await applyClassicStanceLook(surface, { camera, role, fighter, loadImage });
+    else await registerStandingCrown(surface, camera, role, fighter, { makeCanvas, loadImage });
   }
   return surface;
 }
@@ -222,7 +231,7 @@ export function createStanceWardrobe(cast) {
       const cut = standingHeadCut(shot.camera, role, fighter);
       const shaved = standingBeardErase(shot.camera, role, fighter);
       const head = shaved ? makeCanvas(studio.width, studio.height).getContext('2d') : ctx;
-      for (const part of cut) head.drawImage(await loadImage(part.url), ...part.box);
+      for (const part of cut) head.drawImage(await standingCutImage(studio, part.url, loadImage), ...part.box);
       if (shaved) {
         await eraseStandingBeard(head, shaved, standingGroomCut(shot.camera, role, fighter), { loadImage, makeCanvas });
         ctx.drawImage(head.canvas, 0, 0);

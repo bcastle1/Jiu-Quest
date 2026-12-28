@@ -1,5 +1,5 @@
-import { BufferAttribute, MathUtils, SkinnedMesh, Vector3 } from 'three';
-import { fitOpeningNeck } from './openingNeck.js';
+import { BufferAttribute, MathUtils, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
+import { fitOpeningBody, fitOpeningNeck } from './openingNeck.js';
 
 // The mounted study's scalp ellipsoid in glTF bind space (Y up, metres).
 export const scalpCenter = new Vector3(0, 1.642, -.332);
@@ -32,14 +32,41 @@ export function weightOpeningHair(position, joints, weights, portrait = false) {
   }
 }
 
-// Custom faces are parented to the animated head. Move just their hair
-// cards to the same skin as the native cuts.
-export function fitOpeningHair(model) {
+// The opening has the same body and head joints as the technique. The
+// wardrobe head already contains the shaved scalp, eyes, beard and neck.
+function fitShavedHead(body, geometry, collar) {
+  const bind = body.skeleton.boneInverses[54].clone().invert();
+  fitOpeningBody(body, bind);
+  // Both roles use identical body vertices. The cast wrapper supplies the
+  // player's trimmed triangles, removing the built-in head above the collar.
+  body.geometry.setIndex(collar);
+  const portrait = new SkinnedMesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: .86 }));
+  portrait.bind(body.skeleton, bind);
+  body.skeleton.bones[54].add(portrait);
+  return portrait;
+}
+
+export function fitOpeningHair(model, shaved = []) {
   const face = model.getObjectByName('SelectedFighterHead');
-  if (!face) return;
-  const body = ['UpperBody', 'LowerBody'].map(name => model.getObjectByName(name))
-    .find(node => node.skeleton.bones[54] === face.parent);
-  if (!body || !body.skeleton.bones[0].name.endsWith('_hair')) return;
+  if (!face) return [];
+  const bodies = ['UpperBody', 'LowerBody'].map(name => model.getObjectByName(name));
+  const body = bodies.find(node => node.skeleton.bones[54] === face.parent);
+  if (!body || !body.skeleton.bones[0].name.endsWith('_hair')) return [];
+  const heads = [];
+  if (shaved[1]) {
+    const rival = bodies.find(node => node !== body);
+    const role = rival.name.slice(0, -4);
+    for (const part of ['Crew', 'Slick', 'Eyes', 'Brows']) model.getObjectByName(role + part).visible = false;
+    heads[1] = fitShavedHead(rival, shaved[1], body.geometry.index);
+  }
+  if (shaved[0]) {
+    face.visible = false;
+    heads[0] = fitShavedHead(body, shaved[0], body.geometry.index);
+    return heads;
+  }
+
+  // Custom portraits are parented to the animated head. Move just their
+  // hair cards to the same skin as the native cuts.
   const bind = body.skeleton.boneInverses[54].clone().invert();
   fitOpeningNeck(body, face, bind);
   for (const card of [...face.children]) {
@@ -58,4 +85,5 @@ export function fitOpeningHair(model) {
     card.removeFromParent();
     body.parent.add(hair);
   }
+  return heads;
 }

@@ -3,7 +3,9 @@ import {
   LoopOnce, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera,
   PlaneGeometry, Scene, Vector3, WebGLRenderer,
 } from 'three';
-import { animationCastPath, animationSkinTone } from '../unreal/animationCast.js';
+import { animationCastPath } from '../unreal/animationCast.js';
+import { loadShavedHead } from '../unreal/studyPlayer.js';
+import { dressOpeningBelt } from '../unreal/studyBelt.js';
 import { openingFacialHair } from '../unity/castAppearance.js';
 import { fitOpeningHair } from './openingHair.js';
 import { wristContacts } from '../unreal/wristVolume.js';
@@ -37,7 +39,7 @@ function releaseObjects(root) {
   }
 }
 
-function dressPlayers(model, performerSide, face, rivalFace, whiteTone, blueTone) {
+function dressPlayers(model, performerSide, [player, rival], shaved) {
   const reversed = performerSide === 'opponent';
   const materials = new Map();
   model.traverse((node) => {
@@ -51,8 +53,8 @@ function dressPlayers(model, performerSide, face, rivalFace, whiteTone, blueTone
     return materials.get((slot[1] === 'Upper' ? 'Lower' : 'Upper') + slot[2]) ?? material;
   }
   model.traverse((node) => {
-    if (node.name.startsWith('UpperCrew') || node.name.startsWith('LowerSlick')) node.visible = !reversed;
-    if (node.name.startsWith('UpperSlick') || node.name.startsWith('LowerCrew')) node.visible = reversed;
+    if (node.name.startsWith('UpperCrew') || node.name.startsWith('LowerSlick')) node.visible &&= !reversed;
+    if (node.name.startsWith('UpperSlick') || node.name.startsWith('LowerCrew')) node.visible &&= reversed;
     if (!node.isMesh) return;
     node.castShadow = true;
     node.receiveShadow = true;
@@ -61,12 +63,12 @@ function dressPlayers(model, performerSide, face, rivalFace, whiteTone, blueTone
     }
   });
   // Assign pigment after the uniform swap so the moving neck belongs to the portrait.
-  const native = animationSkinTone(face) || animationSkinTone('original');
-  blendOpeningSkin(model, reversed, whiteTone || native,
-    blueTone || animationSkinTone(rivalFace) || animationSkinTone('tuya'), native);
+  dressOpeningBelt(model, reversed ? 'Lower' : 'Upper', player.look);
+  dressOpeningBelt(model, reversed ? 'Upper' : 'Lower', rival.look);
+  blendOpeningSkin(model, reversed, player.tone, rival.tone, player.native, shaved);
 }
 
-export function createOpeningScene(canvas, performerSide, onPlayback, onFailure, face, rivalFace, whiteTone, blueTone, facialHair, rivalFacialHair) {
+export function createOpeningScene(canvas, performerSide, onPlayback, onFailure, pair) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true;
@@ -179,11 +181,20 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
   reducedMotion.addEventListener('change', motionChanged);
 
   async function load() {
-    const cast = animationCastPath(face, performerSide, rivalFace,facialHair || rivalFacialHair);
+    const players = pair.map(look => {
+      const [face, hair, beard, , , , tone, , , , native] = look.split('.');
+      const shaved = hair === 'shaved';
+      return { look, face, shaved, tone: '#' + tone, native: '#' + native,
+        facialHair: shaved || beard === 'none' ? null : beard };
+    });
+    const cast = animationCastPath(players[0].face, performerSide, players[1].face);
     const url = new URL(cast ? cast + '/Bjj/opening.glb' : openingUrl, window.location.href);
     const response = await fetch(url, { signal: request.signal });
     if (!response.ok) throw new Error('3D opening could not be loaded');
-    const bytes = await openingFacialHair(await response.arrayBuffer(),[facialHair,rivalFacialHair]);
+    const [bytes, ...shaved] = await Promise.all([
+      openingFacialHair(await response.arrayBuffer(), players.map(player => player.facialHair)),
+      ...players.map(player => player.shaved ? loadShavedHead(player.look) : null),
+    ]);
     if (disposed) return;
     const gltf = await new GLTFLoader().parseAsync(bytes, new URL('.', url).href);
     if (disposed) {
@@ -193,8 +204,8 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
     model = gltf.scene;
     scene.add(model);
     if (!gltf.animations[0]?.duration) throw new Error('3D opening has no animation');
-    fitOpeningHair(model);
-    dressPlayers(model, performerSide, face, rivalFace, whiteTone, blueTone);
+    const heads = fitOpeningHair(model, shaved);
+    dressPlayers(model, performerSide, players, heads);
     updateSleeves = prepareOpeningSleeves(model);
     mixer = new AnimationMixer(model);
     action = mixer.clipAction(gltf.animations[0]);

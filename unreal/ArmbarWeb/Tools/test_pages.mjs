@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { studyPair } from '../../../src/unreal/studyCast.js';
 
 const url = new URL(process.argv[2] || 'http://127.0.0.1:8963/armbar/');
 const dir = fileURLToPath(new URL('../Local/', import.meta.url));
@@ -37,9 +38,21 @@ try {
   });
   for (const visit of ['cold', 'return']) {
     requests.length = 0;
+    const viewer = new URL(url);
+    const bald = { look: 'unreal', athleteHair: 'shaved', athleteHairStyled: true };
+    const pair = studyPair(
+      { ...bald, athleteFace: 'omari', athleteSkinTone: '#f1c6a8', athleteFacialHair: 'goatee', stripes: 3 },
+      { ...bald, athleteFace: 'bruce', athleteSkinTone: '#120805', athleteHairStyled: visit === 'return' },
+    );
+    viewer.searchParams.set('performer', visit === 'cold' ? 'fighter' : 'opponent');
+    viewer.hash = 'cast=' + pair.join('~');
     const playing = page.waitForEvent('console', { predicate: m => /JQ_HUD \d+ [\d.]+ [1-9]\d+ 1/.test(m.text()), timeout: 120000 });
-    await page.goto(url.href, { waitUntil: 'commit' });
+    await page.goto(viewer.href, { waitUntil: 'commit' });
     await playing;
+    const args = await page.evaluate(() => window.ueExtraArgs);
+    assert.ok(args.includes('-JQPlayer=shaved-' + pair[0]));
+    assert.ok(args.includes('-JQRival=' + (visit === 'return' ? 'shaved-' : '') + pair[1]));
+    assert.equal(args.includes('-JQBlue'), visit === 'return');
     assert.equal(await page.evaluate(() => crossOriginIsolated), true);
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), url.href);
     assert.equal(await page.evaluate(async () => new URL((await navigator.serviceWorker.getRegistration('/')).active.scriptURL).pathname), '/jiuquest-cast-worker.js');

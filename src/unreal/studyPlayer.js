@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { prepareWrists, wristContacts } from './wristVolume.js';
 import { prepareSleeves, sleeveContacts } from './sleeveBend.js';
 import { midtone, neckShading } from './neckShading.js';
+import { omariCrownWidth } from './shavedCrown.js';
+import { onRankBar } from './studyBelt.js';
 import { loadStudio } from './studio.js';
 import { readStudy, studyFrame, studyHandoff } from './studyHandoff.js';
 import { victoryPose, VICTORY_SECONDS } from './victoryPose.js';
@@ -35,22 +37,27 @@ const rgb = text => [0, 2, 4].map(i => parseInt(text.slice(i, i + 2), 16));
 const ratios = (color, base) => rgb(color).map((channel, i) =>
   channel / Math.max(1, typeof base === 'number' ? base : rgb(base)[i]));
 
-function parts(look, actor) {
+function parts(look, actor, headOnly = false) {
   const [face, hair, beard, patch, belt, stripes, skin, tint, jacket, pants, base] = look.split('.');
-  const names = [
+  const names = headOnly ? [] : [
     ['body', ratios(skin, 160)], ['jacket', ratios(jacket, 245)], ['pants', ratios(pants, 245)],
-    ['belt', ratios(belt, 128)], ['face-' + face, ratios(skin, base)],
+    ['belt', ratios(belt, 128)],
   ];
+  names.push(['face-' + face, ratios(skin, base)]);
   if (hair !== 'shaved') names.push(['hair-' + hair, ratios(tint, 128)]);
   if (beard !== 'none') names.push(['beard-' + face + '-' + beard, ratios(tint, 128)]);
-  if (patch !== 'none') names.push(['patch-' + patch]);
-  for (let i = 1; i <= Number(stripes); i++) names.push(['stripe-' + i]);
+  if (!headOnly) {
+    if (patch !== 'none') names.push(['patch-' + patch]);
+    for (let i = 1; i <= Number(stripes); i++) names.push(['stripe-' + i]);
+  }
   return names.map(async ([name, tint]) => {
     const bytes = await load(name);
     const [vertices, indices] = new Uint32Array(bytes, 0, 2);
     if (8 + vertices * 52 + indices * 4 !== bytes.byteLength) throw new Error('Invalid wardrobe');
     const complexion = name === 'body' || name.startsWith('face-') ? midtone('#' + skin) : null;
-    return { name, vertices, indices, bytes, actor, tint, skin: complexion };
+    const shaved = hair === 'shaved' && name.startsWith('face-');
+    const rankBar = name === 'belt' && Number(stripes) > 0;
+    return { name, vertices, indices, bytes, actor, tint, skin: complexion, shaved, rankBar };
   });
 }
 
@@ -63,7 +70,7 @@ function pairedGeometry(blocks) {
   const triangles = new Uint32Array(blocks.reduce((n, b) => n + b.indices, 0));
   const sleeves = [], wrists = [];
   let vertex = 0, index = 0;
-  for (const { name, vertices, indices, bytes, actor, tint, skin } of blocks) {
+  for (const { name, vertices, indices, bytes, actor, tint, skin, shaved, rankBar } of blocks) {
     const first = vertex;
     const f32 = new Float32Array(bytes, 8), u16 = new Uint16Array(bytes, 8), u8 = new Uint8Array(bytes, 8);
     const faces = new Uint32Array(bytes, 8 + vertices * 52, indices);
@@ -73,6 +80,7 @@ function pairedGeometry(blocks) {
     }
     for (let i = 0; i < vertices; i++, vertex++) {
       const p = i * 13, c = i * 52 + 24;
+      const onBar = rankBar && onRankBar(f32[p], f32[p+2]);
       // Tag the face and torso in bind space, excluding eyes, limbs and clothing.
       if (skin && u8[c+3] === 255 && Math.abs(f32[p]) < 22 && f32[p+2] > 100) neckRole[vertex] = actor + 1;
       for (let k = 0; k < 3; k++) {
@@ -80,7 +88,7 @@ function pairedGeometry(blocks) {
         const sign = k === 1 && !(name === 'jacket' && Math.abs(f32[p]) > 16) ? -1 : 1;
         positions[vertex*3+k] = f32[p+k] * sign;
         normals[vertex*3+k] = f32[p+k+3] * sign;
-        const gain = tint && u8[c+3] === 255 ? tint[k] : 1;
+        const gain = onBar ? .14 : tint && u8[c+3] === 255 ? tint[k] : 1;
         colors[vertex*3+k] = linear[Math.min(255, Math.round(u8[c+k] * gain))];
       }
       for (let k = 0; k < 4; k++) {
@@ -90,6 +98,7 @@ function pairedGeometry(blocks) {
         weights[vertex*4+k] = f32[p+9+k];
       }
     }
+    if (shaved) fitShavedCrown(positions, normals, first, vertex);
     if (name === 'body' || name === 'jacket') {
       // The sleeves and wrist skin are posed in rig space. A shared final
       // transform reflects them into the scene while the rest stays on the GPU.
@@ -149,6 +158,48 @@ const headSpace = new THREE.Matrix4()
   .makeRotationX(-Math.PI/2 - Math.atan2(.028966, .99958))
   .scale(new THREE.Vector3(.01, .01, .01))
   .multiply(new THREE.Matrix4().makeTranslation(0, -34.44, -156.977));
+
+// library_heads.py fits every haircut to one ellipsoid. Use its actual
+// dimensions in head-local metres, independent of who wears the cut.
+const width = .174, radius = .117, apex = .071 + radius;
+function crownScale(depth) {
+  const d = Math.max(.0001, depth);
+  const span = Math.sqrt(1 - (1 - d * width / radius) ** 2);
+  const blend = THREE.MathUtils.smoothstep(d, .35, .55);
+  return 1 + (omariCrownWidth(d) / span - 1) * (1 - blend);
+}
+
+// Fit once in the rest pose, before either role is animated. Work on the
+// instance buffers so a teammate with the same face can keep their hair.
+export function fitShavedCrown(positions, normals, first, end) {
+  const m = headSpace.elements;
+  for (let i = first * 3; i < end * 3; i += 3) {
+    const up = m[5] * positions[i+1] + m[9] * positions[i+2] + m[13];
+    const depth = (apex - up) / width;
+    if (depth >= .55) continue;
+    const scale = crownScale(depth);
+    // Apply the inverse transpose of the local deformation so highlights
+    // follow the taper even when the fighter rolls under the light.
+    const slope = (crownScale(depth + .0001) - crownScale(depth - .0001)) / .0002;
+    const nx = normals[i] / scale;
+    const bend = nx * positions[i] * slope / width;
+    const ny = normals[i+1] + bend * m[5], nz = normals[i+2] + bend * m[9];
+    const length = Math.hypot(nx, ny, nz);
+    positions[i] *= scale;
+    normals[i] = nx / length;
+    normals[i+1] = ny / length;
+    normals[i+2] = nz / length;
+  }
+}
+
+// The opening orbit uses a head-local mesh and has no separate eye bones.
+// Share the study's fitted scalp, beard, colours and neck weights with it.
+export async function loadShavedHead(look) {
+  const { geometry } = pairedGeometry(await Promise.all(parts(look, 0, true)));
+  const joints = geometry.attributes.skinIndex.array;
+  for (let i = 0; i < joints.length; i++) if (joints[i] >= 130) joints[i] = 54;
+  return geometry.applyMatrix4(headSpace);
+}
 
 function shadeNecks(mesh, blocks, skeleton) {
   const head = [0, 1].map(() => new THREE.Matrix4());

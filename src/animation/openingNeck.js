@@ -4,7 +4,7 @@ const ease = MathUtils.smoothstep;
 
 // The opening keeps the body atlas below the jaw. Tuck the remaining lip of
 // that cut into the portrait without changing the other actor's shared buffer.
-function fitBody(body, bind) {
+export function fitOpeningBody(body, bind) {
   const p = new Vector3();
   body.geometry = body.geometry.clone();
   const neck = body.geometry.attributes.position;
@@ -161,7 +161,7 @@ function roundProfile(geometry, curve) {
 export function fitOpeningNeck(body, face, bind) {
   const skin = face.children.find(node => /^(?:JQ_Cast_Skin_|FighterFace)/.test(node.material?.name));
   if (!skin) return;
-  fitBody(body, bind);
+  fitOpeningBody(body, bind);
   // The eyes and head use the same attributes in the cast GLB.
   const geometry = skin.geometry.clone();
   roundChin(geometry);

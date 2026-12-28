@@ -1,5 +1,12 @@
 import scalps from './athleteScalps.json' with { type: 'json' };
 
+// Smooth fit to Omari's front silhouette. Both distance below the apex
+// and full span at that height are fractions of the width at the temples.
+export function omariCrownWidth(depth) {
+  const t = Math.max(0, Math.min(1, 2 * depth));
+  return Math.sqrt(1 - (1 - t) ** 2 * (1 + .73 * t - .10 * t * t));
+}
+
 // Excess width relative to Omari's shaved outline, as a percentage of the
 // reference span at each depth. Measure down from the crown in steps of 5%
 // of the fighter's own temple width. The last stop keeps the brows fixed.

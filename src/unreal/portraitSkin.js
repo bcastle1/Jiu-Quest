@@ -95,11 +95,15 @@ function tintPortraitPixel(data, i, transform, weight) {
   }
 }
 
-export function tintPortraitSkin(data, transform) {
+export function tintPortraitSkin(data, transform, scalpPixels = 0) {
   if (!transform) return;
+  const scalpEnd = transform.lift > 0 ? scalpPixels * 4 : 0;
   for (let i = 0; i < data.length; i += 4) {
     if (!data[i + 3]) continue;
-    const weight = photographedSkinWeight(data[i], data[i + 1], data[i + 2]);
+    // The cropped shaved mask also covers the nearly grey rim light.
+    // Skipping neutral pixels here leaves dark flecks on a lightened scalp.
+    let weight = photographedSkinWeight(data[i], data[i + 1], data[i + 2]);
+    if (i < scalpEnd) weight = Math.max(weight, unit((scalpEnd - i) / scalpPixels));
     if (weight) tintPortraitPixel(data, i, transform, weight);
   }
 }

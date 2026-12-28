@@ -508,3 +508,9 @@
   .app-shell.jq-game .fighter-slots:has(.slot-delete) .fighter-slot { column-gap: 0.65rem; padding-left: 0.7rem; }
   .app-shell.jq-game .fighter-slots:has(.slot-delete) .fighter-slot strong { font-size: 1.14rem; }
 }
+
+.roster-stripes { display: block; }
+@media (max-width: 760px) {
+  .roster-stripes { display: inline; }
+  .roster-stripes::before { content: " · "; }
+}

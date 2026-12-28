@@ -7,7 +7,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { blendOpeningSkin } from '../src/animation/openingSkin.js';
 import { fitOpeningHair } from '../src/animation/openingHair.js';
 import { prepareOpeningSleeves } from '../src/animation/openingSleeves.js';
-import { jsonGlb, unpackGlb } from '../tools/animation_cast_models.mjs';
+import { jsonGlb, prepareCast, unpackGlb } from '../tools/animation_cast_models.mjs';
+import { studyPair } from '../src/unreal/studyCast.js';
+import { loadShavedHead } from '../src/unreal/studyPlayer.js';
+import { dressOpeningBelt } from '../src/unreal/studyBelt.js';
+import { loadState } from '../src/storage.js';
+import { midtone } from '../src/unreal/neckShading.js';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
 
 const load = key => gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + assets[key], import.meta.url)));
@@ -47,6 +52,86 @@ function loadModel(path) {
   glb.writeUInt32LE(glb.length, 8);
   return new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
 }
+
+test('the opening shows one bright stripe on Gus’s white belt and keeps his rival’s rank separate', async () => {
+  const { scene } = await loadModel(opening);
+  const [gus, rival] = studyPair(loadState().fighters[0], { belt: 'purple', stripes: 0 });
+  dressOpeningBelt(scene, 'Lower', gus);
+  dressOpeningBelt(scene, 'Upper', rival);
+  for (let i = 1; i <= 4; i++) {
+    assert.equal(scene.getObjectByName('LowerBeltStripe_' + i).visible, i === 1);
+    assert.equal(scene.getObjectByName('UpperBeltStripe_' + i).visible, false);
+  }
+  const { color, position } = scene.getObjectByName('LowerBelt').geometry.attributes;
+  const purple = scene.getObjectByName('UpperBelt').geometry.attributes.color;
+  let bar = 0;
+  for (let i = 0; i < position.count; i++) {
+    if (color.getX(i) < .02) {
+      assert.ok(position.getX(i) > 0 && position.getY(i) < .845);
+      bar++;
+    } else assert.ok(color.getX(i) > .9);
+    assert.ok(purple.getZ(i) > .9 && purple.getY(i) < .1);
+  }
+  assert.ok(bar > 50);
+});
+
+test('the orbit uses the study scalp, eyes, beard and pigment on either moving skeleton', async t => {
+  t.mock.method(globalThis, 'fetch', async path => new Response(readFileSync(new URL('../public' + path, import.meta.url))));
+  const source = unpackGlb(readFileSync(new URL('../public/assets/' + opening, import.meta.url)));
+  const lead = prepareCast(source, '/source.glb', 'lead', true);
+  const other = prepareCast(source, '/source.glb', 'other', true);
+  assert.deepEqual(lead.collar, other.collar, 'both bodies share the same head cut');
+  const sample = { look: 'unreal', athleteHair: 'shaved', athleteHairStyled: true };
+  const pair = studyPair(
+    { ...sample, athleteFace: 'omari', athleteSkinTone: '#f1c6a8', athleteFacialHair: 'goatee' },
+    { ...sample, athleteFace: 'bruce', athleteSkinTone: '#120805' },
+  );
+  const tones = pair.map(look => '#' + look.split('.')[6]);
+  const geometry = await Promise.all(pair.map(loadShavedHead));
+  for (const [reversed, first, second] of [[false, true, true], [true, true, false], [true, false, true]]) {
+    const { scene, animations } = await loadModel(opening);
+    const player = scene.getObjectByName(reversed ? 'LowerBody' : 'UpperBody');
+    const rival = scene.getObjectByName(reversed ? 'UpperBody' : 'LowerBody');
+    const whole = rival.geometry.index.count;
+    player.geometry = player.geometry.clone();
+    const Index = player.geometry.index.array.constructor;
+    player.geometry.setIndex(Array.from(new Index(lead.collar.buffer, lead.collar.byteOffset, lead.collar.length / Index.BYTES_PER_ELEMENT)));
+    const head = (await loadModel('unreal-athlete/animated-heads/omari.glb')).scene.children[0];
+    head.name = 'SelectedFighterHead';
+    player.skeleton.bones[54].add(head);
+    const portraits = fitOpeningHair(scene, [first && geometry[0], second && geometry[1]]);
+    blendOpeningSkin(scene, reversed, ...tones, '#7f4f30', portraits);
+    assert.equal(head.visible, !first);
+    assert.equal(rival.geometry.index.count, second ? player.geometry.index.count : whole);
+    for (const part of ['Crew', 'Slick', 'Eyes', 'Brows']) {
+      assert.equal(scene.getObjectByName((reversed ? 'Upper' : 'Lower') + part).visible, !second);
+    }
+    const mixer = new AnimationMixer(scene);
+    mixer.clipAction(animations[0]).play();
+    for (const [i, body] of [player, rival].entries()) {
+      const skin = new Color('#d9a285').multiply(body.material.color);
+      assert.equal(skin.getHex(), midtone(tones[i]).getHex());
+      if (!(i === 0 ? first : second)) continue;
+      const portrait = portraits[i];
+      assert.equal(portrait.geometry, geometry[i]);
+      assert.equal(portrait.material.vertexColors, true);
+      assert.equal(portrait.skeleton, body.skeleton);
+      const shader = { ...ShaderLib.standard, uniforms: {} };
+      portrait.material.onBeforeCompile(shader);
+      assert.equal(shader.uniforms.neckTone.value.getHex(), skin.getHex());
+      const { position } = portrait.geometry.attributes;
+      let apex = 0;
+      for (let v = 1; v < position.count; v++) if (position.getY(v) > position.getY(apex)) apex = v;
+      for (const time of [0, .8, 2.6]) {
+        mixer.setTime(time);
+        scene.updateMatrixWorld(true);
+        const expected = new Vector3().fromBufferAttribute(position, apex).applyMatrix4(body.skeleton.bones[54].matrixWorld);
+        const actual = portrait.getVertexPosition(apex, new Vector3()).applyMatrix4(portrait.matrixWorld);
+        assert.ok(actual.distanceTo(expected) < 1e-6);
+      }
+    }
+  }
+});
 
 test('selected hair follows its own scalp and leaves the rival’s neck and hair untouched', async () => {
   for (const role of ['Upper', 'Lower']) {

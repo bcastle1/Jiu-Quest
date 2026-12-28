@@ -169,7 +169,7 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
         <div className="position-lab-fighter">
           <span className="position-lab-level">{beltStatus?.belt ? `${beltStatus.belt} belt progression` : 'Your position library'}</span>
           <div className="position-lab-portrait" aria-hidden="true">
-            <UnrealAthlete fighter={fighter} belt={beltStatus?.belt} handsOnHips />
+            <UnrealAthlete fighter={fighter} belt={beltStatus?.belt} stripes={beltStatus?.stripes} handsOnHips />
           </div>
         </div>
       </header>

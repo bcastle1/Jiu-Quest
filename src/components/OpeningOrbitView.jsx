@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, Scan } from 'lucide-react';
 import { createOpeningScene } from '../animation/openingOrbitScene.js';
+import { studyPair } from '../unreal/studyCast.js';
 import './OpeningOrbitView.css';
 
-export default function OpeningOrbitView({ performerSide = 'fighter', face, rivalFace, whiteTone, blueTone, facialHair, rivalFacialHair, onUnavailable }) {
+export default function OpeningOrbitView({ performerSide = 'fighter', fighter, opponent, onUnavailable }) {
+  const [look, rivalLook] = studyPair(fighter, opponent);
   const canvasRef = useRef(null);
   const scene = useRef(null);
   const failure = useRef(onUnavailable);
@@ -18,7 +20,7 @@ export default function OpeningOrbitView({ performerSide = 'fighter', face, riva
       failure.current?.();
     }
     try {
-      scene.current = createOpeningScene(canvasRef.current, performerSide, setPlayback, unavailable, face, rivalFace, whiteTone, blueTone, facialHair, rivalFacialHair);
+      scene.current = createOpeningScene(canvasRef.current, performerSide, setPlayback, unavailable, [look, rivalLook]);
     } catch {
       unavailable();
     }
@@ -26,7 +28,7 @@ export default function OpeningOrbitView({ performerSide = 'fighter', face, riva
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [performerSide, face, rivalFace, whiteTone, blueTone, facialHair, rivalFacialHair]);
+  }, [performerSide, look, rivalLook]);
 
   const loading = playback === 'loading';
   const unavailable = playback === 'error';
@@ -36,7 +38,7 @@ export default function OpeningOrbitView({ performerSide = 'fighter', face, riva
   const actionText = playing ? 'Pause opening' : ended ? 'Replay opening' : 'Play opening';
 
   return (
-    <div className="opening-orbit" data-performer={performerSide} data-face={face || undefined} data-playback={playback}>
+    <div className="opening-orbit" data-performer={performerSide} data-face={look.split('.')[0]} data-playback={playback}>
       <div className="opening-orbit-viewport">
         <canvas
           ref={canvasRef} tabIndex={0} role="application" aria-label="Rotate the 3D opening view"

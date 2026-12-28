@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { transformWithEsbuild } from 'vite';
+import { viewerWardrobe } from './repack_wardrobe.mjs';
 
 const archive = process.argv[2] || join(homedir(), 'JQRuntime/ArmbarWeb59/Archive/Wasm');
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
@@ -104,7 +105,8 @@ const selectTake = `
   const cast = new URLSearchParams(location.hash.slice(1)).get('cast')?.split('~');
   const spec = /^(?:[a-z0-9-]{1,32}\\.){4}[a-f0-9]{6}\\.[0-4](?:\\.[a-f0-9]{6}){5}$/;
   if (cast?.length === 2 && cast.every(look => spec.test(look))) {
-    window.ueExtraArgs.push('-JQPlayer=' + cast[0], '-JQRival=' + cast[1]);
+    const pair = cast.map(look => look.split('.')[1] === 'shaved' ? 'shaved-' + look : look);
+    window.ueExtraArgs.push('-JQPlayer=' + pair[0], '-JQRival=' + pair[1]);
   }
 })();
 `;
@@ -134,5 +136,6 @@ for (const [tag, script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
   html = replace(html, tag, '<script>' + await minify(script) + '</script>');
 }
 emit('index.html', html);
+for (const [name, bytes] of viewerWardrobe(output)) emit(name, bytes);
 writeFileSync(join(repo, 'unreal/ArmbarWeb/pages.json'), JSON.stringify(inventory, null, 2) + '\n');
 console.log('Staged', Object.keys(inventory).length, 'files,', Object.values(inventory).reduce((n, f) => n + f.bytes, 0), 'bytes');
