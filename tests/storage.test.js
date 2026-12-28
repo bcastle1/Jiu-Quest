@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import {
   arenaOpponents, clearedProgress, createFighter, getBeltStatus, getStorageStatus, getTrainingTotals, isMoveUnlocked,
-  loadState, MAX_FIGHTERS, playerProgress, playerState, saveState, withMatchResult,
+  loadState, MAX_FIGHTERS, moderatedRoster, pendingNameFilter, playerProgress, playerState, saveState, withMatchResult,
 } from "../src/storage.js";
+import { createNameFilter, defaultBlockedWords, normalizeBlockedWord } from "../src/nameModeration.js";
 import { starterCreditFor, starterCredits } from "../src/starterCredits.js";
 import { allMoves, promotionPaths, trainingStartPositions } from "../src/data/curriculum.js";
 import { promotionAwards, promotionChallenge } from "../src/beltProgress.js";
@@ -50,6 +51,38 @@ test("legacy fighter and rival names are moderated without changing selections, 
   assert.equal(saved.fighters[0].name, "Challenger");
   assert.equal(saved.npcs[0].name, "Challenger");
   assert.equal(createFighter({ name: "Sh!t Box" }).name, "Challenger");
+});
+
+test("shared word edits survive a guest reload and a player import, including removed defaults", () => {
+  const allowed = createNameFilter(defaultBlockedWords.filter(word => word !== 'damn'));
+  const guest = loadState();
+  guest.fighters[1].name = 'Damn Good';
+  guest.npcs = [{ ...guest.npcs[0], name: 'Damn Fast' }];
+  assert.ok(saveState(guest, allowed).ok);
+  const device = loadState(pendingNameFilter);
+  const player = playerState(playerProgress(device), device, pendingNameFilter);
+  for (const state of [device, player]) {
+    const restored = moderatedRoster(state, allowed);
+    assert.equal(restored.fighters[1].name, 'Damn Good');
+    assert.equal(restored.npcs[0].name, 'Damn Fast');
+    const blocked = moderatedRoster(state, createNameFilter(['damn']));
+    assert.equal(blocked.fighters[1].name, 'Challenger');
+    assert.equal(blocked.npcs[0].name, 'Challenger');
+    assert.equal(state.fighters[1].name, 'Damn Good');
+  }
+});
+
+test("blocked words are literal, and broad rules cannot duplicate the required starter", () => {
+  assert.equal(normalizeBlockedWord('  Míx-eD_ 42  '), 'mixed42');
+  assert.equal(normalizeBlockedWord('.*'), '');
+  assert.throws(() => createNameFilter(['.*']));
+  const filter = createNameFilter(['g']);
+  assert.ok(filter.containsProfanity('Gus'));
+  const first = moderatedRoster(loadState(), filter);
+  assert.ok(saveState(first, filter).ok);
+  const saved = loadState(filter);
+  assert.deepEqual(saved.fighters.map(f => f.name), ['Gus', 'Challenger']);
+  assert.equal(playerProgress(saved).fighters.length, 2);
 });
 
 test("Gus is selected on first visit with ten playable techniques and a credited record", () => {

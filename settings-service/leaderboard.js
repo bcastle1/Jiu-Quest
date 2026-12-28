@@ -5,7 +5,7 @@ import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { emblemAssets, safeHexColor } from '../src/unreal/athlete.js';
-import { containsProfanity, safeFighterName } from '../src/nameModeration.js';
+import { defaultNameFilter } from '../src/nameModeration.js';
 
 const factors = Object.keys(defaultLeaderboardWeights);
 
@@ -51,10 +51,10 @@ export function publicFighterProfile(profile) {
 }
 
 // Keep private roster keys and account IDs out of public standings.
-export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait, counts, profile }, weights) {
+export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait, counts, profile }, weights, filter = defaultNameFilter) {
   // Keep older accounts accessible while hiding inappropriate public usernames.
-  if (name && !name.includes('@') && containsProfanity(name)) name = null;
-  return { place, character: safeFighterName(character), name, score, matches, wins, belt, stripes,
+  if (name && !name.includes('@') && filter.containsProfanity(name)) name = null;
+  return { place, character: filter.safeFighterName(character), name, score, matches, wins, belt, stripes,
     counts: scoreCounts(counts, weights, score),
     profile: publicFighterProfile(profile),
     portrait: savedAthleteAppearance(portrait ?? gusAppearance) };
@@ -81,7 +81,7 @@ export function validRecord(fighter) {
 
 // Cache counts for each fighter. The database applies the current published
 // weights at read time. Selecting a fighter only changes the UI highlight.
-function fighterStats(fighter) {
+function fighterStats(fighter, filter) {
   // A pre-promotion-match save can already hold a belt. An explicit white
   // belt, even with every technique learned, is still awaiting its first win.
   const { rank, promotions, earnedStripes } = getBeltStatus({ ...fighter, earnedBelt: migrateEarnedBelt(fighter) });
@@ -90,7 +90,7 @@ function fighterStats(fighter) {
   const name = fighter.name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim();
   const stats = {
     fighterId: fighter.id,
-    character: name && !name.includes('@') ? safeFighterName(name) : 'Challenger',
+    character: name && !name.includes('@') ? filter.safeFighterName(name) : 'Challenger',
     portrait: savedAthleteAppearance(fighter),
     profile: { ...uniform(fighter), cleanReps: 0, techniques: {} },
     rank, stripe: Math.max(0, earnedStripes - starter.earnedStripes),
@@ -119,6 +119,6 @@ function fighterStats(fighter) {
   return stats;
 }
 
-export function leaderboardStats({ fighters }) {
-  return { fighters: fighters.map(fighterStats) };
+export function leaderboardStats({ fighters }, filter = defaultNameFilter) {
+  return { fighters: fighters.map(fighter => fighterStats(fighter, filter)) };
 }

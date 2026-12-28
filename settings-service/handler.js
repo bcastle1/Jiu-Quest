@@ -2,6 +2,7 @@ import { createHmac, pbkdf2, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from '../src/arenaModes.js';
 import { storedLeaderboardWeights, validLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { validBlockedWords } from '../src/nameModeration.js';
 
 const derive = promisify(pbkdf2);
 export const origins = new Set(['https://jiuquest.com', 'https://www.jiuquest.com']);
@@ -22,6 +23,15 @@ function storedArenaSeconds(snapshot) {
 
 function storedDefaultArenaMode(snapshot) {
   return validArenaMode(snapshot.defaultArenaMode) ? snapshot.defaultArenaMode : defaultArenaMode;
+}
+
+function currentSettings(snapshot) {
+  return {
+    ...snapshot,
+    arenaSeconds: storedArenaSeconds(snapshot),
+    defaultArenaMode: storedDefaultArenaMode(snapshot),
+    leaderboardWeights: storedLeaderboardWeights(snapshot),
+  };
 }
 
 function signature(expires, secret) {
@@ -84,12 +94,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
     try {
       if (req.method === 'GET') {
         const { snapshot } = await read();
-        return reply(200, {
-          ...snapshot,
-          arenaSeconds: storedArenaSeconds(snapshot),
-          defaultArenaMode: storedDefaultArenaMode(snapshot),
-          leaderboardWeights: storedLeaderboardWeights(snapshot),
-        });
+        return reply(200, currentSettings(snapshot));
       }
       if (!['POST', 'PUT'].includes(req.method)) return reply(405);
       if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'])) return reply(415);
@@ -103,8 +108,18 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
         return reply(result.status, result.body);
       }
       if (!signedIn(req.headers.authorization, secret)) return reply(401);
-      const { availability, arenaSeconds, defaultArenaMode: mode, leaderboardWeights, version } = req.body ?? {};
-      if (!Number.isSafeInteger(version) || version < 0 || !isObject(availability)) return reply(400);
+      const { availability, arenaSeconds, defaultArenaMode: mode, leaderboardWeights, blockedWords, version } = req.body ?? {};
+      if (!Number.isSafeInteger(version) || version < 0) return reply(400);
+      // The two editors publish independently, using the same optimistic lock.
+      if (blockedWords !== undefined) {
+        if (Object.keys(req.body).length !== 2 || !validBlockedWords(blockedWords)) return reply(400);
+        const current = await read();
+        if (current.snapshot.version !== version) return reply(409);
+        const updated = { ...current.snapshot, blockedWords, version: version + 1 };
+        if (!(await write(updated, current.etag))) return reply(409);
+        return reply(200, currentSettings(updated));
+      }
+      if (!isObject(availability)) return reply(400);
       let allowed = catalog;
       if (loadMoveIds && Object.keys(availability).some(id => !Object.hasOwn(catalog, id))) {
         const ids = await loadMoveIds();
@@ -118,6 +133,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
       const current = await read();
       if (current.snapshot.version !== version) return reply(409);
       const updated = {
+        ...current.snapshot,
         availability,
         arenaSeconds: arenaSeconds ?? storedArenaSeconds(current.snapshot),
         defaultArenaMode: mode ?? storedDefaultArenaMode(current.snapshot),

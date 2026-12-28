@@ -4,7 +4,7 @@ import { hasPlayerMailer, sendAddressCode, sendPlayerMail } from './playerMail.j
 import { leaderboardStats, validRecord, publicStanding } from './leaderboard.js';
 import { leaderboardSize, storedLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { usernameHint, usernamePattern } from '../src/playerUsername.js';
-import { containsProfanity, fighterNameError, safeFighterName } from '../src/nameModeration.js';
+import { createNameFilter, fighterNameError, storedBlockedWords } from '../src/nameModeration.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -97,12 +97,17 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
     const ip = req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
     const denied = () => error(401, 'Your session ended. Log in again.');
     const taken = () => error(409, 'That username is taken. Choose another or log in.');
-    const inappropriate = () => error(400, 'Choose a username without profanity or vulgar language.');
-    function accountResponse(result) {
+    const inappropriate = () => error(400, 'Choose a username without profanity, vulgar language or blocked words.');
+    async function nameFilter() {
+      const { snapshot } = await readSettings();
+      return createNameFilter(storedBlockedWords(snapshot));
+    }
+    async function accountResponse(result) {
       // Older rosters can still be played and renamed without losing progress.
       const roster = result.progress?.fighters;
+      const filter = Array.isArray(roster) && await nameFilter();
       const progress = Array.isArray(roster) ? {
-        ...result.progress, fighters: roster.map(f => ({ ...f, name: safeFighterName(f.name) })),
+        ...result.progress, fighters: roster.map(f => ({ ...f, name: filter.safeFighterName(f.name) })),
       } : result.progress;
       return reply(200, { ...result, progress, user: playerIdentity(result.user), ...mail });
     }
@@ -153,7 +158,8 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         const weights = storedLeaderboardWeights(snapshot);
         const { leaders, self, roster = [] } = await rpc(action, { weights, ...(token && { hash: digest(token) }) });
         if (!Array.isArray(leaders) || leaders.length > leaderboardSize || !Array.isArray(roster) || roster.length > 7) return reply(503);
-        const standing = row => publicStanding(row, weights);
+        const filter = createNameFilter(storedBlockedWords(snapshot));
+        const standing = row => publicStanding(row, weights, filter);
         return reply(200, {
           leaders: leaders.map(standing), weights,
           self: token && self ? standing(self) : null,
@@ -165,7 +171,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
       const username = typeof input.username === 'string' ? input.username.trim() : '';
       if (action === 'admin-add' || (action === 'register' && input.username !== undefined)) {
         if (!usernamePattern.test(username) || input.email !== undefined) return error(400, usernameHint);
-        if (containsProfanity(username)) return inappropriate();
+        if ((await nameFilter()).containsProfanity(username)) return inappropriate();
         // Dots are reserved for spaces in the private Auth address. Existing aliases stay unchanged.
         const email = username.toLowerCase().replaceAll(' ', '.') + playerSuffix;
         const password = admin ? randomBytes(18).toString('base64url') : input.password;
@@ -278,7 +284,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         const token = randomBytes(32).toString('hex');
         const session = await rpc('login', { email, valid, ...(valid && { id: data.user.id, hash: digest(token) }) });
         if (!valid || session.denied || session.user?.id !== data.user.id) return error(401, badLogin);
-        return accountResponse({ ...session, token });
+        return await accountResponse({ ...session, token });
       }
       if (action === 'reset' || action === 'accept-invite' || action === 'accept-signup') {
         const type = action === 'reset' ? 'recovery' : 'invite';
@@ -353,7 +359,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         const { user } = await rpc('session', { hash });
         if (!user || user.mustChangePassword) return denied();
         if (!username && (user.username || visibility === 'username')) return error(400, usernameHint);
-        if ((username !== user.username || visibility === 'username') && containsProfanity(username)) return inappropriate();
+        if ((username !== user.username || visibility === 'username') && (await nameFilter()).containsProfanity(username)) return inappropriate();
         if (visibility === 'email' && (!emailAddress(user.email) || input.displayEmail !== user.email ||
             (user.visibility !== 'email' && input.confirmEmail !== true))) {
           return error(400, 'Confirm that you want your email shown publicly.');
@@ -382,13 +388,14 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
       const payload = { hash };
       if (action === 'save') {
         if (!Number.isSafeInteger(input.version) || input.version < 0 || !validProgress(input.progress)) return reply(400);
-        if (input.progress.fighters.some(fighter => containsProfanity(fighter.name))) return error(400, fighterNameError);
-        Object.assign(payload, { version: input.version, progress: input.progress, stats: leaderboardStats(input.progress) });
+        const filter = await nameFilter();
+        if (input.progress.fighters.some(fighter => filter.safeFighterName(fighter.name) !== fighter.name)) return error(400, fighterNameError);
+        Object.assign(payload, { version: input.version, progress: input.progress, stats: leaderboardStats(input.progress, filter) });
       }
       const result = await rpc(action, payload);
       if (result.denied) return denied();
       if (result.conflict) return error(409, 'Another device saved newer progress. Reload to use that save.');
-      if (action === 'session') return accountResponse(result);
+      if (action === 'session') return await accountResponse(result);
       return reply(200, result);
     } catch (err) {
       if (err.message === 'mail') return error(503, 'Couldn’t send the email. Please try again later.');

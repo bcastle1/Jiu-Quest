@@ -136,6 +136,41 @@ test('shared settings enforce authentication, field validation and concurrent pu
   assert.equal(fixture.writes, 2);
 });
 
+test('only Admin can save a validated blocked list, independently of other shared settings', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const { token } = (await send('POST', { code })).body;
+  const settings = {
+    version: 0, availability: { 'hip-toss': { training: false } }, defaultArenaMode: 'legendary',
+    arenaSeconds: { easy: 60, traditional: 40, legendary: 20 },
+    leaderboardWeights: { ...defaultLeaderboardWeights, match: 7 },
+  };
+  assert.equal((await send('PUT', settings, token)).status, 200);
+  const draft = { version: 1, blockedWords: ['spark', 'guard7'] };
+  assert.equal((await send('PUT', draft)).status, 401);
+  assert.equal((await send('PUT', draft, token, 'https://unrelated.invalid')).status, 403);
+  const full = ['a', 'b'.repeat(28), ...Array.from({ length: 254 }, (_, i) => 'word' + i)];
+  for (const blockedWords of [
+    null, {}, 'word', [null], [1], [''], ['a.b'], ['a b'], ['Word'], ['spark', 'spark'],
+    ['a'.repeat(29)], [...full, 'extra'],
+  ]) {
+    assert.equal((await send('PUT', { ...draft, blockedWords }, token)).status, 400);
+  }
+  assert.equal((await send('PUT', { ...draft, availability: {} }, token)).status, 400);
+  assert.equal(fixture.writes, 1);
+  const saves = await Promise.all([send('PUT', draft, token), send('PUT', draft, token)]);
+  assert.deepEqual(saves.map(r => r.status).sort(), [200, 409]);
+  assert.deepEqual(saves.find(r => r.status === 200).body, { ...settings, ...draft, version: 2 });
+  assert.equal((await send('PUT', draft, token)).status, 409);
+  const legacy = await send('PUT', { version: 2, availability: {} }, token);
+  assert.deepEqual(legacy.body, { ...settings, ...draft, availability: {}, version: 3 });
+  assert.deepEqual((await send('GET')).body, legacy.body);
+  assert.equal((await send('PUT', { version: 3, blockedWords: full }, token)).status, 200);
+  assert.equal((await send('PUT', { version: 4, blockedWords: [] }, token)).status, 200);
+  assert.deepEqual((await send('GET')).body, { ...legacy.body, version: 5, blockedWords: [] });
+  assert.equal(fixture.writes, 5);
+});
+
 test('Arena timers default on legacy saves and publish only complete, valid mode settings', async () => {
   assert.deepEqual(arenaModes, ['easy', 'traditional', 'legendary']);
   assert.deepEqual(defaultArenaSeconds, { easy: 30, traditional: 20, legendary: 10 });

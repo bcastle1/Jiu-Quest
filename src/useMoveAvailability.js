@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createNameFilter, storedBlockedWords } from './nameModeration.js';
 import { verifyAdminCode } from './adminCode.js';
 import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from './arenaModes.js';
 import { defaultLeaderboardWeights, storedLeaderboardWeights } from './leaderboardWeights.js';
@@ -100,6 +101,8 @@ export function useMoveAvailability(token, onExpired) {
   // Cached snapshots may predate shared Arena settings or leaderboard scoring.
   const arenaSeconds = validArenaSeconds(snapshot?.arenaSeconds) ? snapshot.arenaSeconds : defaultArenaSeconds;
   const mode = validArenaMode(snapshot?.defaultArenaMode) ? snapshot.defaultArenaMode : defaultArenaMode;
-  return { snapshot, arenaSeconds, defaultArenaMode: mode, leaderboardWeights: storedLeaderboardWeights(snapshot),
+  const blockedWords = useMemo(() => storedBlockedWords(snapshot ?? cachedSettings()), [snapshot]);
+  const nameFilter = useMemo(() => createNameFilter(blockedWords), [blockedWords]);
+  return { snapshot, arenaSeconds, defaultArenaMode: mode, leaderboardWeights: storedLeaderboardWeights(snapshot), blockedWords, nameFilter,
     error, refresh, publish };
 }

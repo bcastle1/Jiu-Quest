@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { accountRequest, canUseAccounts } from './playerApi.js';
-import { loadState, playerProgress, playerState } from './storage.js';
+import { loadState, pendingNameFilter, playerProgress, playerState } from './storage.js';
 import { playerSync } from './playerSync.js';
 
 const sessionKey = 'jiuquest:session:v1';
@@ -55,10 +55,10 @@ export function usePlayerAccount() {
   }
 
   function enter({ token, user, progress, version }, importing) {
-    const device = loadState();
+    const device = loadState(pendingNameFilter);
     const useGuest = !user.mustChangePassword && !progress && importing && guestEdited(device) &&
       window.confirm('This account has no saved fighters. Copy this browser’s guest roster to your account? Choose Cancel to start with Gus and Ryon.');
-    const initial = playerState(useGuest ? device : progress, device);
+    const initial = playerState(useGuest ? device : progress, device, pendingNameFilter);
     const status = user.mustChangePassword ? 'Change your password to play.' : 'Progress saved to your account.';
     const queue = playerSync({
       // JSONB may reorder object keys. Compare the normalized in-game data.
