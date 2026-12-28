@@ -25,7 +25,7 @@ function appearance(fighter, opponent, fighterBelt, opponentBelt) {
   const [player, rival] = pair.map(spec => {
     const fields = spec.split('.');
     const jacket = fields[8];
-    return { gi: jackets.get(jacket) ?? 'custom', swatch: '#' + jacket, skin: '#' + fields[6] };
+    return { gi: jackets.get(jacket) ?? 'custom', swatch: '#' + jacket, skin: '#' + fields[6], shaved: fields[1] === 'shaved' };
   });
   const recolor = player.skin !== animationSkinTone('original') || rival.skin !== animationSkinTone('tuya');
   return { pair, recolor, fragment: '#cast=' + pair.join('~'), fighter: player, opponent: rival };

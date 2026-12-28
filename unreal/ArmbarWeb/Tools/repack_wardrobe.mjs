@@ -22,7 +22,7 @@ function vertexCount(data) {
   return count;
 }
 
-function shave(data) {
+export function shave(data) {
   const count = vertexCount(data);
   const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3);
   // The inline renderer reflects Unreal's Y axis. Convert back after fitting.

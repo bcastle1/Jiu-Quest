@@ -6,10 +6,11 @@ import { loadClipBody, paintClipBody } from '../unreal/clipBody.js';
 import { loadClipFace, paintClipFace } from '../unreal/clipFace.js';
 import { paintLegHookBelts } from '../unreal/legHookBelt.js';
 import { loadFilmBelts } from '../unreal/filmBelts.js';
+import { loadFilmCrowns } from '../unreal/filmCrowns.js';
 
 // Composite the selected head and fitted bodies onto the exact decoded source frame.
 // The HTML video continues to own timing, sound, playback controls and seeking.
-export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialHair, whiteFit, blueFit, track, clip, videoRef, castKey, onSettled, player, rival, recolor }) {
+export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialHair, whiteFit, blueFit, track, clip, videoRef, castKey, onSettled, player, rival, recolor, shaved }) {
   const canvasRef = useRef(null);
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -18,7 +19,7 @@ export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialH
     const ctx = canvas?.getContext('2d', { alpha: false, willReadFrequently: true });
     if (!ctx || !video) { onSettled(castKey); return; }
     const controller = new AbortController();
-    let paintBelts;
+    let paintBelts, paintCrowns;
     let active = true, frameRequest = 0, animationRequest = 0, art, body, skin, poster, loaded = false, settled = false, lastPresented;
     let usePoster = video.paused && video.currentTime === 0 && !video.ended;
 
@@ -37,6 +38,7 @@ export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialH
       ctx.drawImage(source, 0, 0, clip.width, clip.height);
       paintClipBody(ctx, patches);
       skin?.(ctx, index);
+      paintCrowns?.(ctx, index);
       if (art) paintClipFace(ctx, art, index, patches,skin);
       if (legHook) paintLegHookBelts(ctx, index, player, rival);
       else paintBelts?.(ctx, index);
@@ -73,8 +75,8 @@ export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialH
     else if (!video.paused) play();
     const still = new Image();
     still.src = video.poster;
-    // Studies already contain complete dressed athletes. Only the older
-    // registered clips have separate head and garment plates.
+    // Studies have their own registered scalp layers. Only the older
+    // clips use the separate portrait and garment plates.
     const roles = clip.skinTrack ? [] : [...(whiteFit ? ['white'] : []), ...(blueFit ? ['blue'] : [])];
     const skinA = clip.skinTrack ? studySkinTransform('original', whiteTone) : skinToneTransform({ athleteSkinTone: whiteTone });
     const skinB = clip.skinTrack ? studySkinTransform('tuya', blueTone) : skinToneTransform({ athleteSkinTone: blueTone });
@@ -84,10 +86,12 @@ export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialH
       clip.skinTrack && !recolor ? null : loadClipSkin(track, clip, [skinA, skinB, skinA]).catch(() => null),
       still.decode().then(() => still).catch(() => null),
       legHook ? null : loadFilmBelts(clip, player, rival, controller.signal, track.name).catch(() => null),
-    ]).then(([head, fitted, pigment, image, belts]) => {
+      shaved ? loadFilmCrowns(clip, shaved, [skinA, skinB], controller.signal).catch(() => null) : null,
+    ]).then(([head, fitted, pigment, image, belts, crowns]) => {
       if (!active) return;
-      if (!head && !fitted && !pigment && !legHook && !belts) { onSettled(castKey); return; }
+      if (!head && !fitted && !pigment && !legHook && !belts && !crowns) { onSettled(castKey); return; }
       paintBelts = belts;
+      paintCrowns = crowns;
       art = head;
       body = fitted;
       skin = pigment;
@@ -110,7 +114,7 @@ export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialH
       cancelAnimationFrame(animationRequest);
       for (const [type, handler] of Object.entries(events)) video.removeEventListener(type, handler);
     };
-  }, [face, whiteTone, blueTone, facialHair, whiteFit, blueFit, track, clip, videoRef, castKey, onSettled, recolor,
+  }, [face, whiteTone, blueTone, facialHair, whiteFit, blueFit, track, clip, videoRef, castKey, onSettled, recolor, shaved,
     player.belt, player.stripes, rival.belt, rival.stripes]);
   return <canvas ref={canvasRef} className="technique-face-canvas" data-face={face} width={clip.width} height={clip.height} hidden aria-hidden="true" />;
 }

@@ -128,8 +128,9 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   // Even with the original complexions the film needs both current ranks.
   // Never swap them here. Each recording identifies the wearers itself.
   const appearanceTrack = status === 'fallback' && (clip?.skinTrack ?? clipFaceTrack(clip));
+  const shaved = (cast?.fighter.shaved ? 1 : 0) | (cast?.opponent.shaved ? 2 : 0);
   const castKey = appearanceTrack ? [clip.video, chosenFace, whiteFit, blueFit, whiteTone, blueTone, facialHair,
-    player.belt, player.stripes, rival.belt, rival.stripes].join('|') : null;
+    shaved, player.belt, player.stripes, rival.belt, rival.stripes].join('|') : null;
   const [settledFace, setSettledFace] = useState(null);
   const waitingForFace = Boolean(castKey && settledFace !== castKey);
   const playing = shouldPlay(state) && status !== 'loading' && !orbitOpen && !waitingForFace;
@@ -326,7 +327,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             width={still.width} height={still.height} ref={node => { node?.getContext('2d')?.drawImage(still, 0, 0); }} />
             : <div className="technique-face-loading" role="status">Fitting fighters…</div>)}
           {appearanceTrack && <TechniqueFaceCanvas key={castKey} face={chosenFace} whiteTone={whiteTone} blueTone={blueTone} facialHair={facialHair} whiteFit={whiteFit} blueFit={blueFit} track={appearanceTrack} clip={clip} videoRef={videoRef} castKey={castKey} onSettled={setSettledFace}
-            player={player} rival={rival} recolor={cast?.recolor} />}
+            player={player} rival={rival} recolor={cast?.recolor} shaved={shaved} />}
           {waitingForFace && <div className="technique-face-loading" role="status">Loading your fighter…</div>}
         </div>
         {!settledPosition && <div className="unreal-clip-controls">
