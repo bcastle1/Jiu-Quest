@@ -71,6 +71,44 @@ test("the last blue technique earns blue first, then purple if Omoplata was lear
   assert.deepEqual(promotionAwards(purple, white), []);
 });
 
+test("brown and black need a released technique and five clean reps on every earlier path", (t) => {
+  const progress = Object.fromEntries([...promotionPaths.blue, ...promotionPaths.purple].map(id => [id, 5]));
+  const status = () => getBeltStatus({ progress });
+  t.mock.property(promotionPaths, "brown", []);
+  t.mock.property(promotionPaths, "black", []);
+  const purple = status();
+  assert.equal(purple.belt, "purple");
+  assert.equal(purple.nextThreshold, null);
+  progress["brown-pressure-pass"] = progress["black-leg-drag"] = 50;
+  assert.equal(status().belt, "purple", "preview reps cannot complete an empty path");
+  assert.deepEqual(promotionAwards(purple, status()), []);
+
+  // Release one Brown technique. Black must stay locked even with preview reps.
+  progress["brown-pressure-pass"] = 4;
+  promotionPaths.brown.push("brown-pressure-pass");
+  const lastBrownRep = status();
+  assert.equal(lastBrownRep.belt, "purple");
+  assert.equal(lastBrownRep.nextThreshold, 1);
+  progress["brown-pressure-pass"]++;
+  const brown = status();
+  assert.equal(brown.belt, "brown");
+  assert.equal(brown.nextThreshold, null);
+  assert.deepEqual(promotionAwards(lastBrownRep, brown), [{ belt: "brown", stripes: 0 }]);
+
+  progress["black-leg-drag"] = 4;
+  promotionPaths.black.push("black-leg-drag");
+  const lastBlackRep = status();
+  assert.equal(lastBlackRep.belt, "brown");
+  assert.equal(lastBlackRep.nextThreshold, 1);
+  progress["black-leg-drag"]++;
+  const black = status();
+  assert.equal(black.belt, "black");
+  assert.deepEqual(promotionAwards(lastBlackRep, black), [{ belt: "black", stripes: 0 }]);
+  assert.deepEqual(promotionAwards(purple, black), [{ belt: "brown", stripes: 0 }, { belt: "black", stripes: 0 }]);
+  promotionPaths.brown.pop();
+  assert.equal(status().belt, "purple", "learning Black early cannot skip an empty Brown path");
+});
+
 test("later paths award their own quarters and stop after the final belt", (t) => {
   for (const belt of ["blue", "purple", "brown", "black"]) {
     t.mock.property(promotionPaths, belt, Array.from({ length: 4 }, (_, i) => belt + i));

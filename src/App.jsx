@@ -1700,7 +1700,7 @@ function RankProgress({ status }) {
   const { target, paths, stripes, nextThreshold } = status;
   if (!target) return <p>All belt paths complete.</p>;
   const { learned, total } = paths[target];
-  if (!total) return <p>The {beltLabels[target]} path is not available yet.</p>;
+  if (nextThreshold === null) return <p>{beltLabels[target]} training opens when its first technique is released.</p>;
   const remaining = nextThreshold - learned;
   const goal = nextThreshold === total ? beltLabels[target] : `stripe\u00a0${stripes + 1}`;
   return (
@@ -1715,9 +1715,13 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
   const currentBeltIndex = BELTS.indexOf(beltStatus.belt);
   const progressLabel = (belt, index) => {
     if (index < currentBeltIndex) return "Complete";
-    if (index === currentBeltIndex) return beltStatus.target ? `${beltStatus.stripes}/${MAX_STRIPES} stripes` : "Highest belt";
+    if (index === currentBeltIndex) {
+      if (!beltStatus.target) return "Highest belt";
+      if (beltStatus.nextThreshold === null) return "Current belt";
+      return `${beltStatus.stripes}/${MAX_STRIPES} stripes`;
+    }
     const { learned, total } = beltStatus.paths[belt];
-    if (!total) return "Coming soon";
+    if (!total) return "No techniques released yet";
     return belt === beltStatus.target ? `${learned}/${total} learned` : `${learned}/${total} · Earn ${beltLabels[BELTS[index - 1]]} first`;
   };
   return (

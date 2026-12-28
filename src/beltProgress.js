@@ -23,20 +23,21 @@ export function getBeltStatus({ progress } = {}) {
   const paths = {};
   for (const [belt, ids] of Object.entries(promotionPaths)) {
     const learned = ids.filter(id => progress?.[id] >= 5).length;
-    paths[belt] = { learned, total: ids.length };
+    const total = ids.length;
+    // An empty curriculum is locked, even if a fighter trained every preview.
+    paths[belt] = { learned, total, complete: total > 0 && learned === total };
   }
 
   let promotions = 0;
   for (const target of BELTS.slice(1)) {
-    const { learned, total } = paths[target];
-    if (!total || learned < total) break;
+    if (!paths[target].complete) break;
     promotions++;
   }
   const belt = BELTS[promotions];
   const target = BELTS[promotions + 1];
   const { learned, total } = paths[target] ?? { learned: 0, total: 0 };
   const stripes = total ? Math.floor(learned * quarters / total) : 0;
-  const nextThreshold = Math.ceil((stripes + 1) * total / quarters);
+  const nextThreshold = total ? Math.ceil((stripes + 1) * total / quarters) : null;
   return {
     belt, stripes, target, paths, nextThreshold, promotions,
     rank: promotions * quarters + stripes,

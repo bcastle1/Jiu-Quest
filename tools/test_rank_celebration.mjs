@@ -51,30 +51,38 @@ function beltPixels(canvas) {
   const ctx = sample.getContext('2d');
   ctx.drawImage(canvas, 0, 0, sample.width, sample.height);
   const data = ctx.getImageData(0, 0, sample.width, sample.height).data;
-  let opaque = 0, blue = 0, purple = 0;
+  let opaque = 0, blue = 0, purple = 0, brown = 0, black = 0;
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] < 200) continue;
     opaque++;
     const r = data[i], g = data[i + 1], b = data[i + 2];
     if (b > 90 && b > 1.5 * g && g > r) blue++;
     if (b > 90 && b > 1.2 * r && r > 1.3 * g) purple++;
+    if (r > 1.2 * g && g > 1.2 * b) brown++;
+    if (Math.max(r, g, b) < 40) black++;
   }
-  return { opaque, blue, purple };
+  return { opaque, blue, purple, brown, black };
 }
 
-async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
+async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = false } = {}) {
   const belt = stripes === 0;
   const reduced = mobile && belt;
   const startMuted = stripes === 3;
-  const label = (mobile ? 'phone' : 'desktop') + (learnedOmoplata ? '-double-blue' : belt ? '-belt' : '-stripe');
+  const label = futureBelts ? 'future-blue' :
+    (mobile ? 'phone' : 'desktop') + (learnedOmoplata ? '-double-blue' : belt ? '-belt' : '-stripe');
   const rank = belt ? 'Blue Belt, 0 stripes' : `White Belt, ${stripes} stripe${stripes === 1 ? '' : 's'}`;
   const award = belt ? 'your Blue Belt' : stripes === 1 ? 'your first stripe' : 'another stripe';
   const call = `Congratulations! You’ve earned ${award}!`;
-  const purpleCall = 'Congratulations! You’ve earned your Purple Belt!';
   const threshold = Math.ceil(promotionPaths.blue.length * (belt ? 1 : stripes / 4));
   const learned = promotionPaths.blue.filter(id => id !== move.id).slice(0, threshold - 1);
   const progress = { ...Object.fromEntries(learned.map(id => [id, 5])), [move.id]: 4 };
   if (learnedOmoplata) progress['purple-omoplata'] = 7;
+  // Identical practice on the two preview moves must stop at Purple while
+  // there are no released lessons, and reach Black once both paths exist.
+  const previews = { brown: 'brown-pressure-pass', black: 'black-leg-drag' };
+  if (!address && learnedOmoplata) {
+    for (const id of Object.values(previews)) progress[id] = 5;
+  }
   const origin = address || 'http://127.0.0.1:' + server.httpServer.address().port;
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
@@ -134,6 +142,15 @@ async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
   await press(page.locator('.move-row').filter({ has: page.getByText(move.name, { exact: true }) }));
   await reps(4);
   assert.equal(await dialog.count(), 0);
+  if (futureBelts) {
+    assert.ok(server, 'Only simulate future paths in the disposable local Vite page');
+    // The fixture affects this page's ES module only. It never modifies a
+    // curriculum file or adds a lesson to the player's saved roster.
+    await page.evaluate(async paths => {
+      const { promotionPaths } = await import('/src/data/curriculum.js');
+      for (const [belt, id] of Object.entries(paths)) promotionPaths[belt] = [id];
+    }, previews);
+  }
   const afterFifth = { ...await savedProgress(), [move.id]: 5 };
   await cleanRep(5);
   await dialog.waitFor();
@@ -166,24 +183,36 @@ async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
   if (artifacts) await page.screenshot({ path: resolve(artifacts, 'rank-' + label + '.png') });
   console.log(label, rank, pixels);
   const finalRank = learnedOmoplata ? 'Purple Belt, 0 stripes' : rank;
+  let lastCall = call;
   if (learnedOmoplata) {
-    // One clean rep completes both paths. Closing Blue advances the ceremony
-    // without another rep and without rolling the saved rank back to Blue.
+    // Each dismissal advances one belt, while the saved progress stays put.
     assert.ok(pixels.blue > pixels.purple, 'The first celebration shows the blue belt');
-    await press(controls(mobile ? 'Continue' : 'Close'));
-    await dialog.getByRole('img', { name: finalRank, exact: true }).waitFor();
-    assert.equal(await dialog.locator('h2').textContent(), purpleCall);
-    if (!mobile) await playing.waitFor();
-    await held.waitFor();
-    if (reduced) await checkVoice();
-    else await checkVoice(['cancel', call], ['speak', purpleCall]);
-    assert.equal(await cast.getAttribute('data-lead'), fighter.athleteFace);
-    const next = await cast.evaluate(beltPixels);
-    assert.ok(next.purple > 50 && next.purple > next.blue, 'The next celebration shows the purple belt');
-    assert.deepEqual(await savedProgress(), afterFifth, 'Advancing to Purple does not change the save');
-    const purpleLabel = label.replace('double-blue', 'double-purple');
-    if (artifacts) await page.screenshot({ path: resolve(artifacts, 'rank-' + purpleLabel + '.png') });
-    console.log(purpleLabel, finalRank, next);
+    const remaining = futureBelts ? ['Purple', 'Brown', 'Black'] : ['Purple'];
+    assert.equal(await page.locator('.active-rank').getAttribute('title'), remaining.at(-1) + ' Belt');
+    let previous = pixels;
+    for (const name of remaining) {
+      const nextRank = name + ' Belt, 0 stripes';
+      const nextCall = 'Congratulations! You’ve earned your ' + name + ' Belt!';
+      await press(controls(mobile ? 'Continue' : 'Close'));
+      await dialog.getByRole('img', { name: nextRank, exact: true }).waitFor();
+      assert.equal(await dialog.locator('h2').textContent(), nextCall);
+      if (!reduced) await playing.waitFor();
+      await held.waitFor();
+      if (reduced) await checkVoice();
+      else await checkVoice(['cancel', lastCall], ['speak', nextCall]);
+      lastCall = nextCall;
+      assert.equal(await cast.getAttribute('data-lead'), fighter.athleteFace);
+      const next = await cast.evaluate(beltPixels);
+      const color = name.toLowerCase();
+      // The held pose, gi and skin are identical. Count newly colored pixels
+      // to exclude hair and skin that already resembled the belt.
+      assert.ok(next[color] > previous[color] + 50, 'The fighter now wears the ' + color + ' belt');
+      previous = next;
+      assert.deepEqual(await savedProgress(), afterFifth, 'Advancing to ' + name + ' does not change the save');
+      const nextLabel = label.replace(/blue$/, color);
+      if (artifacts) await page.screenshot({ path: resolve(artifacts, 'rank-' + nextLabel + '.png') });
+      console.log(nextLabel, nextRank, next);
+    }
     if (mobile) await page.keyboard.press('Escape');
     else await press(controls('Continue'));
   } else if (!mobile) {
@@ -208,7 +237,7 @@ async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
     await page.keyboard.press('Escape');
   } else await press(controls('Close'));
   await dialog.waitFor({ state: 'detached' });
-  if (expectedCalls.at(-1)?.[0] === 'speak') await checkVoice(['cancel', learnedOmoplata ? purpleCall : call]);
+  if (expectedCalls.at(-1)?.[0] === 'speak') await checkVoice(['cancel', lastCall]);
   else await checkVoice();
   await page.waitForFunction(() => document.activeElement?.textContent.includes('Perform Technique'));
   if (!learnedOmoplata) {
@@ -216,6 +245,8 @@ async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
     assert.equal(await dialog.count(), 0, 'Further reps do not repeat a promotion');
     await checkVoice();
   }
+  // Reload discards any simulated paths. With the original empty Brown and
+  // Black paths, the same saved practice should still stop at Purple.
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('.rank-card .belt-rank').waitFor();
   assert.equal(await page.locator('.rank-card .belt-rank').getAttribute('aria-label'), finalRank);
@@ -236,6 +267,7 @@ try {
   await run(true, 1);
   await run(false, 0, { learnedOmoplata: true });
   await run(true, 0, { learnedOmoplata: true });
+  if (!address) await run(false, 0, { learnedOmoplata: true, futureBelts: true });
 } finally {
   await browser?.close();
   await server?.close();
