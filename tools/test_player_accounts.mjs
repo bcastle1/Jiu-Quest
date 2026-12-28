@@ -30,7 +30,7 @@ try {
     const email = 'player7@example.invalid';
     const signup = randomUUID() + '.' + randomBytes(32).toString('hex');
     const reset = randomBytes(32).toString('hex');
-    const session = { user: { id: randomUUID(), username: 'player7', visibility: 'username', createdAt: '2025-03-18T12:00:00Z' }, version: 0,
+    const session = { user: { id: randomUUID(), username: 'Player 7', visibility: 'username', createdAt: '2025-03-18T12:00:00Z' }, version: 0,
       progress: null, token: randomBytes(32).toString('hex') };
     const place = width === 390 ? 11 : 7;
     const page = await browser.newPage({ viewport: { width, height: 800 }, locale: 'en-US', timezoneId: 'UTC' });
@@ -102,7 +102,7 @@ try {
       if (mail && body.password === password &&
           ((body.action === 'accept-signup' && body.tokenHash === signup) ||
           (body.action === 'reset' && body.tokenHash === reset))) return respond({ message: 'Password updated.' });
-      if (body.action === 'register' && body.username === 'player7' && !body.email && body.password === password) {
+      if (body.action === 'register' && body.username === 'Player 7' && !body.email && body.password === password) {
         registered = true;
         return respond({ message: 'Account created. Log in with your username and password.' });
       }
@@ -154,7 +154,8 @@ try {
     await page.keyboard.press('Escape');
     await page.locator('.player-account-trigger[data-state="register"]:focus').waitFor();
     await join.click();
-    await field('username').fill('player7');
+    await form.getByText(/single spaces between words/).waitFor();
+    await field('username').fill('Player  7');
     await field('password').fill(password);
     await field('confirm').fill(password + 'a');
     await submit();
@@ -162,12 +163,16 @@ try {
     assert.equal(registered, false);
     await field('confirm').fill(password);
     await submit();
+    await form.getByRole('alert').filter({ hasText: 'single spaces' }).waitFor();
+    assert.equal(registered, false);
+    await field('username').fill('Player 7');
+    await submit();
     await form.getByText(/Account created/).waitFor();
-    assert.equal(await field('username').inputValue(), 'player7');
+    assert.equal(await field('username').inputValue(), 'Player 7');
     assert.equal(await field('password').inputValue(), '');
     await field('password').fill(password);
     await submit();
-    await active.getByText('player7', { exact: true }).waitFor();
+    await active.getByText('Player 7', { exact: true }).waitFor();
     assert.equal(await mine.count(), 4);
     assert.equal(await active.getAttribute('data-place'), String(place));
     assert.equal(await active.locator('.leaderboard-score').innerText(), place === 7 ? '1,650' : '1,550');
@@ -191,33 +196,33 @@ try {
     await top.waitFor();
     await bar.getByRole('button', { name: 'Account', exact: true }).click();
     assert.equal(await join.count(), 0);
-    await form.getByText('player7', { exact: true }).waitFor();
+    await form.getByText('Player 7', { exact: true }).waitFor();
     await form.getByText('Joined March 18, 2025').waitFor();
     assert.equal(await form.getByRole('button', { name: 'Add email' }).isDisabled(), true);
     const profile = form.getByRole('button', { name: 'Username & leaderboard' });
     const visibility = form.locator('select[name="visibility"]');
     await profile.click();
     assert.equal(await visibility.locator('option[value="email"]').count(), 0);
-    await field('username').fill('champion7');
+    await field('username').fill('Mat Champion 7');
     await field('current').fill(password);
     await submit();
-    await form.getByText('champion7', { exact: true }).waitFor();
-    await active.getByText('champion7', { exact: true }).waitFor();
-    assert.equal(await top.getByText('champion7', { exact: true }).count(), 2);
+    await form.getByText('Mat Champion 7', { exact: true }).waitFor();
+    await active.getByText('Mat Champion 7', { exact: true }).waitFor();
+    assert.equal(await top.getByText('Mat Champion 7', { exact: true }).count(), 2);
     await profile.click();
     await visibility.selectOption('hidden');
     assert.equal(await field('current').count(), 0);
     await submit();
     await active.locator('.leaderboard-player').waitFor({ state: 'detached' });
     await active.getByText('Gus', { exact: true }).waitFor();
-    assert.equal(await board.getByText('champion7').count(), 0);
+    assert.equal(await board.getByText('Mat Champion 7').count(), 0);
     await form.getByRole('button', { name: 'Log out' }).click();
     await join.waitFor();
     await board.locator('tbody').waitFor();
     assert.equal(await mine.count(), 0);
     assert.equal(await outside.count(), 0);
     assert.equal(await board.getByText('New recruit').count(), 0);
-    assert.equal(await board.getByText('champion7').count(), 0);
+    assert.equal(await board.getByText('Mat Champion 7').count(), 0);
     await page.goto(url + '?test=invitation#invite=' + invite, { waitUntil: 'domcontentloaded' });
     await form.getByRole('button', { name: 'Set password' }).waitFor();
     assert.ok(!page.url().includes('#'));
@@ -249,7 +254,7 @@ try {
     }
     await page.goto(url + '?test=account', { waitUntil: 'domcontentloaded' });
     await bar.getByRole('button', { name: 'Login', exact: true }).click();
-    await field('username').fill('champion7');
+    await field('username').fill('Mat Champion 7');
     await field('password').fill(password);
     await submit();
     await bar.getByRole('button', { name: 'Account', exact: true }).click();
@@ -288,7 +293,7 @@ try {
     const keepAccount = form.getByRole('button', { name: 'No, keep my account' });
     const continueDeletion = form.getByRole('button', { name: 'Yes, continue' });
     await deleteAccount.click();
-    await form.getByText(/permanently delete.*champion7.*cannot be undone/i).waitFor();
+    await form.getByText(/permanently delete.*Mat Champion 7.*cannot be undone/i).waitFor();
     await form.getByText('Are you sure you want to delete your account?').waitFor();
     assert.ok(await keepAccount.evaluate(button => button === document.activeElement));
     assert.equal(await form.locator('input, [type="submit"]').count(), 0);

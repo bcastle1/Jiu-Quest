@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CloudAlert, KeyRound, LogIn, LogOut, Mail, Trash2, UserRoundCheck, UserRoundPlus } from 'lucide-react';
+import { usernameHint, usernamePattern } from '../playerUsername.js';
 import './PlayerAccount.css';
 
 const registrationIntro = 'Save your fighters, training progress and match records across devices.';
-const usernameHint = 'Use 3–24 letters, numbers, underscores or hyphens. Start with a letter or number.';
 const joinedDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
 const screens = {
   login: ['Log in', 'Log in', 'Pick up your roster and training progress on any device.'],
@@ -113,6 +113,7 @@ export default function PlayerAccount({ account, Modal }) {
         show(null);
       } else if (registering) {
         if (page === 'register' && address.includes('@')) throw new Error('Enter a username without an email address.');
+        if (page === 'register' && !usernamePattern.test(address)) throw new Error(usernameHint);
         const result = await account.register(address, password);
         if (result?.message) show('login', result.message);
         else show(null);
@@ -120,7 +121,7 @@ export default function PlayerAccount({ account, Modal }) {
         const result = await account.requestReset(address);
         show('login', result?.message || 'If the account exists, check your email for a reset link.');
       } else if (page === 'profile') {
-        if ((address || user.username || visibility === 'username') && !/^[a-z0-9][a-z0-9_-]{2,23}$/i.test(address)) {
+        if ((address || user.username || visibility === 'username') && !usernamePattern.test(address)) {
           throw new Error(usernameHint);
         }
         await account.updateProfile({

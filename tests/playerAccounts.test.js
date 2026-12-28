@@ -171,11 +171,35 @@ test('public username registration and login work without mail and keep internal
   assert.equal((await send('login', input)).status, 401);
 });
 
+test('single spaces survive registration and case-insensitive login without exposing the Auth address', async () => {
+  const name = 'The Mat Hero';
+  const address = 'the.mat.hero@players.jiuquest.invalid';
+  const account = { ...namedAccount, email: address };
+  const responses = { [createPath]: account, [loginPath]: { user: account },
+    login: { ...session, user: { ...user, username: name, email: address } } };
+  const { send, calls } = fixture(responses);
+  assert.equal((await send('register', { username: ' ' + name + ' ', password })).status, 200);
+  assert.deepEqual(calls.at(-2).input, { username: name });
+  assert.deepEqual(calls.at(-1).input, { email: address, password, email_confirm: true,
+    app_metadata: { must_change_password: false, username: name } });
+  responses.lookup = { email: address };
+  const input = { username: 'THE mat Hero', password };
+  const login = await send('login', input);
+  assert.equal(login.status, 200);
+  assert.deepEqual(calls.at(-3).input, { username: input.username });
+  assert.deepEqual(calls.at(-2).input, { email: address, password });
+  assert.deepEqual(login.body.user, { id: user.id, username: name, mustChangePassword: false });
+  assert.equal((await send('register', input)).status, 409);
+  assert.equal((await send('login', { email: address, password })).status, 400);
+});
+
 test('username registration validates input and never overwrites an existing account', async () => {
   const responses = {};
   const { send, calls } = fixture(responses);
-  for (const invalid of [null, 123, 'ab', 'a'.repeat(25), '_name', 'with space', email, alias]) {
+  for (const invalid of [null, 123, 'ab', 'a'.repeat(25), '_name', ' ', 'a b' + 'c'.repeat(22),
+    'two  spaces', 'a.b', 'a\tb', 'a\nb', 'a\u00a0b', email, alias]) {
     assert.equal((await send('register', { username: invalid, password })).status, 400);
+    assert.equal((await send('login', { username: invalid, password })).status, 400);
   }
   for (const input of [{ username, ...credentials }, { username, password: 'short' }, { username, password: 'é'.repeat(37) }]) {
     assert.equal((await send('register', input)).status, 400);
@@ -386,26 +410,26 @@ test('public standings use published weights and only the session can identify t
 
 test('renaming requires the owner password and permits login by the new username', async () => {
   const token = random();
-  const profile = { user: { ...user, username: 'NewName', visibility: 'username' } };
-  const input = { username: 'NewName', visibility: 'username', id: randomUUID(), email: 'untrusted@example.invalid' };
+  const profile = { user: { ...user, username: 'New Name', visibility: 'username' } };
+  const input = { username: 'New Name', visibility: 'username', id: randomUUID(), email: 'untrusted@example.invalid' };
   const responses = { session, profile, [loginPath]: upstream, login: { ...session, ...profile } };
   const { send, calls } = fixture(responses);
   assert.equal((await send('profile', input)).status, 401);
   assert.equal((await send('profile', input, token)).status, 400);
-  assert.equal((await send('profile', { ...input, username: 'no spaces' }, token)).status, 400);
+  assert.equal((await send('profile', { ...input, username: 'two  spaces', currentPassword: password }, token)).status, 400);
   assert.equal((await send('profile', { ...input, currentPassword: password, visibility: 'other' }, token)).status, 400);
   assert.ok(!calls.some(c => c.route === 'profile'));
   const change = { ...input, currentPassword: password };
   assert.deepEqual((await send('profile', change, token)).body, profile);
   assert.deepEqual(calls.at(-2).input, { email, password });
-  assert.deepEqual(calls.at(-1).input, { hash: digest(token), username: 'NewName', previous: '', visibility: 'username', confirmEmail: false });
+  assert.deepEqual(calls.at(-1).input, { hash: digest(token), username: 'New Name', previous: '', visibility: 'username', confirmEmail: false });
   responses.profile = { taken: true };
   assert.equal((await send('profile', change, token)).status, 409);
   responses[loginPath] = Response.json({ error_code: 'invalid_credentials' }, { status: 400 });
   assert.equal((await send('profile', change, token)).status, 400);
   assert.deepEqual(calls.at(-1).input, { email, valid: false });
   responses[loginPath] = upstream;
-  const login = { username: 'newname', password };
+  const login = { username: 'new name', password };
   assert.equal((await send('login', login)).status, 401);
   responses.lookup = { email };
   assert.deepEqual((await send('login', login)).body.user, profile.user);
@@ -615,6 +639,24 @@ test('Admin creates a username with a server-generated temporary password and no
   responses[createPath] = Response.json({ error_code: 'email_exists' }, { status: 422 });
   assert.equal((await send('admin-add', { username }, token)).status, 409);
   assert.equal(calls.at(-1).route, createPath);
+});
+
+test('Admin creates spaced names and confirms deletion with the literal directory name', async () => {
+  const address = 'a.b@players.jiuquest.invalid';
+  const responses = {
+    [createPath]: { ...namedAccount, email: address, app_metadata: { must_change_password: true } },
+    'admin-delete': { ok: true },
+  };
+  const { send, calls, env } = fixture(responses);
+  const token = await adminToken(env);
+  const added = await send('admin-add', { username: 'A B' }, token);
+  assert.equal(added.status, 200);
+  assert.equal(added.body.username, 'a b');
+  assert.equal(calls.at(-1).input.email, address);
+  assert.equal(calls.at(-1).input.app_metadata.username, 'A B');
+  assert.equal((await send('admin-delete', { id: user.id, confirm: 'a.b' }, token)).status, 400);
+  assert.equal((await send('admin-delete', { id: user.id, confirm: 'a b' }, token)).status, 200);
+  assert.deepEqual(calls.at(-1).input, { id: user.id, confirm: 'a b@players.jiuquest.invalid' });
 });
 
 test('Admin can create a private invitation link with mail paused, only for new or pending players', async () => {
