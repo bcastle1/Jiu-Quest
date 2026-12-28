@@ -158,7 +158,16 @@ async function labStudioPictures() {
     await pair.evaluate(image => image.decode());
     assert.match(await pair.evaluate(image => getComputedStyle(image).clipPath), /^url\(/);
     assert.ok(await scene.locator('clipPath path').evaluate(path => path.getTotalLength() > 0));
-    seen.add(await scene.getAttribute('data-view'));
+    const view = await scene.getAttribute('data-view');
+    const panels = scene.locator('.reference-belt-panels');
+    await panels.waitFor();
+    assert.equal(await panels.locator('path').count(), ['standing', 'kneeling'].includes(view) ? 2 : 1, view);
+    assert.equal(await panels.getAttribute('viewBox'), '0 0 1448 1086');
+    const [imageBox, panelBox] = await Promise.all([pair.boundingBox(), panels.boundingBox()]);
+    for (const axis of ['x', 'y', 'width', 'height']) {
+      assert.ok(Math.abs(imageBox[axis] - panelBox[axis]) < 1, view + ' belt overlay ' + axis);
+    }
+    seen.add(view);
   }
   assert.equal(seen.size, 8);
   await page.getByRole('button', { name: 'Opponent on top' }).click();

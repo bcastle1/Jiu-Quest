@@ -212,6 +212,17 @@
     linear-gradient(transparent 48%, #070b12ed 98%),
     linear-gradient(var(--foil), var(--foil)) top center / 36% 2px no-repeat;
 }
+/* Match the portrait's cover crop and scale. Its white belt continues
+   past the bottom of the picture, so only the top of the panel shows. */
+.app-shell.jq-game .showcase-card:has(> img[src="/assets/showcase/blue-surge.webp"])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: url('../assets/blue-surge-rank.svg') center 24% / cover no-repeat;
+  transform: scale(1.01);
+}
 .app-shell.jq-game .showcase-card figcaption {
   font-size: 0.86rem;
   color: color-mix(in srgb, var(--foil) 35%, white);

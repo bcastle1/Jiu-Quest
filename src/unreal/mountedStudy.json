@@ -6,10 +6,10 @@
     "fps": 24,
     "frames": 321,
     "durationSeconds": 13.375,
-    "bytes": 4447936,
-    "sha256": "53d9993bd6a697ddcb66516261c6e4205576b8374be5c5d158a489cff798e306",
-    "posterBytes": 42724,
-    "posterSha256": "bfe6985065c0cf8afc64646b3cd7905aa9fdd4474ef581ac46822d1801c00f46"
+    "bytes": 5745065,
+    "sha256": "f7f646cd20c44055cdd995f3889cda68968051cad3574570c0f1c990d51c5f4f",
+    "posterBytes": 42934,
+    "posterSha256": "b062370f78eca47888096a8801063d033210a8e99bef0da43caa64fb55dc6f4c"
   },
   {
     "performerSide": "opponent",
@@ -18,9 +18,9 @@
     "fps": 24,
     "frames": 321,
     "durationSeconds": 13.375,
-    "bytes": 4528501,
-    "sha256": "2a3cfeb8f8f344edadad2cc33da951a74af4b78337a25832cd91d5d12861f44a",
-    "posterBytes": 42846,
-    "posterSha256": "f5e7374c762e36cd94399c04c68fda1ad198787d5bbb69c279860a35301d1608"
+    "bytes": 5662181,
+    "sha256": "f72acb76b9224d257bbcad31daf5abfb42b56204659fa88b410a581ba66ccfd9",
+    "posterBytes": 43104,
+    "posterSha256": "0bbf87aa932fcf9154d968b46fd4ae663affaecff0139db47082c914fc78d5eb"
   }
 ]

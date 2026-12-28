@@ -4,6 +4,7 @@ import { skinToneTransform } from '../unreal/athleteSkin.js';
 import { clipFrameAt } from '../unreal/clipPlayback.js';
 import { loadClipBody, paintClipBody } from '../unreal/clipBody.js';
 import { loadClipFace, paintClipFace } from '../unreal/clipFace.js';
+import { paintLegHookBelts } from '../unreal/legHookBelt.js';
 
 // Composite the selected head and fitted bodies onto the exact decoded source frame.
 // The HTML video continues to own timing, sound, playback controls and seeking.
@@ -12,7 +13,8 @@ export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialH
   useEffect(() => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
-    const ctx = canvas?.getContext('2d', { alpha: false, willReadFrequently: Boolean(whiteTone || blueTone) });
+    const legHook = track.name === 'leg-hook';
+    const ctx = canvas?.getContext('2d', { alpha: false, willReadFrequently: Boolean(whiteTone || blueTone || legHook) });
     if (!ctx || !video) { onSettled(castKey); return; }
     let active = true, frameRequest = 0, animationRequest = 0, art, body, skin, poster, loaded = false, settled = false, lastPresented;
     let usePoster = video.paused && video.currentTime === 0 && !video.ended;
@@ -31,6 +33,7 @@ export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialH
       const patches = fitted?.patches ?? [];
       ctx.drawImage(source, 0, 0, clip.width, clip.height);
       paintClipBody(ctx, patches);
+      if (legHook) paintLegHookBelts(ctx, index);
       skin?.(ctx, index);
       if (art) paintClipFace(ctx, art, index, patches,skin);
       canvas.dataset.frame = String(index);
@@ -78,7 +81,7 @@ export default function TechniqueFaceCanvas({ face, whiteTone, blueTone, facialH
       still.decode().then(() => still).catch(() => null),
     ]).then(([head, fitted, pigment, image]) => {
       if (!active) return;
-      if (!head && !fitted && !pigment) { onSettled(castKey); return; }
+      if (!head && !fitted && !pigment && !legHook) { onSettled(castKey); return; }
       art = head;
       body = fitted;
       skin = pigment;

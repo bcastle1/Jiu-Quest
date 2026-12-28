@@ -126,7 +126,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   // palette can play it directly, without loading masks or copying frames.
   const appearanceTrack = status === 'fallback' && (clip?.skinTrack
     ? cast?.recolor && clip.skinTrack
-    : (chosenFace || blueFit || whiteTone || blueTone) && clipFaceTrack(clip));
+    : (chosenFace || blueFit || whiteTone || blueTone || clip?.moveId === 'leg_hook_takedown') && clipFaceTrack(clip));
   const castKey = appearanceTrack ? [clip.video, chosenFace, whiteFit, blueFit, whiteTone, blueTone, facialHair].join('|') : null;
   const [settledFace, setSettledFace] = useState(null);
   const waitingForFace = Boolean(castKey && settledFace !== castKey);

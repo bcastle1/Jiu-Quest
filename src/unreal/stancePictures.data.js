@@ -14,27 +14,27 @@ const pictures = [
     "src": "/assets/unreal-stances/boxing.webp",
     "width": 480,
     "height": 600,
-    "bytes": 20716,
-    "sha256": "55462229e92593a5d5d1178cda5e6d5dd942e6ae65e7971fbc16025e08ccb069",
-    "sourceSha256": "d7486036d4da61374079bc1a3d01e974760a48dfb04f05157206e0c45fa683df"
+    "bytes": 20730,
+    "sha256": "be4fb1eaf97dbedb408f6d03473924f5b7f4b688ab4b89ab9e35873f29323a0a",
+    "sourceSha256": "4c480f86fad4b4407684b574513ade44a19da951652a0c918f385d923acb00e8"
   },
   {
     "stance": "karate stance",
     "src": "/assets/unreal-stances/karate.webp",
     "width": 480,
     "height": 600,
-    "bytes": 23558,
-    "sha256": "1ce61d8baadf1025b49694aeb15e21321c73e85bc68c3333a1173b5ad5297b97",
-    "sourceSha256": "cfaf22193d5872fbf0aba343a34162893dd6d912773f50e31115ed4d72fbb4a0"
+    "bytes": 23546,
+    "sha256": "047abae2ed64f615874104d85bd5fd1a3501a4cd604f04425fc76fc590373cf3",
+    "sourceSha256": "043414e67e03cbfcb90308c0ee1a4d2a9d93c4d09e4d98d5ecc77522b48ed6a5"
   },
   {
     "stance": "muay thai guard",
     "src": "/assets/unreal-stances/muay-thai.webp",
     "width": 480,
     "height": 600,
-    "bytes": 20708,
-    "sha256": "f7b8168824d982fbb0d09614aa1eb57c198ae61d14b60fc80809b7c039b6b3fd",
-    "sourceSha256": "c0600af4ebe5dbab5d6fe9dda0872ea8ade90c61009a5f0ac5c6ca736f4f3b6a"
+    "bytes": 20722,
+    "sha256": "fba027a7d882132503d55dda03e67c604d4147948d135a9b24799b935d58f1f1",
+    "sourceSha256": "3df8a760d530a1face0a4c7d1428af1a43b0e0c441f66d681bd85a05f1a61705"
   },
   {
     "stance": "sambo crouch",

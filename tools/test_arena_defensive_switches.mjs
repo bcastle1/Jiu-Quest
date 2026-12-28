@@ -137,6 +137,9 @@ async function checkStandingOverGuard(mobile) {
   await press(button('Position Start'));
   await verifyPosition('open-guard-top');
   assert.ok(await page.locator('.mat-window img[src$="/seated-guard.webp"]').evaluate(img => img.naturalWidth > 0));
+  const panels = page.locator('.mat-window .reference-belt-panels');
+  assert.equal(await panels.getAttribute('viewBox'), '0 0 1220 686');
+  assert.equal(await panels.locator('path').count(), 2);
   const before = await record();
   assert.equal(await move('arena-stand-up').count(), 0);
   assert.equal(await move('arena-sit-guard').count(), 0);
@@ -145,6 +148,7 @@ async function checkStandingOverGuard(mobile) {
   await capture('over-guard');
   assert.equal(await move('arena-break-guard').count(), 0);
   await play('arena-yield-guard', 'open-guard-top', 'guard-top');
+  assert.equal(await panels.count(), 0, 'seated guard marks leave with the reference picture');
   assert.ok(await move('arena-half-top').isEnabled());
   const guardBreak = move('arena-break-guard');
   assert.equal(await guardBreak.locator('span').textContent(), 'Break Guard and Stand Up');

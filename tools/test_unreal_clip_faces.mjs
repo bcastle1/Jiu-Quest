@@ -103,7 +103,8 @@ try {
       if (face === 'aera') await checkPresentedFrames(stage, 30);
       await stage.getByRole('button', { name: 'Pause', exact: true }).click();
       await scrub(48);
-      await assertPlayerPixels(stage, { face, bodyTrack, frame: 48, center: [819, 145], radius: 98 });
+      await assertPlayerPixels(stage, { face, bodyTrack, frame: 48, center: [819, 145], radius: 98,
+        beltPanel: [835, 313, 856, 340] });
       await page.screenshot({ path: resolve(artifacts, `leg-hook-${width}-${face}.png`) });
       if (delayBody) {
         const target = { face, frame: 90, center: [813, 285], radius: 98 };

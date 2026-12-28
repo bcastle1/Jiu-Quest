@@ -14,6 +14,7 @@ import { drawNeutral } from '../unreal/stanceCanvas.js';
 import { referenceNeckFit, referenceShoulders } from '../unreal/standingPoseFit.js';
 import { chooseUnrealPositionStill } from '../unreal/positionStills.js';
 import UnrealPositionStill, { useUnrealPositionStill } from './UnrealPositionStill.jsx';
+import ReferenceBeltPanels from './ReferenceBeltPanels.jsx';
 import './GrapplingSnapshotStage.css';
 
 const needsStandingLayers = athlete => usesUnrealAthlete(athlete) && Boolean(
@@ -129,6 +130,7 @@ function PositionPicture(props) {
       <img className="arena-pair-canvas" src="/assets/arena/seated-guard.webp"
         alt="A seated fighter faces a standing opponent in open guard."
         onLoad={() => setStatus('ready')} onError={() => setStatus('error')} />
+      {status === 'ready' && <ReferenceBeltPanels position="seated-guard" />}
     </div>
     <figcaption className="snapshot-caption">
       <div className="snapshot-position"><span>{snapshot.label}</span><small>Seated guard · position reference</small></div>

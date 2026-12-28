@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeftRight, BookOpen, Check, ChevronRight, Compass, Info, Play, RotateCcw } from 'lucide-react';
 import Definitions from './Definitions.jsx';
 import GrapplingSnapshotStage from './GrapplingSnapshotStage.jsx';
+import ReferenceBeltPanels from './ReferenceBeltPanels.jsx';
 import GripPlayer from './GripPlayer.jsx';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import { createArenaState, getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
@@ -95,13 +96,13 @@ function roleDescription(position, side) {
 // Keep the athletes and their grips on the original 1448 × 1086 grid. The
 // floor shadows share that grid so they stay under the same contact points.
 function PositionImage({ position, state, fighter, opponent, beltStatus }) {
-  const [failed, setFailed] = useState(false);
+  const [status, setStatus] = useState('loading');
   const [studioFailed, setStudioFailed] = useState(false);
   const id = useId();
   const { path, shadows } = silhouettes[position.id];
   const snapshot = getArenaSnapshot(state);
   const playerLeads = snapshot.leadSide === 'fighter';
-  if (failed) {
+  if (status === 'error') {
     return <GrapplingSnapshotStage state={state} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact unrealStills={false} />;
   }
 
@@ -132,7 +133,9 @@ function PositionImage({ position, state, fighter, opponent, beltStatus }) {
           </svg>}
           <img className="position-lab-image" src={position.image} width={1448} height={1086}
             style={studioFailed ? undefined : { clipPath: `url(#${id})` }}
-            alt={`${position.name}. ${position.detail}.`} onError={() => setFailed(true)} />
+            alt={`${position.name}. ${position.detail}.`}
+            onLoad={() => setStatus('ready')} onError={() => setStatus('error')} />
+          {status === 'ready' && <ReferenceBeltPanels position={position.id} />}
         </div>
       </div>
       <figcaption className="snapshot-caption">
