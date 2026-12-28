@@ -89,16 +89,17 @@ try {
       if (body.action === 'leaderboard') {
         const unscored = rankedCount === 0;
         const rows = countsByFighter.map((counts, index) => ({
-          place: index + 1, character: fighters[index], name: index < 10 ? 'challenger' + (index + 1) : null,
+          place: index + 1, character: fighters[index], name: 'challenger' + (index + 1),
           portrait: portraits[index % portraits.length], belt: counts.belt ? 'blue' : 'white', stripes: index === 1 ? 1 : counts.stripe % 4,
           matches: counts.match, wins: counts.win, counts, profile: profiles[index],
           score: Object.keys(weights).reduce((sum, key) => sum + counts[key] * weights[key], 0),
         }));
-        // One owned fighter appears on Overview, two more in the dialog.
+        // One owned fighter appears on Overview, three more in the dialog.
         // Another player also has a Gus. The unranked recruit stays private.
-        const owned = [rows[0], rows[6], rows[10], { ...rows[4], character: 'New recruit', place: null }];
+        const owned = [rows[0], rows[6], rows[10], rows[24], { ...rows[4], character: 'New recruit', place: null }];
         if (registered) for (const row of owned) {
-          row.name = row.place && row.place <= 10 ? session.user[session.user.visibility] ?? null : null;
+          const limit = session.user.visibility === 'username' ? 25 : 10;
+          row.name = row.place && row.place <= limit ? session.user[session.user.visibility] ?? null : null;
         }
         const roster = signedIn ? owned.map((row, index) => ({
           ...row, fighterId: 'private-fighter-' + index, active: row.place === place,
@@ -176,7 +177,14 @@ try {
     const viewAll = board.getByRole('button', { name: 'Show top 25', exact: true });
     const rankings = page.getByRole('dialog', { name: 'Top 25 fighters', exact: true });
     const allRows = rankings.locator('.leaderboard-leaders tr');
+    const ownedRows = rankings.locator('tr[data-mine="true"]');
+    const ownedFighters = ['Mina', 'Gus', 'Gus', 'Challenger 25'];
     const places = count => Array.from({ length: count }, (_, i) => String(i + 1));
+    async function checkRankedUsername(username) {
+      assert.deepEqual(await ownedRows.locator('.leaderboard-place').allTextContents(), ['1', '7', '11', '25']);
+      assert.deepEqual(await ownedRows.locator('.leaderboard-name').allTextContents(), ownedFighters.map(() => username));
+      assert.deepEqual(await ownedRows.locator('.leaderboard-player').allTextContents(), ownedFighters);
+    }
     async function checkOverviewUsername(username) {
       await homeName.filter({ hasText: username }).waitFor();
       assert.equal(await homeName.innerText(), username);
@@ -301,6 +309,7 @@ try {
     await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,715', true);
     await checkBreakdown(top.locator('tr[data-place="2"]'), countsByFighter[1], '1,800');
     await openRankings();
+    assert.deepEqual(await allRows.locator('.leaderboard-name').allTextContents(), places(25).map(n => 'challenger' + n));
     if (process.env.JQ_LEADERBOARD_SHOTS) {
       await rankings.screenshot({ path: 'tmp/top25-' + width + '.png', animations: 'disabled' });
     }
@@ -363,7 +372,7 @@ try {
     assert.ok(!(await board.innerText()).includes('Your fighters outside'));
     await openRankings();
     const active = rankings.locator('tr[data-active="true"]');
-    assert.deepEqual(await rankings.locator('tr[data-mine="true"] .leaderboard-place').allTextContents(), ['1', '7', '11']);
+    await checkRankedUsername('Player 7');
     assert.equal(await active.getAttribute('data-place'), String(place));
     // The owner's Gus and the Gus at #2 have different faces and records.
     await checkFighterProfile(active, place - 1, 'face');
@@ -410,10 +419,7 @@ try {
     assert.equal(await page.locator('#score-title bdi').textContent(), 'Mat Champion 7 (Mina)');
     await page.getByRole('button', { name: 'Close score breakdown' }).click();
     await openRankings();
-    const ownedRows = rankings.locator('tr[data-mine="true"]');
-    // Only places 1 and 7 share the updated username. Place 11 stays fighter-only.
-    assert.deepEqual(await ownedRows.locator('.leaderboard-name').allTextContents(), ['Mat Champion 7', 'Mat Champion 7', 'Gus']);
-    assert.deepEqual(await ownedRows.locator('.leaderboard-player').allTextContents(), ['Mina', 'Gus']);
+    await checkRankedUsername('Mat Champion 7');
     assert.equal(await rankings.getByText('Player 7', { exact: true }).count(), 0);
     await closeRankings();
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -442,6 +448,14 @@ try {
     assert.equal(await outside.count(), 0);
     assert.equal(await board.getByText('New recruit').count(), 0);
     assert.equal(await board.getByText('Mat Champion 7').count(), 0);
+    await openRankings();
+    assert.equal(await rankings.getByText('Mat Champion 7', { exact: true }).count(), 0);
+    for (const rank of [1, 7, 11, 25]) {
+      const row = allRows.nth(rank - 1);
+      assert.equal(await row.locator('.leaderboard-name').textContent(), fighters[rank - 1]);
+      assert.equal(await row.locator('.leaderboard-player').count(), 0);
+    }
+    await closeRankings();
     await page.goto(url + '?test=invitation#invite=' + invite, { waitUntil: 'domcontentloaded' });
     await form.getByRole('button', { name: 'Set password' }).waitFor();
     assert.ok(!page.url().includes('#'));
@@ -508,6 +522,14 @@ try {
     await mine.getByText(addedEmail, { exact: true }).waitFor();
     assert.equal(await top.getByText(addedEmail, { exact: true }).count(), 1);
     assert.equal(await homeName.textContent(), 'Mat Champion 7');
+    await page.keyboard.press('Escape');
+    await form.waitFor({ state: 'hidden' });
+    await openRankings();
+    assert.deepEqual(await ownedRows.locator('.leaderboard-name').allTextContents(), ownedFighters);
+    assert.deepEqual(await rankings.getByText(addedEmail, { exact: true }).evaluateAll(emails =>
+      emails.map(email => email.closest('tr').dataset.place)), ['1', '7']);
+    await closeRankings();
+    await bar.getByRole('button', { name: 'Account', exact: true }).click();
     await updateEmail('Change email', 'updated7@example.invalid');
     const deleteAccount = form.getByRole('button', { name: 'Delete account', exact: true });
     const keepAccount = form.getByRole('button', { name: 'No, keep my account' });

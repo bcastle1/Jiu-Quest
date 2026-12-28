@@ -260,7 +260,7 @@ export default function PlayerAccount({ account, Modal }) {
                 {user.email && <option value="email">Fighter and email address</option>}
               </select>
             </label>
-            <small>Choose “Fighter and username” to show your username first in the top 10. Anyone can view the top {leaderboardSize} fighters’ characters, ranks, stats, scores and learned and mastered techniques.</small>
+            <small>Choose “Fighter and username” to show your username first throughout the top {leaderboardSize}. Anyone can view these fighters’ characters, ranks, stats, scores and learned and mastered techniques.</small>
             {showEmail && <>
               <p className="account-public-warning">Anyone visiting JiuQuest will see {user.email} alongside each of your fighters in the top 10.</p>
               {user.visibility !== 'email' && <label className="account-public-confirm">
@@ -302,7 +302,7 @@ export default function PlayerAccount({ account, Modal }) {
           </>}
           {(registering || page === 'invite') && <p>
             Each fighter ranks separately. The public top {leaderboardSize} shows each fighter’s name, full character, rank, stats, score and learned and mastered techniques.
-            {page === 'register' ? ' The top 10 also shows your username by default. Hide it anytime in Account.' :
+            {page === 'register' ? ' Your username also appears throughout the leaderboard by default. Hide it anytime in Account.' :
               ' Your email stays private unless you choose to show it in Account.'}
           </p>}
           {error && <p className="form-error" role="alert">{error}</p>}

@@ -1,4 +1,4 @@
--- Run after the top 25 migration in an empty, isolated database.
+-- Run after the top 25 username migration in an empty, isolated database.
 begin;
 set local plpgsql.check_asserts = on;
 
@@ -129,8 +129,8 @@ begin
         jsonb_build_object('must_change_password', n = 14)
       from generate_series(2, 29) n returning id, split_part(email, '@', 1)::int as n
   )
-  insert into jq.players(user_id, visibility, score_stats)
-    select id, case when n > 14 then 'email' else 'hidden' end,
+  insert into jq.players(user_id, username, visibility, score_stats)
+    select id, 'Player ' || n, case when n > 14 then 'email' else 'hidden' end,
       jsonb_build_object('fighters', jsonb_build_array(jsonb_build_object(
       'fighterId', 'shared-id', 'character', 'Opponent', 'rank', 0,
       'profile', jsonb_build_object('cleanReps', case when n > 14 then 2 else n end),
@@ -148,6 +148,7 @@ begin
   assert not exists (select from jsonb_array_elements(leaders) f where f->>'character' = 'Opponent'
     and (f#>>'{profile,cleanReps}')::int >= 12), 'ineligible accounts must not expose a profile';
   assert result#>>'{self,place}' = '31' and result#>>'{self,score}' = '35';
+  assert result#>'{self,name}' = 'null'::jsonb and result#>'{roster,0,name}' = 'null'::jsonb;
   assert result#>'{self,profile}' = saved#>'{stats,fighters,0,profile}';
   assert result#>'{roster,0,profile}' = result#>'{self,profile}';
   assert result#>'{self,counts}' = zeroes || '{"match":1,"win":1,"legendary":1}'::jsonb;
@@ -162,6 +163,18 @@ begin
   assert not exists (select from jsonb_array_elements(leaders) f where
     f - array['place','character','name','score','portrait','profile','belt','stripes','matches','wins','counts'] <> '{}'::jsonb);
   assert position(champion::text in result::text) = 0 and position('shared-id' in result::text) = 0;
+
+  -- No hidden names or opted-in email addresses below the top 10.
+  -- Switching those same opponents to username sharing fills every place
+  -- through #25, without exposing the lower-ranked rookie.
+  assert not exists (select from jsonb_array_elements(leaders) f
+    where (f->>'place')::int > 10 and f->'name' is distinct from 'null'::jsonb);
+  update jq.players set visibility = 'username' where username like 'Player %';
+  leaders := public.jq_game('leaderboard', board)->'leaders';
+  assert jsonb_array_length(leaders) = 25;
+  assert (select count(distinct f->>'name') from jsonb_array_elements(leaders) f
+    where (f->>'place')::int between 11 and 25 and f->>'name' like 'Player %') = 15;
+  assert position('Rookie' in leaders::text) = 0;
 
   -- Weight changes reorder existing scores without another player save.
   result := public.jq_game('leaderboard', boosted || rookie_session);

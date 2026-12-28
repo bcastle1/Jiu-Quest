@@ -16,8 +16,10 @@ const points = value => `${number(value)} ${value === 1 ? 'point' : 'points'}`;
 // Keep the fighter visible because one account can hold several places.
 function displayStanding(row) {
   const fighter = row.character || 'No fighter selected';
-  const shared = row.place && row.place <= 10 ? row.name : null;
-  const username = shared && !shared.includes('@') ? shared : null;
+  const isEmail = row.name?.includes('@');
+  const limit = isEmail ? 10 : leaderboardSize;
+  const shared = row.place && row.place <= limit ? row.name : null;
+  const username = isEmail ? null : shared;
   const primaryName = username || fighter;
   const secondaryName = username ? fighter : shared;
   return {

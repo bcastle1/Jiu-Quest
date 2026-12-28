@@ -76,7 +76,7 @@ async function upgrade() {
       const [test] = await tx`select public.jq_account('leaderboard',
         ${tx.json({ weights: defaultLeaderboardWeights })}) as board`;
       check(test.board.roster.length === 0 && test.board.self === null && test.board.leaders.length <= leaderboardSize &&
-        test.board.leaders.every(row => row.score > 0 && !('fighterId' in row) && (row.place <= 10 || row.name === null)
+        test.board.leaders.every(row => row.score > 0 && !('fighterId' in row) && (row.place <= 10 || !row.name?.includes('@'))
           && scoreCounts(row.counts, defaultLeaderboardWeights, row.score)
           && publicFighterProfile(row.profile)));
     });
