@@ -48,6 +48,8 @@
   text-transform: uppercase;
   line-height: 0.95;
 }
+/* Announce the new page without drawing a control outline around its title. */
+.app-shell.jq-game .definitions-hero h1:focus { outline: none; }
 .definitions-hero h1 span {
   display: block;
   color: var(--jq-gold);
