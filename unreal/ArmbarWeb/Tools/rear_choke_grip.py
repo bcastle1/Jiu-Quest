@@ -8,6 +8,7 @@ from gi_contact import ARMS, CLOTH_SLOTS, unit
 from gi_fingers import Fingers
 from library_motion import turn
 from pack_armbar import AXES
+from technique_cuffs import fit_wrist_roll
 from scipy import sparse
 from scipy.spatial.transform import Rotation
 
@@ -298,4 +299,8 @@ def fit_rear_choke_nape(paired, src):
     # Keep the entire opening clasp and release exactly as captured.
     m[60:] = _fit(paired, m[START:], rest, nape=True)[60 - START:]
     m[:60] = src[:60]
+    # The final grip turns the right palm after the library-wide cuff fit.
+    # Share that turn with the forearm, keeping the grip and elbow fixed.
+    fit_wrist_roll(m[69:], SLUG, 32, np.array([-46.30115, -40, 142.54688]),
+                   np.array([-70.64872, -39.24, 142.54688]))
     return m

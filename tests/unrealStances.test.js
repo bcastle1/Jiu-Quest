@@ -164,11 +164,7 @@ test('an entry clip is offered only for a stance other than the standard one, an
   for (const stance of customizationOptions.stances) assert.equal(stanceEntry(stance), null, `${stance} has no entry clip published yet`);
 });
 
-test('the Arena offers the stance picker only while the stance is what shows', () => {
-  const arena = source('src/components/CombatArenaView.jsx');
-  assert.match(arena, /const idleStanding = !combat\.result && combat\.position === 'standing';/);
-  assert.match(arena, /<GrapplingStage\s+idleStanding=\{idleStanding\}/);
-  assert.match(arena, /\{idleStanding && onStanceChange && \(\s*<StancePicker\s+value=\{fighter\.stance\}/);
+test('the Arena and Profile share the saved stance and the picker has no playback logic', () => {
   // Choosing one changes the fighter's stance, the same field the Profile edits.
   assert.match(source('src/App.jsx'), /onStanceChange=\{\(stance\) => updateFighter\(\{ stance \}\)\}/);
   assert.match(source('src/App.jsx'), /onChange=\{\(stance\) => updateFighter\(\{ stance \}\)\}/);

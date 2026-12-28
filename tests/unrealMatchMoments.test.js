@@ -1056,6 +1056,35 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
 });
 const RIVAL = Object.freeze({ id: 'npc-ryu', name: 'Ryu Tanaka', belt: 'white', stripes: 0, giTop: '#112a58', giPants: '#f8fbff', stance: 'karate stance' });
 
+test('the Arena brings back the stance picker with the standing loop after Stand Back Up', async t => {
+  useGlobals(t, { window: undefined, document: { activeElement: null, body: null }, __hookRunner: undefined, __published: [] });
+  const { default: Arena } = await loadArena();
+  const fighter = { name: 'Clipper', belt: 'blue', stance: 'boxer shell' };
+  const runner = globalThis.__hookRunner = createHookRunner();
+  for (const [position, phase, moveId, visible] of [
+    ['standing', 'selecting', null, true],
+    ['open-guard-bottom', 'result', 'arena-sit-guard', false],
+    ['open-guard-bottom', 'selecting', 'arena-sit-guard', false],
+    ['standing', 'result', 'arena-stand-up', true],
+    ['standing', 'selecting', 'arena-stand-up', true],
+    ['standing', 'ordering', 'arena-stand-up', true],
+    ['side-bottom', 'result', 'double-leg-takedown', false],
+    ['standing', 'result', 'hook-sweep', false],
+  ]) {
+    const result = moveId ? { move: { id: moveId }, animationSignal: moveId, finished: false } : null;
+    const combat = { ...createArenaState(position), npc: RIVAL, active: true, phase, round: 2, result, order: [], log: [] };
+    const tree = runner.render(Arena, { fighter, beltStatus: fighter, combat, npcs: [RIVAL], unlockedMoves: [],
+      canStartFrom: () => true, onStanceChange() {} });
+    const stage = findElement(tree, named('GrapplingStage')).props;
+    const picker = findElement(tree, named('StancePicker'));
+    const label = [position, phase, moveId].join(' ');
+    assert.equal(stage.idleStanding, visible, label);
+    assert.equal(stage.fallback.props.standingCast, visible, label);
+    assert.equal(Boolean(picker), visible, label);
+    if (visible) assert.equal(picker.props.value, fighter.stance, label);
+  }
+});
+
 test('the next selection and order keep the winning position for either performer', async t => {
   useGlobals(t, { window: undefined, document: { activeElement: null, body: null }, __hookRunner: undefined, __published: [] });
   const { default: Arena } = await loadArena();

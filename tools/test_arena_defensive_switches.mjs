@@ -56,11 +56,14 @@ async function openArena(mobile, progress) {
   async function verifyPosition(position) {
     assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(),
       [getArenaPositionLabel(position), getArenaPositionLabel(position, 'opponent')]);
+    const picker = page.getByRole('radiogroup', { name: 'Starting stance' });
     if (position === 'standing') {
       await page.locator('.mat-window .unreal-clip-stage[data-kind="stance"]').waitFor();
+      assert.ok(await picker.isVisible(), 'standing restores the stance picker');
       assert.equal(await page.locator('.mat-window [data-move="match_greeting"]').count(), 0);
       return;
     }
+    assert.equal(await picker.count(), 0, 'no standing controls in ' + position);
     const stage = page.locator('.mat-window .grappling-snapshot-stage');
     const snapshot = getArenaSnapshot(position);
     await page.locator('.mat-window .grappling-snapshot-stage[data-ready="ready"]').waitFor();
@@ -192,6 +195,10 @@ async function checkSeatedGuard(mobile) {
   assert.match(await warning.textContent(), /takedown|take you down|taken down/i);
   await play('arena-stand-up', 'open-guard-bottom', 'standing');
   assert.equal(await stand.count(), 0);
+  const boxer = page.getByRole('radio', { name: 'Boxer Shell' });
+  await press(boxer);
+  assert.ok(await boxer.isChecked());
+  await page.locator('.mat-window canvas[data-ready="true"][data-player-stance="boxing"]').waitFor();
   assert.ok(await move('double-leg-takedown').isEnabled());
   assert.ok(await move('hook-sweep').isDisabled());
   await play('arena-sit-guard', 'standing', 'open-guard-bottom');
