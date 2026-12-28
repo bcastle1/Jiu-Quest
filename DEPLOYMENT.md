@@ -54,7 +54,7 @@ Players can also register with a username and password. Usernames are case-insen
 
 **Account** shows the signup date and offers username, leaderboard privacy, email and password controls. **Add email** and **Change email** require the current password. Enter the eight-digit code sent to the new address in the same session within ten minutes. A replacement code, five incorrect guesses or a logout cancels the pending code. After confirmation the new address supports login and password recovery. The username still works, other sessions end and the new address stays private unless the player opts in again.
 
-**Account → Delete account** requires the current password and typing `DELETE`. This immediately removes that player's Auth identity, sessions, saved roster, progress and standing. Guest progress on the device is separate. Admin archiving remains available for reversible restrictions.
+**Account → Delete account** warns that deletion is permanent. **No, keep my account** is focused by default and returns to Account. **Yes, continue** opens the confirmation form. The player must enter their current password, type `DELETE` and select **Permanently delete account**. This immediately removes that player's Auth identity, sessions, saved roster, progress and standing. Guest progress on the device is separate. Admin archiving remains available for reversible restrictions.
 
 Open **Admin Console → Player accounts → Manage accounts** to manage players.
 

@@ -42,6 +42,7 @@ try {
       JSON.stringify({ adminSettings: { music: { enabled: false } } })));
     let registered = false, accepted = false, mail = false, unscored = false;
     let pendingEmail;
+    let deletionRequests = 0;
     await page.route('**/*', route => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
@@ -89,6 +90,7 @@ try {
         pendingEmail = null;
         return respond({ user: session.user });
       }
+      if (body.action === 'delete-account') deletionRequests++;
       if (body.action === 'delete-account' && signedIn && body.confirm === 'DELETE' && body.currentPassword === password) {
         registered = false;
         return respond({ deleted: true });
@@ -282,15 +284,33 @@ try {
     await active.getByText(addedEmail, { exact: true }).waitFor();
     assert.equal(await top.getByText(addedEmail, { exact: true }).count(), 2);
     await updateEmail('Change email', 'updated7@example.invalid');
-    await form.getByRole('button', { name: 'Delete account', exact: true }).click();
+    const deleteAccount = form.getByRole('button', { name: 'Delete account', exact: true });
+    const keepAccount = form.getByRole('button', { name: 'No, keep my account' });
+    const continueDeletion = form.getByRole('button', { name: 'Yes, continue' });
+    await deleteAccount.click();
+    await form.getByText(/permanently delete.*champion7.*cannot be undone/i).waitFor();
+    await form.getByText('Are you sure you want to delete your account?').waitFor();
+    assert.ok(await keepAccount.evaluate(button => button === document.activeElement));
+    assert.equal(await form.locator('input, [type="submit"]').count(), 0);
+    await keepAccount.click();
+    await deleteAccount.click();
+    await page.keyboard.press('Escape');
+    await bar.getByRole('button', { name: 'Account', exact: true }).click();
+    await deleteAccount.click();
+    await continueDeletion.click();
+    await field('current').waitFor();
+    assert.equal(deletionRequests, 0);
+    assert.equal(registered, true);
     await field('current').fill(password);
     await field('confirm').fill('DELET');
     await submit();
     await form.getByRole('alert').waitFor();
     assert.equal(registered, true);
+    assert.equal(deletionRequests, 0);
     await field('confirm').fill('DELETE');
     await form.getByRole('button', { name: 'Permanently delete account' }).click();
     await join.waitFor();
+    assert.equal(deletionRequests, 1);
     assert.equal(registered, false);
     assert.equal(await page.evaluate(() => sessionStorage.getItem('jiuquest:session:v1')), null);
     await board.locator('tbody').waitFor();

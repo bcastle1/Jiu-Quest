@@ -19,7 +19,8 @@ const screens = {
   profile: ['Username & leaderboard', 'Save changes'],
   emailStart: ['Account email', 'Send confirmation code'],
   emailConfirm: ['Verify your email', 'Confirm email'],
-  deleteAccount: ['Delete account', 'Permanently delete account'],
+  deleteWarning: ['Delete account'],
+  deleteAccount: ['Confirm deletion', 'Permanently delete account'],
 };
 
 export default function PlayerAccount({ account, Modal }) {
@@ -215,8 +216,20 @@ export default function PlayerAccount({ account, Modal }) {
                 maxLength={8} disabled={pending} />
             </label>
           </>}
+          {(page === 'deleteWarning' || page === 'deleteAccount') &&
+            <p id="account-delete-warning" className="account-delete-warning">
+              This will permanently delete the account for <strong>{playerName}</strong> and all its fighters, training progress, match history and leaderboard points. <strong>This cannot be undone.</strong>
+            </p>}
+          {page === 'deleteWarning' && <>
+            <p id="account-delete-question">Are you sure you want to delete your account?</p>
+            <button autoFocus type="button" className="primary-button" disabled={pending}
+              aria-describedby="account-delete-warning account-delete-question" onClick={() => show('account')}>
+              No, keep my account
+            </button>
+            <button type="button" className="secondary-button account-delete" disabled={pending}
+              onClick={() => show('deleteAccount')}>Yes, continue</button>
+          </>}
           {page === 'deleteAccount' && <>
-            <p className="account-delete-warning">This permanently deletes the account for <strong>{playerName}</strong> and all its fighters, training progress, match history and leaderboard points. This cannot be undone.</p>
             <label>Current password
               <input autoFocus required type="password" name="current" autoComplete="current-password" disabled={pending} />
             </label>
@@ -308,7 +321,7 @@ export default function PlayerAccount({ account, Modal }) {
           {(page === 'account' || (forced && page === 'change')) &&
             <button type="button" className="account-link" disabled={pending} onClick={logout}><LogOut size={17} /> Log out</button>}
           {page === 'account' && <button type="button" className="account-link account-delete" disabled={pending}
-            onClick={() => show('deleteAccount')}><Trash2 size={17} /> Delete account</button>}
+            onClick={() => show('deleteWarning')}><Trash2 size={17} /> Delete account</button>}
         </form>
       </Modal>, host)}
   </>;
