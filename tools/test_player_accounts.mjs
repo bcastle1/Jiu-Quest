@@ -180,6 +180,19 @@ try {
     const ownedRows = rankings.locator('tr[data-mine="true"]');
     const ownedFighters = ['Mina', 'Gus', 'Gus', 'Challenger 25'];
     const places = count => Array.from({ length: count }, (_, i) => String(i + 1));
+    async function checkMatchRecord(table, place, wins, losses, matches) {
+      const row = table.locator('tr[data-place="' + place + '"]');
+      if (width === 390) {
+        const record = row.locator('.leaderboard-record:visible');
+        assert.deepEqual(await record.locator(':scope > span').allTextContents(),
+          [wins + ' wins', losses + ' losses', matches + ' total matches']);
+      } else {
+        assert.deepEqual(await table.locator('thead th:visible').allTextContents(),
+          ['#', 'Player / Fighter', 'Current rank', 'Wins', 'Losses', 'Total matches', 'Score']);
+        const details = await row.locator('td.leaderboard-detail:visible').allTextContents();
+        assert.deepEqual(details.slice(1), [wins, losses, matches].map(String));
+      }
+    }
     async function checkRankedUsername(username) {
       assert.deepEqual(await ownedRows.locator('.leaderboard-place').allTextContents(), ['1', '7', '11', '25']);
       assert.deepEqual(await ownedRows.locator('.leaderboard-name').allTextContents(), ownedFighters.map(() => username));
@@ -276,6 +289,7 @@ try {
     assert.equal(await page.locator('.rank-card .belt-rank').getAttribute('aria-label'), 'White Belt, 2 stripes');
     assert.equal(await page.locator('.rank-card .belt-rank-bar b').count(), 2);
     assert.deepEqual(await board.locator('tbody .leaderboard-place').allTextContents(), places(5));
+    await checkMatchRecord(board, 3, 22, 18, 40);
     assert.equal(await outside.count(), 0);
     assert.equal(await mine.count(), 0);
     await page.evaluate(() => document.fonts.ready);
@@ -312,6 +326,7 @@ try {
     await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,615', true);
     await checkBreakdown(top.locator('tr[data-place="2"]'), countsByFighter[1], '1,800');
     await openRankings();
+    await checkMatchRecord(rankings, 12, 0, 65, 65);
     assert.deepEqual(await allRows.locator('.leaderboard-name').allTextContents(), places(25).map(n => 'challenger' + n));
     if (process.env.JQ_LEADERBOARD_SHOTS) {
       await rankings.screenshot({ path: 'tmp/top25-' + width + '.png', animations: 'disabled' });

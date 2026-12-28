@@ -142,6 +142,7 @@ function ProfileLink({ row, onProfile, children }) {
 
 function Standing({ row, owned, onSelect, onProfile }) {
   const { place, primaryName, secondaryName, portrait, belt, stripes, matches, wins } = row;
+  const losses = matches - wins;
   return (
     <tr data-place={place} data-mine={Boolean(owned)} data-active={owned?.active}>
       <td><span className="leaderboard-place">{place ? number(place) : '—'}</span></td>
@@ -155,16 +156,21 @@ function Standing({ row, owned, onSelect, onProfile }) {
               : secondaryName && <bdi className="leaderboard-player">{secondaryName}</bdi>}
             <small className="leaderboard-compact">
               <CurrentRank belt={belt} stripes={stripes} />
-              {number(matches)} {matches === 1 ? 'match' : 'matches'} · {number(wins)} {wins === 1 ? 'win' : 'wins'}
             </small>
           </span>
+          <small className="leaderboard-record">
+            <span>{number(wins)} {wins === 1 ? 'win' : 'wins'}</span>
+            <span>{number(losses)} {losses === 1 ? 'loss' : 'losses'}</span>
+            <span>{number(matches)} total<span className="sr-only"> {matches === 1 ? 'match' : 'matches'}</span></span>
+          </small>
         </ProfileLink>
       </th>
       <td className="leaderboard-detail">
         <CurrentRank belt={belt} stripes={stripes} />
       </td>
-      <td className="leaderboard-detail">{number(matches)}</td>
       <td className="leaderboard-detail">{number(wins)}</td>
+      <td className="leaderboard-detail">{number(losses)}</td>
+      <td className="leaderboard-detail">{number(matches)}</td>
       <td><ScoreButton row={row} onSelect={onSelect} /></td>
     </tr>
   );
@@ -178,8 +184,9 @@ function StandingsTable({ title, rows, owned, busy, onSelect, onProfile }) {
           <th scope="col" aria-label="Place">#</th>
           <th scope="col">Player / Fighter</th>
           <th scope="col" className="leaderboard-detail">Current rank</th>
-          <th scope="col" className="leaderboard-detail">Matches</th>
           <th scope="col" className="leaderboard-detail">Wins</th>
+          <th scope="col" className="leaderboard-detail">Losses</th>
+          <th scope="col" className="leaderboard-detail">Total matches</th>
           <th scope="col">Score</th>
         </tr>
       </thead>
