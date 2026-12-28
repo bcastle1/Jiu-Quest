@@ -36,7 +36,7 @@ def hand(rest, angles, thumb, offset):
     return m
 
 
-def grip(rest, opposed, t, second=False):
+def grip(rest, opposed, t):
     reach = smooth(0, 0.72, t)
     curl = smooth(0.25, 1, t)
     if opposed:
@@ -47,15 +47,15 @@ def grip(rest, opposed, t, second=False):
     else:
         open_thumb = np.array([[2.8, 2, -1], [3, 1.4, -1], [2.5, 0.8, -1]])
         thumb = open_thumb + (MONKEY - open_thumb) * reach
-        offset = [0.50 if second else 0.44, 0.58, 0.76]
+        offset = [0.44, 0.58, 0.76]
     pose = hand(rest, BENDS * (0.1 + 0.9 * curl), thumb, offset)
-    entry = np.array([-14, 0, 15]) if second else np.array([-6, 0, 9])
+    entry = np.array([-6, 0, 9])
     pose[..., 3] += np.array([-8.84, 0, 4.74]) + entry * (1 - reach)
     return pose
 
 
 def wrist_poses(rest, opposed, t):
-    """Grip the partner first. The second monkey grip closes on our own wrist."""
+    """Show a single hand closing on the partner's wrist for either grip."""
     partner = hand(
         rest,
         np.array([[22, 42, 25], [26, 48, 33], [28, 51, 36], [34, 55, 38]]),
@@ -63,13 +63,7 @@ def wrist_poses(rest, opposed, t):
         [0, 0, 0],
     )
     # Reflect across X=Y to get a right hand perpendicular to the left.
-    # Center each grip 4.5 cm before the wrist joint on the captured forearm.
+    # Center the grip 4.5 cm before the wrist joint on the captured forearm.
     partner = partner[:, [1, 0, 2]]
     partner[..., 3] += [0, 4.5, 0]
-    if opposed:
-        return partner, grip(rest, True, t)
-    first = grip(rest, False, min(t / 0.55, 1))
-    second = grip(rest, False, max((t - 0.45) / 0.55, 0), second=True)
-    second = second[:, [1, 0, 2]]
-    second[..., 3] += [-8.84 - 4.5, 0, 4.74]
-    return partner, first, second
+    return partner, grip(rest, opposed, t)

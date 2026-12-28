@@ -65,7 +65,7 @@ const GRIPS = [
   },
   {
     id: 'monkey-grip', name: 'Monkey Grip', detail: 'Thumb beside the fingers',
-    tip: 'Grip your opponent’s wrist, then use your other hand to grip your own wrist. In both grips, press your thumb against the wrist alongside your index finger.',
+    tip: 'Grip your opponent’s wrist with one hand. Keep your thumb beside your index finger, on the same side of the wrist as your fingers.',
   },
   {
     id: 'thumb-grip', name: 'Thumb Grip', detail: 'Thumb opposite the fingers',

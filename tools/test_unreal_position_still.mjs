@@ -35,7 +35,7 @@ const STORAGE_KEY = 'jiuquest:v1';
 const GRIP_LESSONS = [
   ['Gable Grip', 'gable-grip'],
   ['S-Grip', 's-grip'],
-  ['Monkey Grip', 'monkey-grip', /opponent’s wrist.*your own wrist.*thumb against the wrist alongside your index finger/i],
+  ['Monkey Grip', 'monkey-grip', /opponent’s wrist with one hand.*thumb beside your index finger.*same side/i],
   ['Thumb Grip', 'thumb-grip', /four fingers.*thumb around the other side.*bat/i],
 ];
 const WHITE = '#f8fbff', BLACK = '#151922';
@@ -157,7 +157,7 @@ async function labStudioPictures() {
     const pair = scene.locator('.position-lab-image');
     await pair.evaluate(image => image.decode());
     assert.match(await pair.evaluate(image => getComputedStyle(image).clipPath), /^url\(/);
-    assert.ok(await scene.locator('clipPath path').evaluate(path => path.getTotalLength() > 0));
+    assert.ok(await scene.locator('clipPath[clipPathUnits="objectBoundingBox"] path').evaluate(path => path.getTotalLength() > 0));
     const view = await scene.getAttribute('data-view');
     const panels = scene.locator('.reference-belt-panels');
     await panels.waitFor();
@@ -187,6 +187,7 @@ async function labStudioPictures() {
     assert.equal(await video.getAttribute('poster'), `/assets/grips/${slug}.webp`);
     const tip = await viewer.locator('.position-lab-observation p').innerText();
     if (cue) assert.match(tip, cue);
+    if (slug === 'monkey-grip') assert.doesNotMatch(tip, /your own wrist|other hand|both grips/i);
     assert.ok((await video.getAttribute('aria-label')).includes(tip));
     await page.waitForFunction(() => document.querySelector('.position-lab-viewer video')?.videoWidth > 0);
     assert.ok(await video.evaluate(v => v.paused && v.muted && v.loop && v.playsInline && v.playbackRate === 1),

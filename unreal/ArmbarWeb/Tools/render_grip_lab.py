@@ -293,14 +293,14 @@ def draw(renderer, points, triangles, view, width, partner=0):
 
 def wrist_frame(renderer, rest, mesh, opposed, t, orbit):
     vertices, triangles = mesh
-    # Instance one hand so the two captured wrists have the same dimensions.
+    # Use the same mesh for the gripping hand and the partner's wrist.
     keep = vertices["position"][:, 0] > 0
     vertices = vertices[keep]
     triangles = np.cumsum(keep)[triangles[keep[triangles[:, 0]]]] - 1
     points, faces = [], []
     for i, pose in enumerate(wrist_poses(rest, opposed, t)):
-        # The partner and the second gripping hand have reflected winding.
-        faces.append((triangles if i == 1 else triangles[:, ::-1]) + i * len(vertices))
+        # Only the partner's hand is reflected.
+        faces.append((triangles[:, ::-1] if i == 0 else triangles) + i * len(vertices))
         points.append(skin(pose, vertices, long_sleeve=True))
 
     if opposed:
@@ -311,9 +311,11 @@ def wrist_frame(renderer, rest, mesh, opposed, t, orbit):
         center = [-3 + 3 * zoom, 0, 4 - 4 * zoom]
     else:
         zoom = smooth(0.16, 0.98, t)
-        view = (31 + 33 * orbit, -54 + 20 * orbit, 4 - 10 * orbit)
-        width = 48 - 11 * zoom
-        center = [-6, -1 + zoom, 7 - 3 * zoom]
+        # Follow the hand down to the wrist, keeping the thumb beside the
+        # index finger in view as the camera moves around the closed grip.
+        view = (39 + 25 * orbit, -50 + 16 * orbit, 4 - 10 * orbit)
+        width = 40 - 12 * zoom
+        center = [-4 + 2.5 * zoom, 0, 8 - 7 * zoom]
     return draw(
         renderer, np.vstack(points) - center, np.vstack(faces).astype("i"),
         view, width, partner=len(triangles),
