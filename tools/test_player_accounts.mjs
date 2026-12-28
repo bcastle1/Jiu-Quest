@@ -14,7 +14,8 @@ const portraits = [
     athleteBeard: 'stubble', athleteFacialHair: 'stubble', athleteSkinTone: '#a86b4d' },
   ...['omari', 'bruce', 'vivian', 'aoi', 'mateo', 'celeste', 'orlando', 'trey', 'cameron'].map(athleteFace => ({ athleteFace })),
 ];
-const fighters = ['Mina', 'Gus', 'Leon', 'Marco', 'Rhea', 'Kira', 'Gus', 'Sora', 'Noah', 'Jay', 'Gus'];
+const fighters = ['Mina', 'Gus', 'Leon', 'Marco', 'Rhea', 'Kira', 'Gus', 'Sora', 'Noah', 'Jay', 'Gus',
+  ...Array.from({ length: 13 }, (_, index) => 'Challenger ' + (index + 12))];
 const zero = Object.fromEntries(Object.keys(weights).map(key => [key, 0]));
 const countsByFighter = [
   { belt: 1, stripe: 4, match: 80, win: 40, traditional: 12, legendary: 8, rep: 275, learned: 36, mastered: 2 },
@@ -25,6 +26,7 @@ const countsByFighter = [
   ...Array.from({ length: 7 }, (_, index) => ({
     ...zero, stripe: 2, match: 47 - index, win: 24 - index, traditional: 8, legendary: 4, rep: 90, learned: 18,
   })),
+  ...Array.from({ length: 13 }, (_, index) => ({ ...zero, match: 65 - index })),
 ];
 
 // Match the training counts on each standing. The starter's actual training
@@ -68,7 +70,7 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem('jiuquest:v1',
       JSON.stringify({ adminSettings: { music: { enabled: false } } })));
-    let registered = false, accepted = false, mail = false, unscored = false;
+    let registered = false, accepted = false, mail = false, rankedCount = 24;
     let pendingEmail;
     let deletionRequests = 0;
     await page.route('**/*', route => {
@@ -82,14 +84,15 @@ try {
       const signedIn = registered && req.headers().authorization === 'Bearer ' + session.token;
       if (body.action === 'status') return respond({ enabled: true, emailPaused: !mail, emailDelivery: mail });
       if (body.action === 'leaderboard') {
+        const unscored = rankedCount === 0;
         const rows = countsByFighter.map((counts, index) => ({
           place: index + 1, character: fighters[index], name: 'challenger' + (index + 1),
-          portrait: portraits[index], belt: counts.belt ? 'blue' : 'white', stripes: index === 1 ? 1 : counts.stripe % 4,
+          portrait: portraits[index % portraits.length], belt: counts.belt ? 'blue' : 'white', stripes: index === 1 ? 1 : counts.stripe % 4,
           matches: counts.match, wins: counts.win, counts, profile: profiles[index],
           score: Object.keys(weights).reduce((sum, key) => sum + counts[key] * weights[key], 0),
         }));
-        // Two of this player's fighters reach the top 10. A different player
-        // also has a Gus, and one roster fighter has never earned a point.
+        // One owned fighter appears on Overview, two more in the dialog.
+        // Another player also has a Gus. The unranked recruit stays private.
         const owned = [rows[0], rows[6], rows[10], { ...rows[4], character: 'New recruit', place: null }];
         if (registered) for (const row of owned) row.name = session.user[session.user.visibility] ?? null;
         const roster = signedIn ? owned.map((row, index) => ({
@@ -100,7 +103,7 @@ try {
         const current = roster.find(row => row.active);
         const self = current && { ...current };
         if (self) { delete self.fighterId; delete self.active; }
-        return respond({ leaders: unscored ? [] : rows.slice(0, 10), self: self ?? null, roster, weights });
+        return respond({ leaders: rows.slice(0, rankedCount), self: self ?? null, roster, weights });
       }
       if (body.action === 'profile' && signedIn &&
           (body.username === session.user.username || body.currentPassword === password) &&
@@ -155,11 +158,30 @@ try {
     const form = page.locator('.player-account');
     const field = name => form.locator('input[name="' + name + '"]');
     const submit = () => form.locator('[type="submit"]').click();
-    const board = page.locator('.leaderboard');
-    const mine = board.locator('tr[data-mine="true"]');
-    const active = board.locator('tr[data-active="true"]');
+    const board = page.locator('section.leaderboard');
     const top = board.locator('.leaderboard-leaders');
-    const outside = board.locator('.leaderboard-roster');
+    const mine = top.locator('tr[data-mine="true"]');
+    const outside = page.locator('.leaderboard-roster');
+    const viewAll = board.getByRole('button', { name: 'View top 24', exact: true });
+    const rankings = page.getByRole('dialog', { name: 'Top 24 fighters', exact: true });
+    const allRows = rankings.locator('.leaderboard-leaders tr');
+    const places = count => Array.from({ length: count }, (_, i) => String(i + 1));
+    async function openRankings() {
+      await viewAll.click();
+      await rankings.waitFor();
+      await checkDialogFit(rankings);
+      assert.ok(await rankings.locator('.leaderboard-scroll').evaluate(node => node.scrollWidth <= node.clientWidth),
+        'Leaderboard fits without horizontal scrolling');
+      assert.deepEqual(await allRows.locator('.leaderboard-place').allTextContents(), places(rankedCount));
+      assert.equal(await outside.count(), 0);
+      assert.equal(await rankings.getByText('New recruit').count(), 0);
+    }
+    async function closeRankings(escape = false) {
+      if (escape) await page.keyboard.press('Escape');
+      else await rankings.getByRole('button', { name: 'Close leaderboard' }).click();
+      await rankings.waitFor({ state: 'hidden' });
+      assert.ok(await viewAll.evaluate(button => button === document.activeElement), 'Focus returns to View top 24');
+    }
     async function checkDialogFit(dialog) {
       assert.ok(await dialog.evaluate(node => {
         const rect = node.getBoundingClientRect();
@@ -168,14 +190,15 @@ try {
       }), 'Dialog fits the viewport at ' + width + 'px');
     }
     async function checkFighterProfile(row, index, target, empty = false) {
-      const score = await row.locator('button.leaderboard-score').innerText();
-      await row.locator('button.leaderboard-profile-link .leaderboard-' + target).click();
+      const score = (await row.locator('button.leaderboard-score, button.leaderboard-score-link').innerText()).split(' ')[0];
+      await row.locator(target === 'summary' ? 'button.leaderboard-profile-summary'
+        : 'button.leaderboard-profile-link .leaderboard-' + target).click();
       const dialog = page.locator('dialog.fighter-profile-dialog[open]');
       const athlete = dialog.locator('.unreal-athlete.is-ready');
       await athlete.waitFor();
       const box = await athlete.boundingBox();
       assert.ok(box.height > box.width * 1.5, 'Full athlete is visible');
-      assert.equal((await athlete.getAttribute('data-head')).split('/')[0], portraits[index].athleteFace);
+      assert.equal((await athlete.getAttribute('data-head')).split('/')[0], portraits[index % portraits.length].athleteFace);
       await dialog.getByText(fighters[index], { exact: true }).waitFor();
       assert.ok((await dialog.locator('.fighter-profile-score').innerText()).includes(score + ' points'));
       await checkDialogFit(dialog);
@@ -201,8 +224,8 @@ try {
       await dialog.waitFor({ state: 'hidden' });
     }
     async function checkBreakdown(row, counts, total, escape = false) {
-      const score = row.locator('button.leaderboard-score');
-      assert.equal(await score.innerText(), total);
+      const score = row.locator('button.leaderboard-score, button.leaderboard-score-link');
+      assert.equal((await score.innerText()).split(' ')[0], total);
       await score.click();
       const dialog = page.locator('dialog.score-breakdown[open]');
       await dialog.waitFor();
@@ -220,7 +243,8 @@ try {
       await dialog.waitFor({ state: 'hidden' });
     }
     await board.locator('tbody').waitFor();
-    assert.equal(await board.locator('tbody tr').count(), 10);
+    assert.deepEqual(await board.locator('tbody .leaderboard-place').allTextContents(), places(5));
+    assert.equal(await outside.count(), 0);
     assert.equal(await mine.count(), 0);
     await page.evaluate(() => document.fonts.ready);
     const first = await top.locator('tr').first().boundingBox();
@@ -255,6 +279,26 @@ try {
     await checkFighterProfile(top.locator('tr[data-place="2"]'), 1, 'name');
     await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,715', true);
     await checkBreakdown(top.locator('tr[data-place="2"]'), countsByFighter[1], '1,800');
+    await openRankings();
+    if (process.env.JQ_LEADERBOARD_SHOTS) {
+      await rankings.screenshot({ path: 'tmp/top24-' + width + '.png', animations: 'disabled' });
+    }
+    const last = allRows.last();
+    await last.scrollIntoViewIfNeeded();
+    await checkFighterProfile(last, 23, 'name');
+    await checkBreakdown(last, countsByFighter[23], '1,060', true);
+    await closeRankings(true);
+    assert.deepEqual(await top.locator('.leaderboard-place').allTextContents(), places(5));
+    const refresh = board.getByRole('button', { name: 'Refresh leaderboard' });
+    rankedCount = 3;
+    await refresh.click();
+    await top.locator('tr[data-place="4"]').waitFor({ state: 'detached' });
+    assert.deepEqual(await top.locator('.leaderboard-place').allTextContents(), places(3));
+    await openRankings();
+    await closeRankings();
+    rankedCount = 24;
+    await refresh.click();
+    await top.locator('tr[data-place="5"]').waitFor();
     if (process.env.JQ_LEADERBOARD_SHOTS) {
       await page.setViewportSize({ width, height: 1500 });
       await board.locator('.leaderboard-face > img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
@@ -290,30 +334,36 @@ try {
     assert.equal(await field('password').inputValue(), '');
     await field('password').fill(password);
     await submit();
-    await active.getByText('Player 7', { exact: true }).waitFor();
-    assert.equal(await mine.count(), 4);
+    await mine.getByText('Player 7', { exact: true }).waitFor();
+    assert.deepEqual(await mine.locator('.leaderboard-place').allTextContents(), ['1']);
+    assert.deepEqual(await board.locator('tbody .leaderboard-place').allTextContents(), places(5));
+    assert.equal(await outside.count(), 0);
+    assert.equal(await board.getByText('New recruit').count(), 0);
+    assert.ok(!(await board.innerText()).includes('Your fighters outside'));
+    await openRankings();
+    const active = rankings.locator('tr[data-active="true"]');
+    assert.deepEqual(await rankings.locator('tr[data-mine="true"] .leaderboard-place').allTextContents(), ['1', '7', '11']);
     assert.equal(await active.getAttribute('data-place'), String(place));
     // The owner's Gus and the Gus at #2 have different faces and records.
     await checkFighterProfile(active, place - 1, 'face');
     await checkBreakdown(active, countsByFighter[place - 1], place === 7 ? '1,650' : '1,550');
-    assert.equal(await top.locator('tr').count(), 10);
-    assert.deepEqual(await top.locator('tr[data-mine="true"] .leaderboard-place').allTextContents(), ['1', '7']);
-    assert.equal(await top.locator('tr[data-place="2"]').getAttribute('data-mine'), 'false');
-    assert.deepEqual(await outside.locator('.leaderboard-score').allTextContents(), ['1,550', '0']);
-    assert.equal(await outside.getByText('Unranked', { exact: true }).count(), 1);
+    assert.equal(await rankings.locator('tr[data-place="2"]').getAttribute('data-mine'), 'false');
+    assert.ok(!await rankings.evaluate(node => node.outerHTML.includes('private-fighter-')));
+    await closeRankings();
     assert.ok(!await board.evaluate(node => node.outerHTML.includes('private-fighter-')));
     assert.ok(await board.evaluate(node => node.scrollWidth <= node.clientWidth));
-    unscored = true;
-    const refresh = board.getByRole('button', { name: 'Refresh leaderboard' });
+    rankedCount = 0;
     await refresh.click();
     await board.getByText(/No ranked fighters yet/).waitFor();
     assert.equal(await top.count(), 0);
-    assert.deepEqual(await outside.locator('.leaderboard-score').allTextContents(), ['0', '0', '0', '0']);
-    await active.getByText('Unranked').waitFor();
-    await checkFighterProfile(active, place - 1, 'name', true);
-    await checkBreakdown(active, zero, '0', true);
+    assert.equal(await outside.count(), 0);
+    assert.equal(await viewAll.count(), 0);
+    const summary = board.locator('.leaderboard-heading');
+    await summary.getByText(/Unranked/).waitFor();
+    await checkFighterProfile(summary, place - 1, 'summary', true);
+    await checkBreakdown(summary, zero, '0', true);
     assert.ok(!(await board.innerText()).includes('#0'));
-    unscored = false;
+    rankedCount = 24;
     await refresh.click();
     await top.waitFor();
     await bar.getByRole('button', { name: 'Account', exact: true }).click();
@@ -329,14 +379,14 @@ try {
     await field('current').fill(password);
     await submit();
     await form.getByText('Mat Champion 7', { exact: true }).waitFor();
-    await active.getByText('Mat Champion 7', { exact: true }).waitFor();
-    assert.equal(await top.getByText('Mat Champion 7', { exact: true }).count(), 2);
+    await mine.getByText('Mat Champion 7', { exact: true }).waitFor();
+    assert.equal(await top.getByText('Mat Champion 7', { exact: true }).count(), 1);
     await profile.click();
     await visibility.selectOption('hidden');
     assert.equal(await field('current').count(), 0);
     await submit();
-    await active.locator('.leaderboard-player').waitFor({ state: 'detached' });
-    await active.getByText('Gus', { exact: true }).waitFor();
+    await mine.locator('.leaderboard-player').waitFor({ state: 'detached' });
+    await mine.getByText('Mina', { exact: true }).waitFor();
     assert.equal(await board.getByText('Mat Champion 7').count(), 0);
     await form.getByRole('button', { name: 'Log out' }).click();
     await join.waitFor();
@@ -397,8 +447,8 @@ try {
       await submit();
       await form.getByText('Email updated.').waitFor();
       await form.getByText(address, { exact: true }).waitFor();
-      await active.getByText('Gus', { exact: true }).waitFor();
-      await active.locator('.leaderboard-player').waitFor({ state: 'detached' });
+      await mine.getByText('Mina', { exact: true }).waitFor();
+      await mine.locator('.leaderboard-player').waitFor({ state: 'detached' });
       assert.equal(await board.getByText(/@example\.invalid/).count(), 0);
     }
     const addedEmail = 'champion7@example.invalid';
@@ -408,8 +458,8 @@ try {
     assert.equal(await field('confirmEmail').evaluate(input => input.required && !input.checked), true);
     await field('confirmEmail').check();
     await submit();
-    await active.getByText(addedEmail, { exact: true }).waitFor();
-    assert.equal(await top.getByText(addedEmail, { exact: true }).count(), 2);
+    await mine.getByText(addedEmail, { exact: true }).waitFor();
+    assert.equal(await top.getByText(addedEmail, { exact: true }).count(), 1);
     await updateEmail('Change email', 'updated7@example.invalid');
     const deleteAccount = form.getByRole('button', { name: 'Delete account', exact: true });
     const keepAccount = form.getByRole('button', { name: 'No, keep my account' });

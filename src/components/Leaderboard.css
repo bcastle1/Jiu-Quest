@@ -143,8 +143,8 @@
   outline-offset: 2px;
 }
 
-body:has(.score-breakdown[open], .fighter-profile-dialog[open]) { overflow: hidden; }
-.score-breakdown {
+body:has(.leaderboard-dialog[open], .score-breakdown[open], .fighter-profile-dialog[open]) { overflow: hidden; }
+.leaderboard-dialog, .score-breakdown {
   width: min(30rem, 95vw);
   max-width: none;
   max-height: 92dvh;
@@ -157,8 +157,15 @@ body:has(.score-breakdown[open], .fighter-profile-dialog[open]) { overflow: hidd
   font-variant-numeric: tabular-nums;
   overscroll-behavior: contain;
 }
-.score-breakdown[open] { display: flex; flex-direction: column; }
-.score-breakdown::backdrop { background: #02050bcc; }
+.leaderboard-dialog[open], .score-breakdown[open] { display: flex; flex-direction: column; }
+.leaderboard-dialog::backdrop, .score-breakdown::backdrop { background: #02050bcc; }
+.leaderboard-dialog { width: min(62rem, 96vw); overflow: hidden; }
+.leaderboard-dialog .score-heading { flex: none; }
+.leaderboard-dialog .score-heading > svg, .leaderboard-expand svg { color: var(--gold); }
+.leaderboard-dialog h2 { margin: 0; }
+.leaderboard-scroll { overflow-y: auto; overscroll-behavior: contain; container-type: inline-size; }
+.leaderboard-scroll thead { position: sticky; top: 0; z-index: 1; }
+.leaderboard-scroll p { padding: .55rem 1rem .85rem; text-align: center; }
 .score-heading, .score-total {
   display: flex;
   align-items: center;
@@ -290,14 +297,6 @@ body:has(.score-breakdown[open], .fighter-profile-dialog[open]) { overflow: hidd
   color: var(--jq-well);
   background: var(--green);
 }
-.leaderboard .leaderboard-roster th[scope="rowgroup"] {
-  width: auto;
-  padding-block: .8rem;
-  text-align: left;
-  color: var(--text);
-  font: 600 1.1rem / 1.2 var(--display);
-  background: var(--jq-well);
-}
 .leaderboard-compact { display: none; }
 
 .leaderboard-footer {
@@ -305,8 +304,10 @@ body:has(.score-breakdown[open], .fighter-profile-dialog[open]) { overflow: hidd
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0 1rem;
+  gap: .3rem 1rem;
+  padding-top: .65rem;
 }
+.leaderboard-expand { margin-right: auto; }
 .leaderboard-footer details[open] { flex: 1 0 100%; }
 .leaderboard summary {
   width: fit-content;
@@ -352,6 +353,7 @@ body:has(.score-breakdown[open], .fighter-profile-dialog[open]) { overflow: hidd
   }
 }
 @container (width < 23rem) {
+  .leaderboard-expand { width: 100%; }
   .leaderboard .leaderboard-face { width: 3rem; height: 3rem; }
   .leaderboard :is(th, td) { padding-inline: .2rem; }
 }

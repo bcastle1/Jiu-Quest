@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
+import { ChevronRight, ListOrdered, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
 import { beltColors, beltLabels } from '../data/curriculum.js';
 import { accountRequest } from '../playerApi.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
@@ -152,11 +152,55 @@ function Standing({ row, owned, onSelect, onProfile }) {
   );
 }
 
+function StandingsTable({ title, rows, owned, busy, onSelect, onProfile }) {
+  return (
+    <table aria-labelledby={title} aria-busy={busy}>
+      <thead>
+        <tr>
+          <th scope="col" aria-label="Place">#</th>
+          <th scope="col">Fighter / Player</th>
+          <th scope="col" className="leaderboard-detail">Current rank</th>
+          <th scope="col" className="leaderboard-detail">Matches</th>
+          <th scope="col" className="leaderboard-detail">Wins</th>
+          <th scope="col">Score</th>
+        </tr>
+      </thead>
+      <tbody className="leaderboard-leaders">
+        {rows.map(row => <Standing key={row.place} row={row} owned={owned.get(row.place)}
+          onSelect={onSelect} onProfile={onProfile} />)}
+      </tbody>
+    </table>
+  );
+}
+
+function LeaderboardDialog({ rows, onClose, ...tableProps }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    if (!dialog.current.open) dialog.current.showModal();
+  }, []);
+  return (
+    <dialog ref={dialog} className="leaderboard-dialog" aria-labelledby="full-leaderboard-title" onClose={onClose}
+      onClick={event => { if (event.target === event.currentTarget) dialog.current.close(); }}>
+      <div className="score-heading">
+        <Trophy size={24} aria-hidden="true" />
+        <h2 id="full-leaderboard-title">Top 24 fighters</h2>
+        <button type="button" aria-label="Close leaderboard" onClick={() => dialog.current.close()}>
+          <X size={21} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="leaderboard-scroll">
+        <StandingsTable title="full-leaderboard-title" rows={rows} {...tableProps} />
+        {rows.length < 24 && <p>Fighters join the leaderboard when they earn their first point.</p>}
+      </div>
+    </dialog>
+  );
+}
+
 function ScoringGuide({ weights: w }) {
   return (
     <details>
       <summary>How points work</summary>
-      <p>Each fighter earns points independently. Any number of your fighters can reach the top 10.
+      <p>Each fighter earns points independently. Multiple fighters from your roster can rank at once.
         Fighters need at least one point to rank.</p>
       <div className="leaderboard-guide">
         <div>
@@ -183,6 +227,7 @@ function ScoringGuide({ weights: w }) {
 
 export function Leaderboard({ token, syncStatus, version }) {
   const [board, setBoard] = useState(null);
+  const [expanded, setExpanded] = useState(false);
   const [selection, setSelection] = useState(null);
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(false);
@@ -224,13 +269,13 @@ export function Leaderboard({ token, syncStatus, version }) {
   // Multiple fighters can share a name or have no public player name.
   // Only ranked places are unique across both lists.
   const owned = new Map(roster.filter(row => row.place).map(row => [row.place, row]));
-  const outside = roster.filter(row => !row.place || !leaders.some(leader => leader.place === row.place));
+  const tableProps = { owned, busy, onSelect: inspect, onProfile: openProfile };
   return (
     <section className="panel leaderboard" aria-labelledby="leaderboard-title">
       <div className="leaderboard-heading">
         <Trophy size={26} aria-hidden="true" />
         <div>
-          <h2 id="leaderboard-title">Top 10 leaderboard</h2>
+          <h2 id="leaderboard-title">Top 5 fighters</h2>
           {self ? <p>Active fighter {self.profile
             ? <button type="button" className="leaderboard-profile-summary" aria-haspopup="dialog"
                 onClick={() => openProfile(self)}><bdi>{self.character}</bdi></button>
@@ -245,35 +290,18 @@ export function Leaderboard({ token, syncStatus, version }) {
       {error && <p role="status">{board ? 'Showing the last available scores.' : 'Leaderboard unavailable.'} Try refreshing in a moment.</p>}
       {!board && busy && <p role="status">Loading scores…</p>}
       {board && !leaders.length && <p role="status">No ranked fighters yet. Train or finish an Arena match to earn points.</p>}
-      {(leaders.length > 0 || outside.length > 0) && (
-        <table aria-labelledby="leaderboard-title" aria-busy={busy}>
-          <thead>
-            <tr>
-              <th scope="col" aria-label="Place">#</th>
-              <th scope="col">Fighter / Player</th>
-              <th scope="col" className="leaderboard-detail">Current rank</th>
-              <th scope="col" className="leaderboard-detail">Matches</th>
-              <th scope="col" className="leaderboard-detail">Wins</th>
-              <th scope="col">Score</th>
-            </tr>
-          </thead>
-          {leaders.length > 0 && (
-            <tbody className="leaderboard-leaders">
-              {leaders.map(row => <Standing key={row.place} row={row} owned={owned.get(row.place)} onSelect={inspect} onProfile={openProfile} />)}
-            </tbody>
-          )}
-          {outside.length > 0 && (
-            <tbody className="leaderboard-roster">
-              <tr><th scope="rowgroup" colSpan={6}>{leaders.length ? 'Your fighters outside the top 10' : 'Your fighters'}</th></tr>
-              {outside.map(row => <Standing key={row.fighterId} row={row} owned={row} onSelect={inspect} onProfile={openProfile} />)}
-            </tbody>
-          )}
-        </table>
-      )}
+      {leaders.length > 0 && <StandingsTable title="leaderboard-title" rows={leaders.slice(0, 5)} {...tableProps} />}
       <div className="leaderboard-footer">
+        {leaders.length > 0 && (
+          <button type="button" className="secondary-button leaderboard-expand" aria-haspopup="dialog"
+            onClick={() => setExpanded(true)}>
+            <ListOrdered size={18} aria-hidden="true" /> View top 24
+          </button>
+        )}
         {weights && <ScoringGuide weights={weights} />}
         {token && <p>Choose what to share in Account → Username &amp; leaderboard.</p>}
       </div>
+      {expanded && <LeaderboardDialog rows={leaders.slice(0, 24)} {...tableProps} onClose={() => setExpanded(false)} />}
       {profile && <FighterProfileDialog row={profile.row} onClose={() => setProfile(null)}
         rank={<CurrentRank belt={profile.row.belt} stripes={profile.row.stripes} />}
         score={<ScoreButton row={profile.row} inline onSelect={() => setSelection(profile)} />} />}
