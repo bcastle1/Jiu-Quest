@@ -1,0 +1,127 @@
+// Run with node tools/test_arena_defensive_switches.mjs. Only the local app
+// and its assets are reachable. Both devices use a fresh guest save.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+import { getArenaPositionLabel, getArenaSnapshot } from '../src/arena/outcome.js';
+
+const server = await createServer({
+  configFile: false, cacheDir: 'node_modules/.vite-arena-switches', esbuild: { jsx: 'automatic' },
+  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
+});
+let browser;
+
+async function run(mobile) {
+  const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
+  const page = await browser.newPage({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce',
+  });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', route => {
+    const request = route.request();
+    return request.method() === 'GET' && new URL(request.url()).origin === origin
+      ? route.continue() : route.abort();
+  });
+  await page.addInitScript(() => {
+    // Only two submissions are trained. No reps are assigned to switches,
+    // recovery, passing or advancing. Every legal reply has low resistance.
+    localStorage.setItem('jiuquest:v1', JSON.stringify({
+      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test',
+        progress: { 'americana-armlock': 5, 'triangle-choke': 5 } }],
+      npcs: [{ id: 'rival', name: 'Rival', difficulty: 1 }],
+      adminSettings: { algorithm: { npcVariance: 0 } },
+    }));
+  });
+  await page.goto(origin + '/?engine=snapshot', { waitUntil: 'domcontentloaded' });
+  const press = target => mobile ? target.tap() : target.click();
+  const button = name => page.getByRole('button', { name, exact: true });
+  const move = id => page.locator('.combat-moves button[data-move-id="' + id + '"]');
+  const outcome = page.locator('.arena-outcome');
+  async function capture(label) {
+    if (!process.env.JIUQUEST_MAP_SCREENSHOTS) return;
+    const dismiss = button('Dismiss notification');
+    if (await dismiss.isVisible()) await press(dismiss);
+    const choices = page.locator('.combat-moves');
+    await choices.evaluate(node => node.scrollIntoView({ block: 'center' }));
+    await choices.screenshot({
+      path: 'tmp/arena-switches-' + (mobile ? 'mobile-' : 'desktop-') + label + '.png',
+    });
+  }
+  const record = () => page.evaluate(() => {
+    const { fighters } = JSON.parse(localStorage.getItem('jiuquest:v1'));
+    const { matches, wins, losses, progress } = fighters.find(person => person.id === 'test');
+    return { matches, wins, losses, progress };
+  });
+  async function verifyPosition(position) {
+    assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(),
+      [getArenaPositionLabel(position), getArenaPositionLabel(position, 'opponent')]);
+    const stage = page.locator('.mat-window .grappling-snapshot-stage');
+    const snapshot = getArenaSnapshot(position);
+    await page.locator('.mat-window .grappling-snapshot-stage[data-ready="ready"]').waitFor();
+    assert.equal(await stage.getAttribute('data-position'), snapshot.key);
+    assert.equal(await stage.getAttribute('data-top-side'), snapshot.topSide ?? 'neutral');
+    assert.equal(await stage.getAttribute('data-control-side'), snapshot.controlSide ?? 'neutral');
+  }
+  async function play(id, from, to) {
+    const action = move(id);
+    assert.ok(await action.isEnabled(), id + ' available from ' + from);
+    assert.ok((await action.textContent()).includes(getArenaPositionLabel(to)), id + ' previews the destination');
+    await press(action);
+    await button('Prepare Next Action').waitFor();
+    assert.equal(await page.locator('.order-stack, [role="timer"]').count(), 0);
+    assert.equal(await outcome.getAttribute('data-fighter-move'), id);
+    assert.equal(await outcome.getAttribute('data-start-position'), from);
+    assert.equal(await outcome.getAttribute('data-end-position'), to);
+    assert.equal(await outcome.getAttribute('data-finished'), null);
+    await verifyPosition(to);
+    await press(button('Prepare Next Action'));
+    await verifyPosition(to);
+    assert.ok(await page.locator('.combat-moves button:enabled').count(), 'follow-up available from ' + to);
+  }
+
+  await press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena', exact: true }));
+  await page.getByLabel('Your starting position').selectOption('mount-top');
+  await press(button('Position Start'));
+  await verifyPosition('mount-top');
+  const before = await record();
+  await capture('mount');
+  assert.equal(await move('arena-half-bottom').count(), 0);
+  assert.equal(await move('arena-half-top').count(), 0);
+  await play('arena-pull-guard', 'mount-top', 'guard-bottom');
+  await capture('guard');
+  assert.equal(await move('arena-half-top').count(), 0);
+  await play('arena-half-bottom', 'guard-bottom', 'half-guard-bottom');
+  await play('arena-recover', 'half-guard-bottom', 'guard-bottom');
+  assert.ok(await move('triangle-choke').isEnabled(), 'the guard submission is available again');
+
+  page.once('dialog', dialog => dialog.accept());
+  await press(button('Restart match'));
+  await verifyPosition('mount-top');
+  await play('arena-slide-side', 'mount-top', 'side-top');
+  await play('arena-yield-guard', 'side-top', 'guard-top');
+  assert.equal(await move('arena-half-bottom').count(), 0);
+  await play('arena-half-top', 'guard-top', 'half-guard-top');
+  await play('arena-pass', 'half-guard-top', 'side-top');
+  await play('arena-mount', 'side-top', 'mount-top');
+  await play('arena-yield-guard', 'mount-top', 'guard-top');
+  await play('arena-pass', 'guard-top', 'side-top');
+  await play('arena-pull-guard', 'side-top', 'guard-bottom');
+  assert.deepEqual(await record(), before, 'no match or training credit for position changes');
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('Arena defensive switches and follow-ups passed on ' + (mobile ? 'touch emulation.' : 'desktop.'));
+}
+
+try {
+  await server.listen();
+  browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--mute-audio'],
+    channel: process.env.JIUQUEST_BROWSER_CHANNEL, executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE });
+  await run(false);
+  await run(true);
+} finally {
+  await browser?.close();
+  await server.close();
+}

@@ -25,6 +25,28 @@ const actions = [
   action('mat-return', 'Guide to the Mat', ['rear-clinch', 'standing-headlock-top'], 'takedown', 'side-top'),
 ];
 
+// Conceding control is a one-exchange player decision, not a lesson or a
+// random rival reply. Keep the move objects stable for settleExchange.
+function defensiveSwitch(id, name, starts, endsIn, scenario) {
+  return {
+    ...action(id, name, starts, 'defense', endsIn),
+    voluntary: true, weight: 140, scenario,
+  };
+}
+
+const switches = [
+  defensiveSwitch('slide-side', 'Slide to Side Mount', ['mount-top'], 'side-top',
+    'Give up full mount and keep top control.'),
+  defensiveSwitch('pull-guard', 'Pull into Your Guard', ['mount-top', 'side-top'], 'guard-bottom',
+    'Give up the pin to attack from your back.'),
+  defensiveSwitch('yield-guard', 'Enter Their Guard', ['mount-top', 'side-top'], 'guard-top',
+    'Stay on top and let them close guard around you.'),
+  defensiveSwitch('half-bottom', 'Switch to Half Guard', ['guard-bottom'], 'half-guard-bottom',
+    'Release one leg and keep the other trapped.'),
+  defensiveSwitch('half-top', 'Move to Top Half Guard', ['guard-top'], 'half-guard-top',
+    'Free one leg to disrupt a submission from their guard.'),
+];
+
 // Protecting a position indefinitely cannot lead to a finish. Supply a way
 // forward only when the available repertoire has none for this role.
 function needsContinuation(routes, position) {
@@ -75,6 +97,13 @@ export function arenaRoutes(current, side, arenaMoves, {
     const basic = actions.find(move => startsFrom(move, from));
     const needed = needsContinuation(routes, from);
     if (basic && (needed || includeConditional)) append(basic, null, !needed);
+  }
+  // Evaluate fallback moves first. Retreating must never replace the only
+  // pass, sweep or finish, or let a player start without an unlocked move.
+  if (side === 'fighter' && current.active && routes.length) {
+    for (const move of switches) {
+      if (startsFrom(move, from)) append(move, null);
+    }
   }
   return routes;
 }

@@ -32,6 +32,12 @@ New rosters open on Gus with 300 clean reps across ten Arena techniques and a 75
 
 The game loads published settings on startup and checks for updates when a tab returns to the foreground, reconnects or stays visible for 30 seconds. If the service is unavailable, the game can use the last published copy on that device. Publishing requires a connection. Music, opponents, Arena outcome settings and guest fighters stay in the browser. Move flags, default mode, timers, leaderboard weights and the version go to the shared settings store.
 
+## Defensive position changes
+
+During a match, look under **Defensive position changes**. From top mount, slide to side mount or switch to guard. From either pin, **Pull into Your Guard** puts the player on the bottom to attack from closed guard. **Enter Their Guard** keeps the player on top. Either fighter role in closed guard can move to half guard without changing who is on top.
+
+These player choices use one exchange immediately and leave the rival’s usual responses available. The base weight is 140 compared with 88 for standard Arena position actions, with 12 extra scenario points against a submission. Difficulty, variance and Admin settings still apply. A successful change can stop a submission. It does not award reps or finish the match. Run `node tools/test_arena_defensive_switches.mjs` to check both roles on desktop and mobile.
+
 ## Fighter leaderboard
 
 Overview shows the five highest-scoring fighters with positive scores from confirmed accounts. **Show top 25** opens the full standings in a scrollable dialog. Both views show only the available ranked fighters. Each saved fighter can hold a place, including multiple fighters belonging to the same player. Each entry shows that fighter’s face, name, belt and stripes. Ties go to more wins, then more completed matches, earlier registration and finally stable account and fighter IDs. Archived accounts, pending activations and temporary-password accounts stay off the board. Signed-in players can see their active fighter’s summary above the table, even if that fighter is unranked. Their other fighters appear only when they qualify for the displayed places. Only the owner can see the active selection and private roster IDs.

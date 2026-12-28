@@ -139,6 +139,76 @@ test('resistance without a reply and a defended finish cannot announce a winner'
   assert.equal(defended.result.matchPlayerWins, null);
 });
 
+test('voluntary changes preserve the right roles, cost one exchange and leave fallback options intact', () => {
+  const cases = [
+    ['mount-top', 'arena-slide-side', 'side-top', 'arena-mount'],
+    ['mount-top', 'arena-pull-guard', 'guard-bottom', 'arena-sweep'],
+    ['mount-top', 'arena-yield-guard', 'guard-top', 'arena-pass'],
+    ['side-top', 'arena-pull-guard', 'guard-bottom', 'arena-sweep'],
+    ['side-top', 'arena-yield-guard', 'guard-top', 'arena-pass'],
+    ['guard-bottom', 'arena-half-bottom', 'half-guard-bottom', 'arena-recover'],
+    ['guard-top', 'arena-half-top', 'half-guard-top', 'arena-pass'],
+  ];
+  const options = { ...turn, arenaMoves: [], unlockedMoves: [] };
+  for (const position of Object.keys(positionLabels)) {
+    const current = { ...start(position), round: 2 };
+    const moves = playerOptions(current, [], []);
+    const switches = moves.filter(move => move.voluntary);
+    const allowed = cases.filter(([from]) => from === position);
+    assert.deepEqual(switches.map(m => m.id).sort(), allowed.map(([, id]) => id).sort());
+    assert.ok(moves.some(move => !move.voluntary), 'keep a way forward from ' + position);
+    assert.ok(!npcResponses(current, null, []).some(move => move.voluntary));
+    for (const [, id, to, continuation] of allowed) {
+      const action = switches.find(m => m.id === id);
+      const after = settleExchange(current, { ...options, action });
+      assert.deepEqual(after.result.end, createArenaState(to), id);
+      assert.equal(after.phase, 'result');
+      assert.equal(after.round, current.round + 1);
+      assert.equal(after.result.matchPlayerWins, null);
+      assert.equal(after.result.animationSucceeded, false);
+      assert.equal(after.result.playerScore.ratio, 0);
+      assert.equal(after.result.playerScore.trainingBonus, 0);
+      assert.ok(playerOptions(after, [], []).some(m => m.id === continuation), continuation);
+      assert.equal(settleExchange(after, { ...options, action }), after, 'a double click cannot play twice');
+      assert.equal(settleExchange(current, { ...options, action: { ...action } }), current);
+    }
+  }
+});
+
+test('giving up mount opens guard submissions from the first exchange without granting new techniques', () => {
+  const current = start('mount-top');
+  const unlockedMoves = [byId('americana-armlock'), byId('triangle-choke')];
+  const after = continueWithBasic(current, 'arena-pull-guard', { unlockedMoves });
+  assert.equal(after.position, 'guard-bottom');
+  const choices = playerOptions(after, unlockedMoves, published);
+  assert.deepEqual(choices.filter(move => move.isSubmission), [byId('triangle-choke')]);
+  const finish = submit(after, byId('triangle-choke'), { unlockedMoves });
+  assert.equal(finish.result.matchPlayerWins, true);
+  assert.equal(finish.position, 'guard-bottom');
+});
+
+test('half guard can interrupt a triangle that beats a pass, but stronger resistance still wins', () => {
+  const current = { ...start('guard-top'), round: 2, npc: { ...npc, difficulty: 60 } };
+  const options = { ...turn, fighter: { ...fighter, matches: 0 }, arenaMoves: [byId('triangle-choke')], unlockedMoves: [] };
+  const moves = playerOptions(current, [], options.arenaMoves);
+  const pass = moves.find(move => move.id === 'arena-pass');
+  const action = moves.find(move => move.id === 'arena-half-top');
+  const score = (move, opposingMove) => scoreMove({ ...options, current, move, opposingMove }).total;
+  assert.ok(score(action) > score(pass) + 15);
+  assert.ok(score(action, byId('triangle-choke')) > score(action, byId('elevator-sweep')));
+  assert.equal(settleExchange(current, { ...options, action: pass }).result.matchPlayerWins, false);
+  const safe = settleExchange(current, { ...options, action });
+  assert.equal(safe.position, 'half-guard-top');
+  assert.equal(safe.result.defense.moveId, 'triangle-choke');
+  assert.equal(safe.result.defense.defenderIsPlayer, true);
+  assert.equal(safe.result.finished, false);
+  assert.ok(!npcResponses(safe, null, options.arenaMoves).some(move => move.isSubmission));
+  const beaten = settleExchange(current, { ...options, action, variance: .99 });
+  assert.equal(beaten.result.matchPlayerWins, false);
+  assert.equal(beaten.result.move.id, 'triangle-choke');
+  assert.equal(beaten.position, 'guard-top');
+});
+
 test('opponent pressure favors an elevator sweep, with no change to its required role', () => {
   const sweep = byId('elevator-sweep');
   const current = { ...start('guard-bottom'), round: 2, order: sweep.steps };

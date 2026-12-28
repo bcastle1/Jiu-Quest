@@ -154,7 +154,7 @@ async function checkArenaChain({ start = 'standing', difficulty, reps = 50, lock
   const choices = (role, untrained = []) => {
     const routes = graph[role].filter(edge => edge.enabled && !untrained.includes(edge.move.id));
     const regular = routes.filter(edge => !edge.conditional);
-    return regular.length ? regular : routes;
+    return regular.some(edge => !edge.move.voluntary) ? regular : routes;
   };
   const { page, go } = await device(false, { availability, progress, difficulty, search: '?engine=snapshot' });
   const press = label => page.getByRole('button', { name: label, exact: true }).click();
@@ -174,7 +174,7 @@ async function checkArenaChain({ start = 'standing', difficulty, reps = 50, lock
   for (const { fighter, opponent, winner, next, timeout } of turns) {
     const other = getPositionForSide(role, 'opponent');
     const playerOptions = choices(role, locked);
-    const rivalOptions = choices(other).filter(edge => !edge.threat || edge.threat.id === fighter);
+    const rivalOptions = choices(other).filter(edge => !edge.move.voluntary && (!edge.threat || edge.threat.id === fighter));
     assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(),
       [getArenaPositionLabel(role), getArenaPositionLabel(other)]);
     const buttons = page.locator('.combat-moves button:enabled');

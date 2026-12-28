@@ -87,6 +87,8 @@ export default function CombatArenaView({
   const position = getPositionForSide(combat, "fighter");
   const positionLabel = getArenaPositionLabel(combat);
   const fittingMoves = fittingRoutes.map(edge => edge.move);
+  const defensiveSwitches = fittingMoves.filter(move => move.voluntary);
+  const techniques = fittingMoves.filter(move => !move.voluntary);
   function moveHint(move) {
     if (move.isSubmission) return 'Submission · Win by tap';
     const edge = fittingRoutes.find(route => route.move === move);
@@ -310,6 +312,7 @@ export default function CombatArenaView({
       disabled={!available || !canChoose}
       aria-pressed={combat.selectedMoveId === move.id}
       data-category={move.category}
+      data-move-id={move.id}
       onClick={() => {
         chooseCombatMove(move);
         if (move.type === 'position') return;
@@ -319,7 +322,7 @@ export default function CombatArenaView({
       <span>{move.name}</span>
       {available && move.scenario && canChoose && <em className="arena-cue">{move.scenario}</em>}
       <small>{available
-        ? [moveHint(move), move.type === 'position' ? 'Arena basic' : move.steps.length + ' steps'].join(' · ')
+        ? [moveHint(move), move.voluntary ? 'Immediate' : move.type === 'position' ? 'Arena basic' : move.steps.length + ' steps'].join(' · ')
         : requiredPosition(move, position)}</small>
     </button>
   );
@@ -506,15 +509,22 @@ export default function CombatArenaView({
           )}
           <div className="combat-moves">
             <div className="combat-group">
-              <h3>Available from this position · {fittingMoves.length}</h3>
-              {rotoEdgeFirst(fittingMoves).map((move) => renderTechnique(move, true))}
-              {fittingMoves.some(move => move.type === 'position') && (
+              <h3>Available from this position · {techniques.length}</h3>
+              {rotoEdgeFirst(techniques).map((move) => renderTechnique(move, true))}
+              {techniques.some(move => move.type === 'position') && (
                 <p className="arena-help">An Arena basic plays immediately when you choose it.</p>
               )}
               {!fittingMoves.length && unlockedMoves.length > 0 && <p className="arena-help">{combat.active
                 ? "Train a technique for this position to continue."
                 : "Choose a starting position for one of your techniques."}</p>}
             </div>
+            {defensiveSwitches.length > 0 && (
+              <div className="combat-group">
+                <h3>Defensive position changes</h3>
+                <p className="arena-help">Spend one exchange to switch positions. These moves have a higher chance of success and can interrupt a submission.</p>
+                {defensiveSwitches.map(move => renderTechnique(move, true))}
+              </div>
+            )}
             {unavailableMoves.length > 0 && <details className="unavailable-techniques">
               <summary>Other positions · {unavailableMoves.length}</summary>
               <div className="combat-group">{rotoEdgeFirst(unavailableMoves).map((move) => renderTechnique(move, false))}</div>

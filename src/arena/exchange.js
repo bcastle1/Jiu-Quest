@@ -32,6 +32,9 @@ const advantages = {
 function positionBonus(move, position, reply) {
   if (move.poor.includes(position)) return -35;
   const base = move.good.includes(position) ? 10 : 3;
+  // The weight rewards giving up control. Only an actual submission earns
+  // the additional defensive bonus.
+  if (move.voluntary) return base + (reply?.isSubmission ? 12 : 0);
   const opportunity =
     (move.id === 'elevator-sweep' && reply?.category === 'pass')
     || (move.id === 'elbow-escape-side' && reply?.endsIn === 'mount-top')
@@ -136,6 +139,8 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const techniqueName = winnerMove?.name ?? null;
   const headline = finished ? `${actorName} wins by submission with ${techniqueName}`
     : defended ? `${otherName} defends ${attack.name}. No tap.`
+    : winnerMove?.voluntary && stopped?.isSubmission ? `${actorName} changes position to stop ${stopped.name}`
+    : winnerMove?.voluntary ? `${actorName} changes position`
     : winnerMove ? `${actorName} successfully executes ${techniqueName}`
     : `${actorName} resists ${move.name} and holds position`;
   const feedback = playerScore.eligible ? '' : `${move.name} needed a different attack. `;
