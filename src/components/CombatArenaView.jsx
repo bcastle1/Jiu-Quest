@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, BookOpen, Check, Play, RotateCcw, Shield, Swords, Trophy, Volume2, VolumeX } from "lucide-react";
 import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
+import { previewArenaPoints } from '../arena/leaderboardPoints.js';
+import { defaultLeaderboardWeights } from '../leaderboardWeights.js';
+import { npcBaseDifficulty } from '../rivalDifficulty.js';
 import { beltLabels, trainingStartPositions } from "../data/curriculum.js";
 import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
@@ -52,6 +55,28 @@ function AthleteScore({ athlete, belt, stripes = 0, reverse = false }) {
   );
 }
 
+const formatPoints = new Intl.NumberFormat('en-US', { signDisplay: 'always' }).format;
+
+function PointsPreview({ fighter, opponent, mode, weights, challenge, nextMatch }) {
+  const { win, loss, rank } = previewArenaPoints(weights, fighter, opponent, mode, challenge);
+  return (
+    <div className="arena-win-preview" id="arena-points" aria-live="polite" aria-atomic="true">
+      <div className="arena-points-heading">
+        <Trophy size={19} aria-hidden="true" />
+        <div>
+          <b>{nextMatch && 'Next match · '}Leaderboard points</b>
+          <small>Difficulty {npcBaseDifficulty(opponent)} · {arenaModeLabels[mode]}</small>
+        </div>
+      </div>
+      <div className="arena-points-pair">
+        <span>Win <strong className="arena-win-points">{formatPoints(win)}</strong></span>
+        <span>Loss <strong className="arena-loss-points">{formatPoints(loss)}</strong></span>
+      </div>
+      {rank > 0 && <small className="arena-rank-points">Win includes {formatPoints(rank)} for promotion and any new stripes.</small>}
+    </div>
+  );
+}
+
 export default function CombatArenaView({
   fighter,
   beltStatus,
@@ -61,6 +86,7 @@ export default function CombatArenaView({
   announcer,
   arenaMode = defaultArenaMode,
   arenaSeconds = defaultArenaSeconds,
+  leaderboardWeights = defaultLeaderboardWeights,
   onModeChange,
   npcs,
   unlockedMoves,
@@ -469,13 +495,19 @@ export default function CombatArenaView({
               <span>{isFinished && <Trophy size={16} aria-hidden="true" />} {combat.result.headline}</span>
               <small>{combat.result.line}</small>
               <small>Current position: {positionLabel.toLowerCase()}.</small>
+              {isFinished && combat.earnedPoints != null && (
+                <strong className="arena-earned-points">{formatPoints(combat.earnedPoints)} leaderboard {combat.earnedPoints === 1 ? 'point' : 'points'} earned</strong>
+              )}
             </div>
           )}
 
+          <PointsPreview fighter={fighter} opponent={canStart ? nextOpponent : opponent}
+            mode={arenaMode} weights={leaderboardWeights} nextMatch={isFinished}
+            challenge={canStart ? undefined : combat.challenge ?? null} />
           <div className="combat-actions">
             {canStart ? (
               <>
-                <select aria-label="Choose opponent" value={nextOpponent.id} onChange={changeOpponent}>
+                <select aria-label="Choose opponent" aria-describedby="arena-points" value={nextOpponent.id} onChange={changeOpponent}>
                   {npcs.map((npc) => <option key={npc.id} value={npc.id}>{npc.name} · {beltLabels[npc.belt] ?? npc.belt}</option>)}
                 </select>
                 <button type="button" className="primary-button" disabled={!canStartFrom("standing")} onClick={() => begin("standing")}><Play size={15} />Standing Start</button>

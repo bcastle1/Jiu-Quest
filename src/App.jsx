@@ -91,6 +91,7 @@ import { prefersReducedMotion } from "./unreal/matchMoments.js";
 import { introductionCall, promotionCall } from './arena/matchCalls.js';
 import { useMatchAnnouncer } from './audio/useMatchAnnouncer.js';
 import { matchPoints, trainingPoints } from "./arena/bonuses.js";
+import { arenaLeaderboardPoints } from "./arena/leaderboardPoints.js";
 import GrapplingStage from "./components/GrapplingStage.jsx";
 import UnityCombatPreview from "./components/UnityCombatPreview.jsx";
 import UnrealCharacterPreview from "./components/UnrealCharacterPreview.jsx";
@@ -824,8 +825,12 @@ function App({ account }) {
     const timestamp = Date.now();
     const challenge = combat.challenge?.opponentId === combat.npc.id ? combat.challenge : null;
     const record = item => withMatchResult(item, result, combat.arenaMode, timestamp, challenge, combat.npc);
-    const awards = promotionAwards(beltStatus, getBeltStatus(record(fighter)));
-    if (awards.length) setCombat(current => ({ ...current, awards }));
+    const after = getBeltStatus(record(fighter));
+    const awards = promotionAwards(beltStatus, after);
+    const points = arenaLeaderboardPoints(shared.leaderboardWeights, combat.npc, combat.arenaMode, beltStatus, after);
+    setCombat(current => current.result?.animationSignal === result.animationSignal
+      ? { ...current, awards, earnedPoints: result.matchPlayerWins ? points.win : points.loss }
+      : current);
     setStore((current) => ({
       ...current,
       fighters: current.fighters.map((item) =>
@@ -1017,6 +1022,7 @@ function App({ account }) {
             announcer={announcer}
             arenaMode={arenaMode}
             arenaSeconds={shared.arenaSeconds}
+            leaderboardWeights={shared.leaderboardWeights}
             onModeChange={mode => setCombat(current => ({ ...current, arenaMode: mode }))}
             npcs={opponents}
             promotion={combat.awards?.length > 0 && (

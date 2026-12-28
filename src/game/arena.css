@@ -208,6 +208,63 @@
   .app-shell.jq-game .stance-picker-options label { max-width: none; }
 }
 
+/* Keep the projected leaderboard totals beside the rival picker. */
+.app-shell.jq-game .arena-win-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  background: linear-gradient(105deg, #e8c27a0d, transparent 65%), #0e1621;
+  border-top: 1px solid #273343;
+  font-variant-numeric: tabular-nums;
+}
+.app-shell.jq-game .arena-points-heading,
+.app-shell.jq-game .arena-points-pair {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.app-shell.jq-game .arena-points-heading svg,
+.app-shell.jq-game .arena-win-points,
+.app-shell.jq-game .arena-earned-points { color: var(--gold-strong); }
+.app-shell.jq-game .arena-points-heading b {
+  font: 600 1.1rem/1.15 var(--display);
+  color: #f2f5f8;
+}
+.app-shell.jq-game .arena-win-preview small {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.88rem;
+  color: #bdcadb;
+}
+.app-shell.jq-game .arena-points-pair span {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 4.3rem;
+  text-align: center;
+  font: 600 0.83rem/1.1 var(--display);
+  color: #bdcadb;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.app-shell.jq-game .arena-points-pair span + span {
+  border-left: 1px solid #374659;
+  padding-left: 0.75rem;
+}
+.app-shell.jq-game .arena-points-pair strong {
+  font: 600 1.65rem/1 var(--display);
+  letter-spacing: 0;
+}
+.app-shell.jq-game .arena-loss-points { color: #e1eaf5; }
+.app-shell.jq-game .arena-win-preview .arena-rank-points { flex-basis: 100%; color: var(--gold-strong); }
+@media (max-width: 520px) {
+  .app-shell.jq-game .arena-win-preview { padding: 0.75rem; gap: 0.5rem; }
+  .app-shell.jq-game .arena-points-heading svg { display: none; }
+  .app-shell.jq-game .arena-points-pair span { min-width: 3.4rem; }
+}
+
 /* Start controls. */
 .app-shell.jq-game .combat-actions {
   border-top: 1px solid #222e3a;

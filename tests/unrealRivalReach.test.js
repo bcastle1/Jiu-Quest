@@ -173,12 +173,14 @@ test('a match starts from Standing Start, Kneeling Start, any Position Start opt
   assert.match(arenaView, /const \[preferredStart, setPositionStart\] = useState\('mount-bottom'\);/);
   assert.match(arenaView, /const positionStart = canStartFrom\(preferredStart\) \? preferredStart : trainingStartPositions\.find\(canStartFrom\) \?\? preferredStart;/);
   assert.ok(positionStart.includes('mount-bottom'), 'the Position Start choice begins on one of its options');
-  // Every start goes through startCombat, which sets the state from the start position.
-  assert.match(arenaView, /const begin = \(startPosition\) => \{\r?\n {4}startCombat\(opponent, startPosition\);/);
+  // New starts use the latest rival shown in the preview. A running match keeps its opponent.
+  assert.match(arenaView, /const nextOpponent = npcs\.find\(npc => npc\.id === opponent\.id\) \?\? npcs\[0\];/);
+  assert.match(arenaView, /<PointsPreview fighter=\{fighter\} opponent=\{canStart \? nextOpponent : opponent\}/);
+  assert.match(arenaView, /const begin = \(startPosition\) => \{\r?\n {4}startCombat\(nextOpponent, startPosition\);/);
   // Restart match starts again from where this match started.
-  assert.match(arenaView, /const startPosition = createArenaState\(combat\.startPosition\)\.position;\r?\n {4}startCombat\(opponent, startPosition\);/);
-  assert.deepEqual([...arenaView.matchAll(/\bstartCombat\(([^()]*)\)/g)].map((match) => match[1]), ['opponent, startPosition', 'opponent, startPosition']);
-  assert.match(app, /const startCombat = \(npc = combat\.npc, startPosition = fighter\.startPose\) => \{/);
+  assert.match(arenaView, /const startPosition = createArenaState\(combat\.startPosition\)\.position;\r?\n {4}startCombat\(nextOpponent, startPosition\);/);
+  assert.deepEqual([...arenaView.matchAll(/\bstartCombat\(([^()]*)\)/g)].map((match) => match[1]), ['nextOpponent, startPosition', 'nextOpponent, startPosition']);
+  assert.match(app, /const startCombat = \(npc = opponents\.find\(item => item\.id === combat\.npc\.id\) \?\? selectedOpponent, startPosition = fighter\.startPose\) => \{/);
   assert.match(app, /\n {6}\.\.\.createArenaState\(startPosition\),\r?\n {6}startPosition,\r?\n/);
   // The Overview's Open Arena button starts from the profile's start pose, one of the profile's options.
   assert.deepEqual([...app.matchAll(/\bstartCombat\(([^()]*)\)/g)].map((match) => match[1]), ['']);

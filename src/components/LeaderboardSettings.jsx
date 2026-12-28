@@ -1,14 +1,14 @@
 import {
   defaultLeaderboardWeights, leaderboardLabels, leaderboardSize, maxLeaderboardWeight, validLeaderboardWeights,
 } from '../leaderboardWeights.js';
-import { rivalWinCredit } from '../rivalDifficulty.js';
+import { arenaLeaderboardPoints } from '../arena/leaderboardPoints.js';
+import { arenaModeLabels, arenaModes } from '../arenaModes.js';
 import './LeaderboardSettings.css';
 
 const exampleRival = { difficulty: 83 };
 
 export default function LeaderboardSettings({ weights, disabled, onChange }) {
-  const bonus = rivalWinCredit(exampleRival) * weights.rivalDifficulty;
-  const baseWin = weights.match + weights.win + bonus;
+  const { rival } = arenaLeaderboardPoints(weights, exampleRival, 'easy');
   const fields = keys => keys.map(key => (
     <label key={key}>
       {leaderboardLabels[key]}
@@ -39,10 +39,11 @@ export default function LeaderboardSettings({ weights, disabled, onChange }) {
           {fields(['match', 'win', 'traditional', 'legendary', 'rivalDifficulty'])}
           {validLeaderboardWeights(weights) && (
             <p className="leaderboard-win-preview" aria-live="polite">
-              <strong>Difficulty {exampleRival.difficulty} adds {bonus} points</strong>
-              <span>Easy {baseWin}</span>
-              <span>Traditional {baseWin + weights.traditional}</span>
-              <span>Legendary {baseWin + weights.legendary}</span>
+              <strong>Difficulty {exampleRival.difficulty} adds {rival} points</strong>
+              {arenaModes.map(mode => (
+                <span key={mode}>{arenaModeLabels[mode]} {arenaLeaderboardPoints(weights, exampleRival, mode).win}</span>
+              ))}
+              <span>Loss {weights.match}</span>
             </p>
           )}
         </div>

@@ -99,6 +99,7 @@ async function run(mobile, opponent) {
     const choose=page.getByLabel('Choose opponent');
     await choose.selectOption(npc.id);
     assert.match(await text(choose.locator('option:checked')),new RegExp(npc.belt+' belt','i'));
+    const projected=await page.locator('.arena-win-points').textContent();
     await page.getByLabel('Your starting position').selectOption('mount-top');
     await press(button('Position Start'));
     await press(page.locator('.combat-moves button:enabled[data-move-id="'+finish.id+'"]'));
@@ -106,6 +107,7 @@ async function run(mobile, opponent) {
     await press(button('Submit sequence'));
     const result=page.locator('.arena-outcome[data-finished="true"]');
     await result.waitFor();
+    assert.equal(await result.locator('.arena-earned-points').textContent(),projected+' leaderboard points earned');
     assert.match(await text(result.locator('> span')),/^Casey wins by submission with Straight Arm Lock/i);
     console.log(label,'won against '+npc.belt);
   }

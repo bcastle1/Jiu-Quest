@@ -85,6 +85,8 @@ async function run(mobile, playerWins, reduced = false) {
   }, fighter.id);
   await click(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena' }));
   await page.getByLabel('Your starting position').selectOption(playerWins ? 'mount-top' : 'mount-bottom');
+  const projected = await page.locator(playerWins ? '.arena-win-points' : '.arena-loss-points').textContent();
+  assert.equal(projected, playerWins ? '+47' : '+20');
   await press('Position Start');
   const move = playerWins ? finish : escape;
   await click(page.locator('.combat-moves button:enabled').filter({ has: page.getByText(move.name, { exact: true }) }));
@@ -115,6 +117,7 @@ async function run(mobile, playerWins, reduced = false) {
   await press('Submit sequence');
   await outcome.waitFor();
   assert.equal(await outcome.getAttribute('data-finished'), 'true');
+  assert.equal(await outcome.locator('.arena-earned-points').textContent(), projected + ' leaderboard points earned');
   assert.equal((await outcome.locator('> span').innerText()).trim(), winner.name + ' wins by submission with ' + finish.name);
   let opening;
   if (!reduced) {

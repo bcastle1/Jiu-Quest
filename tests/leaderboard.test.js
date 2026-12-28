@@ -5,6 +5,7 @@ import { defaultLeaderboardWeights as weights } from '../src/leaderboardWeights.
 import { allMoves, moves } from '../src/data/curriculum.js';
 import { hasRotoEdgeAnimation } from '../src/data/rotoEdge.js';
 import { promotionChallenge } from '../src/beltProgress.js';
+import { previewArenaPoints } from '../src/arena/leaderboardPoints.js';
 import {
   clearedProgress, createFighter, customizationOptions, getBeltStatus, loadState, savedAthleteAppearance, withMatchResult,
 } from '../src/storage.js';
@@ -82,6 +83,39 @@ test('rival bonuses increase at every level and reprice just the winning fighter
     assert.equal(scoreCounts(a, custom, 60 + 141 * rate).rivalDifficulty, 141);
     assert.equal(scoreCounts(b, custom, 0).rivalDifficulty, 0);
   }
+});
+
+test('Arena previews match the change in each fighter’s leaderboard score on a win and on a loss', () => {
+  const [gus] = loadState().fighters;
+  const ready = createFighter({ earnedBelt: 'white', progress: learned([...blue, 'purple-omoplata']) });
+  const rated = { ...blueRival, difficulty: 83 };
+  const guest = { ...blueRival, promotionGuest: true };
+  const settings = [
+    weights,
+    { ...weights, match: 40, win: 8, traditional: 12, legendary: 19, rivalDifficulty: 20, belt: 350, stripe: 30 },
+    { ...weights, match: 0, win: 0, rivalDifficulty: 0, belt: 0, stripe: 0 },
+  ];
+  for (const fighter of [gus, ready]) {
+    const original = structuredClone(fighter);
+    for (const opponent of [rated, guest, { id: 'white', belt: 'white', difficulty: 98 }]) {
+      for (const mode of ['easy', 'traditional', 'legendary']) {
+        const before = statsFor(fighter);
+        const won = statsFor(finish(fighter, mode, true, opponent));
+        const lost = statsFor(finish(fighter, mode, false, opponent));
+        for (const rates of settings) {
+          const delta = after => Object.entries(rates).reduce((n, [key, value]) => n + (after[key] - before[key]) * value, 0);
+          const preview = previewArenaPoints(rates, fighter, opponent, mode);
+          assert.equal(preview.win, delta(won));
+          assert.equal(preview.loss, delta(lost));
+        }
+      }
+    }
+    assert.deepEqual(fighter, original, 'previewing does not update the roster');
+  }
+  assert.deepEqual(previewArenaPoints(weights, ready, rated, 'legendary'), { win: 998, loss: 20, rank: 900, rival: 63 });
+  assert.equal(previewArenaPoints(weights, ready, guest, 'easy').rival, 38);
+  assert.equal(previewArenaPoints(weights, ready, rated, 'legendary', null).win, 98,
+    'training after a match has started cannot add a promotion');
 });
 
 test('rival credit is limited by non-starter wins and optional for legacy saves', () => {
