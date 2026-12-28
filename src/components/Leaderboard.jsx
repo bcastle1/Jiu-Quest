@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RefreshCw, Trophy, UserRound } from 'lucide-react';
+import { ChevronRight, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
 import { beltColors, beltLabels } from '../data/curriculum.js';
 import { accountRequest } from '../playerApi.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
@@ -47,8 +47,71 @@ function CurrentRank({ belt, stripes }) {
   );
 }
 
-function Standing({ row, owned }) {
-  const { place, character, name, portrait, belt, stripes, score, matches, wins } = row;
+const scoreGroups = [
+  ['Arena', { match: 'Completed matches', win: 'All wins', traditional: 'Traditional bonus', legendary: 'Legendary bonus' }],
+  ['Rank', { stripe: 'Earned stripes', belt: 'Belt promotions' }],
+  ['Training', { rep: 'Clean reps', learned: 'Techniques learned', mastered: 'Techniques mastered' }],
+];
+
+function ScoreButton({ row, onSelect, inline = false }) {
+  const label = inline ? points(row.score) : number(row.score);
+  if (!row.counts) return <span className={inline ? undefined : 'leaderboard-score'}>{label}</span>;
+  return (
+    <button type="button" className={inline ? 'leaderboard-score-link' : 'leaderboard-score'}
+      aria-label={points(row.score) + ' · Score breakdown for ' + row.character}
+      aria-haspopup="dialog" onClick={() => onSelect(row)}>
+      {label}{!inline && <ChevronRight size={15} aria-hidden="true" />}
+    </button>
+  );
+}
+
+function ScoreBreakdown({ row, weights, onClose }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    if (!dialog.current.open) dialog.current.showModal();
+  }, []);
+  const { character, place, portrait, counts, score } = row;
+  const amount = key => counts[key] * weights[key];
+  return (
+    <dialog ref={dialog} className="score-breakdown" aria-labelledby="score-title" onClose={onClose}
+      onClick={event => { if (event.target === event.currentTarget) dialog.current.close(); }}>
+      <div className="score-heading">
+        <FighterFace portrait={portrait} />
+        <div id="score-title">
+          <span>Score breakdown · {place ? '#' + number(place) : 'Unranked'}</span>
+          <bdi>{character}</bdi>
+        </div>
+        <button type="button" aria-label="Close score breakdown" onClick={() => dialog.current.close()}>
+          <X size={21} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="score-groups">
+        {scoreGroups.map(([title, labels]) => (
+          <div className="score-group" key={title}>
+            <h3>{title}<span>{points(Object.keys(labels).reduce((sum, key) => sum + amount(key), 0))}</span></h3>
+            <dl>
+              {Object.entries(labels).map(([key, label]) => (
+                <div key={key} data-factor={key} className={amount(key) ? 'earned' : undefined}>
+                  <dt>{label}</dt>
+                  <dd>
+                    <span className="score-math">{number(counts[key])} × {number(weights[key])}</span>
+                    <span className="score-value">{number(amount(key))}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+        <p>Traditional and Legendary bonuses stack with the win points.
+          Techniques earn bonuses at 5 and 50 reps. Starter credits are excluded.</p>
+      </div>
+      <div className="score-total">Total score <strong>{points(score)}</strong></div>
+    </dialog>
+  );
+}
+
+function Standing({ row, owned, onSelect }) {
+  const { place, character, name, portrait, belt, stripes, matches, wins } = row;
   return (
     <tr data-place={place} data-mine={Boolean(owned)} data-active={owned?.active}>
       <td><span className="leaderboard-place">{place ? number(place) : '—'}</span></td>
@@ -72,7 +135,7 @@ function Standing({ row, owned }) {
       </td>
       <td className="leaderboard-detail">{number(matches)}</td>
       <td className="leaderboard-detail">{number(wins)}</td>
-      <td className="leaderboard-score">{number(score)}</td>
+      <td><ScoreButton row={row} onSelect={onSelect} /></td>
     </tr>
   );
 }
@@ -108,6 +171,7 @@ function ScoringGuide({ weights: w }) {
 
 export function Leaderboard({ token, syncStatus, version }) {
   const [board, setBoard] = useState(null);
+  const [selection, setSelection] = useState(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(true);
   const [request, setRequest] = useState(0);
@@ -138,6 +202,9 @@ export function Leaderboard({ token, syncStatus, version }) {
   }, [token, syncStatus, version, request]);
 
   const { leaders = [], weights } = board ?? {};
+  // Keep the fighter and rates from the same response if standings refresh
+  // or another fighter takes this place while the breakdown is open.
+  const inspect = row => setSelection({ row, weights });
   const self = token && board?.self;
   const roster = token ? (board?.roster ?? []) : [];
   // Multiple fighters can share a name or have no public player name.
@@ -150,7 +217,7 @@ export function Leaderboard({ token, syncStatus, version }) {
         <Trophy size={26} aria-hidden="true" />
         <div>
           <h2 id="leaderboard-title">Top 10 leaderboard</h2>
-          {self ? <p>Active fighter <strong><bdi>{self.character}</bdi></strong> · {self.place ? '#' + number(self.place) : 'Unranked'} · {points(self.score)}</p>
+          {self ? <p>Active fighter <strong><bdi>{self.character}</bdi></strong> · {self.place ? '#' + number(self.place) : 'Unranked'} · <ScoreButton row={self} onSelect={inspect} inline /></p>
             : <p>Every fighter ranks separately.{!token && ' Log in to track your roster.'}</p>}
         </div>
         <button className="secondary-button" type="button" onClick={refresh} disabled={busy}
@@ -175,13 +242,13 @@ export function Leaderboard({ token, syncStatus, version }) {
           </thead>
           {leaders.length > 0 && (
             <tbody className="leaderboard-leaders">
-              {leaders.map(row => <Standing key={row.place} row={row} owned={owned.get(row.place)} />)}
+              {leaders.map(row => <Standing key={row.place} row={row} owned={owned.get(row.place)} onSelect={inspect} />)}
             </tbody>
           )}
           {outside.length > 0 && (
             <tbody className="leaderboard-roster">
               <tr><th scope="rowgroup" colSpan={6}>{leaders.length ? 'Your fighters outside the top 10' : 'Your fighters'}</th></tr>
-              {outside.map(row => <Standing key={row.fighterId} row={row} owned={row} />)}
+              {outside.map(row => <Standing key={row.fighterId} row={row} owned={row} onSelect={inspect} />)}
             </tbody>
           )}
         </table>
@@ -190,6 +257,7 @@ export function Leaderboard({ token, syncStatus, version }) {
         {weights && <ScoringGuide weights={weights} />}
         {token && <p>Choose what to share in Account → Username &amp; leaderboard.</p>}
       </div>
+      {selection && <ScoreBreakdown {...selection} onClose={() => setSelection(null)} />}
     </section>
   );
 }

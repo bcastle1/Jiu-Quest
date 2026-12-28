@@ -1295,6 +1295,8 @@ function Dashboard({
             <ChevronRight size={28} />
           </button>
         </div>
+        {account.enabled && <Leaderboard token={account.token} syncStatus={account.queue?.version}
+          version={settingsVersion + '/' + account.profileRevision} />}
         <div className="showcase-strip" aria-label="Example JiuQuest fighter styles">
           {showcaseFighters.map((item) => (
             <figure className="showcase-card" key={item.id}>
@@ -1366,8 +1368,6 @@ function Dashboard({
           <Stat icon={Trophy} label="Wins" value={fighter.wins} />
         </div>
       </aside>
-      {account.enabled && <Leaderboard token={account.token} syncStatus={account.queue?.version}
-        version={settingsVersion + '/' + account.profileRevision} />}
     </section>
   );
 }

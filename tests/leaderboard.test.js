@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leaderboardStats, validRecord } from '../settings-service/leaderboard.js';
+import { leaderboardStats, scoreCounts, validRecord } from '../settings-service/leaderboard.js';
 import { defaultLeaderboardWeights as weights } from '../src/leaderboardWeights.js';
 import { moves } from '../src/data/curriculum.js';
 import {
@@ -13,6 +13,20 @@ const points = stats => Object.entries(weights).reduce((sum, [key, value]) => su
 const blue = moves.filter(move => move.belt === 'blue' && !move.preview).map(move => move.id);
 const learned = ids => Object.fromEntries(ids.map(id => [id, 5]));
 const finish = (fighter, mode, won = true) => withMatchResult(fighter, { finished: true, matchPlayerWins: won }, mode, 1);
+
+test('breakdowns reconcile with the published weights, including starters and zero-weight bonuses', () => {
+  const [gus] = loadState().fighters;
+  const seed = statsFor(gus);
+  assert.deepEqual(Object.values(scoreCounts(seed, weights, 0)), Array(9).fill(0));
+  const played = statsFor(finish(gus, 'legendary'));
+  assert.deepEqual(scoreCounts(played, { ...weights, win: 0 }, 30), {
+    belt: 0, stripe: 0, match: 1, win: 1, traditional: 0, legendary: 1, rep: 0, learned: 0, mastered: 0,
+  });
+  assert.equal(scoreCounts(played, weights, 30), null, 'never display a mismatched total');
+  for (const count of [-1, null, undefined, 1.5, '1', Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(scoreCounts({ ...played, win: count }, { ...weights, win: 0 }, 30), null);
+  }
+});
 
 test('new and legacy rosters earn no leaderboard points from starter credits, even after renaming Gus', () => {
   const { fighters } = loadState();

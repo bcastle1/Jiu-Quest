@@ -2,10 +2,28 @@ import { allMoves } from '../src/data/curriculum.js';
 import { BLUE_BELT_REQUIREMENT, starterCreditFor, starterCredits } from '../src/starterCredits.js';
 import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
+import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
+
+const factors = Object.keys(defaultLeaderboardWeights);
+
+// Only return the scoring counters. Check them against the same published
+// weights and total used to rank this response, including zero-point rows.
+export function scoreCounts(counts, weights, score) {
+  const result = {};
+  let total = 0;
+  for (const key of factors) {
+    const count = counts?.[key];
+    if (!Number.isSafeInteger(count) || count < 0) return null;
+    result[key] = count;
+    total += count * weights[key];
+  }
+  return Number.isSafeInteger(total) && total === score ? result : null;
+}
 
 // Keep private roster keys and account IDs out of public standings.
-export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait }) {
+export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait, counts }, weights) {
   return { place, character, name, score, matches, wins, belt, stripes,
+    counts: scoreCounts(counts, weights, score),
     portrait: savedAthleteAppearance(portrait ?? gusAppearance) };
 }
 

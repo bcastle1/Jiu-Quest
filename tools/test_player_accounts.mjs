@@ -13,6 +13,17 @@ const portraits = [
   ...['omari', 'bruce', 'vivian', 'aoi', 'mateo', 'celeste', 'orlando', 'trey', 'cameron'].map(athleteFace => ({ athleteFace })),
 ];
 const fighters = ['Mina', 'Gus', 'Leon', 'Marco', 'Rhea', 'Kira', 'Gus', 'Sora', 'Noah', 'Jay', 'Gus'];
+const zero = Object.fromEntries(Object.keys(weights).map(key => [key, 0]));
+const countsByFighter = [
+  { belt: 1, stripe: 4, match: 80, win: 40, traditional: 12, legendary: 8, rep: 275, learned: 36, mastered: 2 },
+  // Gus starts with one displayed stripe, but no points for the starter credit.
+  { ...zero, match: 80, win: 40 },
+  { ...zero, stripe: 3, match: 40, win: 22, rep: 140, learned: 27 },
+  { ...zero, stripe: 3, match: 39, win: 21, rep: 135, learned: 27 },
+  ...Array.from({ length: 7 }, (_, index) => ({
+    ...zero, stripe: 2, match: 47 - index, win: 24 - index, traditional: 8, legendary: 4, rep: 90, learned: 18,
+  })),
+];
 
 const server = await createServer({
   define: { 'import.meta.env.VITE_PLAYER_ACCOUNTS': JSON.stringify('true') },
@@ -54,10 +65,11 @@ try {
       const signedIn = registered && req.headers().authorization === 'Bearer ' + session.token;
       if (body.action === 'status') return respond({ enabled: true, emailPaused: !mail, emailDelivery: mail });
       if (body.action === 'leaderboard') {
-        const rows = Array.from({ length: 11 }, (_, index) => ({
+        const rows = countsByFighter.map((counts, index) => ({
           place: index + 1, character: fighters[index], name: 'challenger' + (index + 1),
-          portrait: portraits[index], belt: index ? 'white' : 'blue', stripes: index % 4,
-          matches: 80 - index, wins: 40 - index, score: 1800 - index * 25,
+          portrait: portraits[index], belt: counts.belt ? 'blue' : 'white', stripes: index === 1 ? 1 : counts.stripe % 4,
+          matches: counts.match, wins: counts.win, counts,
+          score: Object.keys(weights).reduce((sum, key) => sum + counts[key] * weights[key], 0),
         }));
         // Two of this player's fighters reach the top 10. A different player
         // also has a Gus, and one roster fighter has never earned a point.
@@ -65,7 +77,7 @@ try {
         if (registered) for (const row of owned) row.name = session.user[session.user.visibility] ?? null;
         const roster = signedIn ? owned.map((row, index) => ({
           ...row, fighterId: 'private-fighter-' + index, active: row.place === place,
-          ...((unscored || !row.place) && { place: null, score: 0, matches: 0, wins: 0 }),
+          ...((unscored || !row.place) && { place: null, score: 0, matches: 0, wins: 0, counts: zero, belt: 'white', stripes: 0 }),
         })) : [];
         const current = roster.find(row => row.active);
         const self = current && { ...current };
@@ -127,9 +139,41 @@ try {
     const active = board.locator('tr[data-active="true"]');
     const top = board.locator('.leaderboard-leaders');
     const outside = board.locator('.leaderboard-roster');
+    async function checkBreakdown(row, counts, total, escape = false) {
+      const score = row.locator('button.leaderboard-score');
+      assert.equal(await score.innerText(), total);
+      await score.click();
+      const dialog = page.locator('dialog.score-breakdown[open]');
+      await dialog.waitFor();
+      assert.ok(await dialog.evaluate(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
+          && node.scrollWidth <= node.clientWidth;
+      }), 'Score breakdown fits the viewport at ' + width + 'px');
+      const factors = dialog.locator('[data-factor]');
+      assert.equal(await factors.count(), 9);
+      for (const [key, weight] of Object.entries(weights)) {
+        const line = dialog.locator('[data-factor="' + key + '"]');
+        assert.equal(await line.locator('.score-math').innerText(), counts[key] + ' × ' + weight);
+        assert.equal(await line.locator('.score-value').innerText(), (counts[key] * weight).toLocaleString('en-US'));
+      }
+      assert.match(await dialog.locator('.score-total').innerText(), new RegExp('(?:^|[^0-9,])' + total + '(?:$|[^0-9,])'));
+      if (escape) await page.keyboard.press('Escape');
+      else await dialog.getByRole('button', { name: 'Close score breakdown' }).click();
+      await dialog.waitFor({ state: 'hidden' });
+    }
     await board.locator('tbody').waitFor();
     assert.equal(await board.locator('tbody tr').count(), 10);
     assert.equal(await mine.count(), 0);
+    await page.evaluate(() => document.fonts.ready);
+    const first = await top.locator('tr').first().boundingBox();
+    const nav = await page.locator('.bottom-nav').boundingBox();
+    const visibleBottom = width === 390 ? nav.y : page.viewportSize().height;
+    assert.ok(first.y >= 0 && first.y + first.height <= visibleBottom, 'First standing is visible before scrolling');
+    const panel = await board.boundingBox();
+    const cards = await page.locator('.showcase-strip').boundingBox();
+    const gap = cards.y - (panel.y + panel.height);
+    assert.ok(gap >= 0 && gap < 24, 'Fighter cards sit directly below the leaderboard');
     await board.scrollIntoViewIfNeeded();
     const preset = board.locator('tr[data-place="1"] .leaderboard-face > img');
     const custom = board.locator('tr[data-place="2"] .leaderboard-face');
@@ -141,6 +185,8 @@ try {
     assert.equal(await rank(1).innerText(), 'Blue Belt · 0 stripes');
     assert.equal(await rank(2).innerText(), 'White Belt · 1 stripe');
     assert.equal(await rank(4).locator('.leaderboard-belt i').count(), 3);
+    await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,715', true);
+    await checkBreakdown(top.locator('tr[data-place="2"]'), countsByFighter[1], '1,800');
     if (process.env.JQ_LEADERBOARD_SHOTS) {
       await page.setViewportSize({ width, height: 1500 });
       await board.locator('.leaderboard-face > img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
@@ -175,7 +221,7 @@ try {
     await active.getByText('Player 7', { exact: true }).waitFor();
     assert.equal(await mine.count(), 4);
     assert.equal(await active.getAttribute('data-place'), String(place));
-    assert.equal(await active.locator('.leaderboard-score').innerText(), place === 7 ? '1,650' : '1,550');
+    await checkBreakdown(active, countsByFighter[place - 1], place === 7 ? '1,650' : '1,550');
     assert.equal(await top.locator('tr').count(), 10);
     assert.deepEqual(await top.locator('tr[data-mine="true"] .leaderboard-place').allTextContents(), ['1', '7']);
     assert.equal(await top.locator('tr[data-place="2"]').getAttribute('data-mine'), 'false');
@@ -190,6 +236,7 @@ try {
     assert.equal(await top.count(), 0);
     assert.deepEqual(await outside.locator('.leaderboard-score').allTextContents(), ['0', '0', '0', '0']);
     await active.getByText('Unranked').waitFor();
+    await checkBreakdown(active, zero, '0', true);
     assert.ok(!(await board.innerText()).includes('#0'));
     unscored = false;
     await refresh.click();
