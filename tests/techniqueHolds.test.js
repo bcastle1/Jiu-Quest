@@ -262,6 +262,31 @@ for (const [slug, actor, side, target, first, last, limit = 1.5, free = false] o
   });
 }
 
+test('Rear Takedown hooks all four fingers of each hand with the right palm underneath', () => {
+  const left = mesh('body', { select: x => x > 82 });
+  const right = mesh('body', { select: x => x < -82 });
+  checkFrames('rear-takedown', 0, 74, (pose, frame, label, f) => {
+    pose(left, 0);
+    pose(right, 0);
+    assert.ok(touches(left, right, .6), label + ' hooks separated');
+    // Bind-space +Z faces out of the back of each hand. Check the
+    // opening orientation and follow the rotating clasp in the fall.
+    const dot = (a, b, col) => [0, 4, 8].reduce((sum, row) =>
+      sum + frame[12*a + row + col] * frame[12*b + row + col], 0);
+    if (f <= 17) {
+      assert.ok(frame[12*8 + 10] > .75 && frame[12*32 + 10] < -.75, label + ' palms reversed');
+    }
+    assert.ok(dot(8, 32, 2) < -.95, label + ' palms not opposed');
+    for (const wrist of [8, 32]) {
+      // The last phalanx must point back toward the wrist. Straight
+      // fingers touching at their tips used to pass the contact test.
+      for (const tip of [3, 7, 11, 15]) {
+        assert.ok(dot(wrist, wrist + tip, 0) < -.7, label + ' open finger ' + (wrist + tip));
+      }
+    }
+  });
+});
+
 test('Rear Takedown releases the waist clasp on frame 75 so the hands can post', () => {
   const left = hand(1), right = hand(-1);
   checkFrames('rear-takedown', 75, 79, (pose, frame, label) => {

@@ -2,7 +2,8 @@
 // it appears (Training and Arena), where the classic picture stays, that
 // each athlete is painted in their own gi and belt colors exactly as the layer
 // arithmetic says, that a missing layer falls back to the classic picture, and
-// that the page fits phones. It checks still images composited by the browser.
+// that the page fits phones. It checks still images composited by the browser
+// and the two close-up videos under Grip types in the Lab.
 // It does not run Unreal or any stream.
 //
 // While a still is held back (HELD_UNREAL_POSITION_STILLS in
@@ -64,7 +65,18 @@ async function staticSite() {
       const file = resolve(root, `.${pathname.endsWith('/') ? `${pathname}index.html` : pathname}`);
       if (!file.startsWith(`${root}${sep}`)) { response.writeHead(403); response.end(); return; }
       const body = await readFile(file);
-      response.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
+      const headers = { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes' };
+      // Match Pages' byte range support so the browser can seek in each grip video.
+      const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? '');
+      if (range && (range[1] || range[2])) {
+        const start = range[1] ? Number(range[1]) : Math.max(0, body.length - Number(range[2]));
+        const end = range[1] && range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+        if (start > end || start >= body.length) { response.writeHead(416, { 'Content-Range': `bytes */${body.length}` }); response.end(); return; }
+        response.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${body.length}`, 'Content-Length': end - start + 1 });
+        response.end(body.subarray(start, end + 1));
+        return;
+      }
+      response.writeHead(200, { ...headers, 'Content-Length': body.length });
       response.end(body);
     } catch { response.writeHead(404); response.end('Not found'); }
   });
@@ -143,8 +155,61 @@ async function labStudioPictures() {
     seen.add(await scene.getAttribute('data-view'));
   }
   assert.equal(seen.size, 8);
+  await page.getByRole('button', { name: 'Opponent on top' }).click();
+  const grips = page.getByRole('region', { name: 'Grip types' });
+  const video = viewer.locator('video');
+  assert.equal(await grips.getByRole('button').count(), 2);
+  assert.equal(await video.count(), 0);
+  for (const [name, slug] of [['Gable Grip', 'gable-grip'], ['S-Grip', 's-grip']]) {
+    const option = grips.getByRole('button', { name, exact: true });
+    await option.locator('img').evaluate(image => image.decode());
+    await option.click();
+    await viewer.getByRole('heading', { name, exact: true }).waitFor();
+    assert.equal(await option.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.position-lab-option[aria-pressed="true"], .position-lab-role').count(), 0);
+    assert.equal(await video.getAttribute('src'), `/assets/grips/${slug}.mp4`);
+    assert.equal(await video.getAttribute('poster'), `/assets/grips/${slug}.webp`);
+    await page.waitForFunction(() => document.querySelector('.position-lab-viewer video')?.videoWidth > 0);
+    assert.ok(await video.evaluate(v => v.paused && v.muted && v.loop && v.playsInline && v.playbackRate === 1),
+      'Reduced motion waits for Play and each grip starts at normal speed');
+    await viewer.getByRole('button', { name: 'Play grip', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('.position-lab-viewer video')?.currentTime > 0);
+    await viewer.getByRole('button', { name: 'Pause grip' }).click();
+    const locked = await video.evaluate(v => String(Math.round(v.duration * 50) / 100));
+    await viewer.getByRole('slider', { name: 'Review grip' }).fill(locked);
+    await page.waitForFunction(() => {
+      const v = document.querySelector('.position-lab-viewer video');
+      return v.paused && !v.seeking && Math.abs(v.currentTime - v.duration / 2) < 0.02;
+    });
+    await capture(`lab-${slug}`);
+    await viewer.getByRole('button', { name: 'Half speed' }).click();
+    assert.equal(await video.evaluate(v => v.playbackRate), 0.5);
+    await viewer.getByRole('button', { name: 'Replay grip' }).click();
+    await viewer.getByRole('button', { name: 'Pause grip' }).waitFor();
+    assert.ok(await video.evaluate(v => v.currentTime < v.duration / 2));
+  }
+  await options.last().click();
+  assert.equal(await page.getByRole('button', { name: 'Opponent on top' }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await video.count(), 0);
+  await grips.getByRole('button', { name: 'S-Grip' }).click();
   await viewer.locator('.position-lab-reset').click();
   await picture.waitFor();
+  assert.equal(await video.count(), 0);
+  checks.push('Both grip close-ups play independently, support review at half speed and preserve position roles until reset.');
+}
+
+async function phoneGrip(viewport) {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await nav('Lab');
+  await page.getByRole('button', { name: 'S-Grip', exact: true }).tap();
+  await page.waitForFunction(() => document.querySelector('.grip-player video')?.currentTime > 0.1);
+  const player = await box(page.locator('.grip-player'));
+  const navBar = await box(page.locator('.bottom-nav'));
+  assert.ok(player.y >= 0 && player.y + player.height <= navBar.y,
+    `The grip and controls must fit above the navigation at ${viewport.width}px`);
+  assert.ok(await fits());
+  await page.getByRole('button', { name: 'Pause grip' }).tap();
+  await capture(`lab-grip-${viewport.width}`);
 }
 
 // The stage inside `scope` has settled on one picture and painted it.
@@ -374,6 +439,7 @@ async function stillShown(base) {
     layouts.push({ viewport, where: 'training', still: await box(stage.locator('.unreal-position-still')) });
     await stage.scrollIntoViewIfNeeded();
     await capture(`phone-${viewport.width}`);
+    await phoneGrip(viewport);
     await phone.close();
   }
   checks.push('At 390 and 320 pixels the picture fills the width, keeps its colors, and nothing scrolls sideways.');
@@ -437,6 +503,7 @@ async function stillHeldBack(base) {
     layouts.push({ viewport, where: 'training', picture });
     await stage.scrollIntoViewIfNeeded();
     await capture(`phone-${viewport.width}`);
+    await phoneGrip(viewport);
     await phone.close();
   }
   checks.push('At 390 and 320 pixels the classic picture fills the width and nothing scrolls sideways.');

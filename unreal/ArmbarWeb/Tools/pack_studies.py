@@ -100,6 +100,7 @@ def main():
     from library_style import add_eyes
     from mat_support import fit_support
     from rear_choke_grip import fit_rear_choke, fit_rear_choke_nape
+    from rear_takedown_grip import fit as fit_rear_takedown_grip
     from source_holds import follow_source
     from technique_contacts import PairedContacts
     from technique_holds import fit_holds
@@ -192,6 +193,11 @@ def main():
         palette = fit_support(opponents, palette, slug, DATA / "Wardrobe", support_ref)
         if slug == "rear-naked-choke":
             palette = fit_rear_choke_nape(opponents, palette)
+        if slug == "rear-takedown":
+            # Keep the original camera track and framing. Face the clasp
+            # so the partner's side doesn't obscure it at the waist.
+            yaw, pitch = 82, 19
+            palette = fit_rear_takedown_grip(rig, opponents, palette)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

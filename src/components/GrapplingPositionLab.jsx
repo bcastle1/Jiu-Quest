@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
-import { ArrowLeftRight, Check, Compass, Info, RotateCcw } from 'lucide-react';
+import { ArrowLeftRight, Check, Compass, Info, Play, RotateCcw } from 'lucide-react';
 import GrapplingSnapshotStage from './GrapplingSnapshotStage.jsx';
+import GripPlayer from './GripPlayer.jsx';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import { createArenaState, getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
 import standing from '../assets/position-lab/01-standing.webp';
@@ -47,6 +48,17 @@ const POSITIONS = [
   {
     id: 'turtle-top', image: turtle, name: 'Turtle control', detail: 'Control over a compact base',
     tip: 'The defender is on knees and forearms in a compact turtle position. The other athlete controls from outside; back control has not yet been secured.',
+  },
+];
+
+const GRIPS = [
+  {
+    id: 'gable-grip', name: 'Gable Grip', detail: 'Palm to palm',
+    tip: 'The palms meet flat. Each hand wraps around the other, with the thumbs tucked beside the index fingers.',
+  },
+  {
+    id: 's-grip', name: 'S-Grip', detail: 'Hooked fingers',
+    tip: 'One palm faces up and the other faces down. The four fingers of each hand curl into a hook and catch the opposite hook.',
   },
 ];
 
@@ -130,9 +142,11 @@ function PositionImage({ position, state, fighter, opponent, beltStatus }) {
 
 export default function GrapplingPositionLab({ fighter, opponent, beltStatus, notify }) {
   const [positionId, setPositionId] = useState('standing');
+  const [grip, setGrip] = useState(null);
   const [controller, setController] = useState('fighter');
-  const [feedback, setFeedback] = useState('Choose a position to explore its shape and control.');
+  const [feedback, setFeedback] = useState('Choose a position or grip to study.');
   const position = POSITIONS.find((item) => item.id === positionId);
+  const selected = grip ?? position;
   const state = createArenaState(position.id, controller);
   const isBackControl = position.id === 'back-control';
   const role = roleDescription(position, controller);
@@ -143,8 +157,15 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
   };
 
   const choosePosition = (nextPosition) => {
+    setGrip(null);
     setPositionId(nextPosition.id);
     report(`${nextPosition.name} selected. ${roleDescription(nextPosition, controller)}`);
+  };
+
+  const chooseGrip = (item) => {
+    setGrip(item);
+    // Use the Lab's live region so a toast won't cover the close-up on phones.
+    setFeedback(`${item.name} selected. ${item.detail}.`);
   };
 
   const chooseController = (side) => {
@@ -153,6 +174,7 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
   };
 
   const reset = () => {
+    setGrip(null);
     setPositionId('standing');
     setController('fighter');
     report('Neutral standing position selected. You are the athlete on the left.');
@@ -164,7 +186,7 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
         <div>
           <span className="position-lab-eyebrow"><Compass size={15} aria-hidden="true" />Arena study</span>
           <h1>Position Lab</h1>
-          <p>Explore eight grappling positions and switch roles to study each side.</p>
+          <p>Switch roles in eight grappling positions or watch two grips up close.</p>
         </div>
         <div className="position-lab-fighter">
           <span className="position-lab-level">{beltStatus?.belt ? `${beltStatus.belt} belt progression` : 'Your position library'}</span>
@@ -176,16 +198,18 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
 
       <div className="panel position-lab-viewer">
         <div className="position-lab-viewer-heading">
-          <div><h2>{position.name}</h2><p>{role}</p></div>
+          <div><h2>{selected.name}</h2><p>{grip ? grip.detail : role}</p></div>
           <button className="position-lab-reset" onClick={reset} aria-label="Reset the position lab to neutral standing">
             <RotateCcw size={15} aria-hidden="true" /><span>Reset</span>
           </button>
         </div>
-        <PositionImage key={position.id} position={position} state={state}
-          fighter={fighter} opponent={opponent} beltStatus={beltStatus} />
+        {grip ? <GripPlayer key={grip.id} grip={grip} /> : (
+          <PositionImage key={position.id} position={position} state={state}
+            fighter={fighter} opponent={opponent} beltStatus={beltStatus} />
+        )}
         <div className="position-lab-observation">
           <Info size={16} aria-hidden="true" />
-          <p>{position.tip}</p>
+          <p>{selected.tip}</p>
         </div>
       </div>
 
@@ -193,18 +217,33 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
         <div className="position-lab-control-heading"><h2>Choose a position</h2><span>{POSITIONS.length} views</span></div>
         <div className="position-lab-options">
           {POSITIONS.map((item, index) => (
-            <button key={item.id} type="button" aria-pressed={positionId === item.id}
-              className={`position-lab-option ${positionId === item.id ? 'is-selected' : ''}`}
+            <button key={item.id} type="button" aria-pressed={selected === item}
+              className={`position-lab-option ${selected === item ? 'is-selected' : ''}`}
               onFocus={followKeyboardFocus}
               onClick={() => choosePosition(item)}>
               <span className="position-lab-number">{String(index + 1).padStart(2, '0')}</span>
               <span className="position-lab-option-copy"><span>{item.name}</span><small>{item.detail}</small></span>
-              {positionId === item.id && <Check size={15} aria-hidden="true" />}
+              {selected === item && <Check size={15} aria-hidden="true" />}
             </button>
           ))}
         </div>
 
-        <fieldset className="position-lab-role" disabled={position.neutral}>
+        <section className="position-lab-grips" aria-label="Grip types">
+          <h2>Grip types</h2>
+          <div>
+            {GRIPS.map((item) => (
+              <button type="button" key={item.id} aria-pressed={grip === item} onClick={() => chooseGrip(item)}>
+                <img src={`/assets/grips/${item.id}.webp`} alt="" />
+                <span>
+                  {grip === item ? <Check size={15} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
+                  {item.name}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {!grip && <fieldset className="position-lab-role" disabled={position.neutral}>
           <legend><ArrowLeftRight size={14} aria-hidden="true" />{position.neutral ? 'Neutral start' : isBackControl ? 'Who controls the back?' : 'Who is on top?'}</legend>
           <div>
             <button type="button" aria-pressed={controller === 'fighter' && !position.neutral}
@@ -217,10 +256,10 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
             </button>
           </div>
           {position.neutral && <p>Neutral view · you are on the left.</p>}
-        </fieldset>
+        </fieldset>}
 
         <p className="position-lab-feedback" role="status" aria-live="polite" aria-atomic="true">{feedback}</p>
-        <p className="position-lab-note">These snapshots show settled positions. Find technique steps and practice guidance in Training.</p>
+        <p className="position-lab-note">Find technique steps and practice guidance in Training.</p>
       </aside>
     </section>
   );
