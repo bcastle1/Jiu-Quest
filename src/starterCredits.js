@@ -1,6 +1,3 @@
-// New lessons count toward promotion without raising the original rank threshold.
-export const BLUE_BELT_REQUIREMENT = 36;
-
 // Only the progress bundled with a fighter is excluded from competition.
 export const starterCredits = {
   gus: {

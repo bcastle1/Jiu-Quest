@@ -35,7 +35,7 @@ function AthleteScore({ athlete, belt, stripes = 0, reverse = false }) {
   return (
     <div className={reverse ? "fighter-card reverse has-portrait" : "fighter-card has-portrait"}>
       <span className="mini-portrait" aria-hidden="true">
-        <UnrealAthlete fighter={athlete} belt={belt} />
+        <UnrealAthlete fighter={athlete} belt={belt} stripes={stripes} />
       </span>
       <span>
         <strong>{athlete.name}</strong>

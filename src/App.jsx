@@ -50,7 +50,8 @@ import PlayerAdmin from './components/PlayerAdmin.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import { usePlayerAccount } from './usePlayerAccount.js';
 import { rotoEdgeFirst } from './data/rotoEdge.js';
-import { isMoveVisible, preferredTechnique, visibleBlueProgress } from './moveAvailability.js';
+import { isMoveVisible, preferredTechnique } from './moveAvailability.js';
+import { clampStripes, MAX_STRIPES } from './beltProgress.js';
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
 import {
   clampProgress,
@@ -1204,7 +1205,6 @@ function Dashboard({
   startCombat,
   matchActive,
 }) {
-  const blue = visibleBlueProgress(fighter, trainingMoves);
   const featured = ["take-the-back-mount", "rear-naked-choke", "guillotine-choke", "double-leg-takedown"];
   const featuredMoves = featured.map(id => trainingMoves.find(move => move.id === id)).filter(Boolean).slice(0, 3);
 
@@ -1325,8 +1325,7 @@ function Dashboard({
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           <div>
             <h2>{rankLabel(beltStatus)}</h2>
-            <p>{blue.total === beltStatus.blueTotal ? beltStatus.next : 'Current Training progress'}</p>
-            {blue.total > 0 && <ProgressBar value={blue.percent} label={`${blue.learned}/${blue.total} Blue Belt Path`} />}
+            <RankProgress status={beltStatus} />
           </div>
         </div>
 
@@ -1699,28 +1698,43 @@ function RankPortrait({ fighter, beltStatus }) {
   );
 }
 
+function RankProgress({ status }) {
+  const { target, paths, stripes, nextThreshold } = status;
+  if (!target) return <p>All belt paths complete.</p>;
+  const { learned, total } = paths[target];
+  if (!total) return <p>The {beltLabels[target]} path is not available yet.</p>;
+  const remaining = nextThreshold - learned;
+  const goal = nextThreshold === total ? beltLabels[target] : `stripe\u00a0${stripes + 1}`;
+  return (
+    <>
+      <p>{remaining} more {remaining === 1 ? 'move' : 'moves'} to earn {goal}</p>
+      <ProgressBar value={100 * learned / total} label={`${learned}/${total} ${beltLabels[target]} Path`} />
+    </>
+  );
+}
+
 function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
-  const blue = visibleBlueProgress(fighter, insightsMoves);
-  const progressLabel = belt => {
-    const visible = insightsMoves.filter(move => move.belt === belt);
-    const full = visible.filter(move => !move.preview);
-    if (full.length) return full.filter(move => isMoveUnlocked(fighter, move)).length + '/' + full.length + ' learned';
-    return visible.length === 1 ? '1 preview move' : visible.length ? visible.length + ' preview moves' : 'No visible moves';
-  };
   const currentBeltIndex = BELTS.indexOf(beltStatus.belt);
+  const progressLabel = (belt, index) => {
+    if (index < currentBeltIndex) return "Complete";
+    if (index === currentBeltIndex) return beltStatus.target ? `${beltStatus.stripes}/${MAX_STRIPES} stripes` : "Highest belt";
+    const { learned, total } = beltStatus.paths[belt];
+    if (!total) return "Coming soon";
+    return belt === beltStatus.target ? `${learned}/${total} learned` : `${learned}/${total} · Earn ${beltLabels[BELTS[index - 1]]} first`;
+  };
   return (
     <section className="progress-grid">
       <div className="panel progress-hero">
         <RankPortrait fighter={fighter} beltStatus={beltStatus} />
         <div>
           <h1>{fighter.name}'s Rank Path</h1>
-          <p>{blue.total === beltStatus.blueTotal ? beltStatus.next : 'Rank reflects the full curriculum. Progress below covers visible techniques.'}</p>
           <div className="profile-art-tags">
             <span>{fighter.country}</span>
             <span>{rankLabel(beltStatus)}</span>
           </div>
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
-          {blue.total > 0 && <ProgressBar value={blue.percent} label={`${blue.learned}/${blue.total} blue-belt techniques learned`} />}
+          <RankProgress status={beltStatus} />
+          <p>Learn each move with five clean reps. Earn stripes at 25%, 50% and 75% of the path. At 100%, you earn the next belt.</p>
         </div>
       </div>
       <div className="panel belt-roadmap">
@@ -1728,13 +1742,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
           <div key={belt} className={belt === beltStatus.belt ? "current" : ""} aria-current={belt === beltStatus.belt ? "step" : undefined} data-state={index < currentBeltIndex ? "done" : index === currentBeltIndex ? "current" : "locked"}>
             <span style={{ background: beltColors[belt] }} />
             <strong>{beltLabels[belt]}</strong>
-            <small>
-              {belt === "white"
-                ? `${beltStatus.stripes}/4 stripes`
-                : belt === "blue"
-                  ? blue.total ? `${blue.learned}/${blue.total} learned` : "No visible moves"
-                  : progressLabel(belt)}
-            </small>
+            <small>{progressLabel(belt, index)}</small>
           </div>
         ))}
       </div>
@@ -1989,9 +1997,9 @@ function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired 
                 <input
                   type="number"
                   min="0"
-                  max="4"
+                  max={MAX_STRIPES}
                   value={npc.stripes}
-                  onChange={(event) => updateNpc(npc.id, { stripes: Math.max(0, Math.min(4, Number(event.target.value) || 0)) })}
+                  onChange={(event) => updateNpc(npc.id, { stripes: clampStripes(event.target.value) })}
                   aria-label="NPC stripes"
                 />
               </label>
@@ -2386,7 +2394,7 @@ function MiniPortrait({ fighter, beltStatus }) {
       style={{ "--portrait-aura": auraColors[fighter.aura] ?? "#8a5cff" }}
       aria-label={`${fighter.name} portrait`}
     >
-      <UnrealAthlete fighter={fighter} belt={beltStatus.belt} label={`${fighter.name} portrait`} />
+      <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} label={`${fighter.name} portrait`} />
     </span>
   );
 }

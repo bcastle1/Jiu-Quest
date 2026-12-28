@@ -14,11 +14,11 @@ import files from '../src/unreal/studyAssets.json' with { type: 'json' };
 
 const shaved = { look: 'unreal', athleteHair: 'shaved', athleteHairStyled: true };
 
-test('Gus wears his first stripe on load and keeps his appearance when roles swap', () => {
+test('Gus wears two stripes on load and keeps his appearance when roles swap', () => {
   const [gus] = loadState().fighters;
   assert.equal(gus.name, 'Gus');
-  assert.equal(getBeltStatus(gus).learnedBlue, 10);
-  assert.deepEqual(studyLook(gus).split('.').slice(4, 6), ['f8fbff', '1']);
+  assert.equal(getBeltStatus(gus).paths.blue.learned, 10);
+  assert.deepEqual(studyLook(gus).split('.').slice(4, 6), ['f8fbff', '2']);
   assert.equal(studyLook({ ...gus, ...clearedProgress() }).split('.')[5], '0');
   const player = { ...gus, ...shaved, athleteFace: 'victor', athleteSkinTone: '#120805' };
   const rival = { ...shaved, athleteFace: 'omari', athleteSkinTone: '#f1c6a8', stripes: 3 };
@@ -28,7 +28,7 @@ test('Gus wears his first stripe on load and keeps his appearance when roles swa
     assert.deepEqual(pair.map(look => {
       const [face, hair, , , , stripes, skin] = look.split('.');
       return [face, hair, stripes, skin];
-    }), [['victor', 'shaved', '1', '543326'], ['omari', 'shaved', '3', 'f0c3ad']], slug);
+    }), [['victor', 'shaved', '2', '543326'], ['omari', 'shaved', '3', 'f0c3ad']], slug);
     assert.equal(fragment, '#cast=' + pair.join('~'));
   }
 });

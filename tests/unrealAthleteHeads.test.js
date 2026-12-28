@@ -811,7 +811,7 @@ test('classic pictures use the stand-in and Unity matches the selected face’s 
 
 test('the Arena scoreboard shows both athletes’ round portraits at every width', () => {
   const arena = repoFile('src/components/CombatArenaView.jsx').toString('utf8');
-  assert.match(arena, /<span className="mini-portrait" aria-hidden="true">\s+<UnrealAthlete fighter=\{athlete\} belt=\{belt\} \/>\s+<\/span>/);
+  assert.match(arena, /<span className="mini-portrait" aria-hidden="true">\s+<UnrealAthlete fighter=\{athlete\} belt=\{belt\} stripes=\{stripes\} \/>\s+<\/span>/);
   assert.doesNotMatch(arena, /snapshot-kit/);
   const css = repoFile('src/game/arena.css').toString('utf8');
   // older rules hide a portrait in this bar at some widths

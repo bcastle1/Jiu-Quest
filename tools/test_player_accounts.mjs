@@ -18,8 +18,8 @@ const fighters = ['Mina', 'Gus', 'Leon', 'Marco', 'Rhea', 'Kira', 'Gus', 'Sora',
   ...Array.from({ length: 14 }, (_, index) => 'Challenger ' + (index + 12))];
 const zero = Object.fromEntries(Object.keys(weights).map(key => [key, 0]));
 const countsByFighter = [
-  { belt: 1, stripe: 4, match: 80, win: 40, traditional: 12, legendary: 8, rep: 275, learned: 36, mastered: 2 },
-  // Gus starts with one displayed stripe, but no points for the starter credit.
+  { belt: 1, stripe: 3, match: 80, win: 40, traditional: 12, legendary: 8, rep: 275, learned: 36, mastered: 2 },
+  // Gus starts with two displayed stripes, but no points for the starter credit.
   { ...zero, match: 80, win: 40 },
   { ...zero, stripe: 3, match: 40, win: 22, rep: 140, learned: 27 },
   { ...zero, stripe: 3, match: 39, win: 21, rep: 135, learned: 27 },
@@ -90,7 +90,7 @@ try {
         const unscored = rankedCount === 0;
         const rows = countsByFighter.map((counts, index) => ({
           place: index + 1, character: fighters[index], name: 'challenger' + (index + 1),
-          portrait: portraits[index % portraits.length], belt: counts.belt ? 'blue' : 'white', stripes: index === 1 ? 1 : counts.stripe % 4,
+          portrait: portraits[index % portraits.length], belt: counts.belt ? 'blue' : 'white', stripes: index === 1 ? 2 : counts.stripe - 3 * counts.belt,
           matches: counts.match, wins: counts.win, counts, profile: profiles[index],
           score: Object.keys(weights).reduce((sum, key) => sum + counts[key] * weights[key], 0),
         }));
@@ -207,7 +207,8 @@ try {
     async function closeRankings(escape = false) {
       if (escape) await page.keyboard.press('Escape');
       else await rankings.getByRole('button', { name: 'Close leaderboard' }).click();
-      await rankings.waitFor({ state: 'hidden' });
+      // Escape hides the native dialog before React removes the second table.
+      await board.locator('dialog.leaderboard-dialog').waitFor({ state: 'detached' });
       assert.ok(await viewAll.evaluate(button => button === document.activeElement), 'Focus returns to Show top 25');
     }
     async function checkDialogFit(dialog) {
@@ -272,6 +273,8 @@ try {
     }
     await board.locator('tbody').waitFor();
     assert.equal(await kicker.textContent(), 'JiuQuest Platform');
+    assert.equal(await page.locator('.rank-card .belt-rank').getAttribute('aria-label'), 'White Belt, 2 stripes');
+    assert.equal(await page.locator('.rank-card .belt-rank-bar b').count(), 2);
     assert.deepEqual(await board.locator('tbody .leaderboard-place').allTextContents(), places(5));
     assert.equal(await outside.count(), 0);
     assert.equal(await mine.count(), 0);
@@ -302,11 +305,11 @@ try {
     assert.ok((await custom.boundingBox()).width >= 40);
     const rank = number => board.locator('tr[data-place="' + number + '"] .leaderboard-rank:visible');
     assert.equal(await rank(1).innerText(), 'Blue Belt · 0 stripes');
-    assert.equal(await rank(2).innerText(), 'White Belt · 1 stripe');
+    assert.equal(await rank(2).innerText(), 'White Belt · 2 stripes');
     assert.equal(await rank(4).locator('.leaderboard-belt i').count(), 3);
     await checkFighterProfile(top.locator('tr[data-place="1"]'), 0, 'face');
     await checkFighterProfile(top.locator('tr[data-place="2"]'), 1, 'name');
-    await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,715', true);
+    await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,615', true);
     await checkBreakdown(top.locator('tr[data-place="2"]'), countsByFighter[1], '1,800');
     await openRankings();
     assert.deepEqual(await allRows.locator('.leaderboard-name').allTextContents(), places(25).map(n => 'challenger' + n));

@@ -1,6 +1,6 @@
 // Package the settings and account APIs without any game assets or secrets.
 import { readFileSync } from 'node:fs';
-import { allMoves } from '../src/data/curriculum.js';
+import { allMoves, BELTS, promotionPaths } from '../src/data/curriculum.js';
 import { moveSurfaces } from '../src/moveAvailability.js';
 
 const catalog = Object.fromEntries(allMoves.map(move => [move.id, moveSurfaces]));
@@ -9,14 +9,15 @@ const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'pl
   'handler.js', 'leaderboard.js', 'settingsStore.js', 'usernameModeration.js'].map(file => ({
   file, data: source('settings-service/' + file).replaceAll('../src/', './'),
 }));
-for (const file of ['arenaModes.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
+for (const file of ['arenaModes.js', 'beltProgress.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
   'unreal/athlete.js', 'unreal/athleteHeadOptions.js', 'unreal/athleteBody.js', 'unreal/athleteSkin.js', 'unreal/facialHair.js',
   'unreal/athletePresetFronts.json', 'unreal/athletePresetStanding.json', 'unreal/feminineBodyFaces.json',
   'unreal/animationSkinColors.json', 'unreal/shavedCrown.js', 'unreal/athleteScalps.json']) {
   files.push({ file, data: source('src/' + file) });
 }
 const techniques = allMoves.map(({ id, belt, preview }) => ({ id, belt, preview }));
-files.push({ file: 'data/curriculum.js', data: 'export const allMoves = ' + JSON.stringify(techniques) + ';\n' });
+files.push({ file: 'data/curriculum.js', data: Object.entries({ allMoves: techniques, BELTS, promotionPaths })
+  .map(([name, value]) => 'export const ' + name + ' = ' + JSON.stringify(value) + ';\n').join('') });
 files.push({ file: 'catalog.js', data: 'export default ' + JSON.stringify(catalog) + ';\n' });
 // Explicit one-time release job. Regular deployments don't run migrations or
 // need a database driver. The build fails closed before the API is published.
@@ -35,7 +36,7 @@ if (standings || queryOnly || process.argv.includes('--username-spaces')) {
     files.push({ file: 'portraits.sql', data: source('supabase/migrations/202612270003_leaderboard_portraits.sql') });
   }
   if (standings || queryOnly) {
-    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612280004_top_25_usernames.sql') });
+    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612280005_belt_progress.sql') });
   }
   if (!queryOnly) {
     files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });

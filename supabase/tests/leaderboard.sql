@@ -1,4 +1,4 @@
--- Run after the top 25 username migration in an empty, isolated database.
+-- Run after the belt progression migration in an empty, isolated database.
 begin;
 set local plpgsql.check_asserts = on;
 
@@ -23,7 +23,7 @@ declare
     {"id":"shared-id","name":"Ace","progress":{"raw-private-marker":32}},{"id":"second","name":"Ace"},{"id":"third","name":"Mira"},
     {"id":"fourth","name":"Rook"},{"id":"fifth","name":"Rook"},{"id":"sixth","name":"Fresh"}]},
     "stats":{"fighters":[
-      {"fighterId":"shared-id","match":12,"win":5,"traditional":1,"rep":5,"learned":1,"stripe":4,"belt":1,
+      {"fighterId":"shared-id","match":12,"win":5,"traditional":1,"rep":5,"learned":1,"stripe":3,"belt":1,
         "privateNote":"private-marker","counts":{"privateNote":"private-marker","win":99999},
         "profile":{"giTop":"#112a58","giPants":"#f8fbff","emblem":"lion","cleanReps":65,
           "fighterId":"shared-id","email":"hidden@test.invalid","progress":{"private-marker":7},
@@ -76,8 +76,8 @@ begin
   result := public.jq_account('leaderboard', board || champion_session);
   assert jsonb_array_length(result->'leaders') = 6;
   assert result->'self' = result#>'{leaders,0}';
-  assert result#>'{leaders,0}' = '{"place":1,"character":"Ace","name":null,"score":1190,
-    "counts":{"belt":1,"stripe":4,"match":12,"win":5,"traditional":1,"legendary":0,"rep":5,"learned":1,"mastered":0},
+  assert result#>'{leaders,0}' = '{"place":1,"character":"Ace","name":null,"score":1090,
+    "counts":{"belt":1,"stripe":3,"match":12,"win":5,"traditional":1,"legendary":0,"rep":5,"learned":1,"mastered":0},
     "profile":{"giTop":"#112a58","giPants":"#f8fbff","emblem":"lion","cleanReps":65,
                "techniques":{"hip-toss":5,"trap-roll-escape":50}},
     "portrait":{"look":"unreal","athleteFace":"dean"},"belt":"blue","stripes":0,"matches":12,"wins":5}'::jsonb;
@@ -241,7 +241,7 @@ begin
   assert not exists (select from jsonb_array_elements(result->'leaders') f where f->>'character' <> 'Opponent');
   assert public.jq_game('profile', profile) = '{"denied":true}'::jsonb;
   assert public.jq_game('admin-restore', jsonb_build_object('id', champion)) = '{"ok":true}'::jsonb;
-  assert public.jq_game('leaderboard', board)#>>'{leaders,0,score}' = '1190';
+  assert public.jq_game('leaderboard', board)#>>'{leaders,0,score}' = '1090';
 
   -- A renamed account can only be deleted under its current identity.
   assert public.jq_game('admin-archive', jsonb_build_object('id', rookie)) = '{"ok":true}'::jsonb;
@@ -250,7 +250,16 @@ begin
   assert public.jq_game('admin-delete', jsonb_build_object('id', rookie, 'confirm', 'mathero@players.jiuquest.invalid'))
     = '{"ok":true}'::jsonb;
   assert public.jq_game('lookup', '{"username":"MatHero"}')->'email' = 'null'::jsonb;
-  assert public.jq_game('leaderboard', boosted)#>>'{leaders,0,score}' = '1190';
+  assert public.jq_game('leaderboard', boosted)#>>'{leaders,0,score}' = '1090';
+
+  -- Each new belt resets the displayed stripes, independent of score credits.
+  for n in 0..16 loop
+    update jq.players set score_stats = jsonb_set(score_stats, '{fighters,0,rank}', to_jsonb(n))
+      where user_id = champion;
+    entry := public.jq_game('leaderboard', board)#>'{leaders,0}';
+    assert entry->>'belt' = (array['white','blue','purple','brown','black'])[1 + n / 4];
+    assert (entry->>'stripes')::integer = n % 4;
+  end loop;
 end;
 $test$;
 

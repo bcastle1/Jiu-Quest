@@ -1,5 +1,6 @@
 import { allMoves } from '../src/data/curriculum.js';
-import { BLUE_BELT_REQUIREMENT, starterCreditFor, starterCredits } from '../src/starterCredits.js';
+import { starterCreditFor, starterCredits } from '../src/starterCredits.js';
+import { getBeltStatus } from '../src/beltProgress.js';
 import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
@@ -59,13 +60,6 @@ export function publicStanding({ place, character, name, score, matches, wins, b
     portrait: savedAthleteAppearance(portrait ?? gusAppearance) };
 }
 
-const promotionMoves = allMoves.filter(move => move.belt === 'blue' && !move.preview);
-
-function steps(progress) {
-  const learned = promotionMoves.filter(({ id }) => progress?.[id] >= 5).length;
-  return Math.min(4, Math.floor(learned * 4 / BLUE_BELT_REQUIREMENT));
-}
-
 function baseline(fighter) {
   return starterCredits[starterCreditFor(fighter)];
 }
@@ -85,15 +79,17 @@ export function validRecord(fighter) {
 // Cache counts for each fighter. The database applies the current published
 // weights at read time. Selecting a fighter only changes the UI highlight.
 function fighterStats(fighter) {
-  const rank = steps(fighter.progress);
+  const { rank, promotions, earnedStripes } = getBeltStatus(fighter);
   const credit = baseline(fighter);
+  const starter = getBeltStatus(credit);
   const name = fighter.name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim();
   const stats = {
     fighterId: fighter.id,
     character: name && !name.includes('@') ? name : 'Challenger',
     portrait: savedAthleteAppearance(fighter),
     profile: { ...uniform(fighter), cleanReps: 0, techniques: {} },
-    rank, stripe: Math.max(0, rank - steps(credit?.progress)), belt: rank === 4 ? 1 : 0,
+    rank, stripe: Math.max(0, earnedStripes - starter.earnedStripes),
+    belt: Math.max(0, promotions - starter.promotions),
     match: 0, win: 0, traditional: 0, legendary: 0, rep: 0, learned: 0, mastered: 0,
   };
   if (validRecord(fighter)) {

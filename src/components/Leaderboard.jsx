@@ -229,7 +229,7 @@ function ScoringGuide({ weights: w }) {
         </div>
         <div>
           <h3>Rank</h3>
-          <p>Each stripe earns <strong>{points(w.stripe)}</strong>.
+          <p>At 25%, 50% and 75% of a belt path, each stripe earns <strong>{points(w.stripe)}</strong>.
             A belt promotion adds <strong>{points(w.belt)}</strong> and the fighter keeps their stripe points.</p>
         </div>
         <div>

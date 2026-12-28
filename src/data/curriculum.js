@@ -362,6 +362,11 @@ const advancedMoves = advanced.map(move => {
 
 export const moves = [...guide, ...additions, ...advancedMoves];
 export const allMoves = [...starterMoves, ...moves];
+// A path is named for the belt it earns. Temporary Admin visibility changes
+// must not change anyone's rank. Only released lessons count, never previews.
+export const promotionPaths = Object.fromEntries(BELTS.slice(1).map(belt => [
+  belt, moves.filter(move => move.belt === belt && !move.preview && hasRotoEdgeAnimation(move)).map(move => move.id),
+]));
 export const trainingStartPositions = [...new Set(moves.filter(move => !move.preview).flatMap(move => move.starts))];
 
 export const beltMoveCount = (belt) => moves.filter((move) => move.belt === belt && !move.preview).length;

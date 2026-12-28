@@ -1,6 +1,8 @@
-import { allMoves, beltMoveCount, moves } from "./data/curriculum.js";
+import { allMoves, moves } from "./data/curriculum.js";
+import { clampStripes } from "./beltProgress.js";
+export { getBeltStatus } from "./beltProgress.js";
 import { arenaModes, validArenaMode } from "./arenaModes.js";
-import { BLUE_BELT_REQUIREMENT, starterCreditFor, starterCredits } from "./starterCredits.js";
+import { starterCreditFor, starterCredits } from "./starterCredits.js";
 import { palette, savedAthleteAppearance, gusAppearance } from "./athleteAppearance.js";
 export { savedAthleteAppearance } from "./athleteAppearance.js";
 
@@ -296,6 +298,7 @@ function normalizeState(state) {
     ...(fallback.npcs[index % fallback.npcs.length] ?? fallback.npcs[0]),
     ...npc,
     ...savedAthleteAppearance(npc),
+    stripes: clampStripes(npc.stripes ?? fallback.npcs[index % fallback.npcs.length].stripes),
     stance: normalizeStance(npc.stance),
   }));
   const rawMusic = state?.adminSettings?.music ?? {};
@@ -443,34 +446,6 @@ export function saveState(state) {
     };
   }
   return getStorageStatus();
-}
-
-export function getBeltStatus(fighter) {
-  const blueMoves = moves.filter((move) => move.belt === "blue" && !move.preview);
-  const learnedBlue = blueMoves.filter((move) => (fighter.progress?.[move.id] ?? 0) >= 5).length;
-  const blueTotal = beltMoveCount("blue");
-  const blueRatio = blueTotal ? learnedBlue / blueTotal : 0;
-
-  if (learnedBlue >= BLUE_BELT_REQUIREMENT) {
-    return {
-      belt: "blue",
-      stripes: 0,
-      next: "Purple Belt path opens soon",
-      learnedBlue,
-      blueTotal,
-      blueRatio,
-    };
-  }
-
-  const remaining = BLUE_BELT_REQUIREMENT - learnedBlue;
-  return {
-    belt: "white",
-    stripes: Math.floor(learnedBlue * 4 / BLUE_BELT_REQUIREMENT),
-    next: `${remaining} more ${remaining === 1 ? 'technique' : 'techniques'} to earn a blue belt`,
-    learnedBlue,
-    blueTotal,
-    blueRatio,
-  };
 }
 
 export function getTrainingTotals(fighter) {

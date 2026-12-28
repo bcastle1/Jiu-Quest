@@ -169,7 +169,7 @@ async function upgrade() {
         const first = initial.self;
         check(initial.roster.length === 2 && initial.roster.every(row => row.place === null && row.score === 0));
         check(first.score === 0 && first.character === 'Gus' && first.name === (byEmail ? null : original)
-          && first.portrait.athleteFace === 'dean' && first.belt === 'white' && first.stripes === 1);
+          && first.portrait.athleteFace === 'dean' && first.belt === 'white' && first.stripes === 2);
         check(first.profile.emblem === 'lion' && first.profile.techniques['double-leg-takedown'] === 50);
         stage = 'rename and sign in';
         await call('profile', { username, visibility: 'username', currentPassword: password }, token);

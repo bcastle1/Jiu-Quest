@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { moves } from '../src/data/curriculum.js';
+import { hasRotoEdgeAnimation } from '../src/data/rotoEdge.js';
 import { createFighter, customizationOptions, defaultNpcs } from '../src/storage.js';
 import { ATHLETE_FACES } from '../src/unreal/athleteHeadOptions.js';
 import { FACIAL_HAIR_STYLES } from '../src/unreal/facialHair.js';
@@ -33,13 +34,13 @@ test('a direct visit uses the pilot pair, in roster order', () => {
 });
 
 test('a saved pair keeps distinct outfits, head settings and earned or assigned rank', () => {
-  const lessons = moves.filter(move => move.belt === 'blue' && !move.preview);
+  const lessons = moves.filter(move => move.belt === 'blue' && !move.preview && hasRotoEdgeAnimation(move));
   const learned = count => Object.fromEntries(lessons.slice(0, count).map(move => [move.id, 5]));
   const fighter = createFighter({
     look: 'unreal', athleteFace: 'mateo', athleteHairStyled: true, athleteHair: 'shaved',
     athleteFacialHair: 'goatee', athleteHairColor: 'blond', athleteSkinTone: '#3D241B',
     giTop: '#7D52FF', giPants: '#151922', emblem: 'none',
-    progress: learned(18),
+    progress: learned(10),
   });
   const rival = {
     look: 'unreal', athleteFace: 'tuya', athleteHair: 'fringe', athleteHairStyled: false,
@@ -52,6 +53,8 @@ test('a saved pair keeps distinct outfits, head settings and earned or assigned 
   ]);
   const promoted = { ...fighter, progress: learned(lessons.length) };
   assert.deepEqual(studyLook(promoted).split('.').slice(4, 6), ['2368ff', '0']);
+  promoted.progress['purple-omoplata'] = 5;
+  assert.deepEqual(studyLook(promoted).split('.').slice(4, 6), ['8b3ffc', '0']);
 });
 
 test('migrated fighters and rivals use their own hair, skin, emblem and stripe choices', () => {

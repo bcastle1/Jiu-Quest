@@ -53,13 +53,13 @@ function loadModel(path) {
   return new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
 }
 
-test('the opening shows one bright stripe on Gus’s white belt and keeps his rival’s rank separate', async () => {
+test('the opening shows two bright stripes on Gus’s white belt and keeps his rival’s rank separate', async () => {
   const { scene } = await loadModel(opening);
   const [gus, rival] = studyPair(loadState().fighters[0], { belt: 'purple', stripes: 0 });
   dressOpeningBelt(scene, 'Lower', gus);
   dressOpeningBelt(scene, 'Upper', rival);
   for (let i = 1; i <= 4; i++) {
-    assert.equal(scene.getObjectByName('LowerBeltStripe_' + i).visible, i === 1);
+    assert.equal(scene.getObjectByName('LowerBeltStripe_' + i).visible, i <= 2);
     assert.equal(scene.getObjectByName('UpperBeltStripe_' + i).visible, false);
   }
   const { color, position } = scene.getObjectByName('LowerBelt').geometry.attributes;

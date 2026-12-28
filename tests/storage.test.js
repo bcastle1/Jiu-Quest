@@ -5,7 +5,7 @@ import {
   loadState, MAX_FIGHTERS, playerProgress, playerState, saveState, withMatchResult,
 } from "../src/storage.js";
 import { starterCreditFor, starterCredits } from "../src/starterCredits.js";
-import { allMoves, trainingStartPositions } from "../src/data/curriculum.js";
+import { allMoves, promotionPaths, trainingStartPositions } from "../src/data/curriculum.js";
 import { isMoveVisible, moveSurfaces, visibleBlueProgress } from "../src/moveAvailability.js";
 import { matchPoints, trainingPoints } from "../src/arena/bonuses.js";
 
@@ -34,7 +34,8 @@ test("Gus is selected on first visit with ten playable techniques and a credited
   assert.deepEqual([gus.wins, gus.losses, gus.matches], [75, 45, 120]);
   assert.deepEqual(getTrainingTotals(gus), { attempts: 300, learned: 10, mastered: 1 });
   assert.deepEqual(getTrainingTotals(createFighter({ name: "Gus" })), { attempts: 0, learned: 0, mastered: 0 });
-  assert.equal(getBeltStatus(gus).stripes, 1);
+  const rank = getBeltStatus(gus);
+  assert.deepEqual([rank.belt, rank.stripes, rank.paths.blue.learned, rank.paths.blue.total], ["white", 2, 10, 19]);
   const learned = allMoves.filter(move => isMoveVisible({}, move, "arena") && isMoveUnlocked(gus, move));
   assert.equal(learned.length, 10);
   assert.ok(learned.some(move => move.starts.includes(gus.startPose)));
@@ -47,6 +48,30 @@ test("Gus is selected on first visit with ten playable techniques and a credited
   assert.equal(matchPoints(gus.matches, algorithm), 1.2);
   assert.equal(trainingPoints(gus.progress["double-leg-takedown"], algorithm), 20);
   assert.equal(trainingPoints(gus.progress["double-ankle-sweep"], algorithm), 6);
+});
+
+test("later paths award their own quarters and stop after the final belt", (t) => {
+  for (const belt of ["blue", "purple", "brown", "black"]) {
+    t.mock.property(promotionPaths, belt, Array.from({ length: 4 }, (_, i) => belt + i));
+  }
+  const progress = { black0: 5 };
+  for (const [current, target] of [["white", "blue"], ["blue", "purple"], ["purple", "brown"], ["brown", "black"]]) {
+    for (let i = target === "black" ? 1 : 0; i < 4; i++) {
+      const status = getBeltStatus({ progress });
+      assert.deepEqual([status.belt, status.stripes, status.target, status.nextThreshold], [current, i, target, i + 1]);
+      progress[target + i] = 5;
+    }
+  }
+  const final = getBeltStatus({ progress });
+  assert.deepEqual([final.belt, final.stripes, final.promotions, final.earnedStripes], ["black", 0, 4, 12]);
+  assert.ok(!final.target);
+});
+
+test("saved rival stripes are whole numbers capped at three", () => {
+  const state = loadState();
+  state.npcs.forEach((npc, i) => { npc.stripes = [4, -1, 2.6][i]; });
+  assert.ok(saveState(state).ok);
+  assert.deepEqual(loadState().npcs.map(npc => npc.stripes), [3, 0, 2]);
 });
 
 test("Arena credit follows the configured weights, five-rep tiers and existing caps", () => {
@@ -104,6 +129,7 @@ test("clearing progress removes starter credit and mode bonuses through reload a
   assert.ok(saveState(state).ok);
   const [cleared] = loadState().fighters;
   assert.equal(cleared.starterCredit, "cleared");
+  assert.equal(getBeltStatus(cleared).rank, 0);
   assert.equal(getTrainingTotals(cleared).attempts, 0);
   assert.equal(cleared.matches, 0);
   const first = withMatchResult(cleared, win, "traditional", 2);
