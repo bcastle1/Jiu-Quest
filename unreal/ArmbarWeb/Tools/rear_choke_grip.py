@@ -3,6 +3,7 @@
 import gi_self_contact as sc
 import numpy as np
 import technique_contacts as tc
+from gi_bends import _rotation
 from gi_contact import ARMS, CLOTH_SLOTS, unit
 from gi_fingers import Fingers
 from library_motion import turn
@@ -104,7 +105,7 @@ def _guide(rig, src, rest):
     return m
 
 
-def _fit(paired, src, rest):
+def _fit(paired, src, rest, *, nape=False):
     b = sc._sections(paired.b, SLUG)
     # Let the other actor yield enough for the hand to thread through.
     # Shoulders, elbows, wrists and head controls retain their joint limits.
@@ -122,7 +123,7 @@ def _fit(paired, src, rest):
         m = tc.deform(src, d)
         h = b.detect(m, refine=4)
         if step >= 4:
-            cloth = tc.draped(b, m, SLUG)
+            cloth = tc.draped(b, m, SLUG, START)
             h = np.concatenate([h[raw[h["pair"]]], cloth])
         valid = b.kinds[h["pair"]] != "mat"
         h = h[valid]
@@ -143,14 +144,35 @@ def _fit(paired, src, rest):
         j[:, 0, 8] = 1
         j[:, 0, 3] = -0.38
         j[:, 0, 4] = -0.62
+        target = m[:, 65 + 53, :, :3] @ [-7, 6, -6] if nape else [-2, -4, -8]
         for axis in np.eye(3):
             loss.add(
                 np.arange(len(m)),
                 j,
                 axis[None],
-                ([-2, -4, -8] - off) @ axis,
-                6 * tc.ease(np.arange(len(m)), 23, 32),
+                (target - off) @ axis,
+                (10 if nape else 6) * tc.ease(np.arange(len(m)), 23, 32),
             )
+        if nape:
+            # The wrist follows the base of the skull while the fingers pass
+            # between the collar and the hair. Allow the head to yield.
+            f = np.arange(len(m))
+            wrist = np.zeros_like(j)
+            wrist[:, 0, 5] = 1
+            wrist[:, 1, 1] = -1
+            goal = m[:, 65 + 53] @ [12.8, -43.8, 160.7, 1] - _point(m, rest, 8)
+            for axis in np.eye(3):
+                loss.add(f, wrist, axis[None], goal @ axis, 35 * tc.ease(f, 26, 40))
+
+            # Preserve the inside grip under the left upper arm. Constraining
+            # the elbow too keeps the sleeve from pushing the right hand away.
+            active = f[f >= 31]
+            rows.add(active, j[active], np.array([[0, 0, -1]]), 4 + off[active, 2], 3)
+            elbow = np.zeros_like(j)
+            elbow[:, 0, 4] = 1
+            delta = _point(src, rest, 7) - _point(m, rest, 7)
+            for axis in np.eye(3):
+                loss.add(f, elbow, axis[None], delta @ axis, 7 * tc.ease(f, 19, 26))
         paired.cloth.fit(rows, m)
         # Fit the heel and the fingers separately to the moving sleeve.
         near = grip[h["pair"]] & (h["f"] >= 31)
@@ -161,7 +183,7 @@ def _fit(paired, src, rest):
                 h["f"][order] * 2 + (b.pairs[h["pair"][order], 0] == idx["p1"][3]), return_index=True
             )[1]
         ]
-        loss.add(h["f"][take], jac[take], h["n"][take], 0.07 - h["gap"][take], 15.0)
+        loss.add(h["f"][take], jac[take], h["n"][take], 0.07 - h["gap"][take], 24.0 if nape else 15.0)
         if step >= 8 and h["gap"].min() > 0.036:
             break
         change = tc.advance(cost, x, rows, loss, min(step + 1, 11)) - x
@@ -182,3 +204,98 @@ def fit_rear_choke(rig, paired, src):
     seed = _guide(rig, src, rest)
     seed[START:] = _fit(paired, seed[START:], rest)
     return seed
+
+
+def _nape_guide(src):
+    """Bring the supporting hand in from the side after the opening grip releases."""
+    m = src.copy()
+    f = np.arange(len(m))
+    # Work in the partner's neck frame (cm). The partner turns during the
+    # squeeze, so both the approach and the final hand orientation follow it.
+    neck = src[:, 65 + 53].astype(float)
+    axes = neck[:, :, :3]
+    origin = neck @ [0, -36.84, 149.047, 1]
+    elbow = np.array([46.30115, -40, 142.54688])
+    wrist = np.array([70.64873, -39.24, 142.54689])
+    pivot = src[:, 7] @ np.r_[elbow, 1]
+    old = src[:, 8] @ np.r_[wrist, 1]
+    reach = tc.ease(f, 69, 78)[:, None]
+    settle = tc.ease(f, 75, 91)[:, None]
+
+    # Lift the elbow clear of the closing right fingers, then fold the
+    # forearm down beside the ear without stretching it across the skull.
+    start = pivot + tc.ease(f, 71, 80)[:, None] * (origin + axes @ [28, 11, 13] - pivot)
+    target = origin + axes @ [14, -8, 13] + (1 - settle) * (axes @ [6, 7, 13])
+    ray = unit((1 - reach) * (old - pivot) + reach * (target - start))
+    length = np.linalg.norm(old - pivot, axis=1, keepdims=True)
+    folded = np.clip(np.linalg.norm(target - start, axis=1, keepdims=True), 23, 28)
+    end = start + ray * ((1 - reach) * length + reach * folded)
+
+    def pose(x, normal):
+        x = unit(x)
+        y = unit(np.cross(normal, x))
+        return np.stack((x, y, np.cross(x, y)), axis=-1)
+
+    def move_hand(joint, rot, before, after):
+        # Carry the existing finger curl with the palm. The unused finger
+        # end markers drive cloth and must stay with the elbow and knees.
+        ids = [j for j in range(joint, joint + 21) if j not in CLOTH_SLOTS]
+        group = src[:, ids].astype(float)
+        group[:, :, :, 3] -= before[:, None]
+        group = rot[:, None] @ group
+        group[:, :, :, 3] += after[:, None]
+        m[:, ids] = group
+
+    # Use a single turn on entry to avoid changing rotation direction as
+    # the captured hand rolls. From frame 78 on, follow the moving neck.
+    hand = pose(axes @ [-1, -.26, -.53] + (1 - settle) * (axes @ [.55, -.35, .35]),
+                axes @ [0, -1, -.12])
+    initial = src[68, 8, :, :3].astype(float)
+    q = Rotation.from_matrix(hand[78] @ initial.T)
+    toward = Rotation.from_rotvec(q.as_rotvec() * tc.ease(f, 68, 78)[:, None]).as_matrix() @ initial
+    toward[78:] = hand[78:]
+    move_hand(8, toward @ src[:, 8, :, :3].transpose(0, 2, 1), old, end)
+
+    # Keep both ends of the sleeve attached while distributing the roll.
+    fore = pose(ray, m[:, 8, :, 2])
+    base = _rotation(src[:, 7, :, :3].astype(float))
+    q = Rotation.from_matrix(fore @ base.transpose(0, 2, 1))
+    fore = Rotation.from_rotvec(q.as_rotvec() * reach).as_matrix() @ base
+    arm = src[:, 6, :, :3].astype(float)
+    arm[:, :, 0] += (start - pivot) / (elbow[0] - 21.2)
+    m[:, 6, :, :3] = arm
+    m[:, 6, :, 3] -= 21.2 * (start - pivot) / (elbow[0] - 21.2)
+    fore[:, :, 0] += (end - start - fore @ (wrist - elbow)) / (wrist[0] - elbow[0])
+    m[:, 7, :, :3] = fore
+    m[:, 7, :, 3] = start - fore @ elbow
+    a, b = _rotation(arm), _rotation(fore)
+    mid = _rotation(a + b)
+    for i, r, t in zip(ARMS[0][1:-1], (_rotation(a + mid), mid, _rotation(mid + b)), (.25, .5, .75)):
+        m[:, i, :, :3] = r
+        m[:, i, :, 3] = (1 - t) * (m[:, 6] @ np.r_[elbow, 1]) + t * start - r @ elbow
+
+    # The right fingers now have to fit under a more tightly folded elbow.
+    hand = pose(axes @ [-.64, .79, .08], axes @ [-.62, -.32, -.83])
+    q = Rotation.from_matrix(hand @ src[:, 32, :, :3].transpose(0, 2, 1))
+    rot = Rotation.from_rotvec(q.as_rotvec() * tc.ease(f, 70, 79)[:, None]).as_matrix()
+    right = src[:, 32] @ [-70.64872, -39.24, 142.54688, 1]
+    shift = (origin + axes @ [9, 15, 2] - right) * tc.ease(f, 68, 77)[:, None]
+    m[:, 31, :, 0] -= shift / 24.34757
+    m[:, 31, :, 3] -= shift * 46.30115 / 24.34757
+    move_hand(32, rot, right, right + shift)
+    m[:69] = src[:69]
+    return m
+
+
+def fit_rear_choke_nape(paired, src):
+    """Fit the final hold against the dressed athletes after support and grip passes."""
+    # Same joint centres as the contact constraints in technique_contacts.limits.
+    rest = np.zeros((33, 3))
+    rest[6:9] = [[21.2, -39.24, 142.55], [46.30115, -40, 142.54688], [70.64873, -39.24, 142.54689]]
+    rest[32] = rest[8] * [-1, 1, 1]
+    m = _nape_guide(src)
+    # Supply ten frames of lead-in for the velocity and acceleration terms.
+    # Keep the entire opening clasp and release exactly as captured.
+    m[60:] = _fit(paired, m[START:], rest, nape=True)[60 - START:]
+    m[:60] = src[:60]
+    return m

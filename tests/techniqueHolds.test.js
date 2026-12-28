@@ -50,6 +50,34 @@ test('Lion Killer closes the right hand on the inside of the left biceps', () =>
   });
 });
 
+test('Rear Naked Choke seats the supporting left hand behind the neck through the finish', () => {
+  const left = hand(1);
+  const nape = mesh('face-original', { select: (x, y, z) => y < -38 && z < 162 });
+  const head = mesh('face-original');
+  checkFrames('rear-naked-choke', 86, 119, (pose, frame, label) => {
+    pose(left, 0);
+    pose(nape, 1);
+    pose(head, 1);
+    assert.ok(!crosses(left, head), label + ' left hand crossed the head');
+    assert.ok(touches(left, nape, 1.5), label + ' left hand lost the nape');
+
+    // In the moving neck frame +Y points forward and +Z toward the crown.
+    // A touch with the thumb alone must not allow the fingers over the head.
+    const neck = 65 + 53;
+    const point = (joint, x, y, z) => [0, 4, 8].map(row => {
+      const i = joint*12 + row;
+      return frame[i]*x + frame[i+1]*y + frame[i+2]*z + frame[i+3];
+    });
+    const origin = point(neck, 0, -36.84, 149.047);
+    const relative = p => [0, 1, 2].map(k => p.reduce((sum, value, row) =>
+      sum + (value - origin[row]) * frame[neck*12 + row*4 + k], 0));
+    const [side, back, height] = relative(point(8, 78.65, -38.24, 141.05));
+    const [reach, depth, tip] = relative(point(8, 86, -38.24, 140.55));
+    assert.ok(Math.abs(side) < 9 && back < -6 && height > 3 && height < 12, label + ' palm off neck');
+    assert.ok(Math.abs(reach) < 4 && depth < -7 && tip < height, label + ' fingers off nape');
+  });
+});
+
 // Test contact on the moving skin and gi throughout each sustained hold.
 // The frame ranges exclude the release and the transfer to the next grip.
 const holds = [

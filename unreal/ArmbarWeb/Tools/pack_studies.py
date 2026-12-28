@@ -99,7 +99,7 @@ def main():
     from library_parts import build_wardrobe, publish
     from library_style import add_eyes
     from mat_support import fit_support
-    from rear_choke_grip import fit_rear_choke
+    from rear_choke_grip import fit_rear_choke, fit_rear_choke_nape
     from source_holds import follow_source
     from technique_contacts import PairedContacts
     from technique_holds import fit_holds
@@ -190,6 +190,8 @@ def main():
         palette = fit_transfers(opponents, palette, slug)
         palette = fit_legs_and_feet(opponents, palette, slug, motion, DATA / "Wardrobe")
         palette = fit_support(opponents, palette, slug, DATA / "Wardrobe", support_ref)
+        if slug == "rear-naked-choke":
+            palette = fit_rear_choke_nape(opponents, palette)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,
