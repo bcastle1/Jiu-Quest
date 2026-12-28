@@ -1,0 +1,819 @@
+[
+  {
+    "term": "50/50",
+    "definition": "A leg entanglement where each player traps one of the other's legs in the same way. The mirrored position gives both players similar options.",
+    "aliases": [
+      "Fifty-Fifty"
+    ],
+    "category": "Positions"
+  },
+  {
+    "term": "Americana",
+    "definition": "A bent-arm shoulder lock often seen from mount or side control. The trapped hand points toward the head, a clue that distinguishes it from a kimura.",
+    "aliases": [
+      "Keylock"
+    ],
+    "category": "Submissions"
+  },
+  {
+    "term": "Anaconda Choke",
+    "definition": "A head-and-arm choke from the front. The attacking arm runs from the neck toward the armpit, the reverse of a D'Arce.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Ankle Pick",
+    "definition": "A takedown that catches one ankle as the upper body moves off balance. The trapped foot can't take the step that would restore balance.",
+    "category": "Stand-up"
+  },
+  {
+    "term": "Arm Drag",
+    "definition": "Drawing an arm across a partner's body to open a path behind their shoulder. It works from standing and from seated guard.",
+    "category": "Stand-up"
+  },
+  {
+    "term": "Arm Triangle",
+    "definition": "A head-and-arm choke in which the defender's own shoulder presses against one side of their neck and the attacker's arm wraps around the other.",
+    "aliases": [
+      "Kata Gatame",
+      "Arm Triangle Choke"
+    ],
+    "category": "Submissions"
+  },
+  {
+    "term": "Armbar",
+    "definition": "A straight-arm lock that puts pressure on the elbow. In the classic version, the attacker's legs hold the upper arm in place.",
+    "aliases": [
+      "Juji Gatame",
+      "Straight Arm Lock"
+    ],
+    "category": "Submissions"
+  },
+  {
+    "term": "Ashi Garami",
+    "definition": "Japanese for “leg entanglement.” In jiu-jitsu it describes positions where your legs wrap around one of your partner's legs to control it.",
+    "category": "Positions"
+  },
+  {
+    "term": "Back Control",
+    "definition": "You hold your partner from behind with your chest against their back. Hooks inside the thighs or a body triangle help you stay attached.",
+    "aliases": [
+      "Back Mount"
+    ],
+    "category": "Positions"
+  },
+  {
+    "term": "Back Take",
+    "definition": "A move or sequence that gets you behind a partner and establishes back control.",
+    "category": "Movement"
+  },
+  {
+    "term": "Banana Split",
+    "definition": "A submission that stretches the legs apart and puts pressure on the hips and inner thighs. It can appear in exchanges from the truck.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Base",
+    "definition": "The support that keeps you balanced when a partner pushes or pulls. A hand on the mat can widen your base when you start to tip.",
+    "category": "Positions"
+  },
+  {
+    "term": "Baseball Bat Choke",
+    "definition": "A gi choke named for the way both hands sit together on the collar, much like a batter's hands on a bat.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Berimbolo",
+    "definition": "A rolling back take that often starts in De La Riva guard. The guard player inverts beneath the passer's hips and comes up behind them.",
+    "category": "Movement"
+  },
+  {
+    "term": "Bicep Slicer",
+    "definition": "A compression lock on a bent arm. A forearm or shin in the elbow crease puts pressure on the biceps and elbow.",
+    "aliases": [
+      "Biceps Slicer"
+    ],
+    "category": "Submissions"
+  },
+  {
+    "term": "Black Belt",
+    "definition": "The rank after brown belt. It recognizes a high level of technical skill, with additional degrees marking years of continued involvement in the art.",
+    "category": "Belts"
+  },
+  {
+    "term": "Blue Belt",
+    "definition": "The first belt after white in the adult system. At this stage, students usually have familiar escapes, passes and attacks to try in live rounds.",
+    "category": "Belts"
+  },
+  {
+    "term": "Body Lock Takedown",
+    "definition": "A takedown from a clinch with both arms locked around the torso. The close connection lets the attacker guide the hips into a trip or throw.",
+    "category": "Stand-up"
+  },
+  {
+    "term": "Bow and Arrow Choke",
+    "definition": "A choke from behind with grips on the collar and a leg. The curve of the defender's body resembles a drawn bow.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Breakfall",
+    "definition": "A way of landing after a throw or takedown that spreads the impact across the body. Many classes practice breakfalls during warm-ups.",
+    "aliases": [
+      "Ukemi"
+    ],
+    "category": "Movement"
+  },
+  {
+    "term": "Bridge",
+    "definition": "A lift of the hips from your back, with your shoulders and feet supporting you. A bridge can shift the weight of someone holding you in mount.",
+    "aliases": [
+      "Upa"
+    ],
+    "category": "Movement"
+  },
+  {
+    "term": "Brown Belt",
+    "definition": "The adult rank between purple and black. Training often centers on refining timing and closing gaps in a well-developed game.",
+    "category": "Belts"
+  },
+  {
+    "term": "Butterfly Guard",
+    "definition": "A seated guard with the tops of your feet hooked inside your partner's thighs. Lifting with one hook can tip your partner to the side.",
+    "category": "Guards"
+  },
+  {
+    "term": "Calf Slicer",
+    "definition": "A compression lock on a folded leg. The defender's calf presses against a shin or forearm, placing stress on the calf and knee.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Choke",
+    "definition": "A submission that uses pressure around the neck to restrict blood flow or breathing. Chokes can involve the arms, legs or gi.",
+    "aliases": [
+      "Shime Waza"
+    ],
+    "category": "Submissions"
+  },
+  {
+    "term": "Clock Choke",
+    "definition": "A collar choke against a partner in turtle. The name comes from the attacker circling the head like a hand moving around a clock.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Closed Guard",
+    "definition": "Your legs circle your partner's waist and your ankles cross behind their back. That connection helps you control how far they can sit up.",
+    "aliases": [
+      "Full Guard"
+    ],
+    "category": "Guards"
+  },
+  {
+    "term": "Collar Tie",
+    "definition": "A hand cupped behind a partner's head or neck to guide their posture in a clinch. Despite the name, it also works in no-gi.",
+    "category": "Stand-up"
+  },
+  {
+    "term": "Collar-Sleeve Guard",
+    "definition": "An open guard with one hand on the gi collar and the other on a sleeve. Your feet manage distance while the grips steer the upper body.",
+    "category": "Guards"
+  },
+  {
+    "term": "Coral Belt",
+    "definition": "A senior rank with alternating bands of color. Under the IBJJF system, seventh degree is red and black and eighth degree is red and white.",
+    "category": "Belts"
+  },
+  {
+    "term": "Creonte",
+    "definition": "An old insult for a student who changes teams. The name comes from a Brazilian soap opera character with shifting loyalties.",
+    "category": "Training"
+  },
+  {
+    "term": "Cross Collar Choke",
+    "definition": "A gi choke recognizable by crossed forearms and a grip on each side of the collar. It often appears in closed guard or mount.",
+    "aliases": [
+      "Cross Choke"
+    ],
+    "category": "Submissions"
+  },
+  {
+    "term": "Crucifix",
+    "definition": "A pin from beside or behind your partner. Your legs control one of their arms while your arms control the other.",
+    "category": "Positions"
+  },
+  {
+    "term": "D'Arce Choke",
+    "definition": "A head-and-arm choke where the attacking arm passes under the defender's arm toward the neck. Its path is the opposite of an anaconda choke.",
+    "aliases": [
+      "Brabo Choke"
+    ],
+    "category": "Submissions"
+  },
+  {
+    "term": "De La Riva Guard",
+    "definition": "An open guard in which your leg curls around the outside of your partner's lead leg. The hook makes it harder for them to step away.",
+    "aliases": [
+      "DLR"
+    ],
+    "category": "Guards"
+  },
+  {
+    "term": "Deep Half Guard",
+    "definition": "A variation of half guard where you move beneath your partner's hips. Much of their weight rests over you, so a small shift can tip them.",
+    "category": "Guards"
+  },
+  {
+    "term": "Double Leg Takedown",
+    "definition": "A wrestling takedown that gathers both legs together, making it hard for the defender to step out and regain balance.",
+    "aliases": [
+      "Double Leg"
+    ],
+    "category": "Stand-up"
+  },
+  {
+    "term": "Drilling",
+    "definition": "Practicing the same move several times in a row. A partner might give you the same starting grip each time so you can work on timing.",
+    "category": "Training"
+  },
+  {
+    "term": "Duck Under",
+    "definition": "A change of level in a clinch that takes your head beneath a partner's arm so you can move to their side or back.",
+    "category": "Stand-up"
+  },
+  {
+    "term": "Escape",
+    "definition": "A way to free yourself from a pin or submission attempt. Recovering guard from side control is one example.",
+    "category": "Movement"
+  },
+  {
+    "term": "Estima Lock",
+    "definition": "A rotational foot lock named for the Estima brothers. A passer may spot it when the guard player's foot rests across the passer's waist.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Ezekiel Choke",
+    "definition": "A choke that traditionally uses the attacker's own sleeve as a grip. It can appear in mount or even from inside a partner's guard.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Flow Rolling",
+    "definition": "Light sparring where both partners keep the exchange moving. One person might let a sweep happen to practice the next escape.",
+    "category": "Training"
+  },
+  {
+    "term": "Foot Sweep",
+    "definition": "A takedown timed to a step. One player sweeps the other's moving foot off course just before it bears weight.",
+    "category": "Stand-up"
+  },
+  {
+    "term": "Frame",
+    "definition": "A forearm, shin or other body part braced against your partner to keep space open. A knee shield is a common frame.",
+    "category": "Movement"
+  },
+  {
+    "term": "Full Mount",
+    "definition": "A top position where you straddle a partner who is on their back. Your knees sit on either side of their torso, leaving your hands free to balance or attack.",
+    "aliases": [
+      "Mount"
+    ],
+    "category": "Positions"
+  },
+  {
+    "term": "Gable Grip",
+    "definition": "A palm-to-palm clasp with the thumbs tucked alongside the fingers. Grapplers use it to keep their hands connected around a partner's body.",
+    "aliases": ["Palm-to-Palm Grip"],
+    "category": "Grips"
+  },
+  {
+    "term": "Gi",
+    "definition": "The traditional jiu-jitsu uniform consists of a sturdy jacket, pants and belt. Both partners can grip the fabric, including the sleeves and collar.",
+    "aliases": [
+      "Kimono"
+    ],
+    "category": "Gear"
+  },
+  {
+    "term": "Gogoplata",
+    "definition": "A choke where the shin lies across the front of the neck. It is often associated with rubber guard.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Granby Roll",
+    "definition": "A shoulder roll borrowed from wrestling. It can turn an exposed back into a chance to face your partner and recover guard.",
+    "category": "Movement"
+  },
+  {
+    "term": "Guard",
+    "definition": "From your back or a seated position, you use your legs to keep a partner from pinning you. You can also sweep or attack from here.",
+    "category": "Guards"
+  },
+  {
+    "term": "Guard Pass",
+    "definition": "Moving past the guard player's legs into a pin. Under IBJJF rules, holding side control or north-south for three seconds after a pass earns three points.",
+    "aliases": [
+      "Passing Guard"
+    ],
+    "category": "Movement"
+  },
+  {
+    "term": "Guillotine",
+    "definition": "A choke from a front headlock with the defender's head tucked under one arm. It can arise during a takedown attempt.",
+    "aliases": [
+      "Guillotine Choke"
+    ],
+    "category": "Submissions"
+  },
+  {
+    "term": "Half Guard",
+    "definition": "From the bottom, you hold one of your partner's legs between both of yours. They need to free that leg to complete a pass.",
+    "category": "Guards"
+  },
+  {
+    "term": "Heel Hook",
+    "definition": "A rotational leg lock that controls the heel and puts stress on the knee. Many competitions restrict it by division.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Hip Escape",
+    "definition": "A sideways scoot of the hips away from a partner. It creates room to slide a knee back between you and recover guard.",
+    "aliases": [
+      "Shrimp",
+      "Shrimping"
+    ],
+    "category": "Movement"
+  },
+  {
+    "term": "Hook",
+    "definition": "A foot or leg curled around part of your partner's body to follow or steer them. In back control, the hooks usually sit inside the thighs.",
+    "category": "Movement"
+  },
+  {
+    "term": "Inversion",
+    "definition": "A movement that brings your hips above your shoulders as you roll across your upper back. It lets your legs change sides or follow a passer.",
+    "category": "Movement"
+  },
+  {
+    "term": "Jiu-Jitsu",
+    "definition": "A grappling martial art. In Brazilian jiu-jitsu, the goal is to control a partner through positioning and leverage and finish the exchange with a submission.",
+    "aliases": ["Brazilian Jiu-Jitsu", "BJJ"],
+    "category": "Training"
+  },
+  {
+    "term": "K-Guard",
+    "definition": "An open guard with an arm under one of your partner's legs and your knees at different heights. That angle opens a path to leg entanglements or the back.",
+    "category": "Guards"
+  },
+  {
+    "term": "Kimura",
+    "definition": "A bent-arm shoulder lock with a figure-four grip. The same grip can also help control an arm during a sweep or back take.",
+    "aliases": [
+      "Double Wrist Lock"
+    ],
+    "category": "Submissions"
+  },
+  {
+    "term": "Knee Cut Pass",
+    "definition": "A guard pass where the leading knee slides diagonally across the guard player's thigh, opening a path to side control.",
+    "aliases": [
+      "Knee Slice Pass"
+    ],
+    "category": "Movement"
+  },
+  {
+    "term": "Knee on Belly",
+    "definition": "A mobile pin with one knee or shin across your partner's abdomen and the other foot out wide for balance.",
+    "aliases": [
+      "Knee Ride"
+    ],
+    "category": "Positions"
+  },
+  {
+    "term": "Knee Shield",
+    "definition": "A barrier made with your top shin, often in half guard. It keeps your partner's chest away so you have room to move.",
+    "category": "Guards"
+  },
+  {
+    "term": "Kneebar",
+    "definition": "A straight-leg submission that puts pressure on the knee in much the same way an armbar targets the elbow.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Lapel",
+    "definition": "One of the reinforced edges running down the front of a gi jacket. The loose lower section can wrap around a limb in guards such as worm guard.",
+    "category": "Gear"
+  },
+  {
+    "term": "Lapel Guard",
+    "definition": "A group of gi guards that use a loose jacket flap as an extra grip around a limb or the hips. Worm guard is one example.",
+    "category": "Guards"
+  },
+  {
+    "term": "Lasso Guard",
+    "definition": "A gi guard where you hold a sleeve and loop your leg around the same arm. The wrap limits how freely your partner can use that arm.",
+    "category": "Guards"
+  },
+  {
+    "term": "Lay and Pray",
+    "definition": "Slang for holding someone down and waiting out the clock with little effort to improve position or finish the match.",
+    "category": "Training"
+  },
+  {
+    "term": "Leg Drag",
+    "definition": "A pass where one leg moves across the passer's body, turning the guard player's hips away and exposing the side.",
+    "category": "Movement"
+  },
+  {
+    "term": "Leg Lock",
+    "definition": "A submission that targets a joint in the lower body. Ankle locks, kneebars and heel hooks all belong to this family.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Loop Choke",
+    "definition": "A gi choke where the collar and the attacker's bent arm form a loop around the neck. It often starts as the other player leans forward.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Mat Time",
+    "definition": "All the time you spend practicing on the mats. Drills, positional rounds and live sparring all count.",
+    "category": "Training"
+  },
+  {
+    "term": "Monkey Grip",
+    "definition": "A grip in which the thumb stays on the same side as the fingers. Look for it on the wrist in a kimura grip.",
+    "aliases": ["Thumbless Grip"],
+    "category": "Grips"
+  },
+  {
+    "term": "Mount Escape",
+    "definition": "A way out from under a mounted partner. A bridge and roll can put you on top, while an elbow-knee escape can bring you back to guard.",
+    "category": "Movement"
+  },
+  {
+    "term": "No-Gi",
+    "definition": "Grappling in a rash guard and shorts or leggings. Without the gi, partners rely on grips around the wrists, limbs and torso.",
+    "category": "Gear"
+  },
+  {
+    "term": "North-South",
+    "definition": "A pin with your bodies lined up in opposite directions. Your chest covers your partner's upper body and your head points toward their hips.",
+    "category": "Positions"
+  },
+  {
+    "term": "North-South Choke",
+    "definition": "A choke from the north-south pin. One arm circles the neck while the attacker's torso stays close to the defender's head.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Omoplata",
+    "definition": "A shoulder lock where the attacker's legs trap an arm. From guard, the same position can lead to a sweep if the defender rolls.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Open Guard",
+    "definition": "A family of guards where your legs can move independently. Your feet, shins and grips manage the distance as your partner changes position.",
+    "category": "Guards"
+  },
+  {
+    "term": "Open Mat",
+    "definition": "A training session where you choose what to practice. You might drill with one partner, spar with another or spend the whole session on one position.",
+    "category": "Training"
+  },
+  {
+    "term": "Osoto Gari",
+    "definition": "A judo throw in which the attacker reaps a supporting leg from the outside as the other player falls backward.",
+    "aliases": [
+      "Major Outer Reap"
+    ],
+    "category": "Stand-up"
+  },
+  {
+    "term": "Oss",
+    "definition": "An expression some academies use to greet teammates or acknowledge a coach. In class it can mean “got it” or “ready.”",
+    "category": "Training"
+  },
+  {
+    "term": "Over-Under Pass",
+    "definition": "A close pressure pass named for the arms. One wraps over a thigh while the other reaches beneath the opposite leg.",
+    "category": "Movement"
+  },
+  {
+    "term": "Overhook",
+    "definition": "An arm wrapped over a partner's upper arm to control it. In a clinch it can counter an underhook.",
+    "category": "Movement"
+  },
+  {
+    "term": "Paper Cutter Choke",
+    "definition": "A gi choke often seen in side control. The collar grip and forearm form a hinge that resembles the blade of a paper cutter.",
+    "aliases": [
+      "Bread Cutter Choke"
+    ],
+    "category": "Submissions"
+  },
+  {
+    "term": "Peruvian Necktie",
+    "definition": "A front headlock submission recognizable by the attacker's legs draped across the defender's head and back.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Posture",
+    "definition": "How you align your head, spine and hips under pressure. In closed guard, keeping your head over your hips can make it harder to pull you forward.",
+    "category": "Movement"
+  },
+  {
+    "term": "Promotion",
+    "definition": "An instructor's recognition of a student's progress, usually with a new stripe or a change of belt.",
+    "category": "Belts"
+  },
+  {
+    "term": "Pull Guard",
+    "definition": "To bring a standing exchange to the mat by sitting or reclining into guard while staying connected to your partner.",
+    "aliases": [
+      "Guard Pull"
+    ],
+    "category": "Stand-up"
+  },
+  {
+    "term": "Pummel",
+    "definition": "To work your arms back inside a partner's arms during a clinch. Partners often drill this by taking turns gaining underhooks.",
+    "aliases": [
+      "Pummeling"
+    ],
+    "category": "Stand-up"
+  },
+  {
+    "term": "Purple Belt",
+    "definition": "The adult rank between blue and brown. Many purple belts have a personal style with reliable ways to connect their favorite techniques.",
+    "category": "Belts"
+  },
+  {
+    "term": "Quarter Guard",
+    "definition": "The last bit of half guard where only your partner's foot or ankle remains caught between your legs.",
+    "category": "Guards"
+  },
+  {
+    "term": "Rear Naked Choke",
+    "definition": "A choke from back control that relies on the arms alone. “Naked” refers to the absence of a collar or sleeve grip.",
+    "aliases": [
+      "RNC",
+      "Mata Leão"
+    ],
+    "category": "Submissions"
+  },
+  {
+    "term": "Red Belt",
+    "definition": "The highest belt color in Brazilian jiu-jitsu. It marks the ninth degree and the honorary tenth degree reserved for the art's pioneers.",
+    "category": "Belts"
+  },
+  {
+    "term": "Reverse De La Riva",
+    "definition": "An open guard where the hook wraps around the lead leg from the inside. It can block a knee cut pass.",
+    "aliases": [
+      "RDLR",
+      "Reverse De La Riva Guard"
+    ],
+    "category": "Guards"
+  },
+  {
+    "term": "Reverse Side Control",
+    "definition": "A side pin where you turn toward your partner's feet. This angle puts you within reach of their hips and legs.",
+    "category": "Positions"
+  },
+  {
+    "term": "Rolling",
+    "definition": "Sparring with a partner who actively resists. A roll is a chance to try techniques while the other person pursues their own attacks and escapes.",
+    "aliases": [
+      "Roll"
+    ],
+    "category": "Training"
+  },
+  {
+    "term": "Rubber Guard",
+    "definition": "A high guard where you hold your own shin or ankle across your partner's upper back to keep their posture low.",
+    "category": "Guards"
+  },
+  {
+    "term": "S-Grip",
+    "definition": "A clasp made by hooking the fingers of one hand into the fingers of the other, with one palm up and one down. It gives you extra reach around a partner.",
+    "category": "Grips"
+  },
+  {
+    "term": "Scramble",
+    "definition": "A quick exchange where both players are moving for control and neither has settled into position.",
+    "category": "Movement"
+  },
+  {
+    "term": "Self-Defense",
+    "definition": "The part of jiu-jitsu that deals with protecting yourself in a confrontation, such as getting free of a hold and moving away.",
+    "category": "Training"
+  },
+  {
+    "term": "Seoi Nage",
+    "definition": "A judo shoulder throw. The thrower turns their back to the other player and carries them forward over the shoulder.",
+    "aliases": [
+      "Shoulder Throw"
+    ],
+    "category": "Stand-up"
+  },
+  {
+    "term": "Side Control",
+    "definition": "A pin from beside your partner, past their legs. Your torso usually lies across theirs at roughly a right angle.",
+    "aliases": [
+      "Side Mount"
+    ],
+    "category": "Positions"
+  },
+  {
+    "term": "Single Leg Takedown",
+    "definition": "A takedown focused on one leg. With that leg controlled, the defender has just one foot left to balance on.",
+    "aliases": [
+      "Single Leg"
+    ],
+    "category": "Stand-up"
+  },
+  {
+    "term": "Single-Leg X",
+    "definition": "A guard played under one of your partner's hips. Both of your legs control one of theirs, often with a foot braced against the hip.",
+    "aliases": [
+      "SLX",
+      "Single-Leg X Guard"
+    ],
+    "category": "Guards"
+  },
+  {
+    "term": "Sit-Out",
+    "definition": "A wrestling escape where you slide a hip out from underneath a partner and turn to face them or move behind them.",
+    "category": "Movement"
+  },
+  {
+    "term": "Sit-Up Guard",
+    "definition": "An upright open guard. You sit close enough to reach your partner's leg or upper body, often with one hand on the mat for balance.",
+    "category": "Guards"
+  },
+  {
+    "term": "Slow Roll",
+    "definition": "A round at a deliberately easy pace. Both partners have time to notice grips, shifts in balance and openings they might miss at full speed.",
+    "category": "Training"
+  },
+  {
+    "term": "Smash Pass",
+    "definition": "A guard pass that pins the bottom player's legs together or to one side so the passer can move around them.",
+    "category": "Movement"
+  },
+  {
+    "term": "Spazzing",
+    "definition": "A blunt slang term for sudden, uncontrolled bursts of force during a roll. It can come across as an insult.",
+    "category": "Training"
+  },
+  {
+    "term": "Spider Guard",
+    "definition": "A gi guard that pairs sleeve grips with feet on the upper arms. Changing the bend in each leg lets you steer your partner's shoulders.",
+    "category": "Guards"
+  },
+  {
+    "term": "Sprawl",
+    "definition": "A defense against a shot at the legs. The legs move back and the hips drop low. The resulting hips-down position is also called a sprawl.",
+    "category": "Stand-up"
+  },
+  {
+    "term": "Stack Pass",
+    "definition": "A pressure pass that brings the guard player's hips up over their shoulders, leaving the passer space to circle around the legs.",
+    "category": "Movement"
+  },
+  {
+    "term": "Straight Ankle Lock",
+    "definition": "A foot lock that puts pressure on the ankle by bending the foot in the same direction as pointing the toes.",
+    "aliases": [
+      "Straight Foot Lock"
+    ],
+    "category": "Submissions"
+  },
+  {
+    "term": "Stripe",
+    "definition": "A small band, often made of tape, that marks progress within a belt rank. Many academies use up to four stripes before the next colored belt.",
+    "category": "Belts"
+  },
+  {
+    "term": "Submission",
+    "definition": "A hold, such as a choke or joint lock, that can end a match when the other grappler taps or the referee intervenes.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Sweep",
+    "definition": "A reversal that starts in guard and puts the guard player on top. Under IBJJF rules, securing the top position for three seconds after a sweep earns two points.",
+    "category": "Movement"
+  },
+  {
+    "term": "Takedown",
+    "definition": "A technique that brings a standing partner to the mat. A double leg, a trip and a hip throw are all takedowns.",
+    "category": "Stand-up"
+  },
+  {
+    "term": "Tap",
+    "definition": "A signal to stop the exchange. You can tap a partner or the mat, or say “tap” out loud. Both partners stop immediately.",
+    "aliases": [
+      "Tap Out"
+    ],
+    "category": "Training"
+  },
+  {
+    "term": "Technical Stand-Up",
+    "definition": "A way to rise from a seated position while facing your partner and keeping a hand or leg between you.",
+    "aliases": [
+      "Technical Standup"
+    ],
+    "category": "Movement"
+  },
+  {
+    "term": "Thumb Grip",
+    "definition": "A grip with the thumb wrapping around one side of the wrist and the fingers around the other. Compare it with the monkey grip, where all five digits stay together.",
+    "category": "Grips"
+  },
+  {
+    "term": "Toe Hold",
+    "definition": "A rotational foot lock. Despite the name, the figure-four grip controls the front of the foot and puts pressure on the ankle.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Torreando Pass",
+    "definition": "A standing pass where you steer your partner's legs to one side and step around them. The footwork resembles a bullfighter sidestepping a charge.",
+    "aliases": [
+      "Bullfighter Pass",
+      "Toreando Pass"
+    ],
+    "category": "Movement"
+  },
+  {
+    "term": "Transition",
+    "definition": "The movement between two positions, such as sliding from side control into mount.",
+    "category": "Movement"
+  },
+  {
+    "term": "Triangle Choke",
+    "definition": "A choke where the attacker's legs form a triangle around the defender's neck and one arm. The defender's shoulder supplies part of the pressure.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Truck",
+    "definition": "A position behind the hips where your legs trap one of your partner's legs. It connects back takes with several lower-body submissions.",
+    "aliases": [
+      "The Truck"
+    ],
+    "category": "Positions"
+  },
+  {
+    "term": "Turtle",
+    "definition": "A compact position on your knees and elbows or hands. Tucking your limbs in makes them harder to isolate, but leaves your back exposed.",
+    "category": "Positions"
+  },
+  {
+    "term": "Twister",
+    "definition": "A spinal lock that turns the upper and lower body in opposite directions. Many tournaments prohibit it.",
+    "category": "Submissions"
+  },
+  {
+    "term": "Twister Side Control",
+    "definition": "A version of reverse side control where you sit close to your partner's near arm and face their legs. It gives you a route to the truck.",
+    "category": "Positions"
+  },
+  {
+    "term": "Uchi Mata",
+    "definition": "A judo throw where the attacker's rising leg lifts the inside of a thigh as the other player tips forward.",
+    "aliases": [
+      "Inner Thigh Throw"
+    ],
+    "category": "Stand-up"
+  },
+  {
+    "term": "Underhook",
+    "definition": "An arm threaded beneath a partner's upper arm and around their torso. It helps you turn their shoulders or keep them from turning into you.",
+    "category": "Movement"
+  },
+  {
+    "term": "Vale Tudo",
+    "definition": "Portuguese for “anything goes.” These Brazilian contests had few restrictions and helped shape modern mixed martial arts.",
+    "category": "Training"
+  },
+  {
+    "term": "White Belt",
+    "definition": "The starting rank in jiu-jitsu. Early training focuses on recognizing positions, staying composed under pressure and learning basic escapes.",
+    "category": "Belts"
+  },
+  {
+    "term": "Worm Guard",
+    "definition": "A lapel guard where the loose end of your partner's jacket connects your leg to theirs. The fabric limits their stride and makes it easier to tip them.",
+    "category": "Guards"
+  },
+  {
+    "term": "Wristlock",
+    "definition": "A submission that isolates the hand and puts pressure on the wrist joint. It can develop during a grip exchange or an attack on the arm.",
+    "category": "Submissions"
+  },
+  {
+    "term": "X-Guard",
+    "definition": "An open guard directly under a standing partner. Your legs form an X around one leg while your upper body controls the other.",
+    "category": "Guards"
+  },
+  {
+    "term": "Z-Guard",
+    "definition": "A form of half guard with a low knee shield near the hip. The top knee and bottom hook work together to keep the passer at a distance.",
+    "category": "Guards"
+  }
+]

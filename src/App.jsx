@@ -294,6 +294,14 @@ function chooseArenaKey(belt = "white") {
   return scenes[Math.floor(Math.random() * scenes.length)] ?? "studio";
 }
 
+// Both Lab pages can be bookmarked on the static site. The other tabs use
+// in-memory navigation, and the two Lab pages share the same music and tab.
+function labPage() {
+  if (window.location.hash === "#definitions") return "definitions";
+  if (window.location.hash === "#lab") return "grappling";
+  return null;
+}
+
 function App({ account }) {
   const [store, setStore] = useState(() => {
     const initial = account.initial ?? loadState();
@@ -316,7 +324,8 @@ function App({ account }) {
     if (tone !== "error") noticeTimer.current = window.setTimeout(() => setNotice(null), 4500);
   }, []);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
-  const [view, setView] = useState("dashboard");
+  const [page, setView] = useState(() => labPage() ?? "dashboard");
+  const view = page === "definitions" ? "grappling" : page;
   const [adminToken, setAdminToken] = useState(null);
   const [adminGateOpen, setAdminGateOpen] = useState(false);
   const [adminExpired, setAdminExpired] = useState(false);
@@ -472,8 +481,22 @@ function App({ account }) {
   }, [account.notice, notify]);
 
   useEffect(() => {
+    const followLink = () => {
+      const next = labPage();
+      setView(current => next ?? (current === "definitions" ? "grappling" : current));
+    };
+    window.addEventListener("hashchange", followLink);
+    return () => window.removeEventListener("hashchange", followLink);
+  }, []);
+
+  useEffect(() => {
+    // A tab click (including Lab from Definitions) leaves the current link.
+    const linked = labPage();
+    if (linked && linked !== page) {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    }
     window.scrollTo(0, 0);
-  }, [view]);
+  }, [page]);
 
   // The greeting belongs to the moment a match starts. Leaving the Arena ends
   // it, so coming back to a running match never plays it again.
@@ -989,6 +1012,7 @@ function App({ account }) {
 
         {view === "grappling" && (
           <GrapplingLab
+            showDefinitions={page === "definitions"}
             fighter={fighter}
             opponent={combat.npc}
             notify={notify}

@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
-import { ArrowLeftRight, Check, Compass, Info, Play, RotateCcw } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { ArrowLeftRight, BookOpen, Check, ChevronRight, Compass, Info, Play, RotateCcw } from 'lucide-react';
+import Definitions from './Definitions.jsx';
 import GrapplingSnapshotStage from './GrapplingSnapshotStage.jsx';
 import GripPlayer from './GripPlayer.jsx';
 import UnrealAthlete from './UnrealAthlete.jsx';
@@ -148,11 +149,20 @@ function PositionImage({ position, state, fighter, opponent, beltStatus }) {
   );
 }
 
-export default function GrapplingPositionLab({ fighter, opponent, beltStatus, notify }) {
+export default function GrapplingPositionLab({ fighter, opponent, beltStatus, notify, showDefinitions }) {
   const [positionId, setPositionId] = useState('standing');
   const [grip, setGrip] = useState(null);
   const [controller, setController] = useState('fighter');
   const [feedback, setFeedback] = useState('Choose a position or grip to study.');
+  const definitionsLink = useRef(null);
+  const wasReading = useRef(false);
+  useEffect(() => {
+    if (wasReading.current && !showDefinitions) definitionsLink.current?.focus({ preventScroll: true });
+    wasReading.current = showDefinitions;
+  }, [showDefinitions]);
+
+  if (showDefinitions) return <Definitions />;
+
   const position = POSITIONS.find((item) => item.id === positionId);
   const selected = grip ?? position;
   const state = createArenaState(position.id, controller);
@@ -193,7 +203,12 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
       <header className="panel position-lab-header">
         <div>
           <span className="position-lab-eyebrow"><Compass size={15} aria-hidden="true" />Arena study</span>
-          <h1>Position Lab</h1>
+          <div className="position-lab-title">
+            <h1>Position Lab</h1>
+            <a className="position-lab-definitions" href="#definitions" ref={definitionsLink}>
+              <BookOpen size={17} aria-hidden="true" />Definitions<ChevronRight size={15} aria-hidden="true" />
+            </a>
+          </div>
           <p>Switch roles in {POSITIONS.length} grappling positions or watch {GRIPS.length} grips up close.</p>
         </div>
         <div className="position-lab-fighter">
