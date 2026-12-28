@@ -117,10 +117,10 @@ test('a renamed fighter gets one personal greeting when a local voice loads, fol
 test('the default browser voice can say a roster name but never receives a custom name', () => {
   for (const [name, greeting] of [['Gus', 'Congratulations, Gus!'], ['Private Name', 'Congratulations!'], ['  ', 'Congratulations!']]) {
     const { stats, host } = device([{ lang: 'en-US', localService: false }]);
-    const call = promotionCall(name, 'Congratulations! You’ve earned another stripe!');
+    const call = promotionCall(name, 'Congratulations! You’ve earned your second stripe!');
     const stop = playAnnouncement(null, call, assert.fail, host);
     stats.calls[0].onend();
-    assert.deepEqual(stats.calls.map(line => line.text), [greeting, 'You’ve earned another stripe!']);
+    assert.deepEqual(stats.calls.map(line => line.text), [greeting, 'You’ve earned your second stripe!']);
     stop();
   }
 });

@@ -82,8 +82,8 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
   const label = (mobile ? 'phone' : 'desktop') + '-stripe-' + stripes
     + (futureBelts ? '-future' : learnedOmoplata ? '-early' : '');
   const rank = `White Belt, ${stripes} stripe${stripes === 1 ? '' : 's'}`;
-  const award = challenge ? 'your fourth stripe' : stripes === 1 ? 'your first stripe' : 'another stripe';
-  const title = `Congratulations! You’ve earned ${award}!`;
+  const ordinal = ['first', 'second', 'third', 'fourth'][stripes - 1];
+  const title = `Congratulations! You’ve earned your ${ordinal} stripe!`;
   const instruction = 'Beat a Blue Belt or higher to earn your Blue Belt.';
   const call = challenge ? title + ' ' + instruction : title;
   const threshold = Math.ceil(promotionPaths.blue.length * stripes / 4);
@@ -251,6 +251,7 @@ try {
   await run(false, 3);
   await run(true, 4);
   await run(true, 1, { fighterName: 'Gus' });
+  await run(true, 2, { fighterName: 'Gus' });
   await run(false, 4, { learnedOmoplata: true, fighterName: 'Alex García' });
   await run(true, 4, { learnedOmoplata: true });
   if (!address) await run(false, 4, { learnedOmoplata: true, futureBelts: true });

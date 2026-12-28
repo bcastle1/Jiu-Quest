@@ -2431,12 +2431,14 @@ function RosterRank({ rank }) {
   return <small>{beltLabels[rank.belt]}{rank.stripes > 0 && <span className="roster-stripes">{stripeLabel(rank.stripes)}</span>}</small>;
 }
 
+const stripeAwards = ["first stripe", "second stripe", "third stripe", "fourth stripe"];
+
 function RankCelebration({ fighter, rank, announcer, onClose }) {
   const { belt, stripes } = rank;
   const newBelt = stripes === 0;
   const challenge = stripes === MAX_STRIPES ? promotionGoal(BELTS[BELTS.indexOf(belt) + 1]) : null;
-  const lead = newBelt || stripes === 1 || challenge ? "You’ve earned your" : "You’ve earned";
-  const award = newBelt ? beltLabels[belt] : challenge ? "fourth stripe" : stripes === 1 ? "first stripe" : "another stripe";
+  const lead = "You’ve earned your";
+  const award = newBelt ? beltLabels[belt] : stripeAwards[stripes - 1];
   const title = `Congratulations! ${lead} ${award}!`;
   return (
     <Modal title={title} className="rank-celebration" hideTitle onClose={onClose}>
