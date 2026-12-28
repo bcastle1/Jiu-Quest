@@ -27,6 +27,12 @@ begin
   result := public.jq_account('login', player_session || target ||
     jsonb_build_object('valid', true, 'email', private_alias));
   assert result#>>'{user,username}' = 'Mat Hero' and result#>>'{user,visibility}' = 'username';
+  -- No registration or later profile edit may reintroduce a pending choice.
+  begin
+    update jq.players set visibility = 'review' where user_id = owner_id;
+    raise exception 'Accepted retired review setting';
+  exception when check_violation then null;
+  end;
   assert public.jq_account('lookup', '{"username":"MAT hero"}')->>'email' = private_alias;
   assert public.jq_account('lookup', '{"username":"mat.hero"}')->'email' = 'null'::jsonb;
 

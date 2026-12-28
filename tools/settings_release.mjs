@@ -44,6 +44,7 @@ if (usernameSchema || queryOnly || process.argv.includes('--username-default')) 
   }
   if (usernameSchema || process.argv.includes('--username-default')) {
     files.push({ file: 'username-default.sql', data: source('supabase/migrations/202612280006_username_default.sql') });
+    files.push({ file: 'resolve-review.sql', data: source('supabase/migrations/202612280007_resolve_username_review.sql') });
   }
   if (process.argv.includes('--check-leaderboard')) {
     const { playerProgress, loadState } = await import('../src/storage.js');

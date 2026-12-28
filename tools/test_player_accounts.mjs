@@ -114,7 +114,7 @@ try {
       if (body.action === 'profile' && signedIn &&
           (body.username === session.user.username || body.currentPassword === password) &&
           (body.visibility !== 'email' || (session.user.email && body.displayEmail === session.user.email && body.confirmEmail === true))) {
-        session.user = { ...session.user, username: body.username, visibility: body.visibility, reviewVisibility: false };
+        session.user = { ...session.user, username: body.username, visibility: body.visibility };
         return respond({ user: session.user });
       }
       if (body.action === 'email-start' && signedIn && mail && body.currentPassword === password) {
@@ -434,20 +434,23 @@ try {
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
       await checkOverviewUsername(username);
     }
-    // The old default and an explicit opt-out used the same value. Preselect
-    // sharing for review, but keep the public row private until a choice is saved.
-    session.user = { ...session.user, visibility: 'hidden', reviewVisibility: true };
+    // A migrated account already shares its username when the session resumes.
+    // The player can still open Account and opt out at any time.
+    session.user = { ...session.user, visibility: 'username' };
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await visibility.waitFor();
+    await checkOverviewUsername('Mat Champion 7');
+    assert.equal(await form.count(), 0);
+    await openRankings();
+    await checkRankedUsername('Mat Champion 7');
+    await closeRankings();
+    await bar.getByRole('button', { name: 'Account', exact: true }).click();
+    await profile.click();
     assert.equal(await visibility.inputValue(), 'username');
     assert.equal(await field('username').inputValue(), 'Mat Champion 7');
-    await mine.getByText('Mina', { exact: true }).waitFor();
-    assert.equal(await top.getByText('Mat Champion 7').count(), 0);
-    assert.equal(session.user.visibility, 'hidden');
     await visibility.selectOption('hidden');
     await submit();
     await form.getByText('Account updated.').waitFor();
-    assert.equal(session.user.reviewVisibility, false);
+    assert.equal(session.user.visibility, 'hidden');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await mine.getByText('Mina', { exact: true }).waitFor();
     assert.equal(await top.getByText('Mat Champion 7').count(), 0);

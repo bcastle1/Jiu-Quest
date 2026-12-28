@@ -114,8 +114,7 @@ export function usePlayerAccount() {
         const latest = await accountRequest('session', {}, token);
         if (active.current !== queue || queue.dirty || latest.user.id !== user.id) return;
         if (latest.version > queue.version) enter({ ...latest, token }, false);
-        else if (latest.user.username !== user.username || latest.user.visibility !== user.visibility ||
-          latest.user.reviewVisibility !== user.reviewVisibility || latest.user.email !== user.email) {
+        else if (latest.user.username !== user.username || latest.user.visibility !== user.visibility || latest.user.email !== user.email) {
           // Account details can change on another device without a roster save.
           setSession(current => current === session ? updatedProfile(current, latest.user) : current);
         }

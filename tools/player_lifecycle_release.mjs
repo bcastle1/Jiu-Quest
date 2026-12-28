@@ -55,13 +55,15 @@ async function upgrade() {
     if (existsSync('username-default.sql')) {
       stage = 'username visibility default';
       await sql.unsafe(readFileSync('username-default.sql', 'utf8')).simple();
+      await sql.unsafe(readFileSync('resolve-review.sql', 'utf8')).simple();
       const [defaults] = await sql`select column_default = '''username''::text' as enabled,
+        not exists (select from jq.players where visibility = 'review') as resolved,
         exists (select from pg_constraint where conrelid = 'jq.players'::regclass
           and conname = 'players_visibility_choice_check') as choices
         from information_schema.columns where table_schema = 'jq' and table_name = 'players'
           and column_name = 'visibility'`;
-      check(defaults?.enabled && defaults.choices);
-      console.log('Visibility defaults verified.');
+      check(defaults?.enabled && defaults.choices && defaults.resolved);
+      console.log('Visibility defaults verified. No profiles awaiting confirmation.');
     }
     if (!standings) return;
     // Switch the scoring query and derived counts together. The saved

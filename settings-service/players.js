@@ -16,9 +16,6 @@ const emailAddress = value => typeof value === 'string' && value.length <= 254 &
   !value.trim().toLowerCase().endsWith(playerSuffix) && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value.trim())
   ? value.trim().toLowerCase() : null;
 function playerIdentity(player) {
-  // Only the migration can set review. The next explicit profile save
-  // replaces it with a supported sharing choice, including Fighter only.
-  if (player.visibility === 'review') player = { ...player, visibility: 'hidden', reviewVisibility: true };
   const { email, ...other } = player;
   if (!email?.endsWith(playerSuffix)) return player;
   return { ...other, username: other.username || email.slice(0, -playerSuffix.length).replaceAll('.', ' ') };

@@ -505,14 +505,14 @@ test('renaming requires the owner password and permits login by the new username
   assert.equal((await send('register', login)).status, 409);
 });
 
-test('legacy review is private until the player saves a sharing choice', async () => {
+test('migrated profiles use username sharing on login and resume without a profile save', async () => {
   const token = random();
-  const pending = { ...session, user: { ...user, username, visibility: 'review' } };
-  const responses = { session: pending, login: pending, [loginPath]: upstream };
-  const { send } = fixture(responses);
-  const review = { ...user, username, visibility: 'hidden', reviewVisibility: true };
-  assert.deepEqual((await send('login', credentials)).body.user, review);
-  assert.deepEqual((await send('session', {}, token)).body.user, review);
+  const migrated = { ...session, user: { ...user, username, visibility: 'username' } };
+  const responses = { session: migrated, login: migrated, [loginPath]: upstream };
+  const { send, calls } = fixture(responses);
+  assert.deepEqual((await send('login', credentials)).body.user, migrated.user);
+  assert.deepEqual((await send('session', {}, token)).body.user, migrated.user);
+  assert.ok(!calls.some(c => c.route === 'profile'));
   assert.equal((await send('profile', { username, visibility: 'review' }, token)).status, 400);
   for (const visibility of ['hidden', 'username']) {
     responses.profile = { user: { ...user, username, visibility } };

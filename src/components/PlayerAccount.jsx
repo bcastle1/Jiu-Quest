@@ -55,19 +55,13 @@ export default function PlayerAccount({ account, Modal }) {
   // Keep the dialog outside the header's stacking context, inside the game theme.
   useEffect(() => setHost(trigger.current.closest('.app-shell')), []);
 
-  // Older accounts may have inherited Fighter only. Nothing is shared by
-  // opening or dismissing the dialog. A saved choice ends the review.
-  useEffect(() => {
-    if (user?.reviewVisibility && !forced) show('profile');
-  }, [user?.reviewVisibility, forced]);
-
   function show(next, notice = '') {
     setView(next);
     setMessage(notice);
     setError('');
     if (next === 'profile') {
       setIdentifier(user.username ?? '');
-      setVisibility(user.reviewVisibility ? 'username' : user.visibility ?? 'username');
+      setVisibility(user.visibility ?? 'username');
     }
     if (!next || (next === 'register' && identifier.includes('@')) ||
         ((next === 'forgot' || next === 'emailRegister') && !identifier.includes('@'))) setIdentifier('');
@@ -246,10 +240,6 @@ export default function PlayerAccount({ account, Modal }) {
             </label>
           </>}
           {page === 'profile' && user && <>
-            {user.reviewVisibility && <p className="account-notice">
-              Choose how you appear on the leaderboard. Your username stays private until you save.
-              Select “Fighter only” to keep it hidden.
-            </p>}
             <label>Username
               <input autoFocus type="text" name="username" autoComplete="username" autoCapitalize="none"
                 spellCheck={false} maxLength={24} required={Boolean(user.username) || visibility === 'username'}
