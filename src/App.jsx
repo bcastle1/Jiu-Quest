@@ -52,7 +52,8 @@ import PlayerAccount from './components/PlayerAccount.jsx';
 import PlayerAdmin from './components/PlayerAdmin.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import { usePlayerAccount } from './usePlayerAccount.js';
-import { cloudRoster, editFighter, renameActiveFighter } from './accountFighter.js';
+import { cloudRoster, editFighter, matchFighterToUsername, renameActiveFighter } from './accountFighter.js';
+import { usernameHint, usernamePattern } from './playerUsername.js';
 import { hasRotoEdgeAnimation, rotoEdgeFirst } from './data/rotoEdge.js';
 import { linkedPage } from './data/definitionDemos.js';
 import { isMoveVisible, preferredTechnique } from './moveAvailability.js';
@@ -422,10 +423,12 @@ function App({ account }) {
   };
   const recordedCombatSignalRef = useRef(null);
   const activeFighterRef = useRef(store.selectedFighterId);
+  const [fighterRename, setFighterRename] = useState(null);
 
   useEffect(() => {
     if (activeFighterRef.current === store.selectedFighterId) return;
     activeFighterRef.current = store.selectedFighterId;
+    setFighterRename(null);
     setCombat(createCombatState(selectedOpponent));
     notify('Active fighter changed. Your next match will use this fighter and appearance.', 'info');
   }, [store.selectedFighterId, selectedOpponent, notify]);
@@ -673,6 +676,17 @@ function App({ account }) {
     }));
   };
 
+  const renameFighter = name => {
+    if (!account.user) return updateFighter({ name });
+    if (name === account.user.username) {
+      const now = Date.now();
+      setStore(current => matchFighterToUsername(current, name, now));
+      return;
+    }
+    // Hold the draft outside the roster until the login change succeeds.
+    setFighterRename(name);
+  };
+
   const createNewFighter = () => {
     if (roster.length >= MAX_FIGHTERS) { notify("Your roster is full. Remove a fighter before creating another.", "error"); return; }
     const next = createFighter({
@@ -917,6 +931,8 @@ function App({ account }) {
       </div>}
       <Header
         account={account}
+        fighterRename={fighterRename}
+        clearRename={() => setFighterRename(null)}
         fighter={fighter}
         fighters={roster}
         selectedId={store.selectedFighterId}
@@ -984,12 +1000,14 @@ function App({ account }) {
         {view === "profile" && (
           <ProfileBuilder
             nameFilter={nameFilter}
+            signedIn={Boolean(account.user)}
+            renameFighter={renameFighter}
             fighter={fighter}
             beltStatus={beltStatus}
             updateFighter={updateFighter}
             createNewFighter={createNewFighter}
             canCreate={roster.length < MAX_FIGHTERS}
-            reservedName={roster.length > MAX_FIGHTERS && isOnlyGus(fighter, roster)}
+            reservedName={!account.user && roster.length > MAX_FIGHTERS && isOnlyGus(fighter, roster)}
             resetProgress={resetProgress}
             saveStatus={saveStatus}
           />
@@ -1133,6 +1151,8 @@ function App({ account }) {
 
 function Header({
   account,
+  fighterRename,
+  clearRename,
   fighter,
   fighters,
   selectedId,
@@ -1216,7 +1236,8 @@ function Header({
         </select>
         <ChevronDown size={18} />
       </label>
-      {account.enabled && <PlayerAccount account={account} Modal={Modal} />}
+      {account.enabled && <PlayerAccount account={account} Modal={Modal}
+        fighterRename={fighterRename} clearRename={clearRename} />}
       <button className={`music-toggle ${musicOn ? "active" : ""}`} aria-label={musicWaiting ? "Play music" : musicOn ? "Turn music off" : "Turn music on"} aria-pressed={musicOn} onClick={toggleMusic}>
         {musicWaiting ? <Play size={19} /> : <Music size={19} />}
         <span>{musicWaiting ? "Play music" : "Music"}</span>
@@ -1486,28 +1507,34 @@ function athleteLookNote(face, fighter) {
 }
 
 // Keep unfinished text out of the roster, cloud sync and Arena announcements.
-function FighterNameInput({ name, onSave, readOnly, maxLength, nameFilter }) {
+function FighterNameInput({ name, onSave, readOnly, maxLength, nameFilter, signedIn = false }) {
   const errorId = useId();
   const [draft, setDraft] = useState(null);
-  const blocked = draft !== null && nameFilter.containsProfanity(draft);
+  const value = signedIn && draft !== null ? draft.trim() : draft;
+  const error = value === null ? null : nameFilter.containsProfanity(value) ? fighterNameError
+    : signedIn && !usernamePattern.test(value) ? usernameHint : null;
   return <>
     <input aria-label="Name" value={draft ?? name} readOnly={readOnly} maxLength={maxLength}
-      aria-invalid={blocked} aria-describedby={blocked ? errorId : undefined}
+      aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
+      autoCapitalize={signedIn ? 'none' : undefined}
       onChange={event => setDraft(event.target.value)}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing) return;
         if (event.key === 'Escape') setDraft(null);
-        if (event.key === 'Enter' && !blocked) event.currentTarget.blur();
+        if (event.key === 'Enter' && !error) {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
       }}
       onBlur={() => {
-        if (draft !== null && !blocked && draft !== name) onSave(draft);
+        if (value !== null && !error && value !== name) onSave(value);
         setDraft(null);
       }} />
-    {blocked && <small className="form-error" role="alert" id={errorId}>{fighterNameError}</small>}
+    {error && <small className="form-error" role="alert" id={errorId}>{error}</small>}
   </>;
 }
 
-function ProfileBuilder({ fighter, nameFilter, beltStatus, updateFighter, createNewFighter, canCreate, reservedName, resetProgress, saveStatus }) {
+function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStatus, updateFighter, createNewFighter, canCreate, reservedName, resetProgress, saveStatus }) {
   const face = athleteFace(fighter.athleteFace);
   const giPreview = !face.portrait || face.front;
   return (
@@ -1544,8 +1571,9 @@ function ProfileBuilder({ fighter, nameFilter, beltStatus, updateFighter, create
 
         <div className="form-grid athlete-form">
           <Field label="Name">
-            <FighterNameInput key={fighter.id} nameFilter={nameFilter} name={fighter.name} readOnly={reservedName} maxLength={28}
-              onSave={name => updateFighter({ name })} />
+            <FighterNameInput key={fighter.id} nameFilter={nameFilter} name={fighter.name} readOnly={reservedName}
+              signedIn={signedIn} maxLength={signedIn ? 24 : 28} onSave={renameFighter} />
+            {signedIn && <small>Changing this name also changes your sign-in username. Confirm with your current password.</small>}
             {reservedName && <small>This extra slot is reserved for Gus. Free a roster slot to rename him.</small>}
           </Field>
           <Field label="Country">

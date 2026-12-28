@@ -21,6 +21,7 @@ const token = randomUUID();
 const password = randomUUID();
 const custom = 'Custom Ace';
 const renamed = 'MatChampion';
+const profileName = 'Profile Ace';
 const initial = playerProgress({
   selectedFighterId: 'active',
   fighters: [
@@ -33,6 +34,7 @@ const makeAccount = () => ({
   progress: initial, version: 1, emailPaused: true,
 });
 let account;
+let profileRequests = 0;
 const errors = [];
 function mockPlayers(route) {
   const request = route.request();
@@ -47,7 +49,10 @@ function mockPlayers(route) {
   if (request.headers().authorization !== 'Bearer ' + token) return reply({ message: 'Unknown session' }, 401);
   if (body.action === 'session') return reply(account);
   if (body.action === 'profile') {
-    if (body.username !== account.user.username && body.currentPassword !== password) return reply({}, 403);
+    profileRequests++;
+    if (body.username !== account.user.username && body.currentPassword !== password) {
+      return reply({ message: 'Check your current password.' }, 400);
+    }
     if (body.username === 'TakenPlayer') return reply({ message: 'That username is taken.' }, 409);
     account.user = { ...account.user, username: body.username, visibility: body.visibility };
     return reply({ user: account.user });
@@ -106,12 +111,14 @@ async function run(page, address) {
     assert.equal(await roster.inputValue(), 'active');
     assert.deepEqual(await roster.locator('option').allTextContents(), [name, 'Other Star', 'Gus']);
   }
-  async function checkProfile() {
+  const nameInput = page.locator('.athlete-form').getByRole('textbox', { name: 'Name', exact: true });
+  async function checkProfile(name) {
     await go('Overview');
-    assert.equal(await page.locator('.fighter-slot.selected strong').textContent(), renamed);
+    assert.equal(await page.locator('.dashboard-kicker bdi').textContent(), name);
+    assert.equal(await page.locator('.fighter-slot.selected strong').textContent(), name);
     await go('Profile');
-    assert.equal(await page.locator('.profile-rank h1').textContent(), renamed);
-    assert.equal(await page.locator('.athlete-form').getByRole('textbox', { name: 'Name', exact: true }).inputValue(), renamed);
+    assert.equal(await page.locator('.profile-rank h1').textContent(), name);
+    assert.equal(await nameInput.inputValue(), name);
   }
 
   await page.goto(address.href, { waitUntil: 'domcontentloaded' });
@@ -141,42 +148,133 @@ async function run(page, address) {
   assert.ok(before.includes(custom + ' versus Rival. Fight!'));
   assert.ok(before[1].startsWith(custom + ' · ' + mount.name));
 
+  async function checkRename(name) {
+    await checkRoster(name);
+    assert.equal(await page.locator('.round-core > span').textContent(), 'Exchange 2');
+    assert.deepEqual(await page.locator('.arena-top .fighter-card strong').allTextContents(), [name, 'Rival']);
+    assert.deepEqual(await history.allTextContents(), before.map(line => line.replaceAll(custom, name)));
+    await checkProfile(name);
+    // Only the active name, its private fallback and edit timestamp can change.
+    const persisted = progress => progress.fighters.map(({ updatedAt, ...fighter }) => fighter);
+    const expected = persisted(initial);
+    expected[0].name = name;
+    expected[0].publicAlias = custom;
+    assert.equal(account.user.username, name);
+    assert.equal(account.user.visibility, 'username');
+    assert.equal(account.progress.selectedFighterId, initial.selectedFighterId);
+    assert.deepEqual(persisted(account.progress), expected);
+  }
   await editAccount(renamed);
-  await checkRoster(renamed);
-  assert.equal(await page.locator('.round-core > span').textContent(), 'Exchange 2');
-  assert.deepEqual(await page.locator('.arena-top .fighter-card strong').allTextContents(), [renamed, 'Rival']);
-  assert.deepEqual(await history.allTextContents(), before.map(line => line.replaceAll(custom, renamed)));
-  await checkProfile();
+  await checkRename(renamed);
 
-  // A fresh session must load the actual saved roster. Ignore only edit timestamps.
-  const persisted = progress => progress.fighters.map(({ updatedAt, ...fighter }) => fighter);
-  const expected = persisted(initial);
-  expected[0].name = renamed;
-  expected[0].publicAlias = custom;
-  assert.equal(account.progress.selectedFighterId, initial.selectedFighterId);
-  assert.deepEqual(persisted(account.progress), expected);
+  // Profile must confirm the new login before updating either name.
+  const original = structuredClone(account);
+  const dialog = page.getByRole('dialog');
+  const current = dialog.getByLabel('Current password', { exact: true });
+  const submit = dialog.getByRole('button', { name: 'Save changes', exact: true });
+  async function proposeName(name, enter) {
+    await nameInput.fill(name);
+    if (enter) await nameInput.press('Enter');
+    else await nameInput.blur();
+    await current.waitFor();
+    assert.ok(await current.evaluate(input => input.required && input.type === 'password'));
+    assert.equal(await current.inputValue(), '');
+    assert.equal(await page.locator('.profile-rank h1').textContent(), renamed);
+    assert.deepEqual(account, original);
+  }
+  async function dismissRename() {
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    assert.equal(await nameInput.inputValue(), renamed);
+    await checkRoster(renamed);
+    assert.deepEqual(account, original);
+  }
+  const beforeCancel = profileRequests;
+  await nameInput.fill('Two  Spaces');
+  assert.equal(await nameInput.getAttribute('aria-invalid'), 'true');
+  await nameInput.blur();
+  assert.equal(await dialog.count(), 0);
+  assert.equal(await nameInput.inputValue(), renamed);
+  await proposeName('Cancelled Player', false);
+  await dismissRename();
+  assert.equal(profileRequests, beforeCancel);
+  await proposeName(profileName, true);
+  await current.fill('incorrect');
+  await submit.click();
+  await dialog.getByText('Check your current password.', { exact: true }).waitFor();
+  await dismissRename();
+  await proposeName('TakenPlayer', true);
+  await current.fill(password);
+  await submit.click();
+  await dialog.getByText('That username is taken.', { exact: true }).waitFor();
+  await dismissRename();
+  await proposeName(profileName, page.viewportSize().width > 600);
+  await current.fill(password);
+  await submit.click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await nameInput.inputValue(), profileName);
+  await go('Arena');
+  await checkRename(profileName);
+
   await page.reload({ waitUntil: 'domcontentloaded' });
-  assert.equal(await page.locator('.dashboard-kicker bdi').textContent(), renamed);
-  await checkRoster(renamed);
+  assert.equal(await page.locator('.dashboard-kicker bdi').textContent(), profileName);
+  await checkRoster(profileName);
+  await button('Account').click();
+  assert.equal(await form.locator('.account-address').textContent(), profileName);
+  await page.keyboard.press('Escape');
+  await form.waitFor({ state: 'hidden' });
   const signedInRow = page.locator('tr[data-active="true"] .leaderboard-name');
-  assert.equal(await signedInRow.textContent(), renamed);
+  assert.equal(await signedInRow.textContent(), profileName);
   await editAccount('TakenPlayer', 'hidden');
   assert.equal(account.user.visibility, 'username');
-  assert.equal(leaderboardStats(account.progress).fighters[0].character, renamed);
+  assert.equal(leaderboardStats(account.progress).fighters[0].character, profileName);
   await editAccount(null, 'hidden');
   assert.equal(leaderboardStats(account.progress).fighters[0].character, custom);
-  assert.equal(await signedInRow.textContent(), renamed);
+  assert.equal(await signedInRow.textContent(), profileName);
   await editAccount('Private Player');
   assert.equal(leaderboardStats(account.progress).fighters[0].character, custom);
   await page.reload({ waitUntil: 'domcontentloaded' });
   assert.equal(await page.locator('.dashboard-kicker bdi').textContent(), 'Private Player');
   await checkRoster('Private Player');
   assert.equal(await signedInRow.textContent(), 'Private Player');
+  await go('Profile');
+  await nameInput.fill('Hidden Ace');
+  await page.locator('.profile-rank h1').click();
+  await current.waitFor();
+  assert.ok(await dialog.getByText('Hidden Ace', { exact: true }).isVisible());
+  await current.fill(password);
+  await submit.click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(account.user.visibility, 'hidden');
+  assert.equal(account.user.username, 'Hidden Ace');
+  assert.equal(leaderboardStats(account.progress).fighters[0].character, custom);
+  await checkRoster('Hidden Ace');
+  await go('Overview');
+  assert.equal(await signedInRow.textContent(), 'Hidden Ace');
   await editAccount(renamed, 'username');
   assert.equal(leaderboardStats(account.progress).fighters[0].character, renamed);
-  await checkProfile();
+  await checkProfile(renamed);
+
+  // Matching an existing login on another fighter needs only a roster save.
+  const beforeMatch = profileRequests;
+  const roster = page.getByLabel('Active fighter', { exact: true });
+  await roster.selectOption('other');
+  assert.equal(await nameInput.inputValue(), 'Other Star');
+  await nameInput.fill(renamed);
+  await nameInput.blur();
+  assert.equal(await dialog.count(), 0);
+  assert.equal(await page.locator('.profile-rank h1').textContent(), renamed);
+  await button('Account').click();
+  await form.getByText('Progress saved to your account.', { exact: true }).waitFor();
+  assert.equal(profileRequests, beforeMatch);
+  assert.equal(account.progress.fighters[1].name, renamed);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await page.locator('.dashboard-kicker bdi').textContent(), renamed);
+  assert.equal(await roster.inputValue(), 'other');
+  assert.deepEqual(await roster.locator('option').allTextContents(), [renamed, renamed, 'Gus']);
+  assert.equal(account.progress.fighters[1].progress['hip-toss'], 17);
   assert.deepEqual(errors, []);
-  console.log('Account rename passed: visibility, rejected name, active match, roster, profile and reload.');
+  console.log(page.viewportSize().width, 'Account and Profile rename passed, including cancel, rejection, active match, privacy and reload.');
 }
 
 let browser;

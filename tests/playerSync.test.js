@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { playerSync } from '../src/playerSync.js';
-import { cloudRoster, editFighter, renameActiveFighter, restoreRoster } from '../src/accountFighter.js';
+import { cloudRoster, editFighter, matchFighterToUsername, renameActiveFighter, restoreRoster } from '../src/accountFighter.js';
 import { leaderboardStats } from '../settings-service/leaderboard.js';
 import { createNameFilter } from '../src/nameModeration.js';
 import { createFighter, loadState, playerProgress, playerState, saveDeviceSettings, saveState } from '../src/storage.js';
@@ -48,6 +48,21 @@ test('username edits follow the selected ID, including adding a username and cha
   const edited = editFighter(next.fighters[1], { name: 'Custom' }, 4);
   assert.deepEqual(edited, { ...start.fighters[1], name: 'Custom', updatedAt: 4 });
   assert.equal(editFighter(next.fighters[1], { giTop: '#111111' }, 4).publicAlias, 'Ryon Gracie');
+});
+
+test('adopting an existing username changes only the selected fighter and respects its public name', () => {
+  const state = loadState();
+  const selected = state.fighters[1];
+  state.selectedFighterId = selected.id;
+  const username = 'River Team';
+  const next = matchFighterToUsername(state, username, 100);
+  assert.equal(next.fighters[0], state.fighters[0]);
+  assert.deepEqual(next.fighters[1], { ...selected, name: username, publicAlias: selected.name, updatedAt: 100 });
+  const save = cloudRoster(playerProgress(next), { username, visibility: 'hidden' });
+  assert.equal(leaderboardStats(save).fighters[1].character, selected.name);
+  assert.equal(restoreRoster(save).fighters[1].name, username);
+  assert.equal(matchFighterToUsername(state, 'Double  Space', 100), state);
+  assert.equal(matchFighterToUsername(state, 'player@example.invalid', 100), state);
 });
 
 test('cloud saves preserve private names without publishing them in leaderboard data', () => {

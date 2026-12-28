@@ -18,13 +18,14 @@ const screens = {
   change: ['Change password', 'Update password'],
   account: ['Player account'],
   profile: ['Username & leaderboard', 'Save changes'],
+  rename: ['Change fighter name and username', 'Save changes'],
   emailStart: ['Account email', 'Send confirmation code'],
   emailConfirm: ['Verify your email', 'Confirm email'],
   deleteWarning: ['Delete account'],
   deleteAccount: ['Confirm deletion', 'Permanently delete account'],
 };
 
-export default function PlayerAccount({ account, Modal }) {
+export default function PlayerAccount({ account, Modal, fighterRename, clearRename }) {
   const trigger = useRef(null);
   const [host, setHost] = useState(null);
   const [view, setView] = useState(null);
@@ -36,7 +37,8 @@ export default function PlayerAccount({ account, Modal }) {
   const [error, setError] = useState('');
   const { user, recovery, syncError } = account;
   const forced = user?.mustChangePassword;
-  const page = account.invitation ? 'invite' : account.signup ? 'signup' : recovery ? 'reset' : forced ? 'change' : view;
+  const page = account.invitation ? 'invite' : account.signup ? 'signup' : recovery ? 'reset' : forced ? 'change'
+    : fighterRename ? 'rename' : view;
   const [title, action, intro] = screens[page] ?? [];
   const pending = sending || account.busy;
   const canEmail = account.emailDelivery && !account.emailPaused;
@@ -48,8 +50,10 @@ export default function PlayerAccount({ account, Modal }) {
   const newPassword = page === 'register' || page === 'change' || linkPassword;
   const playerName = user?.username || user?.email;
   const joined = Date.parse(user?.createdAt);
-  const changingName = page === 'profile' && identifier.trim() !== (user?.username ?? '');
-  const showEmail = visibility === 'email' && Boolean(user?.email);
+  const renaming = page === 'rename';
+  const changingName = renaming || (page === 'profile' && identifier.trim() !== (user?.username ?? ''));
+  const sharing = renaming ? user.visibility : visibility;
+  const showEmail = sharing === 'email' && Boolean(user?.email);
   const Icon = syncError ? CloudAlert : user ? UserRoundCheck : LogIn;
 
   // Keep the dialog outside the header's stacking context, inside the game theme.
@@ -95,13 +99,14 @@ export default function PlayerAccount({ account, Modal }) {
     if (sending) return;
     if (linkPassword) account.cancelRecovery();
     else if (forced) return logout();
+    if (renaming) clearRename();
     show(null);
   }
 
   function submit(event) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const address = identifier.trim();
+    const address = renaming ? fighterRename : identifier.trim();
     const password = data.get('password') ?? '';
     run(async () => {
       if (newPassword) {
@@ -121,15 +126,19 @@ export default function PlayerAccount({ account, Modal }) {
       } else if (page === 'forgot') {
         const result = await account.requestReset(address);
         show('login', result?.message || 'If the account exists, check your email for a reset link.');
-      } else if (page === 'profile') {
-        if ((address || user.username || visibility === 'username') && !usernamePattern.test(address)) {
+      } else if (page === 'profile' || renaming) {
+        if ((address || user.username || sharing === 'username') && !usernamePattern.test(address)) {
           throw new Error(usernameHint);
         }
         const result = await account.updateProfile({
-          username: address, visibility, confirmEmail: data.has('confirmEmail'),
+          username: address, visibility: sharing, confirmEmail: data.has('confirmEmail'),
           ...(showEmail && { displayEmail: user.email }),
           ...(changingName && { currentPassword: data.get('current') }),
         });
+        if (renaming) {
+          clearRename();
+          if (!result?.pending) return show(null);
+        }
         show('account', result?.pending
           ? 'Account updated. Your fighter changes still need to sync. Choose Retry sync below.'
           : 'Account updated.');
@@ -241,6 +250,14 @@ export default function PlayerAccount({ account, Modal }) {
               <input required type="text" name="confirm" autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={pending} />
             </label>
           </>}
+          {renaming && <>
+            <p>Your fighter name and sign-in username will both be <strong><bdi>{fighterRename}</bdi></strong>.</p>
+            <p>{sharing === 'username' ? 'This name will appear on the leaderboard.'
+              : 'Your username will stay hidden on the public leaderboard.'}</p>
+            <label>Current password
+              <input autoFocus type="password" name="current" autoComplete="current-password" required disabled={pending} />
+            </label>
+          </>}
           {page === 'profile' && user && <>
             <label>Username
               <input autoFocus type="text" name="username" autoComplete="username" autoCapitalize="none"
@@ -312,6 +329,7 @@ export default function PlayerAccount({ account, Modal }) {
             {page === 'login' && <LogIn size={18} />}
             {pending ? 'Please wait…' : action}
           </button>}
+          {renaming && <button type="button" className="account-link" disabled={pending} onClick={close}>Cancel</button>}
           {page === 'login' && <div className="account-links">
             <button type="button" disabled={pending} onClick={() => show(registrationPage)}>Create account</button>
             {!account.emailPaused && <button type="button" disabled={pending} onClick={() => show('forgot')}>Forgot password?</button>}

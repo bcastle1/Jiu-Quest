@@ -8,10 +8,16 @@ function publicLabel(alias, ...privateNames) {
   return label;
 }
 
-// An account rename targets a single fighter. A later manual rename opts
-// that fighter back into the ordinary, always-public fighter name.
+// Account settings only initiate a rename when the username changes.
 export function renameActiveFighter(state, previous, username, now) {
-  if (!username || username === previous || !usernamePattern.test(username)) return state;
+  if (username === previous) return state;
+  return matchFighterToUsername(state, username, now, previous);
+}
+
+// Profile can also adopt an existing username without changing the login.
+// Retain the fighter's public label when account names are private.
+export function matchFighterToUsername(state, username, now, previous) {
+  if (!username || !usernamePattern.test(username)) return state;
   const fighters = state.fighters.map(fighter => {
     if (fighter.id !== state.selectedFighterId) return fighter;
     const alias = fighter.publicAlias ?? fighter.name;
