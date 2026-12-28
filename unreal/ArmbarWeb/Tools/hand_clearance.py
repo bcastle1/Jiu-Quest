@@ -6,6 +6,24 @@ from library_motion import unit
 
 def clear_self_contacts(slug, palette):
     """Apply the final 24 fps contact adjustments in place."""
+    if slug == 'double-ankle-sweep':
+        # After releasing the ankles the left post must clear the rising
+        # knee, including the skin just inside the cuff. Keep the height,
+        # finger curl and palm angle while easing the post outward.
+        u = np.clip((np.arange(len(palette)) - 149.) / 13., 0., 1.)
+        delta = (u*u*(3.-2.*u))[:, None] * [.65, 4., 0.]
+        # Once the knee passes, follow the outside of the partner's
+        # sleeve, allowing room for both the lining and the outer drape.
+        v = np.clip((np.arange(len(palette)) - 160.) / 10., 0., 1.)
+        delta[:, 0] += 1.55 * v*v*(3.-2.*v)
+        # Taper the shift back to zero at the shoulder. Carry the three
+        # elbow controls with the forearm, leaving knee controls alone.
+        slope = delta / (46.30115 - 21.2012)
+        palette[:, 6, :, 0] += slope
+        palette[:, 6, :, 3] -= 21.2012 * slope
+        hand = [i for i in range(8, 29) if i not in CLOTH_SLOTS]
+        palette[:, :, :, 3][:, [7, 12, 16, 20, *hand]] += delta[:, None, :]
+        return
     if slug == 'rear-naked-choke':
         # Let the cuff slide back as the base of the thumb passes the hem.
         t = np.arange(70, 81)

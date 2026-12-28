@@ -42,7 +42,9 @@ export function mesh(name, { drape = false, select } = {}) {
     const center = [0, 1, 2].map(k =>
       v[indices[i]*13+k] + v[indices[i+1]*13+k] + v[indices[i+2]*13+k]);
     // Optional panel selection uses each triangle's bind-space centre in cm.
-    if (!select || select(center[0]/3, center[1]/3, center[2]/3)) faces.push({ i, center });
+    if (!select || select(center[0]/3, center[1]/3, center[2]/3, i, indices, v, joints)) {
+      faces.push({ i, center });
+    }
   }
   const order = new Uint32Array(indices.length);
   let end = 0;

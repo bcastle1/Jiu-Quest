@@ -39,24 +39,61 @@ test('palm turns stay continuous across catches and releases at 24 fps', () => {
   }
 });
 
-test('Americana catches the left wrist on the palm side of the curled right fingers', () => {
+test('Americana seats the palm and all four finger pads on the left wrist through the finish', () => {
   const m = sequence('take-americana-armlock');
-  const fingers = mesh('body', { select: x => x < -88 });
+  // Select the inward surface of each contact patch by its bind normal
+  // and skin weights. A single grazing fingertip used to pass this test.
+  const contact = bone => mesh('body', {
+    select(x, y, z, i, indices, vertices, joints) {
+      if (x > -73 || (bone === 32 && x < -81.5)) return false;
+      let nz = 0, weight = 0;
+      for (let k = i; k < i+3; k++) {
+        const p = indices[k];
+        nz += vertices[p*13+5];
+        for (let j = 0; j < 4; j++) {
+          if (joints[p*26+14+j] === bone) weight += vertices[p*13+9+j];
+        }
+      }
+      return nz/3 < -0.2 && weight/3 > 0.5;
+    },
+  });
+  const patches = [32, 35, 39, 47, 43].map(contact);
+  const labels = ['palm', 'index', 'middle', 'ring', 'little'];
   const wrist = mesh('body', { select: x => x > 65 && x < 76 });
   for (let f = 80; f < 120; f++) {
     const pose = m.subarray(f*134*12);
-    fingers.skin(pose);
     wrist.skin(pose);
-    assert.ok(touches(fingers, wrist, 1), `frame ${f} lost the wrist`);
-    // A brush with the back of the knuckles is also close. Project the
-    // wrist-to-wrist vector onto the right hand's inward normal (-Z).
+    for (const [i, patch] of patches.entries()) {
+      patch.skin(pose);
+      assert.ok(touches(patch, wrist, 0.4), `frame ${f} ${labels[i]} lost the wrist`);
+    }
+    // Check orientation separately. The wrist centres come closer
+    // together as the palm closes, so their spacing cannot measure grip.
     const point = (i, x) => x*pose[i] - 39.24*pose[i+1] + 142.54689*pose[i+2] + pose[i+3];
     let depth = 0;
     for (const row of [0, 4, 8]) {
       const right = 32*12 + row;
       depth -= (point(8*12+row, 70.64873) - point(right, -70.64872)) * pose[right+2];
     }
-    assert.ok(depth > 8, `frame ${f} caught the wrist with the back of the hand`);
+    assert.ok(depth > 0, `frame ${f} caught the wrist with the back of the hand`);
+  }
+});
+
+test('Double Ankle Sweep keeps the full left cuff and the wrist inside it clear of the rising knee', () => {
+  const slug = 'double-ankle-sweep';
+  const m = sequence('take-' + slug);
+  const pressure = sleeveContacts(table('Sleeve'), slug);
+  const volume = wristContacts(table('Wrist'), slug);
+  const pants = mesh('pants');
+  // The lining reaches x = 65.6 cm. Include the skin behind the opening
+  // where the knee used to graze the wrist during the post.
+  const wrist = mesh('body', { select: x => x > 62 });
+  const sleeve = mesh('jacket', { drape: true, select: (x, y, z) => x > 43 && z > 120 });
+  for (let row = 0; row < m.length; row += 134*12) {
+    const f = row / (134*12), pose = m.subarray(row);
+    for (const part of [pants, wrist, sleeve]) part.skin(pose, pressure[f]?.[0], volume[f]?.[0]);
+    assert.ok(!crosses(wrist, pants), `frame ${f} left wrist crossed pants`);
+    assert.ok(!crosses(sleeve, pants), `frame ${f} left sleeve crossed pants`);
   }
 });
 
