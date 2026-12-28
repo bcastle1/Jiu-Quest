@@ -399,6 +399,23 @@
 
 /* A long fighter name stays inside its chip. */
 .app-shell.jq-game .fighter-select > span { min-width: 0; }
+.active-rank { container: active-rank / inline-size; }
+.rank-belt-mark { display: none; }
+/* The account and audio controls leave different amounts of room here. */
+@container active-rank (width < 9.4em) {
+  .rank-belt-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container active-rank (5.7em <= width < 9.4em) {
+  .rank-belt-mark {
+    display: inline-block;
+    width: 1.2em;
+    height: .55em;
+    margin-right: .4em;
+    border-radius: 1px;
+    vertical-align: .05em;
+    box-shadow: inset -.32em 0 #14161a, 0 0 0 1px #5b6f84;
+  }
+}
 .app-shell.jq-game .fighter-select strong,
 .app-shell.jq-game .fighter-select small {
   display: block;
@@ -411,7 +428,6 @@
    and lost its right edge. Found in review. */
 @media (min-width: 981px) and (max-width: 1120px) {
   .app-shell.jq-game .player-track-select { min-width: 0; }
-  .app-shell.jq-game .fighter-select small { font-size: .73rem; }
 }
 
 /* At 980 pixels and below the tab bar is fixed over the page, and a browser

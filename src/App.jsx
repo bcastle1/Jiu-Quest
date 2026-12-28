@@ -1096,7 +1096,13 @@ function Header({
         <MiniPortrait fighter={fighter} beltStatus={beltStatus} />
         <span>
           <strong>{fighter.name}</strong>
-          <small>{rankLabel(beltStatus)}</small>
+          <small className="active-rank" title={rankLabel(beltStatus)}>
+            {beltStatus.stripes > 0 ? <>
+              <span className="rank-belt-name">{beltLabels[beltStatus.belt]} · </span>
+              <span className="rank-belt-mark" aria-hidden="true" style={{ backgroundColor: beltColors[beltStatus.belt] }} />
+              {stripeLabel(beltStatus.stripes)}
+            </> : beltLabels[beltStatus.belt]}
+          </small>
         </span>
         <select
           aria-label="Active fighter"
