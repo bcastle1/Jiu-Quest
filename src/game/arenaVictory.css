@@ -182,3 +182,74 @@
   .victory-technique { font-size: max(20px, 5.5cqw); }
   .victory-confetti { mask-image: none; }
 }
+
+/* Keep the modal above status notices, even on small screens. */
+body:has(.rank-celebration) { overflow: hidden; }
+.modal-backdrop:has(.rank-celebration) { z-index: 1001; }
+.app-shell.jq-game .modal.rank-celebration {
+  width: min(52rem, 100%);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+}
+.app-shell.jq-game .rank-celebration .close {
+  z-index: 1;
+  top: 8px;
+  right: 8px;
+  border-radius: 50%;
+  background: #0b1220bb;
+}
+/* The stripe tape sits at the bottom of the canvas in the final salute. */
+.rank-celebration .victory-cast canvas { mask-image: linear-gradient(black 96%, transparent); }
+.app-shell.jq-game .rank-celebration .arena-victory .victory-copy h2 {
+  padding: 0;
+  font-size: 5.2cqw;
+}
+.rank-lead {
+  display: block;
+  font: 500 max(16px, 2.4cqw)/1.3 system-ui;
+  text-transform: none;
+  letter-spacing: normal;
+  margin: 2cqw 0 .4cqw;
+}
+.rank-celebration .victory-copy h2 strong {
+  display: block;
+  font-size: 8.5cqw;
+}
+.rank-celebration .victory-copy h2 .new-stripe { font-size: 5.9cqw; }
+.rank-celebration .belt-rank { margin: 3cqw 0 1.4cqw; }
+.app-shell.jq-game .rank-celebration .belt-wrap { width: 10rem; height: 1.6rem; }
+.rank-celebration .belt-rank-bar { width: 40px; gap: 4px; padding-inline: 6px; }
+.rank-celebration .belt-rank-bar b { width: 5px; }
+.rank-recipient {
+  font-size: max(14px, 2cqw);
+  font-weight: 600;
+  color: #d3dfea;
+  overflow-wrap: anywhere;
+}
+.rank-celebration .victory-controls button { min-height: 44px; }
+.rank-celebration .victory-controls .rank-continue {
+  min-width: 9rem;
+  border-color: #ffe5a0;
+  background: linear-gradient(#ffdc8a, #ffbd44);
+  color: #1c150b;
+  font-size: 16px;
+  font-weight: 750;
+}
+.rank-celebration .victory-controls .rank-continue:hover { background: #ffe5a0; }
+@media (max-width: 564px) {
+  .app-shell.jq-game .modal.rank-celebration { width: min(100%, max(280px, 57dvh)); }
+}
+@container (max-width: 530px) {
+  .rank-celebration .victory-copy {
+    margin-top: 87cqw;
+    padding-top: 5cqw;
+    background: linear-gradient(transparent, #0a1423 5cqw);
+  }
+  .app-shell.jq-game .rank-celebration .arena-victory .victory-copy h2 { font-size: 9cqw; }
+  .rank-lead { margin: 3cqw 0 1cqw; }
+  .rank-celebration .victory-copy h2 strong { font-size: 14cqw; }
+  .rank-celebration .victory-copy h2 .new-stripe { font-size: 10cqw; }
+  .rank-celebration .belt-rank { margin: 4cqw 0 2cqw; }
+}

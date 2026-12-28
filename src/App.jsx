@@ -76,6 +76,8 @@ import {
 } from "./storage";
 import TrainingPositionReference from "./components/TrainingPositionReference.jsx";
 import ArenaFaceoff from "./components/ArenaFaceoff.jsx";
+import { Celebration } from "./components/ArenaVictory.jsx";
+import { prefersReducedMotion } from "./unreal/matchMoments.js";
 import { introductionCall } from './arena/matchCalls.js';
 import { useMatchAnnouncer } from './audio/useMatchAnnouncer.js';
 import { matchPoints, trainingPoints } from "./arena/bonuses.js";
@@ -332,6 +334,7 @@ function App({ account }) {
   }, [availability]);
   const { training: trainingMoves, arena: arenaMoves, insights: insightsMoves } = visibleMoves;
   const [trainingSession, setTrainingSession] = useState(null);
+  const [promotion, setPromotion] = useState(null);
   const lastMove = allMoves.find(move => move.id === trainingSession?.moveId);
   const selectedMove = preferredTechnique(trainingMoves, lastMove?.id ?? 'rear-naked-choke', lastMove?.belt ?? 'blue');
   const selectedBelt = selectedMove?.belt;
@@ -602,24 +605,6 @@ function App({ account }) {
     }));
   };
 
-  const updateProgress = (moveId, nextCount) => {
-    setStore((current) => ({
-      ...current,
-      fighters: current.fighters.map((item) =>
-        item.id === fighter.id
-          ? {
-              ...item,
-              progress: {
-                ...item.progress,
-                [moveId]: clampProgress(nextCount),
-              },
-              updatedAt: Date.now(),
-            }
-          : item,
-      ),
-    }));
-  };
-
   const createNewFighter = () => {
     if (roster.length >= MAX_FIGHTERS) { notify("Your roster is full. Remove a fighter before creating another.", "error"); return; }
     const next = createFighter({
@@ -652,12 +637,19 @@ function App({ account }) {
     notify(`${target.name} removed from your roster.`);
   };
 
-  const runTrainingTest = () => {
+  const runTrainingTest = (event) => {
     if (!selectedMove || selectedMove.id !== trainingSession?.moveId) return;
     const ratio = correctRatio(trainingOrder, selectedMove.steps);
     if (ratio === 1) {
-      const next = Math.min(50, (fighter.progress?.[selectedMove.id] ?? 0) + 1);
-      updateProgress(selectedMove.id, next);
+      const next = clampProgress((fighter.progress?.[selectedMove.id] ?? 0) + 1);
+      const progress = { ...fighter.progress, [selectedMove.id]: next };
+      updateFighter({ progress });
+      // Celebrate only the rep that earned the rank, never a loaded or switched fighter.
+      const earned = getBeltStatus({ progress });
+      if (earned.rank > beltStatus.rank) {
+        event.currentTarget.focus({ preventScroll: true });
+        setPromotion(earned.belt === beltStatus.belt ? "stripe" : "belt");
+      }
       setTrainingResult({
         tone: "success",
         title: next === 5 && arenaMoves.includes(selectedMove) && selectedMove.type !== 'basic' ? "Technique unlocked for combat." : "Clean rep logged.",
@@ -1009,6 +1001,10 @@ function App({ account }) {
       <button className="corner-admin" onClick={openAdmin}>
         Admin
       </button>
+
+      {promotion && (
+        <RankCelebration fighter={fighter} rank={beltStatus} promotion={promotion} onClose={() => setPromotion(null)} />
+      )}
 
       {adminGateOpen && (
         <Modal title="Admin Access" onClose={closeAdminGate}>
@@ -2412,6 +2408,30 @@ function RosterRank({ rank }) {
   return <small>{beltLabels[rank.belt]}{rank.stripes > 0 && <span className="roster-stripes">{stripeLabel(rank.stripes)}</span>}</small>;
 }
 
+function RankCelebration({ fighter, rank, promotion, onClose }) {
+  const { belt, stripes } = rank;
+  const newBelt = promotion === "belt";
+  const lead = newBelt || stripes === 1 ? "You’ve earned your" : "You’ve earned";
+  const award = newBelt ? beltLabels[belt] : stripes === 1 ? "first stripe" : "another stripe";
+  const title = `Congratulations! ${lead} ${award}!`;
+  return (
+    <Modal title={title} className="rank-celebration" hideTitle onClose={onClose}>
+      <Celebration athlete={fighter} belt={belt} stripes={stripes} side="fighter"
+        autoPlay={!prefersReducedMotion()} onContinue={onClose}>
+        <h2>
+          Congratulations!{" "}
+          <span className="rank-lead">{lead}</span>{" "}
+          <strong className={newBelt ? "new-belt" : "new-stripe"}>{award}!</strong>
+        </h2>
+        <Belt belt={belt} stripes={stripes} />
+        <div className="rank-recipient">
+          <bdi>{fighter.name}</bdi>{stripes > 0 && <> · {rankLabel(rank)}</>}
+        </div>
+      </Celebration>
+    </Modal>
+  );
+}
+
 function Belt({ belt, stripes = 0 }) {
   return (
     <span className={`belt-rank belt-${belt}`} role="img" aria-label={`${beltLabels[belt]}, ${stripes} stripe${stripes === 1 ? "" : "s"}`}>
@@ -2775,7 +2795,7 @@ function tabStopsIn(container) {
   );
 }
 
-function Modal({ title, children, onClose }) {
+function Modal({ title, children, onClose, className = "", hideTitle = false }) {
   const dialogRef = useRef(null);
   // The element that had focus when the dialog was asked for: the button that opened it.
   // It is read on the first render because React moves focus to the autoFocus field while
@@ -2851,11 +2871,11 @@ function Modal({ title, children, onClose }) {
 
   return (
     <div className="modal-backdrop" role="presentation">
-      <div ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={dialogRef} className={`modal ${className}`.trim()} role="dialog" aria-modal="true" aria-label={title}>
         <button className="icon-button close" onClick={onClose} aria-label="Close">
           <X size={18} />
         </button>
-        <h2>{title}</h2>
+        {!hideTitle && <h2>{title}</h2>}
         {children}
       </div>
     </div>

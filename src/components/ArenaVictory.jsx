@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RotateCcw, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { ChevronRight, RotateCcw, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { playAnnouncement } from '../audio/matchAnnouncer.js';
 import { victoryCall } from '../arena/matchCalls.js';
 import { studyLook } from '../unreal/studyCast.js';
@@ -16,8 +16,19 @@ function Confetti() {
   </div>;
 }
 
-export default function ArenaVictory({ athlete, belt, stripes, side, name, technique, moveId, autoPlay, voice, onVoiceChange }) {
-  const { winner, text, src, useDevice } = victoryCall({ name, side, moveId, technique });
+export default function ArenaVictory({ name, technique, moveId, ...props }) {
+  const announcement = victoryCall({ name, side: props.side, moveId, technique });
+  return (
+    <Celebration {...props} announcement={announcement}>
+      <h2><span className="victory-name" dir="auto">{announcement.winner}</span> <strong>Wins!</strong></h2>
+      <div className="victory-method">By submission</div>
+      <div className="victory-technique">{technique}</div>
+    </Celebration>
+  );
+}
+
+export function Celebration({ athlete, belt, stripes, side, autoPlay, children, onContinue, announcement, voice, onVoiceChange }) {
+  const { text, src, useDevice } = announcement ?? {};
   const look = studyLook(athlete, side);
   const canvas = useRef(null);
   const audio = useRef(null);
@@ -68,7 +79,7 @@ export default function ArenaVictory({ athlete, belt, stripes, side, name, techn
   }
 
   return (
-    <section className="arena-victory" data-winner={side} data-state={status} data-announcement={text} aria-label={text}>
+    <section className="arena-victory" data-winner={announcement && side} data-state={status} data-announcement={text} aria-label={text}>
       <div className="victory-scene" data-motion={animate && ready}>
         <Confetti key={replay} />
         <div className="victory-cast" aria-hidden="true">
@@ -78,20 +89,23 @@ export default function ArenaVictory({ athlete, belt, stripes, side, name, techn
         </div>
         <div className="victory-copy">
           <div className="victory-medal"><Trophy size={30} aria-hidden="true" strokeWidth={1.8} /></div>
-          <h2><span className="victory-name" dir="auto">{winner}</span> <strong>Wins!</strong></h2>
-          <div className="victory-method">By submission</div>
-          <div className="victory-technique">{technique}</div>
+          {children}
           <div className="victory-controls">
-            <button type="button" onClick={() => {
+            {onContinue && <button type="button" className="rank-continue" autoFocus onClick={onContinue}>
+              Continue <ChevronRight size={18} aria-hidden="true" />
+            </button>}
+            <button type="button" aria-label="Replay celebration" title="Replay celebration" onClick={() => {
               setStatus('loading');
               setReplay(count => count + 1);
               setBlocked(false);
-            }} disabled={!ready}><RotateCcw size={15} aria-hidden="true" />Replay celebration</button>
-            <button type="button" onClick={toggleVoice} aria-label="Victory announcer" aria-pressed={voice && !blocked}
-              title={voice && !blocked ? 'Mute victory announcer' : 'Hear victory announcement'}>
-              {voice && !blocked ? <Volume2 size={17} /> : <VolumeX size={17} />}
-            </button>
-            <audio ref={audio} preload="none" src={src} />
+            }} disabled={!ready}><RotateCcw size={onContinue ? 18 : 15} aria-hidden="true" />{!onContinue && 'Replay celebration'}</button>
+            {announcement && <>
+              <button type="button" onClick={toggleVoice} aria-label="Victory announcer" aria-pressed={voice && !blocked}
+                title={voice && !blocked ? 'Mute victory announcer' : 'Hear victory announcement'}>
+                {voice && !blocked ? <Volume2 size={17} /> : <VolumeX size={17} />}
+              </button>
+              <audio ref={audio} preload="none" src={src} />
+            </>}
           </div>
         </div>
       </div>

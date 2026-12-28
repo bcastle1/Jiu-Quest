@@ -1,0 +1,140 @@
+// Run with node tools/test_rank_celebration.mjs or set JIUQUEST_PREVIEW_URL to a release.
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+import { allMoves, promotionPaths } from '../src/data/curriculum.js';
+
+const address = process.env.JIUQUEST_PREVIEW_URL;
+const artifacts = process.env.JIUQUEST_BROWSER_ARTIFACTS;
+const server = address ? null : await createServer({
+  configFile: false, cacheDir: 'node_modules/.vite-rank-celebration', esbuild: { jsx: 'automatic' },
+  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
+});
+const move = allMoves.find(item => item.id === 'hip-toss');
+const fighter = { id: 'test', name: 'Alex', look: 'unreal', athleteFace: 'dean', giTop: '#b61f2b', giPants: '#b61f2b' };
+let browser;
+
+async function run(mobile, stripes) {
+  const belt = stripes === 0;
+  const label = (mobile ? 'phone' : 'desktop') + (belt ? '-belt' : '-stripe');
+  const rank = belt ? 'Blue Belt, 0 stripes' : `White Belt, ${stripes} stripe${stripes === 1 ? '' : 's'}`;
+  const award = belt ? 'your Blue Belt' : stripes === 1 ? 'your first stripe' : 'another stripe';
+  const threshold = Math.ceil(promotionPaths.blue.length * (belt ? 1 : stripes / 4));
+  const learned = promotionPaths.blue.filter(id => id !== move.id).slice(0, threshold - 1);
+  const progress = { ...Object.fromEntries(learned.map(id => [id, 5])), [move.id]: 4 };
+  const origin = address || 'http://127.0.0.1:' + server.httpServer.address().port;
+  const page = await browser.newPage({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block',
+    reducedMotion: mobile && belt ? 'reduce' : 'no-preference',
+  });
+  page.setDefaultTimeout(45000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  // One disposable guest save per scenario, with no writes or account requests to the live service.
+  await page.route('**/*', route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() !== 'GET') return route.abort();
+    if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 0, availability: {} } });
+    if (url.origin !== new URL(origin).origin || /\.(mp3|wav|ogg|m4a|jqm|flac|opus|aac|oga)$/i.test(url.pathname)) return route.abort();
+    return route.continue();
+  });
+  await page.addInitScript(save => {
+    if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify(save));
+  }, { selectedFighterId: fighter.id, gusStarterApplied: true, fighters: [{ ...fighter, progress }],
+    adminSettings: { music: { enabled: false } } });
+  await page.goto(origin, { waitUntil: 'domcontentloaded' });
+  const press = button => mobile ? button.tap() : button.click();
+  const dialog = page.locator('[role="dialog"].rank-celebration');
+  const controls = name => dialog.getByRole('button', { name, exact: true });
+  const cast = dialog.locator('.victory-cast canvas[data-ready="true"]');
+  const held = dialog.locator('.arena-victory[data-state="held"]');
+  const playing = dialog.locator('.arena-victory[data-state="playing"]');
+  const perform = page.getByRole('button', { name: 'Perform Technique', exact: true });
+  const reps = count => page.locator('.technique-head').getByText(count + '/50', { exact: true }).waitFor();
+  async function cleanRep(count) {
+    const cards = page.getByRole('list', { name: move.name + ' step order' }).getByRole('listitem');
+    for (const [target, step] of move.steps.entries()) {
+      const from = (await cards.locator('> p').allTextContents()).indexOf(step);
+      assert.ok(from >= target, step);
+      for (let i = from; i > target; i--) await press(cards.nth(i).getByRole('button', { name: /^Move step \d+ up:/ }));
+    }
+    await press(perform);
+    await reps(count);
+  }
+
+  await press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Training', exact: true }));
+  await press(page.locator('.move-row').filter({ has: page.getByText(move.name, { exact: true }) }));
+  await reps(4);
+  assert.equal(await dialog.count(), 0);
+  await cleanRep(5);
+  await dialog.waitFor();
+  assert.equal(await dialog.locator('h2').textContent(), `Congratulations! You’ve earned ${award}!`);
+  assert.equal(await dialog.locator('audio').count(), 0, 'No submission call during promotion');
+  assert.ok(await controls('Continue').evaluate(el => document.activeElement === el));
+  assert.equal(await dialog.locator('.belt-rank[role="img"]').getAttribute('aria-label'), rank);
+  assert.equal(await dialog.locator('.belt-rank-bar b').count(), stripes);
+  assert.ok((await dialog.textContent()).includes(fighter.name));
+  await controls('Close').waitFor();
+  if (!(mobile && belt)) await playing.waitFor();
+  await held.waitFor();
+  assert.equal(await cast.getAttribute('data-lead'), fighter.athleteFace);
+  // With a red gi, a large blue area on the rendered fighter can only be the new belt.
+  const pixels = await cast.evaluate(canvas => {
+    const sample = document.createElement('canvas');
+    sample.width = 160;
+    sample.height = 200;
+    const ctx = sample.getContext('2d');
+    ctx.drawImage(canvas, 0, 0, sample.width, sample.height);
+    const data = ctx.getImageData(0, 0, sample.width, sample.height).data;
+    let opaque = 0, blue = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 200) continue;
+      opaque++;
+      if (data[i + 2] > 90 && data[i + 2] > 1.5 * Math.max(data[i], data[i + 1])) blue++;
+    }
+    return { opaque, blue };
+  });
+  assert.ok(pixels.opaque > 500, 'The fighter is visible');
+  assert.equal(pixels.blue > 50, belt, label + ' blue pixels: ' + pixels.blue);
+  assert.ok(await dialog.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+  }), 'The promotion fits the viewport');
+  if (artifacts) await page.screenshot({ path: resolve(artifacts, 'rank-' + label + '.png') });
+  if (!mobile) {
+    await press(controls('Replay celebration'));
+    await playing.waitFor();
+    await held.waitFor();
+    await reps(5);
+    await press(controls('Continue'));
+  } else if (belt) await page.keyboard.press('Escape');
+  else await press(controls('Close'));
+  await dialog.waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.activeElement?.textContent.includes('Perform Technique'));
+  await cleanRep(6);
+  assert.equal(await dialog.count(), 0, 'Further reps do not repeat a promotion');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.rank-card .belt-rank').waitFor();
+  assert.equal(await page.locator('.rank-card .belt-rank').getAttribute('aria-label'), rank);
+  assert.equal(await dialog.count(), 0, 'Reloading a saved rank does not replay the celebration');
+  assert.deepEqual(errors, []);
+  console.log(label, rank, pixels);
+  await page.close();
+}
+
+try {
+  await server?.listen();
+  browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--mute-audio'],
+    channel: process.env.JIUQUEST_BROWSER_CHANNEL, executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE });
+  await run(false, 0);
+  await run(false, 3);
+  await run(true, 0);
+  await run(true, 1);
+} finally {
+  await browser?.close();
+  await server?.close();
+}
