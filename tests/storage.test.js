@@ -27,6 +27,31 @@ afterEach(() => {
   else globalThis.window = originalWindow;
 });
 
+test("legacy fighter and rival names are moderated without changing selections, records or accepted spellings", () => {
+  const state = loadState();
+  const first = { ...state.fighters[0], name: "Star F.u-C_k!" };
+  const second = { ...state.fighters[1], name: "Alex García" };
+  const rival = { ...state.npcs[0], name: "B!tch King" };
+  const legacy = { ...state, fighters: [first, second], npcs: [rival] };
+  values.set("jiuquest:v1", JSON.stringify(legacy));
+  for (const restored of [loadState(), playerState(legacy, legacy)]) {
+    const [safe, clean] = restored.fighters;
+    assert.equal(safe.name, "Challenger");
+    assert.equal(restored.selectedFighterId, first.id);
+    assert.equal(restored.npcs[0].name, "Challenger");
+    assert.equal(restored.npcs[0].id, rival.id);
+    assert.equal(clean.name, second.name);
+    assert.deepEqual(safe.progress, first.progress);
+    assert.equal(safe.wins, first.wins);
+    assert.equal(safe.earnedBelt, first.earnedBelt);
+  }
+  assert.ok(saveState(legacy).ok);
+  const saved = JSON.parse(values.get("jiuquest:v1"));
+  assert.equal(saved.fighters[0].name, "Challenger");
+  assert.equal(saved.npcs[0].name, "Challenger");
+  assert.equal(createFighter({ name: "Sh!t Box" }).name, "Challenger");
+});
+
 test("Gus is selected on first visit with ten playable techniques and a credited record", () => {
   const { fighters, selectedFighterId, adminSettings: { algorithm } } = loadState();
   const gus = fighters.find(fighter => fighter.id === selectedFighterId);

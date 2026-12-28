@@ -6,10 +6,11 @@ import { moveSurfaces } from '../src/moveAvailability.js';
 const catalog = Object.fromEntries(allMoves.map(move => [move.id, moveSurfaces]));
 const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'players.js', 'playerMail.js',
-  'handler.js', 'leaderboard.js', 'settingsStore.js', 'usernameModeration.js'].map(file => ({
+  'handler.js', 'leaderboard.js', 'settingsStore.js'].map(file => ({
   file, data: source('settings-service/' + file).replaceAll('../src/', './'),
 }));
 for (const file of ['arenaModes.js', 'beltProgress.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
+  'nameModeration.js',
   'unreal/athlete.js', 'unreal/athleteHeadOptions.js', 'unreal/athleteBody.js', 'unreal/athleteSkin.js', 'unreal/facialHair.js',
   'unreal/athletePresetFronts.json', 'unreal/athletePresetStanding.json', 'unreal/feminineBodyFaces.json',
   'unreal/animationSkinColors.json', 'unreal/shavedCrown.js', 'unreal/athleteScalps.json']) {

@@ -5,7 +5,7 @@ import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { emblemAssets, safeHexColor } from '../src/unreal/athlete.js';
-import { containsProfanity } from './usernameModeration.js';
+import { containsProfanity, safeFighterName } from '../src/nameModeration.js';
 
 const factors = Object.keys(defaultLeaderboardWeights);
 
@@ -54,7 +54,7 @@ export function publicFighterProfile(profile) {
 export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait, counts, profile }, weights) {
   // Keep older accounts accessible while hiding inappropriate public usernames.
   if (name && !name.includes('@') && containsProfanity(name)) name = null;
-  return { place, character, name, score, matches, wins, belt, stripes,
+  return { place, character: safeFighterName(character), name, score, matches, wins, belt, stripes,
     counts: scoreCounts(counts, weights, score),
     profile: publicFighterProfile(profile),
     portrait: savedAthleteAppearance(portrait ?? gusAppearance) };
@@ -90,7 +90,7 @@ function fighterStats(fighter) {
   const name = fighter.name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim();
   const stats = {
     fighterId: fighter.id,
-    character: name && !name.includes('@') ? name : 'Challenger',
+    character: name && !name.includes('@') ? safeFighterName(name) : 'Challenger',
     portrait: savedAthleteAppearance(fighter),
     profile: { ...uniform(fighter), cleanReps: 0, techniques: {} },
     rank, stripe: Math.max(0, earnedStripes - starter.earnedStripes),
