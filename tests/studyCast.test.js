@@ -54,6 +54,8 @@ test('a saved pair keeps distinct outfits, head settings and earned or assigned 
   const promoted = { ...fighter, progress: learned(lessons.length) };
   assert.deepEqual(studyLook(promoted).split('.').slice(4, 6), ['2368ff', '0']);
   promoted.progress['purple-omoplata'] = 5;
+  const firstAward = studyLook(promoted, 'fighter', { belt: 'blue', stripes: 0 });
+  assert.deepEqual(firstAward.split('.').slice(4, 6), ['2368ff', '0']);
   assert.deepEqual(studyLook(promoted).split('.').slice(4, 6), ['8b3ffc', '0']);
 });
 

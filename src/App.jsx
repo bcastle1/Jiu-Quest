@@ -51,7 +51,7 @@ import { Leaderboard } from './components/Leaderboard.jsx';
 import { usePlayerAccount } from './usePlayerAccount.js';
 import { rotoEdgeFirst } from './data/rotoEdge.js';
 import { isMoveVisible, preferredTechnique } from './moveAvailability.js';
-import { clampStripes, MAX_STRIPES } from './beltProgress.js';
+import { clampStripes, MAX_STRIPES, promotionAwards } from './beltProgress.js';
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
 import {
   clampProgress,
@@ -334,7 +334,7 @@ function App({ account }) {
   }, [availability]);
   const { training: trainingMoves, arena: arenaMoves, insights: insightsMoves } = visibleMoves;
   const [trainingSession, setTrainingSession] = useState(null);
-  const [promotion, setPromotion] = useState(null);
+  const [promotions, setPromotions] = useState([]);
   const lastMove = allMoves.find(move => move.id === trainingSession?.moveId);
   const selectedMove = preferredTechnique(trainingMoves, lastMove?.id ?? 'rear-naked-choke', lastMove?.belt ?? 'blue');
   const selectedBelt = selectedMove?.belt;
@@ -645,10 +645,10 @@ function App({ account }) {
       const progress = { ...fighter.progress, [selectedMove.id]: next };
       updateFighter({ progress });
       // Celebrate only the rep that earned the rank, never a loaded or switched fighter.
-      const earned = getBeltStatus({ progress });
-      if (earned.rank > beltStatus.rank) {
+      const awards = promotionAwards(beltStatus, getBeltStatus({ progress }));
+      if (awards.length) {
         event.currentTarget.focus({ preventScroll: true });
-        setPromotion(earned.belt === beltStatus.belt ? "stripe" : "belt");
+        setPromotions(awards);
       }
       setTrainingResult({
         tone: "success",
@@ -1002,8 +1002,8 @@ function App({ account }) {
         Admin
       </button>
 
-      {promotion && (
-        <RankCelebration fighter={fighter} rank={beltStatus} promotion={promotion} onClose={() => setPromotion(null)} />
+      {promotions.length > 0 && (
+        <RankCelebration fighter={fighter} rank={promotions[0]} onClose={() => setPromotions(queue => queue.slice(1))} />
       )}
 
       {adminGateOpen && (
@@ -2408,15 +2408,15 @@ function RosterRank({ rank }) {
   return <small>{beltLabels[rank.belt]}{rank.stripes > 0 && <span className="roster-stripes">{stripeLabel(rank.stripes)}</span>}</small>;
 }
 
-function RankCelebration({ fighter, rank, promotion, onClose }) {
+function RankCelebration({ fighter, rank, onClose }) {
   const { belt, stripes } = rank;
-  const newBelt = promotion === "belt";
+  const newBelt = stripes === 0;
   const lead = newBelt || stripes === 1 ? "You’ve earned your" : "You’ve earned";
   const award = newBelt ? beltLabels[belt] : stripes === 1 ? "first stripe" : "another stripe";
   const title = `Congratulations! ${lead} ${award}!`;
   return (
     <Modal title={title} className="rank-celebration" hideTitle onClose={onClose}>
-      <Celebration athlete={fighter} belt={belt} stripes={stripes} side="fighter"
+      <Celebration key={`${belt}-${stripes}`} athlete={fighter} belt={belt} stripes={stripes} side="fighter"
         autoPlay={!prefersReducedMotion()} onContinue={onClose}>
         <h2>
           Congratulations!{" "}

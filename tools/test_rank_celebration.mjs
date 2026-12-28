@@ -16,14 +16,35 @@ const move = allMoves.find(item => item.id === 'hip-toss');
 const fighter = { id: 'test', name: 'Alex', look: 'unreal', athleteFace: 'dean', giTop: '#b61f2b', giPants: '#b61f2b' };
 let browser;
 
-async function run(mobile, stripes) {
+// The red gi makes the rendered belt easy to identify. Blue and purple both
+// have a strong blue channel, but purple has more red than green.
+function beltPixels(canvas) {
+  const sample = document.createElement('canvas');
+  sample.width = 160;
+  sample.height = 200;
+  const ctx = sample.getContext('2d');
+  ctx.drawImage(canvas, 0, 0, sample.width, sample.height);
+  const data = ctx.getImageData(0, 0, sample.width, sample.height).data;
+  let opaque = 0, blue = 0, purple = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 200) continue;
+    opaque++;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    if (b > 90 && b > 1.5 * g && g > r) blue++;
+    if (b > 90 && b > 1.2 * r && r > 1.3 * g) purple++;
+  }
+  return { opaque, blue, purple };
+}
+
+async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
   const belt = stripes === 0;
-  const label = (mobile ? 'phone' : 'desktop') + (belt ? '-belt' : '-stripe');
+  const label = (mobile ? 'phone' : 'desktop') + (learnedOmoplata ? '-double-blue' : belt ? '-belt' : '-stripe');
   const rank = belt ? 'Blue Belt, 0 stripes' : `White Belt, ${stripes} stripe${stripes === 1 ? '' : 's'}`;
   const award = belt ? 'your Blue Belt' : stripes === 1 ? 'your first stripe' : 'another stripe';
   const threshold = Math.ceil(promotionPaths.blue.length * (belt ? 1 : stripes / 4));
   const learned = promotionPaths.blue.filter(id => id !== move.id).slice(0, threshold - 1);
   const progress = { ...Object.fromEntries(learned.map(id => [id, 5])), [move.id]: 4 };
+  if (learnedOmoplata) progress['purple-omoplata'] = 7;
   const origin = address || 'http://127.0.0.1:' + server.httpServer.address().port;
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
@@ -55,6 +76,8 @@ async function run(mobile, stripes) {
   const playing = dialog.locator('.arena-victory[data-state="playing"]');
   const perform = page.getByRole('button', { name: 'Perform Technique', exact: true });
   const reps = count => page.locator('.technique-head').getByText(count + '/50', { exact: true }).waitFor();
+  const savedProgress = () => page.evaluate(id => JSON.parse(localStorage.getItem('jiuquest:v1'))
+    .fighters.find(item => item.id === id).progress, fighter.id);
   async function cleanRep(count) {
     const cards = page.getByRole('list', { name: move.name + ' step order' }).getByRole('listitem');
     for (const [target, step] of move.steps.entries()) {
@@ -70,6 +93,7 @@ async function run(mobile, stripes) {
   await press(page.locator('.move-row').filter({ has: page.getByText(move.name, { exact: true }) }));
   await reps(4);
   assert.equal(await dialog.count(), 0);
+  const afterFifth = { ...await savedProgress(), [move.id]: 5 };
   await cleanRep(5);
   await dialog.waitFor();
   assert.equal(await dialog.locator('h2').textContent(), `Congratulations! You’ve earned ${award}!`);
@@ -82,30 +106,36 @@ async function run(mobile, stripes) {
   if (!(mobile && belt)) await playing.waitFor();
   await held.waitFor();
   assert.equal(await cast.getAttribute('data-lead'), fighter.athleteFace);
-  // With a red gi, a large blue area on the rendered fighter can only be the new belt.
-  const pixels = await cast.evaluate(canvas => {
-    const sample = document.createElement('canvas');
-    sample.width = 160;
-    sample.height = 200;
-    const ctx = sample.getContext('2d');
-    ctx.drawImage(canvas, 0, 0, sample.width, sample.height);
-    const data = ctx.getImageData(0, 0, sample.width, sample.height).data;
-    let opaque = 0, blue = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] < 200) continue;
-      opaque++;
-      if (data[i + 2] > 90 && data[i + 2] > 1.5 * Math.max(data[i], data[i + 1])) blue++;
-    }
-    return { opaque, blue };
-  });
+  const pixels = await cast.evaluate(beltPixels);
   assert.ok(pixels.opaque > 500, 'The fighter is visible');
   assert.equal(pixels.blue > 50, belt, label + ' blue pixels: ' + pixels.blue);
+  assert.deepEqual(await savedProgress(), afterFifth, 'Showing the promotion preserves all earned reps');
   assert.ok(await dialog.evaluate(el => {
     const r = el.getBoundingClientRect();
     return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
   }), 'The promotion fits the viewport');
   if (artifacts) await page.screenshot({ path: resolve(artifacts, 'rank-' + label + '.png') });
-  if (!mobile) {
+  console.log(label, rank, pixels);
+  const finalRank = learnedOmoplata ? 'Purple Belt, 0 stripes' : rank;
+  if (learnedOmoplata) {
+    // One clean rep completes both paths. Closing Blue advances the ceremony
+    // without another rep and without rolling the saved rank back to Blue.
+    assert.ok(pixels.blue > pixels.purple, 'The first celebration shows the blue belt');
+    await press(controls(mobile ? 'Continue' : 'Close'));
+    await dialog.getByRole('img', { name: finalRank, exact: true }).waitFor();
+    assert.equal(await dialog.locator('h2').textContent(), 'Congratulations! You’ve earned your Purple Belt!');
+    if (!mobile) await playing.waitFor();
+    await held.waitFor();
+    assert.equal(await cast.getAttribute('data-lead'), fighter.athleteFace);
+    const next = await cast.evaluate(beltPixels);
+    assert.ok(next.purple > 50 && next.purple > next.blue, 'The next celebration shows the purple belt');
+    assert.deepEqual(await savedProgress(), afterFifth, 'Advancing to Purple does not change the save');
+    const purpleLabel = label.replace('double-blue', 'double-purple');
+    if (artifacts) await page.screenshot({ path: resolve(artifacts, 'rank-' + purpleLabel + '.png') });
+    console.log(purpleLabel, finalRank, next);
+    if (mobile) await page.keyboard.press('Escape');
+    else await press(controls('Continue'));
+  } else if (!mobile) {
     await press(controls('Replay celebration'));
     await playing.waitFor();
     await held.waitFor();
@@ -115,14 +145,16 @@ async function run(mobile, stripes) {
   else await press(controls('Close'));
   await dialog.waitFor({ state: 'detached' });
   await page.waitForFunction(() => document.activeElement?.textContent.includes('Perform Technique'));
-  await cleanRep(6);
-  assert.equal(await dialog.count(), 0, 'Further reps do not repeat a promotion');
+  if (!learnedOmoplata) {
+    await cleanRep(6);
+    assert.equal(await dialog.count(), 0, 'Further reps do not repeat a promotion');
+  }
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('.rank-card .belt-rank').waitFor();
-  assert.equal(await page.locator('.rank-card .belt-rank').getAttribute('aria-label'), rank);
+  assert.equal(await page.locator('.rank-card .belt-rank').getAttribute('aria-label'), finalRank);
+  if (learnedOmoplata) assert.deepEqual(await savedProgress(), afterFifth);
   assert.equal(await dialog.count(), 0, 'Reloading a saved rank does not replay the celebration');
   assert.deepEqual(errors, []);
-  console.log(label, rank, pixels);
   await page.close();
 }
 
@@ -134,6 +166,8 @@ try {
   await run(false, 3);
   await run(true, 0);
   await run(true, 1);
+  await run(false, 0, { learnedOmoplata: true });
+  await run(true, 0, { learnedOmoplata: true });
 } finally {
   await browser?.close();
   await server?.close();

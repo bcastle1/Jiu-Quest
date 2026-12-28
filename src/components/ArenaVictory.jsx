@@ -29,7 +29,7 @@ export default function ArenaVictory({ name, technique, moveId, ...props }) {
 
 export function Celebration({ athlete, belt, stripes, side, autoPlay, children, onContinue, announcement, voice, onVoiceChange }) {
   const { text, src, useDevice } = announcement ?? {};
-  const look = studyLook(athlete, side);
+  const look = studyLook(athlete, side, { belt, stripes });
   const canvas = useRef(null);
   const audio = useRef(null);
   const [replay, setReplay] = useState(0);

@@ -35,14 +35,15 @@ function studyHead(fighter) {
 const hex = (color, fallback) => safeHexColor(color, fallback).slice(1);
 
 // Only catalog ids, colours and the stripe count cross into the viewer.
-export function studyLook(fighter, side = 'fighter') {
+export function studyLook(fighter, side = 'fighter', displayRank) {
   const defaults = side === 'opponent' ? pilot.opponent : pilot.fighter;
   const athlete = fighter ?? defaults;
   const { face, hair, beard, skin, hairColor } = studyHead(athlete);
   const baseSkin = animationSkinTone(face);
   const emblem = athlete.emblem ?? defaults.emblem;
   const patch = customizationOptions.emblems.includes(emblem) ? emblem : 'none';
-  const rank = side === 'fighter' && athlete.progress ? getBeltStatus(athlete) : athlete;
+  // The celebration may be showing an earlier belt earned on the same rep.
+  const rank = displayRank ?? (side === 'fighter' && athlete.progress ? getBeltStatus(athlete) : athlete);
   const belt = Object.hasOwn(beltColors, rank.belt) ? beltColors[rank.belt] : beltColors.white;
   const stripes = Number.isFinite(rank.stripes) ? Math.max(0, Math.min(4, Math.trunc(rank.stripes))) : 0;
   return [

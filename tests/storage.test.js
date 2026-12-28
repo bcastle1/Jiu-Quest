@@ -6,6 +6,7 @@ import {
 } from "../src/storage.js";
 import { starterCreditFor, starterCredits } from "../src/starterCredits.js";
 import { allMoves, promotionPaths, trainingStartPositions } from "../src/data/curriculum.js";
+import { promotionAwards } from "../src/beltProgress.js";
 import { isMoveVisible, moveSurfaces, visibleBlueProgress } from "../src/moveAvailability.js";
 import { matchPoints, trainingPoints } from "../src/arena/bonuses.js";
 
@@ -50,6 +51,26 @@ test("Gus is selected on first visit with ten playable techniques and a credited
   assert.equal(trainingPoints(gus.progress["double-ankle-sweep"], algorithm), 6);
 });
 
+test("the last blue technique earns blue first, then purple if Omoplata was learned early", () => {
+  const progress = Object.fromEntries(promotionPaths.blue.map(id => [id, 5]));
+  progress["hip-toss"] = 4;
+  const status = () => getBeltStatus({ progress });
+  const white = status();
+  progress["hip-toss"] = 5;
+  const blue = status();
+  assert.deepEqual(promotionAwards(white, blue), [{ belt: "blue", stripes: 0 }]);
+  progress["hip-toss"] = 4;
+  progress["purple-omoplata"] = 5;
+  const early = status();
+  assert.deepEqual(promotionAwards(white, early), []);
+  progress["hip-toss"] = 5;
+  const purple = status();
+  assert.deepEqual(promotionAwards(early, purple), [{ belt: "blue", stripes: 0 }, { belt: "purple", stripes: 0 }]);
+  assert.deepEqual(promotionAwards(blue, purple), [{ belt: "purple", stripes: 0 }]);
+  assert.deepEqual(promotionAwards(purple, purple), []);
+  assert.deepEqual(promotionAwards(purple, white), []);
+});
+
 test("later paths award their own quarters and stop after the final belt", (t) => {
   for (const belt of ["blue", "purple", "brown", "black"]) {
     t.mock.property(promotionPaths, belt, Array.from({ length: 4 }, (_, i) => belt + i));
@@ -60,6 +81,10 @@ test("later paths award their own quarters and stop after the final belt", (t) =
       const status = getBeltStatus({ progress });
       assert.deepEqual([status.belt, status.stripes, status.target, status.nextThreshold], [current, i, target, i + 1]);
       progress[target + i] = 5;
+      const awards = promotionAwards(status, getBeltStatus({ progress }));
+      if (i < 3) assert.deepEqual(awards, [{ belt: current, stripes: i + 1 }]);
+      else if (target === "brown") assert.deepEqual(awards, [{ belt: "brown", stripes: 0 }, { belt: "brown", stripes: 1 }]);
+      else assert.deepEqual(awards, [{ belt: target, stripes: 0 }]);
     }
   }
   const final = getBeltStatus({ progress });
