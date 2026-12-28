@@ -3,6 +3,7 @@ import { BLUE_BELT_REQUIREMENT, starterCreditFor, starterCredits } from '../src/
 import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { emblemAssets, safeHexColor } from '../src/unreal/athlete.js';
 
 const factors = Object.keys(defaultLeaderboardWeights);
 
@@ -20,10 +21,38 @@ export function scoreCounts(counts, weights, score) {
   return Number.isSafeInteger(total) && total === score ? result : null;
 }
 
+function uniform({ giTop, giPants, emblem }) {
+  return {
+    giTop: safeHexColor(giTop), giPants: safeHexColor(giPants),
+    emblem: typeof emblem === 'string' && Object.hasOwn(emblemAssets, emblem) ? emblem : 'none',
+  };
+}
+
+const validReps = value => Number.isInteger(value) && value >= 0 && value <= 50;
+
+// Rebuild the public fields even for cached rows. Reps below the learning
+// threshold contribute to the total without revealing partially learned moves.
+export function publicFighterProfile(profile) {
+  const { cleanReps, techniques } = profile ?? {};
+  if (!Number.isSafeInteger(cleanReps) || !techniques || typeof techniques !== 'object' || Array.isArray(techniques)) return null;
+  const learned = {};
+  let total = 0;
+  for (const { id } of allMoves) {
+    const reps = techniques[id];
+    if (!validReps(reps) || reps < 5) continue;
+    learned[id] = reps;
+    total += reps;
+  }
+  const unlearned = allMoves.length - Object.keys(learned).length;
+  if (cleanReps < total || cleanReps > total + 4 * unlearned) return null;
+  return { ...uniform(profile), cleanReps, techniques: learned };
+}
+
 // Keep private roster keys and account IDs out of public standings.
-export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait, counts }, weights) {
+export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait, counts, profile }, weights) {
   return { place, character, name, score, matches, wins, belt, stripes,
     counts: scoreCounts(counts, weights, score),
+    profile: publicFighterProfile(profile),
     portrait: savedAthleteAppearance(portrait ?? gusAppearance) };
 }
 
@@ -60,6 +89,7 @@ function fighterStats(fighter) {
     fighterId: fighter.id,
     character: name && !name.includes('@') ? name : 'Challenger',
     portrait: savedAthleteAppearance(fighter),
+    profile: { ...uniform(fighter), cleanReps: 0, techniques: {} },
     rank, stripe: Math.max(0, rank - steps(credit?.progress)), belt: rank === 4 ? 1 : 0,
     match: 0, win: 0, traditional: 0, legendary: 0, rep: 0, learned: 0, mastered: 0,
   };
@@ -71,7 +101,12 @@ function fighterStats(fighter) {
     stats.legendary = fighter.winsByMode?.legendary ?? 0;
   }
   for (const { id } of allMoves) {
-    const reps = fighter.progress[id] ?? 0;
+    const reps = fighter.progress[id];
+    if (!validReps(reps) || !reps) continue;
+    // The profile shows the fighter's full repertoire, including starter
+    // techniques. Only the score subtracts the original training credits.
+    stats.profile.cleanReps += reps;
+    if (reps >= 5) stats.profile.techniques[id] = reps;
     const start = credit?.progress[id] ?? 0;
     stats.rep += Math.max(0, reps - start);
     if (reps >= 5 && start < 5) stats.learned++;

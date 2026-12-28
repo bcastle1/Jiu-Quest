@@ -5,6 +5,8 @@ import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { defaultLeaderboardWeights as weights } from '../src/leaderboardWeights.js';
+import { allMoves } from '../src/data/curriculum.js';
+import { starterCredits } from '../src/starterCredits.js';
 
 const portraits = [
   { athleteFace: 'tuya' },
@@ -24,6 +26,21 @@ const countsByFighter = [
     ...zero, stripe: 2, match: 47 - index, win: 24 - index, traditional: 8, legendary: 4, rep: 90, learned: 18,
   })),
 ];
+
+// Match the training counts on each standing. The starter's actual training
+// appears in the profile even though those reps do not count toward points.
+const moveIds = [...new Set(['double-leg-takedown', 'rear-naked-choke', 'hip-toss',
+  ...allMoves.filter(move => move.belt === 'blue' && !move.preview).map(move => move.id)])];
+const profiles = countsByFighter.map((counts, index) => {
+  const techniques = index === 1 ? starterCredits.gus.progress : Object.fromEntries(
+    moveIds.slice(0, counts.learned).map((id, n) => [id, n < counts.mastered ? 50 : 5]));
+  const extra = counts.rep - counts.learned * 5 - counts.mastered * 45;
+  if (extra) techniques['trap-roll-escape'] += extra;
+  return {
+    giTop: index % 2 ? '#112a58' : '#f8fbff', giPants: '#151922', emblem: index % 2 ? 'wave' : 'lion',
+    cleanReps: Object.values(techniques).reduce((sum, reps) => sum + reps, 0), techniques,
+  };
+});
 
 const server = await createServer({
   define: { 'import.meta.env.VITE_PLAYER_ACCOUNTS': JSON.stringify('true') },
@@ -68,7 +85,7 @@ try {
         const rows = countsByFighter.map((counts, index) => ({
           place: index + 1, character: fighters[index], name: 'challenger' + (index + 1),
           portrait: portraits[index], belt: counts.belt ? 'blue' : 'white', stripes: index === 1 ? 1 : counts.stripe % 4,
-          matches: counts.match, wins: counts.win, counts,
+          matches: counts.match, wins: counts.win, counts, profile: profiles[index],
           score: Object.keys(weights).reduce((sum, key) => sum + counts[key] * weights[key], 0),
         }));
         // Two of this player's fighters reach the top 10. A different player
@@ -77,7 +94,8 @@ try {
         if (registered) for (const row of owned) row.name = session.user[session.user.visibility] ?? null;
         const roster = signedIn ? owned.map((row, index) => ({
           ...row, fighterId: 'private-fighter-' + index, active: row.place === place,
-          ...((unscored || !row.place) && { place: null, score: 0, matches: 0, wins: 0, counts: zero, belt: 'white', stripes: 0 }),
+          ...((unscored || !row.place) && { place: null, score: 0, matches: 0, wins: 0, counts: zero, belt: 'white', stripes: 0,
+            profile: { ...row.profile, cleanReps: 0, techniques: {} } }),
         })) : [];
         const current = roster.find(row => row.active);
         const self = current && { ...current };
@@ -139,17 +157,53 @@ try {
     const active = board.locator('tr[data-active="true"]');
     const top = board.locator('.leaderboard-leaders');
     const outside = board.locator('.leaderboard-roster');
+    async function checkDialogFit(dialog) {
+      assert.ok(await dialog.evaluate(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
+          && node.scrollWidth <= node.clientWidth;
+      }), 'Dialog fits the viewport at ' + width + 'px');
+    }
+    async function checkFighterProfile(row, index, target, empty = false) {
+      const score = await row.locator('button.leaderboard-score').innerText();
+      await row.locator('button.leaderboard-profile-link .leaderboard-' + target).click();
+      const dialog = page.locator('dialog.fighter-profile-dialog[open]');
+      const athlete = dialog.locator('.unreal-athlete.is-ready');
+      await athlete.waitFor();
+      const box = await athlete.boundingBox();
+      assert.ok(box.height > box.width * 1.5, 'Full athlete is visible');
+      assert.equal((await athlete.getAttribute('data-head')).split('/')[0], portraits[index].athleteFace);
+      await dialog.getByText(fighters[index], { exact: true }).waitFor();
+      assert.ok((await dialog.locator('.fighter-profile-score').innerText()).includes(score + ' points'));
+      await checkDialogFit(dialog);
+      const counts = empty ? zero : countsByFighter[index];
+      const techniques = empty ? {} : profiles[index].techniques;
+      const reps = Object.values(techniques);
+      const stats = {
+        matches: counts.match, wins: counts.win, losses: counts.match - counts.win,
+        cleanReps: empty ? 0 : profiles[index].cleanReps,
+        learned: reps.filter(n => n >= 5).length, mastered: reps.filter(n => n >= 50).length,
+      };
+      const stat = key => dialog.locator('[data-stat="' + key + '"] dd').innerText();
+      for (const [key, value] of Object.entries(stats)) assert.equal(await stat(key), String(value), key);
+      if (counts.match) assert.ok(Math.abs(parseFloat(await stat('winRate')) - counts.win * 100 / counts.match) <= .5);
+      const shown = await dialog.locator('[data-technique]').evaluateAll(nodes =>
+        nodes.map(node => node.dataset.technique + '/' + node.dataset.level).sort());
+      const expected = Object.entries(techniques).filter(([, n]) => n >= 5)
+        .map(([id, n]) => id + (n >= 50 ? '/mastered' : '/learned')).sort();
+      assert.deepEqual(shown, expected, 'Each learned or mastered technique appears exactly once');
+      assert.ok(!await dialog.evaluate(node => node.outerHTML.includes('private-fighter-')));
+      if (target === 'face') await page.keyboard.press('Escape');
+      else await dialog.getByRole('button', { name: 'Close fighter profile' }).click();
+      await dialog.waitFor({ state: 'hidden' });
+    }
     async function checkBreakdown(row, counts, total, escape = false) {
       const score = row.locator('button.leaderboard-score');
       assert.equal(await score.innerText(), total);
       await score.click();
       const dialog = page.locator('dialog.score-breakdown[open]');
       await dialog.waitFor();
-      assert.ok(await dialog.evaluate(node => {
-        const rect = node.getBoundingClientRect();
-        return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
-          && node.scrollWidth <= node.clientWidth;
-      }), 'Score breakdown fits the viewport at ' + width + 'px');
+      await checkDialogFit(dialog);
       const factors = dialog.locator('[data-factor]');
       assert.equal(await factors.count(), 9);
       for (const [key, weight] of Object.entries(weights)) {
@@ -194,6 +248,8 @@ try {
     assert.equal(await rank(1).innerText(), 'Blue Belt · 0 stripes');
     assert.equal(await rank(2).innerText(), 'White Belt · 1 stripe');
     assert.equal(await rank(4).locator('.leaderboard-belt i').count(), 3);
+    await checkFighterProfile(top.locator('tr[data-place="1"]'), 0, 'face');
+    await checkFighterProfile(top.locator('tr[data-place="2"]'), 1, 'name');
     await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,715', true);
     await checkBreakdown(top.locator('tr[data-place="2"]'), countsByFighter[1], '1,800');
     if (process.env.JQ_LEADERBOARD_SHOTS) {
@@ -225,6 +281,8 @@ try {
     await active.getByText('player7', { exact: true }).waitFor();
     assert.equal(await mine.count(), 4);
     assert.equal(await active.getAttribute('data-place'), String(place));
+    // The owner's Gus and the Gus at #2 have different faces and records.
+    await checkFighterProfile(active, place - 1, 'face');
     await checkBreakdown(active, countsByFighter[place - 1], place === 7 ? '1,650' : '1,550');
     assert.equal(await top.locator('tr').count(), 10);
     assert.deepEqual(await top.locator('tr[data-mine="true"] .leaderboard-place').allTextContents(), ['1', '7']);
@@ -240,6 +298,7 @@ try {
     assert.equal(await top.count(), 0);
     assert.deepEqual(await outside.locator('.leaderboard-score').allTextContents(), ['0', '0', '0', '0']);
     await active.getByText('Unranked').waitFor();
+    await checkFighterProfile(active, place - 1, 'name', true);
     await checkBreakdown(active, zero, '0', true);
     assert.ok(!(await board.innerText()).includes('#0'));
     unscored = false;

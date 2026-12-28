@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leaderboardStats, scoreCounts, validRecord } from '../settings-service/leaderboard.js';
+import { leaderboardStats, publicFighterProfile, scoreCounts, validRecord } from '../settings-service/leaderboard.js';
 import { defaultLeaderboardWeights as weights } from '../src/leaderboardWeights.js';
-import { moves } from '../src/data/curriculum.js';
+import { allMoves, moves } from '../src/data/curriculum.js';
 import {
-  clearedProgress, createFighter, getBeltStatus, loadState, savedAthleteAppearance, withMatchResult,
+  clearedProgress, createFighter, customizationOptions, getBeltStatus, loadState, savedAthleteAppearance, withMatchResult,
 } from '../src/storage.js';
 
 const rowsFor = (...fighters) => leaderboardStats({ fighters, selectedFighterId: fighters[0].id }).fighters;
@@ -136,9 +136,66 @@ test('public portraits include only normalized head choices, including for class
     const stats = statsFor(fighter);
     assert.deepEqual(stats.portrait, savedAthleteAppearance(appearance));
     assert.doesNotMatch(JSON.stringify(stats), /example\.invalid/);
-    assert.deepEqual(Object.keys(stats).sort(), ['fighterId', 'character', 'rank', 'portrait', ...Object.keys(weights)].sort());
+    assert.deepEqual(Object.keys(stats).sort(), ['fighterId', 'character', 'rank', 'portrait', 'profile', ...Object.keys(weights)].sort());
     assert.equal(stats.rank, 0, 'rank comes from earned progress');
   }
+});
+
+test('profiles show each fighter’s actual techniques and full reps without counting starter gifts as points', () => {
+  const [gus, ryon] = loadState().fighters;
+  const [first, second] = rowsFor(gus, ryon);
+  assert.deepEqual([points(first), points(second)], [0, 0]);
+  assert.equal(first.profile.cleanReps, 300);
+  assert.equal(Object.keys(first.profile.techniques).length, 10);
+  assert.equal(first.profile.techniques['hip-toss'], 35);
+  assert.equal(first.profile.techniques['double-leg-takedown'], 50);
+  assert.deepEqual(second.profile.techniques, { 'establish-clinch': 5, 'trap-roll-escape': 5 });
+  assert.equal(second.profile.cleanReps, 17, 'the remaining seven partial reps contribute only to the total');
+  ryon.progress['take-the-back-mount'] = 5;
+  const [trained, reset] = rowsFor(ryon, { ...gus, ...clearedProgress() });
+  assert.equal(trained.profile.cleanReps, 18);
+  assert.equal(trained.profile.techniques['take-the-back-mount'], 5);
+  assert.equal(points(trained), 16, 'only one new rep and the learned bonus count');
+  assert.deepEqual(reset.profile, { giTop: gus.giTop, giPants: gus.giPants, emblem: 'lion', cleanReps: 0, techniques: {} });
+});
+
+test('profiles accept custom hex colors and only catalog techniques at their actual learned rep counts', () => {
+  const fighter = createFighter({
+    giTop: '#Af310D', giPants: '#403abC', emblem: 'mountain',
+    progress: { 'basic-tackle': 4, 'hip-toss': 5, 'double-leg-takedown': 50, 'unknown-lesson': 50 },
+  });
+  const profile = statsFor(fighter).profile;
+  assert.deepEqual(profile, {
+    giTop: '#af310d', giPants: '#403abc', emblem: 'mountain', cleanReps: 59,
+    techniques: { 'hip-toss': 5, 'double-leg-takedown': 50 },
+  });
+  for (const emblem of customizationOptions.emblems) {
+    assert.equal(publicFighterProfile({ ...profile, emblem }).emblem, emblem);
+  }
+  const mastered = Object.fromEntries(allMoves.map(({ id }) => [id, 50]));
+  const full = statsFor(createFighter({ progress: mastered })).profile;
+  assert.deepEqual(full.techniques, mastered);
+  assert.equal(full.cleanReps, allMoves.length * 50);
+  assert.deepEqual(publicFighterProfile(full), full);
+});
+
+test('cached profiles omit private fields, bogus assets and unlearned or invalid techniques', () => {
+  const untrusted = {
+    giTop: 'url(https://example.invalid)', giPants: ['#112233'], emblem: 'constructor',
+    cleanReps: 9, fighterId: 'private', email: 'private@example.invalid', progress: { 'hip-toss': 50 },
+    techniques: {
+      'hip-toss': 5, 'basic-punch': 4, 'basic-kick': '9', 'basic-tackle': 50.5,
+      'double-leg-takedown': 51, 'rear-naked-choke': -5, 'private-notes': 50,
+    },
+  };
+  const expected = { giTop: '#f8fbff', giPants: '#f8fbff', emblem: 'none', cleanReps: 9, techniques: { 'hip-toss': 5 } };
+  assert.deepEqual(publicFighterProfile(untrusted), expected);
+  assert.deepEqual(statsFor({ ...createFighter(), ...untrusted, progress: untrusted.techniques }).profile, expected);
+  const invalid = [
+    null, undefined, {}, { cleanReps: 0 }, { ...expected, techniques: [] },
+    ...[-1, 0, 4, 5.1, '9', 5 + (allMoves.length - 1) * 4 + 1].map(cleanReps => ({ ...expected, cleanReps })),
+  ];
+  for (const value of invalid) assert.equal(publicFighterProfile(value), null);
 });
 
 test('stripes and belt bonuses track in-game promotion and retain all earned stripes', () => {

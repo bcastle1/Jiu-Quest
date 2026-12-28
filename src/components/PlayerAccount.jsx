@@ -258,7 +258,7 @@ export default function PlayerAccount({ account, Modal }) {
                 {user.email && <option value="email">Fighter and email address</option>}
               </select>
             </label>
-            <small>This setting applies to every fighter in your roster. Each top 10 fighter shows their own portrait, name, belt, stripes and score.</small>
+            <small>This setting applies to every fighter in your roster. Anyone can view a top 10 fighter’s character, rank, stats, score and learned and mastered techniques.</small>
             {showEmail && <>
               <p className="account-public-warning">Anyone visiting JiuQuest will see {user.email} alongside each of your fighters in the top 10.</p>
               {user.visibility !== 'email' && <label className="account-public-confirm">
@@ -299,7 +299,7 @@ export default function PlayerAccount({ account, Modal }) {
             </label>
           </>}
           {(registering || page === 'invite') && <p>
-            Each fighter ranks separately. The public top 10 shows each fighter’s portrait, name, belt, stripes and score.
+            Each fighter ranks separately. The public top 10 shows each fighter’s name, full character, rank, stats, score and learned and mastered techniques.
             {page === 'register' ? ' It also shows your username by default. Hide it anytime in Account.' :
               ' Your email stays private unless you choose to show it in Account.'}
           </p>}

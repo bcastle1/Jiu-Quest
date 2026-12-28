@@ -48,6 +48,33 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: .75rem;
 }
+.leaderboard-profile-link, .leaderboard-profile-summary {
+  background: none;
+  padding: 0;
+  border: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.leaderboard-profile-link {
+  width: 100%;
+  border-radius: var(--jq-r-row);
+}
+.leaderboard-profile-summary, .leaderboard-profile-link .leaderboard-name {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line-cool);
+  text-underline-offset: .2em;
+}
+.leaderboard-profile-summary,
+.leaderboard-profile-link:is(:hover, :focus-visible) .leaderboard-name {
+  color: var(--gold-strong);
+  text-decoration-color: currentColor;
+}
+.leaderboard .leaderboard-profile-link:is(:hover, :focus-visible) .leaderboard-face {
+  border-color: var(--gold);
+  box-shadow: var(--glow-gold);
+}
 .leaderboard .leaderboard-face {
   display: grid;
   place-items: center;
@@ -111,12 +138,12 @@
   text-decoration: underline;
   text-underline-offset: .18em;
 }
-.leaderboard :is(.leaderboard-score, .leaderboard-score-link, .score-heading button):focus-visible {
+.leaderboard :is(.leaderboard-score, .leaderboard-score-link, .leaderboard-profile-link, .leaderboard-profile-summary, .score-heading button):focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
 
-body:has(.score-breakdown[open]) { overflow: hidden; }
+body:has(.score-breakdown[open], .fighter-profile-dialog[open]) { overflow: hidden; }
 .score-breakdown {
   width: min(30rem, 95vw);
   max-width: none;
