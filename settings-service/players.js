@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { origins, signedIn } from './handler.js';
 import { hasPlayerMailer, sendAddressCode, sendPlayerMail } from './playerMail.js';
 import { leaderboardStats, validRecord, publicStanding } from './leaderboard.js';
-import { storedLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { leaderboardSize, storedLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { usernameHint, usernamePattern } from '../src/playerUsername.js';
 import { containsProfanity } from './usernameModeration.js';
 
@@ -145,7 +145,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         const { snapshot } = await readSettings();
         const weights = storedLeaderboardWeights(snapshot);
         const { leaders, self, roster = [] } = await rpc(action, { weights, ...(token && { hash: digest(token) }) });
-        if (!Array.isArray(leaders) || leaders.length > 24 || !Array.isArray(roster) || roster.length > 7) return reply(503);
+        if (!Array.isArray(leaders) || leaders.length > leaderboardSize || !Array.isArray(roster) || roster.length > 7) return reply(503);
         const standing = row => publicStanding(row, weights);
         return reply(200, {
           leaders: leaders.map(standing), weights,

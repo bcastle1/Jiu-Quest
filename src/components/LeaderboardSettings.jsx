@@ -1,5 +1,5 @@
 import {
-  defaultLeaderboardWeights, leaderboardLabels, maxLeaderboardWeight, validLeaderboardWeights,
+  defaultLeaderboardWeights, leaderboardLabels, leaderboardSize, maxLeaderboardWeight, validLeaderboardWeights,
 } from '../leaderboardWeights.js';
 import './LeaderboardSettings.css';
 
@@ -23,7 +23,7 @@ export default function LeaderboardSettings({ weights, disabled, onChange }) {
       <div className="leaderboard-settings-heading">
         <div>
           <h2 id="leaderboard-scoring">Leaderboard scoring</h2>
-          <p>Publishing recalculates each fighter’s score separately. Multiple fighters from one roster can make the top 24. Arena match outcomes stay the same.</p>
+          <p>Publishing recalculates each fighter’s score separately. Multiple fighters from one roster can make the top {leaderboardSize}. Arena match outcomes stay the same.</p>
         </div>
         <button type="button" className="secondary-button" disabled={disabled} onClick={restore}>
           Restore scoring defaults

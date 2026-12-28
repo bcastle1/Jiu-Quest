@@ -15,7 +15,7 @@ const portraits = [
   ...['omari', 'bruce', 'vivian', 'aoi', 'mateo', 'celeste', 'orlando', 'trey', 'cameron'].map(athleteFace => ({ athleteFace })),
 ];
 const fighters = ['Mina', 'Gus', 'Leon', 'Marco', 'Rhea', 'Kira', 'Gus', 'Sora', 'Noah', 'Jay', 'Gus',
-  ...Array.from({ length: 13 }, (_, index) => 'Challenger ' + (index + 12))];
+  ...Array.from({ length: 14 }, (_, index) => 'Challenger ' + (index + 12))];
 const zero = Object.fromEntries(Object.keys(weights).map(key => [key, 0]));
 const countsByFighter = [
   { belt: 1, stripe: 4, match: 80, win: 40, traditional: 12, legendary: 8, rep: 275, learned: 36, mastered: 2 },
@@ -26,7 +26,7 @@ const countsByFighter = [
   ...Array.from({ length: 7 }, (_, index) => ({
     ...zero, stripe: 2, match: 47 - index, win: 24 - index, traditional: 8, legendary: 4, rep: 90, learned: 18,
   })),
-  ...Array.from({ length: 13 }, (_, index) => ({ ...zero, match: 65 - index })),
+  ...Array.from({ length: 14 }, (_, index) => ({ ...zero, match: 65 - index })),
 ];
 
 // Match the training counts on each standing. The starter's actual training
@@ -70,7 +70,7 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem('jiuquest:v1',
       JSON.stringify({ adminSettings: { music: { enabled: false } } })));
-    let registered = false, accepted = false, mail = false, rankedCount = 24;
+    let registered = false, accepted = false, mail = false, rankedCount = 25;
     let pendingEmail;
     let deletionRequests = 0;
     await page.route('**/*', route => {
@@ -162,8 +162,8 @@ try {
     const top = board.locator('.leaderboard-leaders');
     const mine = top.locator('tr[data-mine="true"]');
     const outside = page.locator('.leaderboard-roster');
-    const viewAll = board.getByRole('button', { name: 'View top 24', exact: true });
-    const rankings = page.getByRole('dialog', { name: 'Top 24 fighters', exact: true });
+    const viewAll = board.getByRole('button', { name: 'Show top 25', exact: true });
+    const rankings = page.getByRole('dialog', { name: 'Top 25 fighters', exact: true });
     const allRows = rankings.locator('.leaderboard-leaders tr');
     const places = count => Array.from({ length: count }, (_, i) => String(i + 1));
     async function openRankings() {
@@ -180,7 +180,7 @@ try {
       if (escape) await page.keyboard.press('Escape');
       else await rankings.getByRole('button', { name: 'Close leaderboard' }).click();
       await rankings.waitFor({ state: 'hidden' });
-      assert.ok(await viewAll.evaluate(button => button === document.activeElement), 'Focus returns to View top 24');
+      assert.ok(await viewAll.evaluate(button => button === document.activeElement), 'Focus returns to Show top 25');
     }
     async function checkDialogFit(dialog) {
       assert.ok(await dialog.evaluate(node => {
@@ -281,12 +281,12 @@ try {
     await checkBreakdown(top.locator('tr[data-place="2"]'), countsByFighter[1], '1,800');
     await openRankings();
     if (process.env.JQ_LEADERBOARD_SHOTS) {
-      await rankings.screenshot({ path: 'tmp/top24-' + width + '.png', animations: 'disabled' });
+      await rankings.screenshot({ path: 'tmp/top25-' + width + '.png', animations: 'disabled' });
     }
     const last = allRows.last();
     await last.scrollIntoViewIfNeeded();
-    await checkFighterProfile(last, 23, 'name');
-    await checkBreakdown(last, countsByFighter[23], '1,060', true);
+    await checkFighterProfile(last, 24, 'name');
+    await checkBreakdown(last, countsByFighter[24], '1,040', true);
     await closeRankings(true);
     assert.deepEqual(await top.locator('.leaderboard-place').allTextContents(), places(5));
     const refresh = board.getByRole('button', { name: 'Refresh leaderboard' });
@@ -296,7 +296,7 @@ try {
     assert.deepEqual(await top.locator('.leaderboard-place').allTextContents(), places(3));
     await openRankings();
     await closeRankings();
-    rankedCount = 24;
+    rankedCount = 25;
     await refresh.click();
     await top.locator('tr[data-place="5"]').waitFor();
     if (process.env.JQ_LEADERBOARD_SHOTS) {
@@ -363,7 +363,7 @@ try {
     await checkFighterProfile(summary, place - 1, 'summary', true);
     await checkBreakdown(summary, zero, '0', true);
     assert.ok(!(await board.innerText()).includes('#0'));
-    rankedCount = 24;
+    rankedCount = 25;
     await refresh.click();
     await top.waitFor();
     await bar.getByRole('button', { name: 'Account', exact: true }).click();

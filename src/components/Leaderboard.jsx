@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, ListOrdered, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
 import { beltColors, beltLabels } from '../data/curriculum.js';
+import { leaderboardSize } from '../leaderboardWeights.js';
 import { accountRequest } from '../playerApi.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
 import { shavedCrownFace } from '../unreal/shavedCrown.js';
@@ -183,14 +184,14 @@ function LeaderboardDialog({ rows, onClose, ...tableProps }) {
       onClick={event => { if (event.target === event.currentTarget) dialog.current.close(); }}>
       <div className="score-heading">
         <Trophy size={24} aria-hidden="true" />
-        <h2 id="full-leaderboard-title">Top 24 fighters</h2>
+        <h2 id="full-leaderboard-title">Top {leaderboardSize} fighters</h2>
         <button type="button" aria-label="Close leaderboard" onClick={() => dialog.current.close()}>
           <X size={21} aria-hidden="true" />
         </button>
       </div>
       <div className="leaderboard-scroll">
         <StandingsTable title="full-leaderboard-title" rows={rows} {...tableProps} />
-        {rows.length < 24 && <p>Fighters join the leaderboard when they earn their first point.</p>}
+        {rows.length < leaderboardSize && <p>Fighters join the leaderboard when they earn their first point.</p>}
       </div>
     </dialog>
   );
@@ -295,13 +296,13 @@ export function Leaderboard({ token, syncStatus, version }) {
         {leaders.length > 0 && (
           <button type="button" className="secondary-button leaderboard-expand" aria-haspopup="dialog"
             onClick={() => setExpanded(true)}>
-            <ListOrdered size={18} aria-hidden="true" /> View top 24
+            <ListOrdered size={18} aria-hidden="true" /> Show top {leaderboardSize}
           </button>
         )}
         {weights && <ScoringGuide weights={weights} />}
         {token && <p>Choose what to share in Account → Username &amp; leaderboard.</p>}
       </div>
-      {expanded && <LeaderboardDialog rows={leaders.slice(0, 24)} {...tableProps} onClose={() => setExpanded(false)} />}
+      {expanded && <LeaderboardDialog rows={leaders.slice(0, leaderboardSize)} {...tableProps} onClose={() => setExpanded(false)} />}
       {profile && <FighterProfileDialog row={profile.row} onClose={() => setProfile(null)}
         rank={<CurrentRank belt={profile.row.belt} stripes={profile.row.stripes} />}
         score={<ScoreButton row={profile.row} inline onSelect={() => setSelection(profile)} />} />}

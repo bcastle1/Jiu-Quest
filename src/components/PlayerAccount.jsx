@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CloudAlert, KeyRound, LogIn, LogOut, Mail, Trash2, UserRoundCheck, UserRoundPlus } from 'lucide-react';
 import { usernameHint, usernamePattern } from '../playerUsername.js';
+import { leaderboardSize } from '../leaderboardWeights.js';
 import './PlayerAccount.css';
 
 const registrationIntro = 'Save your fighters, training progress and match records across devices.';
@@ -259,7 +260,7 @@ export default function PlayerAccount({ account, Modal }) {
                 {user.email && <option value="email">Fighter and email address</option>}
               </select>
             </label>
-            <small>This setting applies to your fighters in the top 10. Anyone can view the top 24 fighters’ characters, ranks, stats, scores and learned and mastered techniques.</small>
+            <small>This setting applies to your fighters in the top 10. Anyone can view the top {leaderboardSize} fighters’ characters, ranks, stats, scores and learned and mastered techniques.</small>
             {showEmail && <>
               <p className="account-public-warning">Anyone visiting JiuQuest will see {user.email} alongside each of your fighters in the top 10.</p>
               {user.visibility !== 'email' && <label className="account-public-confirm">
@@ -300,7 +301,7 @@ export default function PlayerAccount({ account, Modal }) {
             </label>
           </>}
           {(registering || page === 'invite') && <p>
-            Each fighter ranks separately. The public top 24 shows each fighter’s name, full character, rank, stats, score and learned and mastered techniques.
+            Each fighter ranks separately. The public top {leaderboardSize} shows each fighter’s name, full character, rank, stats, score and learned and mastered techniques.
             {page === 'register' ? ' The top 10 also shows your username by default. Hide it anytime in Account.' :
               ' Your email stays private unless you choose to show it in Account.'}
           </p>}

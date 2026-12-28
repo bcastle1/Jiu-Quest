@@ -7,7 +7,7 @@ import postgres from 'postgres';
 import { playerHandler } from './players.js';
 import { settingsHandler } from './handler.js';
 import { leaderboardStats, publicFighterProfile, scoreCounts } from './leaderboard.js';
-import { defaultLeaderboardWeights } from './leaderboardWeights.js';
+import { defaultLeaderboardWeights, leaderboardSize } from './leaderboardWeights.js';
 
 const random = () => randomBytes(16).toString('hex');
 let stage = 'configuration';
@@ -75,7 +75,7 @@ async function upgrade() {
       }
       const [test] = await tx`select public.jq_account('leaderboard',
         ${tx.json({ weights: defaultLeaderboardWeights })}) as board`;
-      check(test.board.roster.length === 0 && test.board.self === null && test.board.leaders.length <= 24 &&
+      check(test.board.roster.length === 0 && test.board.self === null && test.board.leaders.length <= leaderboardSize &&
         test.board.leaders.every(row => row.score > 0 && !('fighterId' in row) && (row.place <= 10 || row.name === null)
           && scoreCounts(row.counts, defaultLeaderboardWeights, row.score)
           && publicFighterProfile(row.profile)));
@@ -86,7 +86,7 @@ async function upgrade() {
       not has_function_privilege('anon', 'public.jq_account(text,jsonb)', 'execute') and
       not has_function_privilege('authenticated', 'public.jq_account(text,jsonb)', 'execute') and
       has_function_privilege('service_role', 'public.jq_account(text,jsonb)', 'execute') as restricted`;
-    check(test.restricted && test.board.self === null && test.board.roster.length === 0 && test.board.leaders.length <= 24 &&
+    check(test.restricted && test.board.self === null && test.board.roster.length === 0 && test.board.leaders.length <= leaderboardSize &&
       test.board.leaders.every((row, i) => row.place === i + 1 && Number.isSafeInteger(row.score) &&
         !row.name?.endsWith('@players.jiuquest.invalid')));
     console.log('Fighter standings, score breakdowns and public profiles verified.');

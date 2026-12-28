@@ -35,7 +35,7 @@ if (standings || queryOnly || process.argv.includes('--username-spaces')) {
     files.push({ file: 'portraits.sql', data: source('supabase/migrations/202612270003_leaderboard_portraits.sql') });
   }
   if (standings || queryOnly) {
-    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612280002_top_24_fighters.sql') });
+    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612280003_top_25_fighters.sql') });
   }
   if (!queryOnly) {
     files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });

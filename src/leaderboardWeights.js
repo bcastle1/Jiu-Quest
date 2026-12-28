@@ -1,3 +1,5 @@
+export const leaderboardSize = 25;
+
 export const defaultLeaderboardWeights = Object.freeze({
   belt: 500, stripe: 100, match: 20, win: 5, traditional: 5, legendary: 10,
   rep: 1, learned: 15, mastered: 30,
