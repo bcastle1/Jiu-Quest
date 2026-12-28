@@ -1,4 +1,4 @@
--- Run after the score breakdown migration in an empty, isolated database.
+-- Run after the fighter profiles migration in an empty, isolated database.
 begin;
 set local plpgsql.check_asserts = on;
 
@@ -17,20 +17,30 @@ declare
   zeroes jsonb := '{"belt":0,"stripe":0,"match":0,"win":0,"traditional":0,"legendary":0,
                     "rep":0,"learned":0,"mastered":0}';
   saved jsonb := '{"version":0,"progress":{"selectedFighterId":"shared-id","fighters":[{"id":"shared-id","name":"Rook"}]},
-    "stats":{"fighters":[{"fighterId":"shared-id","match":1,"win":1,"legendary":1,"rank":0,"character":"Rook"}]}}';
+    "stats":{"fighters":[{"fighterId":"shared-id","match":1,"win":1,"legendary":1,"rank":0,"character":"Rook",
+      "profile":{"giTop":"#151922","giPants":"#7f8794","emblem":"wave","cleanReps":8,"techniques":{"hip-toss":8}}}]}}';
   champion_save jsonb := '{"version":0,"progress":{"selectedFighterId":"shared-id","fighters":[
-    {"id":"shared-id","name":"Ace"},{"id":"second","name":"Ace"},{"id":"third","name":"Mira"},
+    {"id":"shared-id","name":"Ace","progress":{"raw-private-marker":32}},{"id":"second","name":"Ace"},{"id":"third","name":"Mira"},
     {"id":"fourth","name":"Rook"},{"id":"fifth","name":"Rook"},{"id":"sixth","name":"Fresh"}]},
     "stats":{"fighters":[
       {"fighterId":"shared-id","match":12,"win":5,"traditional":1,"rep":5,"learned":1,"stripe":4,"belt":1,
         "privateNote":"private-marker","counts":{"privateNote":"private-marker","win":99999},
+        "profile":{"giTop":"#112a58","giPants":"#f8fbff","emblem":"lion","cleanReps":65,
+          "fighterId":"shared-id","email":"hidden@test.invalid","progress":{"private-marker":7},
+          "techniques":{"hip-toss":5,"trap-roll-escape":50,"triangle-choke":4,"elevator-sweep":51,
+            "americana-armlock":"10","double-ankle-sweep":5.5,"private@hidden.invalid":10,"data":{"private-marker":10}}},
         "rank":4,"character":"Ace","portrait":{"look":"unreal","athleteFace":"dean"}},
       {"fighterId":"second","match":1,"win":0,"stripe":3,"rank":3,"character":"Ace",
+        "profile":{"giTop":"#b61f2b","giPants":"#151922","emblem":"star","cleanReps":49,"techniques":{"triangle-choke":49}},
         "portrait":{"look":"unreal","athleteFace":"tuya"}},
       {"fighterId":"third","match":8,"win":1,"rep":55,"learned":1,"mastered":1,"rank":0,"character":"Mira"},
-      {"fighterId":"fourth","match":13,"win":0,"rank":0,"character":"Rook"},
-      {"fighterId":"fifth","match":13,"win":0,"rank":0,"character":"Rook"},
-      {"fighterId":"sixth","match":0,"win":0,"rank":0,"character":"Fresh"}
+      {"fighterId":"fourth","match":13,"win":0,"rank":0,"character":"Rook",
+        "profile":{"giTop":"#151922","giPants":"#f8fbff","emblem":"wave","cleanReps":11,"techniques":{"hip-toss":11}}},
+      {"fighterId":"fifth","match":13,"win":0,"rank":0,"character":"Rook",
+        "profile":{"giTop":"#f8fbff","giPants":"#151922","emblem":"star","cleanReps":12,"techniques":{"guillotine-choke":12}}},
+      {"fighterId":"sixth","match":0,"win":0,"rank":0,"character":"Fresh",
+        "profile":{"giTop":"private-marker","giPants":{"key":"private-marker"},"emblem":"private-marker",
+          "cleanReps":-1,"techniques":["private-marker"]}}
     ]}}';
   profile jsonb;
   result jsonb;
@@ -68,20 +78,35 @@ begin
   assert result->'self' = result#>'{leaders,0}';
   assert result#>'{leaders,0}' = '{"place":1,"character":"Ace","name":null,"score":1190,
     "counts":{"belt":1,"stripe":4,"match":12,"win":5,"traditional":1,"legendary":0,"rep":5,"learned":1,"mastered":0},
+    "profile":{"giTop":"#112a58","giPants":"#f8fbff","emblem":"lion","cleanReps":65,
+               "techniques":{"hip-toss":5,"trap-roll-escape":50}},
     "portrait":{"look":"unreal","athleteFace":"dean"},"belt":"blue","stripes":0,"matches":12,"wins":5}'::jsonb;
   assert result#>>'{leaders,1,character}' = 'Ace' and result#>>'{leaders,1,score}' = '320';
   assert result#>>'{leaders,1,belt}' = 'white' and result#>>'{leaders,1,stripes}' = '3';
   assert result#>>'{leaders,1,portrait,athleteFace}' = 'tuya';
-  assert result#>>'{leaders,2,score}' = '265';
+  assert result#>'{leaders,1,profile}' = champion_save#>'{stats,fighters,1,profile}';
+  assert result#>>'{leaders,2,score}' = '265' and result#>'{leaders,2,profile}' = 'null'::jsonb;
   assert result#>>'{leaders,3,character}' = 'Rook' and result#>>'{leaders,4,character}' = 'Rook';
   assert result#>>'{leaders,3,score}' = '260' and result#>>'{leaders,4,score}' = '260';
   assert result#>>'{leaders,5,score}' = '35';
   mine := result->'roster';
   assert jsonb_array_length(mine) = 6;
+  -- Names and scores can both tie. Each roster ID must still map to its
+  -- own public profile via the fighter's individual place.
+  for entry in select value from jsonb_array_elements(mine) where value->>'fighterId' in ('fourth','fifth') loop
+    assert entry->'profile' = (result->'leaders'->((entry->>'place')::int - 1))->'profile';
+    assert entry->'profile' = (select f->'profile' from jsonb_array_elements(champion_save#>'{stats,fighters}') f
+      where f->>'fighterId' = entry->>'fighterId');
+  end loop;
+  assert result#>'{leaders,3,profile}' <> result#>'{leaders,4,profile}';
+  assert exists (select from jsonb_array_elements(mine) f where f->>'fighterId' = 'sixth'
+    and f->'profile' = '{"giTop":null,"giPants":null,"emblem":null,"cleanReps":0,"techniques":{}}'::jsonb);
   -- Every view uses the same public counters. Adding weighted counts must
   -- reproduce the displayed score, even when saved fields were absent.
   assert position('private-marker' in result::text) = 0;
   for entry in select value from jsonb_array_elements((result->'leaders') || mine || jsonb_build_array(result->'self')) loop
+    assert entry->'profile' = 'null'::jsonb or
+      (entry->'profile') - array['giTop','giPants','emblem','cleanReps','techniques'] = '{}'::jsonb;
     assert (select count(*) from jsonb_object_keys(entry->'counts')) = 9;
     assert not exists (select from jsonb_each(entry->'counts') c
       where not (zeroes ? c.key) or jsonb_typeof(c.value) <> 'number' or c.value::text !~ '^[0-9]+$');
@@ -106,6 +131,7 @@ begin
   insert into jq.players(user_id, score_stats)
     select id, jsonb_build_object('fighters', jsonb_build_array(jsonb_build_object(
       'fighterId', 'shared-id', 'character', 'Opponent', 'rank', 0,
+      'profile', jsonb_build_object('cleanReps', split_part(email, '@', 1)::int),
       'match', split_part(email, '@', 1)::int, 'win', 0))) from opponents;
 
   result := public.jq_game('leaderboard', board || rookie_session);
@@ -115,7 +141,12 @@ begin
   assert not exists (select from jsonb_array_elements(leaders) with ordinality f(entry, n)
     where (f.entry->>'place')::integer is distinct from n);
   assert result#>>'{leaders,5,score}' = '220' and result#>>'{leaders,9,score}' = '140';
+  assert result#>>'{leaders,5,profile,cleanReps}' = '11';
+  assert not exists (select from jsonb_array_elements(leaders) f where f->>'character' = 'Opponent'
+    and (f#>>'{profile,cleanReps}')::int >= 12), 'ineligible accounts must not expose a profile';
   assert result#>>'{self,place}' = '16' and result#>>'{self,score}' = '35';
+  assert result#>'{self,profile}' = saved#>'{stats,fighters,0,profile}';
+  assert result#>'{roster,0,profile}' = result#>'{self,profile}';
   assert result#>'{self,counts}' = zeroes || '{"match":1,"win":1,"legendary":1}'::jsonb;
   assert result#>'{roster,0,counts}' = result#>'{self,counts}';
   assert result#>>'{self,character}' = 'Rook' and result#>'{self,portrait}' = 'null'::jsonb;
@@ -126,12 +157,13 @@ begin
   assert result->'self' = 'null'::jsonb and result->'roster' = '[]'::jsonb;
   assert result->'leaders' = leaders;
   assert not exists (select from jsonb_array_elements(leaders) f where
-    f - array['place','character','name','score','portrait','belt','stripes','matches','wins','counts'] <> '{}'::jsonb);
+    f - array['place','character','name','score','portrait','profile','belt','stripes','matches','wins','counts'] <> '{}'::jsonb);
   assert position(champion::text in result::text) = 0 and position('shared-id' in result::text) = 0;
 
   -- Weight changes reorder existing scores without another player save.
   result := public.jq_game('leaderboard', boosted || rookie_session);
   assert result->'self' = result#>'{leaders,0}' and result#>>'{self,score}' = '2025';
+  assert result#>'{leaders,0,profile}' = saved#>'{stats,fighters,0,profile}';
   assert result#>'{self,counts}' = zeroes || '{"match":1,"win":1,"legendary":1}'::jsonb;
   assert public.jq_game('leaderboard', board)#>>'{leaders,0,character}' = 'Ace';
 
@@ -151,6 +183,7 @@ begin
   result := public.jq_account('leaderboard', board || champion_session);
   assert result#>'{self,place}' = 'null'::jsonb and result#>>'{self,score}' = '0';
   assert result#>'{self,counts}' = zeroes;
+  assert result#>'{self,profile}' = 'null'::jsonb;
   assert result#>>'{self,portrait,athleteFace}' = 'tuya' and jsonb_array_length(result->'roster') = 6;
   assert result#>'{leaders,0}' = leaders->0 and result#>>'{leaders,1,score}' = '265';
   assert result#>>'{leaders,2,score}' = '260' and result#>>'{leaders,3,score}' = '260';
@@ -188,6 +221,7 @@ begin
   result := public.jq_game('leaderboard', board || champion_session);
   assert result->'self' = 'null'::jsonb and result#>>'{leaders,0,score}' = '220';
   assert result->'roster' = '[]'::jsonb;
+  assert position('trap-roll-escape' in result::text) = 0;
   assert not exists (select from jsonb_array_elements(result->'leaders') f where f->>'character' <> 'Opponent');
   assert public.jq_game('profile', profile) = '{"denied":true}'::jsonb;
   assert public.jq_game('admin-restore', jsonb_build_object('id', champion)) = '{"ok":true}'::jsonb;

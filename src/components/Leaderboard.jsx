@@ -5,6 +5,7 @@ import { accountRequest } from '../playerApi.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
 import { shavedCrownFace } from '../unreal/shavedCrown.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
+import FighterProfileDialog from './FighterProfileDialog.jsx';
 import './Leaderboard.css';
 
 const number = new Intl.NumberFormat('en-US').format;
@@ -110,16 +111,27 @@ function ScoreBreakdown({ row, weights, onClose }) {
   );
 }
 
-function Standing({ row, owned, onSelect }) {
+function ProfileLink({ row, onProfile, children }) {
+  if (!row.profile) return <span className="leaderboard-fighter">{children}</span>;
+  return (
+    <button type="button" className="leaderboard-fighter leaderboard-profile-link"
+      aria-haspopup="dialog" onClick={() => onProfile(row)}>
+      <span className="sr-only">View fighter profile for </span>
+      {children}
+    </button>
+  );
+}
+
+function Standing({ row, owned, onSelect, onProfile }) {
   const { place, character, name, portrait, belt, stripes, matches, wins } = row;
   return (
     <tr data-place={place} data-mine={Boolean(owned)} data-active={owned?.active}>
       <td><span className="leaderboard-place">{place ? number(place) : '—'}</span></td>
       <th scope="row">
-        <span className="leaderboard-fighter">
+        <ProfileLink row={row} onProfile={onProfile}>
           <FighterFace key={JSON.stringify(portrait)} portrait={portrait} />
           <span>
-            <bdi>{character || 'No fighter selected'}</bdi>
+            <bdi className="leaderboard-name">{character || 'No fighter selected'}</bdi>
             {owned && <span className="leaderboard-you">{owned.active ? 'Active' : 'Yours'}</span>}
             {!place ? <span className="leaderboard-player">Unranked</span>
               : name && <bdi className="leaderboard-player">{name}</bdi>}
@@ -128,7 +140,7 @@ function Standing({ row, owned, onSelect }) {
               {number(matches)} {matches === 1 ? 'match' : 'matches'} · {number(wins)} {wins === 1 ? 'win' : 'wins'}
             </small>
           </span>
-        </span>
+        </ProfileLink>
       </th>
       <td className="leaderboard-detail">
         <CurrentRank belt={belt} stripes={stripes} />
@@ -172,6 +184,7 @@ function ScoringGuide({ weights: w }) {
 export function Leaderboard({ token, syncStatus, version }) {
   const [board, setBoard] = useState(null);
   const [selection, setSelection] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(true);
   const [request, setRequest] = useState(0);
@@ -205,6 +218,7 @@ export function Leaderboard({ token, syncStatus, version }) {
   // Keep the fighter and rates from the same response if standings refresh
   // or another fighter takes this place while the breakdown is open.
   const inspect = row => setSelection({ row, weights });
+  const openProfile = row => setProfile({ row, weights });
   const self = token && board?.self;
   const roster = token ? (board?.roster ?? []) : [];
   // Multiple fighters can share a name or have no public player name.
@@ -217,7 +231,10 @@ export function Leaderboard({ token, syncStatus, version }) {
         <Trophy size={26} aria-hidden="true" />
         <div>
           <h2 id="leaderboard-title">Top 10 leaderboard</h2>
-          {self ? <p>Active fighter <strong><bdi>{self.character}</bdi></strong> · {self.place ? '#' + number(self.place) : 'Unranked'} · <ScoreButton row={self} onSelect={inspect} inline /></p>
+          {self ? <p>Active fighter {self.profile
+            ? <button type="button" className="leaderboard-profile-summary" aria-haspopup="dialog"
+                onClick={() => openProfile(self)}><bdi>{self.character}</bdi></button>
+            : <strong><bdi>{self.character}</bdi></strong>} · {self.place ? '#' + number(self.place) : 'Unranked'} · <ScoreButton row={self} onSelect={inspect} inline /></p>
             : <p>Every fighter ranks separately.{!token && ' Log in to track your roster.'}</p>}
         </div>
         <button className="secondary-button" type="button" onClick={refresh} disabled={busy}
@@ -242,13 +259,13 @@ export function Leaderboard({ token, syncStatus, version }) {
           </thead>
           {leaders.length > 0 && (
             <tbody className="leaderboard-leaders">
-              {leaders.map(row => <Standing key={row.place} row={row} owned={owned.get(row.place)} onSelect={inspect} />)}
+              {leaders.map(row => <Standing key={row.place} row={row} owned={owned.get(row.place)} onSelect={inspect} onProfile={openProfile} />)}
             </tbody>
           )}
           {outside.length > 0 && (
             <tbody className="leaderboard-roster">
               <tr><th scope="rowgroup" colSpan={6}>{leaders.length ? 'Your fighters outside the top 10' : 'Your fighters'}</th></tr>
-              {outside.map(row => <Standing key={row.fighterId} row={row} owned={row} onSelect={inspect} />)}
+              {outside.map(row => <Standing key={row.fighterId} row={row} owned={row} onSelect={inspect} onProfile={openProfile} />)}
             </tbody>
           )}
         </table>
@@ -257,6 +274,9 @@ export function Leaderboard({ token, syncStatus, version }) {
         {weights && <ScoringGuide weights={weights} />}
         {token && <p>Choose what to share in Account → Username &amp; leaderboard.</p>}
       </div>
+      {profile && <FighterProfileDialog row={profile.row} onClose={() => setProfile(null)}
+        rank={<CurrentRank belt={profile.row.belt} stripes={profile.row.stripes} />}
+        score={<ScoreButton row={profile.row} inline onSelect={() => setSelection(profile)} />} />}
       {selection && <ScoreBreakdown {...selection} onClose={() => setSelection(null)} />}
     </section>
   );

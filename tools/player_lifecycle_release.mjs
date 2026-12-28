@@ -6,7 +6,7 @@ import { randomBytes, pbkdf2Sync, X509Certificate } from 'node:crypto';
 import postgres from 'postgres';
 import { playerHandler } from './players.js';
 import { settingsHandler } from './handler.js';
-import { leaderboardStats, scoreCounts } from './leaderboard.js';
+import { leaderboardStats, publicFighterProfile, scoreCounts } from './leaderboard.js';
 import { defaultLeaderboardWeights } from './leaderboardWeights.js';
 
 const random = () => randomBytes(16).toString('hex');
@@ -72,7 +72,8 @@ async function upgrade() {
         ${tx.json({ weights: defaultLeaderboardWeights })}) as board`;
       check(test.board.roster.length === 0 && test.board.self === null &&
         test.board.leaders.every(row => row.score > 0 && !('fighterId' in row)
-          && scoreCounts(row.counts, defaultLeaderboardWeights, row.score)));
+          && scoreCounts(row.counts, defaultLeaderboardWeights, row.score)
+          && publicFighterProfile(row.profile)));
     });
     stage = 'leaderboard checks';
     const [test] = await sql`select public.jq_account('leaderboard',
@@ -83,7 +84,7 @@ async function upgrade() {
     check(test.restricted && test.board.self === null && test.board.roster.length === 0 && test.board.leaders.length <= 10 &&
       test.board.leaders.every((row, i) => row.place === i + 1 && Number.isSafeInteger(row.score) &&
         !row.name?.endsWith('@players.jiuquest.invalid')));
-    console.log('Individual fighter standings, historical scores and point breakdowns verified.');
+    console.log('Fighter standings, score breakdowns and public profiles verified.');
   } finally {
     await sql.end({ timeout: 2 });
   }
@@ -164,6 +165,7 @@ async function upgrade() {
         check(initial.roster.length === 2 && initial.roster.every(row => row.place === null && row.score === 0));
         check(first.score === 0 && first.character === 'Gus' && first.name === (byEmail ? null : original)
           && first.portrait.athleteFace === 'dean' && first.belt === 'white' && first.stripes === 1);
+        check(first.profile.emblem === 'lion' && first.profile.techniques['double-leg-takedown'] === 50);
         stage = 'rename and sign in';
         await call('profile', { username, visibility: 'username', currentPassword: password }, token);
         const next = await call('login', { username, password });

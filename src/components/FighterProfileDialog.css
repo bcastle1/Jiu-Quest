@@ -1,0 +1,162 @@
+.fighter-profile-dialog {
+  width: min(50rem, 95vw);
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0;
+  border: 1px solid var(--line-cool);
+  border-radius: var(--jq-r-plate);
+  color: var(--text);
+  background: var(--jq-panel-fill);
+  box-shadow: var(--shadow);
+  font-variant-numeric: tabular-nums;
+  overscroll-behavior: contain;
+}
+.fighter-profile-dialog[open] { display: flex; flex-direction: column; }
+.fighter-profile-dialog::backdrop { background: #02050bcc; }
+.fighter-profile-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: .9rem 1.2rem;
+  gap: .85rem;
+  background: var(--jq-selected);
+  border-bottom: 1px solid var(--line-cool);
+}
+#fighter-profile-title { overflow-wrap: anywhere; }
+#fighter-profile-title span {
+  display: block;
+  color: var(--gold);
+  font: 600 .96rem / 1.25 var(--display);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+#fighter-profile-title bdi:first-of-type { font: 700 1.9rem / 1.15 var(--display); }
+.fighter-profile-player { color: var(--muted); margin-left: .7rem; }
+.fighter-profile-header button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--jq-tap);
+  height: var(--jq-tap);
+  border: 1px solid var(--line-cool);
+  border-radius: var(--jq-r-row);
+  background: var(--jq-control-fill);
+}
+.fighter-profile-header button:hover { color: var(--gold); }
+.fighter-profile-dialog :focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.fighter-profile-body {
+  display: grid;
+  grid-template-columns: 40% minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(35rem, 68dvh);
+  min-height: 0;
+  overflow-y: auto;
+}
+.fighter-profile-dialog .profile-art.fighter-profile-figure {
+  grid-row: 1 / 3;
+  min-height: 0;
+  border: none;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+}
+.fighter-profile-stats { padding: 1rem 1.15rem; border-bottom: 1px solid var(--line); }
+.fighter-profile-rank {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+}
+.fighter-profile-rank .leaderboard-rank { font-size: .95rem; }
+.fighter-profile-score { font: 700 1.4rem / 1.2 var(--display); }
+.fighter-profile-stats dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin: 1rem 0 0;
+  border: 1px solid var(--line);
+  border-radius: var(--jq-r-row);
+  overflow: hidden;
+  background: var(--line);
+}
+.fighter-profile-stats dl > div {
+  text-align: center;
+  background: var(--jq-rise);
+  padding: .55rem .15rem;
+}
+.fighter-profile-stats dt { color: var(--muted); font-size: .91rem; }
+.fighter-profile-stats dd {
+  margin: .12rem 0 0;
+  font: 600 1.45rem / 1.1 var(--display);
+  overflow-wrap: anywhere;
+}
+.fighter-profile-stats [data-stat="wins"] dd { color: var(--green); }
+.fighter-profile-stats [data-stat="mastered"] dd { color: var(--gold-strong); }
+.fighter-profile-stats [data-stat="cleanReps"] { grid-column: span 2; }
+.fighter-profile-skills {
+  padding: 1rem 1.15rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.fighter-skill-group { margin-bottom: 1rem; }
+.fighter-profile-dialog .fighter-skill-group h3 {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0;
+  color: var(--green);
+  font: 600 1.25rem / 1.3 var(--display);
+}
+.fighter-profile-dialog .fighter-skill-group[data-mastery="true"] h3 { color: var(--gold); }
+.fighter-skill-group h3 span {
+  margin-left: auto;
+  font: 400 .88rem / 1.3 system-ui, sans-serif;
+  color: var(--muted);
+}
+.fighter-skill-group ul { list-style: none; margin: .25rem 0 0; padding: 0; }
+.fighter-skill-group li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .65rem;
+  border-bottom: 1px solid var(--line);
+  padding: .52rem 0;
+  line-height: 1.3;
+}
+.fighter-reps { color: var(--muted); font-size: .9rem; white-space: nowrap; }
+.app-shell.jq-game .fighter-profile-dialog .fighter-profile-note {
+  margin-top: 1rem;
+  font-size: .88rem;
+}
+@media (max-width: 690px), (max-height: 510px) {
+  .fighter-profile-header { padding: .7rem .9rem; }
+  #fighter-profile-title bdi:first-of-type { font-size: 1.55rem; }
+  .fighter-profile-player { display: block; margin: .15rem 0 0; font-size: .9rem; }
+  .fighter-profile-body {
+    height: auto;
+    grid-template-columns: 45% minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  .fighter-profile-dialog .profile-art.fighter-profile-figure {
+    grid-row: 1;
+    height: min(82vw, 24rem);
+    align-self: center;
+  }
+  .fighter-profile-stats { padding: .7rem; align-self: center; border: 0; }
+  .fighter-profile-rank .leaderboard-rank {
+    flex-wrap: wrap;
+    margin: 0;
+    gap: .4rem;
+    font-size: .88rem;
+  }
+  .fighter-profile-stats dl { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: .7rem; }
+  .fighter-profile-stats dl > div { padding: .43rem .08rem; }
+  .fighter-profile-stats dt { font-size: .83rem; }
+  .fighter-profile-stats dd { font-size: 1.25rem; }
+  .fighter-profile-skills {
+    grid-column: 1 / -1;
+    padding: .9rem;
+    overflow: visible;
+    border-top: 1px solid var(--line-cool);
+  }
+}

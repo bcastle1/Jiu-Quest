@@ -432,11 +432,19 @@ test('only the session hash identifies the owner on read, versioned save and log
 test('public standings use published weights and only the session can identify the viewer', async () => {
   const weights = { ...defaultLeaderboardWeights, match: 80 };
   const counts = { match: 1, win: 1, traditional: 0, legendary: 0, belt: 0, stripe: 0, rep: 0, learned: 0, mastered: 0 };
-  const self = { place: 15, character: 'Gus', score: 85, name: null, matches: 1, wins: 1, belt: 'white', stripes: 1, counts };
-  const leader = { ...self, place: 1, score: 180, matches: 2, wins: 2, counts: { ...counts, match: 2, win: 2, legendary: 1 } };
+  const profile = { giTop: '#112233', giPants: '#abcdef', emblem: 'lion', cleanReps: 39, techniques: { 'hip-toss': 35 } };
+  const self = { place: 15, character: 'Gus', score: 85, name: null, matches: 1, wins: 1, belt: 'white', stripes: 1, counts, profile: null };
+  const leader = { ...self, place: 1, score: 180, matches: 2, wins: 2, counts: { ...counts, match: 2, win: 2, legendary: 1 }, profile };
   const roster = [{ ...leader, fighterId: 'first', active: false }, { ...self, fighterId: 'other', active: true }];
   const extra = { ...leader.counts, fighterId: 'private', email: 'private@example.invalid' };
-  const responses = { leaderboard: { leaders: [{ ...roster[0], userId: user.id, counts: extra }], self, roster, user } };
+  const raw = {
+    ...profile, userId: user.id, email, progress, fighterId: 'private',
+    techniques: { ...profile.techniques, 'basic-punch': 4, 'private-note': 50 },
+  };
+  const responses = { leaderboard: {
+    leaders: [{ ...roster[0], userId: user.id, counts: extra, profile: raw }],
+    self: { ...self, profile: undefined }, roster: [{ ...roster[0], profile: raw }, roster[1]], user,
+  } };
   const { send, calls } = fixture(responses, {}, { leaderboardWeights: weights });
   const token = random();
   const request = { hash: random(), weights: { win: 999 }, id: user.id };
@@ -451,8 +459,11 @@ test('public standings use published weights and only the session can identify t
   assert.deepEqual(calls.at(-1).input, { weights, hash: digest(token) });
   assert.ok(!JSON.stringify(calls).includes(token));
   const { send: save, calls: writes } = fixture({ save: { version: 1 } });
-  await save('save', { version: 0, progress, stats: { match: 9999, win: 9999 } }, token);
+  await save('save', { version: 0, progress, stats: { match: 9999, win: 9999, profile: raw } }, token);
   assert.deepEqual(writes.at(-1).input.stats, leaderboardStats(progress));
+  assert.deepEqual(writes.at(-1).input.stats.fighters[0].profile, {
+    giTop: '#f8fbff', giPants: '#f8fbff', emblem: 'none', cleanReps: 35, techniques: { 'hip-toss': 35 },
+  });
 });
 
 test('renaming requires the owner password and permits login by the new username', async () => {
