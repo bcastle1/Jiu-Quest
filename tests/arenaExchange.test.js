@@ -150,9 +150,10 @@ test('voluntary changes preserve the right roles, cost one exchange and leave fa
     ['side-top', 'arena-pull-guard', 'guard-bottom', 'arena-sweep'],
     ['side-top', 'arena-yield-guard', 'guard-top', 'arena-pass'],
     ['guard-bottom', 'arena-half-bottom', 'half-guard-bottom', 'arena-recover'],
+    ['guard-top', 'arena-break-guard', 'open-guard-top', 'arena-pass'],
     ['guard-top', 'arena-half-top', 'half-guard-top', 'arena-pass'],
   ];
-  const options = { ...turn, arenaMoves: [], unlockedMoves: [] };
+  const options = { ...turn, arenaMoves: [], unlockedMoves: [], chanceRoll: 0.25 };
   for (const position of Object.keys(positionLabels)) {
     const current = { ...start(position), round: 2 };
     const moves = playerOptions(current, [], []);
@@ -291,6 +292,48 @@ test('giving up mount opens guard submissions from the first exchange without gr
   const finish = submit(after, byId('triangle-choke'), { unlockedMoves });
   assert.equal(finish.result.matchPlayerWins, true);
   assert.equal(finish.position, 'guard-bottom');
+});
+
+test('guard break has a flat 50% chance and seats the opponent for either follow-up', () => {
+  const current = { ...start('guard-top'), round: 2, npc: { ...npc, difficulty: 100 } };
+  const action = playerOptions(current, [], []).find(move => move.id === 'arena-break-guard');
+  assert.equal(action.successChance, 0.5);
+  assert.equal(action.steps, undefined);
+  const options = { ...turn, action, arenaMoves: [byId('triangle-choke')], unlockedMoves: [] };
+  const play = chanceRoll => settleExchange(current, { ...options, chanceRoll });
+  const win = play(0.499999);
+  assert.deepEqual(win.result.end, createArenaState('open-guard-top'));
+  assert.equal(win.result.endPose.seated, true);
+  assert.equal(win.result.endPose.opponentWins, true);
+  assert.equal(win.result.animationSucceeded, false);
+  assert.equal(resolveArenaClipPlayback(win.result), null);
+  assert.equal(win.result.finished, false);
+  assert.equal(win.result.playerScore.matchBonus, 0);
+  assert.match(win.result.line, /50% chance · Succeeded/);
+  assert.deepEqual(playerOptions(win, [], []).map(m => m.id), ['arena-pass', 'arena-yield-guard']);
+  assert.deepEqual(win, play(0.499999), 'replaying a turn cannot reroll it');
+  const miss = play(0.5);
+  assert.equal(miss.result.matchPlayerWins, false);
+  assert.equal(miss.result.move.id, 'triangle-choke');
+  assert.equal(miss.position, 'guard-top');
+  assert.match(miss.result.line, /50% chance · Failed/);
+  assert.equal(settleExchange(current, options), current, 'no roll cannot resolve the exchange');
+});
+
+test('a failed break allows the normal sweep or hold, even for an experienced player', () => {
+  const current = { ...start('guard-top'), round: 2, npc: { ...npc, difficulty: 1 } };
+  const action = playerOptions(current, [], []).find(move => move.id === 'arena-break-guard');
+  const options = { ...turn, action, chanceRoll: 0.9, belt: 'black', unlockedMoves: [], arenaMoves: [byId('elevator-sweep')] };
+  const swept = settleExchange(current, options);
+  assert.equal(swept.result.move.id, 'elevator-sweep');
+  assert.equal(swept.position, 'mount-bottom');
+  assert.equal(swept.npcExchanges, 1);
+  const held = settleExchange(current, { ...options, arenaMoves: [byId('protect-position')] });
+  assert.equal(held.position, 'guard-top');
+  assert.equal(held.result.playerWins, false);
+  assert.equal(held.round, 3);
+  assert.equal(held.active, true);
+  assert.deepEqual(held.result.openingPose, held.result.endPose);
 });
 
 test('half guard can interrupt a triangle that beats a pass, but stronger resistance still wins', () => {

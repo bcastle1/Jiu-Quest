@@ -103,6 +103,7 @@ async function checkGroundSwitches(mobile) {
   await play('arena-pull-guard', 'mount-top', 'guard-bottom');
   await capture('guard');
   assert.equal(await move('arena-stand-up').count(), 0, 'closed guard is not seated guard');
+  assert.equal(await move('arena-break-guard').count(), 0, 'the guard holder cannot break their own guard');
   assert.equal(await move('arena-half-top').count(), 0);
   await play('arena-half-bottom', 'guard-bottom', 'half-guard-bottom');
   await play('arena-recover', 'half-guard-bottom', 'guard-bottom');
@@ -139,8 +140,24 @@ async function checkStandingOverGuard(mobile) {
   assert.equal(await move('arena-pass').locator('span').textContent(), 'Pass Guard to Side Mount');
   assert.equal(await move('arena-yield-guard').locator('span').textContent(), 'Enter Their Guard');
   await capture('over-guard');
+  assert.equal(await move('arena-break-guard').count(), 0);
   await play('arena-yield-guard', 'open-guard-top', 'guard-top');
   assert.ok(await move('arena-half-top').isEnabled());
+  const guardBreak = move('arena-break-guard');
+  assert.equal(await guardBreak.locator('span').textContent(), 'Break Guard and Stand Up');
+  assert.match(await guardBreak.locator('.arena-cue').textContent(), /50% chance/);
+  await capture('break-guard');
+  // Make this local test exercise the successful half of the roll every run.
+  await page.evaluate(() => { window.savedRandom = Math.random; Math.random = () => 0.25; });
+  try {
+    await play('arena-break-guard', 'guard-top', 'open-guard-top');
+  } finally {
+    await page.evaluate(() => { Math.random = window.savedRandom; delete window.savedRandom; });
+  }
+  assert.match(await page.locator('.arena-outcome').innerText(), /50% chance · Succeeded/);
+  assert.equal(await guardBreak.count(), 0);
+  assert.ok(await move('arena-yield-guard').isEnabled());
+  assert.ok(await move('arena-pass').isEnabled());
   page.once('dialog', dialog => dialog.accept());
   await press(button('Restart match'));
   await verifyPosition('open-guard-top');

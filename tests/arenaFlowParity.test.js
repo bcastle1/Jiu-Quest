@@ -65,6 +65,7 @@ function play(current, move, reply, unlockedMoves, arenaMoves, draw, favorPlayer
   };
   const turn = {
     fighter: { name: 'Player' }, belt: 'white', unlockedMoves, arenaMoves, action, draw,
+    chanceRoll: favorPlayer ? 0.25 : 0.75,
     variance: 0, timestamp: 1, settings: favorPlayer ? settings : {
       ...settings, algorithm: { ...settings.algorithm, baseTechnique: 0.1, stepAccuracy: 0.1 },
     },

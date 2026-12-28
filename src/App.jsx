@@ -770,6 +770,7 @@ function App({ account }) {
     const turn = {
       action, fighter, belt: beltStatus.belt, settings: store.adminSettings, arenaMoves, unlockedMoves,
       draw: Math.random(), variance: Math.random(), timestamp: Date.now(),
+      chanceRoll: action?.successChance != null ? Math.random() : undefined,
     };
     setCombat(current => current.round === combat.round && current.orderDeadline === combat.orderDeadline && current.selectedMoveId === combat.selectedMoveId
       ? settleExchange(current, turn) : current);

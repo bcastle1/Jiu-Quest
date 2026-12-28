@@ -46,8 +46,17 @@ const standUp = {
   voluntary: true, scenario: 'Your opponent can catch you with a takedown as you rise.',
 };
 
+// A one-exchange attempt until a guard break lesson is available.
+const breakGuardChance = 0.5;
+const breakGuard = {
+  ...action('break-guard', 'Break Guard and Stand Up', ['guard-top'], 'transition', 'open-guard-top'),
+  voluntary: true, successChance: breakGuardChance,
+  scenario: `${breakGuardChance * 100}% chance to stand up with your opponent seated. They can counter a failed attempt.`,
+};
+
 const switches = [
   standUp,
+  breakGuard,
   defensiveSwitch('sit-guard', 'Sit to Open Guard', ['standing'], 'open-guard-bottom',
     'Sit facing your standing opponent to set up a sweep.'),
   defensiveSwitch('slide-side', 'Slide to Side Mount', ['mount-top'], 'side-top',

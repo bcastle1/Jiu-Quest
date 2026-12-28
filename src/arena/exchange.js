@@ -70,6 +70,9 @@ export function chooseResponse(current, move, arenaMoves, settings, roll) {
 
 export function scoreMove({ move, current, opposingMove, fighter, settings, belt }) {
   if (!canExecuteArenaMove(move, current, 'fighter', opposingMove)) return { total: 0, eligible: false };
+  if (move.successChance != null) {
+    return { total: move.successChance * 100, eligible: true, ratio: 0, trainingBonus: 0, matchBonus: 0, rankBonus: 0, scenario: 0 };
+  }
   const { algorithm } = settings;
   const ratio = move.type === 'position' ? 0 : correctRatio(current.order, move.steps);
   const trainingBonus = trainingPoints(fighter.progress?.[move.id] ?? 0, algorithm);
@@ -97,14 +100,14 @@ export function scoreNpc({ current, move, opposingMove, settings, variance }) {
   return { total: clamp(total), eligible: true, scenario };
 }
 
-// A single resolution path for the button and the clock. Inputs include the
-// two random draws so a repeated React state update produces the same result.
-export function settleExchange(current, { fighter, belt, settings, arenaMoves, unlockedMoves, draw, variance, timestamp, action }) {
+// Draws are supplied before the React update so a replay resolves identically.
+export function settleExchange(current, { fighter, belt, settings, arenaMoves, unlockedMoves, draw, variance, chanceRoll, timestamp, action }) {
   if (!current.active || current.phase !== (action ? 'selecting' : 'ordering')) return current;
   const choices = arenaRoutes(current, 'fighter', arenaMoves, { unlockedMoves });
   const choice = choices.find(edge => edge.move.id === (action?.id ?? current.selectedMoveId));
   const move = choice?.move;
   if (action && (move !== action || move.type !== 'position')) return current;
+  if (action?.successChance != null && !(chanceRoll >= 0 && chanceRoll < 1)) return current;
   const cleared = { selectedMoveId: null, order: [], secondsLeft: 0, orderDeadline: null, greeting: false };
   if (!move || (!action && move.type === 'position')) return { ...current, ...cleared, phase: 'selecting' };
 
@@ -112,7 +115,11 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const npcMove = replyRoute?.move ?? null;
   const playerScore = scoreMove({ move, current, opposingMove: npcMove, fighter, settings, belt });
   const npcScore = scoreNpc({ move: npcMove, current, opposingMove: move, settings, variance });
-  const playerWins = playerScore.eligible && playerScore.total >= npcScore.total;
+  // Fixed odds use a separate roll so a miss doesn't bias which reply the
+  // opponent chose or how strong that reply is.
+  const playerWins = playerScore.eligible && (move.successChance != null
+    ? chanceRoll < move.successChance
+    : playerScore.total >= npcScore.total);
   const actor = playerWins ? 'fighter' : 'opponent';
   const actorName = playerWins ? fighter.name : current.npc.name;
   const otherName = playerWins ? current.npc.name : fighter.name;
@@ -141,6 +148,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const techniqueName = winnerMove?.name ?? null;
   const headline = finished ? `${actorName} wins by submission with ${techniqueName}`
     : defended ? `${otherName} defends ${attack.name}. No tap.`
+    : winnerMove?.id === 'arena-break-guard' ? `${actorName} breaks guard and stands up. ${otherName} stays seated.`
     : winnerMove?.id === 'arena-stand-up' ? `${actorName} stands back up`
     : isStandUpCounter(winnerMove, getPositionForSide(current, actor), stopped)
       ? `${actorName} catches ${otherName} with ${winnerMove.name} on the way up`
@@ -151,7 +159,9 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     : `${actorName} resists ${move.name} and holds position`;
   const feedback = playerScore.eligible ? '' : `${move.name} needed a different attack. `;
   const reply = npcMove?.name ?? 'resistance';
-  const line = feedback + `${fighter.name} · ${move.name} ${Math.round(playerScore.total)}% vs. ${current.npc.name} · ${reply} ${Math.round(npcScore.total)}%.`;
+  const line = move.successChance != null
+    ? `${move.name} · ${move.successChance * 100}% chance · ${playerWins ? 'Succeeded' : 'Failed'} against ${reply}.`
+    : feedback + `${fighter.name} · ${move.name} ${Math.round(playerScore.total)}% vs. ${current.npc.name} · ${reply} ${Math.round(npcScore.total)}%.`;
   const positionLabel = getArenaPositionLabel(next);
   const result = {
     round: current.round, playerWins, actorIsPlayer: playerWins,
