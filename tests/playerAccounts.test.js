@@ -362,10 +362,12 @@ test('only the session hash identifies the owner on read, versioned save and log
 
 test('public standings use published weights and only the session can identify the viewer', async () => {
   const weights = { ...defaultLeaderboardWeights, match: 80 };
-  const self = { place: 15, character: 'Gus', score: 85, name: null, matches: 1, wins: 1, belt: 'white', stripes: 1 };
-  const leader = { ...self, place: 1, score: 170, matches: 2, wins: 2 };
+  const counts = { match: 1, win: 1, traditional: 0, legendary: 0, belt: 0, stripe: 0, rep: 0, learned: 0, mastered: 0 };
+  const self = { place: 15, character: 'Gus', score: 85, name: null, matches: 1, wins: 1, belt: 'white', stripes: 1, counts };
+  const leader = { ...self, place: 1, score: 180, matches: 2, wins: 2, counts: { ...counts, match: 2, win: 2, legendary: 1 } };
   const roster = [{ ...leader, fighterId: 'first', active: false }, { ...self, fighterId: 'other', active: true }];
-  const responses = { leaderboard: { leaders: [{ ...roster[0], userId: user.id }], self, roster, user } };
+  const extra = { ...leader.counts, fighterId: 'private', email: 'private@example.invalid' };
+  const responses = { leaderboard: { leaders: [{ ...roster[0], userId: user.id, counts: extra }], self, roster, user } };
   const { send, calls } = fixture(responses, {}, { leaderboardWeights: weights });
   const token = random();
   const request = { hash: random(), weights: { win: 999 }, id: user.id };

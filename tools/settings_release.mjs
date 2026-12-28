@@ -30,7 +30,7 @@ if (process.argv.includes('--player-lifecycle') || process.argv.includes('--lead
   files.push({ file: 'leaderboard.sql', data: source('supabase/migrations/202612270001_leaderboard.sql') });
   files.push({ file: 'account.sql', data: source('supabase/migrations/202612270002_account_settings.sql') });
   files.push({ file: 'portraits.sql', data: source('supabase/migrations/202612270003_leaderboard_portraits.sql') });
-  files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612270004_fighter_standings.sql') });
+  files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612270005_score_breakdown.sql') });
   if (process.argv.includes('--check-leaderboard')) {
     const { playerProgress, loadState } = await import('../src/storage.js');
     files.push({ file: 'starter.json', data: JSON.stringify(playerProgress(loadState())) });

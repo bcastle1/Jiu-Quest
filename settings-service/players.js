@@ -145,11 +145,12 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         const weights = storedLeaderboardWeights(snapshot);
         const { leaders, self, roster = [] } = await rpc(action, { weights, ...(token && { hash: digest(token) }) });
         if (!Array.isArray(leaders) || leaders.length > 10 || !Array.isArray(roster) || roster.length > 7) return reply(503);
+        const standing = row => publicStanding(row, weights);
         return reply(200, {
-          leaders: leaders.map(publicStanding), weights,
-          self: token && self ? publicStanding(self) : null,
+          leaders: leaders.map(standing), weights,
+          self: token && self ? standing(self) : null,
           roster: token ? roster.map(row => ({
-            ...publicStanding(row), fighterId: row.fighterId, active: row.active === true,
+            ...standing(row), fighterId: row.fighterId, active: row.active === true,
           })) : [],
         });
       }

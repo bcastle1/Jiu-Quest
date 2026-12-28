@@ -6,7 +6,7 @@ import { randomBytes, pbkdf2Sync, X509Certificate } from 'node:crypto';
 import postgres from 'postgres';
 import { playerHandler } from './players.js';
 import { settingsHandler } from './handler.js';
-import { leaderboardStats } from './leaderboard.js';
+import { leaderboardStats, scoreCounts } from './leaderboard.js';
 import { defaultLeaderboardWeights } from './leaderboardWeights.js';
 
 const random = () => randomBytes(16).toString('hex');
@@ -57,14 +57,16 @@ async function upgrade() {
         if (!batch.length) break;
         for (const { user_id, progress } of batch) {
           const stats = leaderboardStats(progress);
-          await tx`update jq.players set score_stats = ${tx.json(stats)} where user_id = ${user_id}`;
+          await tx`update jq.players set score_stats = ${tx.json(stats)}
+            where user_id = ${user_id} and score_stats is distinct from ${tx.json(stats)}`;
           cursor = user_id;
         }
       }
       const [test] = await tx`select public.jq_account('leaderboard',
         ${tx.json({ weights: defaultLeaderboardWeights })}) as board`;
       check(test.board.roster.length === 0 && test.board.self === null &&
-        test.board.leaders.every(row => row.score > 0 && !('fighterId' in row)));
+        test.board.leaders.every(row => row.score > 0 && !('fighterId' in row)
+          && scoreCounts(row.counts, defaultLeaderboardWeights, row.score)));
     });
     stage = 'leaderboard checks';
     const [test] = await sql`select public.jq_account('leaderboard',
@@ -75,7 +77,7 @@ async function upgrade() {
     check(test.restricted && test.board.self === null && test.board.roster.length === 0 && test.board.leaders.length <= 10 &&
       test.board.leaders.every((row, i) => row.place === i + 1 && Number.isSafeInteger(row.score) &&
         !row.name?.endsWith('@players.jiuquest.invalid')));
-    console.log('Individual fighter standings and historical scores verified.');
+    console.log('Individual fighter standings, historical scores and point breakdowns verified.');
   } finally {
     await sql.end({ timeout: 2 });
   }
