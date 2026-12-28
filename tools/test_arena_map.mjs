@@ -217,6 +217,10 @@ async function checkMap(browser, mobile) {
   await find.selectOption('kimura-guard');
   await at('guard-bottom');
   assert.match(await map.locator('.map-inspection em').textContent(), /top or bottom/);
+  assert.equal(await branch('kimura-guard').getAttribute('data-end-position'), 'finish');
+  await press(map.locator('.map-starts').getByRole('button', { name: 'Top in guard' }));
+  await at('guard-top');
+  assert.equal(await branch('kimura-guard').getAttribute('data-end-position'), 'finish');
   await press(map.locator('.map-starts').getByRole('button', { name: 'Top side control' }));
   await at('side-top');
   assert.equal(await branch('kimura-guard').getAttribute('data-end-position'), 'finish');

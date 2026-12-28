@@ -1004,9 +1004,7 @@ function App({ account }) {
             unlockedMoves={unlockedMoves}
             fittingRoutes={fittingRoutes}
             canStartFrom={canStartFrom}
-            canTrainForArena={trainingMoves.some(move => arenaMoves.includes(move))}
-            canTrainHookSweep={trainingMoves.some(move => move.id === 'hook-sweep'
-              && arenaMoves.includes(move) && !unlockedMoves.includes(move))}
+            arenaTrainingMoves={trainingMoves.filter(move => arenaMoves.includes(move))}
             chooseCombatMove={chooseCombatMove}
             resolveCombatTurn={resolveCombatTurn}
             startCombat={startCombat}

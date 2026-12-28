@@ -94,7 +94,7 @@ async function openArena(mobile, progress) {
 
 async function checkGroundSwitches(mobile) {
   const { page, press, button, move, record, capture, verifyPosition, play, errors } = await openArena(mobile, {
-    'americana-armlock': 5, 'triangle-choke': 5,
+    'americana-armlock': 5, 'triangle-choke': 5, 'kimura-guard': 5,
   });
   await page.getByLabel('Your starting position').selectOption('mount-top');
   await press(button('Position Start'));
@@ -104,6 +104,8 @@ async function checkGroundSwitches(mobile) {
   assert.equal(await move('arena-half-bottom').count(), 0);
   assert.equal(await move('arena-half-top').count(), 0);
   await play('arena-pull-guard', 'mount-top', 'guard-bottom');
+  assert.ok(await move('kimura-guard').isEnabled());
+  assert.equal(await button('Train Kimura Armlock').count(), 0);
   await capture('guard');
   assert.equal(await move('arena-stand-up').count(), 0, 'closed guard is not seated guard');
   assert.equal(await move('arena-break-guard').count(), 0, 'the guard holder cannot break their own guard');
@@ -116,7 +118,10 @@ async function checkGroundSwitches(mobile) {
   await press(button('Restart match'));
   await verifyPosition('mount-top');
   await play('arena-slide-side', 'mount-top', 'side-top');
+  assert.ok(await move('kimura-guard').isEnabled());
   await play('arena-yield-guard', 'side-top', 'guard-top');
+  assert.ok(await move('kimura-guard').isEnabled());
+  assert.ok(await move('arena-pass').isEnabled());
   assert.equal(await move('arena-half-bottom').count(), 0);
   await play('arena-half-top', 'guard-top', 'half-guard-top');
   await play('arena-pass', 'half-guard-top', 'side-top');
@@ -148,6 +153,11 @@ async function checkStandingOverGuard(mobile) {
   await capture('over-guard');
   assert.equal(await move('arena-break-guard').count(), 0);
   await play('arena-yield-guard', 'open-guard-top', 'guard-top');
+  assert.equal(await move('kimura-guard').count(), 0);
+  await press(button('Train Kimura Armlock'));
+  await page.getByRole('heading', { name: 'Kimura Armlock (Shoulder Lock)', exact: true }).waitFor();
+  await press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena', exact: true }));
+  await verifyPosition('guard-top');
   assert.equal(await panels.count(), 0, 'seated guard marks leave with the reference picture');
   assert.ok(await move('arena-half-top').isEnabled());
   const guardBreak = move('arena-break-guard');

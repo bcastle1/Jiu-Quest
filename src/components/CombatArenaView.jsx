@@ -23,6 +23,13 @@ const counters = {
   'standing-headlock-defense': 'a standing headlock',
 };
 
+const kimuraLesson = { id: 'kimura-guard', name: 'Kimura Armlock' };
+const guardLessons = {
+  'guard-top': kimuraLesson,
+  'guard-bottom': kimuraLesson,
+  'open-guard-bottom': { id: 'hook-sweep', name: 'Hook Sweep' },
+};
+
 function requiredPosition(move, position) {
   if (move.id === 'standing-headlock-defense') return 'Requires a standing headlock.';
   if (move.starts.includes(position) && counters[move.id]) return `Requires ${counters[move.id]} from your opponent.`;
@@ -59,8 +66,7 @@ export default function CombatArenaView({
   unlockedMoves,
   fittingRoutes = [],
   canStartFrom,
-  canTrainForArena,
-  canTrainHookSweep,
+  arenaTrainingMoves = [],
   chooseCombatMove,
   resolveCombatTurn,
   startCombat,
@@ -103,14 +109,16 @@ export default function CombatArenaView({
   const positionStart = canStartFrom(preferredStart) ? preferredStart : trainingStartPositions.find(canStartFrom) ?? preferredStart;
   const isOrdering = combat.active && combat.phase === "ordering";
   const canChoose = combat.active && combat.phase === "selecting";
-  const offerHookSweep = canChoose && position === 'open-guard-bottom' && canTrainHookSweep;
+  const lesson = guardLessons[position];
+  const offerLesson = canChoose && lesson && arenaTrainingMoves.some(move =>
+    move.id === lesson.id && !unlockedMoves.includes(move));
   const isFinished = combat.phase === "finished" || combat.result?.finished === true;
   const canStart = !combat.active || isFinished;
   // On a no-tap result the defender can have the lower score.
   const playerSucceeded = combat.result?.defense?.defenderIsPlayer ?? combat.result?.playerWins;
   const canSetMode = canStart || (canChoose && combat.round === 1);
   const nextStep = !unlockedMoves.length && !combat.active
-    ? (canTrainForArena ? "Complete 5 clean reps of an Arena technique in Training to unlock it." : "No unlocked techniques are available. Check Arena availability in Admin.")
+    ? (arenaTrainingMoves.length ? "Complete 5 clean reps of an Arena technique in Training to unlock it." : "No unlocked techniques are available. Check Arena availability in Admin.")
     : canStart ? "Start your match, then choose a move for the current position."
     : isOrdering ? "Arrange the selected technique below, then execute."
     : combat.phase === "result" ? "Prepare your next action to continue from the settled position."
@@ -542,14 +550,14 @@ export default function CombatArenaView({
             </details>}
           </div>
           {onTrain && <div className="arena-help">
-            <span>{isOrdering ? "Finish this sequence before opening training." : offerHookSweep
-              ? "Reach 5 clean reps to unlock Hook Sweep, then return to this match."
+            <span>{isOrdering ? "Finish this sequence before opening training." : offerLesson
+              ? `Reach 5 clean reps to unlock ${lesson.name}, then return to this match.`
               : "Learn more techniques to build your options."}</span>
             <button type="button" className="secondary-button full" disabled={isOrdering} onClick={() => {
               announce("Opening training. Your current match stays available.");
-              onTrain(offerHookSweep ? 'hook-sweep' : undefined);
+              onTrain(offerLesson ? lesson.id : undefined);
             }}>
-              <BookOpen size={16} />{offerHookSweep ? 'Train Hook Sweep' : 'Open training'}
+              <BookOpen size={16} />{offerLesson ? `Train ${lesson.name}` : 'Open training'}
             </button>
           </div>}
         </aside>

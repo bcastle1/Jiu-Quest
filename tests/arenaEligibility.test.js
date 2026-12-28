@@ -28,7 +28,7 @@ const roles = [
     'double-ankle-sweep', 'blocking-standing-punch-from-ground', 'hook-sweep',
     'purple-x-guard-sweep', 'black-berimbolo',
   ]],
-  ['guard-top', 'guard-bottom', ['brown-pressure-pass']],
+  ['guard-top', 'guard-bottom', ['kimura-guard', 'brown-pressure-pass']],
   ['guard-bottom', 'guard-top', [
     'triangle-choke', 'elevator-sweep', 'straight-armlock-guard', 'kimura-guard',
     'take-back-guard-head-arm', 'purple-omoplata',

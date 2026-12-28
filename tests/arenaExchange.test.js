@@ -6,7 +6,7 @@ import { defaultAdminSettings as settings } from '../src/storage.js';
 import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
 import { moveCall } from '../src/arena/matchCalls.js';
 import { npcResponses, playerOptions } from '../src/arena/positionActions.js';
-import { chooseResponse, scoreMove, settleExchange } from '../src/arena/exchange.js';
+import { scoreMove, settleExchange } from '../src/arena/exchange.js';
 import { resolveArenaClipPlayback } from '../src/unreal/techniqueIds.js';
 
 const byId = id => allMoves.find(move => move.id === id);
@@ -358,11 +358,29 @@ test('half guard can interrupt a triangle that beats a pass, but stronger resist
   assert.equal(beaten.position, 'guard-top');
 });
 
+test('a learned Kimura can finish from either side of closed guard without changing roles', () => {
+  const kimura = byId('kimura-guard');
+  for (const position of ['guard-top', 'guard-bottom']) {
+    const current = start(position);
+    assert.ok(playerOptions(current, [kimura], published).includes(kimura));
+    assert.ok(!playerOptions(current, [], published).includes(kimura));
+    const after = submit(current, kimura, { unlockedMoves: [kimura] });
+    assert.equal(after.result.matchPlayerWins, true);
+    assert.equal(after.result.winningTechniqueName, kimura.name);
+    assert.equal(after.result.startedFrom, position);
+    assert.equal(after.position, position);
+    assert.equal(resolveArenaClipPlayback(after.result)?.clipMoveId,
+      position === 'guard-bottom' ? 'kimura_guard' : undefined);
+  }
+});
+
 test('opponent pressure favors an elevator sweep, with no change to its required role', () => {
   const sweep = byId('elevator-sweep');
   const current = { ...start('guard-bottom'), round: 2, order: sweep.steps };
-  const pass = chooseResponse(current, sweep, published, settings, 0);
-  assert.equal(pass.category, 'pass');
+  const replies = npcResponses(current, sweep, published);
+  assert.ok(replies.includes(byId('kimura-guard')));
+  const pass = replies.find(move => move.category === 'pass');
+  assert.ok(pass);
   const score = reply => scoreMove({ ...turn, move: sweep, current, opposingMove: reply }).total;
   assert.ok(score(pass) > score(byId('protect-position')));
   const invalid = scoreMove({ ...turn, move: sweep, current: start('guard-top'), opposingMove: pass });

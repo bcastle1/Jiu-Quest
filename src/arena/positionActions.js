@@ -76,9 +76,9 @@ const switches = [
 function needsContinuation(routes, position) {
   const canAdvance = routes.some(route => !route.move.isSubmission && route.position !== position);
   const canFinish = routes.some(route => route.move.isSubmission);
-  // Mount needs a way to finish. Side control also needs a path to mount.
+  // Keep a path to pass guard or advance to mount even with a submission learned.
   if (position === 'mount-top') return !canFinish;
-  return !canAdvance && (!canFinish || position === 'side-top');
+  return !canAdvance && (!canFinish || position === 'guard-top' || position === 'side-top');
 }
 
 function rivalKnows(npc, move) {

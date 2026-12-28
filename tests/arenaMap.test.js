@@ -13,9 +13,11 @@ test('the overview separates the two kinds of guard and leads to real finish opt
   assert.ok(toss.entries.some(([role, edges]) => role === 'standing' && edges.some(edge => edge.move.id === 'hip-toss')));
   const trap = route('trap-roll-escape');
   assert.equal(trap.hub, 'guard-top');
-  assert.ok(trap.exits.every(edge => !edge.move.isSubmission));
+  assert.ok(trap.exits.some(edge => edge.move.id === 'kimura-guard' && edge.move.isSubmission && edge.enabled));
+  assert.ok(trap.exits.some(edge => edge.move.id === 'arena-pass' && edge.enabled));
   const elbow = route('elbow-escape-fish-hook');
   assert.equal(elbow.hub, 'guard-bottom');
+  assert.ok(elbow.exits.some(edge => edge.move.id === 'kimura-guard' && edge.move.isSubmission && edge.enabled));
   assert.ok(elbow.exits.some(edge => edge.move.id === 'triangle-choke' && edge.move.isSubmission));
 });
 
