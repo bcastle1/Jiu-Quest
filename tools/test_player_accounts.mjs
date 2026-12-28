@@ -114,6 +114,9 @@ try {
       if (mail && body.password === password &&
           ((body.action === 'accept-signup' && body.tokenHash === signup) ||
           (body.action === 'reset' && body.tokenHash === reset))) return respond({ message: 'Password updated.' });
+      if (body.action === 'register' && body.username === 'Bad Word') {
+        return route.fulfill({ status: 400, json: { message: 'Choose a username without profanity or vulgar language.' } });
+      }
       if (body.action === 'register' && body.username === 'Player 7' && !body.email && body.password === password) {
         registered = true;
         return respond({ message: 'Account created. Log in with your username and password.' });
@@ -219,6 +222,10 @@ try {
     await field('confirm').fill(password);
     await submit();
     await form.getByRole('alert').filter({ hasText: 'single spaces' }).waitFor();
+    assert.equal(registered, false);
+    await field('username').fill('Bad Word');
+    await submit();
+    await form.getByRole('alert').filter({ hasText: 'without profanity' }).waitFor();
     assert.equal(registered, false);
     await field('username').fill('Player 7');
     await submit();

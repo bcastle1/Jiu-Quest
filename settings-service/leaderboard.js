@@ -3,6 +3,7 @@ import { BLUE_BELT_REQUIREMENT, starterCreditFor, starterCredits } from '../src/
 import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { containsProfanity } from './usernameModeration.js';
 
 const factors = Object.keys(defaultLeaderboardWeights);
 
@@ -22,6 +23,8 @@ export function scoreCounts(counts, weights, score) {
 
 // Keep private roster keys and account IDs out of public standings.
 export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait, counts }, weights) {
+  // Keep older accounts accessible while hiding inappropriate public usernames.
+  if (name && !name.includes('@') && containsProfanity(name)) name = null;
   return { place, character, name, score, matches, wins, belt, stripes,
     counts: scoreCounts(counts, weights, score),
     portrait: savedAthleteAppearance(portrait ?? gusAppearance) };

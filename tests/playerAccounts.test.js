@@ -3,6 +3,7 @@ import { createHash, pbkdf2Sync, randomBytes, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { settingsHandler } from '../settings-service/handler.js';
 import { playerHandler } from '../settings-service/players.js';
+import { containsProfanity } from '../settings-service/usernameModeration.js';
 import { createPlayer } from '../tools/create_player.mjs';
 import { leaderboardStats } from '../settings-service/leaderboard.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
@@ -191,6 +192,50 @@ test('single spaces survive registration and case-insensitive login without expo
   assert.deepEqual(login.body.user, { id: user.id, username: name, mustChangePassword: false });
   assert.equal((await send('register', input)).status, 409);
   assert.equal((await send('login', { email: address, password })).status, 400);
+});
+
+test('username moderation checks whole names and embedded words without matching common innocent names', () => {
+  for (const name of ['Fuck', 'FUCKtheWorld', 'GoFuCk123', 'Mat S-h_i T7', '123bullsh1t', 'b1tchGuard',
+    'BigA55', 'GrappleAsshole', 'Jackass', 'dumbass', 'FuuuuCkk99', 'F7U7C7K', 'A S S', 'DamnGood',
+    'ClassShit', 'Classic Bitch', 'TheD1ck', 'ScunthorpeFuck', 'GoP0rnGo', 'BlueN1gger7', 'Xc-u-n-tX']) {
+    assert.ok(containsProfanity(name), name);
+  }
+  for (const name of ['Erik Castle', 'Player 7', 'Mat Champion 7', 'Classic Guard', 'PassMaster', 'Bass',
+    'Class Act', 'Compass', 'Scunthorpe', 'Cassie', 'Michelle', 'Mitchell', 'Dickinson', 'Hancock',
+    'Scrappy', 'Spicy Guard', 'Hello World', 'Glass', 'BJJ Assassin', 'Guard Pass', 'A B', 'A1_B2-C3']) {
+    assert.equal(containsProfanity(name), false, name);
+  }
+});
+
+test('public and Admin creation and profile edits reject embedded profanity before changing an identity', async () => {
+  const { env, calls, send } = fixture({ session, [loginPath]: upstream });
+  const admin = await adminToken(env);
+  const name = 'TheFuCkMaster';
+  for (const action of ['register', 'admin-add', 'profile']) {
+    const result = await send(action, { username: name, password, currentPassword: password,
+      visibility: 'hidden' }, action === 'admin-add' ? admin : random());
+    assert.equal(result.status, 400);
+    assert.match(result.body.message, /without profanity/);
+    assert.ok(!result.body.message.includes(name));
+  }
+  assert.deepEqual(calls.map(c => c.route), ['rate', 'session']);
+});
+
+test('existing players can still log in, hide or replace blocked names without publishing them', async () => {
+  const name = 'badAss9';
+  const legacy = { ...session, user: { ...user, username: name, visibility: 'username' } };
+  const responses = { login: legacy, lookup: { email }, [loginPath]: upstream, session: legacy,
+    profile: { user: { ...legacy.user, visibility: 'hidden' } },
+    leaderboard: { leaders: [{ name }, { name: 'Erik Castle' }] } };
+  const { send } = fixture(responses);
+  const login = await send('login', { username: name, password });
+  assert.equal(login.status, 200);
+  const { token } = login.body;
+  assert.deepEqual((await send('leaderboard')).body.leaders.map(row => row.name), [null, 'Erik Castle']);
+  assert.equal((await send('profile', { username: name, visibility: 'hidden' }, token)).status, 200);
+  assert.equal((await send('profile', { username: name, visibility: 'username' }, token)).status, 400);
+  responses.profile = { user: { ...legacy.user, username: 'Guard Pass' } };
+  assert.equal((await send('profile', { username: 'Guard Pass', visibility: 'username', currentPassword: password }, token)).status, 200);
 });
 
 test('username registration validates input and never overwrites an existing account', async () => {

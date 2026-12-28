@@ -6,7 +6,7 @@ import { moveSurfaces } from '../src/moveAvailability.js';
 const catalog = Object.fromEntries(allMoves.map(move => [move.id, moveSurfaces]));
 const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'players.js', 'playerMail.js',
-  'handler.js', 'leaderboard.js', 'settingsStore.js'].map(file => ({
+  'handler.js', 'leaderboard.js', 'settingsStore.js', 'usernameModeration.js'].map(file => ({
   file, data: source('settings-service/' + file).replaceAll('../src/', './'),
 }));
 for (const file of ['arenaModes.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',

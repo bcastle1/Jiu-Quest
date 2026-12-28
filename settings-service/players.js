@@ -4,6 +4,7 @@ import { hasPlayerMailer, sendAddressCode, sendPlayerMail } from './playerMail.j
 import { leaderboardStats, validRecord, publicStanding } from './leaderboard.js';
 import { storedLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { usernameHint, usernamePattern } from '../src/playerUsername.js';
+import { containsProfanity } from './usernameModeration.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -96,6 +97,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
     const ip = req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
     const denied = () => error(401, 'Your session ended. Log in again.');
     const taken = () => error(409, 'That username is taken. Choose another or log in.');
+    const inappropriate = () => error(400, 'Choose a username without profanity or vulgar language.');
     const accountResponse = result => reply(200, { ...result, user: playerIdentity(result.user), ...mail });
     const inactive = () => error(409, 'This player is unavailable. Refresh the player list and try again.');
     async function verifyPassword(user, password) {
@@ -156,6 +158,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
       const username = typeof input.username === 'string' ? input.username.trim() : '';
       if (action === 'admin-add' || (action === 'register' && input.username !== undefined)) {
         if (!usernamePattern.test(username) || input.email !== undefined) return error(400, usernameHint);
+        if (containsProfanity(username)) return inappropriate();
         // Dots are reserved for spaces in the private Auth address. Existing aliases stay unchanged.
         const email = username.toLowerCase().replaceAll(' ', '.') + playerSuffix;
         const password = admin ? randomBytes(18).toString('base64url') : input.password;
@@ -343,6 +346,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         const { user } = await rpc('session', { hash });
         if (!user || user.mustChangePassword) return denied();
         if (!username && (user.username || visibility === 'username')) return error(400, usernameHint);
+        if ((username !== user.username || visibility === 'username') && containsProfanity(username)) return inappropriate();
         if (visibility === 'email' && (!emailAddress(user.email) || input.displayEmail !== user.email ||
             (user.visibility !== 'email' && input.confirmEmail !== true))) {
           return error(400, 'Confirm that you want your email shown publicly.');
