@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { containsProfanity, fighterNameError } from "./nameModeration.js";
+import { fighterNameError } from "./nameModeration.js";
 import {
   Activity,
   ArrowDown,
@@ -47,6 +47,7 @@ import {
   positionLabels,
 } from "./data/curriculum";
 import PublishMoves from './components/PublishMoves.jsx';
+import BlockedWords from './components/BlockedWords.jsx';
 import PlayerAccount from './components/PlayerAccount.jsx';
 import PlayerAdmin from './components/PlayerAdmin.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
@@ -70,6 +71,8 @@ import {
   isMoveUnlocked,
   isOnlyGus,
   loadState,
+  moderatedRoster,
+  pendingNameFilter,
   MAX_FIGHTERS,
   playerProgress,
   rosterWithGus,
@@ -300,8 +303,8 @@ function chooseArenaKey(belt = "white") {
 }
 
 function App({ account }) {
-  const [store, setStore] = useState(() => {
-    const initial = account.initial ?? loadState();
+  const [savedStore, setStore] = useState(() => {
+    const initial = account.initial ?? loadState(pendingNameFilter);
     // Choose the soundtrack before playback can start the fallback track.
     const { adminSettings } = initial;
     const patch = licensedDefaultPatch(adminSettings.music, licensedMusicTracks);
@@ -333,6 +336,10 @@ function App({ account }) {
     setAdminGateOpen(true);
   });
   const availability = shared.snapshot?.availability;
+  const { nameFilter } = shared;
+  const store = useMemo(() => moderatedRoster(savedStore, nameFilter), [savedStore, nameFilter]);
+  const settingsReady = Boolean(shared.snapshot || shared.error);
+  const lastSavedStore = useRef(null);
   const visibleMoves = useMemo(() => {
     const forPage = surface => availability ? allMoves.filter(move => isMoveVisible(availability, move, surface)) : [];
     return {
@@ -464,23 +471,27 @@ function App({ account }) {
   const activeMusicTrack = music.track ?? musicTracks.find((track) => track.id === selectedMusicId) ?? musicTracks[0] ?? defaultMusicTracks[0];
 
   useEffect(() => {
+    // Wait for the first list and avoid rewriting player progress just
+    // because a later settings refresh masked a name on screen.
+    if (!settingsReady || lastSavedStore.current === savedStore) return;
+    lastSavedStore.current = savedStore;
     if (account.queue) {
       if (!account.user.mustChangePassword) account.queue.update(playerProgress(store));
       return;
     }
-    const status = saveState(store);
+    const status = saveState(store, nameFilter);
     const recoveredStorage = previousStorageOkRef.current === false && status.ok;
     previousStorageOkRef.current = status.ok;
     setLocalStatus(status);
     if (!status.ok || status.recovered) notify(status.message, status.ok ? "info" : "error");
     else if (recoveredStorage) notify(status.message, "success");
-  }, [store, notify, account.queue, account.user]);
+  }, [savedStore, store, nameFilter, settingsReady, notify, account.queue, account.user]);
 
   useEffect(() => {
-    if (!account.user) return;
-    const status = saveDeviceSettings(store);
+    if (!account.user || !settingsReady) return;
+    const status = saveDeviceSettings(savedStore, pendingNameFilter);
     if (!status.ok) notify('Device preferences could not be saved.', 'error');
-  }, [account.user, store.adminSettings, store.npcs, store.selectedOpponentId, notify]);
+  }, [account.user, savedStore.adminSettings, savedStore.npcs, savedStore.selectedOpponentId, settingsReady, notify]);
 
   useEffect(() => {
     if (account.notice) notify(account.notice, 'info');
@@ -644,7 +655,7 @@ function App({ account }) {
       name: `Fighter ${roster.length + 1}`,
       giTop: customizationOptions.giColors[roster.length % customizationOptions.giColors.length],
       aura: customizationOptions.auras[roster.length % customizationOptions.auras.length],
-    });
+    }, nameFilter);
     setStore((current) => ({
       ...current,
       selectedFighterId: next.id,
@@ -910,7 +921,7 @@ function App({ account }) {
           {saveStatus.ok === false && (
             <button className="save-retry" type="button" onClick={() => {
               if (account.user) return account.retry().catch(error => notify(error.message, 'error'));
-              const status = saveState(store);
+              const status = saveState(store, nameFilter);
               previousStorageOkRef.current = status.ok;
               setLocalStatus(status);
               notify(status.message, status.ok ? "success" : "error");
@@ -942,6 +953,7 @@ function App({ account }) {
 
         {view === "profile" && (
           <ProfileBuilder
+            nameFilter={nameFilter}
             fighter={fighter}
             beltStatus={beltStatus}
             updateFighter={updateFighter}
@@ -1442,10 +1454,10 @@ function athleteLookNote(face, fighter) {
 }
 
 // Keep unfinished text out of the roster, cloud sync and Arena announcements.
-function FighterNameInput({ name, onSave, readOnly, maxLength }) {
+function FighterNameInput({ name, onSave, readOnly, maxLength, nameFilter }) {
   const errorId = useId();
   const [draft, setDraft] = useState(null);
-  const blocked = draft !== null && containsProfanity(draft);
+  const blocked = draft !== null && nameFilter.containsProfanity(draft);
   return <>
     <input aria-label="Name" value={draft ?? name} readOnly={readOnly} maxLength={maxLength}
       aria-invalid={blocked} aria-describedby={blocked ? errorId : undefined}
@@ -1463,7 +1475,7 @@ function FighterNameInput({ name, onSave, readOnly, maxLength }) {
   </>;
 }
 
-function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, canCreate, reservedName, resetProgress, saveStatus }) {
+function ProfileBuilder({ fighter, nameFilter, beltStatus, updateFighter, createNewFighter, canCreate, reservedName, resetProgress, saveStatus }) {
   const face = athleteFace(fighter.athleteFace);
   const giPreview = !face.portrait || face.front;
   return (
@@ -1500,7 +1512,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
 
         <div className="form-grid athlete-form">
           <Field label="Name">
-            <FighterNameInput key={fighter.id} name={fighter.name} readOnly={reservedName} maxLength={28}
+            <FighterNameInput key={fighter.id} nameFilter={nameFilter} name={fighter.name} readOnly={reservedName} maxLength={28}
               onSave={name => updateFighter({ name })} />
             {reservedName && <small>This extra slot is reserved for Gus. Free a roster slot to rename him.</small>}
           </Field>
@@ -2008,9 +2020,10 @@ function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired 
       <div className="panel admin-hero">
         <div>
           <h1>Admin Console</h1>
-          <p>Publish leaderboard scoring, Arena mode, timers and move availability for everyone. Rivals, music and Arena outcome settings stay on this device.</p>
+          <p>Manage blocked words, leaderboard scoring, Arena mode, timers and move availability for everyone. Rivals, music and Arena outcome settings stay on this device.</p>
         </div>
         <div className="admin-actions">
+          <BlockedWords shared={shared} />
           <button className="primary-button" onClick={() => setAdminMode("music")}>
             <Headphones size={18} />
             Music Generator
@@ -2077,7 +2090,7 @@ function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired 
             <div className="npc-admin-fields">
               <label className="npc-field">
                 <span>Name</span>
-                <FighterNameInput name={npc.name} onSave={name => updateNpc(npc.id, { name })} />
+                <FighterNameInput name={npc.name} nameFilter={shared.nameFilter} onSave={name => updateNpc(npc.id, { name })} />
               </label>
               <label className="npc-field">
                 <span>Country</span>

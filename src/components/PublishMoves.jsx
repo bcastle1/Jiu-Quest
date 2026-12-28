@@ -22,7 +22,9 @@ export default function PublishMoves({ shared }) {
   const [draft, setDraft] = useState(null);
   const [status, setStatus] = useState('');
   const busy = status === 'saving' || status === 'loading';
-  const conflict = status === 'conflict' || (draft && snapshot && draft.version !== snapshot.version);
+  // A word-list save advances the shared version without touching this draft.
+  const source = JSON.stringify([snapshot?.availability, arenaSeconds, defaultArenaMode, leaderboardWeights]);
+  const conflict = status === 'conflict' || (draft && draft.source !== source);
   const unavailable = error || status === 'unavailable';
   const disabled = busy || !snapshot || unavailable || conflict;
   const times = draft?.arenaSeconds ?? arenaSeconds;
@@ -37,7 +39,7 @@ export default function PublishMoves({ shared }) {
       if (changed) changes.add(key);
       else changes.delete(key);
       if (!changes.size) return null;
-      const base = current ?? { version: snapshot.version, availability: snapshot.availability, arenaSeconds, defaultArenaMode, leaderboardWeights };
+      const base = current ?? { source, availability: snapshot.availability, arenaSeconds, defaultArenaMode, leaderboardWeights };
       return { ...base, ...update(base), changes };
     });
   }
@@ -67,7 +69,7 @@ export default function PublishMoves({ shared }) {
     setStatus('saving');
     try {
       await publish({
-        version: draft.version, availability: draft.availability,
+        version: snapshot.version, availability: draft.availability,
         arenaSeconds: times, defaultArenaMode: draft.defaultArenaMode, leaderboardWeights: weights,
       });
       setDraft(null);

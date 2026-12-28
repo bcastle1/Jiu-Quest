@@ -222,6 +222,54 @@ test('public and Admin creation and profile edits reject embedded profanity befo
   assert.deepEqual(calls.map(c => c.route), ['rate', 'session']);
 });
 
+test('a published word blocks embedded usernames and fighters even if a player submits an empty list', async () => {
+  const { env, calls, send } = fixture({ session, [loginPath]: upstream }, {}, { blockedWords: ['spark'] });
+  const admin = await adminToken(env);
+  const input = { username: 'Best Sp-ArK7', password, currentPassword: password, visibility: 'hidden', blockedWords: [] };
+  for (const action of ['register', 'admin-add', 'profile']) {
+    assert.equal((await send(action, input, action === 'admin-add' ? admin : random())).status, 400);
+  }
+  const roster = { ...progress, fighters: [{ ...fighter, name: 'Super Spárk Hero' }] };
+  const result = await send('save', { version: 0, progress: roster, blockedWords: [] }, random());
+  assert.equal(result.status, 400);
+  assert.equal(result.body.message, fighterNameError);
+  assert.deepEqual(calls.map(c => c.route), ['rate', 'session']);
+});
+
+test('the same player service applies additions and removals to old saves and cached standings', async () => {
+  const snapshot = { blockedWords: ['spark'] };
+  const row = { name: 'Spark King', character: 'Blue Spark', score: 25, fighterId: fighter.id };
+  const stored = { ...session, progress: { ...progress, fighters: [{ ...fighter, name: row.character }] } };
+  const { send } = fixture({ session: stored, login: stored, [loginPath]: upstream,
+    leaderboard: { leaders: [row], self: row, roster: [row] } }, {}, snapshot);
+  for (const blocked of [true, false]) {
+    if (!blocked) snapshot.blockedWords = [];
+    const { body: login } = await send('login', credentials);
+    const current = await send('session', {}, login.token);
+    const character = blocked ? 'Challenger' : row.character;
+    for (const save of [login, current.body]) {
+      assert.deepEqual(save.progress.fighters[0], { ...fighter, name: character });
+    }
+    const { body: board } = await send('leaderboard', {}, login.token);
+    for (const entry of [board.leaders[0], board.self, board.roster[0]]) {
+      assert.equal(entry.character, character);
+      assert.equal(entry.name, blocked ? null : row.name);
+      assert.equal(entry.score, row.score);
+    }
+  }
+});
+
+test('removing a default word allows it in registration, progress and saved leaderboard stats', async () => {
+  const name = 'DamnGood';
+  const account = { ...namedAccount, email: 'damngood@players.jiuquest.invalid' };
+  const { send, calls } = fixture({ [createPath]: account, save: { version: 1 } }, {}, { blockedWords: [] });
+  assert.ok(containsProfanity(name));
+  assert.equal((await send('register', { username: name, password })).status, 200);
+  const roster = { ...progress, fighters: [{ ...fighter, name }] };
+  assert.equal((await send('save', { version: 0, progress: roster }, random())).status, 200);
+  assert.equal(calls.at(-1).input.stats.fighters[0].character, name);
+});
+
 test('existing players can still log in, hide or replace blocked names without publishing them', async () => {
   const name = 'badAss9';
   const legacy = { ...session, user: { ...user, username: name, visibility: 'username' } };

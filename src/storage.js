@@ -1,5 +1,5 @@
 import { allMoves, moves } from "./data/curriculum.js";
-import { safeFighterName } from "./nameModeration.js";
+import { createNameFilter, defaultNameFilter } from "./nameModeration.js";
 import { clampStripes, getBeltStatus, migrateEarnedBelt, qualifiesForBelt } from "./beltProgress.js";
 export { getBeltStatus } from "./beltProgress.js";
 import { arenaModes, validArenaMode } from "./arenaModes.js";
@@ -193,12 +193,12 @@ export function clearedProgress() {
   };
 }
 
-export function createFighter(overrides = {}) {
+export function createFighter(overrides = {}, filter = defaultNameFilter) {
   const now = Date.now();
   const starterCredit = starterCreditFor(overrides);
   return {
     id: overrides.id ?? `fighter-${now}-${Math.random().toString(16).slice(2)}`,
-    name: safeFighterName(overrides.name ?? "New Challenger"),
+    name: filter.safeFighterName(overrides.name ?? "New Challenger"),
     country: overrides.country ?? "United States",
     gender: overrides.gender ?? stockAppearance.gender,
     ...savedAthleteAppearance(overrides),
@@ -294,12 +294,30 @@ const defaultState = () => ({
   adminSettings: defaultAdminSettings,
 });
 
-function normalizeState(state) {
+// The shared list may allow names blocked by the original defaults. Keep
+// them intact on initial load until the game can apply the current list.
+export const pendingNameFilter = createNameFilter([]);
+
+export function moderatedRoster(state, filter) {
+  function check(roster) {
+    let changed = false;
+    const result = roster.map(fighter => {
+      const name = filter.safeFighterName(fighter.name);
+      if (name === fighter.name) return fighter;
+      changed = true;
+      return { ...fighter, name };
+    });
+    return changed ? result : roster;
+  }
+  return { ...state, fighters: check(state.fighters), npcs: check(state.npcs) };
+}
+
+function normalizeState(state, filter = defaultNameFilter) {
   const fallback = defaultState();
   const validFighters = Array.isArray(state?.fighters) ? state.fighters.filter(isRecord) : [];
   const fighters = validFighters.length ? validFighters.slice(0, MAX_FIGHTERS + 1) : fallback.fighters;
   const normalizedFighters = fighters.map(({ name, ...fighter }) => ({
-    ...createFighter({ ...fighter, name }),
+    ...createFighter({ ...fighter, name }, filter),
     ...fighter,
     earnedBelt: migrateEarnedBelt(fighter),
     winsByMode: modeWins(fighter.winsByMode),
@@ -317,7 +335,7 @@ function normalizeState(state) {
   const normalizedNpcs = rawNpcs.map((npc, index) => ({
     ...(fallback.npcs[index % fallback.npcs.length] ?? fallback.npcs[0]),
     ...npc,
-    name: safeFighterName(npc.name ?? fallback.npcs[index % fallback.npcs.length].name),
+    name: filter.safeFighterName(npc.name ?? fallback.npcs[index % fallback.npcs.length].name),
     ...savedAthleteAppearance(npc),
     stripes: clampStripes(npc.stripes ?? fallback.npcs[index % fallback.npcs.length].stripes),
     stance: normalizeStance(npc.stance),
@@ -384,7 +402,7 @@ function normalizeState(state) {
   };
 }
 
-export function loadState() {
+export function loadState(filter) {
   unreadableStoredState = null;
   storageStatus = { ok: true, message: "Progress is stored on this device." };
   if (typeof window === "undefined") return defaultState();
@@ -393,7 +411,7 @@ export function loadState() {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultState();
     try {
-      return normalizeState(JSON.parse(raw));
+      return normalizeState(JSON.parse(raw), filter);
     } catch {
       unreadableStoredState = raw;
       storageStatus = {
@@ -427,26 +445,26 @@ export function playerProgress(state) {
   };
 }
 
-export function playerState(progress, device) {
+export function playerState(progress, device, filter) {
   return normalizeState({
     ...device,
     ...playerProgress(progress ?? defaultState()),
-  });
+  }, filter);
 }
 
-export function saveDeviceSettings({ adminSettings, npcs, selectedOpponentId }) {
-  const guest = loadState();
+export function saveDeviceSettings({ adminSettings, npcs, selectedOpponentId }, filter) {
+  const guest = loadState(filter);
   if (!storageStatus.ok) return getStorageStatus();
-  return saveState({ ...guest, adminSettings, npcs, selectedOpponentId });
+  return saveState({ ...guest, adminSettings, npcs, selectedOpponentId }, filter);
 }
 
-export function saveState(state) {
+export function saveState(state, filter) {
   if (typeof window === "undefined") {
     storageStatus = { ok: false, error: "unavailable", message: "Device storage is unavailable. Changes have not been saved." };
     return getStorageStatus();
   }
   try {
-    const serialized = JSON.stringify(normalizeState(state));
+    const serialized = JSON.stringify(normalizeState(state, filter));
     const recovered = unreadableStoredState !== null;
     // Never overwrite unreadable progress unless an exact recovery copy was saved.
     if (recovered) window.localStorage.setItem(RECOVERY_KEY, unreadableStoredState);
