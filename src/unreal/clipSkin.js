@@ -1,5 +1,5 @@
 import { animationMediaUrl, animationSkinTone } from './animationCast.js';
-import { skinToneTransform, studioSkinTone, tintSkinPixels } from './athleteSkin.js';
+import { filmSkinCurves, tintSkinPixels } from './athleteSkin.js';
 
 const scale = 4;
 const columns = 8;
@@ -8,11 +8,10 @@ const columns = 8;
 // When darkening a film, split the adjustment between the 3D player's
 // pigment gain and the photographic curve. This retains lit detail
 // without leaving the hands and neck disproportionately bright.
-export function studySkinTransform(face, tone) {
+export function studySkinTransform(face, selected) {
   const base = animationSkinTone(face);
-  const selected = studioSkinTone(tone);
   if (!base || !selected) return null;
-  const curves = skinToneTransform({ athleteFace: face, athleteSkinTone: tone });
+  const curves = filmSkinCurves(face, selected);
   return [1, 3, 5].map((offset, k) => {
     const source = parseInt(base.slice(offset, offset + 2), 16);
     const target = parseInt(selected.slice(offset, offset + 2), 16);

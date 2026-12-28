@@ -10,16 +10,20 @@ export function selectedAthleteSkinTone(fighter) {
 
 const channel = (hex, i) => parseInt(hex.slice(i * 2 + 1, i * 2 + 3), 16);
 const curves = new Map();
-// The Classic palette's darkest chips are near black. These midtone
-// references express the same six choices under the Unreal studio lights.
-const studioTones = {
-  '#f1c6a8': '#eaba97', '#d99b71': '#d99b71', '#a86b4d': '#b27c58',
-  '#6f432f': '#916346', '#3d241b': '#724a32', '#120805': '#563624',
+// Keep the six saved IDs stable. The 3D renderer lights its own pigment,
+// while the photographs already include the studio light and exposure.
+export const skinTones = {
+  '#f1c6a8': { label: 'Light',      pigment: '#f0c3ad', photo: '#cfa18b' },
+  '#d99b71': { label: 'Warm light', pigment: '#dca486', photo: '#ba886e' },
+  '#a86b4d': { label: 'Tan',        pigment: '#c18a66', photo: '#a57254' },
+  '#6f432f': { label: 'Deep',       pigment: '#9e694b', photo: '#85553e' },
+  '#3d241b': { label: 'Dark',       pigment: '#774a36', photo: '#653e2e' },
+  '#120805': { label: 'Very dark',  pigment: '#543326', photo: '#472a21' },
 };
 
 export function studioSkinTone(value) {
   const selected = validTone(value);
-  return studioTones[selected] ?? selected;
+  return skinTones[selected]?.pigment ?? selected;
 }
 
 export function renderedAthleteSkinTone(fighter) {
@@ -31,7 +35,13 @@ export function renderedAthleteSkinTone(fighter) {
 export function skinToneTransform(fighter) {
   const tone = renderedAthleteSkinTone(fighter);
   if (!tone || fighter?.look === 'classic') return null;
-  const source = Object.hasOwn(nativeTones, fighter?.athleteFace) ? nativeTones[fighter.athleteFace] : nativeTones.original;
+  return filmSkinCurves(fighter?.athleteFace, tone);
+}
+
+// A study pair already contains resolved pigment, including the original
+// fighter's native #d99b71. Never reinterpret it as a saved swatch.
+export function filmSkinCurves(face, tone) {
+  const source = Object.hasOwn(nativeTones, face) ? nativeTones[face] : nativeTones.original;
   const key = source + tone;
   if (curves.has(key)) return curves.get(key);
   const curve = [0, 1, 2].map(i => {

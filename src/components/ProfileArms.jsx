@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { skinToneTransform, tintSkinPixels } from '../unreal/athleteSkin.js';
+import { portraitSkin, tintPortraitSkin } from '../unreal/portraitSkin.js';
 
 // Take a midtone from the original wrist before the new pose covers it.
 // This includes the native pigmentation of every preset and its skin swatch.
@@ -7,7 +7,7 @@ function handColor(ctx, base, transform) {
   const size = 19;
   ctx.drawImage(base, 694, 853, size, size, 0, 0, size, size);
   const { data } = ctx.getImageData(0, 0, size, size);
-  tintSkinPixels(data, transform);
+  tintPortraitSkin(data, transform);
   const rgb = [0, 0, 0];
   for (let i = 0; i < data.length; i += 4) {
     for (let c = 0; c < 3; c++) rgb[c] += data[i + c];
@@ -19,7 +19,7 @@ function handColor(ctx, base, transform) {
 // in RGB. Alpha leaves the original lapels, belt knot and trousers in view.
 export default function ProfileArms({ pose: { arms, base }, fighter, jacket }) {
   const ref = useRef(null);
-  const transform = skinToneTransform(fighter);
+  const transform = portraitSkin(fighter, true);
   useLayoutEffect(() => {
     const ctx = ref.current.getContext('2d', { willReadFrequently: true });
     const skin = handColor(ctx, base, transform);

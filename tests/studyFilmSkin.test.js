@@ -3,8 +3,9 @@ import test from 'node:test';
 import { studySkinTransform, tintStudyRow } from '../src/unreal/clipSkin.js';
 import { animationSkinTone } from '../src/unreal/animationCast.js';
 import { customizationOptions } from '../src/storage.js';
+import { studioSkinTone } from '../src/unreal/athleteSkin.js';
 
-const cast = [studySkinTransform('original', '#563624'), studySkinTransform('tuya', '#eaba97')];
+const cast = [studySkinTransform('original', '#543326'), studySkinTransform('tuya', '#f0c3ad')];
 const mask = (...roles) => Uint8ClampedArray.from(roles.flatMap(role => [role, role, role, 255]));
 
 test('film tones keep the native pair intact and retain detail under the studio lights', () => {
@@ -12,7 +13,7 @@ test('film tones keep the native pair intact and retain detail under the studio 
     const native = studySkinTransform(id, animationSkinTone(id));
     for (const curve of native) assert.ok(curve.every((v, i) => v === i));
     for (const tone of customizationOptions.skinTones) {
-      const curves = studySkinTransform(id, tone);
+      const curves = studySkinTransform(id, studioSkinTone(tone));
       for (const channel of curves) assert.ok(channel.every((v, i) => !i || v >= channel[i - 1]));
       assert.ok(curves[0][222] > curves[0][200] && curves[0][200] > curves[0][160]);
     }

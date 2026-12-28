@@ -147,15 +147,17 @@ test('old and Classic saves upgrade to Unreal once without changing rank, gear, 
 test('the athlete is still images only: it imports no renderer, stream or storage code', () => {
   const imports = (path) => [...repoFile(path).toString('utf8').matchAll(/^import (?:[^'"]* from )?['"]([^'"]+)['"];?$/gm)].map((match) => match[1]);
   assert.deepEqual(imports('src/unreal/athlete.js'), []);
-  assert.deepEqual(imports('src/components/UnrealAthlete.jsx'), ['react', '../data/curriculum.js', '../unreal/athlete.js', '../unreal/athleteBody.js', '../unreal/athleteFloor.js', '../unreal/athleteHeads.js', './FrontAppearance.jsx', './ProfileArms.jsx', './UnrealAthlete.css']);
-  assert.deepEqual(imports('src/components/ProfileArms.jsx'), ['react', '../unreal/athleteSkin.js']);
+  assert.deepEqual(imports('src/components/UnrealAthlete.jsx'), ['react', '../data/curriculum.js', '../unreal/athlete.js', '../unreal/athleteBody.js', '../unreal/shavedCrown.js', '../unreal/athleteFloor.js', '../unreal/athleteHeads.js', './FrontAppearance.jsx', './ProfileArms.jsx', './UnrealAthlete.css']);
+  assert.deepEqual(imports('src/components/ProfileArms.jsx'), ['react', '../unreal/portraitSkin.js']);
+  assert.deepEqual(imports('src/unreal/portraitSkin.js'), ['./athleteSkin.js']);
+  assert.deepEqual(imports('src/unreal/shavedCrown.js'), []);
   // The mat under the athlete is two more still pictures: the module imports only the list that pins them.
   assert.deepEqual(imports('src/unreal/athleteFloor.js'), ['./athleteFloor.data.js']);
   assert.deepEqual(imports('src/unreal/athleteFloor.data.js'), []);
   // The head choices use the same face classification as the fitted body layers.
   assert.deepEqual(imports('src/unreal/athleteHeadOptions.js'), ['./athleteBody.js']);
   assert.deepEqual(imports('src/unreal/athleteHeads.js'), ['./athleteHeads.data.js', './athleteBody.js', './athlete.js', './athleteHeadOptions.js', './standingHairstyles.js', './standingMedia.js']);
-  assert.deepEqual(imports('src/unreal/athleteBody.js'), []);
+  assert.deepEqual(imports('src/unreal/athleteBody.js'), ['./shavedCrown.js']);
   assert.deepEqual(imports('src/unreal/standingHairstyles.js'), []);
   // A fighter's look is not an input to renderer selection.
   assert.equal(resolveCombatRenderer.length, 1);

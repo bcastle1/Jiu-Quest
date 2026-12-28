@@ -12,7 +12,7 @@ const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'pl
 for (const file of ['arenaModes.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js',
   'unreal/athleteHeadOptions.js', 'unreal/athleteBody.js', 'unreal/athleteSkin.js', 'unreal/facialHair.js',
   'unreal/athletePresetFronts.json', 'unreal/athletePresetStanding.json', 'unreal/feminineBodyFaces.json',
-  'unreal/animationSkinColors.json']) {
+  'unreal/animationSkinColors.json', 'unreal/shavedCrown.js', 'unreal/athleteScalps.json']) {
   files.push({ file, data: source('src/' + file) });
 }
 const techniques = allMoves.map(({ id, belt, preview }) => ({ id, belt, preview }));

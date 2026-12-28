@@ -1,9 +1,9 @@
 import { athleteHeadFields } from "./unreal/athleteHeadOptions.js";
-import { selectedAthleteSkinTone } from "./unreal/athleteSkin.js";
+import { selectedAthleteSkinTone, skinTones } from "./unreal/athleteSkin.js";
 import { FACIAL_HAIR_STYLES, classicFacialHair } from "./unreal/facialHair.js";
 
 export const palette = {
-  skin: ["#f1c6a8", "#d99b71", "#a86b4d", "#6f432f", "#3d241b", "#120805"],
+  skin: Object.keys(skinTones),
   hair: ["#11131c", "#3b251b", "#8a5b2d", "#d7c09a", "#6b6f86", "#f8f4ea"],
   gi: ["#f8fbff", "#112a58", "#151922", "#7f8794", "#b61f2b", "#7d52ff", "#1d7d68"],
 };
@@ -34,14 +34,15 @@ const classicColors = new Map([
 function upgradeClassicAppearance(fighter) {
   const female = fighter.gender === "girl";
   const hair = classicCuts.get(fighter.hairStyle);
+  const skin = selectedAthleteSkinTone({ athleteSkinTone: fighter.skinTone });
   return {
     athleteFace: female ? "tuya" : "original",
     athleteHair: hair,
     athleteHairStyled: Boolean(hair || fighter.hairColor),
     athleteHairColor: classicColors.get(typeof fighter.hairColor === "string" ? fighter.hairColor.toLowerCase() : null),
     athleteFacialHair: classicFacialHair(fighter),
-    // Standard already has the warm light tone. Keep its native lighting.
-    athleteSkinTone: !female && fighter.skinTone === palette.skin[1] ? null : fighter.skinTone,
+    // Preserve Standard's original lighting for the old default.
+    athleteSkinTone: !female && skin === palette.skin[1] ? null : skin,
   };
 }
 

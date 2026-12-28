@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { photographedSkinWeight, skinToneTransform, tintSkinPixels } from '../unreal/athleteSkin.js';
+import { photographedSkinWeight } from '../unreal/athleteSkin.js';
+import { portraitSkin, tintFacePixel, tintPortraitSkin } from '../unreal/portraitSkin.js';
 import { athleteFace, hasRenderedHair } from '../unreal/athleteHeadOptions.js';
 import { frontFacialHair } from '../unreal/frontFacialHair.js';
 import { UNREAL_ATHLETE } from '../unreal/athlete.js';
@@ -22,7 +23,7 @@ function protectionMask(face, picture) {
   return hasRenderedHair(cut) ? cut : 'shaved';
 }
 
-async function render(base, head, facial, mask, transform) {
+async function render(base, head, facial, mask, transform, bodyTransform) {
   const [body, headPatch, facialPatch, coverage, skinPatch] = await Promise.all([
     image(base), head && image(head), facial && image(facial.url), mask && image(mask),
     mask && facial?.skinUrl && image(facial.skinUrl),
@@ -63,14 +64,11 @@ async function render(base, head, facial, mask, transform) {
         weight += (skin - weight) * alpha;
       }
       if (!weight) continue;
-      for (let c = 0; c < 3; c++) {
-        const value = head.data[i + c];
-        head.data[i + c] += (transform[c][value] - value) * weight;
-      }
+      tintFacePixel(head.data, i, transform, weight);
     }
     ctx.putImageData(head, 230, 0);
     const exposed = ctx.getImageData(0, 400, width, height - 400);
-    tintSkinPixels(exposed.data, transform);
+    tintPortraitSkin(exposed.data, bodyTransform);
     ctx.putImageData(exposed, 0, 400);
   }
   return canvas;
@@ -79,7 +77,7 @@ async function render(base, head, facial, mask, transform) {
 // One composite is shared by the full figure, swatch preview and small portraits.
 export default function FrontAppearance({ fighter, picture }) {
   const ref = useRef(null);
-  const transform = skinToneTransform(fighter);
+  const transform = portraitSkin(fighter);
   const facial = frontFacialHair(fighter);
   const face = athleteFace(fighter.athleteFace);
   const mask = transform && `${masks}/${face.id}-${protectionMask(face, picture)}.webp`;
@@ -92,7 +90,7 @@ export default function FrontAppearance({ fighter, picture }) {
     let active = true;
     if (!prepared.has(key)) {
       if (prepared.size >= 4) prepared.delete(prepared.keys().next().value);
-      const build = render(base, head, facial, mask, transform).catch(error => {
+      const build = render(base, head, facial, mask, transform, portraitSkin(fighter, true)).catch(error => {
         if (prepared.get(key) === build) prepared.delete(key);
         throw error;
       });

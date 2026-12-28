@@ -93,7 +93,7 @@ import { chooseTechniquePicture, techniqueMoves } from './unreal/techniquePictur
 import { unrealClipMoveId } from './unreal/techniqueIds.js';
 import { resolvePreviewPage } from './unreal/characterPreview.js';
 import { emblemAssets, patchEdge } from './unreal/athlete.js';
-import { selectedAthleteSkinTone } from './unreal/athleteSkin.js';
+import { selectedAthleteSkinTone, skinTones } from './unreal/athleteSkin.js';
 import { classicFacialHair } from './unreal/facialHair.js';
 import { athleteFace } from './unreal/athleteHeadOptions.js';
 import showcaseFighters from './showcaseCards.data.js';
@@ -145,15 +145,6 @@ const auraColors = {
   "blue flame": "#4aa3ff",
   "red surge": "#ff4f55",
   "emerald focus": "#3ee0a0",
-};
-
-const skinToneLabels = {
-  "#f1c6a8": "Light",
-  "#d99b71": "Warm light",
-  "#a86b4d": "Medium",
-  "#6f432f": "Deep",
-  "#3d241b": "Dark",
-  "#120805": "Very dark",
 };
 
 const profileArt = "/assets/characters/profile-realistic-v2.webp";
@@ -2702,15 +2693,16 @@ function Swatches({ label, value, options, onChange, originalLabel }) {
       <span>{label}</span>
       <div>
         {options.map((option) => {
-          const friendlyLabel = label === "Skin Tone" ? skinToneLabels[option] ?? option : option;
+          const tone = label === "Skin Tone" && skinTones[option];
           return (
             <button
               key={option}
               type="button"
               className={`${value === option ? "active " : ""}swatch-color-${option.replace("#", "")}`.trim()}
-              style={{ background: option }}
+              style={{ background: tone?.pigment ?? option }}
               onClick={() => onChange(option)}
-              aria-label={`${label}: ${friendlyLabel}`}
+              aria-label={`${label}: ${tone?.label ?? option}`}
+              title={tone?.label}
               aria-pressed={value === option}
             />
           );

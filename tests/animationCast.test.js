@@ -87,7 +87,7 @@ test('Unity preserves a native face reference and applies explicit skin color in
   const face = {look:'unreal',athleteFace:'mateo'};
   assert.equal(unityCastAppearance(face,true).skinTone,'#905f3a');
   for (const own of [true,false]) {
-    assert.equal(unityCastAppearance({...face,athleteSkinTone:'#120805'},own).skinTone,'#563624');
+    assert.equal(unityCastAppearance({...face,athleteSkinTone:'#120805'},own).skinTone,'#543326');
     assert.equal(unityCastAppearance({look:'classic',skinTone:'#f1c49e'},own).skinTone,'#f1c49e');
   }
 });

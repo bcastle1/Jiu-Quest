@@ -2,7 +2,7 @@ import { beltColors } from '../data/curriculum.js';
 import { unrealPositionTints } from './positionStills.js';
 import { standingMediaUrl } from './standingMedia.js';
 import { eraseStandingBeard, standingAnimationAppearance, standingBeardErase, standingGroomCut, standingHeadCut } from './standingAnimationAppearance.js';
-import { skinToneTransform, tintSkinPixels } from './athleteSkin.js';
+import { portraitSkin, tintPortraitSkin } from './portraitSkin.js';
 import { needsStandingFacialHair, standingFacialHair } from './standingFacialHair.js';
 import { applyClassicStanceLook, classicStandingHeadMask, standingExposedBody, standingSourceFighter } from './classicStanceLook.js';
 import { applyPresentation, bareStandingFighter, composeNamedStance, prepareNamedStance } from './namedStanceAppearance.js';
@@ -85,7 +85,7 @@ async function drawGarments(context, still, picture, cast, loadImage) {
 async function drawSelectedSkinAndBeard(context, appearance, camera, role, fighter, loadImage) {
   if (fighter?.look !== 'unreal') return;
   const beard = needsStandingFacialHair(fighter) && standingFacialHair(fighter, camera, role);
-  const transform = skinToneTransform(fighter);
+  const transform = portraitSkin(fighter);
   if (!beard && !transform) return;
 
   // Native hair is already in the photograph. A transferred hairstyle is a
@@ -121,7 +121,7 @@ async function drawSelectedSkinAndBeard(context, appearance, camera, role, fight
   region.globalCompositeOperation = 'source-in';
   region.drawImage(context.canvas, 0, 0);
   const photo = region.getImageData(0, 0, width, height);
-  tintSkinPixels(photo.data, transform);
+  tintPortraitSkin(photo.data, transform);
   region.putImageData(photo, 0, 0);
   context.drawImage(region.canvas, 0, 0);
 }

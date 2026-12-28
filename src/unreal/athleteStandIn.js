@@ -4,7 +4,7 @@
 // Translate the saved Unreal look for those renderers, including any explicit
 // skin tone.
 import { usesUnrealAthlete } from './athlete.js';
-import { selectedAthleteSkinTone } from './athleteSkin.js';
+import { renderedAthleteSkinTone } from './athleteSkin.js';
 import { selectedFacialHair } from './facialHair.js';
 import { hasFeminineBody } from './athleteBody.js';
 import { athleteFace, athleteHeadOf, hasRenderedHair, usesPresetHair } from './athleteHeadOptions.js';
@@ -64,7 +64,7 @@ export const ATHLETE_STAND_IN = Object.freeze({ face: FACE, hairStyle: HAIR_STYL
 // The classic appearance that stands for the head of one fighter.
 export function standInAppearance(fighter) {
   const head = athleteHeadOf(fighter);
-  const tone = selectedAthleteSkinTone(fighter);
+  const tone = renderedAthleteSkinTone(fighter);
   const face = { ...FACE[head.face] };
   if (hasFeminineBody(head.face)) face.gender = 'girl';
   else if (fighter?.gender === 'girl' && selectedFacialHair(fighter)) face.gender = 'boy';

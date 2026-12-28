@@ -10,7 +10,7 @@ import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
 import native from '../src/unreal/animationSkinColors.json' with { type: 'json' };
 import { pairedStudies } from '../src/data/rotoEdge.js';
 
-const tones = ['#eaba97', '#d99b71', '#b27c58', '#916346', '#724a32', '#563624'];
+const tones = ['#f0c3ad', '#dca486', '#c18a66', '#9e694b', '#774a36', '#543326'];
 const swatches = customizationOptions.skinTones;
 const rgb = hex => [...Buffer.from(hex.slice(1), 'hex')];
 
@@ -28,9 +28,13 @@ test('all fitted techniques keep the selected complexion with the fighter in eit
       const custom = { look: 'unreal', athleteFace: 'omari', athleteSkinTone: swatches[j], skinTone: chip };
       const cast = clip.appearance(classic, custom);
       assert.equal(cast.recolor, true);
-      assert.deepEqual([cast.fighter.skin, cast.opponent.skin], [tones[i], tones[j]], slug);
-      assert.deepEqual(cast.pair.map(s => '#' + s.split('.')[6]), [tones[i], tones[j]]);
-      assert.equal(studyLook({ skinTone: chip }).split('.')[6], tones[i].slice(1));
+      // The old male default migrates to Original, while a swatch deliberately
+      // selected on an Unreal face always supplies its new pigment.
+      const legacy = chip === '#d99b71' ? native.original : tones[i];
+      assert.deepEqual([cast.fighter.skin, cast.opponent.skin], [legacy, tones[j]], slug);
+      assert.deepEqual(cast.pair.map(s => '#' + s.split('.')[6]), [legacy, tones[j]]);
+      assert.equal(studyLook({ skinTone: chip }).split('.')[6], legacy.slice(1));
+      assert.equal(clip.appearance(custom, classic).fighter.skin, tones[j]);
       assert.equal(clip.appearance({ ...custom, athleteSkinTone: null }).fighter.skin, native.omari);
     }
     const track = clip.skinTrack;

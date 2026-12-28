@@ -47,7 +47,7 @@ test('a saved pair keeps distinct outfits, head settings and earned or assigned 
     giTop: '#1D7D68', giPants: '#B61F2B', belt: 'brown', stripes: 4,
   };
   assert.deepEqual(studyPair(fighter, rival), [
-    'mateo.shaved.goatee.none.f8fbff.2.724a32.c9a567.7d52ff.151922.905f3a',
+    'mateo.shaved.goatee.none.f8fbff.2.774a36.c9a567.7d52ff.151922.905f3a',
     'tuya.curly-bob.none.wave.8b5a32.4.b47a52.3b251b.1d7d68.b61f2b.b47a52',
   ]);
   const promoted = { ...fighter, progress: learned(lessons.length) };
@@ -56,7 +56,7 @@ test('a saved pair keeps distinct outfits, head settings and earned or assigned 
 
 test('migrated fighters and rivals use their own hair, skin, emblem and stripe choices', () => {
   assert.equal(studyLook(defaultNpcs[1], 'opponent'),
-    'tuya.twisted-braids.none.lion.f8fbff.2.b27c58.4a3122.f8fbff.151922.b47a52');
+    'tuya.twisted-braids.none.lion.f8fbff.2.c18a66.4a3122.f8fbff.151922.b47a52');
   const classic = createFighter({ look: 'classic', hairStyle: 'bald', classicFacialHair: 'moustache', athleteFace: 'vivian' });
   assert.deepEqual(studyLook(classic).split('.').slice(0, 4), ['original', 'shaved', 'moustache', 'triangle']);
   for (const emblem of customizationOptions.emblems) {
