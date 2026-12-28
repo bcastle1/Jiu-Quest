@@ -31,6 +31,17 @@ test('the fitted winner lifts both fists, pumps one, and holds the final salute'
   assert.deepEqual(at(VICTORY_SECONDS + .5), last);
 });
 
+test('the raised left fist faces the crowd through the lift, pump and final hold', () => {
+  // The curled index finger should point toward the camera (+Y) from its knuckle.
+  for (let i = 0; i <= VICTORY_SECONDS * assets.fps; i++) {
+    const m = victoryPose(boxing, i / assets.fps);
+    const knuckle = fist(m, 1);
+    if (knuckle.z <= head(m).z + 20) continue;
+    const curl = point(m, 10, 85.648, -35.222, 141.706).sub(knuckle).normalize();
+    assert.ok(curl.y > .7, 'left fist facing forward at frame ' + i);
+  }
+});
+
 test('throughout the celebration, the stance stays planted and the sleeves and fists follow the arm joints', () => {
   const source = boxing.slice();
   let previous;

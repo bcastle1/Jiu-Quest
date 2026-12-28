@@ -70,7 +70,8 @@ export function victoryPose(boxing, time) {
     const delta = place(upper.clone().multiply(rotation(bind[arm]).transpose()), shoulder, shoulder.clone().applyMatrix4(collar));
     turn(arm, delta);
     const pivot = elbow.clone().applyMatrix4(pose[arm]);
-    const wrist = lead ? -110*up + 98*pump : 85*up;
+    // Turn the left palm toward the crowd, returning to the same -12° guard on the windup.
+    const wrist = lead ? 70*up - 82*pump : 85*up;
     const forearm = fraction => upper.clone().multiply(Z(sign*bend*fraction)).multiply(X(wrist*fraction));
     const current = elbow.clone().applyMatrix4(bind[arm+1]);
     const distal = place(forearm(1).multiply(rotation(bind[arm+1]).transpose()), current, pivot);
