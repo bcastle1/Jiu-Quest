@@ -98,11 +98,11 @@ export default function Definitions({ trainingMoves, visit }) {
         <p className="definitions-empty">No matching terms. Try a different spelling or clear the filters.</p>
       ) : (
         <dl className="definitions-list">
-          {results.map(({ term, aliases, definition, category }) => (
+          {results.map(({ term, aliases, definition, category: termCategory }) => (
             <div key={term}>
               <dt>
                 <span>{term}</span>
-                <small>{category}</small>
+                <small>{termCategory}</small>
               </dt>
               <dd>
                 {aliases && <span className="definitions-aliases">{aliases.join(' · ')}</span>}
