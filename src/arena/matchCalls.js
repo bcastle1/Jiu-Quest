@@ -15,6 +15,16 @@ const voices = new Map([
 
 const cleanName = name => typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : '';
 
+export function promotionCall(name, text) {
+  const fighter = cleanName(name);
+  return {
+    text, useDevice: true,
+    greeting: fighter ? 'Congratulations, ' + fighter + '!' : '',
+    // Only the public roster names may be read by a non-local browser voice.
+    localGreetingOnly: Boolean(fighter && !voices.has(fighter.toLowerCase())),
+  };
+}
+
 export function introductionCall(fighter, opponent) {
   const left = cleanName(fighter) || 'Your fighter';
   const right = cleanName(opponent) || 'Your opponent';

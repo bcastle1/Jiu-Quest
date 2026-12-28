@@ -15,18 +15,19 @@ export function saveAnnouncerSetting(enabled) {
 const activeCalls = new WeakMap();
 
 // Lift the opening cheer, then slow slightly so the new rank lands clearly.
-function promotionPhrases(title) {
+function promotionPhrases(title, greeting) {
   const split = title.indexOf('! ');
   if (split < 0) return [{ text: title }];
   return [
-    { text: title.slice(0, split + 1), pitch: 1.16, rate: 1.14 },
+    { text: greeting || title.slice(0, split + 1), pitch: 1.16, rate: 1.14 },
     { text: title.slice(split + 2), pitch: 1.08, rate: 1.06 },
   ];
 }
 
 // A user can mute, replay, or leave the Arena while the device is still
 // loading voices. Stop the request as well as anything already playing.
-export function playAnnouncement(audio, text, useDevice, onBlocked, host = window, following = []) {
+export function playAnnouncement(audio, call, onBlocked, host = window) {
+  const { text, useDevice, following = [], greeting, localGreetingOnly } = call;
   activeCalls.get(host)?.();
   let active = true;
   let synth, speech, timer;
@@ -34,7 +35,7 @@ export function playAnnouncement(audio, text, useDevice, onBlocked, host = windo
 
   function stopWaiting() {
     clearTimeout(timer);
-    synth?.removeEventListener?.('voiceschanged', speak);
+    synth?.removeEventListener?.('voiceschanged', voicesChanged);
   }
 
   function stopSpeech() {
@@ -109,28 +110,33 @@ export function playAnnouncement(audio, text, useDevice, onBlocked, host = windo
     }
   }
 
-  function speak() {
+  function speak(timedOut = false) {
     if (!active || recordings || speech) return;
     try {
       const voices = synth.getVoices();
-      if (!voices.length && audio) return; // Some browsers populate this list later.
+      // Give the browser time to list installed voices before omitting a custom name.
+      if (!voices.length && (audio || localGreetingOnly) && !timedOut) return;
       const english = voices.filter(v => v.localService && /^en(?:[-_]|$)/i.test(v.lang));
       const voice = english.find(v => v.default) ?? english.find(v => v.lang === 'en-US') ?? english[0];
-      // Custom match calls contain player names, so keep their local-only rule.
-      // The promotion title contains only game text. Browsers that do not
-      // enumerate voices can still read it with their default English voice.
+      // A match has a recording to fall back on. For a promotion the browser
+      // default can still read the game text, including public roster names.
       if (!voice && audio) return playRecording();
       stopWaiting();
-      speakPart(voice, audio ? [{ text }] : promotionPhrases(text), 0);
+      const cheer = voice || !localGreetingOnly ? greeting : '';
+      speakPart(voice, audio ? [{ text }] : promotionPhrases(text, cheer), 0);
     } catch {
       playRecording();
     }
   }
 
+  function voicesChanged() {
+    speak();
+  }
+
   if (useDevice && host.speechSynthesis && host.SpeechSynthesisUtterance) {
     synth = host.speechSynthesis;
-    synth.addEventListener?.('voiceschanged', speak);
-    timer = setTimeout(playRecording, 1500);
+    synth.addEventListener?.('voiceschanged', voicesChanged);
+    timer = setTimeout(() => speak(true), 1500);
     speak();
   } else {
     playRecording();

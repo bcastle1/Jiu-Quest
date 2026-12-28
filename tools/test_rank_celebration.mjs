@@ -13,7 +13,6 @@ const server = address ? null : await createServer({
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
 });
 const move = allMoves.find(item => item.id === 'hip-toss');
-const fighter = { id: 'test', name: 'Alex', look: 'unreal', athleteFace: 'dean', giTop: '#b61f2b', giPants: '#b61f2b' };
 let browser;
 
 // Complete the opening phrase asynchronously. Hold the award open until the
@@ -33,7 +32,7 @@ function installTestVoice() {
       calls.push(['speak', utterance.text, utterance.pitch, utterance.rate]);
       current = utterance;
       utterance.onstart?.();
-      if (utterance.text === 'Congratulations!') {
+      if (utterance.text.startsWith('Congratulations')) {
         setTimeout(() => {
           if (current !== utterance) return;
           current = null;
@@ -73,7 +72,10 @@ function beltPixels(canvas) {
   return { opaque, blue, purple, brown, black };
 }
 
-async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = false } = {}) {
+async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = false, fighterName = 'Alex' } = {}) {
+  const fighter = { id: fighterName === 'Gus' ? 'fighter-gus' : 'test', name: fighterName,
+    look: 'unreal', athleteFace: 'dean', giTop: '#b61f2b', giPants: '#b61f2b' };
+  const greeting = `Congratulations, ${fighter.name}!`;
   const challenge = stripes === 4;
   const reduced = mobile && challenge;
   const startMuted = stripes === 3;
@@ -130,7 +132,7 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
     for (const [action, title] of changes) {
       const awardText = title.replace(/^Congratulations! /, '');
       if (action === 'speak') {
-        expectedCalls.push(['speak', 'Congratulations!', 1.16, 1.14], ['end', 'Congratulations!'],
+        expectedCalls.push(['speak', greeting, 1.16, 1.14], ['end', greeting],
           ['speak', awardText, 1.08, 1.06]);
       } else expectedCalls.push(['cancel', awardText]);
     }
@@ -248,8 +250,8 @@ try {
   await run(false, 4);
   await run(false, 3);
   await run(true, 4);
-  await run(true, 1);
-  await run(false, 4, { learnedOmoplata: true });
+  await run(true, 1, { fighterName: 'Gus' });
+  await run(false, 4, { learnedOmoplata: true, fighterName: 'Alex García' });
   await run(true, 4, { learnedOmoplata: true });
   if (!address) await run(false, 4, { learnedOmoplata: true, futureBelts: true });
 } finally {

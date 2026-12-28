@@ -28,7 +28,7 @@ export default function ArenaVictory({ name, technique, moveId, ...props }) {
 }
 
 export function Celebration({ athlete, belt, stripes, side, autoPlay, children, onContinue, announcement, voice, onVoiceChange }) {
-  const { text, src, useDevice } = announcement ?? {};
+  const { text, src, useDevice, greeting, localGreetingOnly } = announcement ?? {};
   const eventName = onContinue ? 'promotion' : 'victory';
   const look = studyLook(athlete, side, { belt, stripes });
   const canvas = useRef(null);
@@ -69,8 +69,8 @@ export function Celebration({ athlete, belt, stripes, side, autoPlay, children, 
   const ready = status !== 'loading';
   useEffect(() => {
     if (!ready || !voice || !text || (!animate && !voiceRequest)) return;
-    return playAnnouncement(audio.current, text, useDevice, () => setBlocked(true));
-  }, [ready, voice, animate, replay, voiceRequest, text, useDevice, src]);
+    return playAnnouncement(audio.current, { text, useDevice, greeting, localGreetingOnly }, () => setBlocked(true));
+  }, [ready, voice, animate, replay, voiceRequest, text, useDevice, src, greeting, localGreetingOnly]);
 
   function toggleVoice() {
     const enabled = !voice || blocked;

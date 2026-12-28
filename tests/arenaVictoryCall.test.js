@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { victoryCall } from '../src/arena/matchCalls.js';
+import { promotionCall, victoryCall } from '../src/arena/matchCalls.js';
 import { playAnnouncement } from '../src/audio/matchAnnouncer.js';
 import { allMoves } from '../src/data/curriculum.js';
 import { loadState } from '../src/storage.js';
@@ -63,16 +63,16 @@ function device(voices) {
     speechSynthesis: synth,
   };
   const audio = { play: async () => { stats.plays++; }, pause: () => stats.pauses++ };
-  const call = (custom = true) => playAnnouncement(audio, 'Alex wins by submission with a triangle choke.',
-    custom, () => stats.blocked++, host);
+  const call = (useDevice = true) => playAnnouncement(audio,
+    { text: 'Alex wins by submission with a triangle choke.', useDevice }, () => stats.blocked++, host);
   return { stats, synth, host, audio, call };
 }
 
 const localVoice = { lang: 'en-US', localService: true };
 
-test('the device reads each promotion and stops blue before announcing purple', () => {
+test('the device congratulates Gus by name on each promotion and stops blue before announcing purple', () => {
   const { stats, host } = device([localVoice]);
-  const say = title => playAnnouncement(null, title, true, assert.fail, host);
+  const say = title => playAnnouncement(null, promotionCall('Gus', title), assert.fail, host);
   const blue = 'Congratulations! You’ve earned your Blue Belt!';
   const purple = 'Congratulations! You’ve earned your Purple Belt!';
   const stopBlue = say(blue);
@@ -80,7 +80,7 @@ test('the device reads each promotion and stops blue before announcing purple', 
   stats.calls[0].onend();
   const awarded = stats.calls[1];
   assert.deepEqual(stats.calls.map(line => [line.text, line.pitch, line.rate]), [
-    ['Congratulations!', 1.16, 1.14], ['You’ve earned your Blue Belt!', 1.08, 1.06],
+    ['Congratulations, Gus!', 1.16, 1.14], ['You’ve earned your Blue Belt!', 1.08, 1.06],
   ]);
   awarded.onstart();
   const stopPurple = say(purple);
@@ -90,7 +90,7 @@ test('the device reads each promotion and stops blue before announcing purple', 
   stats.calls[2].onstart();
   stats.calls[2].onend();
   assert.equal(stats.calls[3].voice, localVoice);
-  assert.equal(stats.calls.slice(2).map(line => line.text).join(' '), purple);
+  assert.equal(stats.calls.slice(2).map(line => line.text).join(' '), 'Congratulations, Gus! You’ve earned your Purple Belt!');
   stats.calls[3].onstart();
   stats.calls[3].onend();
   stopPurple();
@@ -98,9 +98,49 @@ test('the device reads each promotion and stops blue before announcing purple', 
   assert.equal(stats.plays, 0);
 });
 
+test('a renamed fighter gets one personal greeting when a local voice loads, followed by the full stripe challenge', () => {
+  const voices = [];
+  const { stats, synth, host } = device(voices);
+  const award = 'You’ve earned your fourth stripe! Beat a Blue Belt or higher to earn your Blue Belt.';
+  const call = promotionCall('  Alex   García  ', 'Congratulations! ' + award);
+  const stop = playAnnouncement(null, call, assert.fail, host);
+  assert.equal(stats.calls.length, 0);
+  voices.push({ lang: 'en-US', localService: false, default: true }, localVoice);
+  synth.dispatchEvent(new Event('voiceschanged'));
+  synth.dispatchEvent(new Event('voiceschanged'));
+  stats.calls[0].onend();
+  assert.deepEqual(stats.calls.map(line => line.text), ['Congratulations, Alex García!', award]);
+  assert.ok(stats.calls.every(line => line.voice === localVoice));
+  stop();
+});
+
+test('the default browser voice can say a roster name but never receives a custom name', () => {
+  for (const [name, greeting] of [['Gus', 'Congratulations, Gus!'], ['Private Name', 'Congratulations!'], ['  ', 'Congratulations!']]) {
+    const { stats, host } = device([{ lang: 'en-US', localService: false }]);
+    const call = promotionCall(name, 'Congratulations! You’ve earned another stripe!');
+    const stop = playAnnouncement(null, call, assert.fail, host);
+    stats.calls[0].onend();
+    assert.deepEqual(stats.calls.map(line => line.text), [greeting, 'You’ve earned another stripe!']);
+    stop();
+  }
+});
+
+test('a delayed voice list cannot read a previous fighter’s name after switching awards', () => {
+  const voices = [];
+  const { stats, synth, host } = device(voices);
+  const title = 'Congratulations! You’ve earned your Black Belt!';
+  playAnnouncement(null, promotionCall('Alex', title), assert.fail, host);
+  const stop = playAnnouncement(null, promotionCall('Casey', title), assert.fail, host);
+  voices.push(localVoice);
+  synth.dispatchEvent(new Event('voiceschanged'));
+  stats.calls[0].onend();
+  assert.deepEqual(stats.calls.map(line => line.text), ['Congratulations, Casey!', 'You’ve earned your Black Belt!']);
+  stop();
+});
+
 test('closing during the cheer cannot trigger a late award phrase', () => {
   const { stats, host } = device([localVoice]);
-  const stop = playAnnouncement(null, 'Congratulations! You’ve earned your Brown Belt!', true, assert.fail, host);
+  const stop = playAnnouncement(null, promotionCall('Gus', 'Congratulations! You’ve earned your Brown Belt!'), assert.fail, host);
   const cheer = stats.calls[0];
   cheer.onstart();
   const lateEnd = cheer.onend;
@@ -113,7 +153,7 @@ test('closing during the cheer cannot trigger a late award phrase', () => {
 test('a stripe with no enumerated voices uses the browser default and reports unavailable speech', () => {
   const { stats, host } = device([]);
   const title = 'Congratulations! You’ve earned your first stripe!';
-  const say = () => playAnnouncement(null, title, true, () => stats.blocked++, host);
+  const say = () => playAnnouncement(null, promotionCall('', title), () => stats.blocked++, host);
   const stop = say();
   assert.equal(stats.calls[0].lang, 'en-US');
   stats.calls[0].onend();
@@ -188,7 +228,7 @@ test('restarting during a custom victory call cannot cancel the new introduction
   const leaveResult = call();
   const win = stats.calls[0];
   win.onstart();
-  const stopIntro = playAnnouncement(audio, 'Alex versus Jordan. Fight!', true, assert.fail, host);
+  const stopIntro = playAnnouncement(audio, { text: 'Alex versus Jordan. Fight!', useDevice: true }, assert.fail, host);
   const intro = stats.calls[1];
   assert.equal(stats.cancels, 1, 'clear the existing speech queue before starting a new match');
   assert.equal(win.onerror, null);

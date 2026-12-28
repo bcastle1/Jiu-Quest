@@ -79,7 +79,7 @@ import TrainingPositionReference from "./components/TrainingPositionReference.js
 import ArenaFaceoff from "./components/ArenaFaceoff.jsx";
 import { Celebration } from "./components/ArenaVictory.jsx";
 import { prefersReducedMotion } from "./unreal/matchMoments.js";
-import { introductionCall } from './arena/matchCalls.js';
+import { introductionCall, promotionCall } from './arena/matchCalls.js';
 import { useMatchAnnouncer } from './audio/useMatchAnnouncer.js';
 import { matchPoints, trainingPoints } from "./arena/bonuses.js";
 import GrapplingStage from "./components/GrapplingStage.jsx";
@@ -2447,7 +2447,8 @@ function RankCelebration({ fighter, rank, announcer, onClose }) {
   return (
     <Modal title={title} className="rank-celebration" hideTitle onClose={onClose}>
       <Celebration key={`${belt}-${stripes}`} athlete={fighter} belt={belt} stripes={stripes} side="fighter"
-        announcement={{ text: challenge ? title + " " + challenge : title, useDevice: true }} voice={announcer.enabled} onVoiceChange={announcer.setEnabled}
+        announcement={promotionCall(fighter.name, challenge ? title + " " + challenge : title)}
+        voice={announcer.enabled} onVoiceChange={announcer.setEnabled}
         autoPlay={!prefersReducedMotion()} onContinue={onClose}>
         <h2>
           Congratulations!{" "}

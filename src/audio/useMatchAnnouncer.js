@@ -24,7 +24,7 @@ export function useMatchAnnouncer(inArena, { active, phase, result }) {
     const audio = new Audio();
     audio.preload = 'none';
     audio.src = call.src;
-    stop.current = playAnnouncement(audio, call.text, call.useDevice, retry, window, call.following);
+    stop.current = playAnnouncement(audio, call, retry);
   }, [dismiss, enabled]);
 
   // Announce only a newly settled exchange. Remember it even while muted

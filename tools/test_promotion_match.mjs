@@ -45,6 +45,18 @@ async function run(mobile, opponent) {
   await page.addInitScript(save => {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify(save));
     localStorage.setItem('jiuquest:announcer','off');
+    // Capture the two phrases without using a real voice or sending the name off-device.
+    window.promotionCalls = [];
+    Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class { constructor(text) { this.text=text; } }});
+    Object.defineProperty(window,'speechSynthesis',{value:{
+      getVoices:()=>[{default:true,localService:true,lang:'en-US'}],
+      speak(line) {
+        window.promotionCalls.push(line.text);
+        line.onstart?.();
+        queueMicrotask(()=>line.onend?.());
+      },
+      cancel() {},
+    }});
   }, {selectedFighterId:player.id, gusStarterApplied:true, fighters:[{...player,progress}], npcs,
     adminSettings:{algorithm:{npcVariance:0},music:{enabled:false}}});
   const press = el => mobile ? el.tap() : el.click();
@@ -99,6 +111,16 @@ async function run(mobile, opponent) {
     else assert.match(words,/earned your blue belt/i);
     assert.ok(await modal.evaluate(el => { const b=el.getBoundingClientRect(); return b.left>=-1 && b.top>=-1 && b.right<=innerWidth+1 && b.bottom<=innerHeight+1; }), 'dialog fits');
     await snapshot(stripes===4?'challenge':'award',modal);
+    assert.deepEqual(await page.evaluate(()=>window.promotionCalls),[],'The muted announcer stays silent');
+    if(belt==='Blue') {
+      const speaker=modal.getByRole('button',{name:'Promotion announcer',exact:true});
+      await press(speaker);
+      await page.waitForFunction(()=>window.promotionCalls.length>=2);
+      assert.deepEqual(await page.evaluate(()=>window.promotionCalls),
+        [`Congratulations, ${player.name}!`,'You’ve earned your Blue Belt!']);
+      await press(speaker);
+      assert.equal(await speaker.getAttribute('aria-pressed'),'false');
+    }
     await press(modal.getByRole('button',{name:'Continue',exact:true}));
     await modal.waitFor({state:'detached'});
   }

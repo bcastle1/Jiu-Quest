@@ -92,13 +92,13 @@ test('leaving or superseding a defense cancels the rest of its commentary', () =
   }
   const host = { Audio };
   const first = new Audio();
-  const stop = playAnnouncement(first, '', false, assert.fail, host, ['attack', 'counter']);
+  const stop = playAnnouncement(first, { following: ['attack', 'counter'] }, assert.fail, host);
   assert.deepEqual(played, [first]);
   first.onended();
   assert.equal(played[1].src, 'attack');
   const delayed = played[1].onended;
   const next = new Audio();
-  const finish = playAnnouncement(next, '', false, assert.fail, host);
+  const finish = playAnnouncement(next, {}, assert.fail, host);
   delayed();
   stop();
   assert.equal(played.length, 3);
