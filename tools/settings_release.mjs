@@ -10,7 +10,7 @@ const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'pl
   file, data: source('settings-service/' + file).replaceAll('../src/', './'),
 }));
 for (const file of ['arenaModes.js', 'beltProgress.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
-  'nameModeration.js',
+  'nameModeration.js', 'customizationOptions.js', 'rivals.js',
   'unreal/athlete.js', 'unreal/athleteHeadOptions.js', 'unreal/athleteBody.js', 'unreal/athleteSkin.js', 'unreal/facialHair.js',
   'unreal/athletePresetFronts.json', 'unreal/athletePresetStanding.json', 'unreal/feminineBodyFaces.json',
   'unreal/animationSkinColors.json', 'unreal/shavedCrown.js', 'unreal/athleteScalps.json']) {

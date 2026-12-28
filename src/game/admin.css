@@ -48,6 +48,27 @@
   border-bottom-color: transparent;
 }
 
+/* Shared rival editor and save feedback. */
+.rival-roster {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.rival-sync {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  flex-wrap: wrap;
+  padding: .7rem .9rem;
+  margin-block: .75rem;
+  background: var(--jq-well);
+  border-radius: var(--jq-r-row);
+  color: var(--green);
+}
+.rival-sync span { flex: 1 1 16rem; }
+.rival-sync[data-error="true"] { color: var(--gold-strong); }
+
 /* Rival picture: a passive well, without the violet wash. */
 .app-shell.jq-game .admin-grid .npc-preview-card {
   background: #06090d;

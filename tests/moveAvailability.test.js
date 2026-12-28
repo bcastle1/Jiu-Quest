@@ -16,7 +16,8 @@ import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 import { unrealClipMoveId } from '../src/unreal/techniqueIds.js';
 import studies from '../src/unreal/techniqueStudies.json' with { type: 'json' };
 import { publishedMoveIds, settingsHandler } from '../settings-service/handler.js';
-import { getBeltStatus, isMoveUnlocked } from '../src/storage.js';
+import { defaultNpcs, getBeltStatus, isMoveUnlocked } from '../src/storage.js';
+import { maxRivals, normalizeRivals } from '../src/rivals.js';
 
 const catalog = Object.fromEntries(allMoves.map(m => [m.id, moveSurfaces]));
 const visible = (settings, surface) => allMoves.filter(m => isMoveVisible(settings, m, surface));
@@ -96,8 +97,8 @@ function settingsFixture(loadMoveIds) {
       return true;
     },
   });
-  const send = async (method, body, token, origin = 'https://jiuquest.com') => {
-    const headers = { origin, authorization: 'Bearer ' + token, 'content-type': 'application/json' };
+  const send = async (method, body, token, origin = 'https://jiuquest.com', extraHeaders) => {
+    const headers = { origin, authorization: 'Bearer ' + token, 'content-type': 'application/json', ...extraHeaders };
     const result = { headers: {} };
     await handler({ method, body, headers }, {
       setHeader(key, value) { result.headers[key] = value; },
@@ -169,6 +170,127 @@ test('only Admin can save a validated blocked list, independently of other share
   assert.equal((await send('PUT', { version: 4, blockedWords: [] }, token)).status, 200);
   assert.deepEqual((await send('GET')).body, { ...legacy.body, version: 5, blockedWords: [] });
   assert.equal(fixture.writes, 5);
+});
+
+test('rival changes require an admin, a valid roster and an independent revision', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const first = (await send('GET')).body;
+  assert.ok(!Object.hasOwn(first, 'rivals') && !Object.hasOwn(first, 'rivalVersion'));
+  const draft = { rivals: defaultNpcs, rivalVersion: 0 };
+  const { token } = (await send('POST', { code })).body;
+  assert.equal((await send('PUT', draft)).status, 401);
+  assert.equal((await send('PUT', draft, token + '0')).status, 401);
+  assert.equal((await send('PUT', draft, token, 'https://unrelated.invalid')).status, 403);
+  assert.equal((await send('PUT', draft, token, undefined, { 'content-type': 'text/plain' })).status, 415);
+  assert.equal((await send('PUT', { ...draft, blockedWords: [] }, token)).status, 400);
+  for (const rivalVersion of [undefined, null, false, -1, '0', 0.5, Number.MAX_SAFE_INTEGER]) {
+    assert.equal((await send('PUT', { ...draft, rivalVersion }, token)).status, 400);
+  }
+  const [rival] = defaultNpcs;
+  for (const rivals of [null, {}, [], [null], [rival, rival], [{ ...rival, name: ' ' }], [{ ...rival, difficulty: 999 }]]) {
+    assert.equal((await send('PUT', { ...draft, rivals }, token)).status, 400);
+  }
+  assert.equal((await send('PUT', { ...draft, rivalVersion: 1 }, token)).status, 409);
+  assert.equal(fixture.writes, 0);
+  assert.deepEqual((await send('GET')).body, first);
+  const firstPublish = await send('PUT', draft, token);
+  assert.equal(firstPublish.status, 200);
+  assert.deepEqual(firstPublish.body, { ...first, rivals: normalizeRivals(defaultNpcs), rivalVersion: 1 });
+  const guest = await send('GET', undefined, undefined, 'https://www.jiuquest.com');
+  assert.equal(guest.headers['Access-Control-Allow-Origin'], 'https://www.jiuquest.com');
+  assert.deepEqual(guest.body, firstPublish.body);
+  assert.equal((await send('PUT', draft, token)).status, 409);
+  assert.equal(fixture.writes, 1);
+});
+
+test('roster saves and settings drafts preserve each other across stale copies and legacy clients', async () => {
+  const { code, send } = settingsFixture();
+  const { token } = (await send('POST', { code })).body;
+  const settings = {
+    version: 0, availability: { 'hip-toss': { arena: false } }, defaultArenaMode: 'legendary',
+    arenaSeconds: { easy: 46, traditional: 31, legendary: 9 },
+    leaderboardWeights: { ...defaultLeaderboardWeights, win: 42 },
+  };
+  const saved = await send('PUT', { ...settings, rivals: defaultNpcs, rivalVersion: 23 }, token);
+  assert.deepEqual(saved.body, { ...settings, version: 1 });
+  const first = await send('PUT', { rivals: defaultNpcs, rivalVersion: 0 }, token);
+  assert.deepEqual(first.body, { ...saved.body, rivals: normalizeRivals(defaultNpcs), rivalVersion: 1 });
+  const rivals = [{ ...defaultNpcs[1], name: '  Rio  ', privateData: 'discard-me' }];
+  const roster = await send('PUT', { rivals, rivalVersion: 1 }, token);
+  assert.deepEqual(roster.body, { ...saved.body, rivals: normalizeRivals(rivals), rivalVersion: 2 });
+  assert.equal(roster.body.rivals[0].name, 'Rio');
+  assert.ok(!Object.hasOwn(roster.body.rivals[0], 'privateData'));
+  // The old draft still has the current settings version but an outdated roster.
+  const published = await send('PUT', { ...first.body, defaultArenaMode: 'traditional' }, token);
+  assert.deepEqual(published.body, { ...roster.body, defaultArenaMode: 'traditional', version: 2 });
+  const legacy = await send('PUT', { version: 2, availability: {} }, token);
+  assert.deepEqual(legacy.body, { ...published.body, availability: {}, version: 3 });
+  assert.deepEqual((await send('GET')).body, legacy.body);
+});
+
+test('current name rules reject blocked rival edits and mask earlier names without losing the roster', async () => {
+  const fixture = settingsFixture();
+  const { send, code } = fixture;
+  const { token } = (await send('POST', { code })).body;
+  const rivals = [{ ...defaultNpcs[0], name: 'Spark' }, defaultNpcs[1]];
+  const original = (await send('PUT', { rivals, rivalVersion: 0 }, token)).body;
+  const block = { version: 0, blockedWords: ['spark'] };
+  const masked = { ...original, ...block, version: 1, rivals: [{ ...rivals[0], name: 'Challenger' }, rivals[1]] };
+  assert.deepEqual((await send('PUT', block, token)).body, masked);
+  assert.deepEqual((await send('GET')).body, masked);
+  assert.equal((await send('PUT', { rivals, rivalVersion: 1 }, token)).status, 400);
+  assert.equal(fixture.writes, 2);
+  const settings = { version: 1, availability: {}, defaultArenaMode: 'traditional' };
+  const response = await send('PUT', settings, token);
+  assert.deepEqual(response.body, { ...masked, ...settings, version: 2 });
+  const restored = (await send('PUT', { version: 2, blockedWords: ['glow'] }, token)).body;
+  assert.deepEqual(restored.rivals, original.rivals);
+  assert.equal(restored.rivalVersion, 1);
+  const changed = await send('PUT', { rivals: [rivals[0]], rivalVersion: 1 }, token);
+  assert.deepEqual(changed.body, { ...restored, rivals: [rivals[0]], rivalVersion: 2 });
+  assert.deepEqual((await send('GET')).body, changed.body);
+});
+
+test('the shared blob condition prevents overlapping roster and settings writes from losing edits', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const { token } = (await send('POST', { code })).body;
+  const first = { rivals: defaultNpcs, rivalVersion: 0 };
+  const second = { rivals: [defaultNpcs[1]], rivalVersion: 0 };
+  const race = await Promise.all([send('PUT', first, token), send('PUT', second, token)]);
+  assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+  assert.deepEqual((await send('GET')).body, race.find(r => r.status === 200).body);
+  const edits = [{ version: 0, availability: {}, defaultArenaMode: 'traditional' }, { ...second, rivalVersion: 1 }];
+  const concurrent = await Promise.all(edits.map(edit => send('PUT', edit, token)));
+  assert.deepEqual(concurrent.map(r => r.status).sort(), [200, 409]);
+  assert.equal(fixture.writes, 2);
+  const retry = await send('PUT', edits[concurrent.findIndex(r => r.status === 409)], token);
+  assert.equal(retry.status, 200);
+  assert.equal(retry.body.version, 1);
+  assert.equal(retry.body.defaultArenaMode, 'traditional');
+  assert.equal(retry.body.rivalVersion, 2);
+  assert.deepEqual(retry.body.rivals, normalizeRivals(second.rivals));
+  assert.deepEqual((await send('GET')).body, retry.body);
+});
+
+test('only roster writes allow up to 128 KiB and limits apply without a Content-Length', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const { token } = (await send('POST', { code })).body;
+  const draft = { rivalVersion: 0, rivals: Array.from({ length: maxRivals }, (_, index) =>
+    ({ ...defaultNpcs[0], id: 'npc-' + index })) };
+  assert.ok(Buffer.byteLength(JSON.stringify(draft)) > 16 * 1024);
+  assert.equal((await send('PUT', draft, token, undefined, { 'content-length': 128 * 1024 + 1 })).status, 413);
+  assert.equal((await send('PUT', { ...draft, extra: 'á'.repeat(65536) }, token)).status, 413);
+  assert.equal((await send('PUT', { version: 0, availability: {}, ...draft }, token)).status, 413);
+  assert.equal((await send('POST', { code, ...draft })).status, 413);
+  assert.equal(fixture.writes, 0);
+  const saved = await send('PUT', draft, token);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.rivals.length, maxRivals);
+  const legacy = await send('PUT', { version: 0, availability: {} }, token);
+  assert.deepEqual(legacy.body, { ...saved.body, version: 1 });
 });
 
 test('Arena timers default on legacy saves and publish only complete, valid mode settings', async () => {

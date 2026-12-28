@@ -256,9 +256,12 @@ export default function CombatArenaView({
     if (greeting && lost && (!focused || focused === document.body)) chooseRef.current?.focus({ preventScroll: true });
   }, [greeting]);
 
+  // The result still shows the original opponent. A new match uses the
+  // latest published version or the first available replacement.
+  const nextOpponent = npcs.find(npc => npc.id === opponent.id) ?? npcs[0];
   const begin = (startPosition) => {
-    startCombat(opponent, startPosition);
-    announce(`Match started against ${opponent.name} from ${getArenaPositionLabel(startPosition)}. Choose your first technique.`, "success");
+    startCombat(nextOpponent, startPosition);
+    announce(`Match started against ${nextOpponent.name} from ${getArenaPositionLabel(startPosition)}. Choose your first technique.`, "success");
   };
 
   const changeOpponent = (event) => {
@@ -305,8 +308,8 @@ export default function CombatArenaView({
     // Whether focus is on the stance loop's own controls, which a greeting would take away.
     stanceFocusRef.current = Boolean(matRef.current?.querySelector('.unreal-clip-stage[data-kind="stance"]')?.contains(document.activeElement));
     const startPosition = createArenaState(combat.startPosition).position;
-    startCombat(opponent, startPosition);
-    announce(`Match restarted against ${opponent.name} from ${getArenaPositionLabel(startPosition)}.`, "success");
+    startCombat(nextOpponent, startPosition);
+    announce(`Match restarted against ${nextOpponent.name} from ${getArenaPositionLabel(startPosition)}.`, "success");
   };
 
   const moveStep = (index, direction) => {
@@ -471,7 +474,7 @@ export default function CombatArenaView({
           <div className="combat-actions">
             {canStart ? (
               <>
-                <select aria-label="Choose opponent" value={opponent.id} onChange={changeOpponent}>
+                <select aria-label="Choose opponent" value={nextOpponent.id} onChange={changeOpponent}>
                   {npcs.map((npc) => <option key={npc.id} value={npc.id}>{npc.name} · {beltLabels[npc.belt] ?? npc.belt}</option>)}
                 </select>
                 <button type="button" className="primary-button" disabled={!canStartFrom("standing")} onClick={() => begin("standing")}><Play size={15} />Standing Start</button>

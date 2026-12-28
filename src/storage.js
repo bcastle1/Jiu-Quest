@@ -5,6 +5,8 @@ export { getBeltStatus } from "./beltProgress.js";
 import { arenaModes, validArenaMode } from "./arenaModes.js";
 import { starterCreditFor, starterCredits } from "./starterCredits.js";
 import { palette, savedAthleteAppearance, gusAppearance } from "./athleteAppearance.js";
+import { customizationOptions } from "./customizationOptions.js";
+export { customizationOptions };
 export { savedAthleteAppearance } from "./athleteAppearance.js";
 
 // Keep the creation limit. A full roster can also hold the built-in Gus.
@@ -15,8 +17,8 @@ let unreadableStoredState = null;
 let storageStatus = { ok: true, message: "Progress is stored on this device." };
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
-const fightingStances = Object.freeze(["wrestling stance", "boxer shell", "karate stance", "muay thai guard", "sambo crouch"]);
-const defaultFightingStance = "wrestling stance";
+const fightingStances = customizationOptions.stances;
+const defaultFightingStance = fightingStances[0];
 
 const normalizeStance = (stance) => (fightingStances.includes(stance) ? stance : defaultFightingStance);
 
@@ -35,18 +37,6 @@ export const defaultMusicTracks = [
     notes: "Original instrumental loop for JiuQuest. No singing, no lyrics, no copied melody, and no recognizable beat pattern from the source file.",
   },
 ];
-
-export const customizationOptions = {
-  skinTones: palette.skin,
-  hairColors: palette.hair,
-  giColors: palette.gi,
-  genders: ["boy", "girl", "non-binary"],
-  hairStyles: ["shadow spikes", "short fade", "braided top", "curly guard", "wave cut", "storm tail", "bald", "crew cut", "mohawk", "long hair", "slicked back"],
-  countries: ["United States", "Brazil", "Japan", "Mexico", "Canada", "Philippines", "France", "Nigeria", "United Kingdom"],
-  stances: fightingStances,
-  auras: ["void violet", "mat gold", "blue flame", "red surge", "emerald focus"],
-  emblems: ["none", "triangle", "lion", "wave", "star", "phoenix", "mountain"],
-};
 
 export const defaultAdminSettings = {
   algorithm: {
@@ -377,7 +367,9 @@ function normalizeState(state, filter = defaultNameFilter) {
     gusStarterApplied: true,
     selectedFighterId:
       roster.some((fighter) => fighter.id === state?.selectedFighterId) ? state.selectedFighterId : roster[0].id,
-    selectedOpponentId: normalizedNpcs.find(npc => npc.id === state?.selectedOpponentId)?.id ?? normalizedNpcs[0].id,
+    // A shared rival may arrive after this device's preferences load.
+    selectedOpponentId: typeof state?.selectedOpponentId === 'string' && /^[a-z0-9_-]{1,128}$/i.test(state.selectedOpponentId)
+      ? state.selectedOpponentId : normalizedNpcs[0].id,
     fighters: roster,
     npcs: normalizedNpcs,
     adminSettings: {

@@ -1,0 +1,206 @@
+// Exercise the real settings handler with isolated storage and browser
+// sessions. No write or account request can reach the published site.
+import assert from 'node:assert/strict';
+import { pbkdf2Sync, randomBytes } from 'node:crypto';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+import { defaultNpcs, loadState, playerProgress } from '../src/storage.js';
+import { defaultArenaSeconds } from '../src/arenaModes.js';
+import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { defaultBlockedWords } from '../src/nameModeration.js';
+import { settingsHandler } from '../settings-service/handler.js';
+
+const code = randomBytes(18).toString('hex');
+const salt = randomBytes(16).toString('hex');
+const verifier = salt + ':' + pbkdf2Sync(code, salt, 600000, 32, 'sha256').toString('hex');
+const target = process.env.JIUQUEST_PREVIEW_URL;
+const server = target ? null : await createServer({
+  configFile: false,
+  esbuild: { jsx: 'automatic' },
+  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
+  define: {
+    'import.meta.env.VITE_ADMIN_CODE_VERIFIER': JSON.stringify(verifier),
+    'import.meta.env.VITE_PLAYER_ACCOUNTS': JSON.stringify('true'),
+  },
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
+  logLevel: 'error',
+});
+let browser;
+const settings = {
+  version: 7, availability: { 'hip-toss': { training: false } },
+  arenaSeconds: defaultArenaSeconds, defaultArenaMode: 'traditional',
+  leaderboardWeights: defaultLeaderboardWeights, blockedWords: defaultBlockedWords,
+};
+let published = { ...settings };
+const errors = [];
+const writes = [];
+const handler = settingsHandler({
+  env: { ADMIN_CODE_VERIFIER: verifier, ADMIN_SESSION_KEY: randomBytes(32).toString('hex') },
+  read: async () => ({ snapshot: published, etag: String(published.rivalVersion ?? 0) }),
+  write: async (next, etag) => {
+    if (etag !== String(published.rivalVersion ?? 0)) return false;
+    published = next;
+    return true;
+  },
+});
+async function invoke(method, body, authorization) {
+  const result = { headers: {} };
+  await handler({ method, body, headers: { origin: 'https://jiuquest.com', authorization, 'content-type': 'application/json' } }, {
+    setHeader(key, value) { result.headers[key] = value; },
+    status(status) { result.status = status; return this; },
+    json(json) { result.json = json; },
+    end() {},
+  });
+  return result;
+}
+
+async function device(label, width, fresh = false) {
+  const address = new URL(target || server.resolvedUrls.local[0]);
+  const session = server && (await invoke('POST', { code })).json.token;
+  const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const progress = playerProgress(loadState());
+  progress.fighters[0].name = 'Private Player';
+  page.setDefaultNavigationTimeout(120000);
+  page.on('pageerror', error => errors.push(label + ': ' + error.message));
+  await context.route('**/*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/move-availability')) {
+      const auth = request.headers().authorization;
+      const body = request.postDataJSON();
+      if (request.method() === 'PUT') {
+        if (label !== 'Admin') errors.push('Unexpected roster write from ' + label);
+        writes.push(body);
+      }
+      return route.fulfill(await invoke(request.method(), body, session && auth === 'Bearer local' ? 'Bearer ' + session : auth));
+    }
+    if (url.pathname.endsWith('/api/players')) {
+      const { action } = request.postDataJSON();
+      if (action === 'session' && label === 'Player') return route.fulfill({
+        json: { version: 1, user: { id: 'test-player', username: 'member' }, progress },
+      });
+      if (action === 'leaderboard') return route.fulfill({ json: { leaders: [], roster: [] } });
+      return route.fulfill({ json: { enabled: false } });
+    }
+    if (request.method() !== 'GET' || url.origin !== address.origin || request.resourceType() === 'media') return route.abort();
+    return route.continue();
+  });
+  if (!fresh) await page.addInitScript(label => {
+    if (label === 'Player') sessionStorage.setItem('jiuquest:session:v1', 'test-player');
+    localStorage.setItem('jiuquest:v1', JSON.stringify({
+      selectedFighterId: 'local', fighters: [{ id: 'local', name: 'Local ' + label, progress: { 'hip-toss': 9 } }],
+      adminSettings: { music: { enabled: false, volume: 0.13 }, algorithm: { npcVariance: 11 } },
+    }));
+  }, label);
+  address.searchParams.set('engine', 'snapshot');
+  await page.goto(address.href, { waitUntil: 'domcontentloaded' });
+  const name = fresh ? 'Gus' : label === 'Player' ? 'Private Player' : 'Local Admin';
+  await page.locator('.fighter-select strong').filter({ hasText: name }).waitFor({ state: 'attached' });
+  return page;
+}
+
+const chooser = page => page.getByRole('combobox', { name: 'Choose opponent' });
+const rivalCard = page => page.locator('.arena-top .fighter-card.reverse');
+async function arena(page) {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena', exact: true }).click();
+  await chooser(page).waitFor();
+}
+async function openAdmin(page) {
+  await page.locator('.corner-admin').click();
+  await page.getByLabel('Access code').fill(code);
+  await page.getByRole('button', { name: 'Open Admin' }).click();
+  await page.getByRole('button', { name: 'Add Rival' }).waitFor();
+}
+
+// No explicit Publish action. Wait for the write caused by the edit itself.
+async function edit(admin, action) {
+  const before = published.rivalVersion ?? 0;
+  const [response] = await Promise.all([
+    admin.waitForResponse(res => res.url().endsWith('/move-availability') && res.request().method() === 'PUT'),
+    action(),
+  ]);
+  assert.equal(response.status(), 200);
+  const body = response.request().postDataJSON();
+  assert.deepEqual(Object.keys(body).sort(), ['rivalVersion', 'rivals']);
+  assert.equal(body.rivalVersion, before);
+  assert.equal((await response.json()).rivalVersion, before + 1);
+  assert.doesNotMatch(JSON.stringify(body.rivals), /Private |Local Admin|"fighters"|"adminSettings"|"music"|"algorithm"|"selectedOpponentId"|"progress"/);
+}
+
+async function refresh(page, event) {
+  await page.bringToFront();
+  if (event === 'online') await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  else await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}
+
+try {
+  await server?.listen();
+  browser = await chromium.launch({
+    args: ['--mute-audio', '--enable-unsafe-swiftshader'],
+    channel: process.env.JIUQUEST_BROWSER_CHANNEL, executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE,
+  });
+  const admin = await device('Admin', 1440);
+  const player = await device('Player', 390);
+  await arena(player);
+  assert.equal(await chooser(player).locator('option').count(), defaultNpcs.length);
+  await openAdmin(admin);
+  const timer = admin.getByRole('spinbutton', { name: 'Easy seconds' });
+  await timer.fill('41');
+  assert.equal(writes.length, 0);
+  await edit(admin, () => admin.getByRole('button', { name: 'Add Rival' }).click());
+  assert.equal(published.rivals.length, defaultNpcs.length + 1);
+  const added = published.rivals.at(-1);
+  assert.equal(added.name, 'New Rival');
+  const editor = admin.locator('.npc-editor').last();
+  const name = editor.getByRole('textbox', { name: 'Name', exact: true });
+  await name.fill('Kai Rivera');
+  await edit(admin, () => name.press('Enter'));
+  assert.equal(published.rivals.at(-1).id, added.id);
+  const option = page => chooser(page).locator('option').filter({ hasText: 'Kai Rivera' });
+  await refresh(player, 'online');
+  await option(player).waitFor({ state: 'attached' });
+  await chooser(player).selectOption(added.id);
+  await rivalCard(player).getByText('Kai Rivera', { exact: true }).waitFor({ state: 'attached' });
+
+  const difficulty = card => card.getByRole('slider', { name: 'NPC difficulty' });
+  await edit(admin, () => difficulty(editor).fill('83'));
+  assert.equal(published.rivals.find(npc => npc.id === added.id).difficulty, 83);
+  await refresh(player, 'visibilitychange');
+  await player.waitForFunction(id => {
+    const current = JSON.parse(localStorage.getItem('jiuquest:published-moves:v1'));
+    return current?.rivals?.find(npc => npc.id === id)?.difficulty === 83;
+  }, added.id);
+
+  const fresh = await device('Visitor', 1280, true);
+  await arena(fresh);
+  await option(fresh).waitFor({ state: 'attached' });
+  assert.equal(await option(fresh).count(), 1);
+  assert.notEqual(await chooser(fresh).inputValue(), added.id, 'Opponent selection stays local');
+  await openAdmin(fresh);
+  const saved = fresh.locator('.npc-editor').filter({ has: fresh.getByRole('button', { name: 'Delete Kai Rivera' }) });
+  assert.equal(await difficulty(saved).inputValue(), '83', 'A new Admin session sees the published difficulty');
+  await arena(fresh);
+  await edit(admin, () => editor.getByRole('combobox', { name: 'Belt' }).selectOption('blue'));
+  assert.equal(published.rivals.find(npc => npc.id === added.id).difficulty, 83);
+  await refresh(player, 'visibilitychange');
+  await option(player).filter({ hasText: 'Blue Belt' }).waitFor({ state: 'attached' });
+  assert.equal(await chooser(player).inputValue(), added.id);
+  await rivalCard(player).getByText(/Blue Belt/).waitFor({ state: 'attached' });
+  await edit(admin, () => editor.getByRole('button', { name: 'Delete Kai Rivera' }).click());
+  for (const page of [player, fresh]) {
+    await refresh(page, 'online');
+    await option(page).waitFor({ state: 'detached' });
+    assert.equal(await chooser(page).locator('option').count(), defaultNpcs.length);
+    assert.notEqual(await chooser(page).inputValue(), added.id);
+  }
+  await rivalCard(player).getByText(defaultNpcs[0].name, { exact: true }).waitFor({ state: 'attached' });
+  assert.equal(await timer.inputValue(), '41', 'An unrelated Admin draft survives automatic rival updates');
+  assert.ok(await admin.getByRole('button', { name: 'Publish changes' }).isEnabled());
+  assert.deepEqual(writes.map(body => body.rivalVersion), [0, 1, 2, 3, 4]);
+  assert.deepEqual(errors, []);
+  console.log('Automatic rival creation, renaming, difficulty, belt, removal and device isolation passed across three browser profiles.');
+} finally {
+  await browser?.close();
+  await server?.close();
+}

@@ -57,6 +57,8 @@ import { linkedPage } from './data/definitionDemos.js';
 import { isMoveVisible, preferredTechnique } from './moveAvailability.js';
 import { clampStripes, MAX_STRIPES, promotionAwards, promotionChallenge } from './beltProgress.js';
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
+import { useSharedRivals } from './useSharedRivals.js';
+import { maxRivalNameLength, maxRivals } from './rivals.js';
 import {
   clampProgress,
   arenaOpponents,
@@ -331,13 +333,16 @@ function App({ account }) {
   const [adminToken, setAdminToken] = useState(null);
   const [adminGateOpen, setAdminGateOpen] = useState(false);
   const [adminExpired, setAdminExpired] = useState(false);
-  const shared = useMoveAvailability(adminToken, () => {
+  const renewAdmin = useCallback(() => {
     setAdminExpired(true);
     setAdminGateOpen(true);
-  });
+  }, []);
+  const shared = useMoveAvailability(adminToken, renewAdmin, view === 'combat');
   const availability = shared.snapshot?.availability;
   const { nameFilter } = shared;
   const store = useMemo(() => moderatedRoster(savedStore, nameFilter), [savedStore, nameFilter]);
+  const rivalSync = useSharedRivals(shared, store.npcs);
+  const npcs = rivalSync.published;
   const settingsReady = Boolean(shared.snapshot || shared.error);
   const lastSavedStore = useRef(null);
   const visibleMoves = useMemo(() => {
@@ -387,7 +392,7 @@ function App({ account }) {
   const [musicFailed, setMusicFailed] = useState(false);
   const [musicWaiting, setMusicWaiting] = useState(false);
   const musicOn = store.adminSettings.music.enabled !== false && !musicFailed;
-  const selectedOpponent = store.npcs.find(npc => npc.id === store.selectedOpponentId) ?? store.npcs[0];
+  const selectedOpponent = npcs.find(npc => npc.id === store.selectedOpponentId) ?? npcs[0];
   const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
   const arenaMode = combat.arenaMode ?? shared.defaultArenaMode;
 
@@ -426,8 +431,8 @@ function App({ account }) {
     ...current, fighters: rosterWithGus(current.fighters), selectedFighterId: id,
   }));
   const beltStatus = useMemo(() => getBeltStatus(fighter), [fighter]);
-  const opponents = useMemo(() => arenaOpponents(store.npcs, beltStatus, combat.npc),
-    [store.npcs, beltStatus, combat.npc]);
+  const opponents = useMemo(() => arenaOpponents(npcs, beltStatus, combat.npc),
+    [npcs, beltStatus, combat.npc]);
   const trainingTotals = useMemo(() => getTrainingTotals(fighter), [fighter]);
   const unlockedMoves = useMemo(
     () => arenaMoves.filter((move) => isMoveUnlocked(fighter, move)),
@@ -523,17 +528,18 @@ function App({ account }) {
   }, [view]);
 
   useEffect(() => {
-    const nextNpc = opponents.find((npc) => npc.id === combat.npc?.id);
+    // An opponent's difficulty, appearance and rank stay fixed from the
+    // opening greeting through the final result, even if Admin removes it.
+    if (combat.active || combat.result?.finished || !shared.snapshot) return;
+    const nextNpc = opponents.find(npc => npc.id === store.selectedOpponentId);
     if (!nextNpc) {
-      setCombat(createCombatState(selectedOpponent));
+      setCombat(current => ({ ...createCombatState(selectedOpponent), arenaMode: current.arenaMode }));
       setStore(current => ({ ...current, selectedOpponentId: selectedOpponent.id }));
-      notify("Selected opponent was removed. The arena has been reset.", "info");
+      if (view === 'combat') notify("That opponent is no longer available. Another rival is selected.", "info");
       return;
     }
-    setCombat((current) => {
-      return !current.active && current.npc?.id === nextNpc.id && nextNpc !== current.npc ? { ...current, npc: nextNpc } : current;
-    });
-  }, [opponents, selectedOpponent, combat.npc?.id, combat.active, notify]);
+    setCombat(current => current.active || current.npc === nextNpc ? current : { ...current, npc: nextNpc });
+  }, [opponents, selectedOpponent, store.selectedOpponentId, combat.active, combat.result?.finished, shared.snapshot, view, notify]);
 
   // Music keeps playing while the player moves around the app. A change of screen, song or
   // intensity is handed to the engine, which crossfades to it; only the music switch stops it.
@@ -751,7 +757,7 @@ function App({ account }) {
     shared.refresh();
   };
 
-  const startCombat = (npc = combat.npc, startPosition = fighter.startPose) => {
+  const startCombat = (npc = opponents.find(item => item.id === combat.npc.id) ?? selectedOpponent, startPosition = fighter.startPose) => {
     if (!canStartFrom(startPosition)) {
       notify(unlockedMoves.length ? "Choose a starting position for one of your unlocked techniques." : "You have no unlocked techniques available in the Arena.", "info");
       return;
@@ -1051,6 +1057,7 @@ function App({ account }) {
 
         {view === "admin" && adminAuthed && (
           <AdminPanel
+            rivalSync={rivalSync}
             accountToken={account.enabled ? adminToken : null}
             onExpired={() => setAdminExpired(true)}
             shared={shared}
@@ -1905,7 +1912,34 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
   );
 }
 
-function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired }) {
+function RivalSyncStatus({ sync }) {
+  const messages = {
+    loading: 'Loading Arena rivals…',
+    reloading: 'Reloading the shared roster…',
+    local: 'This roster is still on this device. Share it now or make an edit to share it automatically.',
+    shared: 'Rivals and difficulty saved for all players.',
+    saving: 'Saving rivals and difficulty for everyone…',
+    failed: 'Could not confirm the save. Your edits are still here.',
+    invalid: 'Could not save this roster. Check each rival’s name and settings. Use a name without symbols such as @, < or >.',
+    offline: 'Could not load the latest roster. Reconnect and try again.',
+    expired: 'Sign in to Admin again, then retry your changes.',
+    conflict: 'Another admin changed the roster. Reload their version before editing again.',
+  };
+  const { state } = sync;
+  const problem = ['failed', 'invalid', 'offline', 'expired', 'conflict'].includes(state);
+  return (
+    <div className="rival-sync" data-error={problem} role="status">
+      <span>{messages[state]}{sync.rows.length >= maxRivals && ' The roster is full.'}</span>
+      {state === 'local' && <button className="secondary-button" onClick={sync.share}>Share current roster</button>}
+      {state === 'offline' && <button className="secondary-button" onClick={sync.reload}>Reload rivals</button>}
+      {['failed', 'expired'].includes(state) && <button className="secondary-button" onClick={sync.retry}>Retry save</button>}
+      {['conflict', 'failed', 'invalid', 'expired'].includes(state) &&
+        <button className="secondary-button" onClick={sync.reload}>Discard edits and reload</button>}
+    </div>
+  );
+}
+
+function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken, onExpired }) {
   const [adminMode, setAdminMode] = useState("console");
   const music = store.adminSettings.music ?? defaultAdminSettings.music;
   const tracks = Array.isArray(music.tracks) && music.tracks.length ? music.tracks : defaultMusicTracks;
@@ -1937,20 +1971,17 @@ function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired 
   };
 
   const updateNpc = (id, patch) => {
-    setStore((current) => ({
-      ...current,
-      npcs: current.npcs.map((npc) => (npc.id === id ? { ...npc, ...patch } : npc)),
-    }));
+    rivalSync.change(rows => rows.map(npc => npc.id === id ? { ...npc, ...patch } : npc));
   };
 
   const addNpc = () => {
     const npc = {
       ...defaultNpcs[0],
-      id: `npc-${Date.now()}`,
-      name: "New Rival",
+      id: 'npc-' + crypto.randomUUID(),
+      name: shared.nameFilter.safeFighterName("New Rival"),
       difficulty: 50,
     };
-    setStore((current) => ({ ...current, npcs: [...current.npcs, npc] }));
+    rivalSync.change(rows => [...rows, npc]);
   };
 
   const updateMusic = (patch) => {
@@ -2020,7 +2051,7 @@ function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired 
       <div className="panel admin-hero">
         <div>
           <h1>Admin Console</h1>
-          <p>Manage blocked words, leaderboard scoring, Arena mode, timers and move availability for everyone. Rivals, music and Arena outcome settings stay on this device.</p>
+          <p>Manage rivals, blocked words, leaderboard scoring, Arena mode, timers and move availability for everyone. Music and Arena outcome settings stay on this device.</p>
         </div>
         <div className="admin-actions">
           <BlockedWords shared={shared} />
@@ -2075,14 +2106,16 @@ function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired 
         <div className="section-heading">
           <span>
             <h2>Non-Player Characters</h2>
-            <p>These rivals appear in Ground Combat. Change names, belts, stripes, gi colors, stance, and looks.</p>
+            <p>Adding, editing or removing a rival automatically updates the Arena for everyone. Difficulty changes apply to new matches.</p>
           </span>
-          <button className="primary-button" onClick={addNpc}>
+          <button className="primary-button" onClick={addNpc} disabled={rivalSync.disabled || rivalSync.rows.length >= maxRivals}>
             <Plus size={18} />
             Add Rival
           </button>
         </div>
-        {store.npcs.map((npc) => (
+        <RivalSyncStatus sync={rivalSync} />
+        <fieldset className="rival-roster" aria-label="Arena rivals" disabled={rivalSync.disabled}>
+        {rivalSync.rows.map((npc) => (
           <div className="npc-editor" key={npc.id}>
             <div className="npc-preview-card">
               <UnrealAthlete fighter={npc} belt={npc.belt} />
@@ -2090,7 +2123,8 @@ function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired 
             <div className="npc-admin-fields">
               <label className="npc-field">
                 <span>Name</span>
-                <FighterNameInput name={npc.name} nameFilter={shared.nameFilter} onSave={name => updateNpc(npc.id, { name })} />
+                <FighterNameInput name={npc.name} nameFilter={shared.nameFilter} maxLength={maxRivalNameLength}
+                  onSave={name => updateNpc(npc.id, { name: name.trim() })} />
               </label>
               <label className="npc-field">
                 <span>Country</span>
@@ -2173,14 +2207,15 @@ function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired 
             </div>
             <button
               className="icon-button npc-delete"
-              onClick={() => setStore((current) => ({ ...current, npcs: current.npcs.filter((item) => item.id !== npc.id) }))}
-              disabled={store.npcs.length <= 1}
+              onClick={() => rivalSync.change(rows => rows.filter(item => item.id !== npc.id))}
+              disabled={rivalSync.rows.length <= 1}
               aria-label={`Delete ${npc.name}`}
             >
               <Trash2 size={16} />
             </button>
           </div>
         ))}
+        </fieldset>
       </div>
 
       <div className="panel deploy-admin">

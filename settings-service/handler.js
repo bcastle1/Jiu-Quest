@@ -2,7 +2,8 @@ import { createHmac, pbkdf2, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from '../src/arenaModes.js';
 import { storedLeaderboardWeights, validLeaderboardWeights } from '../src/leaderboardWeights.js';
-import { validBlockedWords } from '../src/nameModeration.js';
+import { createNameFilter, storedBlockedWords, validBlockedWords } from '../src/nameModeration.js';
+import { normalizeRivals } from '../src/rivals.js';
 
 const derive = promisify(pbkdf2);
 export const origins = new Set(['https://jiuquest.com', 'https://www.jiuquest.com']);
@@ -26,12 +27,19 @@ function storedDefaultArenaMode(snapshot) {
 }
 
 function currentSettings(snapshot) {
-  return {
+  const settings = {
     ...snapshot,
     arenaSeconds: storedArenaSeconds(snapshot),
     defaultArenaMode: storedDefaultArenaMode(snapshot),
     leaderboardWeights: storedLeaderboardWeights(snapshot),
   };
+  // A new name rule takes effect immediately. Publishing unrelated settings
+  // must not permanently overwrite the rival's original name.
+  if (snapshot.rivals) {
+    const filter = createNameFilter(storedBlockedWords(snapshot));
+    settings.rivals = snapshot.rivals.map(rival => ({ ...rival, name: filter.safeFighterName(rival.name) }));
+  }
+  return settings;
 }
 
 function signature(expires, secret) {
@@ -98,7 +106,14 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
       }
       if (!['POST', 'PUT'].includes(req.method)) return reply(405);
       if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'])) return reply(415);
-      if (Number(req.headers['content-length']) > 16384) return reply(413);
+      // A settings draft may include a stale copy of the roster. Only a
+      // dedicated roster request can change it or use the larger body limit.
+      const rosterWrite = req.method === 'PUT' && isObject(req.body) && Object.hasOwn(req.body, 'rivals')
+        && !Object.hasOwn(req.body, 'version') && !Object.hasOwn(req.body, 'availability');
+      const maxBytes = rosterWrite ? 128 * 1024 : 16 * 1024;
+      if (Number(req.headers['content-length']) > maxBytes || Buffer.byteLength(JSON.stringify(req.body ?? {})) > maxBytes) {
+        return reply(413);
+      }
       const secret = env.ADMIN_SESSION_KEY;
       const verifier = env.ADMIN_CODE_VERIFIER;
       if (!/^[a-f0-9]{64}$/.test(secret) || !/^[a-f0-9]{32}:[a-f0-9]{64}$/.test(verifier)) return reply(503);
@@ -108,9 +123,21 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
         return reply(result.status, result.body);
       }
       if (!signedIn(req.headers.authorization, secret)) return reply(401);
+      if (rosterWrite) {
+        const { rivalVersion } = req.body;
+        if (Object.keys(req.body).length !== 2 || !Number.isSafeInteger(rivalVersion)
+            || rivalVersion < 0 || rivalVersion === Number.MAX_SAFE_INTEGER) return reply(400);
+        const current = await read();
+        if ((current.snapshot.rivalVersion ?? 0) !== rivalVersion) return reply(409);
+        const rivals = normalizeRivals(req.body.rivals, createNameFilter(storedBlockedWords(current.snapshot)));
+        if (!rivals) return reply(400);
+        const updated = { ...current.snapshot, rivals, rivalVersion: rivalVersion + 1 };
+        if (!(await write(updated, current.etag))) return reply(409);
+        return reply(200, currentSettings(updated));
+      }
       const { availability, arenaSeconds, defaultArenaMode: mode, leaderboardWeights, blockedWords, version } = req.body ?? {};
       if (!Number.isSafeInteger(version) || version < 0) return reply(400);
-      // The two editors publish independently, using the same optimistic lock.
+      // Blocked words and Arena settings share the original settings version.
       if (blockedWords !== undefined) {
         if (Object.keys(req.body).length !== 2 || !validBlockedWords(blockedWords)) return reply(400);
         const current = await read();
@@ -141,7 +168,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
         version: version + 1,
       };
       if (!(await write(updated, current.etag))) return reply(409);
-      return reply(200, updated);
+      return reply(200, currentSettings(updated));
     } catch {
       return reply(503);
     }

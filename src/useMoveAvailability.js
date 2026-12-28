@@ -3,6 +3,7 @@ import { createNameFilter, storedBlockedWords } from './nameModeration.js';
 import { verifyAdminCode } from './adminCode.js';
 import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from './arenaModes.js';
 import { defaultLeaderboardWeights, storedLeaderboardWeights } from './leaderboardWeights.js';
+import { normalizeRivals } from './rivals.js';
 
 const live = ['jiuquest.com', 'www.jiuquest.com'].includes(window.location.hostname);
 const endpoint = live ? 'https://jiuquest-settings.vercel.app/api/move-availability'
@@ -34,33 +35,41 @@ export async function adminSession(code) {
   return token;
 }
 
-function valid(snapshot) {
-  return Number.isSafeInteger(snapshot?.version) && snapshot.version >= 0
-    && snapshot.availability && typeof snapshot.availability === 'object' && !Array.isArray(snapshot.availability);
+function checkedSettings(snapshot) {
+  if (!Number.isSafeInteger(snapshot?.version) || snapshot.version < 0 || !snapshot.availability
+      || typeof snapshot.availability !== 'object' || Array.isArray(snapshot.availability)) return null;
+  if (snapshot.rivals === undefined && snapshot.rivalVersion === undefined) return snapshot;
+  if (!Number.isSafeInteger(snapshot.rivalVersion) || snapshot.rivalVersion < 0) return null;
+  const rivals = normalizeRivals(snapshot.rivals, createNameFilter(storedBlockedWords(snapshot)));
+  return rivals && { ...snapshot, rivals };
 }
 
 function cachedSettings() {
   try {
-    const saved = JSON.parse(localStorage.getItem(cacheKey));
-    if (valid(saved)) return saved;
+    return checkedSettings(JSON.parse(localStorage.getItem(cacheKey)));
   } catch { /* Local storage is optional. */ }
   return null;
 }
 
-export function useMoveAvailability(token, onExpired) {
+export function useMoveAvailability(token, onExpired, inArena = false) {
   const [snapshot, setSnapshot] = useState(endpoint ? null : defaults);
   const [error, setError] = useState(false);
   const pending = useRef(null);
   const latest = useRef(null);
-  const accept = useCallback(next => {
-    if (!valid(next)) throw new Error('Invalid move settings');
-    if (latest.current && latest.current.version > next.version) return;
-    if (latest.current?.version !== next.version) {
+  const accept = useCallback(response => {
+    const next = checkedSettings(response);
+    if (!next) throw new Error('Invalid game settings');
+    // A GET started before a save can arrive after it. Both revisions are
+    // monotonic, even when only a rival's difficulty changed.
+    const prior = latest.current;
+    if (prior && (prior.version > next.version || (prior.rivalVersion ?? 0) > (next.rivalVersion ?? 0))) return prior;
+    if (!prior || prior.version !== next.version || prior.rivalVersion !== next.rivalVersion) {
       latest.current = next;
       setSnapshot(next);
       try { localStorage.setItem(cacheKey, JSON.stringify(next)); } catch { /* Keep the live copy. */ }
     }
     setError(false);
+    return latest.current;
   }, []);
 
   const refresh = useCallback(() => {
@@ -77,26 +86,30 @@ export function useMoveAvailability(token, onExpired) {
     if (!endpoint) return;
     const check = () => { if (!document.hidden) refresh(); };
     refresh();
-    const interval = setInterval(check, 30000);
+    const interval = setInterval(check, inArena ? 10000 : 30000);
     window.addEventListener('online', check);
+    window.addEventListener('focus', check);
     document.addEventListener('visibilitychange', check);
     return () => {
       clearInterval(interval);
       window.removeEventListener('online', check);
+      window.removeEventListener('focus', check);
       document.removeEventListener('visibilitychange', check);
     };
-  }, [refresh]);
+  }, [refresh, inArena]);
 
-  async function publish(draft) {
+  const publish = useCallback(async draft => {
     if (!endpoint || !token) throw new Error('Sign in to publish');
     try {
-      accept(await request('PUT', draft, token));
+      const saved = await request('PUT', draft, token);
+      accept(saved);
+      return saved;
     } catch (err) {
       if (err.status === 401) onExpired();
       if (err.status === 409) await refresh();
       throw err;
     }
-  }
+  }, [accept, onExpired, refresh, token]);
 
   // Cached snapshots may predate shared Arena settings or leaderboard scoring.
   const arenaSeconds = validArenaSeconds(snapshot?.arenaSeconds) ? snapshot.arenaSeconds : defaultArenaSeconds;

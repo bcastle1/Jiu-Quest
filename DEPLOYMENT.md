@@ -32,7 +32,13 @@ New rosters open on Gus with 300 clean reps across ten Arena techniques and a 75
 
 In **Admin Console → Blocked words**, search for a word and select its × to remove it, or enter a word and select **Add word**. **Save changes** updates the same list for usernames and fighter names without publishing other drafts. The list starts with the built-in words. Saving an empty list disables word matching. Entries use up to 28 letters or digits after normalization, with up to 256 entries. Short entries can match many names. The game reserves the starter label Gus and the fallback label Challenger. The game downloads the list for local checks, so keep private information out of it.
 
-The game loads published settings on startup and checks for updates when a tab returns to the foreground, reconnects or stays visible for 30 seconds. If the service is unavailable, the game can use the last published copy on that device. Publishing requires a connection. Music, opponents, Arena outcome settings and guest fighters stay in the browser. Move flags, default mode, timers, leaderboard weights, blocked words and the version go to the shared settings store. Run `node tools/test_blocked_words.mjs` to exercise the editor with isolated settings on desktop and mobile.
+The game loads shared settings at launch, on entering the Arena, when the tab regains focus and when it reconnects. Visible Arena sessions refresh every 10 seconds. Other visible screens refresh every 30 seconds. A device can use its last confirmed copy if the service is unavailable. Music, local opponent selection, Arena outcome settings and guest fighters stay on the device.
+
+### Shared Arena rivals
+
+In **Admin Console → Non-Player Characters**, **Add Rival**, edits to a rival (including difficulty) and removals save automatically for guests and registered players. The first edit shares the current roster. Before that first edit, **Share current roster** can publish existing rivals from the admin’s browser. The Arena keeps a match’s original opponent through the result and uses the latest rival settings for the next match. A temporary promotion opponent is local to that fighter.
+
+The settings endpoint stores the roster with a separate `rivalVersion`. An authenticated roster update sends only `rivals` and `rivalVersion`, preserving any unpublished timer or scoring draft. The service checks the roster revision and storage ETag before replacing it. A stale admin must load the newer roster before editing again. Run `node --test tests/rivals.test.js tests/moveAvailability.test.js tests/storage.test.js` and `node tools/test_shared_rivals.mjs` to check validation, sync and device isolation.
 
 ## Defensive position changes
 
