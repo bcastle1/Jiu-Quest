@@ -116,6 +116,7 @@ export default function CombatArenaView({
   const canStart = !combat.active || isFinished;
   // On a no-tap result the defender can have the lower score.
   const playerSucceeded = combat.result?.defense?.defenderIsPlayer ?? combat.result?.playerWins;
+  const tied = combat.result?.outcome === 'tie';
   const canSetMode = canStart || (canChoose && combat.round === 1);
   const nextStep = !unlockedMoves.length && !combat.active
     ? (arenaTrainingMoves.length ? "Complete 5 clean reps of an Arena technique in Training to unlock it." : "No unlocked techniques are available. Check Arena availability in Admin.")
@@ -130,7 +131,7 @@ export default function CombatArenaView({
   const settledPosition = combat.result && (canChoose || isOrdering) ? positionLabel : null;
   const pinCorrection = needsControlPose(combat.result?.move);
   const needsPinSnapshot = settledPosition && pinCorrection;
-  const idleStanding = combat.position === 'standing' && (!combat.result || combat.result.move?.id === 'arena-stand-up');
+  const idleStanding = combat.position === 'standing' && (!combat.result || tied || combat.result.move?.id === 'arena-stand-up');
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
   const greeting = combat.greeting === true && idleStanding;
@@ -454,7 +455,7 @@ export default function CombatArenaView({
 
           {combat.result && !isOrdering && (
             <div
-              className={`arena-outcome ${playerSucceeded ? "success" : "is-opponent"}`}
+              className={`arena-outcome ${tied ? "is-tie" : playerSucceeded ? "success" : "is-opponent"}`}
               role="status"
               aria-live="polite"
               aria-atomic="true"
@@ -594,7 +595,7 @@ export default function CombatArenaView({
               </div>
             </>
           ) : combat.result ? (
-            <div className={`result-card ${playerSucceeded ? "success" : "danger"}`} data-finished={isFinished ? "true" : undefined}>
+            <div className={`result-card ${tied ? "is-tie" : playerSucceeded ? "success" : "danger"}`} data-finished={isFinished ? "true" : undefined}>
               <h2>{isFinished ? "Match complete" : "Exchange settled"}</h2>
               <p>{combat.result.headline}</p>
               <p>{isFinished ? "Start a new match when you are ready." : "The next exchange begins from the position shown above."}</p>

@@ -19,9 +19,10 @@ export function renderMatchLine(line, names) {
 }
 
 export function namedResult(result, names) {
-  const actorName = result.actorIsPlayer ? names.fighter : names.opponent;
-  const otherName = result.actorIsPlayer ? names.opponent : names.fighter;
-  if (result.actorName === actorName && result.otherName === otherName) return result;
+  const tied = result.actorIsPlayer === null;
+  const actorName = tied ? null : result.actorIsPlayer ? names.fighter : names.opponent;
+  const otherName = tied ? null : result.actorIsPlayer ? names.opponent : names.fighter;
+  if (!tied && result.actorName === actorName && result.otherName === otherName) return result;
   const { defense } = result;
   return {
     ...result, actorName, otherName,

@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { allMoves, positionLabels } from '../src/data/curriculum.js';
 import { hasRotoEdgeAnimation } from '../src/data/rotoEdge.js';
-import { defaultAdminSettings as settings } from '../src/storage.js';
+import { defaultAdminSettings as settings, withMatchResult } from '../src/storage.js';
 import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
-import { moveCall } from '../src/arena/matchCalls.js';
+import { exchangeCall, moveCall } from '../src/arena/matchCalls.js';
 import { matchIntroduction, presentCombat } from '../src/arena/matchText.js';
 import { npcResponses, playerOptions } from '../src/arena/positionActions.js';
 import { scoreMove, settleExchange } from '../src/arena/exchange.js';
@@ -26,6 +26,123 @@ const continueWithBasic = (current, id, options) => {
   assert.equal(action.steps, undefined);
   return settleExchange({ ...current, phase: 'selecting' }, { ...turn, ...options, action });
 };
+
+// Use the real chooser and scoring path. A correct order earns exactly 70%
+// or exceeds the 100% cap, independent of the technique's category.
+function tiedExchange(current, selectedId, replyId, rate) {
+  const selected = byId(selectedId);
+  const after = submit({ ...current, npc: { ...npc, difficulty: rate } }, selected, {
+    fighter: { name: fighter.name }, arenaMoves: [...new Set([byId(replyId), selected])], unlockedMoves: [selected],
+    settings: { ...settings, categoryWeights: {}, algorithm: {
+      ...settings.algorithm, baseTechnique: 0, scenarioBonus: 0, stepAccuracy: rate === 100 ? 5 : 3.1,
+    } },
+  });
+  assert.equal(after.result.opponentMoveId, replyId);
+  assert.equal(after.result.playerScore.total, rate);
+  assert.equal(after.result.npcScore.total, rate);
+  return after;
+}
+
+test('a single defense or escape wins a tied exchange for either side at 70% and 100%', () => {
+  for (const rate of [70, 100]) {
+    for (const [position, selected, reply, playerWins, end] of [
+      ['standing', 'guillotine-defense', 'guillotine-choke', true, 'side-top'],
+      ['standing', 'guillotine-choke', 'guillotine-defense', false, 'side-bottom'],
+      ['mount-bottom', 'trap-roll-escape', 'americana-armlock', true, 'guard-top'],
+      ['mount-top', 'americana-armlock', 'trap-roll-escape', false, 'guard-bottom'],
+    ]) {
+      const after = tiedExchange(start(position), selected, reply, rate);
+      const { result } = after;
+      assert.equal(result.playerWins, playerWins);
+      assert.equal(result.move.id, playerWins ? selected : reply);
+      assert.equal(result.defense.defenderIsPlayer, playerWins);
+      assert.deepEqual(result.end, createArenaState(end));
+      assert.equal(result.matchPlayerWins, null);
+      assert.equal(after.active, true);
+      assert.deepEqual([after.playerExchanges, after.npcExchanges], playerWins ? [1, 0] : [0, 1]);
+      assert.match(result.line, /Defense wins the tie/);
+      assert.ok(exchangeCall(result).text.startsWith(playerWins ? 'Player defends' : 'Rival defends'));
+    }
+  }
+});
+
+test('ties without a unique defense preserve the pose and roles, award nothing and allow another turn', () => {
+  for (const rate of [70, 100]) {
+    for (const [position, selected, reply] of [
+      ['guard-top', 'kimura-guard', 'triangle-choke'],
+      ['guard-bottom', 'kimura-guard', 'kimura-guard'],
+      ['mount-bottom', 'elbow-escape-mount', 'protect-position'],
+      ['back-defending', 'protect-position', 'protect-position'],
+      ['standing', 'hip-toss', 'double-leg-takedown'],
+      ['standing', 'hip-toss', 'guillotine-choke'],
+    ]) {
+      const before = { ...start(position), playerExchanges: 2, npcExchanges: 3, round: 6 };
+      const after = tiedExchange(before, selected, reply, rate);
+      const { result } = after;
+      assert.equal(result.outcome, 'tie');
+      assert.equal(result.finished, false);
+      assert.deepEqual(result.end, createArenaState(position));
+      assert.equal(result.openingPose, result.endPose);
+      assert.equal(result.animationSucceeded, false);
+      for (const key of ['playerWins', 'actorIsPlayer', 'actorName', 'otherName', 'winnerName',
+        'matchPlayerWins', 'winningTechniqueName', 'startedFrom', 'move', 'defense']) assert.equal(result[key], null, key);
+      assert.equal(exchangeCall(result), null);
+      assert.equal(resolveArenaClipPlayback(result), null);
+      assert.equal(withMatchResult(fighter, result, 'easy', 1), fighter);
+      assert.deepEqual([after.playerExchanges, after.npcExchanges, after.round], [2, 3, 7]);
+      assert.equal(after.phase, 'result');
+      assert.equal(after.active, true);
+      assert.equal(after.selectedMoveId, null);
+      assert.equal(after.orderDeadline, null);
+      const renamed = presentCombat(after, 'Alex');
+      assert.match(renamed.log[0], /Exchange tied/);
+      assert.match(renamed.result.line, /^Alex .* vs\. Rival /);
+      assert.equal(renamed.log[1], renamed.result.line);
+      const next = submit(after, byId(selected), { unlockedMoves: [byId(selected)], arenaMoves: [byId(selected)] });
+      assert.equal(next.result.round, 7);
+      assert.deepEqual(next.result.start, result.end);
+    }
+  }
+});
+
+test('the displayed percentages decide ties, while a higher percentage still wins normally', () => {
+  const toss = byId('hip-toss'), shot = byId('double-leg-takedown');
+  const play = difficulty => submit({ ...start('standing'), npc: { ...npc, difficulty } }, toss, {
+    fighter: { ...fighter, progress: {} }, arenaMoves: [shot, toss], unlockedMoves: [toss],
+  });
+  const tied = play(69).result;
+  assert.notEqual(tied.playerScore.total, tied.npcScore.total);
+  assert.match(tied.line, /83% vs\. Rival .*83%/);
+  assert.equal(tied.playerWins, null);
+  assert.equal(play(68).result.move, toss);
+  assert.equal(play(70).result.move, shot);
+});
+
+test('an ineligible counter cannot turn a zero score into a defensive win', () => {
+  const counter = byId('guillotine-defense'), toss = byId('hip-toss');
+  const { result } = submit({ ...start('standing'), npc: { ...npc, difficulty: 0 } }, counter, {
+    arenaMoves: [toss, byId('guillotine-choke'), counter], unlockedMoves: [counter],
+    settings: { ...settings, algorithm: { ...settings.algorithm, scenarioBonus: 0 } },
+  });
+  assert.equal(result.playerScore.eligible, false);
+  assert.equal(result.playerScore.total, result.npcScore.total);
+  assert.equal(result.playerWins, false);
+  assert.equal(result.move, toss);
+});
+
+test('a fixed chance still uses its roll when the opponent scores the same percentage', () => {
+  const current = { ...start('guard-top'), round: 2, npc: { ...npc, difficulty: 50 } };
+  const action = playerOptions(current, [], []).find(move => move.id === 'arena-break-guard');
+  for (const chanceRoll of [0.25, 0.75]) {
+    const { result } = settleExchange(current, {
+      ...turn, action, chanceRoll, arenaMoves: [byId('elevator-sweep')], unlockedMoves: [],
+      settings: { ...settings, categoryWeights: {}, algorithm: { ...settings.algorithm, scenarioBonus: 0 } },
+    });
+    assert.equal(result.playerScore.total, result.npcScore.total);
+    assert.equal(result.playerWins, chanceRoll < 0.5);
+    assert.equal(result.end.position, chanceRoll < 0.5 ? 'open-guard-top' : 'mount-bottom');
+  }
+});
 
 test('history distinguishes identical names and keeps both roles through repeated renames', () => {
   const initial = { ...start('guard-top'), round: 2, log: [matchIntroduction, 'Move selected: Guard.'] };

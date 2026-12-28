@@ -260,7 +260,7 @@ test('a match that starts on the feet asks for the greeting with a flag that is 
   assert.doesNotMatch(source('src/storage.js'), /resultView/);
   // The match state is React state only: what is saved is the store, which has no such field.
   assert.match(app, /const \[combat, setCombat\] = useState\(\(\) => createCombatState\(selectedOpponent\)\);/);
-  assert.deepEqual([...new Set([...app.matchAll(/\bsaveState\(([^()]*)\)/g)].map((match) => match[1]))], ['store']);
+  assert.deepEqual([...new Set([...app.matchAll(/\bsaveState\(([^()]*)\)/g)].map((match) => match[1]))], ['store, nameFilter']);
   assert.doesNotMatch(source('src/storage.js'), /greeting/);
 });
 

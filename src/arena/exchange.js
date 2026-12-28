@@ -101,6 +101,14 @@ export function scoreNpc({ current, move, opposingMove, settings, variance }) {
   return { total: clamp(total), eligible: true, scenario };
 }
 
+// A single defense or escape wins a tie. With no unique defender, neither
+// fighter earns the exchange or gets to apply a technique.
+function tieWinner(move, reply) {
+  const defensive = technique => technique?.category === 'defense' || technique?.category === 'escape';
+  const playerDefends = defensive(move);
+  return playerDefends === defensive(reply) ? null : playerDefends;
+}
+
 // Draws are supplied before the React update so a replay resolves identically.
 export function settleExchange(current, { fighter, belt, settings, arenaMoves, unlockedMoves, draw, variance, chanceRoll, timestamp, action }) {
   if (!current.active || current.phase !== (action ? 'selecting' : 'ordering')) return current;
@@ -116,11 +124,59 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const npcMove = replyRoute?.move ?? null;
   const playerScore = scoreMove({ move, current, opposingMove: npcMove, fighter, settings, belt });
   const npcScore = scoreNpc({ move: npcMove, current, opposingMove: move, settings, variance });
-  // Fixed odds use a separate roll so a miss doesn't bias which reply the
-  // opponent chose or how strong that reply is.
-  const playerWins = playerScore.eligible && (move.successChance != null
-    ? chanceRoll < move.successChance
-    : playerScore.total >= npcScore.total);
+  // Compare the same percentages shown in the exchange history. Fixed odds
+  // use their own roll, and a counter without its required threat cannot tie.
+  const playerRate = Math.round(playerScore.total);
+  const npcRate = Math.round(npcScore.total);
+  const tied = move.successChance == null && playerScore.eligible && npcScore.eligible && playerRate === npcRate;
+  const playerWins = tied ? tieWinner(move, npcMove)
+    : playerScore.eligible && (move.successChance != null ? chanceRoll < move.successChance : playerRate > npcRate);
+  const start = normalizeArenaState(current);
+  const { end: next, move: winnerMove, headlineParts, finished, startedFrom, defense } =
+    resolveTechniques(current, { start, choice, replyRoute, playerWins, playerScore, npcScore });
+  const feedback = playerScore.eligible ? '' : `${move.name} needed a different attack. `;
+  const reply = npcMove?.name ?? 'resistance';
+  const lineParts = move.successChance != null
+    ? `${move.name} · ${move.successChance * 100}% chance · ${playerWins ? 'Succeeded' : 'Failed'} against ${reply}.`
+    : [feedback, fighterSlot, ` · ${move.name} ${playerRate}% vs. `, opponentSlot, ` · ${reply} ${npcRate}%.`];
+  if (tied && playerWins !== null) lineParts.push(' Defense wins the tie.');
+  const positionLabel = getArenaPositionLabel(next);
+  const result = namedResult({
+    round: current.round, playerWins, actorIsPlayer: playerWins,
+    matchPlayerWins: finished ? playerWins : null, finished,
+    outcome: finished ? 'submission' : playerWins === null ? 'tie' : 'exchange',
+    techniqueName: winnerMove?.name ?? null, headlineParts, lineParts,
+    winningTechniqueName: finished ? winnerMove.name : null,
+    defense, move: winnerMove, startedFrom, start, end: next,
+    fighterMoveId: move.id, opponentMoveId: npcMove?.id ?? null,
+    animationSignal: `${winnerMove?.id ?? 'resisted'}-${current.round}-${timestamp}`,
+    animationSucceeded: Boolean(winnerMove && winnerMove.type !== 'position'),
+    playerScore, npcScore, positionLabel,
+  }, matchNames(fighter.name, current.npc.name));
+  Object.assign(result, exchangePoses(current.result, result));
+  const logEntry = finished
+    ? [...headlineParts, '. ', playerWins ? opponentSlot : fighterSlot, ' taps.']
+    : [...headlineParts, ' · ', positionLabel];
+  return {
+    ...current, ...cleared, ...next, result,
+    phase: finished ? 'finished' : 'result',
+    active: !finished,
+    round: finished ? current.round : current.round + 1,
+    playerExchanges: (current.playerExchanges ?? 0) + (playerWins === true ? 1 : 0),
+    npcExchanges: (current.npcExchanges ?? 0) + (playerWins === false ? 1 : 0),
+    log: [logEntry, lineParts, ...current.log].slice(0, 8),
+  };
+}
+
+function resolveTechniques(current, { start, choice, replyRoute, playerWins, playerScore, npcScore }) {
+  if (playerWins === null) {
+    return {
+      move: null, startedFrom: null, defense: null, finished: false, end: start,
+      headlineParts: ['Exchange tied. Both fighters hold position.'],
+    };
+  }
+  const move = choice.move;
+  const npcMove = replyRoute?.move ?? null;
   const actor = playerWins ? 'fighter' : 'opponent';
   const actorSlot = playerWins ? fighterSlot : opponentSlot;
   const otherSlot = playerWins ? opponentSlot : fighterSlot;
@@ -133,7 +189,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const winnerMove = defended ? null : attack;
   const finished = winnerMove?.isSubmission === true;
   // A defended submission reverses the roles even though the attacker
-  // outscored the defender. Otherwise the higher score stops the opposing
+  // outscored the defender. Otherwise the winner stops the opposing
   // attempt, with or without a successful counter of its own.
   const opposingAttempt = playerWins ? npcMove : playerScore.eligible ? move : null;
   const stopped = defended ? attack : opposingAttempt;
@@ -142,7 +198,6 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     defenderIsPlayer: defended ? !playerWins : playerWins,
     moveId: stopped.id,
   } : null;
-  const start = normalizeArenaState(current);
   const next = winnerMove ? winningRoute.next : start;
   const techniqueName = winnerMove?.name ?? null;
   const headlineParts = finished ? [actorSlot, ` wins by submission with ${techniqueName}`]
@@ -156,33 +211,5 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     : winnerMove?.voluntary ? [actorSlot, ' changes position']
     : winnerMove ? [actorSlot, ` successfully executes ${techniqueName}`]
     : [actorSlot, ` resists ${move.name} and holds position`];
-  const feedback = playerScore.eligible ? '' : `${move.name} needed a different attack. `;
-  const reply = npcMove?.name ?? 'resistance';
-  const lineParts = move.successChance != null
-    ? `${move.name} · ${move.successChance * 100}% chance · ${playerWins ? 'Succeeded' : 'Failed'} against ${reply}.`
-    : [feedback, fighterSlot, ` · ${move.name} ${Math.round(playerScore.total)}% vs. `, opponentSlot, ` · ${reply} ${Math.round(npcScore.total)}%.`];
-  const positionLabel = getArenaPositionLabel(next);
-  const result = namedResult({
-    round: current.round, playerWins, actorIsPlayer: playerWins,
-    matchPlayerWins: finished ? playerWins : null, finished,
-    outcome: finished ? 'submission' : 'exchange',
-    techniqueName, headlineParts, lineParts,
-    winningTechniqueName: finished ? techniqueName : null,
-    defense, move: winnerMove, startedFrom: getPositionForSide(current, actor),
-    start, end: next, fighterMoveId: move.id, opponentMoveId: npcMove?.id ?? null,
-    animationSignal: `${winnerMove?.id ?? 'resisted'}-${current.round}-${timestamp}`,
-    animationSucceeded: Boolean(winnerMove && winnerMove.type !== 'position'),
-    playerScore, npcScore, positionLabel,
-  }, matchNames(fighter.name, current.npc.name));
-  Object.assign(result, exchangePoses(current.result, result));
-  const logEntry = finished ? [...headlineParts, '. ', otherSlot, ' taps.'] : [...headlineParts, ' · ', positionLabel];
-  return {
-    ...current, ...cleared, ...next, result,
-    phase: finished ? 'finished' : 'result',
-    active: !finished,
-    round: finished ? current.round : current.round + 1,
-    playerExchanges: (current.playerExchanges ?? 0) + (playerWins ? 1 : 0),
-    npcExchanges: (current.npcExchanges ?? 0) + (playerWins ? 0 : 1),
-    log: [logEntry, lineParts, ...current.log].slice(0, 8),
-  };
+  return { defense, move: winnerMove, startedFrom: getPositionForSide(current, actor), end: next, finished, headlineParts };
 }
