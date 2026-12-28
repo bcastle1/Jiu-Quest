@@ -99,7 +99,9 @@ function roleDescription(position, side) {
 function PositionImage({ position, state, fighter, opponent, fighterBelt, opponentBelt }) {
   const [status, setStatus] = useState('loading');
   const [studioFailed, setStudioFailed] = useState(false);
+  const imageRef = useRef(null);
   const id = useId();
+  const silhouette = studioFailed ? undefined : { clipPath: `url(#${id})` };
   const { path, shadows } = silhouettes[position.id];
   const snapshot = getArenaSnapshot(state);
   const playerLeads = snapshot.leadSide === 'fighter';
@@ -133,11 +135,12 @@ function PositionImage({ position, state, fighter, opponent, fighterBelt, oppone
                   transform={`rotate(${angle} ${cx} ${cy})`} />)}
             </g>
           </svg>}
-          <img className="position-lab-image" src={position.image} width={1448} height={1086}
-            style={studioFailed ? undefined : { clipPath: `url(#${id})` }}
+          <img ref={imageRef} className="position-lab-image" src={position.image} width={1448} height={1086}
+            style={silhouette}
             alt={`${position.name}. ${position.detail}.`}
             onLoad={() => setStatus('ready')} onError={() => setStatus('error')} />
           {status === 'ready' && <ReferenceBeltPanels position={position.id} playerLeads={playerLeads}
+            imageRef={imageRef} style={silhouette}
             fighterBelt={fighterBelt} opponentBelt={opponentBelt} />}
         </div>
       </div>

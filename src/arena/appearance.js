@@ -327,6 +327,24 @@ function drawPatch(ctx, image, patch) {
   ctx.drawImage(image,-w/2,-h/2,w,h);ctx.restore();
 }
 
+// Skip the full polygon test for the neutral mat and backdrop. Only a small
+// part of each illustration can contain belt fabric or its bright highlights.
+export function createBeltLookup(outlines) {
+  const bounds = outlines.map(polygons => {
+    const points = polygons.flat();
+    const xs = points.map(([x]) => x), ys = points.map(([, y]) => y);
+    const left = Math.min(...xs), top = Math.min(...ys);
+    return [left, top, Math.max(...xs) - left, Math.max(...ys) - top];
+  });
+  return (x, y) => {
+    for (let actor = outlines.length - 1; actor >= 0; actor--) {
+      if (!inRect(x, y, bounds[actor])) continue;
+      for (const polygon of outlines[actor]) if (inPolygon(x, y, polygon)) return actor;
+    }
+    return -1;
+  };
+}
+
 export function drawBeltPanel(ctx, spec, count, outlines) {
   if (!spec) return;
   const [x,y,w,h,angle]=spec;
@@ -352,6 +370,7 @@ export async function renderArenaAppearance(ctx, { key, primary, secondary, prim
   const athletes=[primary,secondary], belts=[primaryBelt,secondaryBelt];
   const beltLayout=ARENA_BELT_MASKS[key];
   const beltOutlines=beltLayout?.belts??layout.belts.map((polygon)=>[polygon]);
+  const beltAt=createBeltLookup(beltOutlines);
   const [base,hairImage,headImage,frontFaceImage,frontHairImage,beards,...patchImages]=await Promise.all([
     loadImage(`/assets/arena/base/${key}.png`),loadImage(atlas.hair.src),loadImage(atlas.heads.src),
     key==='side-control'?loadImage('/assets/arena/hair/front-faces.png'):Promise.resolve(null),
@@ -378,9 +397,16 @@ export async function renderArenaAppearance(ctx, { key, primary, secondary, prim
       if(owner>=0)shadeSkin(pixels.data,i,skinColors[owner],r);
     }
     let beltOwner=-1;
-    if(Math.max(r,g,b)<90 && Math.max(r,g,b)-Math.min(r,g,b)<32){
-      for(let actor=0;actor<2;actor++)if(beltOutlines[actor].some((polygon)=>inPolygon(x,y,polygon)))beltOwner=actor;
-      if(beltOwner>=0){const shade=Math.max(.14,Math.min(1.04,Math.max(r,g,b)/65));for(let c=0;c<3;c++)pixels.data[i+c]=Math.round(beltColors[beltOwner][c]*shade);}
+    // Tint lit folds as well as shadows. Keep the source's black ink and
+    // leave hands and saturated gi fabric in front of the wrap.
+    const value=Math.max(r,g,b);
+    if(!skin && channel<0 && value-Math.min(r,g,b)<36){
+      beltOwner=beltAt(x,y);
+      if(beltOwner>=0){
+        const shade=Math.min(1.04,value/65);
+        const reflection=Math.max(0,value-68)*.55;
+        for(let c=0;c<3;c++)pixels.data[i+c]=Math.round(beltColors[beltOwner][c]*shade+reflection);
+      }
     }
     // A restrained halo lives in the neutral backdrop, never in skin or cloth.
     if(!skin && channel<0 && beltOwner<0 && Math.max(r,g,b)-Math.min(r,g,b)<23){

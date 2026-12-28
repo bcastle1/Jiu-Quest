@@ -93,17 +93,46 @@ async function openArena(mobile, progress, earnedBelt = 'white') {
   return { page, press, button, move, record, capture, verifyPosition, play, errors };
 }
 
+// Independently sample the two visible wraps and each possible stripe slot.
+// A belt end hidden behind an arm or knee has no visible stripe samples.
+const samples = {
+  'standing': [[[308,426], [428,519], [436,530], [444,541], [452,551]], [[1163,469], [1097,588], [1096,603], [1094,619], [1092,634]]],
+  'kneeling': [[[302,617], [441,715], [449,727], [456,739], [464,750]], [[1152,663], [1034,765], [1026,778], [1018,792], [1010,805]]],
+  'guard-top': [[[512,590], [591,659], [593,666], [595,673], [597,681]], [[673,840]]],
+  'half-guard-top': [[[581,341], [593,480], [590,484], [587,489], [584,494]], [[941,785]]],
+  'side-top': [[[620,343]], [[709,531], [815,560], [820,570], [825,579], [830,589]]],
+  'mount-top': [[[680,543], [919,612], [925,622], [931,632], [936,643]], [[555,780]]],
+  'back-control': [[[260,578]], [[617,621], [705,666], [711,678], [716,690], [721,702]]],
+  'turtle-top': [[[477,340], [545,540], [541,549], [538,558], [534,567]], [[1069,523]]],
+  'seated-guard': [[[769,269], [732,293], [732,295], [732,298], [732,301]], [[394,486], [474,463], [479,464], [483,466], [487,468]]],
+};
+
 async function verifyReferenceBelts(panels, playerLeads, visible, player = ['white', 0]) {
   await panels.waitFor();
-  const actual = await panels.locator('g[data-side]').evaluateAll(groups => groups.map(group => [
-    group.dataset.side, group.querySelector('path').getAttribute('fill'),
-    Boolean(group.querySelector('.reference-rank-bar')), group.querySelectorAll('rect').length,
-  ]));
-  const sides = playerLeads ? ['fighter', 'opponent'] : ['opponent', 'fighter'];
-  assert.deepEqual(actual, sides.map((side, i) => {
-    const [belt, stripes] = side === 'fighter' ? player : ['purple', 3];
-    return [side, beltColors[belt], visible[i], visible[i] ? stripes : 0];
-  }));
+  const view = await panels.getAttribute('data-position');
+  assert.equal(await panels.getAttribute('data-lead'), playerLeads ? 'fighter' : 'opponent');
+  const actual = await panels.evaluate((canvas, points) => {
+    const photo = canvas.parentElement.querySelector('img');
+    const original = document.createElement('canvas');
+    original.width = canvas.width;
+    original.height = canvas.height;
+    const source = original.getContext('2d');
+    source.drawImage(photo, 0, 0, canvas.width, canvas.height);
+    const shown = canvas.getContext('2d');
+    const rgb = (ctx, [x,y]) => [...ctx.getImageData(x,y,1,1).data].slice(0,3);
+    return points.map(([wrap,...slots]) => ({
+      original: rgb(source, wrap),
+      belt: rgb(shown, wrap),
+      tape: slots.map(slot => rgb(shown, slot)[1] / rgb(source, slot)[1]),
+    }));
+  }, samples[view]);
+  for (const [i, { original, belt, tape }] of actual.entries()) {
+    const [rank, stripes] = (i === 0) === playerLeads ? player : ['purple', 3];
+    const pigment = beltColors[rank].slice(1).match(/../g).map(byte => parseInt(byte, 16));
+    assert.ok(belt.every((c, j) => Math.abs(c - original[j] * pigment[j] / 255) < 3), view + ' ' + rank + ' wrap');
+    assert.equal(tape.length, visible[i] ? 4 : 0, view);
+    assert.deepEqual(tape.map(g => g > .55), tape.map((_, n) => n < stripes), view + ' ' + rank + ' tape');
+  }
 }
 
 async function checkLabBelts(mobile) {
@@ -183,7 +212,7 @@ async function checkStandingOverGuard(mobile) {
   await verifyPosition('open-guard-top');
   assert.ok(await page.locator('.mat-window img[src$="/seated-guard.webp"]').evaluate(img => img.naturalWidth > 0));
   const panels = page.locator('.mat-window .reference-belt-panels');
-  assert.equal(await panels.getAttribute('viewBox'), '0 0 1220 686');
+  assert.deepEqual(await panels.evaluate(c => [c.width,c.height]), [1220,686]);
   await verifyReferenceBelts(panels, true, [true, true]);
   const before = await record();
   assert.equal(await move('arena-stand-up').count(), 0);

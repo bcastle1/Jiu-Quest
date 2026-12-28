@@ -161,8 +161,9 @@ async function labStudioPictures() {
     const view = await scene.getAttribute('data-view');
     const panels = scene.locator('.reference-belt-panels');
     await panels.waitFor();
-    assert.equal(await panels.locator('.reference-rank-bar').count(), ['standing', 'kneeling'].includes(view) ? 2 : 1, view);
-    assert.equal(await panels.getAttribute('viewBox'), '0 0 1448 1086');
+    assert.equal(await panels.getAttribute('data-position'), view);
+    assert.deepEqual(await panels.evaluate(c => [c.width,c.height]), [1448,1086]);
+    assert.equal(await panels.evaluate(c => getComputedStyle(c).clipPath), await pair.evaluate(p => getComputedStyle(p).clipPath));
     const [imageBox, panelBox] = await Promise.all([pair.boundingBox(), panels.boundingBox()]);
     for (const axis of ['x', 'y', 'width', 'height']) {
       assert.ok(Math.abs(imageBox[axis] - panelBox[axis]) < 1, view + ' belt overlay ' + axis);
@@ -275,7 +276,9 @@ async function inspect(stage) {
   assert.deepEqual(state.layers.map((layer) => layer.name), ['leadJacket', 'leadPants', 'leadBelt', 'otherJacket', 'otherPants', 'otherBelt']);
   for (const layer of state.layers) {
     assert.ok(layer.image.includes(STILL.layers[layer.name]), `${layer.name} paints its own file`);
-    assert.deepEqual([layer.blend, layer.opacity], ['multiply', '1']);
+    const belt = layer.name.endsWith('Belt');
+    if (belt) assert.ok(layer.image.includes('data:image/svg+xml'), `${layer.name} includes its rank panel`);
+    assert.deepEqual([layer.blend, layer.opacity], [belt ? 'multiply, normal' : 'multiply', '1']);
     assert.ok(['plus-lighter', 'screen'].includes(layer.mix), `${layer.name} is added to the picture (${layer.mix})`);
   }
   assert.ok(Math.abs(state.aspect - 1.5) < 0.01, `the picture is three to two (${state.aspect})`);

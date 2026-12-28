@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawBeltPanel, getArenaAppearanceKey } from '../src/arena/appearance.js';
+import { createBeltLookup, drawBeltPanel, getArenaAppearanceKey } from '../src/arena/appearance.js';
 import { ARENA_BELT_MASKS } from '../src/arena/beltMasks.js';
 import { findUnrealPositionStill } from '../src/unreal/positionStills.js';
 import { standingBeltTint } from '../src/unreal/standingBeltTint.js';
@@ -38,6 +38,21 @@ test('the illustrated belt panel stays the same size from zero to four stripes',
         }
       }
     });
+  }
+});
+
+test('illustrated belt masks cover the last cloth pixels and stop before the gi', () => {
+  // Sample points in the 1536 × 1024 artwork, including two exposed tail
+  // edges, a lit fold and the gap between the lower athlete’s belt ends.
+  for (const [key, actor, cloth, outside] of [
+    ['side-control', 1, [838, 500], [840, 500]],
+    ['back-control', 1, [815, 600], [817, 600]],
+    ['half-guard', 0, [605, 260], [604, 260]],
+    ['side-control', 1, [817, 505], [793, 505]],
+  ]) {
+    const beltAt = createBeltLookup(ARENA_BELT_MASKS[key].belts);
+    assert.equal(beltAt(...cloth), actor, key);
+    assert.equal(beltAt(...outside), -1, key);
   }
 });
 

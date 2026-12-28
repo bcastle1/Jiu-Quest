@@ -124,6 +124,7 @@ function ArenaPair({ pose, pair, heldFrame, ...props }) {
 
 function PositionPicture(props) {
   const { state } = props;
+  const imageRef = useRef(null);
   const [status, setStatus] = useState('loading');
   const pose = state.result ? state.result.endPose : positionPose(state);
   if (!pose?.seated || status === 'error') return <ClassicPositionPicture {...props} />;
@@ -132,10 +133,10 @@ function PositionPicture(props) {
     data-position={snapshot.key} data-ready={status}
     data-top-side={snapshot.topSide ?? 'neutral'} data-control-side={snapshot.controlSide ?? 'neutral'}>
     <div className="snapshot-image-wrap">
-      <img className="arena-pair-canvas" src="/assets/arena/seated-guard.webp"
+      <img ref={imageRef} className="arena-pair-canvas" src="/assets/arena/seated-guard.webp"
         alt="A seated fighter faces a standing opponent in open guard."
         onLoad={() => setStatus('ready')} onError={() => setStatus('error')} />
-      {status === 'ready' && <ReferenceBeltPanels position="seated-guard"
+      {status === 'ready' && <ReferenceBeltPanels position="seated-guard" imageRef={imageRef}
         playerLeads={snapshot.leadSide === 'fighter'} fighterBelt={props.fighterBelt} opponentBelt={props.opponentBelt} />}
     </div>
     <figcaption className="snapshot-caption">

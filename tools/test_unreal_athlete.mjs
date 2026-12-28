@@ -12,6 +12,8 @@ import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
 import { UNREAL_ATHLETE_FLOOR } from '../src/unreal/athleteFloor.js';
 import { studioUrl } from '../src/unreal/studioTexture.js';
 import unrealStancePictures from '../src/unreal/stancePictures.data.js';
+import { UNREAL_STANCES } from '../src/unreal/stances.js';
+import regions from '../src/assets/stance-ranks/regions.json' with { type: 'json' };
 import { BELTS, beltColors, moves, promotionPaths } from '../src/data/curriculum.js';
 import { createFighter } from '../src/storage.js';
 import { runnerNetwork } from './runner_network.mjs';
@@ -87,14 +89,32 @@ const stancePicture = (stance) => unrealStancePictures.find((picture) => picture
 async function stanceRanks(belt, stripes, count) {
   const cards = stanceField().locator('.stance-card-art');
   assert.equal(await cards.count(), count);
-  const cells = await cards.evaluateAll(elements => Promise.all(elements.map(async card => {
-    const picture = new Image();
-    picture.src = card.querySelector('image').href.baseVal;
-    await picture.decode();
-    const { x, y, width, height } = card.querySelector('svg svg').viewBox.baseVal;
-    return [y / height, x / width];
-  })));
-  for (const cell of cells) assert.deepEqual(cell, [BELTS.indexOf(belt), stripes]);
+  const layers = await Promise.all(UNREAL_STANCES.map(async ({ id, picture }) => {
+    const png = await readFile(new URL('../src/assets/stance-ranks/' + id + '.png', import.meta.url));
+    return [picture, { crop: regions[id], src: 'data:image/png;base64,' + png.toString('base64') }];
+  }));
+  // The ranked image must contain the full-resolution cloth and surrounding
+  // gi before the picker scales it. A separately scaled overlay leaves a seam.
+  await cards.locator('.stance-card-rank[style*="blob:"]').nth(count - 1).waitFor({ state:'attached' });
+  const errors = await cards.evaluateAll(async (elements, { layers, row, stripes }) => Promise.all(elements.map(async card => {
+    const base = card.querySelector('img');
+    const { crop:[x,y,w,h], src } = layers[new URL(base.src).pathname];
+    const atlas = new Image(), actual = new Image();
+    atlas.src = src;
+    actual.src = getComputedStyle(card.querySelector('.stance-card-rank')).backgroundImage.slice(5,-2);
+    await Promise.all([base.decode(), atlas.decode(), actual.decode()]);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently:true });
+    ctx.drawImage(base, -x, -y);
+    ctx.drawImage(atlas, stripes*w, row*h, w, h, 0, 0, w, h);
+    const expected = ctx.getImageData(0,0,w,h).data;
+    ctx.drawImage(actual, -x, -y);
+    const pixels = ctx.getImageData(0,0,w,h).data;
+    return pixels.filter((v,i) => Math.abs(v - expected[i]) > 2).length;
+  })), { layers: Object.fromEntries(layers), row: BELTS.indexOf(belt), stripes });
+  assert.deepEqual(errors, Array(count).fill(0), belt + ' ' + stripes + ' stance edges and tape');
 }
 const heroArt = () => page.locator('.hero-stage').evaluate((element) => getComputedStyle(element).backgroundImage);
 const formLabels = () => page.evaluate(() => ({
