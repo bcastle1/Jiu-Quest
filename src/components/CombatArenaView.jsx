@@ -434,6 +434,7 @@ export default function CombatArenaView({
           {idleStanding && onStanceChange && (
             <StancePicker
               value={fighter.stance}
+              rank={beltStatus}
               note={stanceNoteFor(fighter.stance)}
               onChange={(stance) => {
                 onStanceChange(stance);

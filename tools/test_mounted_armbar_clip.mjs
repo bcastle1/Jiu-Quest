@@ -21,7 +21,7 @@ import {
   clipState, curriculumMove, fits, legendLines, openTrainingTechnique, playArena, techniqueStage, watchUnity,
 } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
-import { assertPlayerPixels, seekPausedFrame } from './clip_face_browser_checks.mjs';
+import { assertPlayerPixels, clothRuns, seekPausedFrame } from './clip_face_browser_checks.mjs';
 
 import viewerFiles from '../unreal/ArmbarWeb/pages.json' with { type: 'json' };
 
@@ -527,7 +527,9 @@ async function verifyStudyFallback() {
   await tint.waitFor({ state: 'visible' });
   for (const frame of [24, 160]) {
     await seekPausedFrame(stage, frame, FILM.fps);
-    const { changed, offSkin } = await tint.evaluate(canvas => {
+    await stage.locator(`canvas.technique-face-canvas[data-frame="${frame}"]`).waitFor();
+    const runs = await clothRuns('straight-armlock-mount-fighter', frame);
+    const { changed, offSkin, belt } = await tint.evaluate((canvas, runs) => {
       const video = canvas.closest('.unreal-clip-viewport').querySelector('video');
       const { width, height } = canvas;
       const raw = document.createElement('canvas');
@@ -537,14 +539,18 @@ async function verifyStudyFallback() {
       ctx.drawImage(video, 0, 0, width, height);
       const before = ctx.getImageData(0, 0, width, height).data;
       const after = canvas.getContext('2d').getImageData(0, 0, width, height).data;
-      let changed = 0, offSkin = 0;
+      const cloth = new Uint8Array(width * height);
+      for (const [x, y, count] of runs) cloth.fill(1, y * width + x, y * width + x + count);
+      let changed = 0, offSkin = 0, belt = 0;
       for (let i = 0; i < before.length; i += 4) {
         if (Math.abs(before[i] - after[i]) < 8) continue;
+        if (cloth[i / 4]) { belt++; continue; }
         changed++;
         if (before[i] <= before[i+1] || before[i] <= before[i+2]) offSkin++;
       }
-      return { changed, offSkin };
-    });
+      return { changed, offSkin, belt };
+    }, runs);
+    assert.ok(belt > 0, 'The registered belt follows the fighter at frame ' + frame);
     assert.ok(changed > 100, 'The selected skin tone changes visible pixels at frame ' + frame);
     assert.equal(offSkin, 0, 'The gi and mat retain their recorded colors');
   }

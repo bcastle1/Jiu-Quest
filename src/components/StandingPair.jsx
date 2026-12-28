@@ -15,12 +15,12 @@ export default function StandingPair(props) {
   return <SkeletalPair {...props} onFallback={() => setUnavailable(true)} />;
 }
 
-function SkeletalPair({ fighter, opponent, moveId, moveLabel, compact, opponentMoveId,
+function SkeletalPair({ fighter, opponent, fighterBelt, opponentBelt, moveId, moveLabel, compact, opponentMoveId,
   camera: selectedCamera, onCameraChange, wantsPlay, onWantsPlayChange, onDone, onFallback }) {
   const greeting = moveId === MATCH_GREETING;
   const first = greeting ? 'greeting' : findStance(fighter?.stance).id;
   const second = greeting ? 'greeting' : findStance(opponent?.stance).id;
-  const cast = studyPair(fighter, opponent);
+  const cast = studyPair(fighter, opponent, fighterBelt, opponentBelt);
   const identity = cast.join('~');
   const [ownPlay, setPlay] = useState(() => !prefersReducedMotion());
   const [ownCamera, setCamera] = useState('side');

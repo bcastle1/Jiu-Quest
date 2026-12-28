@@ -1,0 +1,22 @@
+.stance-card-art {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  pointer-events: none;
+}
+
+.stance-card-art img,
+.app-shell .image-select.unreal-stances .stance-card-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+}
+
+.stance-card-art > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}

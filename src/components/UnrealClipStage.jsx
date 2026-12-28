@@ -11,15 +11,16 @@ import { hasFeminineBody } from '../unreal/athleteBody.js';
 import { selectedAthleteSkinTone } from '../unreal/athleteSkin.js';
 import { selectedFacialHair } from '../unreal/facialHair.js';
 import { clipFaceTrack, selectedAnimationFace } from '../unreal/clipFace.js';
+import { studyRank } from '../unreal/studyCast.js';
 import { CLIP_SPEEDS, PASSING_MOMENT_PATIENCE, clipFrameAt, clipFrameTime, initialPlayback, keepsMoment, nextViewAfterFailure, playbackReducer, scrubberText, shouldPlay, speedLabel, techniqueNote, transportFace } from '../unreal/clipPlayback.js';
 import './UnrealClipStage.css';
 
 const CAMERA_LABELS = { side: 'Side', front: 'Front' };
 const reducedMotionQuery = () => (typeof window === 'undefined' ? null : window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null);
 
-// Plays one pre-rendered Unreal clip of a move. The video file is the whole
-// picture: nothing is streamed and nothing is computed here. If no clip exists
-// for the move, or the browser cannot play it, `fallback` is shown instead.
+// The video supplies the playback clock for the 3D player. When the browser
+// uses a recorded take, TechniqueFaceCanvas fits both athletes to that frame.
+// If no take can play, the parent supplies the fallback picture.
 // kind 'stance' is a loop held on the feet. kind 'technique' plays once, rests
 // on its last frame and offers Replay; with `study` (Training) it also offers
 // speeds and a scrubber. `camera` and `rate` may be held by the parent so a
@@ -50,7 +51,7 @@ function frameStill(video, clip) {
   }
 }
 
-function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLabel, settledPosition, continuity, fighter, opponent, study = false, fallback = null, camera: chosenCamera, onCameraChange, rate: chosenRate, onRateChange, onUnavailable }) {
+function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLabel, settledPosition, continuity, fighter, opponent, fighterBelt, opponentBelt, study = false, fallback = null, camera: chosenCamera, onCameraChange, rate: chosenRate, onRateChange, onUnavailable }) {
   const id = useId();
   const { openingPose, endPose, pinCorrection, heldFrame } = continuity ?? {};
   const [orbitOpen, setOrbitOpen] = useState(false);
@@ -77,7 +78,9 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   // The film of a whole technique (src/unreal/gameplayClips.js): one directed
   // shot, so it names no camera, and its note says how it was made.
   const film = clip?.kind === 'film';
-  const cast = clip?.appearance?.(fighter, opponent);
+  const player = studyRank(fighter, 'fighter', fighterBelt);
+  const rival = studyRank(opponent, 'opponent', opponentBelt);
+  const cast = clip?.appearance?.(fighter, opponent, player, rival);
   const scene = cast ? clip.video + cast.fragment : null;
   const canvasRef = useRef(null);
   const [rendered, setRendered] = useState(null);
@@ -122,12 +125,11 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   const whiteTone = cast?.fighter.skin ?? (chosenFace && selectedAthleteSkinTone(fighter));
   const blueTone = cast?.opponent.skin ?? (rivalFace && selectedAthleteSkinTone(opponent));
   const facialHair = chosenFace && selectedFacialHair(fighter);
-  // The study film already shows the pilot pair. A device using that
-  // palette can play it directly, without loading masks or copying frames.
-  const appearanceTrack = status === 'fallback' && (clip?.skinTrack
-    ? cast?.recolor && clip.skinTrack
-    : (chosenFace || blueFit || whiteTone || blueTone || clip?.moveId === 'leg_hook_takedown') && clipFaceTrack(clip));
-  const castKey = appearanceTrack ? [clip.video, chosenFace, whiteFit, blueFit, whiteTone, blueTone, facialHair].join('|') : null;
+  // Even with the original complexions the film needs both current ranks.
+  // Never swap them here. Each recording identifies the wearers itself.
+  const appearanceTrack = status === 'fallback' && (clip?.skinTrack ?? clipFaceTrack(clip));
+  const castKey = appearanceTrack ? [clip.video, chosenFace, whiteFit, blueFit, whiteTone, blueTone, facialHair,
+    player.belt, player.stripes, rival.belt, rival.stripes].join('|') : null;
   const [settledFace, setSettledFace] = useState(null);
   const waitingForFace = Boolean(castKey && settledFace !== castKey);
   const playing = shouldPlay(state) && status !== 'loading' && !orbitOpen && !waitingForFace;
@@ -323,7 +325,8 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
           {(status === 'loading' || (status === 'fallback' && still && state.frame === 0 && !state.ended)) && (still ? <canvas className="arena-held-frame" aria-hidden="true"
             width={still.width} height={still.height} ref={node => { node?.getContext('2d')?.drawImage(still, 0, 0); }} />
             : <div className="technique-face-loading" role="status">Fitting fighters…</div>)}
-          {appearanceTrack && <TechniqueFaceCanvas key={castKey} face={chosenFace} whiteTone={whiteTone} blueTone={blueTone} facialHair={facialHair} whiteFit={whiteFit} blueFit={blueFit} track={appearanceTrack} clip={clip} videoRef={videoRef} castKey={castKey} onSettled={setSettledFace} />}
+          {appearanceTrack && <TechniqueFaceCanvas key={castKey} face={chosenFace} whiteTone={whiteTone} blueTone={blueTone} facialHair={facialHair} whiteFit={whiteFit} blueFit={blueFit} track={appearanceTrack} clip={clip} videoRef={videoRef} castKey={castKey} onSettled={setSettledFace}
+            player={player} rival={rival} recolor={cast?.recolor} />}
           {waitingForFace && <div className="technique-face-loading" role="status">Loading your fighter…</div>}
         </div>
         {!settledPosition && <div className="unreal-clip-controls">

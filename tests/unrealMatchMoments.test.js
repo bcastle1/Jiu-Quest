@@ -348,6 +348,7 @@ const loadClipStage = () => loadComponent('src/components/UnrealClipStage.jsx', 
   '../unreal/athleteSkin.js': repoModule('src/unreal/athleteSkin.js'),
   '../unreal/facialHair.js': repoModule('src/unreal/facialHair.js'),
   '../unreal/clipFace.js': repoModule('src/unreal/clipFace.js'),
+  '../unreal/studyCast.js': repoModule('src/unreal/studyCast.js'),
   '../unreal/clipPlayback.js': repoModule('src/unreal/clipPlayback.js'),
   './UnrealClipStage.css': null,
 });

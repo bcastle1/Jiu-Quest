@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { getArenaPositionLabel, getArenaSnapshot } from '../src/arena/outcome.js';
+import { beltColors, promotionPaths } from '../src/data/curriculum.js';
 
 const server = await createServer({
   configFile: false, cacheDir: 'node_modules/.vite-arena-switches', esbuild: { jsx: 'automatic' },
@@ -12,7 +13,7 @@ const server = await createServer({
 });
 let browser;
 
-async function openArena(mobile, progress) {
+async function openArena(mobile, progress, earnedBelt = 'white') {
   const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
@@ -25,14 +26,14 @@ async function openArena(mobile, progress) {
     return request.method() === 'GET' && new URL(request.url()).origin === origin
       ? route.continue() : route.abort();
   });
-  await page.addInitScript(progress => {
+  await page.addInitScript(({ progress, earnedBelt }) => {
     // No reps are assigned to position changes. Every legal reply has low resistance.
     localStorage.setItem('jiuquest:v1', JSON.stringify({
-      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress }],
-      npcs: [{ id: 'rival', name: 'Rival', difficulty: 1 }],
+      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress, earnedBelt }],
+      selectedOpponentId: 'rival', npcs: [{ id: 'rival', name: 'Rival', difficulty: 1, belt: 'purple', stripes: 3 }],
       adminSettings: { algorithm: { npcVariance: 0 } },
     }));
-  }, progress);
+  }, { progress, earnedBelt });
   await page.goto(origin + '/?engine=snapshot', { waitUntil: 'domcontentloaded' });
   const press = target => mobile ? target.tap() : target.click();
   const button = name => page.getByRole('button', { name, exact: true });
@@ -92,6 +93,45 @@ async function openArena(mobile, progress) {
   return { page, press, button, move, record, capture, verifyPosition, play, errors };
 }
 
+async function verifyReferenceBelts(panels, playerLeads, visible, player = ['white', 0]) {
+  await panels.waitFor();
+  const actual = await panels.locator('g[data-side]').evaluateAll(groups => groups.map(group => [
+    group.dataset.side, group.querySelector('path').getAttribute('fill'),
+    Boolean(group.querySelector('.reference-rank-bar')), group.querySelectorAll('rect').length,
+  ]));
+  const sides = playerLeads ? ['fighter', 'opponent'] : ['opponent', 'fighter'];
+  assert.deepEqual(actual, sides.map((side, i) => {
+    const [belt, stripes] = side === 'fighter' ? player : ['purple', 3];
+    return [side, beltColors[belt], visible[i], visible[i] ? stripes : 0];
+  }));
+}
+
+async function checkLabBelts(mobile) {
+  const progress = Object.fromEntries([...promotionPaths.blue, ...promotionPaths.purple].map(id => [id, 5]));
+  const { page, press, errors } = await openArena(mobile, progress, 'blue');
+  await press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Lab', exact: true }));
+  const scene = page.locator('.position-lab-scene');
+  const panels = scene.locator('.reference-belt-panels');
+  const roles = page.locator('.position-lab-role button');
+  const options = page.locator('.position-lab-option');
+  assert.equal(await options.count(), 8);
+  for (const option of await options.all()) {
+    await press(option);
+    const view = await scene.getAttribute('data-view');
+    const neutral = ['standing', 'kneeling'].includes(view);
+    const otherOnly = ['side-top', 'back-control'].includes(view);
+    const visible = [!otherOnly, neutral || otherOnly];
+    await verifyReferenceBelts(panels, true, visible, ['blue', 4]);
+    if (!neutral) {
+      await press(roles.last());
+      await verifyReferenceBelts(panels, false, visible, ['blue', 4]);
+      await press(roles.first());
+    }
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 async function checkGroundSwitches(mobile) {
   const { page, press, button, move, record, capture, verifyPosition, play, errors } = await openArena(mobile, {
     'americana-armlock': 5, 'triangle-choke': 5, 'kimura-guard': 5,
@@ -144,7 +184,7 @@ async function checkStandingOverGuard(mobile) {
   assert.ok(await page.locator('.mat-window img[src$="/seated-guard.webp"]').evaluate(img => img.naturalWidth > 0));
   const panels = page.locator('.mat-window .reference-belt-panels');
   assert.equal(await panels.getAttribute('viewBox'), '0 0 1220 686');
-  assert.equal(await panels.locator('path').count(), 2);
+  await verifyReferenceBelts(panels, true, [true, true]);
   const before = await record();
   assert.equal(await move('arena-stand-up').count(), 0);
   assert.equal(await move('arena-sit-guard').count(), 0);
@@ -197,6 +237,7 @@ async function checkSeatedGuard(mobile) {
   await capture('standing');
   await play('arena-sit-guard', 'standing', 'open-guard-bottom');
   assert.ok(await page.locator('.mat-window img[src$="/seated-guard.webp"]').evaluate(img => img.naturalWidth > 0));
+  await verifyReferenceBelts(page.locator('.mat-window .reference-belt-panels'), false, [true, true]);
   assert.equal(await move('arena-sit-guard').count(), 0);
   assert.ok(await move('double-leg-takedown').isDisabled());
   assert.ok(await move('double-ankle-sweep').isEnabled());
@@ -232,10 +273,11 @@ try {
   browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--mute-audio'],
     channel: process.env.JIUQUEST_BROWSER_CHANNEL, executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE });
   for (const mobile of [false, true]) {
+    await checkLabBelts(mobile);
     await checkGroundSwitches(mobile);
     await checkSeatedGuard(mobile);
     await checkStandingOverGuard(mobile);
-    console.log('Arena defensive switches, both roles in seated guard, standing back up and Hook Sweep passed on ' + (mobile ? 'touch emulation.' : 'desktop.'));
+    console.log('Lab belts, Arena defensive switches, both roles in seated guard, standing back up and Hook Sweep passed on ' + (mobile ? 'touch emulation.' : 'desktop.'));
   }
 } finally {
   await browser?.close();

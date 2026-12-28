@@ -161,7 +161,7 @@ async function labStudioPictures() {
     const view = await scene.getAttribute('data-view');
     const panels = scene.locator('.reference-belt-panels');
     await panels.waitFor();
-    assert.equal(await panels.locator('path').count(), ['standing', 'kneeling'].includes(view) ? 2 : 1, view);
+    assert.equal(await panels.locator('.reference-rank-bar').count(), ['standing', 'kneeling'].includes(view) ? 2 : 1, view);
     assert.equal(await panels.getAttribute('viewBox'), '0 0 1448 1086');
     const [imageBox, panelBox] = await Promise.all([pair.boundingBox(), panels.boundingBox()]);
     for (const axis of ['x', 'y', 'width', 'height']) {

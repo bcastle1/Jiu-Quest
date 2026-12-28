@@ -2,11 +2,42 @@
 // reference boxes were measured on the original movie independently of runtime tracking.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
+import films from '../src/unreal/filmBelts.json' with { type: 'json' };
 
-export async function assertPlayerPixels(stage, { face, frame, center, radius, poster = false, hidden = false, preserved, bodyTrack, beltPanel }) {
+// Exempt only the exact registered cloth runs from the face comparison.
+// Decode the reference independently of the browser's canvas compositor.
+export async function clothRuns(name, frame) {
+  const film = films[name];
+  if (!film) return [];
+  const url = new URL(`../public/assets/film-belts/${name}-${film.digest}.gz.bin`, import.meta.url);
+  const bytes = gunzipSync(await readFile(url));
+  const start = bytes.readUInt32LE(4 * frame), end = bytes.readUInt32LE(4 * (frame + 1));
+  assert.ok(start <= end && end <= bytes.length);
+  const runs = [];
+  for (let i = start; i < end;) {
+    const x = bytes.readUInt16LE(i), y = bytes.readUInt16LE(i + 2), count = bytes.readUInt16LE(i + 4);
+    runs.push([x, y, count]);
+    i += 6 + count;
+    assert.ok(i <= end);
+  }
+  return runs;
+}
+
+// The older Leg Hook plate has solid blue garments at the two waists.
+// Independently measured windows enclose the visible wraps and hanging ends.
+const legHookWindows = {
+  0: [[710, 260, 775, 298], [768, 250, 860, 290]],
+  48: [[754, 258, 834, 323], [835, 258, 926, 347]],
+  90: [[698, 360, 800, 424], [682, 431, 706, 454]],
+};
+
+export async function assertPlayerPixels(stage, { face, frame, center, radius, poster = false, hidden = false, preserved, bodyTrack, beltTrack = bodyTrack }) {
   const fit = bodyTrack ? '[data-body-fit="ready"]' : '';
   const canvas = stage.locator(`canvas.technique-face-canvas[data-face="${face}"][data-frame="${frame}"]${fit}:visible`);
   await canvas.waitFor();
+  const runs = await clothRuns(beltTrack, frame);
+  const windows = beltTrack === 'leg-hook' ? legHookWindows[frame] : null;
   let bodyPatch;
   if (bodyTrack) {
     const url = new URL('../src/unreal/clipFaceTracks/body-' + bodyTrack + '.json', import.meta.url);
@@ -35,7 +66,10 @@ export async function assertPlayerPixels(stage, { face, frame, center, radius, p
     }
     const fitted = sample.bodyPatch ? ref.getImageData(0, 0, width, height).data : raw;
     const out = shown.getContext('2d').getImageData(0, 0, width, height).data;
-    let inside = 0, outside = 0, protectedChanges = 0, bodyChanges = 0, beltChanges = 0;
+    const cloth = new Uint8Array(width * height);
+    for (const [x, y, count] of sample.runs) cloth.fill(1, y * width + x, y * width + x + count);
+    let inside = 0, outside = 0, protectedChanges = 0, bodyChanges = 0;
+    let white = 0, brown = 0, panel = 0;
     let hash = 2166136261;
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
@@ -45,12 +79,14 @@ export async function assertPlayerPixels(stage, { face, frame, center, radius, p
         const originalDiff = Math.max(Math.abs(raw[j]-out[j]), Math.abs(raw[j+1]-out[j+1]), Math.abs(raw[j+2]-out[j+2]));
         if (originalDiff >= 10 && sample.preserved && Math.abs(x - sample.preserved[0]) <= 2 && Math.abs(y - sample.preserved[1]) <= 2) protectedChanges++;
         const differ = Math.max(Math.abs(fitted[j]-out[j]), Math.abs(fitted[j+1]-out[j+1]), Math.abs(fitted[j+2]-out[j+2]));
-        const panel = sample.beltPanel;
-        if (panel && x >= panel[0] && x <= panel[2] && y >= panel[1] && y <= panel[3] && differ >= 10) {
-          // Only blue cloth darkening inside the measured belt end is allowed.
+        if (cloth[j / 4]) continue;
+        if (sample.windows && differ >= 10) {
+          const role = sample.windows.findIndex(([l,t,r,b]) => x >= l && x <= r && y >= t && y <= b);
           const blue = fitted[j+2];
-          if (blue > fitted[j] + 30 && blue > fitted[j+1] + 15 && blue > out[j+2]) {
-            if (Math.max(out[j], out[j+1], out[j+2]) < 35) beltChanges++;
+          if (role !== -1 && blue > fitted[j] + 40 && blue > fitted[j+1] + 20) {
+            if (role === 0 && out[j] > 120 && Math.abs(out[j+2] - out[j]) < 18) white++;
+            if (role === 1 && out[j] > out[j+1] + 18 && out[j+1] > out[j+2] + 15) brown++;
+            if (x >= 835 && x <= 856 && y >= 313 && y <= 340 && Math.max(out[j], out[j+1], out[j+2]) < 35) panel++;
             continue;
           }
         }
@@ -59,9 +95,13 @@ export async function assertPlayerPixels(stage, { face, frame, center, radius, p
         if (near) inside++; else outside++;
       }
     }
-    return { inside, outside, protectedChanges, bodyChanges, beltChanges, hash: hash >>> 0 };
-  }, { center, radius, poster, preserved, bodyPatch, beltPanel });
-  if (beltPanel) assert.ok(result.beltChanges >= 40, 'The visible blue belt end carries a black rank panel');
+    return { inside, outside, protectedChanges, bodyChanges, white, brown, panel, hash: hash >>> 0 };
+  }, { center, radius, poster, preserved, bodyPatch, runs, windows });
+  if (windows) {
+    assert.ok(result.white >= 250, 'The player wears the saved white belt');
+    assert.ok(result.brown >= (frame === 90 ? 5 : 250), 'The rival wears the saved brown belt');
+    if (frame === 48) assert.ok(result.panel >= 20, 'The visible rival belt end carries a black panel');
+  }
   if (bodyPatch) assert.ok(result.bodyChanges > 50, 'The selected body visibly changes its fitted region');
   assert.equal(result.outside, 0, `${face} frame ${frame} changed pixels outside the registered head and body`);
   assert.equal(result.protectedChanges, 0, 'The sampled opponent pixels retain their source colors');

@@ -93,12 +93,7 @@
   cursor: pointer;
 }
 
-.stance-picker-options img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
+.stance-picker-options .stance-card-art {
   opacity: 0.72;
   transition: opacity 140ms ease;
 }
@@ -107,8 +102,8 @@
   border-color: var(--gold-deep, #a57f38);
 }
 
-.stance-picker-options label:hover img,
-.stance-picker-options label.selected img {
+.stance-picker-options label:hover .stance-card-art,
+.stance-picker-options label.selected .stance-card-art {
   opacity: 1;
 }
 
@@ -162,7 +157,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .stance-picker-options label,
-  .stance-picker-options img {
+  .stance-picker-options .stance-card-art {
     transition: none;
   }
 

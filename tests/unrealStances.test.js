@@ -170,7 +170,8 @@ test('the Arena and Profile share the saved stance and the picker has no playbac
   assert.match(source('src/App.jsx'), /onChange=\{\(stance\) => updateFighter\(\{ stance \}\)\}/);
   // The picker is pictures and radio buttons, with no clip, renderer or storage code of its own.
   const imports = [...source('src/components/StancePicker.jsx').matchAll(/^import (?:[^'"]* from )?['"]([^'"]+)['"];?$/gm)].map((match) => match[1]);
-  assert.deepEqual(imports, ['react', '../unreal/stances.js', '../unreal/standingMedia.js', './StancePicker.css']);
+  assert.deepEqual(imports, ['react', '../unreal/stances.js', '../unreal/standingMedia.js', './StanceCard.jsx', './StancePicker.css']);
+  assert.doesNotMatch(source('src/components/StanceCard.jsx'), /studyPlayer|three|WebGL|storage\.js/);
   assert.deepEqual([...source('src/unreal/stances.js').matchAll(/^import (?:[^'"]* from )?['"]([^'"]+)['"];?$/gm)].map((match) => match[1]), ['./stancePictures.data.js', './techniqueClips.js']);
 });
 

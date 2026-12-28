@@ -19,9 +19,9 @@ const jackets = new Map([
   ['b61f2b', 'red'], ['7d52ff', 'purple'], ['1d7d68', 'green'],
 ]);
 
-function appearance(fighter, opponent) {
+function appearance(fighter, opponent, fighterBelt, opponentBelt) {
   if (new URLSearchParams(globalThis.location?.search).get('studies') === 'off') return null;
-  const pair = studyPair(fighter, opponent);
+  const pair = studyPair(fighter, opponent, fighterBelt, opponentBelt);
   const [player, rival] = pair.map(spec => {
     const fields = spec.split('.');
     const jacket = fields[8];

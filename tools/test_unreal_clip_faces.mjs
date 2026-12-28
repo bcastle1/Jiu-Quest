@@ -53,9 +53,10 @@ try {
     await enableFullCurriculum(context);
     // The pixel reference uses the film's original skin tone and no beard.
     const stock = createFighter({ id: 'stock' });
+    const rival = { ...defaultNpcs[0], belt: 'brown', stripes: 3 };
     await context.addInitScript(state => {
       if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify(state));
-    }, { gusStarterApplied: true, selectedFighterId: stock.id, fighters: [stock] });
+    }, { gusStarterApplied: true, selectedFighterId: stock.id, fighters: [stock], selectedOpponentId: rival.id, npcs: [rival] });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
@@ -97,17 +98,28 @@ try {
       await openTrainingTechnique(page, curriculumMove('leg_hook_takedown'));
       await stage.getByRole('button', { name: 'Play', exact: true }).waitFor();
       const bodyTrack = face === 'aera' ? 'leg-hook' : undefined;
-      hashes.push(await assertPlayerPixels(stage, { face, bodyTrack, frame: 0, center: [732, 126], radius: 96, poster: true, preserved: [805, 112] }));
+      const beltTrack = 'leg-hook';
+      hashes.push(await assertPlayerPixels(stage, { face, bodyTrack, beltTrack, frame: 0, center: [732, 126], radius: 96, poster: true, preserved: [805, 112] }));
       await stage.getByRole('button', { name: 'Play', exact: true }).click();
       await page.waitForFunction(() => Number(document.querySelector('.training-animation-card .technique-face-canvas')?.dataset.frame) > 2);
       if (face === 'aera') await checkPresentedFrames(stage, 30);
       await stage.getByRole('button', { name: 'Pause', exact: true }).click();
       await scrub(48);
-      await assertPlayerPixels(stage, { face, bodyTrack, frame: 48, center: [819, 145], radius: 98,
-        beltPanel: [835, 313, 856, 340] });
+      await assertPlayerPixels(stage, { face, bodyTrack, beltTrack, frame: 48, center: [819, 145], radius: 98 });
+      const tapeCount = await stage.locator('canvas.technique-face-canvas').evaluate(canvas => {
+        const strip = canvas.getContext('2d').getImageData(844, 316, 1, 21).data;
+        let count = 0, onTape = false;
+        for (let i = 0; i < strip.length; i += 4) {
+          const bright = strip[i] > 105 && strip[i+1] > 100 && strip[i+2] > 95;
+          if (bright && !onTape) count++;
+          onTape = bright;
+        }
+        return count;
+      });
+      assert.equal(tapeCount, rival.stripes, 'The exposed rival tail displays exactly the earned tape');
       await page.screenshot({ path: resolve(artifacts, `leg-hook-${width}-${face}.png`) });
       if (delayBody) {
-        const target = { face, frame: 90, center: [813, 285], radius: 98 };
+        const target = { face, beltTrack, frame: 90, center: [813, 285], radius: 98 };
         // Keep this sheet unavailable across two separate seeks. The picture
         // and registered face must follow the transport throughout the delay.
         const request = bodyRequested ? Promise.resolve() : page.waitForRequest(bodyUrl);
@@ -129,13 +141,14 @@ try {
     }
     assert.notEqual(hashes[0], hashes[1], 'Saved faces produce distinct player-head pixels on the identical poster');
     await openTrainingTechnique(page, curriculumMove('double_leg'));
-    await assertPlayerPixels(stage, { face: 'mateo', frame: 63, center: [890, 350], radius: 110, poster: true, hidden: true });
+    const doubleLeg = { face: 'mateo', beltTrack: 'double-leg' };
+    await assertPlayerPixels(stage, { ...doubleLeg, frame: 63, center: [890, 350], radius: 110, poster: true, hidden: true });
     await scrub(30);
-    await assertPlayerPixels(stage, { face: 'mateo', frame: 30, center: [689, 321], radius: 97, preserved: [680, 297] });
+    await assertPlayerPixels(stage, { ...doubleLeg, frame: 30, center: [689, 321], radius: 97, preserved: [680, 297] });
     await scrub(42);
-    await assertPlayerPixels(stage, { face: 'mateo', frame: 42, center: [805, 325], radius: 98, hidden: true });
+    await assertPlayerPixels(stage, { ...doubleLeg, frame: 42, center: [805, 325], radius: 98, hidden: true });
     await scrub(84);
-    await assertPlayerPixels(stage, { face: 'mateo', frame: 84, center: [946, 359], radius: 100 });
+    await assertPlayerPixels(stage, { ...doubleLeg, frame: 84, center: [946, 359], radius: 100 });
     const angleUrl = '**/film-head-angles/mateo.json*';
     let releaseAngles;
     const held = new Promise(resolve => { releaseAngles = resolve; });

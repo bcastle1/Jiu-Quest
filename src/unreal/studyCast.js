@@ -1,4 +1,5 @@
 import { beltColors } from '../data/curriculum.js';
+import { clampStripes } from '../beltProgress.js';
 import { customizationOptions, getBeltStatus, savedAthleteAppearance } from '../storage.js';
 import { animationSkinTone } from './animationCast.js';
 import { safeHexColor } from './athlete.js';
@@ -34,6 +35,18 @@ function studyHead(fighter) {
 
 const hex = (color, fallback) => safeHexColor(color, fallback).slice(1);
 
+// Keep the identity and its rank together when the performer changes. A
+// celebration may deliberately show an earlier award from the same rep.
+export function studyRank(athlete, side = 'fighter', displayRank) {
+  const person = athlete ?? pilot[side];
+  const earned = side === 'fighter' && person.progress ? getBeltStatus(person) : person;
+  const belt = displayRank?.belt ?? earned.belt;
+  return {
+    belt: Object.hasOwn(beltColors, belt) ? belt : 'white',
+    stripes: clampStripes(displayRank?.stripes ?? earned.stripes),
+  };
+}
+
 // Only catalog ids, colours and the stripe count cross into the viewer.
 export function studyLook(fighter, side = 'fighter', displayRank) {
   const defaults = side === 'opponent' ? pilot.opponent : pilot.fighter;
@@ -42,12 +55,9 @@ export function studyLook(fighter, side = 'fighter', displayRank) {
   const baseSkin = animationSkinTone(face);
   const emblem = athlete.emblem ?? defaults.emblem;
   const patch = customizationOptions.emblems.includes(emblem) ? emblem : 'none';
-  // The celebration may be showing an earlier belt earned on the same rep.
-  const rank = displayRank ?? (side === 'fighter' && athlete.progress ? getBeltStatus(athlete) : athlete);
-  const belt = Object.hasOwn(beltColors, rank.belt) ? beltColors[rank.belt] : beltColors.white;
-  const stripes = Number.isFinite(rank.stripes) ? Math.max(0, Math.min(4, Math.trunc(rank.stripes))) : 0;
+  const rank = studyRank(athlete, side, displayRank);
   return [
-    face, hair, beard, patch, hex(belt), stripes,
+    face, hair, beard, patch, hex(beltColors[rank.belt]), rank.stripes,
     hex(skin, baseSkin), hex(hairColor, '#17151a'),
     hex(athlete.giTop, defaults.giTop), hex(athlete.giPants, defaults.giPants),
     hex(baseSkin),
@@ -55,6 +65,6 @@ export function studyLook(fighter, side = 'fighter', displayRank) {
 }
 
 // The motion player assigns the winner's role to one of these two athletes.
-export function studyPair(fighter, opponent) {
-  return [studyLook(fighter, 'fighter'), studyLook(opponent, 'opponent')];
+export function studyPair(fighter, opponent, fighterBelt, opponentBelt) {
+  return [studyLook(fighter, 'fighter', fighterBelt), studyLook(opponent, 'opponent', opponentBelt)];
 }

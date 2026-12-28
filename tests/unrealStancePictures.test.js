@@ -4,6 +4,10 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import unrealStancePictures from '../src/unreal/stancePictures.data.js';
+import { UNREAL_STANCES } from '../src/unreal/stances.js';
+import { MAX_STRIPES } from '../src/beltProgress.js';
+import { BELTS } from '../src/data/curriculum.js';
+import regions from '../src/assets/stance-ranks/regions.json' with { type: 'json' };
 import retired from '../tools/retired_stance.json' with { type: 'json' };
 import { customizationOptions } from '../src/storage.js';
 
@@ -50,6 +54,22 @@ test('Profile and Admin use the same Unreal stance pictures', () => {
   assert.equal(app.match(/<StancePicker\b/g)?.length, 2);
   assert.match(app, /className="unreal-stances"/);
   assert.match(app, /getImage=\{\(stance\) => unrealStanceArt\[stance\]\}/);
+  assert.match(app, /<StancePicker value=\{fighter\.stance\} rank=\{beltStatus\}/);
+  assert.match(app, /<StancePicker compact value=\{npc\.stance\} rank=\{npc\}/);
+  assert.match(app, /<StanceCard stance=\{stance\} src=\{src\} rank=\{rank\}/);
+  assert.match(repoFile('src/components/CombatArenaView.jsx').toString(), /<StancePicker\s+value=\{fighter\.stance\}\s+rank=\{beltStatus\}/);
+});
+
+test('each stance has a transparent belt overlay for every rank in its own camera frame', () => {
+  assert.deepEqual(Object.keys(regions), UNREAL_STANCES.map(({ id }) => id));
+  for (const { id, width, height } of UNREAL_STANCES) {
+    const [x, y, w, h] = regions[id];
+    assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height, id);
+    const png = repoFile(`src/assets/stance-ranks/${id}.png`);
+    assert.equal(png.toString('ascii', 1, 4), 'PNG');
+    assert.equal(png[25], 6, 'RGBA pixels');
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w * (MAX_STRIPES + 1), h * BELTS.length], id);
+  }
 });
 
 test('Overview uses the active fighter without the standing clip poster', () => {

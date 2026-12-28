@@ -16,6 +16,7 @@ import backControl from '../assets/position-lab/07-back-control.webp';
 import turtle from '../assets/position-lab/08-turtle-control.webp';
 import silhouettes from '../assets/position-lab/silhouettes.json' with { type: 'json' };
 import { studioUrl } from '../unreal/studioTexture.js';
+import { studyRank } from '../unreal/studyCast.js';
 import './GrapplingPositionLab.css';
 
 const POSITIONS = [
@@ -95,7 +96,7 @@ function roleDescription(position, side) {
 
 // Keep the athletes and their grips on the original 1448 × 1086 grid. The
 // floor shadows share that grid so they stay under the same contact points.
-function PositionImage({ position, state, fighter, opponent, beltStatus }) {
+function PositionImage({ position, state, fighter, opponent, fighterBelt, opponentBelt }) {
   const [status, setStatus] = useState('loading');
   const [studioFailed, setStudioFailed] = useState(false);
   const id = useId();
@@ -103,7 +104,8 @@ function PositionImage({ position, state, fighter, opponent, beltStatus }) {
   const snapshot = getArenaSnapshot(state);
   const playerLeads = snapshot.leadSide === 'fighter';
   if (status === 'error') {
-    return <GrapplingSnapshotStage state={state} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact unrealStills={false} />;
+    return <GrapplingSnapshotStage state={state} fighter={fighter} opponent={opponent}
+      fighterBelt={fighterBelt} opponentBelt={opponentBelt} compact unrealStills={false} />;
   }
 
   return (
@@ -135,7 +137,8 @@ function PositionImage({ position, state, fighter, opponent, beltStatus }) {
             style={studioFailed ? undefined : { clipPath: `url(#${id})` }}
             alt={`${position.name}. ${position.detail}.`}
             onLoad={() => setStatus('ready')} onError={() => setStatus('error')} />
-          {status === 'ready' && <ReferenceBeltPanels position={position.id} />}
+          {status === 'ready' && <ReferenceBeltPanels position={position.id} playerLeads={playerLeads}
+            fighterBelt={fighterBelt} opponentBelt={opponentBelt} />}
         </div>
       </div>
       <figcaption className="snapshot-caption">
@@ -153,7 +156,7 @@ function PositionImage({ position, state, fighter, opponent, beltStatus }) {
 }
 
 export default function GrapplingPositionLab({
-  fighter, opponent, beltStatus, notify, showDefinitions, demoId, onBrowse, trainingMoves, glossaryVisit,
+  fighter, opponent, beltStatus, opponentBelt, notify, showDefinitions, demoId, onBrowse, trainingMoves, glossaryVisit,
 }) {
   const linkedPosition = POSITIONS.find(item => item.id === demoId);
   const linkedGrip = GRIPS.find(item => item.id === demoId);
@@ -192,6 +195,7 @@ export default function GrapplingPositionLab({
   const position = linkedPosition ?? POSITIONS.find((item) => item.id === positionId);
   const selected = grip ?? position;
   const state = createArenaState(position.id, controller);
+  const fighterBelt = studyRank(fighter, 'fighter', beltStatus);
   const isBackControl = position.id === 'back-control';
   const role = roleDescription(position, controller);
 
@@ -243,7 +247,7 @@ export default function GrapplingPositionLab({
         <div className="position-lab-fighter">
           <span className="position-lab-level">{beltStatus?.belt ? `${beltStatus.belt} belt progression` : 'Your position library'}</span>
           <div className="position-lab-portrait" aria-hidden="true">
-            <UnrealAthlete fighter={fighter} belt={beltStatus?.belt} stripes={beltStatus?.stripes} handsOnHips />
+            <UnrealAthlete fighter={fighter} belt={fighterBelt.belt} stripes={fighterBelt.stripes} handsOnHips />
           </div>
         </div>
       </header>
@@ -257,7 +261,8 @@ export default function GrapplingPositionLab({
         </div>
         {grip ? <GripPlayer key={grip.id} grip={grip} /> : (
           <PositionImage key={position.id} position={position} state={state}
-            fighter={fighter} opponent={opponent} beltStatus={beltStatus} />
+            fighter={fighter} opponent={opponent} fighterBelt={fighterBelt}
+            opponentBelt={studyRank(opponent, 'opponent', opponentBelt)} />
         )}
         <div className="position-lab-observation">
           <Info size={16} aria-hidden="true" />

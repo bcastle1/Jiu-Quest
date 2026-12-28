@@ -104,6 +104,7 @@ import { classicFacialHair } from './unreal/facialHair.js';
 import { athleteFace } from './unreal/athleteHeadOptions.js';
 import showcaseFighters from './showcaseCards.data.js';
 import unrealStancePictures from './unreal/stancePictures.data.js';
+import StanceCard from './components/StanceCard.jsx';
 import { standingMediaUrl } from './unreal/standingMedia.js';
 import { stanceCopy } from './unreal/stances.js';
 import { TechniqueStep, RichText } from './components/TechniqueText.js';
@@ -1495,7 +1496,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
             />
           </Field>
           <Field label="Fighting Stance">
-            <StancePicker value={fighter.stance} onChange={(stance) => updateFighter({ stance })} />
+            <StancePicker value={fighter.stance} rank={beltStatus} onChange={(stance) => updateFighter({ stance })} />
             <small>{stanceCopy[fighter.stance] ?? stanceCopy["wrestling stance"]}</small>
           </Field>
         </div>
@@ -2087,7 +2088,7 @@ function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired 
               </label>
               <div className="npc-field npc-field-wide">
                 <span>Fighting Stance</span>
-                <StancePicker compact value={npc.stance} onChange={(stance) => updateNpc(npc.id, { stance })} />
+                <StancePicker compact value={npc.stance} rank={npc} onChange={(stance) => updateNpc(npc.id, { stance })} />
               </div>
               <label className="npc-field">
                 <span>Aura</span>
@@ -2745,7 +2746,7 @@ function Segmented({ label = "Options", value, options, onChange }) {
   );
 }
 
-function StancePicker({ value, onChange, compact }) {
+function StancePicker({ value, rank, onChange, compact }) {
   return (
     <ImageSelect
       className="unreal-stances"
@@ -2754,15 +2755,18 @@ function StancePicker({ value, onChange, compact }) {
       options={customizationOptions.stances}
       onChange={onChange}
       getImage={(stance) => unrealStanceArt[stance]}
+      renderImage={(src, stance) => <StanceCard stance={stance} src={src} rank={rank} />}
       getLabel={titleCase}
       getMeta={(stance) => stanceCopy[stance]}
     />
   );
 }
 
-function ImageSelect({ value, options, onChange, getImage, getLabel, getMeta, compact = false, className = "" }) {
+function ImageSelect({ value, options, onChange, getImage, renderImage, getLabel, getMeta, compact = false, className = "" }) {
   const [open, setOpen] = useState(false);
-  const previewFor = (option) => <img src={getImage(option)} alt="" decoding="async" />;
+  const previewFor = (option) => renderImage
+    ? renderImage(getImage(option), option)
+    : <img src={getImage(option)} alt="" decoding="async" />;
   return (
     <span
       className={`image-select ${open ? "open" : ""} ${compact ? "compact" : ""} ${className}`.replace(/\s+/g, " ").trim()}

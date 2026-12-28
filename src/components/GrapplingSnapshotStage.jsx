@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ImageOff, LoaderCircle, RotateCcw } from 'lucide-react';
 import { getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
 import { positionPose } from '../arena/continuity.js';
-import { studyPair } from '../unreal/studyCast.js';
+import { studyPair, studyRank } from '../unreal/studyCast.js';
 import { getArenaAppearanceKey, renderArenaAppearance } from '../arena/appearance.js';
 import { usesUnrealAthlete } from '../unreal/athlete.js';
 import { athleteFace, athleteHeadOf, usesPresetHair } from '../unreal/athleteHeadOptions.js';
@@ -37,14 +37,19 @@ function AthleteKey({ athlete, role, player }) {
 // A skipped film, a held exchange or a basic action can all be the next
 // move's starting pose. Render the same Unreal sample and cast as the film.
 // The Lab picture remains available without WebGL or a matching track.
-export default function GrapplingSnapshotStage({ arenaPair = false, ...props }) {
-  const { state, fighter, opponent } = props;
+export default function GrapplingSnapshotStage({ arenaPair = false, ...input }) {
+  const { state, fighter, opponent } = input;
   const result = state.result;
   const pose = arenaPair && (result
     ? result.finished ? result.openingPose : result.endPose
     : positionPose(state));
+  const props = {
+    ...input,
+    fighterBelt: studyRank(fighter, 'fighter', input.fighterBelt),
+    opponentBelt: studyRank(opponent, 'opponent', input.opponentBelt),
+  };
   if (!pose) return <PositionPicture {...props} />;
-  const pair = studyPair(fighter, opponent);
+  const pair = studyPair(fighter, opponent, props.fighterBelt, props.opponentBelt);
   const key = [pose.slug, pose.end, pose.seated, pose.opponentWins, ...pair].join('|');
   return <ArenaPair key={key} pose={pose} pair={pair} {...props} />;
 }
@@ -130,7 +135,8 @@ function PositionPicture(props) {
       <img className="arena-pair-canvas" src="/assets/arena/seated-guard.webp"
         alt="A seated fighter faces a standing opponent in open guard."
         onLoad={() => setStatus('ready')} onError={() => setStatus('error')} />
-      {status === 'ready' && <ReferenceBeltPanels position="seated-guard" />}
+      {status === 'ready' && <ReferenceBeltPanels position="seated-guard"
+        playerLeads={snapshot.leadSide === 'fighter'} fighterBelt={props.fighterBelt} opponentBelt={props.opponentBelt} />}
     </div>
     <figcaption className="snapshot-caption">
       <div className="snapshot-position"><span>{snapshot.label}</span><small>Seated guard · position reference</small></div>

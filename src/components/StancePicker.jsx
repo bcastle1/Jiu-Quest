@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { UNREAL_STANCES, findStance } from '../unreal/stances.js';
 import { standingMediaUrl } from '../unreal/standingMedia.js';
+import StanceCard from './StanceCard.jsx';
 import './StancePicker.css';
 
 // The fighting stances as pictures, one of them chosen. The choice is the
@@ -8,7 +9,7 @@ import './StancePicker.css';
 // what the picture above is showing when it cannot show the chosen stance yet.
 // The note is plain text: whoever changes the stance announces the change, so
 // a screen reader hears it once.
-export default function StancePicker({ value, onChange, note = null }) {
+export default function StancePicker({ value, rank, onChange, note = null }) {
   const name = useId();
   const current = findStance(value);
   return (
@@ -29,7 +30,7 @@ export default function StancePicker({ value, onChange, note = null }) {
               checked={option.stance === current.stance}
               onChange={() => onChange(option.stance)}
             />
-            <img src={standingMediaUrl(option.picture)} alt="" width={option.width} height={option.height} loading="lazy" decoding="async" />
+            <StanceCard stance={option.stance} src={standingMediaUrl(option.picture)} rank={rank} loading="lazy" />
           </label>
         ))}
       </div>

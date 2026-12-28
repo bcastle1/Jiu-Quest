@@ -12,7 +12,7 @@ import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
 import { UNREAL_ATHLETE_FLOOR } from '../src/unreal/athleteFloor.js';
 import { studioUrl } from '../src/unreal/studioTexture.js';
 import unrealStancePictures from '../src/unreal/stancePictures.data.js';
-import { beltColors, moves } from '../src/data/curriculum.js';
+import { BELTS, beltColors, moves, promotionPaths } from '../src/data/curriculum.js';
 import { createFighter } from '../src/storage.js';
 import { runnerNetwork } from './runner_network.mjs';
 
@@ -84,6 +84,18 @@ const swatch = (label, color) => page.getByRole('button', { name: `${label}: ${c
 const savedState = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORAGE_KEY);
 const stanceField = () => page.locator('.builder-panel .field').filter({ hasText: 'Fighting Stance' });
 const stancePicture = (stance) => unrealStancePictures.find((picture) => picture.stance === stance);
+async function stanceRanks(belt, stripes, count) {
+  const cards = stanceField().locator('.stance-card-art');
+  assert.equal(await cards.count(), count);
+  const cells = await cards.evaluateAll(elements => Promise.all(elements.map(async card => {
+    const picture = new Image();
+    picture.src = card.querySelector('image').href.baseVal;
+    await picture.decode();
+    const { x, y, width, height } = card.querySelector('svg svg').viewBox.baseVal;
+    return [y / height, x / width];
+  })));
+  for (const cell of cells) assert.deepEqual(cell, [BELTS.indexOf(belt), stripes]);
+}
 const heroArt = () => page.locator('.hero-stage').evaluate((element) => getComputedStyle(element).backgroundImage);
 const formLabels = () => page.evaluate(() => ({
   fields: [...document.querySelectorAll('.builder-panel .field > span:first-child')].map((label) => label.textContent),
@@ -199,9 +211,10 @@ async function rankStudio() {
   await athleteReady(figure);
   await figure.locator('canvas[data-layer="arms"]').waitFor();
   // A shifted silhouette can leave the outer corner clear but cover the mat
-  // beside the leg and inside the bent elbows.
+  // beside the leg and inside the bent elbows. Sample the lower openings
+  // just above the hands so the warm wooden wall stays out on desktop.
   const matSamples = await painted(figure, 'Rank Path studio', {
-    floor: [.08, .79], besideLeg: [.16, .73], leftElbow: [.275, .345], rightElbow: [.71, .35],
+    floor: [.08, .79], besideLeg: [.16, .73], leftElbow: [.29, .383], rightElbow: [.695, .383],
   });
   for (const [point, rgb] of Object.entries(matSamples)) {
     assert.ok(rgb[0] > 40 && rgb[2] > rgb[0], `studio visible at ${point}: ${rgb}`);
@@ -425,6 +438,7 @@ try {
   await trigger.click();
   const stanceOptions = stanceField().getByRole('option');
   assert.equal(await stanceOptions.count(), unrealStancePictures.length);
+  await stanceRanks('white', 0, unrealStancePictures.length + 1);
   assert.equal(await stanceOptions.filter({ hasText: /sumo base/i }).count(), 0);
   await page.waitForFunction(() => [...document.querySelectorAll('.image-select.unreal-stances .image-select-menu img')].every((image) => image.complete && image.naturalWidth > 0));
   assert.deepEqual(await stanceOptions.locator('img').evaluateAll((pictures) => pictures.map((picture) => new URL(picture.currentSrc || picture.src).pathname)), unrealStancePictures.map((picture) => picture.src));
@@ -478,10 +492,11 @@ try {
   await unrealOnly();
   checks.push('The selected patch stays on the jacket alone after reload.');
 
-  // A new fighter starts as the Unreal athlete.
+  // Count the saved roster including the reserved Gus slot.
+  const afterNewSlot = (await savedState()).fighters.length + 1;
   await page.getByRole('button', { name: 'New Slot', exact: true }).click();
-  await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) ?? '{}').fighters?.length === 2, STORAGE_KEY);
-  assert.deepEqual((await savedState()).fighters.map((fighter) => fighter.look), ['unreal', 'unreal']);
+  await page.waitForFunction(([key, count]) => JSON.parse(localStorage.getItem(key) ?? '{}').fighters?.length === count, [STORAGE_KEY, afterNewSlot]);
+  assert.deepEqual((await savedState()).fighters.map((fighter) => fighter.look), Array(afterNewSlot).fill('unreal'));
   await athleteReady(stageFigure());
   await unrealOnly();
 
@@ -495,11 +510,13 @@ try {
 
   // ---- A returning visitor ----
   const blueMoves = Object.fromEntries(moves.filter((move) => move.belt === 'blue' && !move.preview).map((move) => [move.id, 5]));
+  const threeStripes = Object.fromEntries(promotionPaths.blue.slice(0, Math.ceil(promotionPaths.blue.length * .75)).map(id => [id, 5]));
   const returning = await open({ viewport: { width: 1440, height: 1000 } }, {
     selectedFighterId: 'designed',
     fighters: [
       { id: 'designed', name: 'Designed', look: 'classic', gender: 'girl', hairStyle: 'braided top', skinTone: '#a86b4d', hairColor: '#3b251b', emblem: 'lion', giTop: '#1d7d68', giPants: '#f8fbff', wins: 17, progress: { 'hip-toss': 12 } },
       { id: 'stock-blue', name: 'Stock Blue', giTop: '#f8fbff', giPants: '#f8fbff', progress: blueMoves },
+      { id: 'stock-three', name: 'Three Stripes', stance: 'boxer shell', progress: threeStripes },
     ],
   });
   await page.goto(`${base}/?engine=snapshot`);
@@ -535,6 +552,11 @@ try {
   assert.ok(blue.belt[2] >= 150 && blue.belt[2] - blue.belt[0] >= 80, `the belt follows the rank (${blue.belt})`);
   assert.ok(bright(blue.chest, 180) && bright(blue.thigh, 150), 'the belt color leaves the gi alone');
   await capture('returning-blue-belt');
+  await stanceRanks('blue', 0, 1);
+  await page.getByLabel('Active fighter').selectOption('stock-three');
+  await stanceField().locator('.image-select-trigger').click();
+  await stanceRanks('white', 3, unrealStancePictures.length + 1);
+  checks.push('The chosen stance and all five options follow the active fighter’s belt and earned stripes.');
   checks.push('The migrated fighter keeps her colors, patch, wins and reps after reload. A stock fighter wears the earned belt.');
   await returning.close();
 
