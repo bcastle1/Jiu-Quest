@@ -1,6 +1,6 @@
-import { allMoves } from '../src/data/curriculum.js';
+import { allMoves, BELTS } from '../src/data/curriculum.js';
 import { starterCreditFor, starterCredits } from '../src/starterCredits.js';
-import { getBeltStatus } from '../src/beltProgress.js';
+import { getBeltStatus, migrateEarnedBelt } from '../src/beltProgress.js';
 import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
@@ -65,10 +65,13 @@ function baseline(fighter) {
 }
 
 export function validRecord(fighter) {
-  const { wins, matches, losses, winsByMode, starterCredit } = fighter;
+  const { wins, matches, losses, winsByMode, starterCredit, earnedBelt } = fighter;
   if (![wins, losses, matches].every(n => Number.isSafeInteger(n) && n >= 0 && n <= 1000000)
       || wins + losses > matches) return false;
   if (starterCredit !== undefined && !['cleared', 'gus', 'ryon'].includes(starterCredit)) return false;
+  // Curriculum updates can add lessons to a previously completed path.
+  // getBeltStatus limits the scored rank to the still-complete paths.
+  if (earnedBelt !== undefined && !BELTS.includes(earnedBelt)) return false;
   if (winsByMode === undefined) return true;
   return winsByMode !== null && typeof winsByMode === 'object' && !Array.isArray(winsByMode)
     && Object.keys(winsByMode).length === arenaModes.length
@@ -79,7 +82,9 @@ export function validRecord(fighter) {
 // Cache counts for each fighter. The database applies the current published
 // weights at read time. Selecting a fighter only changes the UI highlight.
 function fighterStats(fighter) {
-  const { rank, promotions, earnedStripes } = getBeltStatus(fighter);
+  // A pre-promotion-match save can already hold a belt. An explicit white
+  // belt, even with every technique learned, is still awaiting its first win.
+  const { rank, promotions, earnedStripes } = getBeltStatus({ ...fighter, earnedBelt: migrateEarnedBelt(fighter) });
   const credit = baseline(fighter);
   const starter = getBeltStatus(credit);
   const name = fighter.name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim();

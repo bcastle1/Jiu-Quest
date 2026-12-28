@@ -51,12 +51,15 @@ test('a saved pair keeps distinct outfits, head settings and earned or assigned 
     'mateo.shaved.goatee.none.f8fbff.2.774a36.c9a567.7d52ff.151922.905f3a',
     'tuya.curly-bob.none.wave.8b5a32.4.b47a52.3b251b.1d7d68.b61f2b.b47a52',
   ]);
-  const promoted = { ...fighter, progress: learned(lessons.length) };
+  const ready = { ...fighter, progress: learned(lessons.length) };
+  assert.deepEqual(studyLook(ready).split('.').slice(4, 6), ['f8fbff', '4']);
+  const promoted = { ...ready, earnedBelt: 'blue' };
   assert.deepEqual(studyLook(promoted).split('.').slice(4, 6), ['2368ff', '0']);
   promoted.progress['purple-omoplata'] = 5;
   const firstAward = studyLook(promoted, 'fighter', { belt: 'blue', stripes: 0 });
   assert.deepEqual(firstAward.split('.').slice(4, 6), ['2368ff', '0']);
-  assert.deepEqual(studyLook(promoted).split('.').slice(4, 6), ['8b3ffc', '0']);
+  assert.deepEqual(studyLook(promoted).split('.').slice(4, 6), ['2368ff', '4']);
+  assert.deepEqual(studyLook({ ...promoted, earnedBelt: 'purple' }).split('.').slice(4, 6), ['8b3ffc', '0']);
 });
 
 test('migrated fighters and rivals use their own hair, skin, emblem and stripe choices', () => {

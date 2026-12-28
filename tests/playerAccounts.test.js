@@ -8,6 +8,7 @@ import { createPlayer } from '../tools/create_player.mjs';
 import { leaderboardStats } from '../settings-service/leaderboard.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { promotionPaths } from '../src/data/curriculum.js';
 
 const random = () => randomBytes(32).toString('hex');
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -429,6 +430,27 @@ test('only the session hash identifies the owner on read, versioned save and log
   assert.equal((await send('session', {}, token)).status, 401);
 });
 
+test('saves preserve the earned belt and recompute each four-stripe rank independently of client totals', async () => {
+  const { send, calls } = fixture({ save: { version: 5 } });
+  const techniques = Object.fromEntries(promotionPaths.blue.map(id => [id, 5]));
+  const base = { ...fighter, name: 'Mira', progress: techniques, wins: 0, matches: 0, losses: 0 };
+  const complete = { ...techniques, 'purple-omoplata': 5 };
+  const roster = { ...progress, fighters: [
+    { ...base, earnedBelt: 'white', rank: 10, belt: 'purple', stripes: 4 },
+    { ...base, id: 'one-win', earnedBelt: 'blue', wins: 1, matches: 1 },
+    { ...base, id: 'ready-again', earnedBelt: 'blue', wins: 1, matches: 1, progress: complete },
+    { ...base, id: 'two-wins', earnedBelt: 'purple', wins: 2, matches: 2, progress: complete },
+    { ...base, id: 'incomplete', earnedBelt: 'blue', progress: { ...techniques, 'hip-toss': 4 } },
+  ] };
+  const saved = await send('save', { version: 4, progress: roster, stats: { rank: 10 } }, random());
+  assert.equal(saved.status, 200);
+  const payload = calls.at(-1).input;
+  assert.deepEqual(payload.progress, roster);
+  assert.deepEqual(payload.stats.fighters.map(row => [row.rank, row.belt, row.stripe]), [
+    [4, 0, 4], [5, 1, 4], [9, 1, 8], [10, 2, 8], [3, 0, 3],
+  ]);
+});
+
 test('the leaderboard accepts 25 ranked fighters and rejects oversized results', async () => {
   const leaders = Array.from({ length: 25 }, (_, i) => ({ place: i + 1, score: 26 - i }));
   const { send } = fixture({ leaderboard: { leaders } });
@@ -612,6 +634,7 @@ test('malformed saves never reach the database, but six saved fighters plus Gus 
   const invalidRosters = [
     [], [null], [fighter, fighter], [fighter, ...fighters, { ...fighter, id: 'extra' }],
     [{ ...fighter, wins: -1 }], [{ ...fighter, progress: { move: 51 } }], [{ ...fighter, progress: { move: '50' } }],
+    ...[null, 1, {}, ['white'], 'yellow'].map(earnedBelt => [{ ...fighter, earnedBelt }]),
   ];
   for (const invalid of [
     null, [], { ...progress, adminSettings: {} }, { ...progress, selectedFighterId: 'missing' },

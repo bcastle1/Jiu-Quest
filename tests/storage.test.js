@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import {
-  clearedProgress, createFighter, getBeltStatus, getStorageStatus, getTrainingTotals, isMoveUnlocked,
+  arenaOpponents, clearedProgress, createFighter, getBeltStatus, getStorageStatus, getTrainingTotals, isMoveUnlocked,
   loadState, MAX_FIGHTERS, playerProgress, playerState, saveState, withMatchResult,
 } from "../src/storage.js";
 import { starterCreditFor, starterCredits } from "../src/starterCredits.js";
 import { allMoves, promotionPaths, trainingStartPositions } from "../src/data/curriculum.js";
-import { promotionAwards } from "../src/beltProgress.js";
+import { promotionAwards, promotionChallenge } from "../src/beltProgress.js";
 import { isMoveVisible, moveSurfaces, visibleBlueProgress } from "../src/moveAvailability.js";
 import { matchPoints, trainingPoints } from "../src/arena/bonuses.js";
 
@@ -51,90 +51,158 @@ test("Gus is selected on first visit with ten playable techniques and a credited
   assert.equal(trainingPoints(gus.progress["double-ankle-sweep"], algorithm), 6);
 });
 
-test("the last blue technique earns blue first, then purple if Omoplata was learned early", () => {
-  const progress = Object.fromEntries(promotionPaths.blue.map(id => [id, 5]));
-  progress["hip-toss"] = 4;
-  const status = () => getBeltStatus({ progress });
-  const white = status();
-  progress["hip-toss"] = 5;
-  const blue = status();
-  assert.deepEqual(promotionAwards(white, blue), [{ belt: "blue", stripes: 0 }]);
-  progress["hip-toss"] = 4;
-  progress["purple-omoplata"] = 5;
-  const early = status();
-  assert.deepEqual(promotionAwards(white, early), []);
-  progress["hip-toss"] = 5;
-  const purple = status();
-  assert.deepEqual(promotionAwards(early, purple), [{ belt: "blue", stripes: 0 }, { belt: "purple", stripes: 0 }]);
-  assert.deepEqual(promotionAwards(blue, purple), [{ belt: "purple", stripes: 0 }]);
-  assert.deepEqual(promotionAwards(purple, purple), []);
-  assert.deepEqual(promotionAwards(purple, white), []);
+const completed = (...paths) => Object.fromEntries(paths.flatMap(path => promotionPaths[path]).map(id => [id, 5]));
+const won = { finished: true, matchPlayerWins: true };
+const blueRival = { id: "rival-blue", belt: "blue" };
+const purpleRival = { id: "rival-purple", belt: "purple" };
+const winAgainst = (fighter, opponent) =>
+  withMatchResult(fighter, won, "easy", 1, promotionChallenge(fighter, opponent));
+
+test("the final rep earns the fourth stripe and only a later match win earns the belt", () => {
+  const fighter = createFighter({ progress: { ...completed("blue"), "hip-toss": 4 } });
+  const before = getBeltStatus(fighter);
+  assert.deepEqual([before.belt, before.stripes, before.ready], ["white", 3, false]);
+  const earlyMatch = promotionChallenge(fighter, purpleRival);
+  assert.equal(earlyMatch, null);
+  const earlyWin = winAgainst(fighter, purpleRival);
+  assert.equal(earlyWin.wins, 1);
+  earlyWin.progress["hip-toss"]++;
+  const ready = getBeltStatus(earlyWin);
+  assert.deepEqual([ready.belt, ready.stripes, ready.ready, ready.nextThreshold], ["white", 4, true, null]);
+  assert.deepEqual(promotionAwards(before, ready), [{ belt: "white", stripes: 4 }]);
+  const challenge = promotionChallenge(earlyWin, blueRival);
+  assert.ok(challenge);
+  assert.equal(withMatchResult(earlyWin, won, "easy", 2, earlyMatch).earnedBelt, "white",
+    "training during a suspended match cannot turn it into a promotion match");
+  assert.equal(withMatchResult(earlyWin, { ...won, finished: false }, "easy", 2, challenge), earlyWin);
+  const loss = withMatchResult(earlyWin, { finished: true, matchPlayerWins: false }, "easy", 2, challenge);
+  assert.deepEqual([loss.earnedBelt, loss.losses, getBeltStatus(loss).stripes], ["white", 1, 4]);
+  const winner = winAgainst(loss, blueRival);
+  const promoted = getBeltStatus(winner);
+  assert.deepEqual([promoted.belt, promoted.stripes, promoted.ready], ["blue", 0, false]);
+  assert.deepEqual(promotionAwards(ready, promoted), [{ belt: "blue", stripes: 0 }]);
+  assert.deepEqual(promotionAwards(promoted, promoted), []);
+  assert.deepEqual(promotionAwards(promoted, ready), []);
 });
 
-test("brown and black need a released technique and five clean reps on every earlier path", (t) => {
-  const progress = Object.fromEntries([...promotionPaths.blue, ...promotionPaths.purple].map(id => [id, 5]));
-  const status = () => getBeltStatus({ progress });
+test("a challenge requires the right fighter, target and opponent, and each belt needs its own win", () => {
+  const fighter = createFighter({ progress: completed("blue", "purple") });
+  const white = getBeltStatus(fighter);
+  const lower = { id: "rival-white", belt: "white", stripes: 4 };
+  for (const rival of [lower, {}, null, { belt: "unknown" }]) {
+    assert.equal(promotionChallenge(fighter, rival), null);
+  }
+  assert.equal(winAgainst(fighter, lower).earnedBelt, "white");
+  const challenge = promotionChallenge(fighter, purpleRival);
+  assert.ok(challenge);
+  const other = createFighter({ progress: fighter.progress });
+  assert.equal(withMatchResult(other, won, "easy", 1, challenge).earnedBelt, "white");
+  assert.equal(withMatchResult(fighter, won, "easy", 1, { ...challenge, belt: "white" }).earnedBelt, "white");
+  const first = withMatchResult(fighter, won, "easy", 1, challenge);
+  const blue = getBeltStatus(first);
+  assert.deepEqual([blue.belt, blue.stripes, blue.target, blue.ready], ["blue", 4, "purple", true]);
+  assert.deepEqual(promotionAwards(white, blue), [{ belt: "blue", stripes: 0 }, { belt: "blue", stripes: 4 }]);
+  assert.equal(withMatchResult(first, won, "easy", 1, challenge).earnedBelt, "blue", "a stale challenge cannot award the next belt");
+  assert.equal(winAgainst(first, blueRival).earnedBelt, "blue");
+  const second = winAgainst(first, purpleRival);
+  const purple = getBeltStatus(second);
+  assert.deepEqual([purple.belt, purple.stripes, second.wins], ["purple", 0, 2]);
+  assert.deepEqual(promotionAwards(blue, purple), [{ belt: "purple", stripes: 0 }]);
+});
+
+test("guest rivals cover missing ranks without changing saved opponents or replacing the winner's opponent", () => {
+  const { npcs } = loadState();
+  const fighter = createFighter({ progress: completed("blue", "purple") });
+  assert.deepEqual(arenaOpponents(npcs, getBeltStatus(fighter)), npcs, "Dante already qualifies for Blue");
+  const custom = [npcs[0]];
+  const choices = arenaOpponents(custom, getBeltStatus(fighter));
+  assert.equal(choices.at(-1).belt, "blue");
+  assert.equal(custom.length, 1);
+  const promoted = winAgainst(fighter, choices.at(-1));
+  const purple = arenaOpponents(npcs, getBeltStatus(promoted)).at(-1);
+  assert.equal(purple.belt, "purple");
+  assert.equal(purple.promotionGuest, true);
+  const final = winAgainst(promoted, purple);
+  assert.equal(final.earnedBelt, "purple");
+  assert.ok(arenaOpponents(npcs, getBeltStatus(final), purple).some(npc => npc.id === purple.id));
+  assert.deepEqual(arenaOpponents(npcs, getBeltStatus(final)), npcs);
+  assert.ok(npcs.every(npc => !npc.promotionGuest));
+});
+
+test("old saves keep completed belts while new, pending and reset fighters remain independent across reloads", () => {
+  const oldBlue = createFighter({ id: "old-blue", progress: completed("blue") });
+  const oldPurple = createFighter({ id: "old-purple", progress: completed("blue", "purple") });
+  const oldWhite = createFighter({ id: "old-white", wins: 20, matches: 20, progress: completed("purple") });
+  for (const previous of [oldBlue, oldPurple, oldWhite]) delete previous.earnedBelt;
+  const pending = createFighter({ id: "pending", progress: completed("blue", "purple") });
+  const saved = { fighters: [oldBlue, oldPurple, oldWhite, pending], selectedFighterId: pending.id, gusStarterApplied: true };
+  values.set("jiuquest:v1", JSON.stringify(saved));
+  const device = loadState();
+  const cloud = playerState(saved, device);
+  for (const state of [device, cloud]) {
+    assert.deepEqual(state.fighters.slice(0, 4).map(f => f.earnedBelt), ["blue", "purple", "white", "white"]);
+    assert.deepEqual(state.fighters.slice(0, 4).map(f => getBeltStatus(f).rank), [5, 10, 0, 4]);
+  }
+  device.fighters[3] = winAgainst(device.fighters[3], purpleRival);
+  device.fighters[1] = { ...device.fighters[1], ...clearedProgress() };
+  Object.assign(device.fighters[2].progress, completed("blue"));
+  assert.ok(saveState(device).ok);
+  for (const state of [loadState(), playerState(playerProgress(device), device)]) {
+    assert.equal(state.selectedFighterId, pending.id);
+    assert.deepEqual(state.fighters.slice(0, 4).map(f => f.earnedBelt), ["blue", "white", "white", "blue"]);
+    assert.deepEqual(state.fighters.slice(0, 4).map(f => getBeltStatus(f).rank), [5, 0, 4, 9]);
+  }
+});
+
+test("empty paths and previews stay locked even after a win over a higher belt", (t) => {
   t.mock.property(promotionPaths, "brown", []);
   t.mock.property(promotionPaths, "black", []);
-  const purple = status();
-  assert.equal(purple.belt, "purple");
-  assert.equal(purple.nextThreshold, null);
-  progress["brown-pressure-pass"] = progress["black-leg-drag"] = 50;
-  assert.equal(status().belt, "purple", "preview reps cannot complete an empty path");
-  assert.deepEqual(promotionAwards(purple, status()), []);
-
-  // Release one Brown technique. Black must stay locked even with preview reps.
-  progress["brown-pressure-pass"] = 4;
-  promotionPaths.brown.push("brown-pressure-pass");
-  const lastBrownRep = status();
-  assert.equal(lastBrownRep.belt, "purple");
-  assert.equal(lastBrownRep.nextThreshold, 1);
-  progress["brown-pressure-pass"]++;
-  const brown = status();
-  assert.equal(brown.belt, "brown");
-  assert.equal(brown.nextThreshold, null);
-  assert.deepEqual(promotionAwards(lastBrownRep, brown), [{ belt: "brown", stripes: 0 }]);
-
-  progress["black-leg-drag"] = 4;
+  const fighter = createFighter({ earnedBelt: "purple", progress: completed("blue", "purple") });
+  const purple = getBeltStatus(fighter);
+  assert.deepEqual([purple.target, purple.ready, purple.nextThreshold], ["brown", false, null]);
+  fighter.progress["brown-pressure-pass"] = fighter.progress["black-leg-drag"] = 50;
+  const rival = { id: "black-rival", belt: "black" };
+  assert.deepEqual(getBeltStatus(winAgainst(fighter, rival)), purple);
   promotionPaths.black.push("black-leg-drag");
-  const lastBlackRep = status();
-  assert.equal(lastBlackRep.belt, "brown");
-  assert.equal(lastBlackRep.nextThreshold, 1);
-  progress["black-leg-drag"]++;
-  const black = status();
-  assert.equal(black.belt, "black");
-  assert.deepEqual(promotionAwards(lastBlackRep, black), [{ belt: "black", stripes: 0 }]);
-  assert.deepEqual(promotionAwards(purple, black), [{ belt: "brown", stripes: 0 }, { belt: "black", stripes: 0 }]);
-  promotionPaths.brown.pop();
-  assert.equal(status().belt, "purple", "learning Black early cannot skip an empty Brown path");
+  assert.equal(getBeltStatus({ ...fighter, earnedBelt: "black" }).belt, "purple", "an empty Brown path blocks Black");
+  promotionPaths.brown.push("brown-pressure-pass");
+  fighter.progress["brown-pressure-pass"] = 4;
+  assert.equal(getBeltStatus(fighter).nextThreshold, 1);
+  assert.equal(winAgainst(fighter, rival).earnedBelt, "purple");
+  fighter.progress["brown-pressure-pass"]++;
+  const brown = winAgainst(fighter, rival);
+  assert.equal(brown.earnedBelt, "brown");
+  assert.equal(winAgainst(brown, rival).earnedBelt, "black");
 });
 
-test("later paths award their own quarters and stop after the final belt", (t) => {
+test("every path awards four quarters before promotion and stops after the final belt", (t) => {
   for (const belt of ["blue", "purple", "brown", "black"]) {
     t.mock.property(promotionPaths, belt, Array.from({ length: 4 }, (_, i) => belt + i));
   }
-  const progress = { black0: 5 };
+  let fighter = createFighter({ progress: { black0: 5 } });
   for (const [current, target] of [["white", "blue"], ["blue", "purple"], ["purple", "brown"], ["brown", "black"]]) {
     for (let i = target === "black" ? 1 : 0; i < 4; i++) {
-      const status = getBeltStatus({ progress });
+      const status = getBeltStatus(fighter);
       assert.deepEqual([status.belt, status.stripes, status.target, status.nextThreshold], [current, i, target, i + 1]);
-      progress[target + i] = 5;
-      const awards = promotionAwards(status, getBeltStatus({ progress }));
-      if (i < 3) assert.deepEqual(awards, [{ belt: current, stripes: i + 1 }]);
-      else if (target === "brown") assert.deepEqual(awards, [{ belt: "brown", stripes: 0 }, { belt: "brown", stripes: 1 }]);
-      else assert.deepEqual(awards, [{ belt: target, stripes: 0 }]);
+      fighter.progress[target + i] = 5;
+      assert.deepEqual(promotionAwards(status, getBeltStatus(fighter)), [{ belt: current, stripes: i + 1 }]);
     }
+    const ready = getBeltStatus(fighter);
+    fighter = winAgainst(fighter, { id: target, belt: target });
+    const awards = promotionAwards(ready, getBeltStatus(fighter));
+    if (target === "brown") assert.deepEqual(awards, [{ belt: "brown", stripes: 0 }, { belt: "brown", stripes: 1 }]);
+    else assert.deepEqual(awards, [{ belt: target, stripes: 0 }]);
   }
-  const final = getBeltStatus({ progress });
-  assert.deepEqual([final.belt, final.stripes, final.promotions, final.earnedStripes], ["black", 0, 4, 12]);
-  assert.ok(!final.target);
+  const final = getBeltStatus(fighter);
+  assert.deepEqual([final.belt, final.stripes, final.promotions, final.earnedStripes, final.rank], ["black", 0, 4, 16, 20]);
+  assert.ok(!final.target && !final.ready);
 });
 
-test("saved rival stripes are whole numbers capped at three", () => {
+test("saved rival stripes are whole numbers capped at four", () => {
   const state = loadState();
-  state.npcs.forEach((npc, i) => { npc.stripes = [4, -1, 2.6][i]; });
+  state.npcs.forEach((npc, i) => { npc.stripes = [5, -1, 2.6][i]; });
   assert.ok(saveState(state).ok);
-  assert.deepEqual(loadState().npcs.map(npc => npc.stripes), [3, 0, 2]);
+  assert.deepEqual(loadState().npcs.map(npc => npc.stripes), [4, 0, 2]);
 });
 
 test("Arena credit follows the configured weights, five-rep tiers and existing caps", () => {

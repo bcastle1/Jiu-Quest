@@ -48,6 +48,7 @@ function AthleteScore({ athlete, belt, stripes = 0, reverse = false }) {
 export default function CombatArenaView({
   fighter,
   beltStatus,
+  promotion,
   combat,
   setCombat,
   announcer,
@@ -180,6 +181,13 @@ export default function CombatArenaView({
   }, [resultSignal]);
 
   const showVictory = personalVictory && resultChoice && resultView === "result";
+  const target = beltLabels[beltStatus.target];
+  let matchGoal = "Win by submission. Each exchange starts where the last one ended.";
+  if (beltStatus.ready) {
+    matchGoal = combat.active && combat.challenge
+      ? `Win this match to earn your ${target}.`
+      : `Start a new match and beat a ${target} or higher to earn your ${target}.`;
+  }
   const finishPlayback = watchFinish && combat.resultView?.signal !== resultSignal
     ? () => keepResultView("result", true) : undefined;
 
@@ -331,10 +339,11 @@ export default function CombatArenaView({
 
   return (
     <>
+      {isFinished && (!watchFinish || combat.resultView?.signal === resultSignal) && promotion}
       <div className="arena-page-heading">
         <div>
           <h1>Grappling arena</h1>
-          <p>Win by submission. Each exchange starts where the last one ended.</p>
+          <p>{matchGoal}</p>
         </div>
         <span className="arena-match-tools">
           {!showVictory && announcer && (
@@ -389,7 +398,7 @@ export default function CombatArenaView({
                 name={combat.result.winnerName}
                 technique={combat.result.winningTechniqueName}
                 moveId={combat.result.move?.id}
-                autoPlay={reviewedSignal !== resultSignal && !prefersReducedMotion()}
+                autoPlay={!combat.awards && reviewedSignal !== resultSignal && !prefersReducedMotion()}
               />
             ) : (
               <GrapplingStage

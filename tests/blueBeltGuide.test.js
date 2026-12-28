@@ -62,7 +62,7 @@ test('Hip Toss uses five ordered cards, normal unlock and mastery thresholds, an
   }
 });
 
-test('each released blue technique counts once, with three stripes and promotion only at 100%', () => {
+test('each released blue technique counts once and the final one unlocks a promotion match', () => {
   assert.equal(releasedBlue.length, 19);
   const original = releasedBlue.filter(technique => technique.id !== 'hip-toss');
   const status = techniques => getBeltStatus(createFighter({ progress: Object.fromEntries(techniques.map(technique => [technique.id, 5])) }));
@@ -72,27 +72,28 @@ test('each released blue technique counts once, with three stripes and promotion
     assert.equal(rank.nextThreshold, [5, 10, 15, 19][stripes]);
     if (count) assert.deepEqual(status([...original.slice(0, count - 1), move('hip-toss')]), rank);
   }
-  const promoted = status([...original, move('hip-toss')]);
-  assert.deepEqual([promoted.belt, promoted.stripes, promoted.paths.blue.learned], ['blue', 0, 19]);
-  assert.deepEqual([promoted.target, promoted.nextThreshold], ['purple', 1]);
-  assert.deepEqual(status(blue), promoted, 'unreleased guide lessons do not raise the promotion threshold');
+  const ready = status([...original, move('hip-toss')]);
+  assert.deepEqual([ready.belt, ready.stripes, ready.paths.blue.learned], ['white', 4, 19]);
+  assert.deepEqual([ready.target, ready.ready, ready.nextThreshold], ['blue', true, null]);
+  assert.deepEqual(status(blue), ready, 'unreleased guide lessons do not raise the promotion threshold');
 });
 
 test('higher techniques count only after the earlier path is complete, and empty paths cannot promote', () => {
   const last = releasedBlue.at(-1);
   const progress = Object.fromEntries(allMoves.map(technique => [technique.id, 50]));
   progress[last.id] = 4;
-  const rank = () => {
-    const { belt, stripes } = getBeltStatus(createFighter({ progress }));
+  const rank = earnedBelt => {
+    const { belt, stripes } = getBeltStatus(createFighter({ progress, earnedBelt }));
     return [belt, stripes];
   };
   assert.deepEqual(rank(), ['white', 3], 'mastery, previews and prior purple practice cannot replace a missing lesson');
   progress[last.id] = 5;
-  assert.deepEqual(rank(), ['purple', 0], 'saved Omoplata practice counts once the blue path is complete');
+  assert.deepEqual(rank(), ['white', 4]);
+  assert.deepEqual(rank('blue'), ['blue', 4], 'saved Omoplata practice counts after earning blue');
   progress['purple-omoplata'] = 4;
-  assert.deepEqual(rank(), ['blue', 0], 'purple previews grant no promotion credit');
+  assert.deepEqual(rank('blue'), ['blue', 0], 'purple previews grant no promotion credit');
   progress['purple-omoplata'] = 5;
-  assert.deepEqual(rank(), ['purple', 0], 'no brown or black path is released yet');
+  assert.deepEqual(rank('purple'), ['purple', 0], 'no brown or black path is released yet');
 });
 
 test('source variations and irregular numbering are retained without lesson labels', () => {
@@ -136,7 +137,7 @@ test('retired moves and split variants cannot inherit progression or inflate cur
   const clean = createFighter({ progress: { 'trap-roll-escape': 5, 'rear-naked-choke': 11 } });
   assert.deepEqual(getTrainingTotals(fighter), getTrainingTotals(clean));
   const complete = createFighter({ progress: Object.fromEntries(blue.map((technique) => [technique.id, 5])) });
-  assert.equal(getBeltStatus(complete).belt, 'blue');
+  assert.equal(getBeltStatus(complete).ready, true);
 });
 
 test('headlocks, rear clinch, guard-side and standing-over-guard keep inverse roles distinct', () => {

@@ -21,10 +21,11 @@ files.push({ file: 'data/curriculum.js', data: Object.entries({ allMoves: techni
 files.push({ file: 'catalog.js', data: 'export default ' + JSON.stringify(catalog) + ';\n' });
 // Explicit one-time release job. Regular deployments don't run migrations or
 // need a database driver. The build fails closed before the API is published.
-const standings = ['--player-lifecycle', '--leaderboard', '--check-leaderboard'].some(flag => process.argv.includes(flag));
+const rebuild = process.argv.includes('--rebuild-standings');
+const standings = rebuild || ['--player-lifecycle', '--leaderboard', '--check-leaderboard'].some(flag => process.argv.includes(flag));
 const queryOnly = !standings && process.argv.includes('--standings-query');
-const usernameSchema = standings || process.argv.includes('--username-spaces');
-if (usernameSchema || queryOnly || process.argv.includes('--username-default')) {
+const usernameSchema = (standings && !rebuild) || process.argv.includes('--username-spaces');
+if (standings || usernameSchema || queryOnly || process.argv.includes('--username-default')) {
   const pkg = JSON.parse(files[0].data);
   pkg.devDependencies = { postgres: '3.4.8' };
   files[0].data = JSON.stringify(pkg);
@@ -37,7 +38,7 @@ if (usernameSchema || queryOnly || process.argv.includes('--username-default')) 
     files.push({ file: 'portraits.sql', data: source('supabase/migrations/202612270003_leaderboard_portraits.sql') });
   }
   if (standings || queryOnly) {
-    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612280005_belt_progress.sql') });
+    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612280008_promotion_matches.sql') });
   }
   if (usernameSchema) {
     files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });

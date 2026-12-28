@@ -229,8 +229,9 @@ function ScoringGuide({ weights: w }) {
         </div>
         <div>
           <h3>Rank</h3>
-          <p>At 25%, 50% and 75% of a belt path, each stripe earns <strong>{points(w.stripe)}</strong>.
-            A belt promotion adds <strong>{points(w.belt)}</strong> and the fighter keeps their stripe points.</p>
+          <p>Each stripe at 25%, 50%, 75% and 100% earns <strong>{points(w.stripe)}</strong>.
+            After the fourth stripe, beat the next belt or higher in a new match to earn
+            <strong> {points(w.belt)}</strong> for promotion and keep your stripe points.</p>
         </div>
         <div>
           <h3>Training</h3>

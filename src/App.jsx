@@ -51,10 +51,11 @@ import { Leaderboard } from './components/Leaderboard.jsx';
 import { usePlayerAccount } from './usePlayerAccount.js';
 import { rotoEdgeFirst } from './data/rotoEdge.js';
 import { isMoveVisible, preferredTechnique } from './moveAvailability.js';
-import { clampStripes, MAX_STRIPES, promotionAwards } from './beltProgress.js';
+import { clampStripes, MAX_STRIPES, promotionAwards, promotionChallenge } from './beltProgress.js';
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
 import {
   clampProgress,
+  arenaOpponents,
   clearedProgress,
   createFighter,
   customizationOptions,
@@ -403,6 +404,8 @@ function App({ account }) {
     ...current, fighters: rosterWithGus(current.fighters), selectedFighterId: id,
   }));
   const beltStatus = useMemo(() => getBeltStatus(fighter), [fighter]);
+  const opponents = useMemo(() => arenaOpponents(store.npcs, beltStatus, combat.npc),
+    [store.npcs, beltStatus, combat.npc]);
   const trainingTotals = useMemo(() => getTrainingTotals(fighter), [fighter]);
   const unlockedMoves = useMemo(
     () => arenaMoves.filter((move) => isMoveUnlocked(fighter, move)),
@@ -479,7 +482,7 @@ function App({ account }) {
   }, [view]);
 
   useEffect(() => {
-    const nextNpc = store.npcs.find((npc) => npc.id === combat.npc?.id);
+    const nextNpc = opponents.find((npc) => npc.id === combat.npc?.id);
     if (!nextNpc) {
       setCombat(createCombatState(selectedOpponent));
       setStore(current => ({ ...current, selectedOpponentId: selectedOpponent.id }));
@@ -487,9 +490,9 @@ function App({ account }) {
       return;
     }
     setCombat((current) => {
-      return current.npc?.id === nextNpc.id && nextNpc !== current.npc ? { ...current, npc: nextNpc } : current;
+      return !current.active && current.npc?.id === nextNpc.id && nextNpc !== current.npc ? { ...current, npc: nextNpc } : current;
     });
-  }, [store.npcs, selectedOpponent, combat.npc?.id, notify]);
+  }, [opponents, selectedOpponent, combat.npc?.id, combat.active, notify]);
 
   // Music keeps playing while the player moves around the app. A change of screen, song or
   // intensity is handed to the engine, which crossfades to it; only the music switch stops it.
@@ -645,7 +648,7 @@ function App({ account }) {
       const progress = { ...fighter.progress, [selectedMove.id]: next };
       updateFighter({ progress });
       // Celebrate only the rep that earned the rank, never a loaded or switched fighter.
-      const awards = promotionAwards(beltStatus, getBeltStatus({ progress }));
+      const awards = promotionAwards(beltStatus, getBeltStatus({ ...fighter, progress }));
       if (awards.length) {
         event.currentTarget.focus({ preventScroll: true });
         setPromotions(awards);
@@ -717,6 +720,7 @@ function App({ account }) {
     setCombat({
       ...createCombatState(npc),
       active: true,
+      challenge: promotionChallenge(fighter, npc),
       arenaMode: view === "combat" ? arenaMode : shared.defaultArenaMode,
       phase: "selecting",
       ...createArenaState(startPosition),
@@ -770,10 +774,14 @@ function App({ account }) {
 
   const recordCombatResult = (result) => {
     const timestamp = Date.now();
+    const challenge = combat.challenge?.opponentId === combat.npc.id ? combat.challenge : null;
+    const record = item => withMatchResult(item, result, combat.arenaMode, timestamp, challenge);
+    const awards = promotionAwards(beltStatus, getBeltStatus(record(fighter)));
+    if (awards.length) setCombat(current => ({ ...current, awards }));
     setStore((current) => ({
       ...current,
       fighters: current.fighters.map((item) =>
-        item.id === fighter.id ? withMatchResult(item, result, combat.arenaMode, timestamp) : item,
+        item.id === fighter.id ? record(item) : item,
       ),
     }));
   };
@@ -955,7 +963,11 @@ function App({ account }) {
             arenaMode={arenaMode}
             arenaSeconds={shared.arenaSeconds}
             onModeChange={mode => setCombat(current => ({ ...current, arenaMode: mode }))}
-            npcs={store.npcs}
+            npcs={opponents}
+            promotion={combat.awards?.length > 0 && (
+              <RankCelebration fighter={fighter} rank={combat.awards[0]} announcer={announcer}
+                onClose={() => setCombat(current => ({ ...current, awards: current.awards.slice(1) }))} />
+            )}
             onOpponentChange={id => setStore(current => ({ ...current, selectedOpponentId: id }))}
             unlockedMoves={unlockedMoves}
             fittingRoutes={fittingRoutes}
@@ -1696,16 +1708,28 @@ function RankPortrait({ fighter, beltStatus }) {
   );
 }
 
+function promotionGoal(target) {
+  return `Beat a ${beltLabels[target]} or higher to earn your ${beltLabels[target]}.`;
+}
+
 function RankProgress({ status }) {
-  const { target, paths, stripes, nextThreshold } = status;
+  const { target, paths, nextThreshold } = status;
   if (!target) return <p>All belt paths complete.</p>;
   const { learned, total } = paths[target];
-  if (nextThreshold === null) return <p>{beltLabels[target]} training opens when its first technique is released.</p>;
-  const remaining = nextThreshold - learned;
-  const goal = nextThreshold === total ? beltLabels[target] : `stripe\u00a0${stripes + 1}`;
+  if (!total) return <p>{beltLabels[target]} training opens when its first technique is released.</p>;
+  let instruction;
+  if (status.ready) {
+    instruction = promotionGoal(target);
+  } else if (total === 1) {
+    instruction = `Learn the ${beltLabels[target]} move to earn all four stripes.`;
+  } else {
+    const remaining = nextThreshold - learned;
+    const goal = Math.floor(nextThreshold * MAX_STRIPES / total);
+    instruction = `${remaining} more ${remaining === 1 ? 'move' : 'moves'} to earn stripe\u00a0${goal}`;
+  }
   return (
     <>
-      <p>{remaining} more {remaining === 1 ? 'move' : 'moves'} to earn {goal}</p>
+      <p>{instruction}</p>
       <ProgressBar value={100 * learned / total} label={`${learned}/${total} ${beltLabels[target]} Path`} />
     </>
   );
@@ -1717,7 +1741,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
     if (index < currentBeltIndex) return "Complete";
     if (index === currentBeltIndex) {
       if (!beltStatus.target) return "Highest belt";
-      if (beltStatus.nextThreshold === null) return "Current belt";
+      if (!beltStatus.paths[beltStatus.target].total) return "Current belt";
       return `${beltStatus.stripes}/${MAX_STRIPES} stripes`;
     }
     const { learned, total } = beltStatus.paths[belt];
@@ -1736,7 +1760,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
           </div>
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           <RankProgress status={beltStatus} />
-          <p>Learn each move with five clean reps. Earn stripes at 25%, 50% and 75% of the path. At 100%, you earn the next belt.</p>
+          <p>Learn each move with five clean reps. Earn stripes at 25%, 50%, 75% and 100%. After your fourth stripe, win a new Arena match against the next belt or higher to get promoted.</p>
         </div>
       </div>
       <div className="panel belt-roadmap">
@@ -2416,13 +2440,14 @@ function RosterRank({ rank }) {
 function RankCelebration({ fighter, rank, announcer, onClose }) {
   const { belt, stripes } = rank;
   const newBelt = stripes === 0;
-  const lead = newBelt || stripes === 1 ? "You’ve earned your" : "You’ve earned";
-  const award = newBelt ? beltLabels[belt] : stripes === 1 ? "first stripe" : "another stripe";
+  const challenge = stripes === MAX_STRIPES ? promotionGoal(BELTS[BELTS.indexOf(belt) + 1]) : null;
+  const lead = newBelt || stripes === 1 || challenge ? "You’ve earned your" : "You’ve earned";
+  const award = newBelt ? beltLabels[belt] : challenge ? "fourth stripe" : stripes === 1 ? "first stripe" : "another stripe";
   const title = `Congratulations! ${lead} ${award}!`;
   return (
     <Modal title={title} className="rank-celebration" hideTitle onClose={onClose}>
       <Celebration key={`${belt}-${stripes}`} athlete={fighter} belt={belt} stripes={stripes} side="fighter"
-        announcement={{ text: title, useDevice: true }} voice={announcer.enabled} onVoiceChange={announcer.setEnabled}
+        announcement={{ text: challenge ? title + " " + challenge : title, useDevice: true }} voice={announcer.enabled} onVoiceChange={announcer.setEnabled}
         autoPlay={!prefersReducedMotion()} onContinue={onClose}>
         <h2>
           Congratulations!{" "}
@@ -2433,6 +2458,7 @@ function RankCelebration({ fighter, rank, announcer, onClose }) {
         <div className="rank-recipient">
           <bdi>{fighter.name}</bdi>{stripes > 0 && <> · {rankLabel(rank)}</>}
         </div>
+        {challenge && <div className="rank-challenge">{challenge}</div>}
       </Celebration>
     </Modal>
   );

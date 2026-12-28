@@ -1,0 +1,169 @@
+// Disposable guest-only proof. Run node tools/test_promotion_match.mjs, or set
+// JIUQUEST_PREVIEW_URL=https://jiuquest.com/ to exercise the published app.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+import { allMoves, promotionPaths } from '../src/data/curriculum.js';
+import { defaultNpcs } from '../src/storage.js';
+
+const target = process.env.JIUQUEST_PREVIEW_URL;
+const server = target ? null : await createServer({
+  configFile: false, cacheDir: 'node_modules/.vite-promotion-proof', esbuild: { jsx: 'automatic' },
+  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
+});
+const hip = allMoves.find(move => move.id === 'hip-toss');
+const finish = allMoves.find(move => move.id === 'straight-armlock-mount');
+const challenge = /beat a blue belt or higher to earn your blue belt/i;
+const player = { id: 'promotion-proof', name: 'Casey', look: 'unreal', athleteFace: 'dean', giTop: '#b61f2b', giPants: '#b61f2b' };
+const ordinaryBlue = defaultNpcs.find(npc => npc.belt === 'blue');
+const ordinaryWhite = defaultNpcs.find(npc => npc.belt === 'white');
+const higher = { ...ordinaryBlue, id: 'proof-purple', belt: 'purple', name: 'Purple Opponent', difficulty: 72 };
+const npcs = [ordinaryWhite, ordinaryBlue, higher];
+const progress = Object.fromEntries(promotionPaths.blue.map(id => [id, id === hip.id ? 4 : id === finish.id ? 50 : 5]));
+let browser;
+
+async function run(mobile, opponent) {
+  const address = new URL(target || server.resolvedUrls.local[0]);
+  const label = (mobile ? 'mobile' : 'desktop') + '-' + opponent.belt;
+  const page = await browser.newPage({
+    serviceWorkers: 'block', viewport: mobile ? {width:390,height:844} : {width:1440,height:900},
+    reducedMotion:'reduce', isMobile:mobile, hasTouch:mobile,
+  });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.setDefaultTimeout(25000);
+  await page.route('**/*', route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    // No network writes, player accounts, telemetry or third-party media.
+    if (req.method() !== 'GET') return route.abort();
+    if (url.href === 'https://jiuquest-settings.vercel.app/api/move-availability') return route.continue();
+    if (url.origin !== address.origin || /\.(mp3|m4a|wav|ogg|aac|opus|jqm|flac)$/i.test(url.pathname)) return route.abort();
+    return route.continue();
+  });
+  await page.addInitScript(save => {
+    if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify(save));
+    localStorage.setItem('jiuquest:announcer','off');
+  }, {selectedFighterId:player.id, gusStarterApplied:true, fighters:[{...player,progress}], npcs,
+    adminSettings:{algorithm:{npcVariance:0},music:{enabled:false}}});
+  const press = el => mobile ? el.tap() : el.click();
+  const button = name => page.getByRole('button',{name,exact:true});
+  const go = name => press(page.getByRole('navigation',{name:'Main'}).getByRole('button',{name,exact:true}));
+  const text = async el => (await el.innerText()).replace(/\s+/g,' ').trim();
+  const modal = page.locator('[role="dialog"].rank-celebration');
+  const home = page.locator('.rank-card');
+  const saved = () => page.evaluate(id=>JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f=>f.id===id),player.id);
+  const snapshot = async (tag,el) => {
+    console.log(label,tag,await text(el));
+    if (process.env.JIUQUEST_BROWSER_ARTIFACTS) await el.screenshot({path:process.env.JIUQUEST_BROWSER_ARTIFACTS+'/promotion-'+label+'-'+tag+'.png'});
+  };
+  async function rank(container,expected,count) {
+    const badge=container.locator('.belt-rank[role="img"]');
+    await badge.waitFor();
+    assert.equal(await badge.getAttribute('aria-label'),expected+' Belt, '+ count +' stripes');
+    assert.equal(await badge.locator('.belt-rank-bar b').count(),count);
+  }
+  async function order(move) {
+    const cards=page.getByRole('list',{name:move.name+' step order'}).getByRole('listitem');
+    await cards.first().waitFor();
+    for (const [to,step] of move.steps.entries()) {
+      const at=(await cards.locator('> p').allTextContents()).indexOf(step);
+      assert.ok(at>=to,step);
+      for(let i=at;i>to;i--) await press(cards.nth(i).getByRole('button',{name:/^Move step \d+ up/}));
+    }
+    assert.deepEqual(await cards.locator('> p').allTextContents(),move.steps);
+  }
+  async function win(npc) {
+    await go('Arena');
+    const choose=page.getByLabel('Choose opponent');
+    await choose.selectOption(npc.id);
+    assert.match(await text(choose.locator('option:checked')),new RegExp(npc.belt+' belt','i'));
+    await page.getByLabel('Your starting position').selectOption('mount-top');
+    await press(button('Position Start'));
+    await press(page.locator('.combat-moves button:enabled[data-move-id="'+finish.id+'"]'));
+    await order(finish);
+    await press(button('Submit sequence'));
+    const result=page.locator('.arena-outcome[data-finished="true"]');
+    await result.waitFor();
+    assert.match(await text(result.locator('> span')),/^Casey wins by submission with Straight Arm Lock/i);
+    console.log(label,'won against '+npc.belt);
+  }
+  async function celebration(belt,stripes) {
+    await modal.waitFor();
+    await modal.locator('.arena-victory[data-state="held"] .victory-cast canvas[data-ready="true"]').waitFor();
+    const words=await text(modal);
+    assert.match(words,/congratulations/i);
+    await rank(modal,belt,stripes);
+    if(stripes===4) assert.match(words,challenge);
+    else assert.match(words,/earned your blue belt/i);
+    assert.ok(await modal.evaluate(el => { const b=el.getBoundingClientRect(); return b.left>=-1 && b.top>=-1 && b.right<=innerWidth+1 && b.bottom<=innerHeight+1; }), 'dialog fits');
+    await snapshot(stripes===4?'challenge':'award',modal);
+    await press(modal.getByRole('button',{name:'Continue',exact:true}));
+    await modal.waitFor({state:'detached'});
+  }
+  async function reload(belt,stripes,wins) {
+    await page.reload({waitUntil:'domcontentloaded'});
+    await rank(home,belt,stripes);
+    assert.equal(await modal.count(),0,'no celebration on reload');
+    const f=await saved();
+    assert.equal(f.wins,wins);
+    assert.equal(f.matches,wins);
+    if(stripes===4 || belt==='Blue') assert.equal(f.earnedBelt, belt.toLowerCase());
+    for(const [id,reps] of Object.entries(progress)) assert.equal(f.progress[id],id===hip.id && stripes!==3 ? 5 : reps,id);
+    if(stripes===4) assert.match(await text(home),challenge);
+    await snapshot('saved-'+wins+'-'+stripes,home);
+  }
+  try {
+    await page.goto(address.href,{waitUntil:'domcontentloaded'});
+    await rank(home,'White',3);
+    await snapshot('before',home);
+    let wins=0;
+    if (!mobile) {
+      // A victory before completing the path is not a promotion.
+      await win(ordinaryBlue);
+      await go('Overview');
+      await rank(home,'White',3);
+      await reload('White',3,++wins);
+    }
+    await go('Training');
+    await press(page.locator('.move-row').filter({has:page.getByText(hip.name,{exact:true})}));
+    await page.locator('.technique-head').getByText('4/50',{exact:true}).waitFor();
+    await order(hip);
+    await press(button('Perform Technique'));
+    await celebration('White',4);
+    await go('Insights');
+    const hero=page.locator('.progress-hero');
+    await rank(hero,'White',4);
+    assert.match(await text(hero),challenge);
+    await reload('White',4,wins);
+    if(!mobile) {
+      await win(ordinaryWhite);
+      await go('Overview');
+      await rank(home,'White',4);
+      await reload('White',4,++wins);
+    }
+    await win(opponent);
+    await celebration('Blue',0);
+    await go('Overview');
+    await rank(home,'Blue',0);
+    await reload('Blue',0,++wins);
+    assert.deepEqual(errors,[]);
+    console.log('PASS',address.origin,label,'earnedBelt=blue, wins='+wins);
+  } catch(error) {
+    const observation=await Promise.all([home,modal,page.locator('.arena-outcome')].map(async node=>await node.count()?await text(node):''));
+    console.error('Failed at',label,observation,errors);
+    throw error;
+  } finally {
+    await page.close();
+  }
+}
+try {
+  await server?.listen();
+  browser=await chromium.launch({channel:process.env.JIUQUEST_BROWSER_CHANNEL, executablePath:process.env.JIUQUEST_BROWSER_EXECUTABLE, args:['--enable-unsafe-swiftshader','--mute-audio']});
+  await run(false,ordinaryBlue);
+  await run(true,higher);
+} finally {
+  await browser?.close();
+  await server?.close();
+}

@@ -1,5 +1,5 @@
 import { allMoves, moves } from "./data/curriculum.js";
-import { clampStripes } from "./beltProgress.js";
+import { clampStripes, getBeltStatus, migrateEarnedBelt, qualifiesForBelt } from "./beltProgress.js";
 export { getBeltStatus } from "./beltProgress.js";
 import { arenaModes, validArenaMode } from "./arenaModes.js";
 import { starterCreditFor, starterCredits } from "./starterCredits.js";
@@ -131,6 +131,19 @@ export const defaultNpcs = [
   },
 ].map((npc) => ({ ...npc, ...savedAthleteAppearance(npc) }));
 
+// A custom roster or an older device may lack an opponent at the required
+// level. Offer a guest in the Arena without editing the player's NPC list.
+export function arenaOpponents(npcs, status, current) {
+  const choices = current?.promotionGuest ? [...npcs, current] : npcs;
+  if (!status.ready || choices.some(npc => qualifiesForBelt(npc, status.target))) return choices;
+  const guest = {
+    ...defaultNpcs[1], id: 'promotion-' + status.target, name: 'Maya Costa',
+    belt: status.target, stripes: 0, difficulty: undefined, promotionGuest: true,
+    giTop: '#b61f2b', giPants: '#b61f2b', emblem: 'wave',
+  };
+  return [...choices, guest];
+}
+
 const defaultProgress = () =>
   allMoves.reduce((progress, move) => {
     progress[move.id] = 0;
@@ -153,13 +166,17 @@ function modeWins(counts) {
   ]));
 }
 
-export function withMatchResult(fighter, result, mode, timestamp) {
+export function withMatchResult(fighter, result, mode, timestamp, challenge) {
   if (!result?.finished || typeof result.matchPlayerWins !== "boolean") return fighter;
   const win = result.matchPlayerWins;
   const winsByMode = modeWins(fighter.winsByMode);
   if (win && validArenaMode(mode)) winsByMode[mode]++;
+  const status = getBeltStatus(fighter);
+  const promote = win && status.ready && challenge?.fighterId === fighter.id
+    && challenge?.target === status.target && qualifiesForBelt(challenge, status.target);
   return {
     ...fighter,
+    ...(promote && { earnedBelt: status.target }),
     matches: fighter.matches + 1,
     wins: fighter.wins + (win ? 1 : 0),
     losses: fighter.losses + (win ? 0 : 1),
@@ -170,7 +187,7 @@ export function withMatchResult(fighter, result, mode, timestamp) {
 
 export function clearedProgress() {
   return {
-    progress: defaultProgress(), matches: 0, wins: 0, losses: 0,
+    progress: defaultProgress(), earnedBelt: "white", matches: 0, wins: 0, losses: 0,
     winsByMode: modeWins(), starterCredit: "cleared",
   };
 }
@@ -194,6 +211,7 @@ export function createFighter(overrides = {}) {
     emblem: overrides.emblem ?? stockAppearance.emblem,
     startPose: overrides.startPose ?? "standing",
     progress: { ...defaultProgress(), ...(overrides.progress ?? {}) },
+    earnedBelt: overrides.earnedBelt ?? "white",
     matches: overrides.matches ?? 0,
     wins: overrides.wins ?? 0,
     losses: overrides.losses ?? 0,
@@ -282,6 +300,7 @@ function normalizeState(state) {
   const normalizedFighters = fighters.map((fighter) => ({
     ...createFighter(fighter),
     ...fighter,
+    earnedBelt: migrateEarnedBelt(fighter),
     winsByMode: modeWins(fighter.winsByMode),
     ...savedAthleteAppearance(fighter),
     stance: normalizeStance(fighter.stance),

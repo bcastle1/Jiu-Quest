@@ -74,20 +74,21 @@ function beltPixels(canvas) {
 }
 
 async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = false } = {}) {
-  const belt = stripes === 0;
-  const reduced = mobile && belt;
+  const challenge = stripes === 4;
+  const reduced = mobile && challenge;
   const startMuted = stripes === 3;
-  const label = futureBelts ? 'future-blue' :
-    (mobile ? 'phone' : 'desktop') + (learnedOmoplata ? '-double-blue' : belt ? '-belt' : '-stripe');
-  const rank = belt ? 'Blue Belt, 0 stripes' : `White Belt, ${stripes} stripe${stripes === 1 ? '' : 's'}`;
-  const award = belt ? 'your Blue Belt' : stripes === 1 ? 'your first stripe' : 'another stripe';
-  const call = `Congratulations! You’ve earned ${award}!`;
-  const threshold = Math.ceil(promotionPaths.blue.length * (belt ? 1 : stripes / 4));
+  const label = (mobile ? 'phone' : 'desktop') + '-stripe-' + stripes
+    + (futureBelts ? '-future' : learnedOmoplata ? '-early' : '');
+  const rank = `White Belt, ${stripes} stripe${stripes === 1 ? '' : 's'}`;
+  const award = challenge ? 'your fourth stripe' : stripes === 1 ? 'your first stripe' : 'another stripe';
+  const title = `Congratulations! You’ve earned ${award}!`;
+  const instruction = 'Beat a Blue Belt or higher to earn your Blue Belt.';
+  const call = challenge ? title + ' ' + instruction : title;
+  const threshold = Math.ceil(promotionPaths.blue.length * stripes / 4);
   const learned = promotionPaths.blue.filter(id => id !== move.id).slice(0, threshold - 1);
   const progress = { ...Object.fromEntries(learned.map(id => [id, 5])), [move.id]: 4 };
   if (learnedOmoplata) progress['purple-omoplata'] = 7;
-  // Identical practice on the two preview moves must stop at Purple while
-  // there are no released lessons, and reach Black once both paths exist.
+  // Future practice cannot bypass the first promotion challenge.
   const previews = { brown: 'brown-pressure-pass', black: 'black-leg-drag' };
   if (!address && learnedOmoplata) {
     for (const id of Object.values(previews)) progress[id] = 5;
@@ -170,7 +171,8 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
   const afterFifth = { ...await savedProgress(), [move.id]: 5 };
   await cleanRep(5);
   await dialog.waitFor();
-  assert.equal(await dialog.locator('h2').textContent(), call);
+  assert.equal(await dialog.locator('h2').textContent(), title);
+  if (challenge) assert.equal(await dialog.locator('.rank-challenge').textContent(), instruction);
   assert.equal(await announcer.getAttribute('aria-pressed'), String(!startMuted));
   assert.ok(await controls('Continue').evaluate(el => document.activeElement === el));
   assert.equal(await dialog.locator('.belt-rank[role="img"]').getAttribute('aria-label'), rank);
@@ -190,7 +192,7 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
   assert.equal(await cast.getAttribute('data-lead'), fighter.athleteFace);
   const pixels = await cast.evaluate(beltPixels);
   assert.ok(pixels.opaque > 500, 'The fighter is visible');
-  assert.equal(pixels.blue > 50, belt, label + ' blue pixels: ' + pixels.blue);
+  assert.equal(pixels.blue > 50, false, label + ' blue pixels: ' + pixels.blue);
   assert.deepEqual(await savedProgress(), afterFifth, 'Showing the promotion preserves all earned reps');
   assert.ok(await dialog.evaluate(el => {
     const r = el.getBoundingClientRect();
@@ -198,40 +200,7 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
   }), 'The promotion fits the viewport');
   if (artifacts) await page.screenshot({ path: resolve(artifacts, 'rank-' + label + '.png') });
   console.log(label, rank, pixels);
-  const finalRank = learnedOmoplata ? 'Purple Belt, 0 stripes' : rank;
-  let lastCall = call;
-  if (learnedOmoplata) {
-    // Each dismissal advances one belt, while the saved progress stays put.
-    assert.ok(pixels.blue > pixels.purple, 'The first celebration shows the blue belt');
-    const remaining = futureBelts ? ['Purple', 'Brown', 'Black'] : ['Purple'];
-    assert.equal(await page.locator('.active-rank').getAttribute('title'), remaining.at(-1) + ' Belt');
-    let previous = pixels;
-    for (const name of remaining) {
-      const nextRank = name + ' Belt, 0 stripes';
-      const nextCall = 'Congratulations! You’ve earned your ' + name + ' Belt!';
-      await press(controls(mobile ? 'Continue' : 'Close'));
-      await dialog.getByRole('img', { name: nextRank, exact: true }).waitFor();
-      assert.equal(await dialog.locator('h2').textContent(), nextCall);
-      if (!reduced) await playing.waitFor();
-      await held.waitFor();
-      if (reduced) await checkVoice();
-      else await checkVoice(['cancel', lastCall], ['speak', nextCall]);
-      lastCall = nextCall;
-      assert.equal(await cast.getAttribute('data-lead'), fighter.athleteFace);
-      const next = await cast.evaluate(beltPixels);
-      const color = name.toLowerCase();
-      // The held pose, gi and skin are identical. Count newly colored pixels
-      // to exclude hair and skin that already resembled the belt.
-      assert.ok(next[color] > previous[color] + 50, 'The fighter now wears the ' + color + ' belt');
-      previous = next;
-      assert.deepEqual(await savedProgress(), afterFifth, 'Advancing to ' + name + ' does not change the save');
-      const nextLabel = label.replace(/blue$/, color);
-      if (artifacts) await page.screenshot({ path: resolve(artifacts, 'rank-' + nextLabel + '.png') });
-      console.log(nextLabel, nextRank, next);
-    }
-    if (mobile) await page.keyboard.press('Escape');
-    else await press(controls('Continue'));
-  } else if (!mobile) {
+  if (!mobile) {
     if (startMuted) {
       await press(announcer);
       assert.equal(await announcer.getAttribute('aria-pressed'), 'false');
@@ -245,7 +214,7 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
     else await checkVoice(['cancel', call], ['speak', call]);
     await reps(5);
     await press(controls('Continue'));
-  } else if (belt) {
+  } else if (reduced) {
     // With reduced motion, only an explicit replay starts the animation and voice.
     await press(controls('Replay celebration'));
     await playing.waitFor();
@@ -253,7 +222,7 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
     await page.keyboard.press('Escape');
   } else await press(controls('Close'));
   await dialog.waitFor({ state: 'detached' });
-  if (expectedCalls.at(-1)?.[0] === 'speak') await checkVoice(['cancel', lastCall]);
+  if (expectedCalls.at(-1)?.[0] === 'speak') await checkVoice(['cancel', call]);
   else await checkVoice();
   await page.waitForFunction(() => document.activeElement?.textContent.includes('Perform Technique'));
   if (!learnedOmoplata) {
@@ -261,11 +230,10 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
     assert.equal(await dialog.count(), 0, 'Further reps do not repeat a promotion');
     await checkVoice();
   }
-  // Reload discards any simulated paths. With the original empty Brown and
-  // Black paths, the same saved practice should still stop at Purple.
+  // Early practice survives a reload while the first belt still awaits a win.
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('.rank-card .belt-rank').waitFor();
-  assert.equal(await page.locator('.rank-card .belt-rank').getAttribute('aria-label'), finalRank);
+  assert.equal(await page.locator('.rank-card .belt-rank').getAttribute('aria-label'), rank);
   if (learnedOmoplata) assert.deepEqual(await savedProgress(), afterFifth);
   assert.equal(await dialog.count(), 0, 'Reloading a saved rank does not replay the celebration');
   assert.deepEqual(await page.evaluate(() => window.promotionCalls), []);
@@ -277,13 +245,13 @@ try {
   await server?.listen();
   browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--mute-audio'],
     channel: process.env.JIUQUEST_BROWSER_CHANNEL, executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE });
-  await run(false, 0);
+  await run(false, 4);
   await run(false, 3);
-  await run(true, 0);
+  await run(true, 4);
   await run(true, 1);
-  await run(false, 0, { learnedOmoplata: true });
-  await run(true, 0, { learnedOmoplata: true });
-  if (!address) await run(false, 0, { learnedOmoplata: true, futureBelts: true });
+  await run(false, 4, { learnedOmoplata: true });
+  await run(true, 4, { learnedOmoplata: true });
+  if (!address) await run(false, 4, { learnedOmoplata: true, futureBelts: true });
 } finally {
   await browser?.close();
   await server?.close();
