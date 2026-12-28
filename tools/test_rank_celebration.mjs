@@ -85,7 +85,8 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
   const ordinal = ['first', 'second', 'third', 'fourth'][stripes - 1];
   const title = `Congratulations! You’ve earned your ${ordinal} stripe!`;
   const instruction = 'Beat a Blue Belt or higher to earn your Blue Belt.';
-  const call = challenge ? title + ' ' + instruction : title;
+  const call = `Congratulations! You’ve earned your ${ordinal} stripe on your White Belt!`
+    + (challenge ? ' ' + instruction : '');
   const threshold = Math.ceil(promotionPaths.blue.length * stripes / 4);
   const learned = promotionPaths.blue.filter(id => id !== move.id).slice(0, threshold - 1);
   const progress = { ...Object.fromEntries(learned.map(id => [id, 5])), [move.id]: 4 };

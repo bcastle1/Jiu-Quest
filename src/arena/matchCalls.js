@@ -1,4 +1,4 @@
-import { positionLabels } from '../data/curriculum.js';
+import { beltLabels, positionLabels } from '../data/curriculum.js';
 import { getArenaSnapshot, otherArenaSide } from './outcome.js';
 
 // Spoken names match the current profile, even when a fighter has been renamed
@@ -15,10 +15,19 @@ const voices = new Map([
 
 const cleanName = name => typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : '';
 
-export function promotionCall(name, text) {
+const stripeAwards = ['first stripe', 'second stripe', 'third stripe', 'fourth stripe'];
+
+export function promotionCall(name, { belt, stripes }, challenge) {
   const fighter = cleanName(name);
+  const lead = 'You’ve earned your';
+  const award = stripes ? stripeAwards[stripes - 1] : beltLabels[belt];
+  const headline = `Congratulations! ${lead} ${award}`;
+  // The popup shows the belt separately. Say the belt from this award
+  // before any instructions about the next belt.
+  const spoken = stripes ? `${headline} on your ${beltLabels[belt]}!` : `${headline}!`;
   return {
-    text, useDevice: true,
+    lead, award, title: `${headline}!`,
+    text: challenge ? spoken + ' ' + challenge : spoken, useDevice: true,
     greeting: fighter ? 'Congratulations, ' + fighter + '!' : '',
     // Only the public roster names may be read by a non-local browser voice.
     localGreetingOnly: Boolean(fighter && !voices.has(fighter.toLowerCase())),

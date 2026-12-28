@@ -72,10 +72,8 @@ const localVoice = { lang: 'en-US', localService: true };
 
 test('the device congratulates Gus by name on each promotion and stops blue before announcing purple', () => {
   const { stats, host } = device([localVoice]);
-  const say = title => playAnnouncement(null, promotionCall('Gus', title), assert.fail, host);
-  const blue = 'Congratulations! You’ve earned your Blue Belt!';
-  const purple = 'Congratulations! You’ve earned your Purple Belt!';
-  const stopBlue = say(blue);
+  const say = belt => playAnnouncement(null, promotionCall('Gus', { belt, stripes: 0 }), assert.fail, host);
+  const stopBlue = say('blue');
   stats.calls[0].onstart();
   stats.calls[0].onend();
   const awarded = stats.calls[1];
@@ -83,7 +81,7 @@ test('the device congratulates Gus by name on each promotion and stops blue befo
     ['Congratulations, Gus!', 1.16, 1.14], ['You’ve earned your Blue Belt!', 1.08, 1.06],
   ]);
   awarded.onstart();
-  const stopPurple = say(purple);
+  const stopPurple = say('purple');
   assert.equal(awarded.onend, null);
   assert.equal(stats.cancels, 1);
   stopBlue();
@@ -98,11 +96,23 @@ test('the device congratulates Gus by name on each promotion and stops blue befo
   assert.equal(stats.plays, 0);
 });
 
+test('each stripe call names the belt on the award while keeping the popup heading short', () => {
+  for (const belt of ['White', 'Blue', 'Purple', 'Brown']) {
+    for (const [index, ordinal] of ['first', 'second', 'third', 'fourth'].entries()) {
+      const rank = { belt: belt.toLowerCase(), stripes: index + 1 };
+      const call = promotionCall('Gus', rank);
+      assert.equal(call.title, `Congratulations! You’ve earned your ${ordinal} stripe!`);
+      assert.equal(call.text, `Congratulations! You’ve earned your ${ordinal} stripe on your ${belt} Belt!`);
+    }
+  }
+});
+
 test('a renamed fighter gets one personal greeting when a local voice loads, followed by the full stripe challenge', () => {
   const voices = [];
   const { stats, synth, host } = device(voices);
-  const award = 'You’ve earned your fourth stripe! Beat a Blue Belt or higher to earn your Blue Belt.';
-  const call = promotionCall('  Alex   García  ', 'Congratulations! ' + award);
+  const award = 'You’ve earned your fourth stripe on your Blue Belt! Beat a Purple Belt or higher to earn your Purple Belt.';
+  const call = promotionCall('  Alex   García  ', { belt: 'blue', stripes: 4 },
+    'Beat a Purple Belt or higher to earn your Purple Belt.');
   const stop = playAnnouncement(null, call, assert.fail, host);
   assert.equal(stats.calls.length, 0);
   voices.push({ lang: 'en-US', localService: false, default: true }, localVoice);
@@ -117,10 +127,10 @@ test('a renamed fighter gets one personal greeting when a local voice loads, fol
 test('the default browser voice can say a roster name but never receives a custom name', () => {
   for (const [name, greeting] of [['Gus', 'Congratulations, Gus!'], ['Private Name', 'Congratulations!'], ['  ', 'Congratulations!']]) {
     const { stats, host } = device([{ lang: 'en-US', localService: false }]);
-    const call = promotionCall(name, 'Congratulations! You’ve earned your second stripe!');
+    const call = promotionCall(name, { belt: 'blue', stripes: 2 });
     const stop = playAnnouncement(null, call, assert.fail, host);
     stats.calls[0].onend();
-    assert.deepEqual(stats.calls.map(line => line.text), [greeting, 'You’ve earned your second stripe!']);
+    assert.deepEqual(stats.calls.map(line => line.text), [greeting, 'You’ve earned your second stripe on your Blue Belt!']);
     stop();
   }
 });
@@ -128,9 +138,9 @@ test('the default browser voice can say a roster name but never receives a custo
 test('a delayed voice list cannot read a previous fighter’s name after switching awards', () => {
   const voices = [];
   const { stats, synth, host } = device(voices);
-  const title = 'Congratulations! You’ve earned your Black Belt!';
-  playAnnouncement(null, promotionCall('Alex', title), assert.fail, host);
-  const stop = playAnnouncement(null, promotionCall('Casey', title), assert.fail, host);
+  const rank = { belt: 'black', stripes: 0 };
+  playAnnouncement(null, promotionCall('Alex', rank), assert.fail, host);
+  const stop = playAnnouncement(null, promotionCall('Casey', rank), assert.fail, host);
   voices.push(localVoice);
   synth.dispatchEvent(new Event('voiceschanged'));
   stats.calls[0].onend();
@@ -140,7 +150,7 @@ test('a delayed voice list cannot read a previous fighter’s name after switchi
 
 test('closing during the cheer cannot trigger a late award phrase', () => {
   const { stats, host } = device([localVoice]);
-  const stop = playAnnouncement(null, promotionCall('Gus', 'Congratulations! You’ve earned your Brown Belt!'), assert.fail, host);
+  const stop = playAnnouncement(null, promotionCall('Gus', { belt: 'brown', stripes: 0 }), assert.fail, host);
   const cheer = stats.calls[0];
   cheer.onstart();
   const lateEnd = cheer.onend;
@@ -152,8 +162,8 @@ test('closing during the cheer cannot trigger a late award phrase', () => {
 
 test('a stripe with no enumerated voices uses the browser default and reports unavailable speech', () => {
   const { stats, host } = device([]);
-  const title = 'Congratulations! You’ve earned your first stripe!';
-  const say = () => playAnnouncement(null, promotionCall('', title), () => stats.blocked++, host);
+  const title = 'Congratulations! You’ve earned your first stripe on your White Belt!';
+  const say = () => playAnnouncement(null, promotionCall('', { belt: 'white', stripes: 1 }), () => stats.blocked++, host);
   const stop = say();
   assert.equal(stats.calls[0].lang, 'en-US');
   stats.calls[0].onend();
