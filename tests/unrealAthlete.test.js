@@ -147,7 +147,8 @@ test('old and Classic saves upgrade to Unreal once without changing rank, gear, 
 test('the athlete is still images only: it imports no renderer, stream or storage code', () => {
   const imports = (path) => [...repoFile(path).toString('utf8').matchAll(/^import (?:[^'"]* from )?['"]([^'"]+)['"];?$/gm)].map((match) => match[1]);
   assert.deepEqual(imports('src/unreal/athlete.js'), []);
-  assert.deepEqual(imports('src/components/UnrealAthlete.jsx'), ['react', '../data/curriculum.js', '../unreal/athlete.js', '../unreal/athleteBody.js', '../unreal/shavedCrown.js', '../unreal/athleteFloor.js', '../unreal/athleteHeads.js', './FrontAppearance.jsx', './ProfileArms.jsx', './UnrealAthlete.css']);
+  assert.deepEqual(imports('src/components/UnrealAthlete.jsx'), ['react', '../data/curriculum.js', '../beltProgress.js', '../unreal/athlete.js', '../unreal/athleteBody.js', '../unreal/shavedCrown.js', '../unreal/athleteFloor.js', '../unreal/athleteHeads.js', './FrontAppearance.jsx', './ProfileArms.jsx', './UnrealAthlete.css']);
+  assert.deepEqual(imports('src/beltProgress.js'), ['./data/curriculum.js']);
   assert.deepEqual(imports('src/components/ProfileArms.jsx'), ['react', '../unreal/portraitSkin.js']);
   assert.deepEqual(imports('src/unreal/portraitSkin.js'), ['./athleteSkin.js']);
   assert.deepEqual(imports('src/unreal/shavedCrown.js'), []);

@@ -61,7 +61,7 @@ async function run(mobile, playerWins, reduced = false) {
   const clip = page.locator('.mat-window [data-kind="technique"]');
   const film = clip.locator('.study-cast-canvas[data-ready="true"]');
   const victory = page.locator('.arena-victory');
-  const cast = victory.locator('.victory-cast canvas[data-ready="true"]');
+  const cast = victory.locator('.victory-cast > canvas[data-ready="true"]');
   const announcer = victory.getByRole('button', { name: 'Victory announcer' });
   const voice = victory.locator('audio');
   const calls = () => page.evaluate(() => window.victoryCalls);
@@ -139,6 +139,17 @@ async function run(mobile, playerWins, reduced = false) {
   await held.waitFor();
   const final = await pose();
   assert.ok(final.opaque > 100, 'The winner must be visible on the canvas');
+  await page.evaluate(() => document.fonts.ready);
+  const beltVisible = await cast.evaluate(canvas => {
+    const rect = canvas.getBoundingClientRect();
+    const copy = document.querySelector('.victory-copy').getBoundingClientRect();
+    const mask = getComputedStyle(canvas).maskImage;
+    const fadeStart = mask === 'none' ? 100 : Number(mask.match(/([\d.]+)%/)?.[1]);
+    // In the held pose the belt tips reach row 769 on an 800px canvas.
+    const clear = copy.right <= rect.left || copy.top >= rect.top + rect.height * .962;
+    return clear && fadeStart >= 96.2;
+  });
+  assert.ok(beltVisible, 'The victory fade and text leave the stripe panel fully visible');
   if (opening) assert.ok(opening.image !== final.image, 'The celebration must animate the winner');
   const events = await page.evaluate(() => window.matchEvents);
   if (reduced) assert.ok(events.every(event => ['victory-loading', 'victory-held'].includes(event)), events.join(', '));
@@ -213,6 +224,14 @@ async function run(mobile, playerWins, reduced = false) {
     await press('Match result');
     await held.waitFor();
     assert.equal(await announcer.getAttribute('aria-pressed'), 'false');
+  }
+  if (reduced) {
+    // On context loss the portrait draws the arms over the original hands.
+    // Applying the winner fade here would expose those hands a second time.
+    await cast.dispatchEvent('webglcontextlost');
+    const arms = victory.locator('.unreal-athlete.is-ready .athlete-profile-arms');
+    await arms.waitFor();
+    assert.equal(await arms.evaluate(el => getComputedStyle(el).maskImage), 'none');
   }
   await press('Restart match');
   await page.locator('.combat-moves button:enabled').first().waitFor();

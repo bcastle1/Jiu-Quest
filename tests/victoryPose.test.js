@@ -4,6 +4,8 @@ import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { Matrix4, Vector3 } from 'three';
 import assets from '../src/unreal/stanceAssets.json' with { type: 'json' };
+import wardrobe from '../src/unreal/studyAssets.json' with { type: 'json' };
+import { fitVictoryBelt } from '../src/unreal/studyPlayer.js';
 import { VICTORY_SECONDS, victoryPose } from '../src/unreal/victoryPose.js';
 
 const url = new URL('../public/assets/study-cast/' + assets.files.boxing, import.meta.url);
@@ -13,6 +15,32 @@ const matrix = (m, i) => new Matrix4().set(...m.subarray(i*12, i*12 + 12), 0, 0,
 const point = (m, i, x, y, z) => new Vector3(x, y, z).applyMatrix4(matrix(m, i));
 const fist = (m, side) => point(m, side > 0 ? 9 : 33, side*82.389, -35.176, 141.831);
 const head = m => point(m, 54, 0, -34.44, 156.977);
+
+test('the victory wrap clears the lapels and both ends tuck into the knot without moving the panel', () => {
+  const belt = gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + wardrobe.belt, import.meta.url)));
+  const positions = new Float32Array(3 * belt.readUInt32LE(0));
+  for (let i = 0; i < positions.length / 3; i++) {
+    const p = 8 + 52*i;
+    positions.set([belt.readFloatLE(p), -belt.readFloatLE(p+4), belt.readFloatLE(p+8)], i*3);
+  }
+  const fitted = positions.slice();
+  fitVictoryBelt(fitted);
+  const roots = new Set();
+  let knotBottom = Infinity, front = Infinity, width = 0;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i], depth = positions[i+1], z = positions[i+2];
+    if (z < 94 || z > 100 && depth < 22) assert.deepEqual(fitted.subarray(i,i+3), positions.subarray(i,i+3));
+    if (depth < 22 && z > 100) knotBottom = Math.min(knotBottom, z);
+    if (depth < 21 && z > 99 && z < 100) roots.add(i);
+    if (depth >= 22) {
+      front = Math.min(front, fitted[i+1]);
+      width = Math.max(width, Math.abs(fitted[i]));
+    }
+  }
+  assert.ok(front < 21.2 && width > 17.2);
+  assert.deepEqual(new Set([...roots].map(i => Math.sign(fitted[i]))), new Set([-1, 1]));
+  for (const i of roots) assert.ok(fitted[i+2] > knotBottom && Math.abs(fitted[i]) < 3.8);
+});
 
 test('the fitted winner lifts both fists, pumps one, and holds the final salute', () => {
   const at = t => victoryPose(boxing, t);

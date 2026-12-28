@@ -140,7 +140,7 @@ async function athleteReady(figure) {
     const layers = [...element.querySelectorAll('.unreal-athlete-layer')];
     const decoded = await Promise.all(layers.map(async (layer) => {
       const image = new Image();
-      image.src = getComputedStyle(layer).backgroundImage.replace(/^url\(["']?|["']?\)$/g, '');
+      image.src = getComputedStyle(layer).backgroundImage.match(/^url\("([^"]+)"\)/)[1];
       await image.decode();
       return [new URL(image.src).pathname, image.naturalWidth, image.naturalHeight];
     }));
@@ -160,7 +160,10 @@ async function athleteReady(figure) {
   assert.deepEqual(state.base, [UNREAL_ATHLETE.layers.base, ...size]);
   assert.deepEqual(state.order, ['jacket', 'pants', 'belt']);
   assert.deepEqual(state.decoded, ['jacket', 'pants', 'belt'].map((name) => [UNREAL_ATHLETE.layers[name], ...size]));
-  for (const blend of state.blend) assert.deepEqual(blend, ['multiply', 'plus-lighter'], 'each layer is multiplied by its color and added');
+  for (const [i, blend] of state.blend.entries()) {
+    const belt = state.order[i] === 'belt';
+    assert.deepEqual(blend, [belt ? 'multiply, normal' : 'multiply', 'plus-lighter'], 'the belt light covers the panel and stripes');
+  }
   assert.equal(state.isolation, 'isolate', 'layers add to the athlete only, never to the page behind');
   assert.equal(state.role, 'img');
   assert.ok(state.label, 'the athlete has a text alternative');

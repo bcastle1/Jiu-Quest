@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { beltColors } from '../data/curriculum.js';
+import { clampStripes, MAX_STRIPES } from '../beltProgress.js';
 import { UNREAL_ATHLETE, emblemAssets, patchEdge, unrealAthleteColors } from '../unreal/athlete.js';
 import { frontGiField, hasFeminineBody } from '../unreal/athleteBody.js';
 import { shavedCrownBottom, shavedCrownFace } from '../unreal/shavedCrown.js';
@@ -137,20 +138,15 @@ function AthleteOutline() {
   </>;
 }
 
-// Both front renders have the same hanging belt end. Follow its curved
-// edges in the original 900 × 1760 frame, underneath the hands and sleeves.
-function RankTape({ stripes }) {
-  const count = Math.max(0, Math.min(4, Math.trunc(stripes) || 0));
-  return (
-    <svg className="athlete-rank-tape" viewBox="0 0 900 1760" aria-hidden="true" data-stripes={count}>
-      <path fill="#11141a" d="M427 871 Q455 866 480 853 Q492 908 494 943 Q465 956 441 973 Q434 911 427 871Z" />
-      {Array.from({ length: count }, (_, i) => (
-        <path key={i} fill="#f7f3e9" transform={`translate(${i * 2.6} ${i * 19})`}
-          d="M430 886 Q458 880 484 868 L486 880 Q460 892 432 898Z" />
-      ))}
-    </svg>
-  );
-}
+// Paint beneath the belt's lighting pass. The pigment extends past both
+// edges and the hem so the actual woven tail defines the outline at any size.
+const rankTints = Array.from({ length: MAX_STRIPES + 1 }, (_, count) => {
+  const tape = Array.from({ length: count }, (_, i) =>
+    `<path fill="#f7f3e9" transform="translate(${2.6*i} ${19*i})" d="M390 892 Q458 885 520 849 V861 Q458 897 390 904Z"/>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1760" preserveAspectRatio="none">
+    <path fill="#11141a" d="M390 874 Q460 872 520 829 V1020 H390Z"/>${tape}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+});
 
 function LayeredAthlete({ fighter, belt, stripes, className, label, wanted, transparent, handsOnHips }) {
   const giFit = useId();
@@ -180,6 +176,7 @@ function LayeredAthlete({ fighter, belt, stripes, className, label, wanted, tran
     return <PresetPortrait picture={picture} name={label || fighter?.name} className={className} />;
   }
   const layerUrl = (name) => picture[name] ?? UNREAL_ATHLETE.layers[name];
+  const count = clampStripes(stripes);
   // After a try that followed a failure, every picture is a new element: one
   // that failed would keep its broken picture, since its address is unchanged.
   const layer = (name) => (
@@ -218,8 +215,14 @@ function LayeredAthlete({ fighter, belt, stripes, className, label, wanted, tran
       {!changing && <FrontAppearance fighter={fighter} picture={picture} />}
       {layer('jacket')}
       {layer('pants')}
-      {layer('belt')}
-      <RankTape stripes={stripes} />
+      <span key={`belt-${attempt}`} className="unreal-athlete-layer" data-layer="belt" data-stripes={count}
+        style={{
+          backgroundImage: `url(${layerUrl('belt')}), ${rankTints[count]}`,
+          backgroundColor: colors.belt,
+          backgroundBlendMode: 'multiply, normal',
+          // Each lighting pass has a detached fleck beyond the right hip.
+          clipPath: `inset(2px ${fitted ? 32.5 : 30}% 2px 2px)`,
+        }} />
       {pose && <ProfileArms pose={pose} fighter={fighter} jacket={colors.jacket} />}
       <JacketPatch fitted={fitted} emblem={fighter?.emblem} jacketColor={colors.jacket} />
       {picture.hair && <img key={`hair-${attempt}`} className="unreal-athlete-hair" src={picture.hair.url} alt="" style={picture.hair.style} draggable={false} onLoad={settle('hair')} onError={settle('hair')} />}

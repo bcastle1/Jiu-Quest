@@ -134,7 +134,8 @@ async function athleteShows(figure, key) {
     const groom = element.querySelector(':scope > img.unreal-athlete-hair');
     await Promise.all([base, head, groom].filter(Boolean).map((image) => image.decode()));
     // The gi layers are backgrounds: wait until each of their files can be painted too, then for a frame.
-    const layerFiles = [...element.querySelectorAll('.unreal-athlete-layer')].map((layer) => getComputedStyle(layer).backgroundImage.replace(/^url\(["']?|["']?\)$/g, ''));
+    const layers = [...element.querySelectorAll('.unreal-athlete-layer')];
+    const layerFiles = layers.map(layer => getComputedStyle(layer).backgroundImage.match(/^url\("([^"]+)"\)/)[1]);
     await Promise.all(layerFiles.map((url) => { const image = new Image(); image.src = url; return image.decode(); }));
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     // The head is placed against the base picture, which fills the figure inside its border (some figures have
@@ -152,7 +153,7 @@ async function athleteShows(figure, key) {
       order: [...element.children].map((child) => child === base ? 'base' : child === head ? 'head' : child === groom ? 'hair' :
         child.dataset.garment ? 'patch-' + child.dataset.garment : child.dataset.layer),
       patches: [...element.querySelectorAll('.athlete-gi-patch')].map(place),
-      layers: Object.fromEntries([...element.querySelectorAll('.unreal-athlete-layer')].map((layer) => [layer.dataset.layer, new URL(getComputedStyle(layer).backgroundImage.replace(/^url\(["']?|["']?\)$/g, '')).pathname])),
+      layers: Object.fromEntries(layers.map((layer, i) => [layer.dataset.layer, new URL(layerFiles[i]).pathname])),
     };
   });
   const feminine = hasFeminineBody(face);

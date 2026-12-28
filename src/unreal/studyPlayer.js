@@ -59,7 +59,26 @@ function parts(look, actor, headOnly = false) {
   });
 }
 
-function pairedGeometry(blocks) {
+// The raised arms pull the lapels through the front wrap during the pump.
+// Fit the victory mesh once in reflected bind space (centimetres), leaving
+// the shared wardrobe, hanging panel and tape in their original positions.
+export function fitVictoryBelt(positions) {
+  for (let i = 0; i < positions.length; i += 3) {
+    const depth = positions[i+1], height = positions[i+2];
+    if (height >= 99 && depth >= 22) {
+      // Allow 6 mm at either side and 11 mm in front of the jacket.
+      positions[i] *= 1.036;
+      positions[i+1] -= 1.1 * THREE.MathUtils.smoothstep(33 - depth, 0, 9);
+    } else if (depth < 21 && height > 94 && height < 100) {
+      // Feed the two tail roots under the knot, closing a 3 mm gap.
+      const tuck = THREE.MathUtils.smoothstep(height, 94, 99.9);
+      positions[i] *= 1 - .15 * tuck;
+      positions[i+2] += tuck;
+    }
+  }
+}
+
+function pairedGeometry(blocks, victory = false) {
   const count = blocks.reduce((n, b) => n + b.vertices, 0);
   const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3), weights = new Float32Array(count * 4);
@@ -97,6 +116,7 @@ function pairedGeometry(blocks) {
         weights[vertex*4+k] = f32[p+9+k];
       }
     }
+    if (victory && name === 'belt') fitVictoryBelt(positions.subarray(first*3, vertex*3));
     if (shaved) fitShavedCrown(positions, normals, first, vertex);
     if (name === 'body' || name === 'jacket') {
       // The sleeves and wrist skin are posed in rig space. A shared final
@@ -231,7 +251,7 @@ function shadeNecks(mesh, blocks, skeleton) {
 // share the studio, wardrobe, skeleton, lights and camera projection.
 function makeStage(canvas, blocks, signal, format = 'film') {
   const victory = format === 'victory', card = victory || format === 'card', responsive = format === 'standing';
-  const { geometry, sleeves, wrists } = pairedGeometry(blocks);
+  const { geometry, sleeves, wrists } = pairedGeometry(blocks, victory);
   const gl = canvas.getContext('webgl2', { antialias:true, alpha:victory, preserveDrawingBuffer:true });
   if (!gl) throw new Error('Use the film on this device');
   const renderer = new THREE.WebGLRenderer({ canvas, context:gl, antialias:true, alpha:victory, preserveDrawingBuffer:true });

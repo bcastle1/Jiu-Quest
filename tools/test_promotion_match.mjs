@@ -82,9 +82,27 @@ async function run(mobile, opponent) {
     assert.equal(await bar.locator('b').count(),count);
   }
   async function portrait(container,count) {
-    const tape=container.locator('.unreal-athlete.is-ready .athlete-rank-tape');
-    await tape.locator('path[fill="#11141a"]').waitFor({state:'visible'});
-    assert.equal(await tape.locator('path[fill="#f7f3e9"]').count(),count);
+    const belt=container.locator('.unreal-athlete.is-ready [data-layer="belt"]');
+    await belt.waitFor({state:'visible'});
+    const markings=await belt.evaluate(async el=>{
+      const image=new Image();
+      image.src=getComputedStyle(el).backgroundImage.match(/url\("(data:image\/svg\+xml,[^"]+)"\)/)[1];
+      await image.decode();
+      const canvas=document.createElement('canvas');
+      canvas.width=900;
+      canvas.height=1760;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      ctx.drawImage(image,0,0,900,1760);
+      const pixel=(x,y)=>[...ctx.getImageData(x,y,1,1).data];
+      return {
+        // Cloth used to peek through along both edges and the curved hem.
+        edges:[[437,937],[450,978],[463,970],[481,956],[492,946]].map(([x,y])=>pixel(x,y)),
+        slots:Array.from({length:4},(_,i)=>pixel(455+i*3,884+i*19)),
+      };
+    });
+    const black=[17,20,26,255], ivory=[247,243,233,255];
+    assert.deepEqual(markings.edges,Array(5).fill(black));
+    assert.deepEqual(markings.slots,Array.from({length:4},(_,i)=>i<count?ivory:black));
   }
   async function order(move) {
     const cards=page.getByRole('list',{name:move.name+' step order'}).getByRole('listitem');
