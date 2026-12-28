@@ -34,6 +34,8 @@ async function upgrade() {
       exists(select from information_schema.columns where table_schema='jq' and table_name='players'
         and column_name='archived') as upgraded`;
     check(before.installed);
+    const standings = existsSync('fighter-standings.sql');
+    if (!standings) check(before.upgraded && before.accounts);
     stage = 'migration';
     if (!before.upgraded) await sql.unsafe(readFileSync('lifecycle.sql', 'utf8')).simple();
     console.log('Player lifecycle migration ready.');
@@ -44,6 +46,10 @@ async function upgrade() {
       await sql.unsafe(readFileSync('account.sql', 'utf8')).simple();
       await sql.unsafe(readFileSync('portraits.sql', 'utf8')).simple();
     }
+    stage = 'username spaces';
+    await sql.unsafe(readFileSync('username-spaces.sql', 'utf8')).simple();
+    console.log('Username spaces migration ready.');
+    if (!standings) return;
     // Switch the scoring query and derived counts together. The saved
     // fighters, selection, account settings and save versions stay intact.
     await sql.begin(async tx => {
@@ -129,8 +135,8 @@ async function upgrade() {
     .players.find(p => (p.username || p.email) === name);
   if (checkBoard) {
     for (const byEmail of [false, true]) {
-      const original = 'jqtest_' + random().slice(0, 17);
-      const username = 'jqtest_' + random().slice(0, 17);
+      const original = (byEmail ? 'jqtest_' : 'jqtest ') + random().slice(0, 17);
+      const username = 'jqtest ' + random().slice(0, 17);
       const email = original + '@tests.jiuquest.invalid';
       const replacement = 'jqnew_' + random() + '@tests.jiuquest.invalid';
       const identity = byEmail ? { email } : { username: original };

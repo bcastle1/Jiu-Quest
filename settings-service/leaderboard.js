@@ -4,6 +4,7 @@ import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { emblemAssets, safeHexColor } from '../src/unreal/athlete.js';
+import { containsProfanity } from './usernameModeration.js';
 
 const factors = Object.keys(defaultLeaderboardWeights);
 
@@ -50,6 +51,8 @@ export function publicFighterProfile(profile) {
 
 // Keep private roster keys and account IDs out of public standings.
 export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait, counts, profile }, weights) {
+  // Keep older accounts accessible while hiding inappropriate public usernames.
+  if (name && !name.includes('@') && containsProfanity(name)) name = null;
   return { place, character, name, score, matches, wins, belt, stripes,
     counts: scoreCounts(counts, weights, score),
     profile: publicFighterProfile(profile),

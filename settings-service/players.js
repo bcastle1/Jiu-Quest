@@ -3,6 +3,8 @@ import { origins, signedIn } from './handler.js';
 import { hasPlayerMailer, sendAddressCode, sendPlayerMail } from './playerMail.js';
 import { leaderboardStats, validRecord, publicStanding } from './leaderboard.js';
 import { storedLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { usernameHint, usernamePattern } from '../src/playerUsername.js';
+import { containsProfanity } from './usernameModeration.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -10,16 +12,14 @@ const isObject = value => value && typeof value === 'object' && !Array.isArray(v
 // Supabase Auth keys password accounts by email. Only the server constructs
 // these non-deliverable identifiers. No real address is auto-confirmed.
 const playerSuffix = '@players.jiuquest.invalid';
-const usernameAddress = value => typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{2,23}$/i.test(value.trim())
-  ? value.trim().toLowerCase() + playerSuffix : null;
 const emailAddress = value => typeof value === 'string' && value.length <= 254 &&
   !value.trim().toLowerCase().endsWith(playerSuffix) && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value.trim())
   ? value.trim().toLowerCase() : null;
 function playerIdentity(player) {
   const { email, ...other } = player;
-  return email?.endsWith(playerSuffix) ? { ...other, username: other.username || email.slice(0, -playerSuffix.length) } : player;
+  if (!email?.endsWith(playerSuffix)) return player;
+  return { ...other, username: other.username || email.slice(0, -playerSuffix.length).replaceAll('.', ' ') };
 }
-const usernameHint = 'Use 3–24 letters, numbers, underscores or hyphens. Start with a letter or number.';
 const validPassword = value => typeof value === 'string' && Buffer.byteLength(value) <= 72 && [...value].length >= 10;
 const maxBytes = 128 * 1024;
 const site = 'https://jiuquest.com/';
@@ -97,6 +97,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
     const ip = req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
     const denied = () => error(401, 'Your session ended. Log in again.');
     const taken = () => error(409, 'That username is taken. Choose another or log in.');
+    const inappropriate = () => error(400, 'Choose a username without profanity or vulgar language.');
     const accountResponse = result => reply(200, { ...result, user: playerIdentity(result.user), ...mail });
     const inactive = () => error(409, 'This player is unavailable. Refresh the player list and try again.');
     async function verifyPassword(user, password) {
@@ -154,15 +155,18 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
           })) : [],
         });
       }
+      const username = typeof input.username === 'string' ? input.username.trim() : '';
       if (action === 'admin-add' || (action === 'register' && input.username !== undefined)) {
-        const email = usernameAddress(input.username);
-        if (!email || input.email !== undefined) return error(400, usernameHint);
+        if (!usernamePattern.test(username) || input.email !== undefined) return error(400, usernameHint);
+        if (containsProfanity(username)) return inappropriate();
+        // Dots are reserved for spaces in the private Auth address. Existing aliases stay unchanged.
+        const email = username.toLowerCase().replaceAll(' ', '.') + playerSuffix;
         const password = admin ? randomBytes(18).toString('base64url') : input.password;
         if (!validPassword(password)) return error(400, 'Use at least 10 characters and no more than 72 bytes.');
         await limited(action, ip, admin ? 50 : 10, 900);
-        if ((await rpc('lookup', { username: input.username.trim() })).email) return taken();
+        if ((await rpc('lookup', { username })).email) return taken();
         const { ok, data } = await call('/auth/v1/admin/users', {
-          email, password, email_confirm: true, app_metadata: { must_change_password: admin, username: input.username.trim() },
+          email, password, email_confirm: true, app_metadata: { must_change_password: admin, username },
         });
         if (!ok && ['email_exists', 'user_already_exists'].includes(data.error_code)) {
           return taken();
@@ -200,9 +204,10 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         if (!uuid(input.id) || !['admin-unlock','admin-reset','admin-archive','admin-restore','admin-delete'].includes(action)) return reply(400);
         const payload = { id: input.id };
         if (action === 'admin-delete') {
-          const username = usernameAddress(input.confirm);
-          payload.confirm = username || emailAddress(input.confirm);
-          if (!payload.confirm || payload.confirm !== (username ? input.confirm + playerSuffix : input.confirm)) {
+          // The directory compares the current username literally, even after a rename.
+          const byName = typeof input.confirm === 'string' && usernamePattern.test(input.confirm);
+          payload.confirm = byName ? input.confirm.toLowerCase() + playerSuffix : emailAddress(input.confirm);
+          if (!payload.confirm || payload.confirm !== (byName ? input.confirm + playerSuffix : input.confirm)) {
             return error(400, 'Type the exact username or email to delete this player.');
           }
         }
@@ -220,8 +225,9 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
       const { password } = input;
       if (['login', 'register', 'forgot'].includes(action)) {
         const byName = action === 'login' && input.username !== undefined;
-        let email = byName ? usernameAddress(input.username) : emailAddress(input.email);
-        if (!email) return error(400, byName ? usernameHint : 'Enter a valid email address.');
+        let email = byName ? null : emailAddress(input.email);
+        if (byName && !usernamePattern.test(username)) return error(400, usernameHint);
+        if (!byName && !email) return error(400, 'Enter a valid email address.');
         if (action === 'forgot') {
           await limited('mail', ip, 10, 900);
           try {
@@ -255,7 +261,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         await limited('login', ip, 60, 300);
         if (byName) {
           // The Auth address is private and does not change when a player renames.
-          const identity = await rpc('lookup', { username: input.username.trim() });
+          const identity = await rpc('lookup', { username });
           if (!identity.email) return error(401, badLogin);
           email = identity.email;
         }
@@ -335,12 +341,12 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
       if (action === 'profile') {
         const { visibility, currentPassword } = input;
         if (typeof input.username !== 'string' || !['hidden', 'email', 'username'].includes(visibility)) return reply(400);
-        const username = input.username.trim();
-        if (username && !usernameAddress(username)) return error(400, usernameHint);
+        if (username && !usernamePattern.test(username)) return error(400, usernameHint);
         await limited('profile', ip, 30, 300);
         const { user } = await rpc('session', { hash });
         if (!user || user.mustChangePassword) return denied();
         if (!username && (user.username || visibility === 'username')) return error(400, usernameHint);
+        if ((username !== user.username || visibility === 'username') && containsProfanity(username)) return inappropriate();
         if (visibility === 'email' && (!emailAddress(user.email) || input.displayEmail !== user.email ||
             (user.visibility !== 'email' && input.confirmEmail !== true))) {
           return error(400, 'Confirm that you want your email shown publicly.');

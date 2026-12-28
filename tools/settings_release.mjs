@@ -6,10 +6,10 @@ import { moveSurfaces } from '../src/moveAvailability.js';
 const catalog = Object.fromEntries(allMoves.map(move => [move.id, moveSurfaces]));
 const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'players.js', 'playerMail.js',
-  'handler.js', 'leaderboard.js', 'settingsStore.js'].map(file => ({
+  'handler.js', 'leaderboard.js', 'settingsStore.js', 'usernameModeration.js'].map(file => ({
   file, data: source('settings-service/' + file).replaceAll('../src/', './'),
 }));
-for (const file of ['arenaModes.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js',
+for (const file of ['arenaModes.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
   'unreal/athlete.js', 'unreal/athleteHeadOptions.js', 'unreal/athleteBody.js', 'unreal/athleteSkin.js', 'unreal/facialHair.js',
   'unreal/athletePresetFronts.json', 'unreal/athletePresetStanding.json', 'unreal/feminineBodyFaces.json',
   'unreal/animationSkinColors.json', 'unreal/shavedCrown.js', 'unreal/athleteScalps.json']) {
@@ -20,17 +20,21 @@ files.push({ file: 'data/curriculum.js', data: 'export const allMoves = ' + JSON
 files.push({ file: 'catalog.js', data: 'export default ' + JSON.stringify(catalog) + ';\n' });
 // Explicit one-time release job. Regular deployments don't run migrations or
 // need a database driver. The build fails closed before the API is published.
-if (process.argv.includes('--player-lifecycle') || process.argv.includes('--leaderboard') || process.argv.includes('--check-leaderboard')) {
+const standings = ['--player-lifecycle', '--leaderboard', '--check-leaderboard'].some(flag => process.argv.includes(flag));
+if (standings || process.argv.includes('--username-spaces')) {
   const pkg = JSON.parse(files[0].data);
   pkg.devDependencies = { postgres: '3.4.8' };
   files[0].data = JSON.stringify(pkg);
   if (process.argv.includes('--player-lifecycle')) {
     files.push({ file: 'lifecycle.sql', data: source('supabase/migrations/202612240002_player_lifecycle.sql') });
   }
-  files.push({ file: 'leaderboard.sql', data: source('supabase/migrations/202612270001_leaderboard.sql') });
-  files.push({ file: 'account.sql', data: source('supabase/migrations/202612270002_account_settings.sql') });
-  files.push({ file: 'portraits.sql', data: source('supabase/migrations/202612270003_leaderboard_portraits.sql') });
-  files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612270006_fighter_profiles.sql') });
+  if (standings) {
+    files.push({ file: 'leaderboard.sql', data: source('supabase/migrations/202612270001_leaderboard.sql') });
+    files.push({ file: 'account.sql', data: source('supabase/migrations/202612270002_account_settings.sql') });
+    files.push({ file: 'portraits.sql', data: source('supabase/migrations/202612270003_leaderboard_portraits.sql') });
+    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612270006_fighter_profiles.sql') });
+  }
+  files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });
   if (process.argv.includes('--check-leaderboard')) {
     const { playerProgress, loadState } = await import('../src/storage.js');
     files.push({ file: 'starter.json', data: JSON.stringify(playerProgress(loadState())) });

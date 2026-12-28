@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Archive, ArchiveRestore, ChevronDown, ChevronUp, Copy, Link2, Mail, RefreshCw, Trash2, Unlock, UserPlus } from 'lucide-react';
 import { accountRequest } from '../playerApi.js';
+import { usernameHint, usernamePattern } from '../playerUsername.js';
 import './PlayerAdmin.css';
 
 const pageSize = 25;
@@ -57,12 +58,12 @@ function CreatePlayer({ action, run, busy, cancel, emailDelivery }) {
       <label>{invite ? 'Email' : 'Username'}
         <input autoFocus required name={field} type={invite ? 'email' : 'text'} autoComplete="off"
           autoCapitalize="none" spellCheck={false} disabled={busy} aria-describedby="player-admin-hint"
-          maxLength={invite ? 254 : 24} pattern={invite ? undefined : '[A-Za-z0-9][A-Za-z0-9_\\-]{2,23}'} />
+          maxLength={invite ? 254 : 24} pattern={invite ? undefined : usernamePattern.source} />
       </label>
       <p id="player-admin-hint">{canSend
         ? 'Send a single-use invitation by email or create a private link to share yourself. Creating a link sends no email.'
         : invite ? 'You’ll get a private link to share with this player. No email will be sent.'
-        : 'Use 3–24 letters, numbers, underscores or hyphens. Start with a letter or number. The player must change the temporary password at first login.'}</p>
+        : usernameHint + ' The player must change the temporary password at first login.'}</p>
       <div className="player-admin-bar">
         {canSend && <button type="submit" className="primary-button" value="send" disabled={busy}>
           <Mail size={16} /> Send invitation
