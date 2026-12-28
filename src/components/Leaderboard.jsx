@@ -3,6 +3,7 @@ import { RefreshCw, Trophy, UserRound } from 'lucide-react';
 import { beltColors, beltLabels } from '../data/curriculum.js';
 import { accountRequest } from '../playerApi.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
+import { shavedCrownFace } from '../unreal/shavedCrown.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import './Leaderboard.css';
 
@@ -14,7 +15,7 @@ function FighterFace({ portrait }) {
   const [nearby, setNearby] = useState(false);
   const picture = portrait && athleteHeadPicture(portrait);
   const preset = picture && !picture.head && !picture.hair && !portrait.athleteSkinTone
-    && !portrait.athleteFacialHair && picture.base;
+    && !portrait.athleteFacialHair && !shavedCrownFace(picture.key) && picture.base;
   // A native face needs just the studio base. Defer the extra custom layers
   // until the player scrolls near this row.
   useEffect(() => {

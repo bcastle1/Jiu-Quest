@@ -4,15 +4,27 @@ import {
   athleteFace, athleteHairsForFace, athleteHeadFields, athleteHeadOf, canUsePresetHair, hasRenderedHair, usesPresetHair,
 } from '../unreal/athleteHeadOptions.js';
 import { athleteHairThumb, athleteHeadThumb } from '../unreal/athleteHeads.js';
+import { shavedCrownBottom, shavedCrownFace, shavedThumbnailField } from '../unreal/shavedCrown.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import { hasFeminineBody } from '../unreal/athleteBody.js';
 import { FACIAL_HAIR_STYLES, selectedFacialHair } from '../unreal/facialHair.js';
 import './AthleteHeadPicker.css';
 
 // A row of buttons with a small picture each: the faces, or the hairstyles.
-function PictureChoice({ label, part, options, value, thumb, onChoose }) {
+function PictureChoice({ label, part, options, value, thumb, onChoose, face }) {
+  const filterId = useId();
+  const crown = face && shavedCrownFace(`${face}/shaved`);
   return (
     <div className="athlete-head-group" role="group" aria-label={label} data-part={part}>
+      {crown && <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
+        <filter id={filterId} x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
+          <feImage href={shavedThumbnailField(crown)} x="0" y="0" width="1" height="1" result="map" />
+          <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" scale={72 / 324} result="fit" />
+          <feConvolveMatrix in="fit" x=".2" y="0" width=".6" height={shavedCrownBottom(crown) / 324}
+            order="3" kernelMatrix="1 2 1 2 10 2 1 2 1" result="crown" />
+          <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="crown" /></feMerge>
+        </filter>
+      </svg>}
       <span className="athlete-head-label">{label}</span>
       <div className="athlete-head-options">
         {options.map((option, index) => {
@@ -27,7 +39,8 @@ function PictureChoice({ label, part, options, value, thumb, onChoose }) {
               data-option={option.id}
               onClick={() => onChoose(part, option.id)}
             >
-              {picture && <img src={picture} alt="" width="128" height="128" loading="lazy" draggable={false} />}
+              {picture && <img src={picture} alt="" width="128" height="128" loading="lazy" draggable={false}
+                style={crown && option.id === 'shaved' ? { filter: `url("#${filterId}")` } : undefined} />}
               {part === 'hair' && <strong>{option.label}</strong>}
             </button>
           );
@@ -74,7 +87,7 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
   return (
     <div className="athlete-head-picker">
       {facePicker}
-      <PictureChoice label="Hair" part="hair" options={athleteHairsForFace(face.id)} value={hair} onChoose={choose} thumb={(id) => athleteHairThumb(head.face, id)} />
+      <PictureChoice label="Hair" part="hair" face={head.face} options={athleteHairsForFace(face.id)} value={hair} onChoose={choose} thumb={(id) => athleteHairThumb(head.face, id)} />
       {canUsePresetHair(face) && !authored && (
         <button type="button" className="secondary-button native-hair-reset" onClick={() => onChange({ athleteHairStyled: false })}>
           Restore original hairstyle

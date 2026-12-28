@@ -1,4 +1,5 @@
 import faces from './feminineBodyFaces.json' with { type: 'json' };
+import { shavedCrownField } from './shavedCrown.js';
 
 export const hasFeminineBody = (faceId) => faces.includes(faceId);
 
@@ -30,7 +31,7 @@ const trouserControls = [
 // Fit the assembled layers once, keeping the lapels, emblem and belt aligned.
 // The red channel spans 8% of the image width (72 pixels). Green stays
 // neutral so the belt height and the fall of the two tails stay unchanged.
-function makeGiField(controls) {
+function makeGiField(controls, crown) {
   const gradients = controls.map(([x, y, rx, ry, offset], i) => {
     const red = Math.round(127.5 + offset * 255 / 72);
     return `<radialGradient id="g${i}">
@@ -41,16 +42,16 @@ function makeGiField(controls) {
     </radialGradient><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#g${i})"/>`;
   });
   return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1760" preserveAspectRatio="none">
-    <rect width="900" height="1760" fill="rgb(128,128,0)"/>${gradients.join('')}</svg>`);
+    <rect width="900" height="1760" fill="rgb(128,128,0)"/>${gradients.join('')}${crown ? shavedCrownField(crown) : ''}</svg>`);
 }
 
 const fields = new Map();
-export function frontGiField(fitted, handsOnHips = false) {
+export function frontGiField(fitted, handsOnHips = false, crown = null) {
   // The bent sleeves already follow the waist. Keep the fingers fixed over the belt.
-  const key = handsOnHips ? 'trousers' : fitted;
+  const key = `${handsOnHips ? 'trousers' : fitted}/${crown}`;
   if (!fields.has(key)) {
     const controls = handsOnHips ? trouserControls : [...frontTorsoControls(fitted), ...trouserControls];
-    fields.set(key, makeGiField(controls));
+    fields.set(key, makeGiField(controls, crown));
   }
   return fields.get(key);
 }

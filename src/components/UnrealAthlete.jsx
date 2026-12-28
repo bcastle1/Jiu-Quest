@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { beltColors } from '../data/curriculum.js';
 import { UNREAL_ATHLETE, emblemAssets, patchEdge, unrealAthleteColors } from '../unreal/athlete.js';
 import { frontGiField, hasFeminineBody } from '../unreal/athleteBody.js';
+import { shavedCrownBottom, shavedCrownFace } from '../unreal/shavedCrown.js';
 import { UNREAL_ATHLETE_FLOOR, fittedFloorStyle } from '../unreal/athleteFloor.js';
 import { PUBLISHED_ATHLETE_PICTURE as PUBLISHED_PICTURE, athleteHeadPicture } from '../unreal/athleteHeads.js';
 import FrontAppearance from './FrontAppearance.jsx';
@@ -143,6 +144,7 @@ function LayeredAthlete({ fighter, belt, className, label, wanted, transparent, 
   const picture = shown ?? wanted;
   // Keep the fit and emblem registered to the visible body during a face change.
   const fitted = hasFeminineBody(picture.key?.split('/')[0]);
+  const crown = shavedCrownFace(picture.key);
   // The files this athlete's own <img> elements have finished with. The first
   // time the athlete shows, its base and its head must be in the page, not only
   // in the browser's cache: a cache that has to ask the server again would let
@@ -176,13 +178,15 @@ function LayeredAthlete({ fighter, belt, className, label, wanted, transparent, 
   return (<>
     <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
       <filter id={giFit} x="0" y="0" width="1" height="1" filterUnits="objectBoundingBox" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
-        <feImage href={frontGiField(fitted, Boolean(pose))} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="gi" />
+        <feImage href={frontGiField(fitted, Boolean(pose), crown)} x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="gi" />
         <feDisplacementMap in="SourceGraphic" in2="gi" xChannelSelector="R" yChannelSelector="G" scale=".08" result="fit" />
-        {/* Smooth the pixel steps on the displaced cloth only. Leave the face and feet at native sharpness. */}
+        {/* Smooth pixel steps on the displaced regions. Leave the eyes and facial features at native sharpness. */}
+        {crown && <feConvolveMatrix in="fit" x=".37" y="0" width=".21" height={shavedCrownBottom(crown) / UNREAL_ATHLETE.height}
+          order="3" kernelMatrix="1 2 1 2 10 2 1 2 1" result="crown" />}
         <feConvolveMatrix in="fit" x=".08" y=".14" width=".84" height=".36" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="cloth" />
         <feConvolveMatrix in="fit" x=".2" y=".58" width=".29" height=".31" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="far" />
         <feConvolveMatrix in="fit" x=".49" y=".58" width=".31" height=".35" order="3" kernelMatrix="1 2 1 2 18 2 1 2 1" result="near" />
-        <feMerge result="dressed"><feMergeNode in="SourceGraphic" /><feMergeNode in="cloth" /><feMergeNode in="far" /><feMergeNode in="near" /></feMerge>
+        <feMerge result="dressed"><feMergeNode in="SourceGraphic" />{crown && <feMergeNode in="crown" />}<feMergeNode in="cloth" /><feMergeNode in="far" /><feMergeNode in="near" /></feMerge>
         {transparent && <AthleteOutline />}
       </filter>
     </svg>
