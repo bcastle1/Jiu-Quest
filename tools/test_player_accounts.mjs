@@ -165,6 +165,15 @@ try {
     await board.locator('tbody').waitFor();
     assert.equal(await board.locator('tbody tr').count(), 10);
     assert.equal(await mine.count(), 0);
+    await page.evaluate(() => document.fonts.ready);
+    const first = await top.locator('tr').first().boundingBox();
+    const nav = await page.locator('.bottom-nav').boundingBox();
+    const visibleBottom = width === 390 ? nav.y : page.viewportSize().height;
+    assert.ok(first.y >= 0 && first.y + first.height <= visibleBottom, 'First standing is visible before scrolling');
+    const panel = await board.boundingBox();
+    const cards = await page.locator('.showcase-strip').boundingBox();
+    const gap = cards.y - (panel.y + panel.height);
+    assert.ok(gap >= 0 && gap < 24, 'Fighter cards sit directly below the leaderboard');
     await board.scrollIntoViewIfNeeded();
     const preset = board.locator('tr[data-place="1"] .leaderboard-face > img');
     const custom = board.locator('tr[data-place="2"] .leaderboard-face');

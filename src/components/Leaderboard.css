@@ -1,5 +1,4 @@
 .leaderboard {
-  grid-column: 1 / -1;
   min-width: 0;
   container-type: inline-size;
   padding: 1rem 1rem .65rem;
@@ -302,7 +301,7 @@ body:has(.score-breakdown[open]) { overflow: hidden; }
 .leaderboard details[open] { padding-bottom: .5rem; }
 
 @media (max-width: 760px) {
-  .leaderboard { order: 3; padding: .85rem .7rem .45rem; }
+  .leaderboard { padding: .85rem .7rem .45rem; }
 }
 @container (width < 42rem) {
   .leaderboard-detail, .leaderboard-heading > button span { display: none; }
