@@ -84,6 +84,7 @@
 .leaderboard-score {
   color: var(--gold-strong);
   font: 700 1.28rem / 1.1 var(--display);
+  white-space: nowrap;
 }
 .leaderboard button.leaderboard-score {
   display: inline-flex;
@@ -96,7 +97,6 @@
   background: var(--jq-gold-wash);
   border: 1px solid #e8c27a55;
   border-radius: var(--jq-r-row);
-  overflow-wrap: anywhere;
 }
 .leaderboard-score svg { flex: none; }
 .leaderboard button.leaderboard-score:hover {
@@ -303,11 +303,13 @@ body:has(.score-breakdown[open]) { overflow: hidden; }
 @media (max-width: 760px) {
   .leaderboard { padding: .85rem .7rem .45rem; }
 }
+@container (width < 52rem) {
+  .leaderboard :is(th, td) { padding-inline: .35rem; }
+}
 @container (width < 42rem) {
   .leaderboard-detail, .leaderboard-heading > button span { display: none; }
   .leaderboard-heading { gap: .55rem; }
   .leaderboard-heading > button { width: var(--jq-tap); flex: none; }
-  .leaderboard :is(th, td) { padding: .5rem .35rem; }
   .leaderboard :is(th, td):first-child { width: 2.7rem; }
   .leaderboard th[scope="row"] { width: auto; }
   .leaderboard-fighter { gap: .55rem; }
