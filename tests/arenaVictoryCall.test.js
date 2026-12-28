@@ -77,16 +77,37 @@ test('the device reads each promotion and stops blue before announcing purple', 
   const purple = 'Congratulations! You’ve earned your Purple Belt!';
   const stopBlue = say(blue);
   stats.calls[0].onstart();
+  stats.calls[0].onend();
+  const awarded = stats.calls[1];
+  assert.deepEqual(stats.calls.map(line => [line.text, line.pitch, line.rate]), [
+    ['Congratulations!', 1.16, 1.14], ['You’ve earned your Blue Belt!', 1.08, 1.06],
+  ]);
+  awarded.onstart();
   const stopPurple = say(purple);
-  assert.deepEqual(stats.calls.map(line => line.text), [blue, purple]);
-  assert.equal(stats.calls[1].voice, localVoice);
+  assert.equal(awarded.onend, null);
   assert.equal(stats.cancels, 1);
   stopBlue();
-  stats.calls[1].onstart();
-  stats.calls[1].onend();
+  stats.calls[2].onstart();
+  stats.calls[2].onend();
+  assert.equal(stats.calls[3].voice, localVoice);
+  assert.equal(stats.calls.slice(2).map(line => line.text).join(' '), purple);
+  stats.calls[3].onstart();
+  stats.calls[3].onend();
   stopPurple();
   assert.equal(stats.cancels, 1);
   assert.equal(stats.plays, 0);
+});
+
+test('closing during the cheer cannot trigger a late award phrase', () => {
+  const { stats, host } = device([localVoice]);
+  const stop = playAnnouncement(null, 'Congratulations! You’ve earned your Brown Belt!', true, assert.fail, host);
+  const cheer = stats.calls[0];
+  cheer.onstart();
+  const lateEnd = cheer.onend;
+  stop();
+  lateEnd();
+  assert.equal(stats.cancels, 1);
+  assert.equal(stats.calls.length, 1);
 });
 
 test('a stripe with no enumerated voices uses the browser default and reports unavailable speech', () => {
@@ -95,8 +116,9 @@ test('a stripe with no enumerated voices uses the browser default and reports un
   const say = () => playAnnouncement(null, title, true, () => stats.blocked++, host);
   const stop = say();
   assert.equal(stats.calls[0].lang, 'en-US');
-  assert.equal(stats.calls[0].text, title);
-  stats.calls[0].onerror();
+  stats.calls[0].onend();
+  assert.equal(stats.calls.map(line => line.text).join(' '), title);
+  stats.calls[1].onerror();
   stop();
   assert.equal(stats.blocked, 1);
   delete host.speechSynthesis;

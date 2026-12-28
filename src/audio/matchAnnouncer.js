@@ -14,6 +14,16 @@ export function saveAnnouncerSetting(enabled) {
 // Cancel that call before queueing the next one on the same device.
 const activeCalls = new WeakMap();
 
+// Lift the opening cheer, then slow slightly so the new rank lands clearly.
+function promotionPhrases(title) {
+  const split = title.indexOf('! ');
+  if (split < 0) return [{ text: title }];
+  return [
+    { text: title.slice(0, split + 1), pitch: 1.16, rate: 1.14 },
+    { text: title.slice(split + 2), pitch: 1.08, rate: 1.06 },
+  ];
+}
+
 // A user can mute, replay, or leave the Arena while the device is still
 // loading voices. Stop the request as well as anything already playing.
 export function playAnnouncement(audio, text, useDevice, onBlocked, host = window, following = []) {
@@ -70,6 +80,35 @@ export function playAnnouncement(audio, text, useDevice, onBlocked, host = windo
     playPart(0);
   }
 
+  function speakPart(voice, parts, index) {
+    if (!active) return;
+    try {
+      const part = parts[index];
+      const line = new host.SpeechSynthesisUtterance(part.text);
+      speech = line;
+      if (voice) line.voice = voice;
+      line.lang = voice?.lang ?? 'en-US';
+      if (part.pitch) line.pitch = part.pitch;
+      if (part.rate) line.rate = part.rate;
+      line.onstart = stopWaiting;
+      line.onend = () => {
+        if (speech !== line) return;
+        stopWaiting();
+        speech = null;
+        if (index + 1 < parts.length) speakPart(voice, parts, index + 1);
+      };
+      line.onerror = () => {
+        if (speech !== line) return;
+        speech = null;
+        playRecording();
+      };
+      timer = setTimeout(playRecording, 3000);
+      synth.speak(line);
+    } catch {
+      playRecording();
+    }
+  }
+
   function speak() {
     if (!active || recordings || speech) return;
     try {
@@ -82,14 +121,7 @@ export function playAnnouncement(audio, text, useDevice, onBlocked, host = windo
       // enumerate voices can still read it with their default English voice.
       if (!voice && audio) return playRecording();
       stopWaiting();
-      speech = new host.SpeechSynthesisUtterance(text);
-      if (voice) speech.voice = voice;
-      speech.lang = voice?.lang ?? 'en-US';
-      speech.onstart = stopWaiting;
-      speech.onend = () => { stopWaiting(); speech = null; };
-      speech.onerror = () => { speech = null; playRecording(); };
-      timer = setTimeout(playRecording, 3000);
-      synth.speak(speech);
+      speakPart(voice, audio ? [{ text }] : promotionPhrases(text), 0);
     } catch {
       playRecording();
     }

@@ -16,8 +16,8 @@ const move = allMoves.find(item => item.id === 'hip-toss');
 const fighter = { id: 'test', name: 'Alex', look: 'unreal', athleteFace: 'dean', giTop: '#b61f2b', giPants: '#b61f2b' };
 let browser;
 
-// Never use a real device voice. Hold each sentence open until the app cancels
-// it, so even a slow render tests closing a promotion while it is speaking.
+// Complete the opening phrase asynchronously. Hold the award open until the
+// app cancels it, without using a device voice or generating any audio.
 function installTestVoice() {
   const calls = window.promotionCalls = [];
   const voice = { name: 'Test voice', default: true, localService: true, lang: 'en-US' };
@@ -29,9 +29,18 @@ function installTestVoice() {
     getVoices() { return [voice]; }
     get speaking() { return Boolean(current); }
     speak(utterance) {
-      calls.push(['speak', utterance.text]);
+      if (current) calls.push(['overlap', current.text, utterance.text]);
+      calls.push(['speak', utterance.text, utterance.pitch, utterance.rate]);
       current = utterance;
       utterance.onstart?.();
+      if (utterance.text === 'Congratulations!') {
+        setTimeout(() => {
+          if (current !== utterance) return;
+          current = null;
+          calls.push(['end', utterance.text]);
+          utterance.onend?.();
+        }, 0);
+      }
     }
     cancel() {
       if (current) calls.push(['cancel', current.text]);
@@ -117,10 +126,17 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
   const announcer = controls('Promotion announcer');
   const expectedCalls = [];
   async function checkVoice(...changes) {
-    expectedCalls.push(...changes);
+    for (const [action, title] of changes) {
+      const awardText = title.replace(/^Congratulations! /, '');
+      if (action === 'speak') {
+        expectedCalls.push(['speak', 'Congratulations!', 1.16, 1.14], ['end', 'Congratulations!'],
+          ['speak', awardText, 1.08, 1.06]);
+      } else expectedCalls.push(['cancel', awardText]);
+    }
     if (changes.length) await page.waitForFunction(count => window.promotionCalls.length >= count,
       expectedCalls.length, { timeout: 5000 });
-    assert.deepEqual(await page.evaluate(() => window.promotionCalls), expectedCalls, 'Promotion speech order');
+    assert.deepEqual(await page.evaluate(() => window.promotionCalls), expectedCalls,
+      'The intro finishes before the award, with the expected pitch and rate and no overlapping speech');
     assert.equal(await dialog.locator('audio[src], audio source[src]').count(), 0, 'No recorded promotion audio');
   }
   const perform = page.getByRole('button', { name: 'Perform Technique', exact: true });
