@@ -16,7 +16,10 @@ const references = [
   ['clinch', 'guillotine-defense', false],
 ];
 
+const seatedGuard = opponentWins => ({ slug: 'hook-sweep', seated: true, end: false, opponentWins });
+
 export function positionPose(state) {
+  if (getPositionForSide(state) === 'open-guard-top') return seatedGuard(true);
   for (const side of ['fighter', 'opponent']) {
     const role = getPositionForSide(state, side);
     const reference = references.find(([from]) => from === role);
@@ -35,7 +38,7 @@ export function exchangePoses(previous, { start, end, move, startedFrom, actorIs
   // The Hook Sweep setup keeps the opponent standing. Only play the
   // sweep itself if the player selects and wins it on a later exchange.
   if (move.id === 'arena-sit-guard') {
-    return { openingPose, endPose: { slug: 'hook-sweep', seated: true, end: false, opponentWins: !actorIsPlayer } };
+    return { openingPose, endPose: seatedGuard(!actorIsPlayer) };
   }
   // Hip Toss stops before side control. Headlock Escape 2 demonstrates a
   // different finish. Settle into the actual pin recorded by the chart.

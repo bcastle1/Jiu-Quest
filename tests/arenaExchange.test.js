@@ -143,6 +143,7 @@ test('voluntary changes preserve the right roles, cost one exchange and leave fa
   const cases = [
     ['standing', 'arena-sit-guard', 'open-guard-bottom', 'arena-sweep'],
     ['open-guard-bottom', 'arena-stand-up', 'standing', 'arena-sit-guard'],
+    ['open-guard-top', 'arena-yield-guard', 'guard-top', 'arena-pass'],
     ['mount-top', 'arena-slide-side', 'side-top', 'arena-mount'],
     ['mount-top', 'arena-pull-guard', 'guard-bottom', 'arena-sweep'],
     ['mount-top', 'arena-yield-guard', 'guard-top', 'arena-pass'],
@@ -197,8 +198,40 @@ test('sitting defends the standing exchange and opens only the sweeps the player
   assert.deepEqual(choices(unlockedMoves), [hook.id, ankles.id, 'arena-stand-up']);
   const sweep = submit(seated, hook, { ...options, unlockedMoves });
   assert.equal(sweep.position, 'open-guard-top');
+  assert.deepEqual(playerOptions(sweep, unlockedMoves, arenaMoves).map(m => m.id), ['arena-pass', 'arena-yield-guard']);
   assert.deepEqual(sweep.result.openingPose, seated.result.endPose);
   assert.equal(sweep.result.finished, false);
+});
+
+test('a standing player can enter or pass seated guard even with a learned pass', () => {
+  const current = start('open-guard-top');
+  const toss = byId('hip-toss'), drag = byId('black-leg-drag'), hook = byId('hook-sweep');
+  const arenaMoves = [toss, drag, hook];
+  const unlockedMoves = [toss];
+  const [pass, enter] = playerOptions(current, unlockedMoves, arenaMoves);
+  assert.equal(pass.id, 'arena-pass');
+  assert.equal(enter.id, 'arena-yield-guard');
+  assert.deepEqual(playerOptions(current, [drag], arenaMoves), [drag, pass, enter]);
+  assert.deepEqual(playerOptions(current, [toss], [hook]), [], 'disabled lessons cannot start a new match');
+  const play = (action, difficulty) => settleExchange({ ...current, npc: { ...npc, difficulty } },
+    { ...turn, arenaMoves, unlockedMoves, action });
+  for (const [action, to] of [[enter, 'guard-top'], [pass, 'side-top']]) {
+    const after = play(action, 42);
+    assert.deepEqual(after.result.end, createArenaState(to));
+    assert.equal(after.result.openingPose.seated, true);
+    assert.equal(after.result.openingPose.opponentWins, true);
+    assert.equal(after.result.opponentMoveId, hook.id);
+    assert.equal(after.result.actorIsPlayer, true);
+    assert.equal(after.round, 2);
+    assert.equal(after.active, true);
+    assert.equal(after.result.finished, false);
+    assert.equal(after.result.playerScore.trainingBonus, 0);
+  }
+  assert.equal(play(enter, 60).position, 'guard-top');
+  const countered = play(pass, 60);
+  assert.equal(countered.result.move.id, hook.id);
+  assert.equal(countered.position, 'open-guard-bottom');
+  assert.equal(countered.topSide, 'opponent');
 });
 
 test('standing up uses normal transition scoring and reopens standing moves without restarting', () => {

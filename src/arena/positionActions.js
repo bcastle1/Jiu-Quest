@@ -10,8 +10,14 @@ function action(id, name, starts, category, endsIn) {
   };
 }
 
+const pass = action('pass', 'Pass to Side Control', ['guard-top', 'open-guard-top', 'half-guard-top', 'guard-side-top'], 'pass', 'side-top');
+const openGuardPass = {
+  ...pass, name: 'Pass Guard to Side Mount',
+  scenario: 'Try to get past their legs and secure side control. They can counter with a sweep.',
+};
+
 const actions = [
-  action('pass', 'Pass to Side Control', ['guard-top', 'open-guard-top', 'half-guard-top', 'guard-side-top'], 'pass', 'side-top'),
+  pass,
   action('mount', 'Advance to Mount', ['side-top', 'headlock-top'], 'transition', 'mount-top'),
   action('recover', 'Recover Guard', ['side-bottom', 'mount-bottom', 'half-guard-bottom', 'headlock', 'guard-side-bottom'], 'escape', 'guard-bottom'),
   action('sweep', 'Sweep to Top', ['guard-bottom', 'open-guard-bottom'], 'sweep', 'guard-top'),
@@ -48,7 +54,7 @@ const switches = [
     'Give up full mount and keep top control.'),
   defensiveSwitch('pull-guard', 'Pull into Your Guard', ['mount-top', 'side-top'], 'guard-bottom',
     'Give up the pin to attack from your back.'),
-  defensiveSwitch('yield-guard', 'Enter Their Guard', ['mount-top', 'side-top'], 'guard-top',
+  defensiveSwitch('yield-guard', 'Enter Their Guard', ['mount-top', 'side-top', 'open-guard-top'], 'guard-top',
     'Stay on top and let them close guard around you.'),
   defensiveSwitch('half-bottom', 'Switch to Half Guard', ['guard-bottom'], 'half-guard-bottom',
     'Release one leg and keep the other trapped.'),
@@ -100,9 +106,14 @@ export function arenaRoutes(current, side, arenaMoves, {
       if (threat && canExecuteArenaMove(move, current, side, threat)) append(move, threat);
     }
   }
-  // A new match still requires an unlocked starter. The full chart also
-  // includes routes used by less experienced players and lower-belt rivals.
-  if (current.round > 1 && (side === 'opponent' || current.active)) {
+  // A standing player can always try the basic pass alongside learned passes.
+  // Position Start still needs an unlocked Arena move. Later exchanges keep
+  // working even if the player has no usable lessons left.
+  const continuing = current.active && current.round > 1;
+  if (side === 'fighter' && from === 'open-guard-top'
+      && (continuing || unlockedMoves.some(move => arenaMoves.includes(move)))) {
+    append(openGuardPass, null);
+  } else if (current.round > 1 && (side === 'opponent' || current.active)) {
     const basic = actions.find(move => startsFrom(move, from));
     const needed = needsContinuation(routes, from);
     if (basic && (needed || includeConditional)) append(basic, null, !needed);

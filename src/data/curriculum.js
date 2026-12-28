@@ -367,7 +367,10 @@ export const allMoves = [...starterMoves, ...moves];
 export const promotionPaths = Object.fromEntries(BELTS.slice(1).map(belt => [
   belt, moves.filter(move => move.belt === belt && !move.preview && hasRotoEdgeAnimation(move)).map(move => move.id),
 ]));
-export const trainingStartPositions = [...new Set(moves.filter(move => !move.preview).flatMap(move => move.starts))];
+// The standing player can enter or pass seated guard before learning a leg drag.
+export const trainingStartPositions = [...new Set([
+  ...moves.filter(move => !move.preview).flatMap(move => move.starts), 'open-guard-top',
+])];
 
 export const beltMoveCount = (belt) => moves.filter((move) => move.belt === belt && !move.preview).length;
 

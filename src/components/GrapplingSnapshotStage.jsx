@@ -119,7 +119,8 @@ function ArenaPair({ pose, pair, heldFrame, ...props }) {
 function PositionPicture(props) {
   const { state } = props;
   const [status, setStatus] = useState('loading');
-  if (!state.result?.endPose?.seated || status === 'error') return <ClassicPositionPicture {...props} />;
+  const pose = state.result ? state.result.endPose : positionPose(state);
+  if (!pose?.seated || status === 'error') return <ClassicPositionPicture {...props} />;
   const snapshot = getArenaSnapshot(state);
   return <figure className="grappling-snapshot-stage arena-pair" data-picture="reference"
     data-position={snapshot.key} data-ready={status}

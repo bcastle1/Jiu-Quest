@@ -125,6 +125,32 @@ async function checkGroundSwitches(mobile) {
   await page.close();
 }
 
+async function checkStandingOverGuard(mobile) {
+  const { page, press, button, move, record, capture, verifyPosition, play, errors } = await openArena(mobile, {
+    'hip-toss': 5,
+  });
+  await page.getByLabel('Your starting position').selectOption({ label: 'Standing over guard' });
+  await press(button('Position Start'));
+  await verifyPosition('open-guard-top');
+  assert.ok(await page.locator('.mat-window img[src$="/seated-guard.webp"]').evaluate(img => img.naturalWidth > 0));
+  const before = await record();
+  assert.equal(await move('arena-stand-up').count(), 0);
+  assert.equal(await move('arena-sit-guard').count(), 0);
+  assert.equal(await move('arena-pass').locator('span').textContent(), 'Pass Guard to Side Mount');
+  assert.equal(await move('arena-yield-guard').locator('span').textContent(), 'Enter Their Guard');
+  await capture('over-guard');
+  await play('arena-yield-guard', 'open-guard-top', 'guard-top');
+  assert.ok(await move('arena-half-top').isEnabled());
+  page.once('dialog', dialog => dialog.accept());
+  await press(button('Restart match'));
+  await verifyPosition('open-guard-top');
+  await play('arena-pass', 'open-guard-top', 'side-top');
+  assert.ok(await move('arena-mount').isEnabled());
+  assert.deepEqual(await record(), before);
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
 async function checkSeatedGuard(mobile) {
   const { page, press, button, move, record, capture, play, errors } = await openArena(mobile, {
     'double-leg-takedown': 5, 'hook-sweep': 5, 'double-ankle-sweep': 5,
@@ -170,7 +196,8 @@ try {
   for (const mobile of [false, true]) {
     await checkGroundSwitches(mobile);
     await checkSeatedGuard(mobile);
-    console.log('Arena defensive switches, seated guard, standing back up and Hook Sweep passed on ' + (mobile ? 'touch emulation.' : 'desktop.'));
+    await checkStandingOverGuard(mobile);
+    console.log('Arena defensive switches, both roles in seated guard, standing back up and Hook Sweep passed on ' + (mobile ? 'touch emulation.' : 'desktop.'));
   }
 } finally {
   await browser?.close();

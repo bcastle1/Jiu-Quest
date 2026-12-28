@@ -34,6 +34,8 @@ The game loads published settings on startup and checks for updates when a tab r
 
 ## Defensive position changes
 
+In **Arena**, select **Standing over guard** under **Your starting position** and choose **Position Start**. You can also reach this position with a successful Hook Sweep. **Enter Their Guard** keeps you on top inside closed guard. **Pass Guard to Side Mount** attempts to move past their legs into top side control. Both options cost one exchange. Entering guard has the defensive bonus and passing uses the normal pass weight.
+
 From **Standing Start**, choose **Sit to Open Guard**. On success, **Prepare Next Action** offers learned sweeps while the opponent is standing. Players with fewer than five clean reps can use **Train Hook Sweep** to practice the technique and return to the same match.
 
 **Stand Back Up** uses one exchange from bottom open guard against a standing opponent. It uses the standard transition weight of 88 without the defensive bonus. The opponent can still pass guard or counter the rise with a Double Leg Takedown or Mat Tackle if enabled. A successful return to standing continues the current match.
