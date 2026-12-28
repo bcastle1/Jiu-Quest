@@ -109,8 +109,8 @@ export function usePlayerAccount() {
         const latest = await accountRequest('session', {}, token);
         if (active.current !== queue || queue.dirty || latest.user.id !== user.id) return;
         if (latest.version > queue.version) enter({ ...latest, token }, false);
-        else if (latest.user.username !== user.username || latest.user.visibility !== user.visibility) {
-          // Privacy preferences can change on another device without a roster save.
+        else if (latest.user.username !== user.username || latest.user.visibility !== user.visibility || latest.user.email !== user.email) {
+          // Account details can change on another device without a roster save.
           setSession(current => current === session ? { ...current, user: latest.user } : current);
         }
       } catch (error) {
@@ -132,6 +132,14 @@ export function usePlayerAccount() {
       const result = await accountRequest('session', {}, session.token);
       enter({ ...result, token: session.token }, false);
     } else await session.queue.flush();
+  }
+
+  async function updateIdentity(action, body) {
+    const { user } = await accountRequest(action, body, session.token);
+    if (user?.id !== session.user.id) throw new Error('Couldn’t verify this account update. Please log in again.');
+    setSession(current => current?.queue === session.queue
+      ? { ...current, user, profileRevision: (current.profileRevision ?? 0) + 1 }
+      : current);
   }
 
   return {
@@ -162,12 +170,16 @@ export function usePlayerAccount() {
       leave(result.message);
       return result;
     },
-    async updateProfile(profile) {
-      const { user } = await accountRequest('profile', profile, session.token);
-      if (user?.id !== session.user.id) throw new Error('Couldn’t verify this account update. Please log in again.');
-      setSession(current => current?.queue === session.queue
-        ? { ...current, user, profileRevision: (current.profileRevision ?? 0) + 1 }
-        : current);
+    updateProfile: profile => updateIdentity('profile', profile),
+    startEmail: (email, currentPassword) => accountRequest('email-start', { email, currentPassword }, session.token),
+    confirmEmail: code => updateIdentity('email-confirm', { code }),
+    async deleteAccount(currentPassword, confirm) {
+      if (!currentPassword || confirm !== 'DELETE') throw new Error('Enter your current password and type DELETE.');
+      await session.queue.flush();
+      if (active.current !== session.queue) return;
+      const result = await accountRequest('delete-account', { currentPassword, confirm }, session.token);
+      if (result.deleted !== true) throw new Error('Couldn’t verify account deletion. Please try again.');
+      if (active.current === session.queue) leave('Account permanently deleted. You’re playing as a guest.');
     },
     async logout() {
       await session.queue.flush();

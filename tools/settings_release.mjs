@@ -25,6 +25,7 @@ if (process.argv.includes('--player-lifecycle') || process.argv.includes('--lead
     files.push({ file: 'lifecycle.sql', data: source('supabase/migrations/202612240002_player_lifecycle.sql') });
   }
   files.push({ file: 'leaderboard.sql', data: source('supabase/migrations/202612270001_leaderboard.sql') });
+  files.push({ file: 'account.sql', data: source('supabase/migrations/202612270002_account_settings.sql') });
   if (process.argv.includes('--check-leaderboard')) {
     const { playerProgress, loadState } = await import('../src/storage.js');
     files.push({ file: 'starter.json', data: JSON.stringify(playerProgress(loadState())) });

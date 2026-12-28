@@ -78,7 +78,7 @@ function fixture(responses = {}, configuration = {}, snapshot = {}) {
   const handler = playerHandler({ env, readSettings: async () => ({ snapshot }), async request(url, options) {
     const body = JSON.parse(options.body);
     const path = url.startsWith(env.SUPABASE_URL + '/') ? url.slice(env.SUPABASE_URL.length) : url;
-    const rpc = path === '/rest/v1/rpc/jq_game';
+    const rpc = path === '/rest/v1/rpc/jq_account';
     const route = rpc ? body.action : path;
     if (url === mailEndpoint) {
       assert.ok(new Headers(options.headers).get('Authorization') === 'Bearer ' + env.RESEND_API_KEY);
@@ -410,18 +410,82 @@ test('real addresses require explicit opt-in, and private Auth aliases can never
   const token = random();
   const responses = { session, profile: { user: { ...user, visibility: 'email' } } };
   const { send, calls } = fixture(responses);
-  const input = { username: '', visibility: 'email', email: 'ignored@example.invalid' };
+  const input = { username: '', visibility: 'email', displayEmail: email, email: 'ignored@example.invalid' };
   assert.equal((await send('profile', input, token)).status, 400);
   assert.ok(!calls.some(c => c.route === 'profile'));
   const confirm = { ...input, confirmEmail: true };
+  assert.equal((await send('profile', { ...confirm, displayEmail: 'old@example.invalid' }, token)).status, 400);
   assert.deepEqual((await send('profile', confirm, token)).body, responses.profile);
   assert.equal(calls.at(-1).input.email, undefined);
+  assert.equal(calls.at(-1).input.previousEmail, email);
   responses.session = { ...session, user: { ...user, username, email: alias } };
   assert.equal((await send('profile', { ...confirm, username }, token)).status, 400);
   responses.profile = { user: { ...responses.session.user, visibility: 'hidden' } };
   const result = await send('profile', { username, visibility: 'hidden' }, token);
   assert.equal(result.body.user.username, username);
   assert.ok(!JSON.stringify(result).includes(alias));
+});
+
+test('an address change requires a password, sends one code and accepts only the session-bound destination', async () => {
+  const token = random();
+  const next = 'new@example.invalid';
+  const responses = { session, [loginPath]: upstream, 'email-start': { send: true },
+    [mailEndpoint]: { id: randomUUID() }, 'email-confirm': { id: user.id, email: next },
+    [updatePath]: { ...upstream.user, email: next } };
+  const { send, calls } = fixture(responses, mailEnabled);
+  const body = { currentPassword: password, email: next, id: randomUUID() };
+  assert.equal((await send('email-start', body)).status, 401);
+  assert.equal((await send('email-start', { ...body, currentPassword: '' }, token)).status, 400);
+  for (const value of [email, alias, 'bad address', 'user@domain.com,other@example.invalid']) {
+    assert.equal((await send('email-start', { ...body, email: value }, token)).status, 400);
+  }
+  assert.ok(!calls.some(c => c.route === mailEndpoint));
+  const first = await send('email-start', body, token);
+  const message = calls.at(-1).input;
+  const code = message.text.split('\n').find(line => /^\d{8}$/.test(line));
+  assert.ok(code && message.html.includes(code));
+  assert.deepEqual(message.to, [next]);
+  assert.ok(!JSON.stringify(first).includes(code));
+  const codeHash = digest('change:' + token + ':' + code);
+  assert.deepEqual(calls.at(-2).input, { hash: digest(token), id: user.id, email: next, codeHash });
+  for (const invalid of ['bad', '1234567', '123456789', 12345678]) {
+    assert.equal((await send('email-confirm', { code: invalid }, token)).status, 400);
+  }
+  responses.session = { ...session, user: { ...user, email: next } };
+  const confirmed = await send('email-confirm', { code, id: randomUUID(), email: 'attacker@example.invalid' }, token);
+  assert.deepEqual(confirmed.body, { user: responses.session.user });
+  assert.deepEqual(calls.at(-3).input, { hash: digest(token), codeHash });
+  assert.deepEqual(calls.at(-2), { route: updatePath, method: 'PUT', input: { email: next, email_confirm: true } });
+  responses['email-confirm'] = { invalid: true };
+  assert.equal((await send('email-confirm', { code }, token)).status, 400);
+  assert.equal(calls.filter(c => c.route === updatePath).length, 1);
+  responses.session = session;
+  responses['email-start'] = { send: false };
+  assert.deepEqual(await send('email-start', body, token), first);
+  assert.equal(calls.filter(c => c.route === mailEndpoint).length, 1);
+});
+
+test('self deletion requires explicit confirmation and the active owner password, ignoring supplied IDs', async () => {
+  const token = random();
+  const body = { currentPassword: password, confirm: 'DELETE', id: randomUUID() };
+  const responses = { session, [loginPath]: upstream, login: { denied: true }, 'delete-account': { deleted: true } };
+  const { send, calls } = fixture(responses);
+  assert.equal((await send('delete-account', body)).status, 401);
+  for (const confirm of ['', null, 'delete', 'DELETE ']) {
+    assert.equal((await send('delete-account', { ...body, confirm }, token)).status, 400);
+  }
+  assert.equal(calls.length, 0);
+  responses[loginPath] = Response.json({ error_code: 'invalid_credentials' }, { status: 400 });
+  assert.equal((await send('delete-account', body, token)).status, 400);
+  assert.deepEqual(calls.at(-1).input, { email, valid: false });
+  responses[loginPath] = { user: { id: randomUUID() } };
+  assert.equal((await send('delete-account', body, token)).status, 401);
+  assert.ok(!calls.some(c => c.route === 'delete-account'));
+  responses[loginPath] = upstream;
+  assert.deepEqual((await send('delete-account', body, token)).body, { deleted: true });
+  assert.deepEqual(calls.at(-1).input, { hash: digest(token), id: user.id, confirm: 'DELETE' });
+  responses['delete-account'] = { denied: true };
+  assert.equal((await send('delete-account', body, token)).status, 401);
 });
 
 test('malformed saves never reach the database, but six saved fighters plus Gus fit', async () => {

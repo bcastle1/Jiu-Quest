@@ -26,6 +26,22 @@ export async function sendPlayerMail(env, request, to, kind, link) {
     <p style="color:#b9c5d0;font-size:14px">${note}</p>
     <p style="color:#b9c5d0;font-size:13px">If the button doesn’t work, copy this link into your browser.</p>
     <a href="${link}" style="color:#f4cb7d;font-size:13px;word-break:break-all">${link}</a></div>`;
+  return deliver(env, request, to, subject, text, html);
+}
+
+export async function sendAddressCode(env, request, to, code) {
+  if (!hasPlayerMailer(env) || env.PLAYER_EMAIL_PAUSED === 'true' || !/^[0-9]{8}$/.test(code)) throw new Error('mail');
+  const subject = 'Confirm your new JiuQuest email';
+  const intro = 'Enter this code in the JiuQuest account window where you requested the change.';
+  const note = 'This code expires in 10 minutes. Never share it. If you did not request this change, ignore this message.';
+  const text = [intro, code, note, 'JiuQuest · jiuquest.com'].join('\n\n');
+  const html = `<div style="max-width:520px;margin:auto;background:#101923;padding:28px;color:#edf2f7;font:16px/1.55 Arial,sans-serif">
+    <h1 style="font-size:24px">${subject}</h1><p>${intro}</p>
+    <p style="font-size:30px;letter-spacing:4px;color:#f4cb7d">${code}</p><p>${note}</p></div>`;
+  return deliver(env, request, to, subject, text, html);
+}
+
+async function deliver(env, request, to, subject, text, html) {
   try {
     const response = await request('https://api.resend.com/emails', {
       method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000),

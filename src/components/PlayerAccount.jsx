@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CloudAlert, KeyRound, LogIn, LogOut, UserRoundCheck, UserRoundPlus } from 'lucide-react';
+import { CloudAlert, KeyRound, LogIn, LogOut, Mail, Trash2, UserRoundCheck, UserRoundPlus } from 'lucide-react';
 import './PlayerAccount.css';
 
 const registrationIntro = 'Save your fighters, training progress and match records across devices.';
 const usernameHint = 'Use 3–24 letters, numbers, underscores or hyphens. Start with a letter or number.';
+const joinedDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
 const screens = {
   login: ['Log in', 'Log in', 'Pick up your roster and training progress on any device.'],
   emailRegister: ['Create account', 'Send confirmation link', registrationIntro],
@@ -16,6 +17,9 @@ const screens = {
   change: ['Change password', 'Update password'],
   account: ['Player account'],
   profile: ['Username & leaderboard', 'Save changes'],
+  emailStart: ['Account email', 'Send confirmation code'],
+  emailConfirm: ['Verify your email', 'Confirm email'],
+  deleteAccount: ['Delete account', 'Permanently delete account'],
 };
 
 export default function PlayerAccount({ account, Modal }) {
@@ -24,6 +28,7 @@ export default function PlayerAccount({ account, Modal }) {
   const [view, setView] = useState(null);
   const [identifier, setIdentifier] = useState('');
   const [visibility, setVisibility] = useState('hidden');
+  const [pendingEmail, setPendingEmail] = useState('');
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -40,6 +45,7 @@ export default function PlayerAccount({ account, Modal }) {
   const linkPassword = ['signup', 'reset', 'invite'].includes(page);
   const newPassword = page === 'register' || page === 'change' || linkPassword;
   const playerName = user?.username || user?.email;
+  const joined = Date.parse(user?.createdAt);
   const changingName = page === 'profile' && identifier.trim() !== (user?.username ?? '');
   const showEmail = visibility === 'email' && Boolean(user?.email);
   const Icon = syncError ? CloudAlert : user ? UserRoundCheck : LogIn;
@@ -118,9 +124,25 @@ export default function PlayerAccount({ account, Modal }) {
         }
         await account.updateProfile({
           username: address, visibility, confirmEmail: data.has('confirmEmail'),
+          ...(showEmail && { displayEmail: user.email }),
           ...(changingName && { currentPassword: data.get('current') }),
         });
         show('account', 'Account updated.');
+      } else if (page === 'emailStart') {
+        const email = data.get('email').trim();
+        if (email.toLowerCase() === user.email?.toLowerCase()) throw new Error('Enter a different email address.');
+        const result = await account.startEmail(email, data.get('current'));
+        setPendingEmail(email);
+        show('emailConfirm', result.message);
+      } else if (page === 'emailConfirm') {
+        const code = data.get('code').trim();
+        if (!/^[0-9]{8}$/.test(code)) throw new Error('Enter the 8-digit code from your email.');
+        await account.confirmEmail(code);
+        setPendingEmail('');
+        show('account', 'Email updated.');
+      } else if (page === 'deleteAccount') {
+        await account.deleteAccount(data.get('current'), data.get('confirm'));
+        show(null);
       } else if (linkPassword) {
         const result = await account.resetPassword(password);
         show('login', result?.message || 'Password reset. Log in with your new password.');
@@ -159,6 +181,7 @@ export default function PlayerAccount({ account, Modal }) {
           {page === 'account' && user && <>
             <p className="account-address">{playerName}</p>
             {user.username && user.email && <p>{user.email}</p>}
+            {Number.isFinite(joined) && <p>Joined <time dateTime={user.createdAt}>{joinedDate.format(joined)}</time></p>}
             {syncError ? <>
               <p className="form-error" role="alert">{syncError}</p>
               <button type="button" className="primary-button" disabled={pending} onClick={() => run(() => account.retry())}>Retry sync</button>
@@ -166,9 +189,40 @@ export default function PlayerAccount({ account, Modal }) {
             <button autoFocus type="button" className="secondary-button" disabled={pending} onClick={() => show('profile')}>
               <UserRoundCheck size={17} /> Username &amp; leaderboard
             </button>
+            <button type="button" className="secondary-button" disabled={pending || !canEmail}
+              onClick={() => show(pendingEmail ? 'emailConfirm' : 'emailStart')}>
+              <Mail size={17} /> {user.email ? 'Change email' : 'Add email'}
+            </button>
+            {!canEmail && <small>Email changes are temporarily unavailable.</small>}
             <button type="button" className="secondary-button" disabled={pending} onClick={() => show('change')}>
               <KeyRound size={17} /> Change password
             </button>
+          </>}
+          {page === 'emailStart' && user && <>
+            <p>After confirmation, use the new address for login and password resets. Other devices will be logged out. Your email stays off the leaderboard unless you choose to show it.</p>
+            <label>New email address
+              <input autoFocus required type="email" name="email" autoComplete="email" autoCapitalize="none"
+                spellCheck={false} maxLength={254} defaultValue={pendingEmail} disabled={pending} />
+            </label>
+            <label>Current password
+              <input required type="password" name="current" autoComplete="current-password" disabled={pending} />
+            </label>
+          </>}
+          {page === 'emailConfirm' && <>
+            <p>Check <strong>{pendingEmail}</strong> for your confirmation code.</p>
+            <label>8-digit confirmation code
+              <input autoFocus required type="text" inputMode="numeric" name="code" autoComplete="one-time-code"
+                maxLength={8} disabled={pending} />
+            </label>
+          </>}
+          {page === 'deleteAccount' && <>
+            <p className="account-delete-warning">This permanently deletes the account for <strong>{playerName}</strong> and all its fighters, training progress, match history and leaderboard points. This cannot be undone.</p>
+            <label>Current password
+              <input autoFocus required type="password" name="current" autoComplete="current-password" disabled={pending} />
+            </label>
+            <label>Type DELETE to confirm
+              <input required type="text" name="confirm" autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={pending} />
+            </label>
           </>}
           {page === 'profile' && user && <>
             <label>Username
@@ -195,7 +249,7 @@ export default function PlayerAccount({ account, Modal }) {
             {showEmail && <>
               <p className="account-public-warning">Anyone visiting JiuQuest will be able to see {user.email} when you rank.</p>
               {user.visibility !== 'email' && <label className="account-public-confirm">
-                <input type="checkbox" name="confirmEmail" required disabled={pending} />
+                <input key={user.email} type="checkbox" name="confirmEmail" required disabled={pending} />
                 I agree to show my email address publicly.
               </label>}
             </>}
@@ -214,7 +268,7 @@ export default function PlayerAccount({ account, Modal }) {
           </label>}
           {registering && <small id="account-name-hint">
             {needsEmail ? 'We’ll email you a link to confirm your address and set your password.' :
-              usernameHint + ' Save your password. Username accounts have no email reset.'}
+              usernameHint + ' Add an email in Account to enable password resets.'}
           </small>}
           {page === 'change' && <label>Current password
             <input autoFocus type="password" name="current" autoComplete="current-password" required />
@@ -237,7 +291,7 @@ export default function PlayerAccount({ account, Modal }) {
               ' Your email stays private unless you choose to show it in Account.'}
           </p>}
           {error && <p className="form-error" role="alert">{error}</p>}
-          {action && <button type="submit" className="primary-button" disabled={pending}>
+          {action && <button type="submit" className={page === 'deleteAccount' ? 'secondary-button account-delete' : 'primary-button'} disabled={pending}>
             {page === 'login' && <LogIn size={18} />}
             {pending ? 'Please wait…' : action}
           </button>}
@@ -247,10 +301,14 @@ export default function PlayerAccount({ account, Modal }) {
           </div>}
           {(page === 'forgot' || registering) &&
             <button type="button" className="account-link" disabled={pending} onClick={() => show('login')}>Back to login</button>}
-          {(page === 'change' || page === 'profile') && !forced &&
+          {page === 'emailConfirm' &&
+            <button type="button" className="account-link" disabled={pending} onClick={() => show('emailStart')}>Request another code or change address</button>}
+          {['change', 'profile', 'emailStart', 'emailConfirm', 'deleteAccount'].includes(page) && !forced &&
             <button type="button" className="account-link" disabled={pending} onClick={() => show('account')}>Back to account</button>}
           {(page === 'account' || (forced && page === 'change')) &&
             <button type="button" className="account-link" disabled={pending} onClick={logout}><LogOut size={17} /> Log out</button>}
+          {page === 'account' && <button type="button" className="account-link account-delete" disabled={pending}
+            onClick={() => show('deleteAccount')}><Trash2 size={17} /> Delete account</button>}
         </form>
       </Modal>, host)}
   </>;

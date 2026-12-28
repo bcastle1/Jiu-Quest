@@ -88,6 +88,14 @@
 .app-shell.jq-game .player-account p { margin: 0; overflow-wrap: anywhere; }
 .app-shell.jq-game .player-account .account-address { color: #fff; font-size: 1.05rem; }
 .app-shell.jq-game .player-account .account-notice { color: var(--jq-jade); }
+.app-shell.jq-game .player-account .account-delete-warning,
+.app-shell.jq-game .player-account button.account-delete { color: #ffadb5; }
+.app-shell.jq-game .player-account button.account-delete[type="submit"] {
+  background: #4a1621;
+  border-color: #dc7584;
+  color: #fff2f4;
+}
+.app-shell.jq-game .player-account .account-link.account-delete { border-top: 1px solid var(--line); }
 .app-shell.jq-game .player-account label { display: grid; gap: .3rem; color: #e0e6ed; }
 .app-shell.jq-game .player-account :is(input, select) { min-width: 0; min-height: 44px; font-size: 1rem; }
 .app-shell.jq-game .player-account select { width: 100%; }

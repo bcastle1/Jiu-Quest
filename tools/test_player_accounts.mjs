@@ -1,7 +1,7 @@
 // Exercise the real game against a local player API fixture. No accounts,
 // emails or saves leave this browser test.
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { defaultLeaderboardWeights as weights } from '../src/leaderboardWeights.js';
@@ -22,10 +22,10 @@ try {
     const email = 'player7@example.invalid';
     const signup = randomUUID() + '.' + randomBytes(32).toString('hex');
     const reset = randomBytes(32).toString('hex');
-    const session = { user: { id: randomUUID(), username: 'player7', visibility: 'username' }, version: 0,
+    const session = { user: { id: randomUUID(), username: 'player7', visibility: 'username', createdAt: '2025-03-18T12:00:00Z' }, version: 0,
       progress: null, token: randomBytes(32).toString('hex') };
     const place = width === 390 ? 11 : 7;
-    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    const page = await browser.newPage({ viewport: { width, height: 800 }, locale: 'en-US', timezoneId: 'UTC' });
     page.setDefaultTimeout(15000);
     page.setDefaultNavigationTimeout(120000);
     const errors = [];
@@ -33,6 +33,7 @@ try {
     await page.addInitScript(() => localStorage.setItem('jiuquest:v1',
       JSON.stringify({ adminSettings: { music: { enabled: false } } })));
     let registered = false, accepted = false, mail = false;
+    let pendingEmail;
     await page.route('**/*', route => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
@@ -41,7 +42,7 @@ try {
       if (path !== '/api/players') return route.continue();
       const body = req.postDataJSON();
       const respond = json => route.fulfill({ json });
-      const signedIn = req.headers().authorization === 'Bearer ' + session.token;
+      const signedIn = registered && req.headers().authorization === 'Bearer ' + session.token;
       if (body.action === 'status') return respond({ enabled: true, emailPaused: !mail, emailDelivery: mail });
       if (body.action === 'leaderboard') {
         const rows = Array.from({ length: 11 }, (_, index) => ({
@@ -53,9 +54,26 @@ try {
         return respond({ leaders: rows.slice(0, 10), self: signedIn ? self : null, weights });
       }
       if (body.action === 'profile' && signedIn &&
-          (body.username === session.user.username || body.currentPassword === password)) {
+          (body.username === session.user.username || body.currentPassword === password) &&
+          (body.visibility !== 'email' || (session.user.email && body.displayEmail === session.user.email && body.confirmEmail === true))) {
         session.user = { ...session.user, username: body.username, visibility: body.visibility };
         return respond({ user: session.user });
+      }
+      if (body.action === 'email-start' && signedIn && mail && body.currentPassword === password) {
+        // A leading zero must survive entry and submission.
+        pendingEmail = { address: body.email, code: '0' + randomInt(1000000, 10000000) };
+        return respond({ message: 'Enter the code from your email.' });
+      }
+      if (body.action === 'email-confirm' && signedIn && pendingEmail) {
+        if (body.code !== pendingEmail.code) return route.fulfill({ status: 400, json: { message: 'Invalid confirmation code.' } });
+        session.user = { ...session.user, email: pendingEmail.address,
+          visibility: session.user.visibility === 'email' ? 'hidden' : session.user.visibility };
+        pendingEmail = null;
+        return respond({ user: session.user });
+      }
+      if (body.action === 'delete-account' && signedIn && body.confirm === 'DELETE' && body.currentPassword === password) {
+        registered = false;
+        return respond({ deleted: true });
       }
       if (mail && body.email === email && !('password' in body)) {
         if (body.action === 'register') return respond({ message: 'Check your email to confirm your account.' });
@@ -117,6 +135,8 @@ try {
     await bar.getByRole('button', { name: 'Account', exact: true }).click();
     assert.equal(await join.count(), 0);
     await form.getByText('player7', { exact: true }).waitFor();
+    await form.getByText('Joined March 18, 2025').waitFor();
+    assert.equal(await form.getByRole('button', { name: 'Add email' }).isDisabled(), true);
     const profile = form.getByRole('button', { name: 'Username & leaderboard' });
     const visibility = form.locator('select[name="visibility"]');
     await profile.click();
@@ -166,8 +186,56 @@ try {
       await submit();
       await form.getByText(/Password updated/).waitFor();
     }
+    await page.goto(url + '?test=account', { waitUntil: 'domcontentloaded' });
+    await bar.getByRole('button', { name: 'Login', exact: true }).click();
+    await field('username').fill('champion7');
+    await field('password').fill(password);
+    await submit();
+    await bar.getByRole('button', { name: 'Account', exact: true }).click();
+    await form.getByText('Joined March 18, 2025').waitFor();
+    async function updateEmail(action, address) {
+      const previous = session.user.email;
+      await form.getByRole('button', { name: action, exact: true }).click();
+      await field('email').fill(address);
+      await field('current').fill(password);
+      await submit();
+      await field('code').waitFor();
+      assert.equal(pendingEmail.address, address);
+      await field('code').fill('99999999');
+      await submit();
+      await form.getByRole('alert').waitFor();
+      assert.equal(session.user.email, previous);
+      await field('code').fill(pendingEmail.code);
+      await submit();
+      await form.getByText('Email updated.').waitFor();
+      await form.getByText(address, { exact: true }).waitFor();
+      await mine.getByText('Gus', { exact: true }).waitFor();
+      await mine.locator('.leaderboard-player').waitFor({ state: 'detached' });
+    }
+    const addedEmail = 'champion7@example.invalid';
+    await updateEmail('Add email', addedEmail);
+    await profile.click();
+    await visibility.selectOption('email');
+    assert.equal(await field('confirmEmail').evaluate(input => input.required && !input.checked), true);
+    await field('confirmEmail').check();
+    await submit();
+    await mine.getByText(addedEmail, { exact: true }).waitFor();
+    await updateEmail('Change email', 'updated7@example.invalid');
+    await form.getByRole('button', { name: 'Delete account', exact: true }).click();
+    await field('current').fill(password);
+    await field('confirm').fill('DELET');
+    await submit();
+    await form.getByRole('alert').waitFor();
+    assert.equal(registered, true);
+    await field('confirm').fill('DELETE');
+    await form.getByRole('button', { name: 'Permanently delete account' }).click();
+    await join.waitFor();
+    assert.equal(registered, false);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('jiuquest:session:v1')), null);
+    await board.locator('tbody').waitFor();
+    assert.equal(await mine.count(), 0);
     assert.deepEqual(errors, []);
-    console.log('Signup, login, leaderboard, username, visibility, logout, invite and reset passed at ' + width + 'px');
+    console.log('Signup, login, leaderboard, profile, join date, email verification, deletion, logout, invite and reset passed at ' + width + 'px');
     await page.close();
   }
 } finally {

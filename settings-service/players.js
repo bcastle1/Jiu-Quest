@@ -1,6 +1,6 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { origins, signedIn } from './handler.js';
-import { hasPlayerMailer, sendPlayerMail } from './playerMail.js';
+import { hasPlayerMailer, sendAddressCode, sendPlayerMail } from './playerMail.js';
 import { leaderboardStats, validRecord } from './leaderboard.js';
 import { storedLeaderboardWeights } from '../src/leaderboardWeights.js';
 
@@ -86,7 +86,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
       return { ok: result.ok, data };
     }
     async function rpc(action, payload) {
-      const { ok, data } = await call('/rest/v1/rpc/jq_game', { action, payload });
+      const { ok, data } = await call('/rest/v1/rpc/jq_account', { action, payload });
       if (!ok || !isObject(data)) throw new Error('unavailable');
       return data;
     }
@@ -99,6 +99,19 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
     const taken = () => error(409, 'That username is taken. Choose another or log in.');
     const accountResponse = result => reply(200, { ...result, user: playerIdentity(result.user), ...mail });
     const inactive = () => error(409, 'This player is unavailable. Refresh the player list and try again.');
+    async function verifyPassword(user, password) {
+      if (typeof password !== 'string' || !password || Buffer.byteLength(password) > 256) {
+        return () => error(400, 'Enter your current password.');
+      }
+      await limited('login', ip, 60, 300);
+      const { ok, data } = await call('/auth/v1/token?grant_type=password', { email: user.email, password });
+      if (!ok && data.error_code === 'invalid_credentials') {
+        await rpc('login', { email: user.email, valid: false });
+        return () => error(400, 'Check your current password.');
+      }
+      if (!ok || data.user?.id !== user.id) return denied;
+      return null;
+    }
     async function findPlayer(email) {
       const { players } = await rpc('admin-list', { page: 1, search: email });
       return players.find(player => player.email === email);
@@ -268,6 +281,50 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
 
       if (!token) return denied();
       const hash = digest(token);
+      if (action === 'email-start' || action === 'delete-account') {
+        const deleting = action === 'delete-account';
+        const email = emailAddress(input.email);
+        if (deleting && input.confirm !== 'DELETE') return error(400, 'Type DELETE to confirm permanent deletion.');
+        if (!deleting && !mail.emailDelivery) return error(503, 'Email changes are temporarily unavailable.');
+        if (!deleting && !email) return error(400, 'Enter a valid email address.');
+        const { user } = await rpc('session', { hash });
+        if (!user || user.mustChangePassword) return denied();
+        if (!deleting && email === user.email) return error(400, 'Enter a different email address.');
+        const failure = await verifyPassword(user, input.currentPassword);
+        if (failure) return failure();
+        if (deleting) {
+          const result = await rpc(action, { hash, id: user.id, confirm: input.confirm });
+          if (!result.deleted) return denied();
+          return reply(200, { deleted: true });
+        }
+        await limited(action, ip, 15, 900);
+        await limited('email-owner', user.id, 5, 900);
+        await limited('email-target', email, 3, 900);
+        const code = String(randomInt(100000000)).padStart(8, '0');
+        const result = await rpc(action, { hash, id: user.id, email, codeHash: digest('change:' + token + ':' + code) });
+        if (result.denied) return denied();
+        if (result.send === true) await sendAddressCode(env, request, email, code);
+        return reply(200, { message: 'If this address is available, a confirmation code will arrive by email. It expires in 10 minutes.' });
+      }
+      if (action === 'email-confirm') {
+        const invalid = () => error(400, 'Invalid or expired code. Check the code or request a new one.');
+        if (typeof input.code !== 'string' || !/^\d{8}$/.test(input.code)) return invalid();
+        await limited(action, ip, 60, 300);
+        // Only the address from the single-use, session-bound challenge can
+        // become the verified login. Ignore all client-supplied IDs and addresses.
+        const target = await rpc(action, { hash, codeHash: digest('change:' + token + ':' + input.code) });
+        if (target.denied) return denied();
+        if (!uuid(target.id) || !emailAddress(target.email)) return invalid();
+        const { ok, data } = await call('/auth/v1/admin/users/' + target.id, {
+          email: target.email, email_confirm: true,
+        }, 'PUT');
+        if (!ok || data.id !== target.id || data.email !== target.email || !data.email_confirmed_at) {
+          return error(409, 'Couldn’t confirm this address. Please check your account and request a new code.');
+        }
+        const { user } = await rpc('session', { hash });
+        if (user?.id !== target.id || user.email !== target.email) return denied();
+        return reply(200, { user: playerIdentity(user) });
+      }
       if (action === 'profile') {
         const { visibility, currentPassword } = input;
         if (typeof input.username !== 'string' || !['hidden', 'email', 'username'].includes(visibility)) return reply(400);
@@ -277,24 +334,16 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         const { user } = await rpc('session', { hash });
         if (!user || user.mustChangePassword) return denied();
         if (!username && (user.username || visibility === 'username')) return error(400, usernameHint);
-        if (visibility === 'email' && (!emailAddress(user.email) ||
+        if (visibility === 'email' && (!emailAddress(user.email) || input.displayEmail !== user.email ||
             (user.visibility !== 'email' && input.confirmEmail !== true))) {
           return error(400, 'Confirm that you want your email shown publicly.');
         }
         if (username !== (user.username ?? '')) {
-          if (!currentPassword || typeof currentPassword !== 'string' || Buffer.byteLength(currentPassword) > 256) {
-            return error(400, 'Enter your current password to change your username.');
-          }
-          await limited('login', ip, 60, 300);
-          const result = await call('/auth/v1/token?grant_type=password', { email: user.email, password: currentPassword });
-          if (!result.ok && result.data.error_code === 'invalid_credentials') {
-            await rpc('login', { email: user.email, valid: false });
-            return error(400, 'Check your current password.');
-          }
-          if (!result.ok || result.data.user?.id !== user.id) return denied();
+          const failure = await verifyPassword(user, currentPassword);
+          if (failure) return failure();
         }
         const result = await rpc(action, { hash, username, visibility, previous: user.username ?? '',
-          confirmEmail: input.confirmEmail === true });
+          ...(visibility === 'email' && { previousEmail: user.email }), confirmEmail: input.confirmEmail === true });
         if (result.taken) return taken();
         if (result.conflict) return error(409, 'Account changed on another device. Log in again.');
         if (!result.user || result.user.id !== user.id) return denied();
@@ -305,13 +354,8 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
           Buffer.byteLength(input.currentPassword) > 256 || password === input.currentPassword) return error(400, 'Choose a different password.');
         const { user } = await rpc('session', { hash });
         if (!user) return denied();
-        await limited('login', ip, 60, 300);
-        const { ok, data } = await call('/auth/v1/token?grant_type=password', { email: user.email, password: input.currentPassword });
-        if (!ok && data.error_code === 'invalid_credentials') {
-          await rpc('login', { email: user.email, valid: false });
-          return error(400, 'Check your current password.');
-        }
-        if (!ok || data.user?.id !== user.id) return denied();
+        const failure = await verifyPassword(user, input.currentPassword);
+        if (failure) return failure();
         return await change(user.id, password);
       }
       if (!['save','session','logout'].includes(action)) return reply(400);

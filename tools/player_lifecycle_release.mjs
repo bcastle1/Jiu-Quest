@@ -38,6 +38,8 @@ async function upgrade() {
     console.log('Player lifecycle migration ready.');
     stage = 'leaderboard migration';
     await sql.unsafe(readFileSync('leaderboard.sql', 'utf8')).simple();
+    stage = 'account settings migration';
+    await sql.unsafe(readFileSync('account.sql', 'utf8')).simple();
     stage = 'historical scores';
     // Recalculate in small batches without touching progress or logging a
     // roster. A newer live save wins if a player trains during this build.
@@ -54,11 +56,11 @@ async function upgrade() {
       }
     }
     stage = 'leaderboard checks';
-    const [test] = await sql`select public.jq_game('leaderboard',
+    const [test] = await sql`select public.jq_account('leaderboard',
       ${sql.json({ weights: defaultLeaderboardWeights })}) as board,
-      not has_function_privilege('anon', 'public.jq_game(text,jsonb)', 'execute') and
-      not has_function_privilege('authenticated', 'public.jq_game(text,jsonb)', 'execute') and
-      has_function_privilege('service_role', 'public.jq_game(text,jsonb)', 'execute') as restricted`;
+      not has_function_privilege('anon', 'public.jq_account(text,jsonb)', 'execute') and
+      not has_function_privilege('authenticated', 'public.jq_account(text,jsonb)', 'execute') and
+      has_function_privilege('service_role', 'public.jq_account(text,jsonb)', 'execute') as restricted`;
     check(test.restricted && test.board.self === null && test.board.leaders.length <= 10 &&
       test.board.leaders.every((row, i) => row.place === i + 1 && Number.isSafeInteger(row.score) &&
         !row.name?.endsWith('@players.jiuquest.invalid')));
@@ -116,11 +118,12 @@ async function upgrade() {
       const original = 'jqtest_' + random().slice(0, 17);
       const username = 'jqtest_' + random().slice(0, 17);
       const email = original + '@tests.jiuquest.invalid';
+      const replacement = 'jqnew_' + random() + '@tests.jiuquest.invalid';
       const identity = byEmail ? { email } : { username: original };
       const password = random();
       const name = byEmail ? email : original;
       stage = 'profile preflight';
-      check(!await lookup(name) && !await lookup(username));
+      check(!await lookup(name) && !await lookup(username) && !await lookup(replacement));
       let id;
       try {
         stage = byEmail ? 'email account' : 'username registration';
@@ -131,6 +134,7 @@ async function upgrade() {
         } else await call('register', { ...identity, password });
         const player = await call('login', { ...identity, password });
         id = player.user.id;
+        check(Number.isFinite(Date.parse(player.user.createdAt)));
         const { token } = player;
         stage = 'starter score';
         const progress = JSON.parse(readFileSync('starter.json', 'utf8'));
@@ -145,7 +149,7 @@ async function upgrade() {
         if (byEmail) {
           check((await call('login', { email, password })).user.id === id);
           await call('profile', { username, visibility: 'email' }, token, 400);
-          await call('profile', { username, visibility: 'email', confirmEmail: true }, token);
+          await call('profile', { username, visibility: 'email', displayEmail: email, confirmEmail: true }, token);
           check((await self()).name === email);
         } else await call('login', { ...identity, password }, null, 401);
         stage = 'hidden profile and Legendary win';
@@ -157,19 +161,48 @@ async function upgrade() {
         await call('save', { version: 1, progress }, token);
         const final = await self();
         check(final.name === null && final.score === 35 && final.matches === 1 && final.wins === 1);
+        stage = 'request email change';
+        if (byEmail) await call('profile', { username, visibility: 'email', displayEmail: email, confirmEmail: true }, token);
+        Object.assign(env, { PLAYER_EMAIL_PAUSED: 'false', RESEND_API_KEY: random(), PLAYER_EMAIL_FROM: 'accounts@jiuquest.com' });
+        await call('email-start', { currentPassword: password, email: replacement }, token);
+        const message = outbox.shift();
+        check(message?.to[0] === replacement && !outbox.length);
+        const verification = message.text.split('\n').find(line => /^\d{8}$/.test(line));
+        check(verification && message.html.includes(verification));
+        stage = 'verify changed address';
+        const updated = await call('email-confirm', { code: verification }, token);
+        check(updated.user.email === replacement && updated.user.id === id && (await self()).name === null);
+        await call('email-confirm', { code: verification }, token, 400);
+        await call('session', {}, next.token, 401);
+        stage = 'check sign-in after email change';
+        check((await call('login', { email: replacement, password })).user.id === id);
+        check((await call('login', { username, password })).version === 2);
+        if (byEmail) await call('login', { email, password }, null, 401);
+        stage = 'change password';
+        const fresh = random();
+        await call('change', { currentPassword: password, password: fresh }, token);
+        await call('session', {}, token, 401);
+        const changed = await call('login', { username, password: fresh });
+        check(changed.user.id === id && changed.user.createdAt === player.user.createdAt);
+        stage = 'owner deletion';
+        const confirmation = { currentPassword: fresh, confirm: 'DELETE' };
+        await call('delete-account', { ...confirmation, confirm: '' }, changed.token, 400);
+        check((await call('delete-account', confirmation, changed.token)).deleted);
+        await call('session', {}, changed.token, 401);
+        check(!await lookup(replacement) && !await lookup(username));
       } finally {
         const previous = stage;
         stage = 'profile test cleanup';
-        const test = await lookup(name) || (!byEmail && await lookup(username));
+        const test = await lookup(name) || (!byEmail && await lookup(username)) || await lookup(replacement);
         if (test) {
           check(!id || test.id === id);
           await call('admin-archive', { id: test.id }, admin);
           await call('admin-delete', { id: test.id, confirm: test.email || test.username }, admin);
-          check(!await lookup(name) && !await lookup(username));
+          check(!await lookup(name) && !await lookup(username) && !await lookup(replacement));
         }
         stage = previous;
       }
-      console.log('Verified ' + (byEmail ? 'email' : 'username') + ' profile, score and cleanup.');
+      console.log('Verified ' + (byEmail ? 'email' : 'username') + ' profile, score, email, password, owner deletion and cleanup.');
     }
     return;
   }
