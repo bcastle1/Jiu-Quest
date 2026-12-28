@@ -1,5 +1,6 @@
 export const minRivalDifficulty = 20;
 export const maxRivalDifficulty = 98;
+export const rivalLossStep = 10;
 
 const npcBeltBase = { white: 42, blue: 58, purple: 70, brown: 80, black: 90 };
 
@@ -15,4 +16,9 @@ export function rivalWinCredit(npc) {
   const difficulty = guest && npc.difficulty === undefined ? npcBaseDifficulty(npc) : npc.difficulty;
   return Number.isInteger(difficulty) && difficulty >= minRivalDifficulty && difficulty <= maxRivalDifficulty
     ? difficulty - minRivalDifficulty : 0;
+}
+
+// Each loss earns whole steps on its own, with no carry between opponents.
+export function rivalLossCredit(npc) {
+  return Math.floor(rivalWinCredit(npc) / rivalLossStep);
 }

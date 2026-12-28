@@ -39,7 +39,7 @@ if (standings || usernameSchema || queryOnly || process.argv.includes('--usernam
     files.push({ file: 'portraits.sql', data: source('supabase/migrations/202612270003_leaderboard_portraits.sql') });
   }
   if (standings || queryOnly) {
-    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612280009_rival_win_bonus.sql') });
+    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612280010_rival_loss_bonus.sql') });
   }
   if (usernameSchema) {
     files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });

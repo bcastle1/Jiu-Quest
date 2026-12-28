@@ -92,39 +92,43 @@ async function checkArena(width) {
   }
 
   await opponent.selectOption(rivals[1].id);
-  await check(83, 'Easy', 88, 20);
+  await check(83, 'Easy', 88, 26);
   await mode('Traditional');
-  await check(83, 'Traditional', 93, 20);
+  await check(83, 'Traditional', 93, 28);
   await mode('Legendary');
-  await check(83, 'Legendary', 98, 20);
+  await check(83, 'Legendary', 98, 30);
   await opponent.selectOption(rivals[0].id);
-  await check(20, 'Legendary', 35, 20);
+  await check(20, 'Legendary', 35, 24);
   await opponent.selectOption(rivals[1].id);
-  await check(83, 'Legendary', 98, 20);
+  await check(83, 'Legendary', 98, 30);
 
-  const custom = { ...defaults, match: 40, win: 8, traditional: 12, legendary: 19, rivalDifficulty: 20 };
+  const custom = { ...defaults, match: 40, win: 8, traditional: 12, legendary: 19, rivalDifficulty: 20,
+    lossTraditional: 3, lossLegendary: 7, lossRival: 2 };
+  const disabledLoss = { lossTraditional: 0, lossLegendary: 0, lossRival: 0 };
   await publish({ version: 2, leaderboardWeights: custom });
-  await check(83, 'Legendary', 1327, 40);
+  await check(83, 'Legendary', 1327, 59);
   await mode('Traditional');
+  await check(83, 'Traditional', 1320, 55);
+  await publish({ version: 3, leaderboardWeights: { ...custom, ...disabledLoss } });
   await check(83, 'Traditional', 1320, 40);
-  await publish({ version: 3, leaderboardWeights: { ...custom, match: 0, rivalDifficulty: 0 } });
+  await publish({ version: 4, leaderboardWeights: { ...custom, ...disabledLoss, match: 0, rivalDifficulty: 0 } });
   await check(83, 'Traditional', 20, 0);
   await mode('Easy');
   await check(83, 'Easy', 8, 0);
-  await publish({ version: 4, leaderboardWeights: { ...defaults, match: 0, win: 0, rivalDifficulty: 0 } });
+  await publish({ version: 5, leaderboardWeights: { ...defaults, ...disabledLoss, match: 0, win: 0, rivalDifficulty: 0 } });
   await check(83, 'Easy', 0, 0);
-  await publish({ version: 5, leaderboardWeights: defaults });
-  await check(83, 'Easy', 88, 20);
+  await publish({ version: 6, leaderboardWeights: defaults });
+  await check(83, 'Easy', 88, 26);
 
   await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
   await page.locator('.arena-roles').waitFor();
   await publish({ rivalVersion: 2, rivals: [rivals[0], { ...rivals[1], difficulty: 98 }] });
-  await check(83, 'Easy', 88, 20);
+  await check(83, 'Easy', 88, 26);
   await mode('Traditional');
-  await check(83, 'Traditional', 93, 20);
+  await check(83, 'Traditional', 93, 28);
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Restart match', exact: true }).click();
-  await check(98, 'Traditional', 108, 20);
+  await check(98, 'Traditional', 108, 29);
   assert.deepEqual(errors, []);
   await context.close();
   console.log('Arena win and loss points, live weights, opponent changes and match restart passed at ' + width + 'px.');

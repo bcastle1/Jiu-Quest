@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, ListOrdered, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
 import { beltColors, beltLabels } from '../data/curriculum.js';
 import { leaderboardSize } from '../leaderboardWeights.js';
-import { minRivalDifficulty, rivalWinCredit } from '../rivalDifficulty.js';
+import { minRivalDifficulty, rivalLossStep, rivalWinCredit } from '../rivalDifficulty.js';
 import { accountRequest } from '../playerApi.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
 import { shavedCrownFace } from '../unreal/shavedCrown.js';
@@ -69,8 +69,9 @@ function CurrentRank({ belt, stripes }) {
 
 const scoreGroups = [
   ['Arena', {
-    match: 'Completed matches', win: 'All wins', traditional: 'Traditional bonus',
-    legendary: 'Legendary bonus', rivalDifficulty: 'Rival difficulty bonus',
+    match: 'Completed matches', win: 'All wins', traditional: 'Traditional wins',
+    legendary: 'Legendary wins', rivalDifficulty: 'Rival bonus on wins',
+    lossTraditional: 'Traditional losses', lossLegendary: 'Legendary losses', lossRival: 'Rival bonus on losses',
   }],
   ['Rank', { stripe: 'Earned stripes', belt: 'Belt promotions' }],
   ['Training', { rep: 'Clean reps', learned: 'Techniques learned', mastered: 'Techniques mastered' }],
@@ -125,8 +126,8 @@ function ScoreBreakdown({ row, weights, onClose }) {
             </dl>
           </div>
         ))}
-        <p>Rival difficulty counts the levels above {minRivalDifficulty} across all recorded wins.
-          This bonus stacks with the win and mode points.
+        <p>Rival bonuses count each level above {minRivalDifficulty} on a win and each full set of {rivalLossStep} levels
+          above {minRivalDifficulty} on a loss. These bonuses stack with match and mode points.
           Techniques earn bonuses at 5 and 50 reps. Starter credits are excluded.</p>
       </div>
       <div className="score-total">Total score <strong>{points(score)}</strong></div>
@@ -241,6 +242,10 @@ function ScoringGuide({ weights: w }) {
           <p>Each win earns <strong>{points(w.rivalDifficulty)}</strong> per rival difficulty level above {minRivalDifficulty}.
             Beating a difficulty 83 rival adds <strong>{points(rivalWinCredit({ difficulty: 83 }) * w.rivalDifficulty)}</strong>.
             Wins without a recorded rival difficulty earn no rival bonus.</p>
+          <p>A loss adds <strong>{points(w.lossTraditional)}</strong> on Traditional
+            or <strong>{points(w.lossLegendary)}</strong> on Legendary. In any mode, a loss also earns
+            <strong> {points(w.lossRival)}</strong> for every full {rivalLossStep} difficulty levels above {minRivalDifficulty}.
+            Older losses without these details earn only the match points.</p>
         </div>
         <div>
           <h3>Rank</h3>

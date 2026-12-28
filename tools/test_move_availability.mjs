@@ -359,42 +359,66 @@ async function device(mobile = false, fixture) {
 }
 
 async function checkRivalBonus() {
-  // A nine-factor save should keep its custom values when the bonus is introduced.
+  // A nine-factor save should keep its custom values when the bonuses are introduced.
   const legacy = { ...defaultLeaderboardWeights, belt: 650 };
-  delete legacy.rivalDifficulty;
+  for (const key of ['rivalDifficulty', 'lossTraditional', 'lossLegendary', 'lossRival']) delete legacy[key];
   published = { availability: {}, version: 0, leaderboardWeights: legacy };
   const { page, admin, publish } = await device();
   await admin();
-  const bonus = page.getByRole('spinbutton', { name: 'Rival bonus per level above 20', exact: true });
+  const rate = name => page.getByRole('spinbutton', { name, exact: true });
+  const bonus = rate('Rival bonus per level above 20');
+  const traditional = rate('Traditional loss extra');
+  const legendary = rate('Legendary loss extra');
+  const lossRival = rate('Loss bonus per 10 levels above 20');
   const publishButton = page.getByRole('button', { name: 'Publish changes' });
-  const preview = page.locator('.leaderboard-win-preview');
-  async function checkPreview(extra) {
-    const text = (await preview.textContent()).replace(/\s+/g, ' ');
-    for (const label of ['Difficulty 83 adds ' + extra + ' points', 'Easy ' + (25 + extra),
-      'Traditional ' + (30 + extra), 'Legendary ' + (35 + extra)]) {
-      assert.ok(text.includes(label), 'Win preview should show ' + label);
+  async function checkPreview(winExtra, losses) {
+    for (const [result, totals] of [['win', [25 + winExtra, 30 + winExtra, 35 + winExtra]], ['loss', losses]]) {
+      const preview = page.locator('.leaderboard-' + result + '-preview');
+      const extra = totals[0] - (result === 'win' ? 25 : 20);
+      assert.ok((await preview.locator('strong').textContent()).includes('Difficulty 83 adds ' + extra + ' points'));
+      assert.deepEqual(await preview.locator('span').allTextContents(),
+        ['Easy ' + totals[0], 'Traditional ' + totals[1], 'Legendary ' + totals[2]]);
     }
   }
-  assert.equal(await bonus.inputValue(), '1');
-  await checkPreview(63);
+  const rates = () => Promise.all([bonus, traditional, legendary, lossRival].map(field => field.inputValue()));
+  assert.deepEqual(await rates(), ['1', '2', '4', '1']);
+  await checkPreview(63, [26, 28, 30]);
   for (const invalid of ['', '-1', '1.5', '10001']) {
     await bonus.fill(invalid);
     assert.ok(await publishButton.isDisabled(), 'Reject invalid rival bonus: ' + invalid);
   }
   await bonus.fill('0');
   assert.ok(await publishButton.isEnabled(), 'Zero can disable the bonus');
+  const warning = page.locator('.leaderboard-match-preview').getByRole('status');
+  assert.match(await warning.innerText(), /some losses pay more than a win/);
+  await traditional.fill('5');
+  assert.ok(await publishButton.isDisabled(), 'Legendary losses must pay at least as much as Traditional');
+  await traditional.fill('0');
+  await legendary.fill('0');
+  for (const invalid of ['', '-1', '1.5', '10001']) {
+    await lossRival.fill(invalid);
+    assert.ok(await publishButton.isDisabled(), 'Reject invalid loss bonus: ' + invalid);
+  }
+  await lossRival.fill('0');
+  assert.ok(await publishButton.isEnabled(), 'All loss bonuses can be disabled');
+  assert.equal(await warning.count(), 0);
+  await checkPreview(0, [20, 20, 20]);
   await bonus.fill('3');
-  await checkPreview(189);
+  await legendary.fill('7');
+  await traditional.fill('3');
+  await lossRival.fill('2');
+  await checkPreview(189, [32, 35, 39]);
   assert.equal(published.version, 0);
   await publish();
-  assert.deepEqual(published.leaderboardWeights, { ...legacy, rivalDifficulty: 3 });
+  assert.deepEqual(published.leaderboardWeights,
+    { ...legacy, rivalDifficulty: 3, lossTraditional: 3, lossLegendary: 7, lossRival: 2 });
   await page.reload();
   await admin();
-  assert.equal(await bonus.inputValue(), '3');
-  await checkPreview(189);
+  assert.deepEqual(await rates(), ['3', '3', '7', '2']);
+  await checkPreview(189, [32, 35, 39]);
   await page.getByRole('button', { name: 'Restore scoring defaults' }).click();
-  assert.equal(await bonus.inputValue(), '1');
-  await checkPreview(63);
+  assert.deepEqual(await rates(), ['1', '2', '4', '1']);
+  await checkPreview(63, [26, 28, 30]);
   await publish();
   assert.deepEqual(published.leaderboardWeights, defaultLeaderboardWeights);
   await page.close();

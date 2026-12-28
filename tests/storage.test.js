@@ -111,6 +111,7 @@ test("Gus is selected on first visit with ten playable techniques and a credited
 
 const completed = (...paths) => Object.fromEntries(paths.flatMap(path => promotionPaths[path]).map(id => [id, 5]));
 const won = { finished: true, matchPlayerWins: true };
+const lostMatch = { finished: true, matchPlayerWins: false };
 const blueRival = { id: "rival-blue", belt: "blue" };
 const purpleRival = { id: "rival-purple", belt: "purple" };
 const winAgainst = (fighter, opponent) =>
@@ -176,6 +177,10 @@ test("guest rivals cover missing ranks without changing saved opponents or repla
   const choices = arenaOpponents(custom, getBeltStatus(fighter));
   assert.equal(choices.at(-1).belt, "blue");
   assert.equal(custom.length, 1);
+  const guest = choices.at(-1);
+  const lost = withMatchResult(fighter, lostMatch, "traditional", 1, promotionChallenge(fighter, guest), guest);
+  assert.equal(lost.rivalDifficultyLost, 3, "a Blue promotion guest fights at 58");
+  assert.equal(lost.earnedBelt, "white");
   const promoted = winAgainst(fighter, choices.at(-1));
   assert.equal(promoted.rivalDifficultyWon, 58 - 20);
   const purple = arenaOpponents(npcs, getBeltStatus(promoted)).at(-1);
@@ -271,7 +276,7 @@ test("Arena credit follows the configured weights, five-rep tiers and existing c
   assert.deepEqual([0, 120, 1000, 1001].map(n => matchPoints(n, weights)), [0, 0.6, 5, 5]);
 });
 
-test("finished matches count once per result, assigning difficulty only to known wins", () => {
+test("finished matches count once per result, assigning modes only to known results", () => {
   const start = createFighter({ wins: 2, losses: 1, matches: 3 });
   const win = { finished: true, matchPlayerWins: true };
   const loss = { finished: true, matchPlayerWins: false };
@@ -286,7 +291,9 @@ test("finished matches count once per result, assigning difficulty only to known
   const final = withMatchResult(hard, win, "legendary", 7);
   assert.deepEqual([final.matches, final.wins, final.losses], [8, 6, 2]);
   assert.deepEqual(final.winsByMode, { easy: 1, traditional: 1, legendary: 2 });
+  assert.deepEqual(final.lossesByMode, { easy: 0, traditional: 0, legendary: 1 });
   assert.equal(final.rivalDifficultyWon, 0, "historical wins without opponent ratings earn no rival bonus");
+  assert.equal(final.rivalDifficultyLost, 0, "losses without opponent ratings earn no rival bonus");
   const upload = playerProgress({ fighters: [final], selectedFighterId: final.id });
   assert.deepEqual(playerState(upload, loadState()).fighters[0], final);
 });
@@ -318,6 +325,47 @@ test("rival wins preserve the difficulty fought independently of Arena mode and 
   }
 });
 
+test("each loss earns whole difficulty steps for the actual opponent, separately from the mode", () => {
+  const state = loadState();
+  const [start] = state.fighters;
+  const none = { easy: 0, traditional: 0, legendary: 0 };
+  assert.deepEqual(start.lossesByMode, none);
+  assert.equal(start.rivalDifficultyLost, 0);
+  const rival = { ...state.npcs[0], difficulty: 29 };
+  const lose = (fighter, mode) => withMatchResult(fighter, lostMatch, mode, 1, null, rival);
+  const easy = lose(start, "easy");
+  assert.deepEqual(lose(start, "easy"), easy, "replaying the React updater is pure");
+  assert.deepEqual(start.lossesByMode, none);
+  const twice = lose(easy, "traditional");
+  assert.equal(twice.rivalDifficultyLost, 0, "partial steps never combine across matches");
+  rival.difficulty = 30;
+  const firstStep = lose(twice, "legendary");
+  assert.equal(firstStep.rivalDifficultyLost, 1);
+  rival.difficulty = 98;
+  for (const result of [{ ...lostMatch, finished: false }, { ...lostMatch, matchPlayerWins: null }]) {
+    assert.equal(withMatchResult(firstStep, result, "legendary", 1, null, rival), firstStep);
+  }
+  const max = lose(firstStep, "easy");
+  assert.equal(max.rivalDifficultyLost, 8);
+  rival.difficulty = 20;
+  const min = lose(max, "traditional");
+  assert.equal(min.rivalDifficultyLost, 8);
+  rival.difficulty = 59;
+  const other = lose(min, "unknown");
+  assert.equal(other.rivalDifficultyLost, 11);
+  const final = withMatchResult(other, won, "legendary", 2, null, rival);
+  assert.equal(final.losses, start.losses + 6);
+  assert.equal(final.rivalDifficultyWon, 39);
+  assert.deepEqual(final.winsByMode, { easy: 0, traditional: 0, legendary: 1 });
+  state.fighters[0] = final;
+  assert.ok(saveState(state).ok);
+  const upload = JSON.parse(JSON.stringify(playerProgress(state)));
+  for (const restored of [loadState(), playerState(upload, loadState())]) {
+    assert.deepEqual(restored.fighters.map(f => f.rivalDifficultyLost), [11, 0]);
+    assert.deepEqual(restored.fighters.map(f => f.lossesByMode), [{ easy: 2, traditional: 2, legendary: 1 }, none]);
+  }
+});
+
 test("missing or invalid rival difficulties never become bonus credit", () => {
   const fighter = createFighter({ wins: 8, matches: 8 });
   for (const opponent of [
@@ -327,6 +375,9 @@ test("missing or invalid rival difficulties never become bonus credit", () => {
     const after = withMatchResult(fighter, won, "traditional", 1, null, opponent);
     assert.equal(after.rivalDifficultyWon, 0);
     assert.equal(after.winsByMode.traditional, 1);
+    const lost = withMatchResult(fighter, lostMatch, "traditional", 1, null, opponent);
+    assert.equal(lost.rivalDifficultyLost, 0);
+    assert.equal(lost.lossesByMode.traditional, 1);
   }
   const device = loadState();
   for (const invalid of [-1, 1.2, "10", null, undefined, 79]) {
@@ -337,23 +388,49 @@ test("missing or invalid rival difficulties never become bonus credit", () => {
   }
 });
 
-test("legacy starters retain customization and historical wins without guessing mode", () => {
+test("restored loss bonuses cannot exceed the losses earned beyond the starter record", () => {
+  const device = loadState();
+  const roster = playerProgress(device);
+  const restore = (patch) => playerState({
+    ...roster, fighters: [{ ...roster.fighters[0], losses: 46, matches: 121, ...patch }],
+  }, device).fighters[0];
+  const none = { easy: 0, traditional: 0, legendary: 0 };
+  for (const invalid of [-1, 1.2, "1", null, undefined, 8]) {
+    const fighter = restore({ lossesByMode: { traditional: invalid }, rivalDifficultyLost: invalid });
+    assert.deepEqual(fighter.lossesByMode, none);
+    assert.equal(fighter.rivalDifficultyLost, 0);
+  }
+  assert.deepEqual(restore({ lossesByMode: { easy: 1, legendary: 1 } }).lossesByMode, none);
+  const starter = restore({ losses: 45, matches: 120, lossesByMode: { legendary: 1 }, rivalDifficultyLost: 1 });
+  assert.deepEqual(starter.lossesByMode, none);
+  assert.equal(starter.rivalDifficultyLost, 0);
+  const earned = restore({ lossesByMode: { legendary: 1 }, rivalDifficultyLost: 7 });
+  assert.deepEqual(earned.lossesByMode, { ...none, legendary: 1 });
+  assert.equal(earned.rivalDifficultyLost, 7);
+});
+
+test("legacy starters retain customization and historical results without guessing mode or rating", () => {
   const roster = playerProgress(loadState());
   const [gus, ryon] = roster.fighters;
   for (const f of roster.fighters) {
     delete f.starterCredit;
     delete f.winsByMode;
     delete f.rivalDifficultyWon;
+    delete f.lossesByMode;
+    delete f.rivalDifficultyLost;
   }
-  Object.assign(gus, { id: "legacy", name: "Renamed", matches: 121, wins: 76 });
+  Object.assign(gus, { id: "legacy", name: "Renamed", matches: 122, wins: 76, losses: 46 });
   ryon.name = "Custom";
   roster.selectedFighterId = gus.id;
   const state = playerState(roster, loadState());
   assert.deepEqual(state.fighters.map(f => f.starterCredit), ["gus", "ryon", "gus"]);
   assert.equal(state.fighters[0].name, "Renamed");
   assert.equal(state.fighters[0].wins, 76);
+  assert.equal(state.fighters[0].losses, 46);
   assert.deepEqual(state.fighters[0].winsByMode, { easy: 0, traditional: 0, legendary: 0 });
+  assert.deepEqual(state.fighters[0].lossesByMode, { easy: 0, traditional: 0, legendary: 0 });
   assert.deepEqual(state.fighters.map(fighter => fighter.rivalDifficultyWon), [0, 0, 0]);
+  assert.deepEqual(state.fighters.map(fighter => fighter.rivalDifficultyLost), [0, 0, 0]);
   assert.equal(starterCreditFor({ ...gus, matches: 0 }), undefined);
   assert.equal(starterCreditFor({ ...ryon, id: "other" }), undefined);
   assert.equal(starterCreditFor({ ...gus, progress: Object.fromEntries(allMoves.map(({ id }) => [id, 50])) }), undefined);
@@ -366,7 +443,10 @@ test("clearing progress removes starter credit and mode bonuses through reload a
   const gus = withMatchResult(state.fighters[0], win, "legendary", 1, null, state.npcs[0]);
   assert.equal(gus.winsByMode.legendary, 1);
   assert.equal(gus.rivalDifficultyWon, 22);
-  state.fighters[0] = { ...gus, ...clearedProgress() };
+  const lost = withMatchResult(gus, lostMatch, "legendary", 2, null, state.npcs[0]);
+  assert.equal(lost.rivalDifficultyLost, 2);
+  assert.equal(lost.lossesByMode.legendary, 1);
+  state.fighters[0] = { ...lost, ...clearedProgress() };
   assert.ok(saveState(state).ok);
   const [cleared] = loadState().fighters;
   assert.equal(cleared.starterCredit, "cleared");
@@ -374,11 +454,16 @@ test("clearing progress removes starter credit and mode bonuses through reload a
   assert.equal(getTrainingTotals(cleared).attempts, 0);
   assert.equal(cleared.matches, 0);
   assert.equal(cleared.rivalDifficultyWon, 0);
-  const first = withMatchResult(cleared, win, "traditional", 2, null, { difficulty: 52 });
+  assert.equal(cleared.rivalDifficultyLost, 0);
+  assert.deepEqual(cleared.lossesByMode, { easy: 0, traditional: 0, legendary: 0 });
+  const first = withMatchResult(cleared, win, "traditional", 3, null, { difficulty: 52 });
   assert.equal(first.rivalDifficultyWon, 32);
   assert.deepEqual(first.winsByMode, { easy: 0, traditional: 1, legendary: 0 });
   assert.equal(first.wins, 1);
   assert.equal(starterCreditFor({ ...first, ...starterCredits.gus }), "cleared");
+  const next = withMatchResult(first, lostMatch, "easy", 4, null, { difficulty: 52 });
+  assert.equal(next.rivalDifficultyLost, 3);
+  assert.deepEqual(next.lossesByMode, { easy: 1, traditional: 0, legendary: 0 });
 });
 
 test("a full old roster keeps every fighter and selection and gains Gus only once", () => {

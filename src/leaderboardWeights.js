@@ -1,9 +1,10 @@
-import { minRivalDifficulty } from './rivalDifficulty.js';
+import { minRivalDifficulty, rivalLossStep } from './rivalDifficulty.js';
 
 export const leaderboardSize = 25;
 
 export const defaultLeaderboardWeights = Object.freeze({
   belt: 500, stripe: 100, match: 20, win: 5, traditional: 5, legendary: 10, rivalDifficulty: 1,
+  lossTraditional: 2, lossLegendary: 4, lossRival: 1,
   rep: 1, learned: 15, mastered: 30,
 });
 
@@ -15,6 +16,9 @@ export const leaderboardLabels = Object.freeze({
   traditional: 'Traditional win extra',
   legendary: 'Legendary win extra',
   rivalDifficulty: `Rival bonus per level above ${minRivalDifficulty}`,
+  lossTraditional: 'Traditional loss extra',
+  lossLegendary: 'Legendary loss extra',
+  lossRival: `Loss bonus per ${rivalLossStep} levels above ${minRivalDifficulty}`,
   rep: 'Clean rep',
   learned: 'Technique learned',
   mastered: 'Technique mastered',
@@ -28,14 +32,23 @@ export function validLeaderboardWeights(weights) {
     && Object.keys(weights).length === keys.length
     && keys.every(key => Object.hasOwn(weights, key) && Number.isInteger(weights[key])
       && weights[key] >= 0 && weights[key] <= maxLeaderboardWeight)
-    && weights.traditional > 0 && weights.legendary > weights.traditional;
+    && weights.traditional > 0 && weights.legendary > weights.traditional
+    && weights.lossLegendary >= weights.lossTraditional;
 }
 
-// Nine-field saves predate the rival bonus. Keep all their other custom
-// values, and preserve the published rate when an older editor saves.
+// Keep custom rates from older saves and preserve new rates when an older
+// editor publishes. A partially supplied set of loss rates is invalid.
 export function completeLeaderboardWeights(weights, current = defaultLeaderboardWeights) {
-  if (weights && typeof weights === 'object' && !Array.isArray(weights) && !Object.hasOwn(weights, 'rivalDifficulty')) {
-    return { ...weights, rivalDifficulty: current.rivalDifficulty };
+  if (!weights || typeof weights !== 'object' || Array.isArray(weights)) return weights;
+  const missingWinRate = !Object.hasOwn(weights, 'rivalDifficulty');
+  const missingLossRates = ['lossTraditional', 'lossLegendary', 'lossRival'].every(key => !Object.hasOwn(weights, key));
+  if (missingWinRate || missingLossRates) {
+    const { rivalDifficulty, lossTraditional, lossLegendary, lossRival } = current;
+    return {
+      ...weights,
+      ...(missingWinRate && { rivalDifficulty }),
+      ...(missingLossRates && { lossTraditional, lossLegendary, lossRival }),
+    };
   }
   return weights;
 }

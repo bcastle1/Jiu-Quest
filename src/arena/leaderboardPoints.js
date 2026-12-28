@@ -1,16 +1,17 @@
 import { getBeltStatus, promotionChallenge } from '../beltProgress.js';
-import { rivalWinCredit } from '../rivalDifficulty.js';
+import { rivalLossCredit, rivalWinCredit } from '../rivalDifficulty.js';
 import { withMatchResult } from '../storage.js';
 
-// Each result pays once for playing. Only a win earns the other bonuses.
+// Both results include the match points. Only wins can earn promotions.
 export function arenaLeaderboardPoints(weights, opponent, mode, before, after) {
   const rival = rivalWinCredit(opponent) * weights.rivalDifficulty;
   const modeBonus = mode === 'traditional' || mode === 'legendary' ? weights[mode] : 0;
+  const lossMode = mode === 'legendary' ? weights.lossLegendary : mode === 'traditional' ? weights.lossTraditional : 0;
   const rank = after ? (after.promotions - before.promotions) * weights.belt
     + (after.earnedStripes - before.earnedStripes) * weights.stripe : 0;
   return {
     win: weights.match + weights.win + modeBonus + rival + rank,
-    loss: weights.match,
+    loss: weights.match + lossMode + rivalLossCredit(opponent) * weights.lossRival,
     rival, rank,
   };
 }

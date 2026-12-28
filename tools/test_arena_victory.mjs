@@ -79,15 +79,23 @@ async function run(mobile, playerWins, reduced = false) {
     return { opaque, image: sample.toDataURL() };
   });
   const outcome = page.locator('.arena-outcome');
+  // Use the existing three loss cases to verify each mode's earned points.
+  const mode = playerWins || (mobile && !reduced) ? 'easy' : reduced ? 'traditional' : 'legendary';
+  const lossesByMode = { easy: 0, traditional: 0, legendary: 0 };
+  const expectedRecord = playerWins ? [1, 1, 0, lossesByMode, 0] : [1, 0, 1, { ...lossesByMode, [mode]: 1 }, 7];
   const record = () => page.evaluate(id => {
-    const { matches, wins, losses } = JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f => f.id === id);
-    return [matches, wins, losses];
+    const { matches, wins, losses, lossesByMode, rivalDifficultyLost } =
+      JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f => f.id === id);
+    return [matches, wins, losses, lossesByMode, rivalDifficultyLost];
   }, fighter.id);
   await click(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena' }));
   await page.getByLabel('Your starting position').selectOption(playerWins ? 'mount-top' : 'mount-bottom');
+  if (mode !== 'easy') await click(page.getByRole('group', { name: 'Arena mode' })
+    .getByRole('button', { name: new RegExp('^' + mode + ' ', 'i') }));
   const projected = await page.locator(playerWins ? '.arena-win-points' : '.arena-loss-points').textContent();
-  assert.equal(projected, playerWins ? '+47' : '+20');
+  assert.equal(projected, playerWins ? '+47' : { easy: '+27', traditional: '+29', legendary: '+31' }[mode]);
   await press('Position Start');
+  assert.deepEqual(await record(), [0, 0, 0, lossesByMode, 0], 'Starting a match earns no loss credits');
   const move = playerWins ? finish : escape;
   await click(page.locator('.combat-moves button:enabled').filter({ has: page.getByText(move.name, { exact: true }) }));
   const cards = page.locator('.order-stack .order-card');
@@ -158,7 +166,7 @@ async function run(mobile, playerWins, reduced = false) {
   assert.deepEqual(await calls(), reduced ? [] : [callFile]);
   assert.equal(await picture.getByRole('button', { name: 'Match result' }).getAttribute('aria-pressed'), 'true');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  assert.deepEqual(await record(), playerWins ? [1, 1, 0] : [1, 0, 1]);
+  assert.deepEqual(await record(), expectedRecord);
   if (process.env.JIUQUEST_MAP_SCREENSHOTS) await victory.screenshot({ path: 'tmp/victory-' + label + '.png' });
 
   // Leave voice enabled so a spurious call on review would be heard.
@@ -196,7 +204,7 @@ async function run(mobile, playerWins, reduced = false) {
   await page.locator('.combat-moves button:enabled').first().waitFor();
   for (const node of [outcome, victory, picture]) assert.equal(await node.count(), 0);
   assert.deepEqual(await calls(), reduced ? [] : [callFile]);
-  assert.deepEqual(await record(), playerWins ? [1, 1, 0] : [1, 0, 1]);
+  assert.deepEqual(await record(), expectedRecord, 'Reviewing or restarting must not repay the match');
   assert.deepEqual(errors, []);
   console.log(label, winner.name, events.join(' → '));
   await page.close();

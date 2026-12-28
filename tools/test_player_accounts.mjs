@@ -18,9 +18,10 @@ const fighters = ['Mina', 'Gus', 'Leon', 'Marco', 'Rhea', 'Kira', 'Gus', 'Sora',
   ...Array.from({ length: 14 }, (_, index) => 'Challenger ' + (index + 12))];
 const zero = Object.fromEntries(Object.keys(weights).map(key => [key, 0]));
 const countsByFighter = [
-  // Two wins with recorded rival difficulty, plus earlier wins without a difficulty.
+  // Two wins and three losses (at 83, 90 and 20) have a recorded difficulty.
   { belt: 1, stripe: 3, match: 80, win: 40, traditional: 12, legendary: 8,
-    rivalDifficulty: (83 - 20) + (98 - 20), rep: 275, learned: 36, mastered: 2 },
+    rivalDifficulty: (83 - 20) + (98 - 20), lossTraditional: 2, lossLegendary: 1, lossRival: 6 + 7 + 0,
+    rep: 275, learned: 36, mastered: 2 },
   // Gus starts with two displayed stripes, but no points for the starter credit.
   { ...zero, match: 80, win: 40 },
   { ...zero, stripe: 3, match: 40, win: 22, rep: 140, learned: 27 },
@@ -275,16 +276,17 @@ try {
       await dialog.waitFor();
       await checkDialogFit(dialog);
       const factors = dialog.locator('[data-factor]');
-      assert.equal(await factors.count(), 10);
+      assert.equal(await factors.count(), 13);
       const rivalLabel = dialog.locator('[data-factor="rivalDifficulty"] dt');
       assert.ok(await rivalLabel.isVisible());
       assert.match(await rivalLabel.innerText(), /rival/i);
-      const arena = ['match', 'win', 'traditional', 'legendary', 'rivalDifficulty']
+      const arena = ['match', 'win', 'traditional', 'legendary', 'rivalDifficulty', 'lossTraditional', 'lossLegendary', 'lossRival']
         .reduce((sum, key) => sum + counts[key] * weights[key], 0);
       assert.equal(await dialog.locator('.score-group:has([data-factor="match"]) h3 span').textContent(),
         arena.toLocaleString('en-US') + ' points');
       for (const [key, weight] of Object.entries(weights)) {
         const line = dialog.locator('[data-factor="' + key + '"]');
+        assert.ok(await line.locator('dt').isVisible(), 'Show score label for ' + key);
         assert.equal(await line.locator('.score-math').innerText(), counts[key] + ' × ' + weight);
         assert.equal(await line.locator('.score-value').innerText(), (counts[key] * weight).toLocaleString('en-US'));
       }
@@ -332,11 +334,19 @@ try {
     assert.equal(await rank(4).locator('.leaderboard-belt i').count(), 3);
     await checkFighterProfile(top.locator('tr[data-place="1"]'), 0, 'face');
     await checkFighterProfile(top.locator('tr[data-place="2"]'), 1, 'name');
-    await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,756', true);
+    await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,777', true);
     await checkBreakdown(top.locator('tr[data-place="2"]'), countsByFighter[1], '1,800');
+    const guide = board.getByText('How points work');
+    await guide.click();
+    const rules = (await board.locator('.leaderboard-guide').innerText()).replace(/\s+/g, ' ');
+    assert.match(rules, /A win adds 5 on Easy, 10 on Traditional or 15 on Legendary/);
+    assert.match(rules, /A loss adds 2 points on Traditional or 4 points on Legendary/);
+    assert.match(rules, /1 point for every full 10 difficulty levels above 20/);
+    assert.ok(await board.evaluate(node => node.scrollWidth <= node.clientWidth));
+    await guide.click();
     if (process.argv.includes('--rival-bonus-only')) {
       assert.deepEqual(errors, []);
-      console.log('Leaderboard totals with and without rival bonuses passed at ' + width + 'px');
+      console.log('Leaderboard totals with and without win and loss bonuses passed at ' + width + 'px');
       await page.close();
       continue;
     }
@@ -368,9 +378,6 @@ try {
       await board.screenshot({ path: 'tmp/leaderboard-' + width + '.png', animations: 'disabled' });
       await page.setViewportSize({ width, height: 800 });
     }
-    await board.getByText('How points work').click();
-    await board.getByText(/on Legendary/).waitFor();
-    assert.ok(await board.evaluate(node => node.scrollWidth <= node.clientWidth));
     await join.click();
     await page.keyboard.press('Escape');
     await page.locator('.player-account-trigger[data-state="register"]:focus').waitFor();

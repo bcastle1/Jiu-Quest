@@ -194,17 +194,21 @@ async function upgrade() {
           await call('profile', { username, visibility: 'email', displayEmail: email, confirmEmail: true }, token);
           check((await self()).name === email);
         } else await call('login', { ...identity, password }, null, 401);
-        stage = 'hidden profile and Legendary win';
+        stage = 'hidden profile and Legendary results';
         await call('profile', { username, visibility: 'hidden' }, token);
         const [gus] = progress.fighters;
         gus.wins++;
         gus.matches++;
         gus.winsByMode.legendary++;
         gus.rivalDifficultyWon = 63;
+        gus.matches++;
+        gus.losses++;
+        gus.lossesByMode.legendary++;
+        gus.rivalDifficultyLost = 6;
         await call('save', { version: 1, progress }, token);
         const { self: final, roster } = await call('leaderboard', {}, token);
-        check(final.name === null && final.score === 98 && final.counts.rivalDifficulty === 63 &&
-          final.matches === 1 && final.wins === 1);
+        check(final.name === null && final.score === 128 && final.counts.rivalDifficulty === 63 &&
+          final.counts.lossLegendary === 1 && final.counts.lossRival === 6 && final.matches === 2 && final.wins === 1);
         check(roster.length === 2 && roster[0].active && roster[0].fighterId === gus.id &&
           !roster[1].active && roster[1].score === 0 && roster[1].place === null);
         stage = 'request email change';

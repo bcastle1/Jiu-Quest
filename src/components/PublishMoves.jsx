@@ -14,7 +14,7 @@ const messages = {
   expired: 'Your session expired. Reopen Admin to sign in. Reloading this page discards unpublished changes.',
   failed: 'Couldn’t confirm publication. Your draft is still here. Try publishing again.',
   invalidTime: `Enter a whole number from 1 to ${maxArenaSeconds} seconds for each mode.`,
-  invalidWeights: `Use whole points from 0 to ${maxLeaderboardWeight}. Traditional needs at least 1 extra point and Legendary needs more than Traditional.`,
+  invalidWeights: `Use whole points from 0 to ${maxLeaderboardWeight}. For wins, Traditional needs at least 1 extra point and Legendary needs more. For losses, Legendary must be at least as high as Traditional.`,
 };
 
 export default function PublishMoves({ shared }) {

@@ -547,11 +547,12 @@ test('the leaderboard accepts 25 ranked fighters and rejects oversized results',
 
 test('public standings use published weights and only the session can identify the viewer', async () => {
   const weights = { ...defaultLeaderboardWeights, match: 80 };
-  const counts = { match: 1, win: 1, traditional: 0, legendary: 0, rivalDifficulty: 0, belt: 0, stripe: 0, rep: 0, learned: 0, mastered: 0 };
+  const counts = { match: 1, win: 1, traditional: 0, legendary: 0, rivalDifficulty: 0,
+    lossTraditional: 0, lossLegendary: 0, lossRival: 0, belt: 0, stripe: 0, rep: 0, learned: 0, mastered: 0 };
   const profile = { giTop: '#112233', giPants: '#abcdef', emblem: 'lion', cleanReps: 39, techniques: { 'hip-toss': 35 } };
   const self = { place: 15, character: 'Gus', score: 85, name: null, matches: 1, wins: 1, belt: 'white', stripes: 1, counts, profile: null };
-  const leader = { ...self, place: 1, score: 243, matches: 2, wins: 2,
-    counts: { ...counts, match: 2, win: 2, legendary: 1, rivalDifficulty: 63 }, profile };
+  const leader = { ...self, place: 1, score: 333, matches: 3, wins: 2,
+    counts: { ...counts, match: 3, win: 2, legendary: 1, rivalDifficulty: 63, lossLegendary: 1, lossRival: 6 }, profile };
   const roster = [{ ...leader, fighterId: 'first', active: false }, { ...self, fighterId: 'other', active: true }];
   const extra = { ...leader.counts, fighterId: 'private', email: 'private@example.invalid' };
   const raw = {

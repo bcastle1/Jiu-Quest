@@ -24,10 +24,11 @@ const purpleRival = { id: 'purple-rival', belt: 'purple' };
 test('breakdowns reconcile with the published weights, including starters and zero-weight bonuses', () => {
   const [gus] = loadState().fighters;
   const seed = statsFor(gus);
-  assert.deepEqual(Object.values(scoreCounts(seed, weights, 0)), Array(10).fill(0));
+  assert.deepEqual(Object.values(scoreCounts(seed, weights, 0)), Array(13).fill(0));
   const played = statsFor(finish(gus, 'legendary'));
   assert.deepEqual(scoreCounts(played, { ...weights, win: 0 }, 30), {
-    belt: 0, stripe: 0, match: 1, win: 1, traditional: 0, legendary: 1, rivalDifficulty: 0, rep: 0, learned: 0, mastered: 0,
+    belt: 0, stripe: 0, match: 1, win: 1, traditional: 0, legendary: 1, rivalDifficulty: 0,
+    lossTraditional: 0, lossLegendary: 0, lossRival: 0, rep: 0, learned: 0, mastered: 0,
   });
   assert.equal(scoreCounts(played, weights, 30), null, 'never display a mismatched total');
   for (const count of [-1, null, undefined, 1.5, '1', Number.MAX_SAFE_INTEGER + 1]) {
@@ -53,7 +54,7 @@ test('new and legacy rosters earn no leaderboard points from starter credits, ev
 
 test('finishes pay for participation and add successively larger bonuses for wins', () => {
   const [gus] = loadState().fighters;
-  assert.equal(points(statsFor(finish(gus, 'legendary', false))), 20);
+  assert.equal(points(statsFor(finish(gus, 'legendary', false))), 24);
   for (const [mode, score] of [['easy', 25], ['traditional', 30], ['legendary', 35]]) {
     const record = finish(gus, mode);
     assert.equal(validRecord(record), true);
@@ -70,7 +71,7 @@ test('rival bonuses increase at every level and reprice just the winning fighter
   for (let difficulty = 20; difficulty <= 98; difficulty++) {
     const opponent = { ...blueRival, difficulty };
     assert.equal(points(statsFor(finish(gus, 'easy', true, opponent))), 25 + difficulty - 20);
-    assert.equal(points(statsFor(finish(gus, 'legendary', false, opponent))), 20);
+    assert.equal(points(statsFor(finish(gus, 'legendary', false, opponent))), 24 + Math.floor((difficulty - 20) / 10));
   }
   const opponent = { ...blueRival, difficulty: 83 };
   const first = finish(gus, 'legendary', true, opponent);
@@ -85,6 +86,44 @@ test('rival bonuses increase at every level and reprice just the winning fighter
   }
 });
 
+test('loss bonuses reprice each fighter separately and never credit historical or starter losses', () => {
+  const [gus, ryon] = loadState().fighters;
+  delete gus.lossesByMode;
+  delete gus.rivalDifficultyLost;
+  gus.matches++;
+  gus.losses++;
+  assert.equal(points(statsFor(gus)), 20);
+  const opponent = { ...blueRival, difficulty: 83 };
+  const first = finish(gus, 'traditional', false, opponent);
+  const second = finish(first, 'legendary', false, opponent);
+  opponent.difficulty = 29;
+  const [stats, other] = rowsFor(finish(second, 'easy', false, opponent), ryon);
+  assert.deepEqual([stats.match, stats.win, stats.lossTraditional, stats.lossLegendary, stats.lossRival], [4, 0, 1, 1, 12]);
+  assert.equal(points(stats), 20 + 28 + 30 + 20);
+  assert.equal(points(other), 0);
+  for (const [lossTraditional, lossLegendary, lossRival, score] of [[0, 0, 0, 80], [3, 5, 2, 112]]) {
+    const custom = { ...weights, lossTraditional, lossLegendary, lossRival };
+    assert.equal(scoreCounts(stats, custom, score).lossRival, 12);
+    assert.equal(scoreCounts(other, custom, 0).lossRival, 0);
+  }
+});
+
+test('loss counters must fit within the non-starter record, even when win counters are absent', () => {
+  const [gus] = loadState().fighters;
+  assert.equal(validRecord({ ...gus, rivalDifficultyLost: 1 }), false);
+  const lost = finish(gus, 'traditional', false, { ...blueRival, difficulty: 98 });
+  assert.equal(validRecord(lost), true);
+  assert.equal(lost.rivalDifficultyLost, 7);
+  for (const rivalDifficultyLost of [-1, 8, '1', 0.5, null, Number.MAX_SAFE_INTEGER]) {
+    assert.equal(validRecord({ ...lost, winsByMode: undefined, rivalDifficultyLost }), false);
+  }
+  const { lossesByMode } = lost;
+  for (const bad of [null, [], 'easy', {}, { ...lossesByMode, easy: 1 }, { ...lossesByMode, traditional: -1 },
+    { ...lossesByMode, traditional: '1' }, { ...lossesByMode, traditional: 0.5 }, { ...lossesByMode, other: 0 }]) {
+    assert.equal(validRecord({ ...lost, lossesByMode: bad }), false);
+  }
+});
+
 test('Arena previews match the change in each fighter’s leaderboard score on a win and on a loss', () => {
   const [gus] = loadState().fighters;
   const ready = createFighter({ earnedBelt: 'white', progress: learned([...blue, 'purple-omoplata']) });
@@ -92,8 +131,9 @@ test('Arena previews match the change in each fighter’s leaderboard score on a
   const guest = { ...blueRival, promotionGuest: true };
   const settings = [
     weights,
-    { ...weights, match: 40, win: 8, traditional: 12, legendary: 19, rivalDifficulty: 20, belt: 350, stripe: 30 },
-    { ...weights, match: 0, win: 0, rivalDifficulty: 0, belt: 0, stripe: 0 },
+    { ...weights, match: 40, win: 8, traditional: 12, legendary: 19, rivalDifficulty: 20, belt: 350, stripe: 30,
+      lossTraditional: 3, lossLegendary: 7, lossRival: 2 },
+    { ...weights, match: 0, win: 0, rivalDifficulty: 0, belt: 0, stripe: 0, lossTraditional: 0, lossLegendary: 0, lossRival: 0 },
   ];
   for (const fighter of [gus, ready]) {
     const original = structuredClone(fighter);
@@ -112,7 +152,7 @@ test('Arena previews match the change in each fighter’s leaderboard score on a
     }
     assert.deepEqual(fighter, original, 'previewing does not update the roster');
   }
-  assert.deepEqual(previewArenaPoints(weights, ready, rated, 'legendary'), { win: 998, loss: 20, rank: 900, rival: 63 });
+  assert.deepEqual(previewArenaPoints(weights, ready, rated, 'legendary'), { win: 998, loss: 30, rank: 900, rival: 63 });
   assert.equal(previewArenaPoints(weights, ready, guest, 'easy').rival, 38);
   assert.equal(previewArenaPoints(weights, ready, rated, 'legendary', null).win, 98,
     'training after a match has started cannot add a promotion');

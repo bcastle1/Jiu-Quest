@@ -3,7 +3,7 @@ import { createNameFilter, defaultNameFilter } from "./nameModeration.js";
 import { clampStripes, getBeltStatus, migrateEarnedBelt, qualifiesForBelt } from "./beltProgress.js";
 export { getBeltStatus } from "./beltProgress.js";
 import { arenaModes, validArenaMode } from "./arenaModes.js";
-import { maxRivalDifficulty, minRivalDifficulty, rivalWinCredit } from "./rivalDifficulty.js";
+import { maxRivalDifficulty, rivalLossCredit, rivalWinCredit } from "./rivalDifficulty.js";
 import { starterCreditFor, starterCredits } from "./starterCredits.js";
 import { palette, savedAthleteAppearance, gusAppearance } from "./athleteAppearance.js";
 import { customizationOptions } from "./customizationOptions.js";
@@ -151,26 +151,43 @@ const stockAppearance = Object.freeze({
   emblem: "triangle",
 });
 
-// Older records have a total, but no information about the mode of those wins.
-function modeWins(counts) {
-  return Object.fromEntries(arenaModes.map(mode => [
+// The mode or rival may be unknown for older matches. Never infer either
+// from the current settings, and exclude the record supplied with a starter.
+function modeTotals(counts, earned) {
+  const totals = Object.fromEntries(arenaModes.map(mode => [
     mode, Number.isSafeInteger(counts?.[mode]) && counts[mode] > 0 ? counts[mode] : 0,
   ]));
+  if (Object.values(totals).reduce((sum, n) => sum + n, 0) > earned) {
+    for (const mode of arenaModes) totals[mode] = 0;
+  }
+  return totals;
 }
 
-function savedRivalDifficulty(fighter) {
-  const value = fighter.rivalDifficultyWon;
-  if (!Number.isSafeInteger(value) || value <= 0) return 0;
+const maxWinCredit = rivalWinCredit({ difficulty: maxRivalDifficulty });
+const maxLossCredit = rivalLossCredit({ difficulty: maxRivalDifficulty });
+
+function savedMatchBonuses(fighter = {}) {
   const starter = starterCredits[starterCreditFor(fighter)];
-  const earnedWins = fighter.wins - (starter?.wins ?? 0);
-  return value <= earnedWins * (maxRivalDifficulty - minRivalDifficulty) ? value : 0;
+  const earned = key => Number.isSafeInteger(fighter[key]) ? Math.max(0, fighter[key] - (starter?.[key] ?? 0)) : 0;
+  const wins = earned("wins");
+  const losses = earned("losses");
+  const credit = (value, limit) => Number.isSafeInteger(value) && value > 0 && value <= limit ? value : 0;
+  return {
+    winsByMode: modeTotals(fighter.winsByMode, wins),
+    lossesByMode: modeTotals(fighter.lossesByMode, losses),
+    rivalDifficultyWon: credit(fighter.rivalDifficultyWon, wins * maxWinCredit),
+    rivalDifficultyLost: credit(fighter.rivalDifficultyLost, losses * maxLossCredit),
+  };
 }
 
 export function withMatchResult(fighter, result, mode, timestamp, challenge, opponent) {
   if (!result?.finished || typeof result.matchPlayerWins !== "boolean") return fighter;
   const win = result.matchPlayerWins;
-  const winsByMode = modeWins(fighter.winsByMode);
-  if (win && validArenaMode(mode)) winsByMode[mode]++;
+  const bonuses = savedMatchBonuses(fighter);
+  const byMode = win ? bonuses.winsByMode : bonuses.lossesByMode;
+  if (validArenaMode(mode)) byMode[mode]++;
+  if (win) bonuses.rivalDifficultyWon += rivalWinCredit(opponent);
+  else bonuses.rivalDifficultyLost += rivalLossCredit(opponent);
   const status = getBeltStatus(fighter);
   const promote = win && status.ready && challenge?.fighterId === fighter.id
     && challenge?.target === status.target && qualifiesForBelt(challenge, status.target);
@@ -180,8 +197,7 @@ export function withMatchResult(fighter, result, mode, timestamp, challenge, opp
     matches: fighter.matches + 1,
     wins: fighter.wins + (win ? 1 : 0),
     losses: fighter.losses + (win ? 0 : 1),
-    winsByMode,
-    rivalDifficultyWon: savedRivalDifficulty(fighter) + (win ? rivalWinCredit(opponent) : 0),
+    ...bonuses,
     updatedAt: timestamp,
   };
 }
@@ -189,7 +205,7 @@ export function withMatchResult(fighter, result, mode, timestamp, challenge, opp
 export function clearedProgress() {
   return {
     progress: defaultProgress(), earnedBelt: "white", matches: 0, wins: 0, losses: 0,
-    winsByMode: modeWins(), rivalDifficultyWon: 0, starterCredit: "cleared",
+    ...savedMatchBonuses(), starterCredit: "cleared",
   };
 }
 
@@ -216,8 +232,7 @@ export function createFighter(overrides = {}, filter = defaultNameFilter) {
     matches: overrides.matches ?? 0,
     wins: overrides.wins ?? 0,
     losses: overrides.losses ?? 0,
-    winsByMode: modeWins(overrides.winsByMode),
-    rivalDifficultyWon: savedRivalDifficulty(overrides),
+    ...savedMatchBonuses(overrides),
     ...(starterCredit && { starterCredit }),
     createdAt: overrides.createdAt ?? now,
     updatedAt: now,
@@ -265,6 +280,7 @@ function applyGusStarter(fighters, selectedId) {
   existing.wins = Math.max(gus.wins, Number(existing.wins) || 0);
   existing.losses = Math.max(gus.losses, Number(existing.losses) || 0);
   existing.matches = Math.max(existing.wins + existing.losses, Number(existing.matches) || 0);
+  Object.assign(existing, savedMatchBonuses(existing));
 }
 
 const seedFighters = () => [
@@ -317,14 +333,11 @@ function normalizeState(state, filter = defaultNameFilter) {
   const fallback = defaultState();
   const validFighters = Array.isArray(state?.fighters) ? state.fighters.filter(isRecord) : [];
   const fighters = validFighters.length ? validFighters.slice(0, MAX_FIGHTERS + 1) : fallback.fighters;
-  const normalizedFighters = fighters.map(({ name, rivalDifficultyWon, ...fighter }) => ({
-    ...createFighter({ ...fighter, name, rivalDifficultyWon }, filter),
+  const normalizedFighters = fighters.map(fighter => ({
     ...fighter,
+    ...createFighter(fighter, filter),
     earnedBelt: migrateEarnedBelt(fighter),
-    winsByMode: modeWins(fighter.winsByMode),
-    ...savedAthleteAppearance(fighter),
-    stance: normalizeStance(fighter.stance),
-    progress: { ...defaultProgress(), ...(fighter.progress ?? {}) },
+    updatedAt: fighter.updatedAt ?? Date.now(),
   }));
   // Credit a legacy Gus once. Clear Progress must survive every later load.
   if (validFighters.length && state.gusStarterApplied !== true) {

@@ -373,6 +373,8 @@ test('leaderboard scoring defaults on legacy saves and requires complete, ordere
     null, false, '20', [], {}, missingStripe, { ...missingStripe, other: stripe }, { ...defaults, extra: 2 },
     ...[-1, maxLeaderboardWeight + 1, 1.5, '20', true, null].map(rep => ({ ...defaults, rep })),
     ...[-1, maxLeaderboardWeight + 1, 1.5, '20', true, null].map(rivalDifficulty => ({ ...defaults, rivalDifficulty })),
+    ...[-1, maxLeaderboardWeight + 1, 1.5, '20', true, null].map(lossRival => ({ ...defaults, lossRival })),
+    { ...defaults, lossLegendary: 1, lossTraditional: 2 }, { ...defaults, lossTraditional: -1 },
     { ...defaults, traditional: 0 }, { ...defaults, legendary: defaults.traditional },
     { ...defaults, legendary: defaults.traditional - 1 },
   ]) {
@@ -406,6 +408,26 @@ test('older admin editors preserve the published rival bonus, including zero', a
     assert.equal(older.status, 200);
     snapshot = (await send('GET')).body;
     assert.deepEqual(snapshot.leaderboardWeights, { ...legacy, belt: 700, rivalDifficulty: rate });
+  }
+});
+
+test('loss rates are published together, and older settings editors preserve all three rates', async () => {
+  const { send, code } = settingsFixture();
+  const { token } = (await send('POST', { code })).body;
+  const { lossTraditional, lossLegendary, lossRival, ...previous } = { ...defaultLeaderboardWeights, rivalDifficulty: 3 };
+  const { rivalDifficulty, ...original } = previous;
+  assert.deepEqual([lossTraditional, lossLegendary, lossRival], [2, 4, 1]);
+  assert.deepEqual(storedLeaderboardWeights({ leaderboardWeights: previous }), { ...defaultLeaderboardWeights, rivalDifficulty });
+  assert.deepEqual(storedLeaderboardWeights({ leaderboardWeights: original }), defaultLeaderboardWeights);
+  let snapshot = (await send('GET')).body;
+  const publish = async leaderboardWeights => send('PUT', { ...snapshot, leaderboardWeights }, token);
+  assert.equal((await publish({ ...previous, lossTraditional })).status, 400);
+  for (const rates of [{ lossTraditional: 3, lossLegendary: 6, lossRival: 2 }, { lossTraditional: 0, lossLegendary: 0, lossRival: 0 }]) {
+    for (const draft of [{ ...previous, ...rates }, previous, original]) {
+      assert.equal((await publish(draft)).status, 200);
+      snapshot = (await send('GET')).body;
+      assert.deepEqual(snapshot.leaderboardWeights, { ...previous, ...rates });
+    }
   }
 });
 
