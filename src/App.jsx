@@ -114,6 +114,7 @@ import GrapplingLab from "./components/GrapplingPositionLab";
 import { createArenaState, getArenaPositionLabel } from "./arena/outcome.js";
 import { arenaRoutes, playerOptions } from "./arena/positionActions.js";
 import { correctRatio, settleExchange } from "./arena/exchange.js";
+import { matchIntroduction, presentCombat } from "./arena/matchText.js";
 import {
   BJJ_ANIMATION_KEYS,
   bjjAnimationCatalog,
@@ -379,7 +380,6 @@ function App({ account }) {
   const musicOn = store.adminSettings.music.enabled !== false && !musicFailed;
   const selectedOpponent = store.npcs.find(npc => npc.id === store.selectedOpponentId) ?? store.npcs[0];
   const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
-  const announcer = useMatchAnnouncer(view === "combat", combat);
   const arenaMode = combat.arenaMode ?? shared.defaultArenaMode;
 
   // A fresh visit uses the published default. A match in progress keeps its mode.
@@ -408,6 +408,8 @@ function App({ account }) {
     () => store.fighters.find((item) => item.id === store.selectedFighterId) ?? store.fighters[0],
     [store.fighters, store.selectedFighterId],
   );
+  const displayCombat = useMemo(() => presentCombat(combat, fighter.name), [combat, fighter.name]);
+  const announcer = useMatchAnnouncer(view === "combat", displayCombat);
   // Derive the extra choice while typing a new name. Typing "Gus" back
   // before switching fighters must not leave two copies on the roster.
   const roster = useMemo(() => rosterWithGus(store.fighters), [store.fighters]);
@@ -755,7 +757,7 @@ function App({ account }) {
       // once in the Arena if Unreal has rendered one. The flag is never saved,
       // and it is cleared when the greeting ends or anything takes its place.
       greeting: createArenaState(startPosition).position === "standing",
-      log: [intro.text, `Match started from ${getArenaPositionLabel(createArenaState(startPosition))}. Choose your first action.`],
+      log: [matchIntroduction, `Match started from ${getArenaPositionLabel(createArenaState(startPosition))}. Choose your first action.`],
     });
   };
 
@@ -989,7 +991,7 @@ function App({ account }) {
           <CombatArena
             fighter={fighter}
             beltStatus={beltStatus}
-            combat={combat}
+            combat={displayCombat}
             setCombat={setCombat}
             announcer={announcer}
             arenaMode={arenaMode}

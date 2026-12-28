@@ -1,5 +1,6 @@
 import { beltLabels, positionLabels } from '../data/curriculum.js';
 import { getArenaSnapshot, otherArenaSide } from './outcome.js';
+import { cleanName, matchIntroduction, matchNames, renderMatchLine } from './matchText.js';
 
 // Spoken names match the current profile, even when a fighter has been renamed
 // or a player uses a name usually seen on the other side of the mat.
@@ -12,8 +13,6 @@ const voices = new Map([
   ['new challenger', 'new-challenger'],
   ['new rival', 'new-rival'],
 ]);
-
-const cleanName = name => typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : '';
 
 const stripeAwards = ['first stripe', 'second stripe', 'third stripe', 'fourth stripe'];
 
@@ -35,13 +34,12 @@ export function promotionCall(name, { belt, stripes }, challenge) {
 }
 
 export function introductionCall(fighter, opponent) {
-  const left = cleanName(fighter) || 'Your fighter';
-  const right = cleanName(opponent) || 'Your opponent';
-  const first = voices.get(left.toLowerCase());
-  const second = voices.get(right.toLowerCase());
+  const names = matchNames(fighter, opponent);
+  const first = voices.get(names.fighter.toLowerCase());
+  const second = voices.get(names.opponent.toLowerCase());
   const recorded = first && second;
   return {
-    text: left + ' versus ' + right + '. Fight!',
+    text: renderMatchLine(matchIntroduction, names),
     src: '/assets/arena/intro/' + (recorded ? first + '-vs-' + second : 'fight') + '.mp3',
     useDevice: !recorded,
   };

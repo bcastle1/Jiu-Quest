@@ -5,6 +5,7 @@ import { hasRotoEdgeAnimation } from '../src/data/rotoEdge.js';
 import { defaultAdminSettings as settings } from '../src/storage.js';
 import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
 import { moveCall } from '../src/arena/matchCalls.js';
+import { matchIntroduction, presentCombat } from '../src/arena/matchText.js';
 import { npcResponses, playerOptions } from '../src/arena/positionActions.js';
 import { scoreMove, settleExchange } from '../src/arena/exchange.js';
 import { resolveArenaClipPlayback } from '../src/unreal/techniqueIds.js';
@@ -25,6 +26,37 @@ const continueWithBasic = (current, id, options) => {
   assert.equal(action.steps, undefined);
   return settleExchange({ ...current, phase: 'selecting' }, { ...turn, ...options, action });
 };
+
+test('history distinguishes identical names and keeps both roles through repeated renames', () => {
+  const initial = { ...start('guard-top'), round: 2, log: [matchIntroduction, 'Move selected: Guard.'] };
+  const match = continueWithBasic(initial, 'arena-break-guard', {
+    fighter: { ...fighter, name: npc.name }, arenaMoves: [], unlockedMoves: [], chanceRoll: 0.25,
+  });
+  const before = structuredClone(match);
+  const renamed = presentCombat(match, '  A$&   Cruz  ');
+  assert.equal(renamed.result.headline, 'A$& Cruz breaks guard and stands up. Rival stays seated.');
+  assert.equal(renamed.log[0], renamed.result.headline + ' · ' + match.result.positionLabel);
+  assert.equal(renamed.log[1], match.result.line, 'a fixed chance line has no names to change');
+  assert.equal(renamed.log[2], 'A$& Cruz versus Rival. Fight!');
+  assert.equal(renamed.log[3], 'Move selected: Guard.');
+  assert.equal(presentCombat(match, ' ').log[2], 'Your fighter versus Rival. Fight!');
+  assert.equal(presentCombat(match, 'Guard').log[2], 'Guard versus Rival. Fight!');
+  assert.deepEqual(match, before);
+});
+
+test('renaming the fighter who taps keeps the rival as winner and preserves the record', () => {
+  const escape = byId('trap-roll-escape');
+  const lock = byId('straight-armlock-mount');
+  const match = submit({ ...start('mount-bottom'), npc: { ...npc, difficulty: 100 } }, escape,
+    { unlockedMoves: [escape], arenaMoves: [escape, lock] });
+  const renamed = presentCombat(match, 'Alex');
+  assert.equal(renamed.result.winnerName, npc.name);
+  assert.equal(renamed.result.otherName, 'Alex');
+  assert.equal(renamed.result.animationSignal, match.result.animationSignal);
+  assert.equal(renamed.log[0], match.result.headline + '. Alex taps.');
+  assert.equal(renamed.log[1], 'Alex' + match.result.line.slice(fighter.name.length));
+  assert.equal(renamed.npcExchanges, 1);
+});
 
 test('limited training still allows a continuous positional chain to submission without unlocking anything', () => {
   for (const [opening, id] of [['standing', 'hip-toss'], ['mount-bottom', 'trap-roll-escape']]) {
@@ -135,6 +167,11 @@ test('resistance without a reply and a defended finish cannot announce a winner'
   assert.equal(defended.active, true);
   assert.equal(defended.result.animationSucceeded, false);
   assert.match(defended.result.headline, /No tap/);
+  const renamed = presentCombat(defended, 'Alex');
+  assert.equal(renamed.result.defense.attackerName, 'Alex');
+  assert.equal(renamed.result.defense.defenderName, npc.name);
+  assert.equal(renamed.result.headline, defended.result.headline);
+  assert.equal(renamed.result.actorName, 'Alex');
   assert.equal(moveCall(defended.result), null);
   assert.equal(defended.result.matchPlayerWins, null);
 });

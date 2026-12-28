@@ -2,6 +2,7 @@ import { canExecuteArenaMove, getArenaPositionLabel, getPositionForSide, isStand
 import { exchangePoses } from './continuity.js';
 import { arenaRoutes } from './positionActions.js';
 import { matchPoints, trainingPoints } from './bonuses.js';
+import { fighterSlot, matchNames, namedResult, opponentSlot } from './matchText.js';
 
 const beltOrderBonus = { white: 0, blue: 6, purple: 10, brown: 14, black: 18 };
 const npcBeltBase = { white: 42, blue: 58, purple: 70, brown: 80, black: 90 };
@@ -121,8 +122,8 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     ? chanceRoll < move.successChance
     : playerScore.total >= npcScore.total);
   const actor = playerWins ? 'fighter' : 'opponent';
-  const actorName = playerWins ? fighter.name : current.npc.name;
-  const otherName = playerWins ? current.npc.name : fighter.name;
+  const actorSlot = playerWins ? fighterSlot : opponentSlot;
+  const otherSlot = playerWins ? opponentSlot : fighterSlot;
   const attack = playerWins ? move : npcMove;
   const winningRoute = playerWins ? choice : replyRoute;
   const score = playerWins ? playerScore.total : npcScore.total;
@@ -139,44 +140,42 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   // A voluntary position change isn't an attack for the announcer to call.
   const defense = !finished && stopped && !stopped.voluntary && stopped.category !== 'defense' ? {
     defenderIsPlayer: defended ? !playerWins : playerWins,
-    defenderName: defended ? otherName : actorName,
-    attackerName: defended ? actorName : otherName,
     moveId: stopped.id,
   } : null;
   const start = normalizeArenaState(current);
   const next = winnerMove ? winningRoute.next : start;
   const techniqueName = winnerMove?.name ?? null;
-  const headline = finished ? `${actorName} wins by submission with ${techniqueName}`
-    : defended ? `${otherName} defends ${attack.name}. No tap.`
-    : winnerMove?.id === 'arena-break-guard' ? `${actorName} breaks guard and stands up. ${otherName} stays seated.`
-    : winnerMove?.id === 'arena-stand-up' ? `${actorName} stands back up`
+  const headlineParts = finished ? [actorSlot, ` wins by submission with ${techniqueName}`]
+    : defended ? [otherSlot, ` defends ${attack.name}. No tap.`]
+    : winnerMove?.id === 'arena-break-guard' ? [actorSlot, ' breaks guard and stands up. ', otherSlot, ' stays seated.']
+    : winnerMove?.id === 'arena-stand-up' ? [actorSlot, ' stands back up']
     : isStandUpCounter(winnerMove, getPositionForSide(current, actor), stopped)
-      ? `${actorName} catches ${otherName} with ${winnerMove.name} on the way up`
-    : winnerMove?.voluntary && stopped?.isSubmission ? `${actorName} changes position to stop ${stopped.name}`
-    : winnerMove?.id === 'arena-sit-guard' ? `${actorName} sits into open guard`
-    : winnerMove?.voluntary ? `${actorName} changes position`
-    : winnerMove ? `${actorName} successfully executes ${techniqueName}`
-    : `${actorName} resists ${move.name} and holds position`;
+      ? [actorSlot, ' catches ', otherSlot, ` with ${winnerMove.name} on the way up`]
+    : winnerMove?.voluntary && stopped?.isSubmission ? [actorSlot, ` changes position to stop ${stopped.name}`]
+    : winnerMove?.id === 'arena-sit-guard' ? [actorSlot, ' sits into open guard']
+    : winnerMove?.voluntary ? [actorSlot, ' changes position']
+    : winnerMove ? [actorSlot, ` successfully executes ${techniqueName}`]
+    : [actorSlot, ` resists ${move.name} and holds position`];
   const feedback = playerScore.eligible ? '' : `${move.name} needed a different attack. `;
   const reply = npcMove?.name ?? 'resistance';
-  const line = move.successChance != null
+  const lineParts = move.successChance != null
     ? `${move.name} · ${move.successChance * 100}% chance · ${playerWins ? 'Succeeded' : 'Failed'} against ${reply}.`
-    : feedback + `${fighter.name} · ${move.name} ${Math.round(playerScore.total)}% vs. ${current.npc.name} · ${reply} ${Math.round(npcScore.total)}%.`;
+    : [feedback, fighterSlot, ` · ${move.name} ${Math.round(playerScore.total)}% vs. `, opponentSlot, ` · ${reply} ${Math.round(npcScore.total)}%.`];
   const positionLabel = getArenaPositionLabel(next);
-  const result = {
+  const result = namedResult({
     round: current.round, playerWins, actorIsPlayer: playerWins,
     matchPlayerWins: finished ? playerWins : null, finished,
     outcome: finished ? 'submission' : 'exchange',
-    actorName, otherName, techniqueName, winnerName: finished ? actorName : null,
+    techniqueName, headlineParts, lineParts,
     winningTechniqueName: finished ? techniqueName : null,
-    headline, defense, move: winnerMove, startedFrom: getPositionForSide(current, actor),
+    defense, move: winnerMove, startedFrom: getPositionForSide(current, actor),
     start, end: next, fighterMoveId: move.id, opponentMoveId: npcMove?.id ?? null,
     animationSignal: `${winnerMove?.id ?? 'resisted'}-${current.round}-${timestamp}`,
     animationSucceeded: Boolean(winnerMove && winnerMove.type !== 'position'),
-    playerScore, npcScore, line, positionLabel,
-  };
+    playerScore, npcScore, positionLabel,
+  }, matchNames(fighter.name, current.npc.name));
   Object.assign(result, exchangePoses(current.result, result));
-  const logEntry = finished ? `${headline}. ${otherName} taps.` : `${headline} · ${positionLabel}`;
+  const logEntry = finished ? [...headlineParts, '. ', otherSlot, ' taps.'] : [...headlineParts, ' · ', positionLabel];
   return {
     ...current, ...cleared, ...next, result,
     phase: finished ? 'finished' : 'result',
@@ -184,6 +183,6 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     round: finished ? current.round : current.round + 1,
     playerExchanges: (current.playerExchanges ?? 0) + (playerWins ? 1 : 0),
     npcExchanges: (current.npcExchanges ?? 0) + (playerWins ? 0 : 1),
-    log: [logEntry, line, ...current.log].slice(0, 8),
+    log: [logEntry, lineParts, ...current.log].slice(0, 8),
   };
 }
