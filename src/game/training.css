@@ -221,17 +221,7 @@
 }
 .app-shell.jq-game .test-panel > .order-stack { margin-top: 0.9rem; }
 .app-shell.jq-game .test-panel > .primary-button.full { margin-top: 0.9rem; }
-.app-shell.jq-game .test-panel > .secondary-button.full { margin-top: 0.6rem; }
 .app-shell.jq-game .test-panel > .result-live > .result-card { margin-top: 0.9rem; }
-
-@media (min-width: 761px) {
-  .app-shell.jq-game .test-panel > .primary-button.full { grid-column: 1; }
-  .app-shell.jq-game .test-panel > .secondary-button.full {
-    grid-column: 2;
-    width: auto;
-    margin-top: 0.9rem;
-  }
-}
 
 /* Desktop: on first load the list ends at the window edge. No pinned
    positioning (it cannot engage: note in 3.1). The test panel stays a

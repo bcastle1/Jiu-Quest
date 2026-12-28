@@ -1667,10 +1667,6 @@ function Training({
           <Activity size={18} />
           Perform Technique
         </button>
-        <button className="secondary-button full" onClick={() => setTrainingOrder(shuffle(selectedMove.steps))}>
-          <RotateCcw size={18} />
-          Try Test Again
-        </button>
         <div className="result-live" role="status" aria-live="polite" aria-atomic="true">
           {trainingResult && (
             <div key={`${trainingResult.tone}-${selectedProgress}`} className={`result-card ${trainingResult.tone}`}>
