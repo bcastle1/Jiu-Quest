@@ -196,6 +196,9 @@
   .position-lab-feedback { min-height: 0; }
   .position-lab-grips > div { max-width: 25rem; }
 }
+@media (min-width: 600px) and (max-width: 1050px) {
+  .position-lab-grips > div { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 41rem; }
+}
 @media (max-width: 600px) {
   .grappling-position-lab .position-lab-header { padding: 15px; align-items: flex-start; }
   .position-lab-level { display: none; }

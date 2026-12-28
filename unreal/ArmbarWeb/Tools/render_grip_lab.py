@@ -1,4 +1,4 @@
-"""Render the silent Gable and S-grip loops for the Position Lab.
+"""Render the silent grip loops for the Position Lab.
 
 Run with the study packer's Python dependencies plus moderngl, glcontext,
 embreex and FFmpeg (libx264). Requires an OpenGL 3.3 context. --output sets
@@ -24,10 +24,13 @@ from PIL import Image
 from rear_takedown_grip import clasp
 from scipy.spatial.transform import Rotation
 from source_holds import _rest
+from wrist_grip_lab import wrist_poses
 
 REPO = ROOT.parents[1]
 ASSETS = REPO / "public/assets"
 WRISTS = ((8, 1), (32, -1))
+WRIST_GRIPS = ("monkey", "thumb")
+GRIPS = ("s", "gable", *WRIST_GRIPS)
 
 
 def s_grip(rest, t):
@@ -110,7 +113,7 @@ def hand_mesh():
     return shell(vertices, indices)
 
 
-def skin(m, vertices):
+def skin(m, vertices, long_sleeve=False):
     bind = vertices["position"]
     p = np.einsum(
         "vjki,vi,vj->vk",
@@ -123,7 +126,10 @@ def skin(m, vertices):
     for wrist, sign in WRISTS:
         x = bind[:, 0] * sign
         extension = np.maximum(0, 67 - x) * (x > 45)
-        p -= extension[:, None] * 1.7 * sign * m[wrist - 1, :, 0]
+        extension *= 1.7
+        if long_sleeve:
+            extension += 10 * np.maximum(0, 62 - x) * (x > 45)
+        p -= extension[:, None] * sign * m[wrist - 1, :, 0]
     return p
 
 
@@ -248,12 +254,15 @@ void main(){
     return ctx, prog, bg
 
 
-def draw(renderer, points, triangles, view, width):
+def draw(renderer, points, triangles, view, width, partner=0):
     ctx, prog, bg = renderer
     p, t = subdiv(points, triangles)
     normal = norm(p, t)
     occlusion = ao(p, normal, t, samples=92)
     color = np.tile([0.72, 0.376, 0.235], (len(p), 1))
+    if partner:
+        # Subdivision stores four blocks of child faces in source order.
+        color[t.reshape(4, -1, 3)[:, :partner]] = [0.35, 0.155, 0.092]
     data = np.c_[p, normal, occlusion, color].astype("f")
     camera = (
         np.eye(3)[[0, 2, 1]]
@@ -282,7 +291,38 @@ def draw(renderer, points, triangles, view, width):
             obj.release()
 
 
+def wrist_frame(renderer, rest, mesh, opposed, t, orbit):
+    vertices, triangles = mesh
+    # Instance one hand so the two captured wrists have the same dimensions.
+    keep = vertices["position"][:, 0] > 0
+    vertices = vertices[keep]
+    triangles = np.cumsum(keep)[triangles[keep[triangles[:, 0]]]] - 1
+    points, faces = [], []
+    for i, pose in enumerate(wrist_poses(rest, opposed, t)):
+        # The partner and the second gripping hand have reflected winding.
+        faces.append((triangles if i == 1 else triangles[:, ::-1]) + i * len(vertices))
+        points.append(skin(pose, vertices, long_sleeve=True))
+
+    if opposed:
+        # View the palm side to keep the thumb and four fingertips visible.
+        zoom = smooth(0, 0.88, t)
+        view = (-47 + 20 * orbit, 53 - 23 * orbit, -49 - 10 * orbit)
+        width = 41 - 14 * zoom
+        center = [-3 + 3 * zoom, 0, 4 - 4 * zoom]
+    else:
+        zoom = smooth(0.16, 0.98, t)
+        view = (31 + 33 * orbit, -54 + 20 * orbit, 4 - 10 * orbit)
+        width = 48 - 11 * zoom
+        center = [-6, -1 + zoom, 7 - 3 * zoom]
+    return draw(
+        renderer, np.vstack(points) - center, np.vstack(faces).astype("i"),
+        view, width, partner=len(triangles),
+    )
+
+
 def frame(renderer, rest, mesh, name, t, orbit):
+    if name in WRIST_GRIPS:
+        return wrist_frame(renderer, rest, mesh, name == "thumb", t, orbit)
     vertices, triangles = mesh
     if name == "gable":
         pose = gable_grip(rest, t)
@@ -301,7 +341,8 @@ def encode(renderer, rest, mesh, name, output):
         folder = Path(tmp)
         cache = {}
         for f in range(111):
-            t = smooth(4, 58, f)
+            # Each wrist reach and curl already has its own easing.
+            t = np.clip((f - 4) / 54, 0, 1) if name in WRIST_GRIPS else smooth(4, 58, f)
             orbit = np.sin(np.pi * smooth(61, 109, f)) ** 2
             key = round(t, 6), round(orbit, 6)
             if key not in cache:
@@ -346,13 +387,14 @@ def encode(renderer, rest, mesh, name, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ASSETS / "grips")
+    parser.add_argument("--grip", action="append", choices=GRIPS, help="Render only this grip (repeatable)")
     args = parser.parse_args()
     args.output.mkdir(exist_ok=True, parents=True)
     rest = _rest(Armbar(ASSETS / "orbit/straight-arm-lock-opening.glb"))
     mesh = hand_mesh()
     renderer = create_renderer()
     try:
-        for name in ("s", "gable"):
+        for name in args.grip or GRIPS:
             encode(renderer, rest, mesh, name, args.output)
     finally:
         for obj in reversed(renderer):

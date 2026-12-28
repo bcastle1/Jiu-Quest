@@ -3,7 +3,7 @@
 // each athlete is painted in their own gi and belt colors exactly as the layer
 // arithmetic says, that a missing layer falls back to the classic picture, and
 // that the page fits phones. It checks still images composited by the browser
-// and the two close-up videos under Grip types in the Lab.
+// and the close-up videos under Grip types in the Lab.
 // It does not run Unreal or any stream.
 //
 // While a still is held back (HELD_UNREAL_POSITION_STILLS in
@@ -32,6 +32,12 @@ const browserOptions = { headless: true, args: ['--enable-unsafe-swiftshader'], 
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
 const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Still layers composited in desktop Chromium, with phone viewport emulation. No Unreal runtime, stream or physical device.' };
 const STORAGE_KEY = 'jiuquest:v1';
+const GRIP_LESSONS = [
+  ['Gable Grip', 'gable-grip'],
+  ['S-Grip', 's-grip'],
+  ['Monkey Grip', 'monkey-grip', /opponent’s wrist.*your own wrist.*thumb against the wrist alongside your index finger/i],
+  ['Thumb Grip', 'thumb-grip', /four fingers.*thumb around the other side.*bat/i],
+];
 const WHITE = '#f8fbff', BLACK = '#151922';
 const STILL = findUnrealPositionStill('standing');
 const HELD = HELD_UNREAL_POSITION_STILLS.includes(STILL.position);
@@ -158,17 +164,21 @@ async function labStudioPictures() {
   await page.getByRole('button', { name: 'Opponent on top' }).click();
   const grips = page.getByRole('region', { name: 'Grip types' });
   const video = viewer.locator('video');
-  assert.equal(await grips.getByRole('button').count(), 2);
+  assert.equal(await grips.getByRole('button').count(), GRIP_LESSONS.length);
   assert.equal(await video.count(), 0);
-  for (const [name, slug] of [['Gable Grip', 'gable-grip'], ['S-Grip', 's-grip']]) {
+  for (const [name, slug, cue] of GRIP_LESSONS) {
     const option = grips.getByRole('button', { name, exact: true });
     await option.locator('img').evaluate(image => image.decode());
+    assert.equal(await option.locator('img').getAttribute('src'), `/assets/grips/${slug}.webp`);
     await option.click();
     await viewer.getByRole('heading', { name, exact: true }).waitFor();
     assert.equal(await option.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('.position-lab-option[aria-pressed="true"], .position-lab-role').count(), 0);
     assert.equal(await video.getAttribute('src'), `/assets/grips/${slug}.mp4`);
     assert.equal(await video.getAttribute('poster'), `/assets/grips/${slug}.webp`);
+    const tip = await viewer.locator('.position-lab-observation p').innerText();
+    if (cue) assert.match(tip, cue);
+    assert.ok((await video.getAttribute('aria-label')).includes(tip));
     await page.waitForFunction(() => document.querySelector('.position-lab-viewer video')?.videoWidth > 0);
     assert.ok(await video.evaluate(v => v.paused && v.muted && v.loop && v.playsInline && v.playbackRate === 1),
       'Reduced motion waits for Play and each grip starts at normal speed');
@@ -195,21 +205,28 @@ async function labStudioPictures() {
   await viewer.locator('.position-lab-reset').click();
   await picture.waitFor();
   assert.equal(await video.count(), 0);
-  checks.push('Both grip close-ups play independently, support review at half speed and preserve position roles until reset.');
+  checks.push('All grip close-ups play independently, support review at half speed and preserve position roles until reset.');
 }
 
 async function phoneGrip(viewport) {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await nav('Lab');
-  await page.getByRole('button', { name: 'S-Grip', exact: true }).tap();
-  await page.waitForFunction(() => document.querySelector('.grip-player video')?.currentTime > 0.1);
-  const player = await box(page.locator('.grip-player'));
-  const navBar = await box(page.locator('.bottom-nav'));
-  assert.ok(player.y >= 0 && player.y + player.height <= navBar.y,
-    `The grip and controls must fit above the navigation at ${viewport.width}px`);
-  assert.ok(await fits());
-  await page.getByRole('button', { name: 'Pause grip' }).tap();
-  await capture(`lab-grip-${viewport.width}`);
+  for (const [name, slug] of GRIP_LESSONS) {
+    const grip = page.getByRole('button', { name, exact: true });
+    assert.ok(await grip.evaluate(el => el.scrollWidth <= el.clientWidth), `${name} fits its button`);
+    await grip.tap();
+    await page.waitForFunction(id => {
+      const video = document.querySelector('.grip-player video');
+      return video?.src.endsWith(`/${id}.mp4`) && video.currentTime > 0.1;
+    }, slug);
+    const player = await box(page.locator('.grip-player'));
+    const navBar = await box(page.locator('.bottom-nav'));
+    assert.ok(player.y >= 0 && player.y + player.height <= navBar.y,
+      `${name} and controls must fit above the navigation at ${viewport.width}px`);
+    assert.ok(await fits());
+    await page.getByRole('button', { name: 'Pause grip' }).tap();
+    await capture(`lab-${slug}-${viewport.width}`);
+  }
 }
 
 // The stage inside `scope` has settled on one picture and painted it.

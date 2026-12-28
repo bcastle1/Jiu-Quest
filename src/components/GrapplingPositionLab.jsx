@@ -60,6 +60,14 @@ const GRIPS = [
     id: 's-grip', name: 'S-Grip', detail: 'Hooked fingers',
     tip: 'One palm faces up and the other faces down. The four fingers of each hand curl into a hook and catch the opposite hook.',
   },
+  {
+    id: 'monkey-grip', name: 'Monkey Grip', detail: 'Thumb beside the fingers',
+    tip: 'Grip your opponent’s wrist, then use your other hand to grip your own wrist. In both grips, press your thumb against the wrist alongside your index finger.',
+  },
+  {
+    id: 'thumb-grip', name: 'Thumb Grip', detail: 'Thumb opposite the fingers',
+    tip: 'Curl your four fingers around one side of your opponent’s wrist. Wrap your thumb around the other side, as you would when holding a bat.',
+  },
 ];
 
 // On narrow screens the options are a sideways rail. Keyboard focus brings its
@@ -186,7 +194,7 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
         <div>
           <span className="position-lab-eyebrow"><Compass size={15} aria-hidden="true" />Arena study</span>
           <h1>Position Lab</h1>
-          <p>Switch roles in eight grappling positions or watch two grips up close.</p>
+          <p>Switch roles in {POSITIONS.length} grappling positions or watch {GRIPS.length} grips up close.</p>
         </div>
         <div className="position-lab-fighter">
           <span className="position-lab-level">{beltStatus?.belt ? `${beltStatus.belt} belt progression` : 'Your position library'}</span>
