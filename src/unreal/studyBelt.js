@@ -13,7 +13,7 @@ export function dressOpeningBelt(model, role, look) {
   const cloth = new Color('#' + color), bar = new Color('#121212');
   const colors = new Float32BufferAttribute(new Float32Array(position.count * 3), 3);
   for (let i = 0; i < position.count; i++) {
-    const dark = Number(count) > 0 && onRankBar(position.getX(i), 100 * position.getY(i));
+    const dark = onRankBar(position.getX(i), 100 * position.getY(i));
     (dark ? bar : cloth).toArray(colors.array, i * 3);
   }
   belt.geometry.setAttribute('color', colors);

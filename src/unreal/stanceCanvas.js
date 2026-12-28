@@ -1,5 +1,7 @@
 import { beltColors } from '../data/curriculum.js';
 import { unrealPositionTints } from './positionStills.js';
+import { standingBeltTint } from './standingBeltTint.js';
+import { paintAtlasBeltPanels } from './atlasBeltPanels.js';
 import { standingMediaUrl } from './standingMedia.js';
 import { eraseStandingBeard, standingAnimationAppearance, standingBeardErase, standingGroomCut, standingHeadCut } from './standingAnimationAppearance.js';
 import { portraitSkin, tintPortraitSkin } from './portraitSkin.js';
@@ -49,12 +51,15 @@ async function drawGarments(context, still, picture, cast, loadImage) {
     const image = await loadImage(atlas.url);
     const fabric = makeCanvas(image.width,image.height);
     const paint = fabric.getContext('2d', {willReadFrequently:true});
-    paint.drawImage(image,0,0);
-    paint.globalCompositeOperation = 'multiply';
     for (const {name,color} of tints) {
       paint.fillStyle = color;
       for (const [sx,sy,,,w,h] of atlas.parts[name]) paint.fillRect(sx,sy,w,h);
     }
+    // Tint before multiplying so the original light pass masks the panel
+    // and stripes as well as the colored cloth, including occluded tails.
+    paintAtlasBeltPanels(paint, atlas, cast);
+    paint.globalCompositeOperation = 'multiply';
+    paint.drawImage(image,0,0);
     context.save();
     context.globalCompositeOperation = 'lighter';
     for (const {name} of tints) {
@@ -74,8 +79,13 @@ async function drawGarments(context, still, picture, cast, loadImage) {
     color.globalCompositeOperation = 'copy';
     color.drawImage(lights[index], 0, 0, fabric.width, fabric.height);
     color.globalCompositeOperation = 'multiply';
-    color.fillStyle = tint.color;
-    color.fillRect(0, 0, fabric.width, fabric.height);
+    const belt = standingBeltTint(tint, cast.fighterBelt?.stripes ?? cast.fighter?.stripes,
+      cast.opponentBelt?.stripes ?? cast.opponent?.stripes);
+    if (belt) color.drawImage(await loadImage(belt), 0, 0, fabric.width, fabric.height);
+    else {
+      color.fillStyle = tint.color;
+      color.fillRect(0, 0, fabric.width, fabric.height);
+    }
     context.drawImage(fabric, 0, 0);
   }
   context.restore();

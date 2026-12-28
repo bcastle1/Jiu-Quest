@@ -68,6 +68,25 @@ test('legacy untextured slots retain direct replacement and neutral textured slo
   colorNear(neutral.color, original.multiply(desired));
 });
 
+test('a fresh belt keeps the fixed black panel while tape is added and removed', () => {
+  const manager = Object.create(MoveAnimationManager.prototype);
+  manager._getEmblemTexture = () => null;
+  const fighter = { name: 'Test', belt: 'white', stripes: 0, skinTone: '#d99b71', hairColor: '#11131c',
+    giTop: '#f8fbff', giPants: '#f8fbff', aura: 'void violet', hairStyle: 'bald' };
+  const actor = manager._createGrappler(fighter);
+  const { rankPanel, beltStripes } = actor.parts;
+  for (const [belt, stripes] of [['white', 0], ['white', 4], ['blue', 0], ['purple', 2]]) {
+    manager._applyPalette(actor, { ...fighter, belt, stripes });
+    assert.equal(rankPanel.visible, true);
+    assert.equal(rankPanel.material.color.getHexString(), '121212');
+    assert.equal(beltStripes.filter(tape => tape.visible).length, stripes);
+    for (const tape of beltStripes) {
+      assert.equal(tape.parent, rankPanel);
+      assert.equal(tape.material.color.getHexString(), 'f5e8d5');
+    }
+  }
+});
+
 function pairedScene() {
   const scene = new THREE.Group();
   for (const role of ['Attacker', 'Defender']) {
@@ -102,6 +121,9 @@ test('the actual Three manager accepts paired reference slots without requiring 
 test('manager clones preserve authored surfaces, eyes and role isolation; bald hides scalp hair but retains tinted brows', () => {
   const manager = Object.create(MoveAnimationManager.prototype);
   const source = pairedScene();
+  const tape = new THREE.Group();
+  tape.name = 'JQ_Attacker_BeltStripe_2';
+  source.getObjectByName('JQ_Attacker').add(tape);
   manager.mocap = { root: manager._cloneMocapScene(source) };
   manager.mocapAuras = [];
   manager._getEmblemTexture = () => null;
@@ -127,4 +149,7 @@ test('manager clones preserve authored surfaces, eyes and role isolation; bald h
   assert.equal(manager.mocap.root.getObjectByName('JQ_Attacker_HairLong').visible, true);
   assert.equal(brows.visible, true);
   assert.equal(manager.mocap.root.getObjectByName('JQ_Attacker_BeltStripe_1').visible, true);
+  assert.equal(manager.mocap.root.getObjectByName(tape.name).visible, false);
+  manager._applyMocapFighterPalette('Attacker', { ...appearance, stripes: 2 }, 0);
+  assert.equal(manager.mocap.root.getObjectByName(tape.name).visible, true);
 });

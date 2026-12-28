@@ -140,8 +140,7 @@ function AthleteOutline() {
 // Both front renders have the same hanging belt end. Follow its curved
 // edges in the original 900 × 1760 frame, underneath the hands and sleeves.
 function RankTape({ stripes }) {
-  const count = Math.min(4, Math.trunc(stripes ?? 0));
-  if (!(count > 0)) return null;
+  const count = Math.max(0, Math.min(4, Math.trunc(stripes) || 0));
   return (
     <svg className="athlete-rank-tape" viewBox="0 0 900 1760" aria-hidden="true" data-stripes={count}>
       <path fill="#11141a" d="M427 871 Q455 866 480 853 Q492 908 494 943 Q465 956 441 973 Q434 911 427 871Z" />

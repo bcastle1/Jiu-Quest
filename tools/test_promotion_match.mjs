@@ -74,7 +74,15 @@ async function run(mobile, opponent) {
     const badge=container.locator('.belt-rank[role="img"]');
     await badge.waitFor();
     assert.equal(await badge.getAttribute('aria-label'),expected+' Belt, '+ count +' stripes');
-    assert.equal(await badge.locator('.belt-rank-bar b').count(),count);
+    const bar=badge.locator('.belt-rank-bar');
+    await bar.waitFor({state:'visible'});
+    assert.equal(await bar.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(17, 20, 26)');
+    assert.equal(await bar.locator('b').count(),count);
+  }
+  async function portrait(container,count) {
+    const tape=container.locator('.unreal-athlete.is-ready .athlete-rank-tape');
+    await tape.locator('path[fill="#11141a"]').waitFor({state:'visible'});
+    assert.equal(await tape.locator('path[fill="#f7f3e9"]').count(),count);
   }
   async function order(move) {
     const cards=page.getByRole('list',{name:move.name+' step order'}).getByRole('listitem');
@@ -127,6 +135,7 @@ async function run(mobile, opponent) {
   async function reload(belt,stripes,wins) {
     await page.reload({waitUntil:'domcontentloaded'});
     await rank(home,belt,stripes);
+    await portrait(page.locator('.hero-athlete'),stripes);
     assert.equal(await modal.count(),0,'no celebration on reload');
     const f=await saved();
     assert.equal(f.wins,wins);
@@ -157,6 +166,7 @@ async function run(mobile, opponent) {
     await go('Insights');
     const hero=page.locator('.progress-hero');
     await rank(hero,'White',4);
+    await portrait(hero,4);
     assert.match(await text(hero),challenge);
     await reload('White',4,wins);
     if(!mobile) {

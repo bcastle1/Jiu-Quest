@@ -5,7 +5,6 @@ import { prepareWrists, wristContacts } from './wristVolume.js';
 import { prepareSleeves, sleeveContacts } from './sleeveBend.js';
 import { midtone, neckShading } from './neckShading.js';
 import { omariCrownWidth } from './shavedCrown.js';
-import { onRankBar } from './studyBelt.js';
 import { loadStudio } from './studio.js';
 import { readStudy, seatedGuardFrame, studyFrame, studyHandoff } from './studyHandoff.js';
 import { victoryPose, VICTORY_SECONDS } from './victoryPose.js';
@@ -56,8 +55,7 @@ function parts(look, actor, headOnly = false) {
     if (8 + vertices * 52 + indices * 4 !== bytes.byteLength) throw new Error('Invalid wardrobe');
     const complexion = name === 'body' || name.startsWith('face-') ? midtone('#' + skin) : null;
     const shaved = hair === 'shaved' && name.startsWith('face-');
-    const rankBar = name === 'belt' && Number(stripes) > 0;
-    return { name, vertices, indices, bytes, actor, tint, skin: complexion, shaved, rankBar };
+    return { name, vertices, indices, bytes, actor, tint, skin: complexion, shaved };
   });
 }
 
@@ -70,7 +68,7 @@ function pairedGeometry(blocks) {
   const triangles = new Uint32Array(blocks.reduce((n, b) => n + b.indices, 0));
   const sleeves = [], wrists = [];
   let vertex = 0, index = 0;
-  for (const { name, vertices, indices, bytes, actor, tint, skin, shaved, rankBar } of blocks) {
+  for (const { name, vertices, indices, bytes, actor, tint, skin, shaved } of blocks) {
     const first = vertex;
     const f32 = new Float32Array(bytes, 8), u16 = new Uint16Array(bytes, 8), u8 = new Uint8Array(bytes, 8);
     const faces = new Uint32Array(bytes, 8 + vertices * 52, indices);
@@ -80,7 +78,6 @@ function pairedGeometry(blocks) {
     }
     for (let i = 0; i < vertices; i++, vertex++) {
       const p = i * 13, c = i * 52 + 24;
-      const onBar = rankBar && onRankBar(f32[p], f32[p+2]);
       // Tag the face and torso in bind space, excluding eyes, limbs and clothing.
       if (skin && u8[c+3] === 255 && Math.abs(f32[p]) < 22 && f32[p+2] > 100) neckRole[vertex] = actor + 1;
       for (let k = 0; k < 3; k++) {
@@ -88,7 +85,9 @@ function pairedGeometry(blocks) {
         const sign = k === 1 && !(name === 'jacket' && Math.abs(f32[p]) > 16) ? -1 : 1;
         positions[vertex*3+k] = f32[p+k] * sign;
         normals[vertex*3+k] = f32[p+k+3] * sign;
-        const gain = onBar ? .14 : tint && u8[c+3] === 255 ? tint[k] : 1;
+        // Only dyeable cloth is tagged 255. The rank panel keeps its
+        // baked black color on every belt, including a new belt.
+        const gain = tint && u8[c+3] === 255 ? tint[k] : 1;
         colors[vertex*3+k] = linear[Math.min(255, Math.round(u8[c+k] * gain))];
       }
       for (let k = 0; k < 4; k++) {

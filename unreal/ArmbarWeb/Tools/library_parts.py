@@ -156,6 +156,12 @@ def build_wardrobe(rig, inventory, *, grip_surfaces=None):
             if name == "belt":
                 v = v.copy()  # Preserve the framing sample.
             fit_torso(name, v["position"], v["normal"], tri)
+            if name == "belt":
+                # The positive-X tail carries a permanent black panel beneath
+                # the separate stripe meshes. Alpha 254 keeps the fabric opaque
+                # but exempts it from belt tinting in both wardrobe readers.
+                panel = (v["position"][:, 0] > 0) & (v["position"][:, 2] < 84.5)
+                v["rgba"][panel] = (18, 18, 18, 254)
             if name == "pants":
                 fit_trousers(v["position"], v["normal"], v["rgba"])
             data = struct.pack("<II", len(v), len(tri)) + v.tobytes() + tri.tobytes()

@@ -6,7 +6,7 @@ import { ATHLETE_FACES } from '../src/unreal/athleteHeadOptions.js';
 import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import { animationCastVariant } from '../src/unreal/animationCast.js';
 import { fitFace, fitLegacyCollars, fitLegacyCuffs, fitLegacyElbows, fitLegacyKnees, fitLegacyShouldersAndHips,
-  fitLegacyUpperArms, prepareCast, unpackGlb, jsonGlb } from './animation_cast_models.mjs';
+  fitLegacyUpperArms, fitLegacyRankPanels, prepareCast, unpackGlb, jsonGlb } from './animation_cast_models.mjs';
 import { fitLegacyShoulders } from './legacy_shoulders.mjs';
 import { fitLegacyContacts } from './legacy_contacts.mjs';
 
@@ -49,7 +49,7 @@ export default function animationCastModels() {
     'assets/unreal-athlete/film-head-angles','assets/unreal-athlete/facial-hair-geometry','assets/unreal-athlete/facial-hair','assets/unreal-athlete/facial-hair-angles','assets/clip-face-tracks','assets/orbit']) addTree(resolve(root,path));
   for (const file of ['./vite_animation_cast.mjs','./animation_cast_models.mjs','./legacy_shoulders.mjs',
     './legacy_contacts.mjs','./legacy_contacts.json','./legacy_held_skin.json','./legacy_self_contacts.json',
-    './readPairedPose.mjs','../src/unreal/animationCast.js','../src/unreal/animationSkinColors.json']) {
+    './readPairedPose.mjs','../src/unreal/animationCast.js','../src/unreal/animationSkinColors.json','../src/unreal/studyBelt.js']) {
     fingerprint.update(readFileSync(new URL(file,import.meta.url)));
   }
   fingerprint.update(readFileSync(new URL('../public/jiuquest-cast-worker.js',import.meta.url)));
@@ -68,7 +68,7 @@ export default function animationCastModels() {
     if (!fitted.has(name)) {
       const url = motion + name;
       const dressed = fitLegacyGarments(read(models.get(name)), opening, name);
-      const source = fitLegacyContacts(dressed, name);
+      const source = fitLegacyRankPanels(fitLegacyContacts(dressed, name), opening);
       const { template } = prepareCast(source, posix.relative('/animations/bjj/',url), null);
       fitted.set(name, { url, source, alias: jsonGlb(template) });
     }

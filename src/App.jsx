@@ -2347,11 +2347,7 @@ function FighterArt({ fighter, beltStatus, pose = "profile", className = "", fac
       {showPatch && (
         <EmblemMark emblem={fighter.emblem ?? "lion"} className={`fighter-art-emblem heart pose-${poseClass}`} />
       )}
-      <span className="fighter-art-stripes">
-        {Array.from({ length: beltStatus?.stripes ?? fighter.stripes ?? 0 }).map((_, index) => (
-          <i key={index} />
-        ))}
-      </span>
+      <BeltRankBar stripes={beltStatus?.stripes ?? fighter.stripes} />
     </span>
   );
 }
@@ -2400,9 +2396,7 @@ function Avatar({ fighter, beltStatus, size = "profile", facing = "front" }) {
       <span className="hand hand-left" />
       <span className="hand hand-right" />
       <span className="belt">
-        {Array.from({ length: beltStatus.stripes ?? 0 }).map((_, index) => (
-          <i key={index} />
-        ))}
+        <BeltRankBar stripes={beltStatus.stripes} />
       </span>
       <span className="leg leg-left" />
       <span className="leg leg-right" />
@@ -2465,14 +2459,20 @@ function RankCelebration({ fighter, rank, announcer, onClose }) {
   );
 }
 
+function BeltRankBar({ stripes }) {
+  return (
+    <span className="belt-rank-bar">
+      {Array.from({ length: clampStripes(stripes) }, (_, index) => <b key={index} />)}
+    </span>
+  );
+}
+
 function Belt({ belt, stripes = 0 }) {
   return (
     <span className={`belt-rank belt-${belt}`} role="img" aria-label={`${beltLabels[belt]}, ${stripes} stripe${stripes === 1 ? "" : "s"}`}>
       <span className="belt-wrap" style={{ background: beltColors[belt] }}>
         <i />
-        {stripes > 0 && <span className="belt-rank-bar">
-          {Array.from({ length: stripes }, (_, index) => <b key={index} />)}
-        </span>}
+        <BeltRankBar stripes={stripes} />
       </span>
     </span>
   );

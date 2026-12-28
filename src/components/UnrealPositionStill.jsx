@@ -5,6 +5,7 @@ import { standingMediaUrl } from '../unreal/standingMedia.js';
 import { fittedStandingEyes, fittedStandingJackets, fittedStandingKit, fittedStandingSprite } from '../unreal/standingPoseFit.js';
 import { standingHeadPictures } from '../unreal/athleteHeads.js';
 import { unrealPositionTints } from '../unreal/positionStills.js';
+import { standingBeltTint } from '../unreal/standingBeltTint.js';
 import './UnrealPositionStill.css';
 
 // The files one picture of a still needs: the base for the faces of the two
@@ -74,6 +75,15 @@ export default function UnrealPositionStill({ still, ready, lead, other, leadBel
   const tints = unrealPositionTints(still, { lead, other, leadBeltColor: beltColor(lead, leadBelt), otherBeltColor: beltColor(other, otherBelt) });
   const heads = standingHeadPictures(still, { lead, other });
   const fit = fittedStandingJackets(still, heads.layers);
+  function layerStyle(tint) {
+    const style = { backgroundImage: `url(${standingMediaUrl(heads.layers[tint.name] ?? tint.url)})`, backgroundColor: tint.color };
+    const belt = standingBeltTint(tint, leadBelt?.stripes ?? lead?.stripes, otherBelt?.stripes ?? other?.stripes);
+    if (belt) {
+      style.backgroundImage += `, url("${belt}")`;
+      style.backgroundBlendMode = 'multiply, normal';
+    }
+    return style;
+  }
   return (
     <>
     {idle && <StandingIdleFilter id={filterId} />}
@@ -87,7 +97,7 @@ export default function UnrealPositionStill({ still, ready, lead, other, leadBel
       ))}
       {fittedStandingEyes(still, heads.heads).map(eye => <PosePatch key={eye.role} patch={eye} />)}
       {tints.map((tint) => (
-        <span key={tint.name} className="unreal-position-layer" data-layer={tint.name} style={{ backgroundImage: `url(${standingMediaUrl(heads.layers[tint.name] ?? tint.url)})`, backgroundColor: tint.color }}>
+        <span key={tint.name} className="unreal-position-layer" data-layer={tint.name} style={layerStyle(tint)}>
           <PosePatch patch={fittedStandingKit(fit, tint.name)} />
         </span>
       ))}

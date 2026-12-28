@@ -10,7 +10,7 @@ import { prepareOpeningSleeves } from '../src/animation/openingSleeves.js';
 import { jsonGlb, prepareCast, unpackGlb } from '../tools/animation_cast_models.mjs';
 import { studyPair } from '../src/unreal/studyCast.js';
 import { loadShavedHead } from '../src/unreal/studyPlayer.js';
-import { dressOpeningBelt } from '../src/unreal/studyBelt.js';
+import { dressOpeningBelt, onRankBar } from '../src/unreal/studyBelt.js';
 import { loadState } from '../src/storage.js';
 import { midtone } from '../src/unreal/neckShading.js';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
@@ -53,7 +53,7 @@ function loadModel(path) {
   return new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
 }
 
-test('the opening shows two bright stripes on Gus’s white belt and keeps his rival’s rank separate', async () => {
+test('the opening keeps a black panel on both Gus’s striped belt and a new purple belt', async () => {
   const { scene } = await loadModel(opening);
   const [gus, rival] = studyPair(loadState().fighters[0], { belt: 'purple', stripes: 0 });
   dressOpeningBelt(scene, 'Lower', gus);
@@ -66,13 +66,38 @@ test('the opening shows two bright stripes on Gus’s white belt and keeps his r
   const purple = scene.getObjectByName('UpperBelt').geometry.attributes.color;
   let bar = 0;
   for (let i = 0; i < position.count; i++) {
-    if (color.getX(i) < .02) {
-      assert.ok(position.getX(i) > 0 && position.getY(i) < .845);
+    if (position.getX(i) > 0 && position.getY(i) < .845) {
+      for (const cloth of [color, purple]) {
+        assert.ok(cloth.getX(i) < .02 && cloth.getY(i) < .02 && cloth.getZ(i) < .02);
+      }
       bar++;
-    } else assert.ok(color.getX(i) > .9);
-    assert.ok(purple.getZ(i) > .9 && purple.getY(i) < .1);
+    } else {
+      assert.ok(color.getX(i) > .9);
+      assert.ok(purple.getZ(i) > .9 && purple.getY(i) < .1);
+    }
   }
   assert.ok(bar > 50);
+});
+
+test('the shared study belt always carries its own untinted black panel under the four tape slots', () => {
+  const belt = load('belt');
+  let panel = 0;
+  for (let i = 0; i < belt.readUInt32LE(0); i++) {
+    const p = 8 + 52*i;
+    const onPanel = onRankBar(belt.readFloatLE(p), belt.readFloatLE(p + 8));
+    if (onPanel) {
+      assert.deepEqual([...belt.subarray(p+24, p+28)], [18, 18, 18, 254]);
+      panel++;
+    } else assert.equal(belt[p+27], 255);
+  }
+  assert.ok(panel > 50);
+  for (let stripe = 1; stripe <= 4; stripe++) {
+    const tape = load('stripe-' + stripe);
+    for (let i = 0; i < tape.readUInt32LE(0); i++) {
+      const p = 8 + 52*i;
+      assert.ok(onRankBar(tape.readFloatLE(p), tape.readFloatLE(p+8)));
+    }
+  }
 });
 
 test('the orbit uses the study scalp, eyes, beard and pigment on either moving skeleton', async t => {

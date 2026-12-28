@@ -1,9 +1,10 @@
 // Give one actor a photographed head on their existing animated head joint.
 // The wrapper shares the original GLB and face asset as external binary buffers,
 // including their animation, fitted skin weights, materials and textures.
-import { Box3, MathUtils, Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
+import { Box3, Color, MathUtils, Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import { readPairedPose } from './readPairedPose.mjs';
 import { animationSkinTone } from '../src/unreal/animationCast.js';
+import { onRankBar } from '../src/unreal/studyBelt.js';
 
 export function unpackGlb(bytes) {
   const length = bytes.readUInt32LE(12);
@@ -195,6 +196,58 @@ function withUpdatedBounds(source) {
   const bytes = Buffer.concat([jsonGlb(source.doc), source.bytes.subarray(source.offset - 8)]);
   bytes.writeUInt32LE(bytes.length, 8);
   return unpackGlb(bytes);
+}
+
+// Both athletes share triangle indices, but their bind poses can be rotated
+// differently. Identify the stripe end once on the matching upright model.
+export function fitLegacyRankPanels(source, opening) {
+  const { doc } = source;
+  const mesh = name => doc.meshes[doc.nodes.find(n => n.name === name).mesh];
+  const reference = garmentPart(opening, 'UpperBelt');
+  const belt = mesh('JQ_Attacker_Belt').primitives[0];
+  const tape = mesh('JQ_Attacker_BeltStripe_1').primitives[0];
+  const faces = accessor(source, belt.indices, 1);
+  const cloth = [], panel = [];
+  const onPanel = i => onRankBar(reference.pos.get(i), 100 * reference.pos.get(i, 1));
+  if (faces.count !== reference.indices.count) throw Error('Incompatible belt geometry');
+  for (let i = 0; i < faces.count; i += 3) {
+    const tri = [faces.get(i), faces.get(i+1), faces.get(i+2)];
+    if (tri.some((id, k) => reference.indices.get(i+k) !== id)) throw Error('Incompatible belt topology');
+    (tri.every(onPanel) ? panel : cloth).push(...tri);
+  }
+  if (!panel.length || !cloth.length) throw Error('Missing rank panel or belt cloth');
+  [...cloth, ...panel].forEach((id, i) => faces.set(i, 0, id));
+
+  // Split a draw at a triangle boundary without duplicating vertices,
+  // skin weights or animation tracks. Each stripe stays one skinned mesh:
+  // its BeltStripe edge controls visibility and its two broad faces are ivory.
+  function split(indices, count) {
+    const part = doc.accessors[indices], { unit } = accessor(source, indices, 1);
+    const tail = doc.accessors.push({ ...part, count: part.count-count,
+      byteOffset: (part.byteOffset || 0) + count*unit }) - 1;
+    part.count = count;
+    return tail;
+  }
+  const panelIndices = split(belt.indices, cloth.length);
+  if (doc.accessors[tape.indices].count !== 36) throw Error('Incompatible belt stripe');
+  const edgeIndices = split(tape.indices, 12);
+  for (const role of ['JQ_Attacker_', 'JQ_Defender_']) {
+    const material = (name, color) => doc.materials.push({
+      name: role + name, doubleSided: true,
+      pbrMetallicRoughness: { baseColorFactor: [...new Color(color).toArray(), 1], metallicFactor: 0, roughnessFactor: .75 },
+    }) - 1;
+    const clothMesh = mesh(role + 'Belt'), part = clothMesh.primitives[0];
+    if (part.indices !== belt.indices) throw Error('Expected shared belt indices');
+    clothMesh.primitives.push({ ...part, indices: panelIndices, material: material('RankPanel', 0x121212) });
+    const ivory = material('RankTape', 0xf5e8d5);
+    for (let i = 1; i <= 4; i++) {
+      const stripe = mesh(role + 'BeltStripe_' + i), face = stripe.primitives[0];
+      if (face.indices !== tape.indices) throw Error('Expected shared stripe indices');
+      stripe.primitives.push({ ...face, indices: edgeIndices });
+      face.material = ivory;
+    }
+  }
+  return withUpdatedBounds(source);
 }
 
 // Copy the shaped sleeve from the orbit export into each legacy bind pose.

@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { clampStripes } from "../beltProgress.js";
 import { beltColors, beltLabels } from "../data/curriculum";
 import {
   bjjAnimationCatalog,
@@ -48,7 +49,6 @@ function ceremonyStyle(fighter) {
     "--decision-gi-top": fighter?.giTop ?? "#f8fbff",
     "--decision-gi-pants": fighter?.giPants ?? "#f8fbff",
     "--decision-belt": beltColors[belt] ?? beltColors.white,
-    "--decision-belt-stripe": belt === "white" ? "#182030" : "#f8fbff",
     "--decision-aura": ceremonyAuraColors[fighter?.aura] ?? ceremonyAuraColors["void violet"],
   };
 }
@@ -128,7 +128,7 @@ function normalizeDecision(request, fighter, opponent, fallbackTechnique) {
 }
 
 function BeltStripes({ count = 0 }) {
-  return Array.from({ length: Math.min(4, Math.max(0, Number(count) || 0)) }).map((_, index) => (
+  return Array.from({ length: clampStripes(count) }, (_, index) => (
     <rect
       className="decision-belt-stripe"
       key={index}
@@ -203,6 +203,7 @@ function DecisionFighterFigure({ fighter, role, x }) {
       <path className="decision-gi-seam" d="M42 230 Q91 246 139 230" />
       <rect className="decision-belt" x="31" y="264" width="119" height="19" rx="6" />
       <path className="decision-belt-knot" d="M85 263 L97 263 L105 280 L91 292 L77 280 Z" />
+      <rect className="decision-belt-bar" x="112" y="264" width="33" height="19" />
       <BeltStripes count={fighter?.stripes} />
 
       <circle className="decision-ear" cx="52" cy="92" r="10" />

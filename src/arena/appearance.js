@@ -3,6 +3,7 @@ import { applyGiPalette, fabricChannel, parseGiColor } from './giPalette.js';
 import atlas from '../../public/assets/arena/hair/atlas-layout.json' with { type: 'json' };
 import frontHairAtlas from '../../public/assets/arena/hair/front-atlas-layout.json' with { type: 'json' };
 import { ARENA_BELT_MASKS } from './beltMasks.js';
+import { clampStripes, MAX_STRIPES } from '../beltProgress.js';
 import { classicFacialHair } from '../unreal/facialHair.js';
 
 // Authored against 1536 × 1024 cleanplates. P = source blue/cyan athlete;
@@ -93,7 +94,7 @@ const sceneCache = new Map();
 const KEYS = ['skinTone','hairColor','hairStyle','gender','giTop','giPants','emblem','aura','belt','stripes'];
 
 export function getArenaAppearanceKey(key, primary = {}, secondary = {}, primaryBelt = {}, secondaryBelt = {}) {
-  return JSON.stringify([key, ...[primary, secondary].map((athlete) => [...KEYS.map((field) => athlete[field] ?? null), classicFacialHair(athlete)]), ...[primaryBelt,secondaryBelt].map(({belt,stripes})=>[belt ?? null,stripes ?? 0])]);
+  return JSON.stringify([key, ...[primary, secondary].map((athlete) => [...KEYS.map((field) => athlete[field] ?? null), classicFacialHair(athlete)]), ...[primaryBelt,secondaryBelt].map(({belt,stripes})=>[belt ?? null,stripes ?? null])]);
 }
 
 function classicBeardImage(athlete, frontal) {
@@ -326,15 +327,17 @@ function drawPatch(ctx, image, patch) {
   ctx.drawImage(image,-w/2,-h/2,w,h);ctx.restore();
 }
 
-function drawStripes(ctx, spec, count, outlines) {
-  if (!spec || !count) return;
+export function drawBeltPanel(ctx, spec, count, outlines) {
+  if (!spec) return;
   const [x,y,w,h,angle]=spec;
+  const stripes = clampStripes(count);
   ctx.save();
   if(outlines){ctx.beginPath();for(const polygon of outlines){ctx.moveTo(...polygon[0]);for(const point of polygon.slice(1))ctx.lineTo(...point);ctx.closePath();}ctx.clip();}
   ctx.translate(x,y);ctx.rotate(angle*Math.PI/180);
-  ctx.fillStyle='#181b23';ctx.fillRect(-w/2-2,-2,w+4,Math.min(4,Math.max(0,count))*(h+3)+1);
+  // The black panel is sewn onto the belt, even before the first stripe.
+  ctx.fillStyle='#181b23';ctx.fillRect(-w/2-2,-2,w+4,MAX_STRIPES*(h+3)+1);
   ctx.fillStyle='#e8e7e2';ctx.strokeStyle='#202332';ctx.lineWidth=1;
-  for(let i=0;i<Math.min(4,Math.max(0,count));i++){ctx.fillRect(-w/2,i*(h+3),w,h);ctx.strokeRect(-w/2,i*(h+3),w,h);}
+  for(let i=0;i<stripes;i++){ctx.fillRect(-w/2,i*(h+3),w,h);ctx.strokeRect(-w/2,i*(h+3),w,h);}
   ctx.restore();
 }
 
@@ -400,7 +403,7 @@ export async function renderArenaAppearance(ctx, { key, primary, secondary, prim
   ctx.putImageData(composed,0,0);
   athletes.forEach((athlete,index)=>{
     drawPatch(ctx,patchImages[index],layout.patches[index]);
-    drawStripes(ctx,(beltLayout?.stripes??layout.stripes)[index],belts[index].stripes ?? athlete.stripes ?? 0,beltOutlines[index]);
+    drawBeltPanel(ctx,(beltLayout?.stripes??layout.stripes)[index],belts[index].stripes ?? athlete.stripes ?? 0,beltOutlines[index]);
   });
   const saved=newCanvas(width,height);saved.getContext('2d').drawImage(ctx.canvas,0,0);
   // Bound decoded personalized frames to about 25 MB, in addition to sources.

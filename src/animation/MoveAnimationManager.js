@@ -675,7 +675,8 @@ export class MoveAnimationManager {
       skin: this._createMaterial(fighter.skinTone, { roughness: 0.5, clearcoat: 0.018, sheen: 0.08 }),
       hair: this._createMaterial(fighter.hairColor, { roughness: 0.78, metalness: 0.02 }),
       belt: this._createMaterial("#f8fbff", { roughness: 0.5, clearcoat: 0.1 }),
-      beltStripe: this._createMaterial("#11131c", { roughness: 0.58 }),
+      rankPanel: this._createMaterial("#121212", { roughness: 0.68 }),
+      beltStripe: this._createMaterial("#f5e8d5", { roughness: 0.58 }),
       aura: new THREE.MeshBasicMaterial({
         color: safeColor(auraColors[fighter.aura], "#8a5cff"),
         transparent: true,
@@ -731,6 +732,8 @@ export class MoveAnimationManager {
     const belt = new THREE.Mesh(new THREE.TorusGeometry(0.325, 0.045, 7, 24), materials.belt);
     belt.position.y = 0.98;
     belt.rotation.x = Math.PI / 2;
+    // Fit the waist depth so the knot and the hanging ends sit in front.
+    belt.scale.y = 0.63;
     belt.castShadow = true;
     root.add(belt);
     parts.belt = belt;
@@ -744,11 +747,22 @@ export class MoveAnimationManager {
     root.add(beltKnot);
     parts.beltKnot = beltKnot;
 
+    for (const side of [-1, 1]) {
+      const tail = new THREE.Mesh(new RoundedBoxGeometry(0.053, 0.196, 0.014, 2, 0.004), materials.belt);
+      tail.position.set(side * 0.050, -0.096, 0.018);
+      tail.rotation.z = side * 0.22;
+      beltKnot.add(tail);
+      if (side === 1) {
+        parts.rankPanel = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.086, 0.016), materials.rankPanel);
+        parts.rankPanel.position.y = -0.049;
+        tail.add(parts.rankPanel);
+      }
+    }
     parts.beltStripes = Array.from({ length: 4 }, (_, index) => {
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.023, 0.055, 0.012), materials.beltStripe);
-      stripe.position.set(0.08 + index * 0.028, 0.98, 0.266);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.011, 0.018), materials.beltStripe);
+      stripe.position.y = 0.027 - index * 0.018;
       stripe.visible = false;
-      root.add(stripe);
+      parts.rankPanel.add(stripe);
       return stripe;
     });
 
@@ -941,7 +955,6 @@ export class MoveAnimationManager {
     const hairParts = Array.isArray(grappler.parts.hair) ? grappler.parts.hair : [grappler.parts.hair];
     hairParts.forEach((part) => applyHairAppearance(part, fighter.hairStyle));
     grappler.materials.belt.color.copy(belt);
-    grappler.materials.beltStripe.color.set(fighter.belt === "white" ? "#182030" : "#f8fbff");
     grappler.materials.aura.color.copy(aura);
     grappler.materials.auraLine.color.copy(aura);
     grappler.parts.beltStripes.forEach((stripe, index) => {
@@ -1119,10 +1132,18 @@ export class MoveAnimationManager {
       hair: safeColor(fighter.hairColor, "#11131c"),
       brows: safeColor(fighter.hairColor, "#11131c"),
       belt: safeColor(beltColors[fighter.belt] || beltColors.white, "#f8fbff"),
-      beltstripe: safeColor(fighter.belt === "white" ? "#182030" : "#f8fbff", "#f8fbff"),
+      beltstripe: new THREE.Color("#f5e8d5"),
     };
     const texture = this._getEmblemTexture(fighter.emblem);
     this.mocap.root.traverse((node) => {
+      // A tape can be a single mesh or a group containing its faces and
+      // edge material. Hide the entire tape without hiding its backing.
+      if (node.name.startsWith(prefix + "BeltStripe_")) {
+        const stripe = Number(node.name.slice(prefix.length + "BeltStripe_".length));
+        if (Number.isInteger(stripe) && stripe >= 1 && stripe <= 4) {
+          node.visible = stripe <= (Number(fighter.stripes) || 0);
+        }
+      }
       if (!node.isMesh) return;
       const materials = Array.isArray(node.material) ? node.material : [node.material];
       const isHairNode = node.name.startsWith(prefix)
@@ -1138,10 +1159,6 @@ export class MoveAnimationManager {
         }
       });
       if (isHairNode) applyHairAppearance(node, fighter.hairStyle);
-      if (node.name.startsWith(prefix + "BeltStripe_")) {
-        const stripe = Number(node.name.slice(node.name.lastIndexOf("_") + 1));
-        node.visible = stripe <= Math.min(4, Number(fighter.stripes) || 0);
-      }
       if (node.name === prefix + "ChestPatch") node.visible = Boolean(texture);
     });
 
