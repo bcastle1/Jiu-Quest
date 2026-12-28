@@ -82,6 +82,6 @@ test('both roles keep their fitted limb joints, shoulder drop and sightlines', (
       assert.ok(change > .3 && change < 4.5, slug + ' role ' + actor + ' drop change ' + change);
     }
   }
-  // Includes the fitted leg and foot tracks, sustained RotoEdge grips, gaze and hair clearance.
-  assert.equal(tracks.digest('hex'), 'f75d5ebfea6050ac11b3d0f2536d7d81e4a70e893a19a68836000c27669b171b');
+  // Includes both Americana monkey grips, fitted legs and feet, gaze and hair clearance.
+  assert.equal(tracks.digest('hex'), 'cde8fd37c1763d5fb75329b353d60a262c15d9a0e87056a0f6bbfcd79752a272');
 });

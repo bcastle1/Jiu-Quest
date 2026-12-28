@@ -1,4 +1,4 @@
-"""Guide the Americana's threading hand over the pinned wrist at 24 fps."""
+"""Seat both Americana monkey grips against the moving wrists at 24 fps."""
 
 import numpy as np
 from scipy.interpolate import PchipInterpolator
@@ -302,6 +302,90 @@ def _approach(out):
     frames[:] = hand
 
 
+def _thumb(pose, hand, rotations):
+    """Rotate each thumb segment and its children about the moving joint."""
+    points = _JOINTS[12:] * ([-1, 1, 1] if hand == 8 else [1, 1, 1])
+    basis = pose[:, hand, :, :3].astype(float)
+    for i, point in enumerate(points):
+        j = hand + 17 + i
+        pivot = pose[:, j] @ np.r_[point, 1.]
+        angles = (basis @ rotations[:, i, :, None])[..., 0]
+        _turn(pose, slice(j, hand + 20), angles, pivot)
+
+
+def _monkey_grips(pose):
+    """Carry both thumbs beside the index fingers in palm space at 24 fps."""
+    t = np.arange(len(pose))
+    # The pinning hand follows the cuff as the opponent's wrist rolls.
+    curl = PchipInterpolator(
+        [0, 5, 7, 10, 14, 16, 18, 21, 23, 27, 31, 34, 37, 40, 44, 47,
+         55, 59, 61, 65, 68, 70, 74, 77, 80, 119],
+        [0, .011, .029, .034, .096, .110, .158, .202, .195, .255, .295,
+         .345, .382, .328, .252, .236, .264, .266, .242, .188, .138, .133,
+         .073, .110, .103, .103],
+    )(t)
+    left = np.zeros((len(pose), 3, 3))
+    left[:, 0, 2] = -.55 * curl - .11 * np.maximum(0, 1 - t / 24)
+    left[:, 1, 1] = curl
+    left[:, 1, 2] = -.08
+    left[:, 2, 1] = 1.5 * curl
+    # Key the left thumb as the wrist rolls into the pin during entry.
+    left[:8] = np.array([
+        [.0617,.0694,-.3615, .0474,.0440,.3511, .0608,-.1818,.1375],
+        [.0259,.0307,-.3516, .0125,.0609,.3274, .0726,-.1514,.1259],
+        [.0042,.0215,-.3173, .0067,.0745,.3099, .0775,-.1219,.1132],
+        [-.0019,.0092,-.3041, .0015,.0669,.2582, .0654,-.1034,.0960],
+        [.0062,-.0012,-.2568, .0033,.0518,.1855, .0517,-.0760,.0757],
+        [.0021,.0020,-.2040, .0010,.0456,.0942, .0328,-.0353,.0500],
+        [-.0015,.0018,-.1520, -.0010,.0382,.0041, .0150,.0056,.0243],
+        [-.0020,.0001,-.1105, -.0013,.0321,-.0614, .0028,.0361,.0055],
+    ]).reshape(8, 3, 3)
+    _thumb(pose, 8, left)
+
+    # As the right hand threads over our own wrist, turn the pad in to
+    # clear the edge of our cuff and settle beside the other four fingers.
+    right = np.array([
+        [-.1551, -.4855, .4973],
+        [.0723, .0699, -.3428],
+        [-.0862, .0816, .1688],
+    ])
+    _thumb(pose, 32, ease(t, 73, 80)[:, None, None] * right)
+
+    # Follow the opponent's wrist with all four fingertips during the lift.
+    bends = [[.3577, .0533, -.4407], [.545, -.401, -.399],
+             [.2, -.064, -.085], [.143, -.054, -.059]]
+    close = ease(t, 74, 80)
+    for digit, start in enumerate((9, 13, 17, 21)):
+        for i, bend in enumerate(bends[digit]):
+            j = start + i
+            point = _JOINTS[3 * digit + i] * [-1, 1, 1]
+            pivot = pose[:, j] @ np.r_[point, 1.]
+            angle = pose[:, j, :, 1].astype(float) * (close * bend)[:, None]
+            _turn(pose, slice(j, start + 3), angle, pivot)
+
+    # Seat the index pad between the thumb and middle finger. Follow the
+    # hand's local frame as it rocks over the cuff during the last roll.
+    palm = pose[:, 8, :, :3].astype(float)
+    pivot = pose[:, 9] @ np.r_[_JOINTS[0] * [-1, 1, 1], 1.]
+    angle = palm @ [.0534, 0, -.10595]
+    _turn(pose, slice(9, 12), angle * close[:, None], pivot)
+    shift = palm @ [.3682, -.3865, -.3776]
+    pose[:, 9:12, :, 3] += (shift * close[:, None])[:, None]
+    spread = np.array([.03, .06, .054])
+    pose[77:80, 9:12, :, 3] += (palm[77:80, :, 1] * spread[:, None])[:, None]
+
+
+def camera(track):
+    """Look along the pinned forearm so the near shoulder cannot hide the grips."""
+    # Follow the original framing until the pin. Ease in as the lead lowers
+    # their chest, keeping headroom for taller hairstyles during the entry.
+    zoom = ease(np.arange(len(track)), 6, 42)
+    track = track.copy()
+    track[:, 2] += 14 - 10 * zoom
+    track[:, 3] *= 1 - .20 * zoom
+    return 104, 15, track
+
+
 def fit(src):
     pose = _thread(src)
     _seat(pose)
@@ -328,4 +412,5 @@ def fit(src):
     _compression(out,.03*ease(t,73,80))
     out = _open_thumb(out)
     _approach(out)
+    _monkey_grips(out)
     return out

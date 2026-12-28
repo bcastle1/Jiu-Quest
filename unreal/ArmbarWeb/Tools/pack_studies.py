@@ -92,7 +92,7 @@ def main():
     from gi_grips import Grips
     from gi_hair import PairedHair
     from gi_self_contact import clear_arms
-    from americana_grip import fit as fit_americana_grip
+    from americana_grip import camera as americana_camera, fit as fit_americana_grip
     from grip_transfers import fit_transfers
     from guillotine_grip import fit_guillotine
     from hand_clearance import clear_self_contacts
@@ -203,6 +203,7 @@ def main():
             palette = fit_rear_takedown_grip(rig, opponents, palette)
         if slug == "americana-armlock":
             palette = fit_americana_grip(palette)
+            yaw, pitch, track = americana_camera(track)
         # The last grip and support fits can introduce sharp turns during
         # transfers and leave the lead wrist trapped against the gi.
         palette = fit_hand_transitions(palette, slug)
