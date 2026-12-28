@@ -254,7 +254,7 @@ void main(){
     return ctx, prog, bg
 
 
-def draw(renderer, points, triangles, view, width, partner=0):
+def draw(renderer, points, triangles, view, width, partner=0, wrist_turn=0):
     ctx, prog, bg = renderer
     p, t = subdiv(points, triangles)
     normal = norm(p, t)
@@ -268,6 +268,8 @@ def draw(renderer, points, triangles, view, width, partner=0):
         np.eye(3)[[0, 2, 1]]
         @ Rotation.from_euler("zxy", view, degrees=True).as_matrix()
     )
+    if wrist_turn:
+        camera = camera @ Rotation.from_euler("y", -wrist_turn, degrees=True).as_matrix()
     prog["camera"].write(np.ascontiguousarray(camera.T, dtype="f"))
     prog["width"].value = width
     target = ctx.simple_framebuffer((1600, 1200))
@@ -303,22 +305,23 @@ def wrist_frame(renderer, rest, mesh, opposed, t, orbit):
         faces.append((triangles[:, ::-1] if i == 0 else triangles) + i * len(vertices))
         points.append(skin(pose, vertices, long_sleeve=True))
 
+    # Start both lessons from the same angle and follow the same wrist.
+    zoom = smooth(0.16, 0.98, t)
+    width = 40 - 12 * zoom
+    center = [-4 + 2.5 * zoom, 0, 8 - 7 * zoom]
+    view = np.array([39.0, -50.0, 4.0])
+    wrist_turn = 0
     if opposed:
-        # View the palm side to keep the thumb and four fingertips visible.
-        zoom = smooth(0, 0.88, t)
-        view = (-47 + 20 * orbit, 53 - 23 * orbit, -49 - 10 * orbit)
-        width = 41 - 14 * zoom
-        center = [-3 + 3 * zoom, 0, 4 - 4 * zoom]
+        # The captured forearm runs along Y. Orbit that axis to reveal the
+        # thumb closing opposite the fingers without tilting the wrist.
+        wrap = smooth(0.22, 0.9, t)
+        wrist_turn = 140 * wrap + 18 * orbit
+        center = np.array(center) * (1 - wrap)
     else:
-        zoom = smooth(0.16, 0.98, t)
-        # Follow the hand down to the wrist, keeping the thumb beside the
-        # index finger in view as the camera moves around the closed grip.
-        view = (39 + 25 * orbit, -50 + 16 * orbit, 4 - 10 * orbit)
-        width = 40 - 12 * zoom
-        center = [-4 + 2.5 * zoom, 0, 8 - 7 * zoom]
+        view += np.array([25, 16, -10]) * orbit
     return draw(
         renderer, np.vstack(points) - center, np.vstack(faces).astype("i"),
-        view, width, partner=len(triangles),
+        view, width, partner=len(triangles), wrist_turn=wrist_turn,
     )
 
 
@@ -353,9 +356,12 @@ def encode(renderer, rest, mesh, name, output):
             image.save(folder / f"{f:03d}.png", compress_level=1)
             if f == 59:
                 image.save(output / (tag + ".webp"), quality=94)
-        # Reverse the approach a little faster to release and loop smoothly.
-        for f in range(111, 149):
-            source = round(58 * (149 - f) / 39)
+        # Keep the longer camera turn at normal speed on the way back.
+        # Other grips release a little faster than the approach.
+        release = 57 if name == "thumb" else 38
+        for step in range(1, release + 1):
+            f = 110 + step
+            source = round(58 * (1 - step / (release + 1)))
             shutil.copyfile(folder / f"{source:03d}.png", folder / f"{f:03d}.png")
         subprocess.run(
             [
