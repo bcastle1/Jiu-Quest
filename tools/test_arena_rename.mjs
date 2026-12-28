@@ -73,7 +73,16 @@ async function run(mobile) {
     const expected = lines.map(line => line.startsWith(before + ' ') ? after + line.slice(before.length) : line);
     await go('Profile');
     const name = page.locator('.athlete-form').getByRole('textbox', { name: 'Name', exact: true });
+    await name.fill('Alex F.u-C_k 7');
+    await page.locator('.athlete-form [role="alert"]').filter({ hasText: 'without profanity' }).waitFor();
+    assert.equal(await name.getAttribute('aria-invalid'), 'true');
+    assert.equal(await page.locator('.profile-rank h1').textContent(), before);
+    await name.blur();
+    assert.equal(await name.inputValue(), before);
+    const storedName = await page.evaluate(() => JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f => f.id === 'test').name);
+    assert.equal(storedName, before);
     await name.fill(after);
+    if (finished) await name.press('Enter');
     await go('Arena');
     await board.waitFor();
     assert.deepEqual(await board.locator('.fighter-card strong').allTextContents(), [after, rival]);

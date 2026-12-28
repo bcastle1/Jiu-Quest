@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { containsProfanity, fighterNameError } from "./nameModeration.js";
 import {
   Activity,
   ArrowDown,
@@ -1440,6 +1441,28 @@ function athleteLookNote(face, fighter) {
   return 'Choose your fighter’s face, hair and beard. Your portraits and standing animations in Training and the Arena use this look and your gi colors.';
 }
 
+// Keep unfinished text out of the roster, cloud sync and Arena announcements.
+function FighterNameInput({ name, onSave, readOnly, maxLength }) {
+  const errorId = useId();
+  const [draft, setDraft] = useState(null);
+  const blocked = draft !== null && containsProfanity(draft);
+  return <>
+    <input aria-label="Name" value={draft ?? name} readOnly={readOnly} maxLength={maxLength}
+      aria-invalid={blocked} aria-describedby={blocked ? errorId : undefined}
+      onChange={event => setDraft(event.target.value)}
+      onKeyDown={event => {
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === 'Escape') setDraft(null);
+        if (event.key === 'Enter' && !blocked) event.currentTarget.blur();
+      }}
+      onBlur={() => {
+        if (draft !== null && !blocked && draft !== name) onSave(draft);
+        setDraft(null);
+      }} />
+    {blocked && <small className="form-error" role="alert" id={errorId}>{fighterNameError}</small>}
+  </>;
+}
+
 function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, canCreate, reservedName, resetProgress, saveStatus }) {
   const face = athleteFace(fighter.athleteFace);
   const giPreview = !face.portrait || face.front;
@@ -1477,7 +1500,8 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
 
         <div className="form-grid athlete-form">
           <Field label="Name">
-            <input value={fighter.name} readOnly={reservedName} onChange={(event) => updateFighter({ name: event.target.value })} maxLength={28} />
+            <FighterNameInput key={fighter.id} name={fighter.name} readOnly={reservedName} maxLength={28}
+              onSave={name => updateFighter({ name })} />
             {reservedName && <small>This extra slot is reserved for Gus. Free a roster slot to rename him.</small>}
           </Field>
           <Field label="Country">
@@ -2053,7 +2077,7 @@ function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired 
             <div className="npc-admin-fields">
               <label className="npc-field">
                 <span>Name</span>
-                <input value={npc.name} onChange={(event) => updateNpc(npc.id, { name: event.target.value })} />
+                <FighterNameInput name={npc.name} onSave={name => updateNpc(npc.id, { name })} />
               </label>
               <label className="npc-field">
                 <span>Country</span>

@@ -4,7 +4,7 @@ import { hasPlayerMailer, sendAddressCode, sendPlayerMail } from './playerMail.j
 import { leaderboardStats, validRecord, publicStanding } from './leaderboard.js';
 import { leaderboardSize, storedLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { usernameHint, usernamePattern } from '../src/playerUsername.js';
-import { containsProfanity } from './usernameModeration.js';
+import { containsProfanity, fighterNameError, safeFighterName } from '../src/nameModeration.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -98,7 +98,14 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
     const denied = () => error(401, 'Your session ended. Log in again.');
     const taken = () => error(409, 'That username is taken. Choose another or log in.');
     const inappropriate = () => error(400, 'Choose a username without profanity or vulgar language.');
-    const accountResponse = result => reply(200, { ...result, user: playerIdentity(result.user), ...mail });
+    function accountResponse(result) {
+      // Older rosters can still be played and renamed without losing progress.
+      const roster = result.progress?.fighters;
+      const progress = Array.isArray(roster) ? {
+        ...result.progress, fighters: roster.map(f => ({ ...f, name: safeFighterName(f.name) })),
+      } : result.progress;
+      return reply(200, { ...result, progress, user: playerIdentity(result.user), ...mail });
+    }
     const inactive = () => error(409, 'This player is unavailable. Refresh the player list and try again.');
     async function verifyPassword(user, password) {
       if (typeof password !== 'string' || !password || Buffer.byteLength(password) > 256) {
@@ -375,6 +382,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
       const payload = { hash };
       if (action === 'save') {
         if (!Number.isSafeInteger(input.version) || input.version < 0 || !validProgress(input.progress)) return reply(400);
+        if (input.progress.fighters.some(fighter => containsProfanity(fighter.name))) return error(400, fighterNameError);
         Object.assign(payload, { version: input.version, progress: input.progress, stats: leaderboardStats(input.progress) });
       }
       const result = await rpc(action, payload);

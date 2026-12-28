@@ -1,4 +1,5 @@
 import { allMoves, moves } from "./data/curriculum.js";
+import { safeFighterName } from "./nameModeration.js";
 import { clampStripes, getBeltStatus, migrateEarnedBelt, qualifiesForBelt } from "./beltProgress.js";
 export { getBeltStatus } from "./beltProgress.js";
 import { arenaModes, validArenaMode } from "./arenaModes.js";
@@ -197,7 +198,7 @@ export function createFighter(overrides = {}) {
   const starterCredit = starterCreditFor(overrides);
   return {
     id: overrides.id ?? `fighter-${now}-${Math.random().toString(16).slice(2)}`,
-    name: overrides.name ?? "New Challenger",
+    name: safeFighterName(overrides.name ?? "New Challenger"),
     country: overrides.country ?? "United States",
     gender: overrides.gender ?? stockAppearance.gender,
     ...savedAthleteAppearance(overrides),
@@ -297,8 +298,8 @@ function normalizeState(state) {
   const fallback = defaultState();
   const validFighters = Array.isArray(state?.fighters) ? state.fighters.filter(isRecord) : [];
   const fighters = validFighters.length ? validFighters.slice(0, MAX_FIGHTERS + 1) : fallback.fighters;
-  const normalizedFighters = fighters.map((fighter) => ({
-    ...createFighter(fighter),
+  const normalizedFighters = fighters.map(({ name, ...fighter }) => ({
+    ...createFighter({ ...fighter, name }),
     ...fighter,
     earnedBelt: migrateEarnedBelt(fighter),
     winsByMode: modeWins(fighter.winsByMode),
@@ -316,6 +317,7 @@ function normalizeState(state) {
   const normalizedNpcs = rawNpcs.map((npc, index) => ({
     ...(fallback.npcs[index % fallback.npcs.length] ?? fallback.npcs[0]),
     ...npc,
+    name: safeFighterName(npc.name ?? fallback.npcs[index % fallback.npcs.length].name),
     ...savedAthleteAppearance(npc),
     stripes: clampStripes(npc.stripes ?? fallback.npcs[index % fallback.npcs.length].stripes),
     stance: normalizeStance(npc.stance),

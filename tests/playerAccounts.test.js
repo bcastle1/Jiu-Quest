@@ -3,7 +3,7 @@ import { createHash, pbkdf2Sync, randomBytes, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { settingsHandler } from '../settings-service/handler.js';
 import { playerHandler } from '../settings-service/players.js';
-import { containsProfanity } from '../settings-service/usernameModeration.js';
+import { containsProfanity, fighterNameError } from '../src/nameModeration.js';
 import { createPlayer } from '../tools/create_player.mjs';
 import { leaderboardStats } from '../settings-service/leaderboard.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
@@ -401,6 +401,42 @@ test('locked players are denied even after successful Auth verification, with th
   assert.deepEqual(bad.calls.at(-1).input, { email, valid: false });
   const mismatch = fixture({ [loginPath]: upstream, login: { user: { ...user, id: randomUUID() } } });
   assert.deepEqual(await mismatch.send('login', credentials), locked);
+});
+
+test('cloud saves reject offensive fighter names in every slot before writing scores or progress', async () => {
+  const { send, calls } = fixture({ save: { version: 1 } });
+  const token = random();
+  const roster = name => ({ ...progress, fighters: [fighter, { ...fighter, id: 'other', name }] });
+  for (const name of ['SuperFuCkHero', 'Bad A55', 'F.Ü-C_K', 'Champ Sh!t', 'F\u200bu\u200bc\u200bk',
+    'The ＦＵＣＫ King', 'B1tchKing', 'Pí$$ Artist', 'Biiitch']) {
+    const result = await send('save', { version: 0, progress: roster(name) }, token);
+    assert.equal(result.status, 400, name);
+    assert.equal(result.body.message, fighterNameError);
+  }
+  assert.equal(calls.length, 0);
+  const clean = roster("Alex García O'Neill");
+  assert.equal((await send('save', { version: 0, progress: clean }, token)).status, 200);
+  assert.deepEqual(calls.at(-1).input.progress, clean);
+});
+
+test('cached standings and old account saves mask a flagged fighter without dropping its stats', async () => {
+  const name = 'Guard Sh1t Pro';
+  const stored = { ...session, progress: { ...progress, fighters: [{ ...fighter, name }] } };
+  const row = { name: 'Guard Pass', character: name, score: 25, wins: 1, matches: 1, fighterId: fighter.id };
+  const { send } = fixture({ login: stored, session: stored, [loginPath]: upstream,
+    leaderboard: { leaders: [row], self: row, roster: [row] } });
+  const { body: login } = await send('login', credentials);
+  const current = await send('session', {}, login.token);
+  for (const save of [login, current.body]) {
+    assert.deepEqual(save.progress.fighters[0], { ...fighter, name: 'Challenger' });
+  }
+  assert.equal(leaderboardStats(stored.progress).fighters[0].character, 'Challenger');
+  const { body: board } = await send('leaderboard', {}, login.token);
+  for (const entry of [board.leaders[0], board.self, board.roster[0]]) {
+    assert.equal(entry.character, 'Challenger');
+    assert.equal(entry.name, 'Guard Pass');
+    assert.equal(entry.score, 25);
+  }
 });
 
 test('only the session hash identifies the owner on read, versioned save and logout', async () => {
