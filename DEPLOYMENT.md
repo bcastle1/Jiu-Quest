@@ -30,7 +30,19 @@ Open **Admin Console → Technique flow chart** or select a technique name in **
 
 New rosters open on Gus with 300 clean reps across ten Arena techniques and a 75–45 record. Ryon remains selectable. Returning players keep their active fighter. If Gus is missing or renamed, the roster offers a fresh Gus alongside the saved fighters. A full six-fighter roster gets an extra slot reserved for Gus. The last Gus cannot be deleted. An existing Gus keeps his appearance and progress, including a deliberate reset. Only saves from before the starter was introduced receive a one-time credit on an existing Gus. Insights uses the same training and match weights as Arena scoring.
 
-The game loads published settings on startup and checks for updates when a tab returns to the foreground, reconnects or stays visible for 30 seconds. If the service is unavailable, the game can use the last published copy on that device. Publishing requires a connection. Music, opponents, scoring settings and guest fighters stay in the browser. Only shared move flags, default mode, timers and the version go to the settings store.
+The game loads published settings on startup and checks for updates when a tab returns to the foreground, reconnects or stays visible for 30 seconds. If the service is unavailable, the game can use the last published copy on that device. Publishing requires a connection. Music, opponents, Arena outcome settings and guest fighters stay in the browser. Move flags, default mode, timers, leaderboard weights and the version go to the shared settings store.
+
+## Top 10 leaderboard
+
+Overview shows the ten highest-scoring confirmed accounts and the signed-in player's own place. Ties go to more wins, then more completed matches, earlier registration and finally a stable account order. Archived accounts, pending activations and temporary-password accounts stay off the board. The active fighter supplies the character name. Each account holds one place regardless of roster size.
+
+In **Account → Username & leaderboard**, players can show just their fighter, add their username, or explicitly confirm display of their real email address. Existing accounts and new email accounts start with just the fighter. New username registrations show their username by default. Changing the username requires the current password. The new name works for login, and a registered email continues to work. Private Auth aliases never appear as email addresses.
+
+In **Admin Console → Leaderboard scoring**, edit points and select **Publish changes**. This recalculates the standings from saved counts without affecting the Arena outcome algorithm. Each completed match earns 20 points by default. A win adds 5, plus 5 more on Traditional or 10 more on Legendary. Historical wins get the base bonus. The defaults also award 100 per earned stripe, 500 per belt promotion, 1 per clean rep, 15 at five reps and 30 at fifty. The board combines roster match results and counts rank and per-technique achievements once at their best. Clearing or removing a fighter removes its contributions. The starter records and bundled training on Gus and Ryon do not earn points.
+
+Apply [the leaderboard migration](supabase/migrations/202612270001_leaderboard.sql) after both player migrations. For the linked project, deploy the package from `node tools/settings_release.mjs --leaderboard` to apply the migration and backfill existing saves. Rebuild with this option when changing the scoring curriculum or promotion thresholds. Routine deployments can use the standard package. The service computes counts from versioned cloud rosters, including imported progress. It validates counters and modes but does not independently replay client matches. No client can submit a score or publish weights without Admin authorization.
+
+Run `node --test tests/leaderboard.test.js tests/playerAccounts.test.js tests/playerSync.test.js tests/moveAvailability.test.js tests/storage.test.js`, then `node tools/test_player_accounts.mjs`. Run [the standings fixture](supabase/tests/leaderboard.sql) only on an empty isolated database after the three migrations. The optional `--check-leaderboard` service package applies the upgrade and exercises username changes, email visibility, starter scores and a Legendary win with two disposable accounts. It removes the test accounts and sends no mail.
 
 ## Player accounts
 
@@ -38,7 +50,7 @@ Guest play works independently. The account controls appear when the production 
 
 With email delivery enabled, **Create account** opens the Email form. A single-use link verifies the address and lets the player choose a password. **Log in → Forgot password?** requests a reset link. Signup and recovery use generic responses to keep account membership private.
 
-Players can also choose a username and password. Usernames are case-insensitive. The server maps each username to an internal identifier under `@players.jiuquest.invalid`. These accounts have no mailbox or email recovery. Existing email accounts continue to sign in with their email.
+Players can also register with a username and password. Usernames are case-insensitive. Username-only accounts have a private, fixed Auth identifier under `@players.jiuquest.invalid` and have no mailbox or email recovery. The settings service resolves the current username to the correct Auth identity before checking the password.
 
 Open **Admin Console → Player accounts → Manage accounts** to manage players.
 

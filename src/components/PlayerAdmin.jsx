@@ -305,6 +305,7 @@ function Directory({ token, expire }) {
             <li key={player.id}>
               <div>
                 <strong>{playerName(player)}</strong>
+                {player.handle && <p>Username · {player.handle}</p>}
                 <p>{player.username ? 'Username' : player.confirmed ? 'Email account' : 'Pending activation'}{player.createdAt && ' · Joined ' + new Date(player.createdAt).toLocaleDateString()}</p>
                 {feedback?.id === player.id && notice}
               </div>

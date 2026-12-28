@@ -107,8 +107,12 @@ export function usePlayerAccount() {
       if (document.hidden) { await queue.flush(); return; }
       try {
         const latest = await accountRequest('session', {}, token);
-        if (active.current !== queue || queue.dirty) return;
-        if (latest.user.id === user.id && latest.version > queue.version) enter({ ...latest, token }, false);
+        if (active.current !== queue || queue.dirty || latest.user.id !== user.id) return;
+        if (latest.version > queue.version) enter({ ...latest, token }, false);
+        else if (latest.user.username !== user.username || latest.user.visibility !== user.visibility) {
+          // Privacy preferences can change on another device without a roster save.
+          setSession(current => current === session ? { ...current, user: latest.user } : current);
+        }
       } catch (error) {
         if (active.current === queue && error.status === 401) leave(error.message);
       }
@@ -131,7 +135,8 @@ export function usePlayerAccount() {
   }
 
   return {
-    enabled, user: session?.user, initial: session?.initial, queue: session?.queue, generation: session?.generation,
+    enabled, token: session?.token, user: session?.user, initial: session?.initial, queue: session?.queue, generation: session?.generation,
+    profileRevision: session?.profileRevision ?? 0,
     recovery: Boolean(recovery), invitation: Boolean(invitation && recovery), signup: Boolean(signup && recovery),
     emailPaused, emailDelivery, notice, ...sync, retry,
     async login(identifier, password) {
@@ -156,6 +161,13 @@ export function usePlayerAccount() {
       const result = await accountRequest('change', { currentPassword, password }, session.token);
       leave(result.message);
       return result;
+    },
+    async updateProfile(profile) {
+      const { user } = await accountRequest('profile', profile, session.token);
+      if (user?.id !== session.user.id) throw new Error('Couldn’t verify this account update. Please log in again.');
+      setSession(current => current?.queue === session.queue
+        ? { ...current, user, profileRevision: (current.profileRevision ?? 0) + 1 }
+        : current);
     },
     async logout() {
       await session.queue.flush();

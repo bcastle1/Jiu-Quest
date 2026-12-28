@@ -1,4 +1,6 @@
 import { allMoves, beltMoveCount, moves } from "./data/curriculum.js";
+import { arenaModes, validArenaMode } from "./arenaModes.js";
+import { BLUE_BELT_REQUIREMENT, starterCreditFor, starterCredits } from "./starterCredits.js";
 import { athleteHeadFields } from "./unreal/athleteHeadOptions.js";
 import { selectedAthleteSkinTone } from "./unreal/athleteSkin.js";
 import { FACIAL_HAIR_STYLES, classicFacialHair } from "./unreal/facialHair.js";
@@ -195,8 +197,38 @@ const stockAppearance = Object.freeze({
   emblem: "triangle",
 });
 
+// Older records have a total, but no information about the mode of those wins.
+function modeWins(counts) {
+  return Object.fromEntries(arenaModes.map(mode => [
+    mode, Number.isSafeInteger(counts?.[mode]) && counts[mode] > 0 ? counts[mode] : 0,
+  ]));
+}
+
+export function withMatchResult(fighter, result, mode, timestamp) {
+  if (!result?.finished || typeof result.matchPlayerWins !== "boolean") return fighter;
+  const win = result.matchPlayerWins;
+  const winsByMode = modeWins(fighter.winsByMode);
+  if (win && validArenaMode(mode)) winsByMode[mode]++;
+  return {
+    ...fighter,
+    matches: fighter.matches + 1,
+    wins: fighter.wins + (win ? 1 : 0),
+    losses: fighter.losses + (win ? 0 : 1),
+    winsByMode,
+    updatedAt: timestamp,
+  };
+}
+
+export function clearedProgress() {
+  return {
+    progress: defaultProgress(), matches: 0, wins: 0, losses: 0,
+    winsByMode: modeWins(), starterCredit: "cleared",
+  };
+}
+
 export function createFighter(overrides = {}) {
   const now = Date.now();
+  const starterCredit = starterCreditFor(overrides);
   return {
     id: overrides.id ?? `fighter-${now}-${Math.random().toString(16).slice(2)}`,
     name: overrides.name ?? "New Challenger",
@@ -216,6 +248,8 @@ export function createFighter(overrides = {}) {
     matches: overrides.matches ?? 0,
     wins: overrides.wins ?? 0,
     losses: overrides.losses ?? 0,
+    winsByMode: modeWins(overrides.winsByMode),
+    ...(starterCredit && { starterCredit }),
     createdAt: overrides.createdAt ?? now,
     updatedAt: now,
   };
@@ -224,6 +258,7 @@ export function createFighter(overrides = {}) {
 const gus = {
   id: "fighter-gus",
   name: "Gus",
+  starterCredit: "gus",
   country: "Brazil",
   look: "unreal",
   athleteFace: "dean",
@@ -235,23 +270,10 @@ const gus = {
   giTop: "#151922",
   giPants: "#7f8794",
   emblem: "lion",
-  wins: 75,
-  losses: 45,
-  progress: {
-    "double-leg-takedown": 50,
-    "hip-toss": 35,
-    "guillotine-choke": 30,
-    "trap-roll-escape": 40,
-    "elbow-escape-fish-hook": 20,
-    "elevator-sweep": 20,
-    "triangle-choke": 25,
-    "double-ankle-sweep": 15,
-    "straight-armlock-mount": 30,
-    "rear-naked-choke": 35,
-  },
+  ...starterCredits.gus,
 };
 
-const createGus = (id = gus.id) => createFighter({ ...gus, id, matches: gus.wins + gus.losses });
+const createGus = (id = gus.id) => createFighter({ ...gus, id });
 const isGus = fighter => typeof fighter.name === "string" && fighter.name.trim().toLowerCase() === "gus";
 
 export function rosterWithGus(fighters) {
@@ -272,7 +294,8 @@ function applyGusStarter(fighters, selectedId) {
   const existing = fighters.find(fighter => fighter.id === gus.id && isGus(fighter))
     ?? fighters.find(fighter => fighter.id === selectedId && isGus(fighter))
     ?? fighters.find(isGus);
-  if (!existing) return;
+  if (!existing || existing.starterCredit === "cleared") return;
+  existing.starterCredit = "gus";
   for (const [id, reps] of Object.entries(gus.progress)) {
     existing.progress[id] = Math.max(reps, clampProgress(existing.progress[id]));
   }
@@ -286,6 +309,7 @@ const seedFighters = () => [
   createFighter({
     id: "fighter-ryon",
     name: "Ryon Gracie",
+    starterCredit: "ryon",
     country: "Brazil",
     gender: "boy",
     giTop: "#f8fbff",
@@ -295,12 +319,7 @@ const seedFighters = () => [
     hairStyle: "shadow spikes",
     stance: "wrestling stance",
     aura: "void violet",
-    progress: {
-      "take-the-back-mount": 4,
-      "rear-naked-choke": 3,
-      "establish-clinch": 5,
-      "trap-roll-escape": 5,
-    },
+    ...starterCredits.ryon,
   }),
 ];
 
@@ -320,6 +339,7 @@ function normalizeState(state) {
   const normalizedFighters = fighters.map((fighter) => ({
     ...createFighter(fighter),
     ...fighter,
+    winsByMode: modeWins(fighter.winsByMode),
     ...savedAthleteAppearance(fighter),
     stance: normalizeStance(fighter.stance),
     progress: { ...defaultProgress(), ...(fighter.progress ?? {}) },
@@ -483,9 +503,6 @@ export function saveState(state) {
   }
   return getStorageStatus();
 }
-
-// New lessons count toward promotion without raising the original rank thresholds.
-const BLUE_BELT_REQUIREMENT = 36;
 
 export function getBeltStatus(fighter) {
   const blueMoves = moves.filter((move) => move.belt === "blue" && !move.preview);

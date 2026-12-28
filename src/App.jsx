@@ -47,12 +47,14 @@ import {
 import PublishMoves from './components/PublishMoves.jsx';
 import PlayerAccount from './components/PlayerAccount.jsx';
 import PlayerAdmin from './components/PlayerAdmin.jsx';
+import { Leaderboard } from './components/Leaderboard.jsx';
 import { usePlayerAccount } from './usePlayerAccount.js';
 import { rotoEdgeFirst } from './data/rotoEdge.js';
 import { isMoveVisible, preferredTechnique, visibleBlueProgress } from './moveAvailability.js';
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
 import {
   clampProgress,
+  clearedProgress,
   createFighter,
   customizationOptions,
   defaultAdminSettings,
@@ -69,6 +71,7 @@ import {
   saveDeviceSettings,
   saveState,
   getStorageStatus,
+  withMatchResult,
 } from "./storage";
 import TrainingPositionReference from "./components/TrainingPositionReference.jsx";
 import ArenaFaceoff from "./components/ArenaFaceoff.jsx";
@@ -780,19 +783,12 @@ function App({ account }) {
       ? settleExchange(current, turn) : current);
   };
 
-  const recordCombatResult = (win, loss) => {
+  const recordCombatResult = (result) => {
+    const timestamp = Date.now();
     setStore((current) => ({
       ...current,
       fighters: current.fighters.map((item) =>
-        item.id === fighter.id
-          ? {
-              ...item,
-              matches: item.matches + 1,
-              wins: item.wins + (win ? 1 : 0),
-              losses: item.losses + (loss ? 1 : 0),
-              updatedAt: Date.now(),
-            }
-          : item,
+        item.id === fighter.id ? withMatchResult(item, result, combat.arenaMode, timestamp) : item,
       ),
     }));
   };
@@ -801,18 +797,13 @@ function App({ account }) {
     const result = combat.result;
     if (!result?.finished || !result.animationSignal || recordedCombatSignalRef.current === result.animationSignal) return;
     recordedCombatSignalRef.current = result.animationSignal;
-    recordCombatResult(result.matchPlayerWins === true, result.matchPlayerWins === false);
+    recordCombatResult(result);
   }, [combat.result?.animationSignal]);
 
   const resetProgress = () => {
     const confirmed = window.confirm(`Clear all progress for ${fighter.name}? Customization will stay.`);
     if (!confirmed) return;
-    updateFighter({
-      progress: allMoves.reduce((acc, move) => ({ ...acc, [move.id]: 0 }), {}),
-      matches: 0,
-      wins: 0,
-      losses: 0,
-    });
+    updateFighter(clearedProgress());
     setCombat(createCombatState(combat.npc));
     notify(`Progress cleared for ${fighter.name}. Your appearance is saved.`);
   };
@@ -908,6 +899,8 @@ function App({ account }) {
         </div>
         {view === "dashboard" && (
           <Dashboard
+            account={account}
+            settingsVersion={shared.snapshot?.version}
             fighter={fighter}
             fighters={roster}
             beltStatus={beltStatus}
@@ -1193,6 +1186,8 @@ function Header({
 }
 
 function Dashboard({
+  account,
+  settingsVersion,
   fighter,
   fighters,
   beltStatus,
@@ -1380,6 +1375,8 @@ function Dashboard({
           <Stat icon={Trophy} label="Wins" value={fighter.wins} />
         </div>
       </aside>
+      {account.enabled && <Leaderboard token={account.token} syncStatus={account.queue?.version}
+        version={settingsVersion + '/' + account.profileRevision} />}
     </section>
   );
 }
@@ -1896,7 +1893,7 @@ function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired 
       <div className="panel admin-hero">
         <div>
           <h1>Admin Console</h1>
-          <p>Publish the default Arena mode, timers and move availability for everyone. Rival, music and scoring settings stay on this device.</p>
+          <p>Publish leaderboard scoring, Arena mode, timers and move availability for everyone. Rivals, music and Arena outcome settings stay on this device.</p>
         </div>
         <div className="admin-actions">
           <button className="primary-button" onClick={() => setAdminMode("music")}>
@@ -1914,7 +1911,7 @@ function AdminPanel({ store, setStore, setView, shared, accountToken, onExpired 
       <PlayerAdmin token={accountToken} onExpired={onExpired} />
 
       <div className="panel">
-        <h2>Algorithm Weights</h2>
+        <h2>Arena Outcome Weights</h2>
         <div className="slider-grid">
           {Object.entries(store.adminSettings.algorithm).map(([key, value]) => (
             <label key={key}>

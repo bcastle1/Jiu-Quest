@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { defaultLeaderboardWeights as weights } from '../src/leaderboardWeights.js';
 
 const server = await createServer({
   define: { 'import.meta.env.VITE_PLAYER_ACCOUNTS': JSON.stringify('true') },
@@ -21,8 +22,9 @@ try {
     const email = 'player7@example.invalid';
     const signup = randomUUID() + '.' + randomBytes(32).toString('hex');
     const reset = randomBytes(32).toString('hex');
-    const session = { user: { id: randomUUID(), username: 'player7' }, version: 0,
+    const session = { user: { id: randomUUID(), username: 'player7', visibility: 'username' }, version: 0,
       progress: null, token: randomBytes(32).toString('hex') };
+    const place = width === 390 ? 11 : 7;
     const page = await browser.newPage({ viewport: { width, height: 800 } });
     page.setDefaultTimeout(15000);
     page.setDefaultNavigationTimeout(120000);
@@ -39,7 +41,22 @@ try {
       if (path !== '/api/players') return route.continue();
       const body = req.postDataJSON();
       const respond = json => route.fulfill({ json });
+      const signedIn = req.headers().authorization === 'Bearer ' + session.token;
       if (body.action === 'status') return respond({ enabled: true, emailPaused: !mail, emailDelivery: mail });
+      if (body.action === 'leaderboard') {
+        const rows = Array.from({ length: 11 }, (_, index) => ({
+          place: index + 1, character: 'Gus', name: 'challenger' + index,
+          belt: 'white', stripes: 1, matches: 80 - index, wins: 40 - index, score: 1800 - index * 25,
+        }));
+        const self = rows[place - 1];
+        if (registered) self.name = session.user[session.user.visibility] ?? null;
+        return respond({ leaders: rows.slice(0, 10), self: signedIn ? self : null, weights });
+      }
+      if (body.action === 'profile' && signedIn &&
+          (body.username === session.user.username || body.currentPassword === password)) {
+        session.user = { ...session.user, username: body.username, visibility: body.visibility };
+        return respond({ user: session.user });
+      }
       if (mail && body.email === email && !('password' in body)) {
         if (body.action === 'register') return respond({ message: 'Check your email to confirm your account.' });
         if (body.action === 'forgot') return respond({ message: 'Check your email for a reset link.' });
@@ -51,7 +68,7 @@ try {
         registered = true;
         return respond({ message: 'Account created. Log in with your username and password.' });
       }
-      if (body.action === 'login' && registered && body.username === 'player7' && body.password === password) return respond(session);
+      if (body.action === 'login' && registered && body.username === session.user.username && body.password === password) return respond(session);
       if (body.action === 'save') return respond({ version: body.version + 1 });
       if (body.action === 'logout') return respond({});
       if (body.action === 'accept-invite' && body.tokenHash === invite && body.password === password) {
@@ -67,6 +84,14 @@ try {
     const form = page.locator('.player-account');
     const field = name => form.locator('input[name="' + name + '"]');
     const submit = () => form.locator('[type="submit"]').click();
+    const board = page.locator('.leaderboard');
+    const mine = board.locator('tr[data-mine="true"]');
+    await board.locator('tbody').waitFor();
+    assert.equal(await board.locator('tbody tr').count(), 10);
+    assert.equal(await mine.count(), 0);
+    await board.getByText('How points work').click();
+    await board.getByText(/on Legendary/).waitFor();
+    assert.ok(await board.evaluate(node => node.scrollWidth <= node.clientWidth));
     await join.click();
     await page.keyboard.press('Escape');
     await page.locator('.player-account-trigger[data-state="register"]:focus').waitFor();
@@ -84,11 +109,34 @@ try {
     assert.equal(await field('password').inputValue(), '');
     await field('password').fill(password);
     await submit();
+    await mine.getByText('player7', { exact: true }).waitFor();
+    assert.equal(await mine.count(), 1);
+    assert.equal(await mine.getAttribute('data-place'), String(place));
+    assert.equal(await board.locator('tfoot tr').count(), place > 10 ? 1 : 0);
+    assert.equal(await mine.locator('.leaderboard-score').innerText(), place === 7 ? '1,650' : '1,550');
     await bar.getByRole('button', { name: 'Account', exact: true }).click();
     assert.equal(await join.count(), 0);
     await form.getByText('player7', { exact: true }).waitFor();
+    const profile = form.getByRole('button', { name: 'Username & leaderboard' });
+    const visibility = form.locator('select[name="visibility"]');
+    await profile.click();
+    assert.equal(await visibility.locator('option[value="email"]').count(), 0);
+    await field('username').fill('champion7');
+    await field('current').fill(password);
+    await submit();
+    await form.getByText('champion7', { exact: true }).waitFor();
+    await mine.getByText('champion7', { exact: true }).waitFor();
+    await profile.click();
+    await visibility.selectOption('hidden');
+    assert.equal(await field('current').count(), 0);
+    await submit();
+    await mine.locator('.leaderboard-player').waitFor({ state: 'detached' });
+    await mine.getByText('Gus', { exact: true }).waitFor();
     await form.getByRole('button', { name: 'Log out' }).click();
     await join.waitFor();
+    await board.locator('tbody').waitFor();
+    assert.equal(await mine.count(), 0);
+    assert.equal(await board.getByText('champion7').count(), 0);
     await page.goto(url + '?test=invitation#invite=' + invite, { waitUntil: 'domcontentloaded' });
     await form.getByRole('button', { name: 'Set password' }).waitFor();
     assert.ok(!page.url().includes('#'));
@@ -119,7 +167,7 @@ try {
       await form.getByText(/Password updated/).waitFor();
     }
     assert.deepEqual(errors, []);
-    console.log('Username and email signup, login, logout, invite and reset passed at ' + width + 'px');
+    console.log('Signup, login, leaderboard, username, visibility, logout, invite and reset passed at ' + width + 'px');
     await page.close();
   }
 } finally {

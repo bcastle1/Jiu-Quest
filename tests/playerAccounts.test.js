@@ -4,6 +4,8 @@ import test from 'node:test';
 import { settingsHandler } from '../settings-service/handler.js';
 import { playerHandler } from '../settings-service/players.js';
 import { createPlayer } from '../tools/create_player.mjs';
+import { leaderboardStats } from '../settings-service/leaderboard.js';
+import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
 
 const random = () => randomBytes(32).toString('hex');
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -67,23 +69,24 @@ async function post(handler, body, token, headers = {}, method = 'POST') {
 }
 
 // All upstream requests stay in memory. Name Auth responses by path and RPCs by action.
-function fixture(responses = {}, configuration = {}) {
+function fixture(responses = {}, configuration = {}, snapshot = {}) {
   const env = {
     SUPABASE_URL: 'https://test.supabase.co', SUPABASE_SECRET_KEY: 'sb_secret_' + random(),
     PLAYER_ACCOUNTS_ENABLED: 'true', ADMIN_SESSION_KEY: random(), ...configuration,
   };
   const calls = [];
-  const handler = playerHandler({ env, async request(url, options) {
+  const handler = playerHandler({ env, readSettings: async () => ({ snapshot }), async request(url, options) {
     const body = JSON.parse(options.body);
     const path = url.startsWith(env.SUPABASE_URL + '/') ? url.slice(env.SUPABASE_URL.length) : url;
-    const rpc = path === '/rest/v1/rpc/jq_player';
+    const rpc = path === '/rest/v1/rpc/jq_game';
     const route = rpc ? body.action : path;
     if (url === mailEndpoint) {
       assert.ok(new Headers(options.headers).get('Authorization') === 'Bearer ' + env.RESEND_API_KEY);
       assert.ok(!JSON.stringify(options).includes(env.SUPABASE_SECRET_KEY));
     }
     calls.push({ route, method: options.method, input: rpc ? body.payload : body });
-    const result = responses[route] ?? (route === 'rate' ? { limited: false } : Response.json({}, { status: 500 }));
+    const result = responses[route] ?? (route === 'rate' ? { limited: false } :
+      route === 'lookup' ? { email: null } : Response.json({}, { status: 500 }));
     return result instanceof Response ? result.clone() : Response.json(result);
   } });
   const send = async (action, input = {}, token, headers, method) => {
@@ -152,8 +155,10 @@ test('public username registration and login work without mail and keep internal
   assert.equal(created.status, 200);
   assert.deepEqual(Object.keys(created.body), ['message']);
   assert.ok(!created.body.message.includes(alias));
-  assert.deepEqual(calls.map(c => c.route), ['rate', createPath]);
-  assert.deepEqual(calls.at(-1).input, { email: alias, password, email_confirm: true, app_metadata: { must_change_password: false } });
+  assert.deepEqual(calls.map(c => c.route), ['rate', 'lookup', createPath]);
+  assert.deepEqual(calls.at(-1).input, { email: alias, password, email_confirm: true,
+    app_metadata: { must_change_password: false, username: input.username.trim() } });
+  responses.lookup = { email: alias };
   const login = await send('login', input);
   assert.equal(login.status, 200);
   assert.deepEqual(calls.at(-2).input, { email: alias, password });
@@ -186,7 +191,7 @@ test('username registration validates input and never overwrites an existing acc
   assert.equal((await send('register', { username, password })).status, 503);
   responses.rate = { limited: true };
   assert.equal((await send('register', { username, password })).status, 429);
-  assert.deepEqual(calls.map(c => c.route), ['rate', createPath, 'rate', createPath, 'rate', createPath, 'rate']);
+  assert.deepEqual(calls.map(c => c.route), [...Array(3).fill(['rate', 'lookup', createPath]).flat(), 'rate']);
 });
 
 test('registration validates the password byte limit and does not expose duplicate accounts or Auth credentials', async () => {
@@ -342,7 +347,7 @@ test('only the session hash identifies the owner on read, versioned save and log
   assert.deepEqual(calls.at(-1).input, { hash });
   const save = { version: 0, progress };
   assert.deepEqual((await send('save', { ...extra, ...save }, token)).body, { version: 1 });
-  assert.deepEqual(calls.at(-1).input, { hash, ...save });
+  assert.deepEqual(calls.at(-1).input, { hash, ...save, stats: leaderboardStats(progress) });
   responses.save = { conflict: true };
   assert.equal((await send('save', save, token)).status, 409);
   responses.save = { denied: true };
@@ -352,6 +357,71 @@ test('only the session hash identifies the owner on read, versioned save and log
   assert.ok(!JSON.stringify(calls).includes(token));
   responses.session = { denied: true };
   assert.equal((await send('session', {}, token)).status, 401);
+});
+
+test('public standings use published weights and only the session can identify the viewer', async () => {
+  const weights = { ...defaultLeaderboardWeights, match: 80 };
+  const self = { place: 15, character: 'Gus', score: 0, name: null };
+  const responses = { leaderboard: { leaders: [], self: null, user } };
+  const { send, calls } = fixture(responses, {}, { leaderboardWeights: weights });
+  const token = random();
+  const request = { hash: random(), weights: { win: 999 }, id: user.id };
+  assert.deepEqual((await send('leaderboard', request)).body, { leaders: [], self: null, weights });
+  assert.deepEqual(calls.at(-1).input, { weights });
+  responses.leaderboard.self = self;
+  assert.deepEqual((await send('leaderboard', request, token)).body, { leaders: [], self, weights });
+  assert.deepEqual(calls.at(-1).input, { weights, hash: digest(token) });
+  assert.ok(!JSON.stringify(calls).includes(token));
+  const { send: save, calls: writes } = fixture({ save: { version: 1 } });
+  await save('save', { version: 0, progress, stats: { match: 9999, win: 9999 } }, token);
+  assert.deepEqual(writes.at(-1).input.stats, leaderboardStats(progress));
+});
+
+test('renaming requires the owner password and permits login by the new username', async () => {
+  const token = random();
+  const profile = { user: { ...user, username: 'NewName', visibility: 'username' } };
+  const input = { username: 'NewName', visibility: 'username', id: randomUUID(), email: 'untrusted@example.invalid' };
+  const responses = { session, profile, [loginPath]: upstream, login: { ...session, ...profile } };
+  const { send, calls } = fixture(responses);
+  assert.equal((await send('profile', input)).status, 401);
+  assert.equal((await send('profile', input, token)).status, 400);
+  assert.equal((await send('profile', { ...input, username: 'no spaces' }, token)).status, 400);
+  assert.equal((await send('profile', { ...input, currentPassword: password, visibility: 'other' }, token)).status, 400);
+  assert.ok(!calls.some(c => c.route === 'profile'));
+  const change = { ...input, currentPassword: password };
+  assert.deepEqual((await send('profile', change, token)).body, profile);
+  assert.deepEqual(calls.at(-2).input, { email, password });
+  assert.deepEqual(calls.at(-1).input, { hash: digest(token), username: 'NewName', previous: '', visibility: 'username', confirmEmail: false });
+  responses.profile = { taken: true };
+  assert.equal((await send('profile', change, token)).status, 409);
+  responses[loginPath] = Response.json({ error_code: 'invalid_credentials' }, { status: 400 });
+  assert.equal((await send('profile', change, token)).status, 400);
+  assert.deepEqual(calls.at(-1).input, { email, valid: false });
+  responses[loginPath] = upstream;
+  const login = { username: 'newname', password };
+  assert.equal((await send('login', login)).status, 401);
+  responses.lookup = { email };
+  assert.deepEqual((await send('login', login)).body.user, profile.user);
+  assert.deepEqual(calls.at(-2).input, { email, password });
+  assert.equal((await send('register', login)).status, 409);
+});
+
+test('real addresses require explicit opt-in, and private Auth aliases can never be displayed as email', async () => {
+  const token = random();
+  const responses = { session, profile: { user: { ...user, visibility: 'email' } } };
+  const { send, calls } = fixture(responses);
+  const input = { username: '', visibility: 'email', email: 'ignored@example.invalid' };
+  assert.equal((await send('profile', input, token)).status, 400);
+  assert.ok(!calls.some(c => c.route === 'profile'));
+  const confirm = { ...input, confirmEmail: true };
+  assert.deepEqual((await send('profile', confirm, token)).body, responses.profile);
+  assert.equal(calls.at(-1).input.email, undefined);
+  responses.session = { ...session, user: { ...user, username, email: alias } };
+  assert.equal((await send('profile', { ...confirm, username }, token)).status, 400);
+  responses.profile = { user: { ...responses.session.user, visibility: 'hidden' } };
+  const result = await send('profile', { username, visibility: 'hidden' }, token);
+  assert.equal(result.body.user.username, username);
+  assert.ok(!JSON.stringify(result).includes(alias));
 });
 
 test('malformed saves never reach the database, but six saved fighters plus Gus fit', async () => {
@@ -459,9 +529,9 @@ test('Admin creates a username with a server-generated temporary password and no
   const { temporaryPassword, ...identity } = added.body;
   assert.deepEqual(identity, { username });
   assert.match(temporaryPassword, /^[a-zA-Z0-9_-]{24}$/);
-  assert.deepEqual(calls.map(c => c.route), ['rate', createPath]);
+  assert.deepEqual(calls.map(c => c.route), ['rate', 'lookup', createPath]);
   assert.deepEqual(calls.at(-1).input, {
-    email: alias, password: temporaryPassword, email_confirm: true, app_metadata: { must_change_password: true },
+    email: alias, password: temporaryPassword, email_confirm: true, app_metadata: { must_change_password: true, username },
   });
   const list = await send('admin-list', { page: 1 }, token);
   assert.deepEqual(list.body, { players: [{ id: user.id, username, archived: true }], total: 1, limit: 10, emailPaused: true });

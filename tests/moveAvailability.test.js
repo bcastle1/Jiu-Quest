@@ -4,6 +4,9 @@ import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import {
   arenaModes, defaultArenaMode, defaultArenaSeconds, maxArenaSeconds, validArenaMode, validArenaSeconds,
 } from '../src/arenaModes.js';
+import {
+  defaultLeaderboardWeights, leaderboardLabels, maxLeaderboardWeight, storedLeaderboardWeights, validLeaderboardWeights,
+} from '../src/leaderboardWeights.js';
 import { allMoves, starterMoves } from '../src/data/curriculum.js';
 import {
   moveSurfaces, preferredTechnique,
@@ -126,10 +129,10 @@ test('shared settings enforce authentication, field validation and concurrent pu
   assert.equal(fixture.writes, 0);
   const simultaneous = await Promise.all([send('PUT', draft, token), send('PUT', draft, token)]);
   assert.deepEqual(simultaneous.map(r => r.status).sort(), [200, 409]);
-  assert.deepEqual((await send('GET')).body, { ...draft, version: 1, arenaSeconds: defaultArenaSeconds, defaultArenaMode });
+  assert.deepEqual((await send('GET')).body, { ...draft, version: 1, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights });
   assert.equal((await send('PUT', draft, token)).status, 409);
   assert.equal((await send('PUT', { version: 1, availability: {} }, token)).status, 200);
-  assert.deepEqual((await send('GET')).body, { version: 2, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode });
+  assert.deepEqual((await send('GET')).body, { version: 2, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights });
   assert.equal(fixture.writes, 2);
 });
 
@@ -140,7 +143,7 @@ test('Arena timers default on legacy saves and publish only complete, valid mode
   const fixture = settingsFixture();
   const { code, send } = fixture;
   const initial = (await send('GET')).body;
-  assert.deepEqual(initial, { version: 0, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode });
+  assert.deepEqual(initial, { version: 0, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights });
   const { token } = (await send('POST', { code })).body;
   const draft = { ...initial, arenaSeconds: { easy: 120, traditional: 27, legendary: 1 } };
   assert.equal((await send('PUT', draft)).status, 401);
@@ -161,7 +164,7 @@ test('Arena timers default on legacy saves and publish only complete, valid mode
   const legacyEdit = { version: 1, availability: { 'basic-punch': { arena: true } } };
   const response = await send('PUT', legacyEdit, token);
   assert.equal(response.status, 200);
-  assert.deepEqual(response.body, { ...legacyEdit, version: 2, arenaSeconds: draft.arenaSeconds, defaultArenaMode });
+  assert.deepEqual(response.body, { ...legacyEdit, version: 2, arenaSeconds: draft.arenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights });
   assert.deepEqual((await send('GET')).body, response.body);
   assert.equal(fixture.writes, 2);
 });
@@ -188,11 +191,47 @@ test('Arena starts on Easy until an admin publishes a mode, which older clients 
   const legacyEdit = { version: 1, availability: {}, arenaSeconds: { easy: 45, traditional: 25, legendary: 15 } };
   const preserved = await send('PUT', legacyEdit, token);
   assert.equal(preserved.status, 200);
-  assert.deepEqual(preserved.body, { ...legacyEdit, version: 2, defaultArenaMode: 'legendary' });
+  assert.deepEqual(preserved.body, { ...legacyEdit, version: 2, defaultArenaMode: 'legendary', leaderboardWeights: defaultLeaderboardWeights });
   const changed = await send('PUT', { version: 2, availability: {}, defaultArenaMode: 'traditional' }, token);
   assert.equal(changed.status, 200);
-  assert.deepEqual(changed.body, { ...legacyEdit, version: 3, defaultArenaMode: 'traditional' });
+  assert.deepEqual(changed.body, { ...legacyEdit, version: 3, defaultArenaMode: 'traditional', leaderboardWeights: defaultLeaderboardWeights });
   assert.deepEqual((await send('GET')).body, changed.body);
+});
+
+test('leaderboard scoring defaults on legacy saves and requires complete, ordered admin weights', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const initial = (await send('GET')).body;
+  const defaults = initial.leaderboardWeights;
+  assert.deepEqual(defaults, defaultLeaderboardWeights);
+  assert.deepEqual(Object.keys(leaderboardLabels).sort(), Object.keys(defaults).sort());
+  assert.equal(validLeaderboardWeights(defaults), true);
+  const draft = { ...initial, leaderboardWeights: {
+    ...defaults, match: 0, belt: maxLeaderboardWeight, traditional: 1, legendary: 2,
+  } };
+  assert.equal((await send('PUT', draft)).status, 401);
+  const { token } = (await send('POST', { code })).body;
+  const { stripe, ...missingStripe } = defaults;
+  for (const leaderboardWeights of [
+    null, false, '20', [], {}, missingStripe, { ...missingStripe, other: stripe }, { ...defaults, extra: 2 },
+    ...[-1, maxLeaderboardWeight + 1, 1.5, '20', true, null].map(rep => ({ ...defaults, rep })),
+    { ...defaults, traditional: 0 }, { ...defaults, legendary: defaults.traditional },
+    { ...defaults, legendary: defaults.traditional - 1 },
+  ]) {
+    assert.equal(validLeaderboardWeights(leaderboardWeights), false);
+    assert.deepEqual(storedLeaderboardWeights({ leaderboardWeights }), defaults);
+    assert.equal((await send('PUT', { ...draft, leaderboardWeights }, token)).status, 400);
+  }
+  assert.equal(fixture.writes, 0);
+  const published = await send('PUT', draft, token);
+  assert.equal(published.status, 200);
+  assert.deepEqual(published.body, { ...draft, version: 1 });
+  assert.deepEqual((await send('GET')).body, published.body);
+  assert.equal((await send('PUT', initial, token)).status, 409);
+  const legacy = await send('PUT', { version: 1, availability: {}, defaultArenaMode: 'legendary' }, token);
+  assert.equal(legacy.status, 200);
+  assert.deepEqual(legacy.body, { ...draft, version: 2, defaultArenaMode: 'legendary' });
+  assert.deepEqual((await send('GET')).body, legacy.body);
 });
 
 test('a later Pages release can add move switches without another settings deployment', async () => {

@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { origins, signedIn } from './handler.js';
 import { hasPlayerMailer, sendPlayerMail } from './playerMail.js';
+import { leaderboardStats, validRecord } from './leaderboard.js';
+import { storedLeaderboardWeights } from '../src/leaderboardWeights.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -15,7 +17,7 @@ const emailAddress = value => typeof value === 'string' && value.length <= 254 &
   ? value.trim().toLowerCase() : null;
 function playerIdentity(player) {
   const { email, ...other } = player;
-  return email?.endsWith(playerSuffix) ? { ...other, username: email.slice(0, -playerSuffix.length) } : player;
+  return email?.endsWith(playerSuffix) ? { ...other, username: other.username || email.slice(0, -playerSuffix.length) } : player;
 }
 const usernameHint = 'Use 3–24 letters, numbers, underscores or hyphens. Start with a letter or number.';
 const validPassword = value => typeof value === 'string' && Buffer.byteLength(value) <= 72 && [...value].length >= 10;
@@ -33,12 +35,12 @@ function validProgress(value) {
   return fighters.every(f => isObject(f) && typeof f.id === 'string' && f.id.length <= 128 &&
     typeof f.name === 'string' && f.name.length <= 100 && isObject(f.progress) &&
     Object.values(f.progress).every(n => Number.isInteger(n) && n >= 0 && n <= 50) &&
-    ['wins','losses','matches'].every(k => Number.isSafeInteger(f[k]) && f[k] >= 0));
+    validRecord(f));
 }
 
 // Auth verifies passwords and issues one-time links. Only this service can access the
 // private player data. Supabase tokens and admin keys never reach the game.
-export function playerHandler({ env = process.env, request = fetch } = {}) {
+export function playerHandler({ env = process.env, request = fetch, readSettings } = {}) {
   return async function handler(req, res) {
     const origin = req.headers.origin;
     res.setHeader('Cache-Control', 'private, no-store');
@@ -84,7 +86,7 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
       return { ok: result.ok, data };
     }
     async function rpc(action, payload) {
-      const { ok, data } = await call('/rest/v1/rpc/jq_player', { action, payload });
+      const { ok, data } = await call('/rest/v1/rpc/jq_game', { action, payload });
       if (!ok || !isObject(data)) throw new Error('unavailable');
       return data;
     }
@@ -94,6 +96,7 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
     };
     const ip = req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
     const denied = () => error(401, 'Your session ended. Log in again.');
+    const taken = () => error(409, 'That username is taken. Choose another or log in.');
     const accountResponse = result => reply(200, { ...result, user: playerIdentity(result.user), ...mail });
     const inactive = () => error(409, 'This player is unavailable. Refresh the player list and try again.');
     async function findPlayer(email) {
@@ -122,17 +125,27 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
     };
 
     try {
+      const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization)?.[1];
+      if (action === 'leaderboard') {
+        await limited(action, ip, 120, 60);
+        const { snapshot } = await readSettings();
+        const weights = storedLeaderboardWeights(snapshot);
+        const { leaders, self } = await rpc(action, { weights, ...(token && { hash: digest(token) }) });
+        if (!Array.isArray(leaders) || leaders.length > 10) return reply(503);
+        return reply(200, { leaders, self: self ?? null, weights });
+      }
       if (action === 'admin-add' || (action === 'register' && input.username !== undefined)) {
         const email = usernameAddress(input.username);
         if (!email || input.email !== undefined) return error(400, usernameHint);
         const password = admin ? randomBytes(18).toString('base64url') : input.password;
         if (!validPassword(password)) return error(400, 'Use at least 10 characters and no more than 72 bytes.');
         await limited(action, ip, admin ? 50 : 10, 900);
+        if ((await rpc('lookup', { username: input.username.trim() })).email) return taken();
         const { ok, data } = await call('/auth/v1/admin/users', {
-          email, password, email_confirm: true, app_metadata: { must_change_password: admin },
+          email, password, email_confirm: true, app_metadata: { must_change_password: admin, username: input.username.trim() },
         });
         if (!ok && ['email_exists', 'user_already_exists'].includes(data.error_code)) {
-          return error(409, 'That username is taken. Choose another or log in.');
+          return taken();
         }
         if (!ok) return error(400, 'Couldn’t create the account. Try another username or a stronger password.');
         if (!uuid(data.id) || data.email !== email || !data.email_confirmed_at ||
@@ -187,7 +200,7 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
       const { password } = input;
       if (['login', 'register', 'forgot'].includes(action)) {
         const byName = action === 'login' && input.username !== undefined;
-        const email = byName ? usernameAddress(input.username) : emailAddress(input.email);
+        let email = byName ? usernameAddress(input.username) : emailAddress(input.email);
         if (!email) return error(400, byName ? usernameHint : 'Enter a valid email address.');
         if (action === 'forgot') {
           await limited('mail', ip, 10, 900);
@@ -220,6 +233,12 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
         }
         if (!password || typeof password !== 'string' || Buffer.byteLength(password) > 256) return error(401, badLogin);
         await limited('login', ip, 60, 300);
+        if (byName) {
+          // The Auth address is private and does not change when a player renames.
+          const identity = await rpc('lookup', { username: input.username.trim() });
+          if (!identity.email) return error(401, badLogin);
+          email = identity.email;
+        }
         const { ok, data } = await call('/auth/v1/token?grant_type=password', { email, password });
         if (!ok && !['invalid_credentials', 'email_not_confirmed', 'user_banned'].includes(data.error_code)) return reply(503);
         const valid = ok && uuid(data.user?.id) && !!data.user.email_confirmed_at;
@@ -247,9 +266,40 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
         return await change(data.user.id, password);
       }
 
-      const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization)?.[1];
       if (!token) return denied();
       const hash = digest(token);
+      if (action === 'profile') {
+        const { visibility, currentPassword } = input;
+        if (typeof input.username !== 'string' || !['hidden', 'email', 'username'].includes(visibility)) return reply(400);
+        const username = input.username.trim();
+        if (username && !usernameAddress(username)) return error(400, usernameHint);
+        await limited('profile', ip, 30, 300);
+        const { user } = await rpc('session', { hash });
+        if (!user || user.mustChangePassword) return denied();
+        if (!username && (user.username || visibility === 'username')) return error(400, usernameHint);
+        if (visibility === 'email' && (!emailAddress(user.email) ||
+            (user.visibility !== 'email' && input.confirmEmail !== true))) {
+          return error(400, 'Confirm that you want your email shown publicly.');
+        }
+        if (username !== (user.username ?? '')) {
+          if (!currentPassword || typeof currentPassword !== 'string' || Buffer.byteLength(currentPassword) > 256) {
+            return error(400, 'Enter your current password to change your username.');
+          }
+          await limited('login', ip, 60, 300);
+          const result = await call('/auth/v1/token?grant_type=password', { email: user.email, password: currentPassword });
+          if (!result.ok && result.data.error_code === 'invalid_credentials') {
+            await rpc('login', { email: user.email, valid: false });
+            return error(400, 'Check your current password.');
+          }
+          if (!result.ok || result.data.user?.id !== user.id) return denied();
+        }
+        const result = await rpc(action, { hash, username, visibility, previous: user.username ?? '',
+          confirmEmail: input.confirmEmail === true });
+        if (result.taken) return taken();
+        if (result.conflict) return error(409, 'Account changed on another device. Log in again.');
+        if (!result.user || result.user.id !== user.id) return denied();
+        return reply(200, { user: playerIdentity(result.user) });
+      }
       if (action === 'change') {
         if (!validPassword(password) || !input.currentPassword || typeof input.currentPassword !== 'string' ||
           Buffer.byteLength(input.currentPassword) > 256 || password === input.currentPassword) return error(400, 'Choose a different password.');
@@ -268,7 +318,7 @@ export function playerHandler({ env = process.env, request = fetch } = {}) {
       const payload = { hash };
       if (action === 'save') {
         if (!Number.isSafeInteger(input.version) || input.version < 0 || !validProgress(input.progress)) return reply(400);
-        Object.assign(payload, { version: input.version, progress: input.progress });
+        Object.assign(payload, { version: input.version, progress: input.progress, stats: leaderboardStats(input.progress) });
       }
       const result = await rpc(action, payload);
       if (result.denied) return denied();

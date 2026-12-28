@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { verifyAdminCode } from './adminCode.js';
 import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from './arenaModes.js';
+import { defaultLeaderboardWeights, storedLeaderboardWeights } from './leaderboardWeights.js';
 
 const live = ['jiuquest.com', 'www.jiuquest.com'].includes(window.location.hostname);
 const endpoint = live ? 'https://jiuquest-settings.vercel.app/api/move-availability'
@@ -9,7 +10,8 @@ const cacheKey = 'jiuquest:published-moves:v1';
 // Isolated renderer tests opt into their full curriculum on a loopback server.
 // The public site always reads settings from the shared endpoint.
 const fixture = window.location.hostname === '127.0.0.1' && window.__jqMoveAvailabilityForTests;
-const defaults = { version: 0, availability: fixture || {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode };
+const defaults = { version: 0, availability: fixture || {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode,
+  leaderboardWeights: defaultLeaderboardWeights };
 
 async function request(method, body, token) {
   const response = await fetch(endpoint, {
@@ -95,8 +97,9 @@ export function useMoveAvailability(token, onExpired) {
     }
   }
 
-  // Cached snapshots may predate either of the shared Arena settings.
+  // Cached snapshots may predate shared Arena settings or leaderboard scoring.
   const arenaSeconds = validArenaSeconds(snapshot?.arenaSeconds) ? snapshot.arenaSeconds : defaultArenaSeconds;
   const mode = validArenaMode(snapshot?.defaultArenaMode) ? snapshot.defaultArenaMode : defaultArenaMode;
-  return { snapshot, arenaSeconds, defaultArenaMode: mode, error, refresh, publish };
+  return { snapshot, arenaSeconds, defaultArenaMode: mode, leaderboardWeights: storedLeaderboardWeights(snapshot),
+    error, refresh, publish };
 }

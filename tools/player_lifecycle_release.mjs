@@ -1,11 +1,13 @@
 // Packaged by settings_release.mjs --player-lifecycle for the settings project.
 // Run the backward-compatible migration before serving the new API. Exercise
 // only random, non-deliverable test accounts, with no real admin credentials.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { randomBytes, pbkdf2Sync, X509Certificate } from 'node:crypto';
 import postgres from 'postgres';
 import { playerHandler } from './players.js';
 import { settingsHandler } from './handler.js';
+import { leaderboardStats } from './leaderboard.js';
+import { defaultLeaderboardWeights } from './leaderboardWeights.js';
 
 const random = () => randomBytes(16).toString('hex');
 let stage = 'configuration';
@@ -34,10 +36,39 @@ async function upgrade() {
     stage = 'migration';
     if (!before.upgraded) await sql.unsafe(readFileSync('lifecycle.sql', 'utf8')).simple();
     console.log('Player lifecycle migration ready.');
+    stage = 'leaderboard migration';
+    await sql.unsafe(readFileSync('leaderboard.sql', 'utf8')).simple();
+    stage = 'historical scores';
+    // Recalculate in small batches without touching progress or logging a
+    // roster. A newer live save wins if a player trains during this build.
+    let cursor = '00000000-0000-0000-0000-000000000000';
+    for (;;) {
+      const batch = await sql`select user_id, version, progress from jq.players
+        where user_id > ${cursor} and progress is not null order by user_id limit 50`;
+      if (!batch.length) break;
+      for (const { user_id, version, progress } of batch) {
+        const stats = leaderboardStats(progress);
+        await sql`update jq.players set score_stats = ${sql.json(stats)}
+          where user_id = ${user_id} and version = ${version}`;
+        cursor = user_id;
+      }
+    }
+    stage = 'leaderboard checks';
+    const [test] = await sql`select public.jq_game('leaderboard',
+      ${sql.json({ weights: defaultLeaderboardWeights })}) as board,
+      not has_function_privilege('anon', 'public.jq_game(text,jsonb)', 'execute') and
+      not has_function_privilege('authenticated', 'public.jq_game(text,jsonb)', 'execute') and
+      has_function_privilege('service_role', 'public.jq_game(text,jsonb)', 'execute') as restricted`;
+    check(test.restricted && test.board.self === null && test.board.leaders.length <= 10 &&
+      test.board.leaders.every((row, i) => row.place === i + 1 && Number.isSafeInteger(row.score) &&
+        !row.name?.endsWith('@players.jiuquest.invalid')));
+    console.log('Leaderboard migration and historical scores verified.');
   } finally {
     await sql.end({ timeout: 2 });
   }
 
+  const checkBoard = existsSync('starter.json');
+  if (!existsSync('lifecycle.sql') && !checkBoard) return;
   const code = random(), salt = random();
   const env = {
     SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY, PLAYER_ACCOUNTS_ENABLED,
@@ -47,7 +78,7 @@ async function upgrade() {
   // Exercise real one-time Auth links without sending anything to an inbox.
   // This transport has no production mail credential and cannot contact Resend.
   const outbox = [];
-  const players = playerHandler({ env, request: async (url, options) => {
+  const players = playerHandler({ env, readSettings: async () => ({ snapshot: {} }), request: async (url, options) => {
     if (new URL(url).origin === new URL(SUPABASE_URL).origin) return fetch(url, options);
     check(url === 'https://api.resend.com/emails');
     const message = JSON.parse(options.body);
@@ -80,6 +111,68 @@ async function upgrade() {
   const call = (action, data, token, expected) => invoke(players, { ...data, action }, token, expected);
   const lookup = async name => (await call('admin-list', { page: 1, search: name }, admin))
     .players.find(p => (p.username || p.email) === name);
+  if (checkBoard) {
+    for (const byEmail of [false, true]) {
+      const original = 'jqtest_' + random().slice(0, 17);
+      const username = 'jqtest_' + random().slice(0, 17);
+      const email = original + '@tests.jiuquest.invalid';
+      const identity = byEmail ? { email } : { username: original };
+      const password = random();
+      const name = byEmail ? email : original;
+      stage = 'profile preflight';
+      check(!await lookup(name) && !await lookup(username));
+      let id;
+      try {
+        stage = byEmail ? 'email account' : 'username registration';
+        if (byEmail) {
+          const { inviteUrl } = await call('admin-invite', identity, admin);
+          const tokenHash = new URLSearchParams(new URL(inviteUrl).hash.slice(1)).get('invite');
+          await call('accept-invite', { tokenHash, password });
+        } else await call('register', { ...identity, password });
+        const player = await call('login', { ...identity, password });
+        id = player.user.id;
+        const { token } = player;
+        stage = 'starter score';
+        const progress = JSON.parse(readFileSync('starter.json', 'utf8'));
+        await call('save', { version: 0, progress }, token);
+        const self = async () => (await call('leaderboard', {}, token)).self;
+        const first = await self();
+        check(first.score === 0 && first.character === 'Gus' && first.name === (byEmail ? null : original));
+        stage = 'rename and sign in';
+        await call('profile', { username, visibility: 'username', currentPassword: password }, token);
+        const next = await call('login', { username, password });
+        check(next.user.id === id && next.version === 1 && (await self()).name === username);
+        if (byEmail) {
+          check((await call('login', { email, password })).user.id === id);
+          await call('profile', { username, visibility: 'email' }, token, 400);
+          await call('profile', { username, visibility: 'email', confirmEmail: true }, token);
+          check((await self()).name === email);
+        } else await call('login', { ...identity, password }, null, 401);
+        stage = 'hidden profile and Legendary win';
+        await call('profile', { username, visibility: 'hidden' }, token);
+        const [gus] = progress.fighters;
+        gus.wins++;
+        gus.matches++;
+        gus.winsByMode.legendary++;
+        await call('save', { version: 1, progress }, token);
+        const final = await self();
+        check(final.name === null && final.score === 35 && final.matches === 1 && final.wins === 1);
+      } finally {
+        const previous = stage;
+        stage = 'profile test cleanup';
+        const test = await lookup(name) || (!byEmail && await lookup(username));
+        if (test) {
+          check(!id || test.id === id);
+          await call('admin-archive', { id: test.id }, admin);
+          await call('admin-delete', { id: test.id, confirm: test.email || test.username }, admin);
+          check(!await lookup(name) && !await lookup(username));
+        }
+        stage = previous;
+      }
+      console.log('Verified ' + (byEmail ? 'email' : 'username') + ' profile, score and cleanup.');
+    }
+    return;
+  }
   for (const mode of ['register', 'admin-add', 'admin-invite', 'email-signup', 'email-invite']) {
     const username = 'jqtest_' + random().slice(0, 17);
     const email = username + '@tests.jiuquest.invalid';

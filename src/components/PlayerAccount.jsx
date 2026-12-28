@@ -4,6 +4,7 @@ import { CloudAlert, KeyRound, LogIn, LogOut, UserRoundCheck, UserRoundPlus } fr
 import './PlayerAccount.css';
 
 const registrationIntro = 'Save your fighters, training progress and match records across devices.';
+const usernameHint = 'Use 3–24 letters, numbers, underscores or hyphens. Start with a letter or number.';
 const screens = {
   login: ['Log in', 'Log in', 'Pick up your roster and training progress on any device.'],
   emailRegister: ['Create account', 'Send confirmation link', registrationIntro],
@@ -14,6 +15,7 @@ const screens = {
   invite: ['Accept invitation', 'Set password', 'Choose a password, then log in with the email address your admin invited.'],
   change: ['Change password', 'Update password'],
   account: ['Player account'],
+  profile: ['Username & leaderboard', 'Save changes'],
 };
 
 export default function PlayerAccount({ account, Modal }) {
@@ -21,6 +23,7 @@ export default function PlayerAccount({ account, Modal }) {
   const [host, setHost] = useState(null);
   const [view, setView] = useState(null);
   const [identifier, setIdentifier] = useState('');
+  const [visibility, setVisibility] = useState('hidden');
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -37,6 +40,8 @@ export default function PlayerAccount({ account, Modal }) {
   const linkPassword = ['signup', 'reset', 'invite'].includes(page);
   const newPassword = page === 'register' || page === 'change' || linkPassword;
   const playerName = user?.username || user?.email;
+  const changingName = page === 'profile' && identifier.trim() !== (user?.username ?? '');
+  const showEmail = visibility === 'email' && Boolean(user?.email);
   const Icon = syncError ? CloudAlert : user ? UserRoundCheck : LogIn;
 
   // Keep the dialog outside the header's stacking context, inside the game theme.
@@ -46,6 +51,10 @@ export default function PlayerAccount({ account, Modal }) {
     setView(next);
     setMessage(notice);
     setError('');
+    if (next === 'profile') {
+      setIdentifier(user.username ?? '');
+      setVisibility(user.visibility ?? 'hidden');
+    }
     if (!next || (next === 'register' && identifier.includes('@')) ||
         ((next === 'forgot' || next === 'emailRegister') && !identifier.includes('@'))) setIdentifier('');
   }
@@ -103,6 +112,15 @@ export default function PlayerAccount({ account, Modal }) {
       } else if (page === 'forgot') {
         const result = await account.requestReset(address);
         show('login', result?.message || 'If the account exists, check your email for a reset link.');
+      } else if (page === 'profile') {
+        if ((address || user.username || visibility === 'username') && !/^[a-z0-9][a-z0-9_-]{2,23}$/i.test(address)) {
+          throw new Error(usernameHint);
+        }
+        await account.updateProfile({
+          username: address, visibility, confirmEmail: data.has('confirmEmail'),
+          ...(changingName && { currentPassword: data.get('current') }),
+        });
+        show('account', 'Account updated.');
       } else if (linkPassword) {
         const result = await account.resetPassword(password);
         show('login', result?.message || 'Password reset. Log in with your new password.');
@@ -140,13 +158,47 @@ export default function PlayerAccount({ account, Modal }) {
           {message && <p className="account-notice" role="status">{message}</p>}
           {page === 'account' && user && <>
             <p className="account-address">{playerName}</p>
+            {user.username && user.email && <p>{user.email}</p>}
             {syncError ? <>
               <p className="form-error" role="alert">{syncError}</p>
               <button type="button" className="primary-button" disabled={pending} onClick={() => run(() => account.retry())}>Retry sync</button>
             </> : <p role="status">{account.status}</p>}
-            <button autoFocus type="button" className="secondary-button" disabled={pending} onClick={() => show('change')}>
+            <button autoFocus type="button" className="secondary-button" disabled={pending} onClick={() => show('profile')}>
+              <UserRoundCheck size={17} /> Username &amp; leaderboard
+            </button>
+            <button type="button" className="secondary-button" disabled={pending} onClick={() => show('change')}>
               <KeyRound size={17} /> Change password
             </button>
+          </>}
+          {page === 'profile' && user && <>
+            <label>Username
+              <input autoFocus type="text" name="username" autoComplete="username" autoCapitalize="none"
+                spellCheck={false} maxLength={24} required={Boolean(user.username) || visibility === 'username'}
+                aria-describedby="account-name-hint" disabled={pending} value={identifier}
+                onChange={event => setIdentifier(event.target.value)} />
+            </label>
+            <small id="account-name-hint">
+              {!user.username && visibility !== 'username' && 'A username is optional. '}
+              {usernameHint} Your new username becomes your login.
+              {user.email && ' You can still log in with your email.'}</small>
+            {changingName && <label>Current password
+              <input type="password" name="current" autoComplete="current-password" required disabled={pending} />
+            </label>}
+            <label>Show on the public leaderboard
+              <select name="visibility" value={visibility} disabled={pending} onChange={event => setVisibility(event.target.value)}>
+                <option value="hidden">Fighter only</option>
+                <option value="username">Fighter and username</option>
+                {user.email && <option value="email">Fighter and email address</option>}
+              </select>
+            </label>
+            <small>Your active fighter’s name and score are always visible when you rank.</small>
+            {showEmail && <>
+              <p className="account-public-warning">Anyone visiting JiuQuest will be able to see {user.email} when you rank.</p>
+              {user.visibility !== 'email' && <label className="account-public-confirm">
+                <input type="checkbox" name="confirmEmail" required disabled={pending} />
+                I agree to show my email address publicly.
+              </label>}
+            </>}
           </>}
           {registering && canEmail && <div className="segmented" role="group" aria-label="Register with">
             {['emailRegister', 'register'].map(method => <button key={method} type="button" disabled={pending}
@@ -162,7 +214,7 @@ export default function PlayerAccount({ account, Modal }) {
           </label>}
           {registering && <small id="account-name-hint">
             {needsEmail ? 'We’ll email you a link to confirm your address and set your password.' :
-              'Use 3–24 letters, numbers, underscores or hyphens. Start with a letter or number. Save your password. Username accounts have no email reset.'}
+              usernameHint + ' Save your password. Username accounts have no email reset.'}
           </small>}
           {page === 'change' && <label>Current password
             <input autoFocus type="password" name="current" autoComplete="current-password" required />
@@ -179,6 +231,11 @@ export default function PlayerAccount({ account, Modal }) {
               <input required type="password" name="confirm" autoComplete="new-password" />
             </label>
           </>}
+          {(registering || page === 'invite') && <p>
+            The public leaderboard shows your active fighter’s name and score.
+            {page === 'register' ? ' It also shows your username by default. Hide it anytime in Account.' :
+              ' Your email stays private unless you choose to show it in Account.'}
+          </p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           {action && <button type="submit" className="primary-button" disabled={pending}>
             {page === 'login' && <LogIn size={18} />}
@@ -190,7 +247,7 @@ export default function PlayerAccount({ account, Modal }) {
           </div>}
           {(page === 'forgot' || registering) &&
             <button type="button" className="account-link" disabled={pending} onClick={() => show('login')}>Back to login</button>}
-          {page === 'change' && !forced &&
+          {(page === 'change' || page === 'profile') && !forced &&
             <button type="button" className="account-link" disabled={pending} onClick={() => show('account')}>Back to account</button>}
           {(page === 'account' || (forced && page === 'change')) &&
             <button type="button" className="account-link" disabled={pending} onClick={logout}><LogOut size={17} /> Log out</button>}

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { isMoveVisible, updateAvailability } from '../moveAvailability.js';
 import { arenaModes, arenaModeLabels, maxArenaSeconds, validArenaSeconds } from '../arenaModes.js';
+import { maxLeaderboardWeight, validLeaderboardWeights } from '../leaderboardWeights.js';
+import LeaderboardSettings from './LeaderboardSettings.jsx';
 import MoveAvailability from './MoveAvailability.jsx';
 
 const messages = {
@@ -11,11 +13,12 @@ const messages = {
   conflict: 'Someone published newer settings. Discard your draft and reload to review them.',
   expired: 'Your session expired. Reopen Admin to sign in. Reloading this page discards unpublished changes.',
   failed: 'Couldn’t confirm publication. Your draft is still here. Try publishing again.',
-  invalid: `Enter a whole number from 1 to ${maxArenaSeconds} seconds for each mode.`,
+  invalidTime: `Enter a whole number from 1 to ${maxArenaSeconds} seconds for each mode.`,
+  invalidWeights: `Use whole points from 0 to ${maxLeaderboardWeight}. Traditional needs at least 1 extra point and Legendary needs more than Traditional.`,
 };
 
 export default function PublishMoves({ shared }) {
-  const { snapshot, arenaSeconds, defaultArenaMode, error, refresh, publish } = shared;
+  const { snapshot, arenaSeconds, defaultArenaMode, leaderboardWeights, error, refresh, publish } = shared;
   const [draft, setDraft] = useState(null);
   const [status, setStatus] = useState('');
   const busy = status === 'saving' || status === 'loading';
@@ -23,7 +26,9 @@ export default function PublishMoves({ shared }) {
   const unavailable = error || status === 'unavailable';
   const disabled = busy || !snapshot || unavailable || conflict;
   const times = draft?.arenaSeconds ?? arenaSeconds;
-  const invalid = !validArenaSeconds(times);
+  const weights = draft?.leaderboardWeights ?? leaderboardWeights;
+  const invalid = !validArenaSeconds(times) ? messages.invalidTime
+    : !validLeaderboardWeights(weights) ? messages.invalidWeights : '';
 
   function updateDraft(key, changed, update) {
     if (status !== 'expired') setStatus('');
@@ -32,7 +37,7 @@ export default function PublishMoves({ shared }) {
       if (changed) changes.add(key);
       else changes.delete(key);
       if (!changes.size) return null;
-      const base = current ?? { version: snapshot.version, availability: snapshot.availability, arenaSeconds, defaultArenaMode };
+      const base = current ?? { version: snapshot.version, availability: snapshot.availability, arenaSeconds, defaultArenaMode, leaderboardWeights };
       return { ...base, ...update(base), changes };
     });
   }
@@ -52,13 +57,18 @@ export default function PublishMoves({ shared }) {
     updateDraft('defaultArenaMode', mode !== defaultArenaMode, () => ({ defaultArenaMode: mode }));
   }
 
+  function editWeight(key, value) {
+    updateDraft('points:' + key, value !== leaderboardWeights[key],
+      base => ({ leaderboardWeights: { ...base.leaderboardWeights, [key]: value } }));
+  }
+
   async function save() {
     if (!draft || disabled || invalid) return;
     setStatus('saving');
     try {
       await publish({
         version: draft.version, availability: draft.availability,
-        arenaSeconds: times, defaultArenaMode: draft.defaultArenaMode,
+        arenaSeconds: times, defaultArenaMode: draft.defaultArenaMode, leaderboardWeights: weights,
       });
       setDraft(null);
       setStatus('published');
@@ -93,7 +103,9 @@ export default function PublishMoves({ shared }) {
     : 'No unpublished changes.';
   const controls = (
     <div className="availability-publish">
-      <p role="status" data-state={feedback || (draft ? 'draft' : 'ready')}>{messages[feedback] ?? summary}</p>
+      <p role="status" data-state={feedback || (draft ? 'draft' : 'ready')}>
+        {feedback === 'invalid' ? invalid : messages[feedback] ?? summary}
+      </p>
       <div>
         {conflict || unavailable ? (
           <button type="button" className="secondary-button" onClick={reload} disabled={busy}>
@@ -105,7 +117,7 @@ export default function PublishMoves({ shared }) {
             Discard
           </button>
         )}
-        <button type="button" className="primary-button" onClick={save} disabled={!draft || disabled || invalid}>
+        <button type="button" className="primary-button" onClick={save} disabled={!draft || disabled || Boolean(invalid)}>
           Publish changes
         </button>
       </div>
@@ -138,6 +150,7 @@ export default function PublishMoves({ shared }) {
           </label>
         ))}
       </div>
+      <LeaderboardSettings weights={weights} disabled={disabled} onChange={editWeight} />
       {controls}
       <MoveAvailability availability={draft?.availability ?? snapshot?.availability ?? {}}
         onChange={edit} disabled={disabled} draft={Boolean(draft)} />

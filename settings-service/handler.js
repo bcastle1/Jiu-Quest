@@ -1,6 +1,7 @@
 import { createHmac, pbkdf2, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from '../src/arenaModes.js';
+import { storedLeaderboardWeights, validLeaderboardWeights } from '../src/leaderboardWeights.js';
 
 const derive = promisify(pbkdf2);
 export const origins = new Set(['https://jiuquest.com', 'https://www.jiuquest.com']);
@@ -87,6 +88,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
           ...snapshot,
           arenaSeconds: storedArenaSeconds(snapshot),
           defaultArenaMode: storedDefaultArenaMode(snapshot),
+          leaderboardWeights: storedLeaderboardWeights(snapshot),
         });
       }
       if (!['POST', 'PUT'].includes(req.method)) return reply(405);
@@ -101,7 +103,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
         return reply(result.status, result.body);
       }
       if (!signedIn(req.headers.authorization, secret)) return reply(401);
-      const { availability, arenaSeconds, defaultArenaMode: mode, version } = req.body ?? {};
+      const { availability, arenaSeconds, defaultArenaMode: mode, leaderboardWeights, version } = req.body ?? {};
       if (!Number.isSafeInteger(version) || version < 0 || !isObject(availability)) return reply(400);
       let allowed = catalog;
       if (loadMoveIds && Object.keys(availability).some(id => !Object.hasOwn(catalog, id))) {
@@ -112,12 +114,14 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
       if (!validChanges(availability, allowed)) return reply(400);
       if (arenaSeconds !== undefined && !validArenaSeconds(arenaSeconds)) return reply(400);
       if (mode !== undefined && !validArenaMode(mode)) return reply(400);
+      if (leaderboardWeights !== undefined && !validLeaderboardWeights(leaderboardWeights)) return reply(400);
       const current = await read();
       if (current.snapshot.version !== version) return reply(409);
       const updated = {
         availability,
         arenaSeconds: arenaSeconds ?? storedArenaSeconds(current.snapshot),
         defaultArenaMode: mode ?? storedDefaultArenaMode(current.snapshot),
+        leaderboardWeights: leaderboardWeights ?? storedLeaderboardWeights(current.snapshot),
         version: version + 1,
       };
       if (!(await write(updated, current.etag))) return reply(409);
