@@ -114,7 +114,7 @@ try {
       if (body.action === 'profile' && signedIn &&
           (body.username === session.user.username || body.currentPassword === password) &&
           (body.visibility !== 'email' || (session.user.email && body.displayEmail === session.user.email && body.confirmEmail === true))) {
-        session.user = { ...session.user, username: body.username, visibility: body.visibility };
+        session.user = { ...session.user, username: body.username, visibility: body.visibility, reviewVisibility: false };
         return respond({ user: session.user });
       }
       if (body.action === 'email-start' && signedIn && mail && body.currentPassword === password) {
@@ -407,6 +407,7 @@ try {
     const profile = form.getByRole('button', { name: 'Username & leaderboard' });
     const visibility = form.locator('select[name="visibility"]');
     await profile.click();
+    assert.equal(await visibility.inputValue(), 'username');
     assert.equal(await visibility.locator('option[value="email"]').count(), 0);
     await field('username').fill('Mat Champion 7');
     await field('current').fill(password);
@@ -433,7 +434,30 @@ try {
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
       await checkOverviewUsername(username);
     }
+    // The old default and an explicit opt-out used the same value. Preselect
+    // sharing for review, but keep the public row private until a choice is saved.
+    session.user = { ...session.user, visibility: 'hidden', reviewVisibility: true };
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await visibility.waitFor();
+    assert.equal(await visibility.inputValue(), 'username');
+    assert.equal(await field('username').inputValue(), 'Mat Champion 7');
+    await mine.getByText('Mina', { exact: true }).waitFor();
+    assert.equal(await top.getByText('Mat Champion 7').count(), 0);
+    assert.equal(session.user.visibility, 'hidden');
+    await visibility.selectOption('hidden');
+    await submit();
+    await form.getByText('Account updated.').waitFor();
+    assert.equal(session.user.reviewVisibility, false);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await mine.getByText('Mina', { exact: true }).waitFor();
+    assert.equal(await top.getByText('Mat Champion 7').count(), 0);
+    assert.equal(await form.count(), 0);
     await bar.getByRole('button', { name: 'Account', exact: true }).click();
+    await profile.click();
+    assert.equal(await visibility.inputValue(), 'hidden');
+    await visibility.selectOption('username');
+    await submit();
+    await checkOverviewUsername('Mat Champion 7');
     await profile.click();
     await visibility.selectOption('hidden');
     assert.equal(await field('current').count(), 0);
@@ -517,6 +541,23 @@ try {
     }
     const addedEmail = 'champion7@example.invalid';
     await updateEmail('Add email', addedEmail);
+    // An existing email-only account has no public label until it adds a
+    // username. No part of its email should serve as a fallback.
+    session.user = { ...session.user, username: null, visibility: 'username' };
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await mine.getByText('Mina', { exact: true }).waitFor();
+    assert.equal(await mine.locator('.leaderboard-player').count(), 0);
+    assert.equal(await homeName.count(), 0);
+    assert.ok(!(await board.innerText()).includes('champion7'));
+    await bar.getByRole('button', { name: 'Account', exact: true }).click();
+    await profile.click();
+    assert.equal(await visibility.inputValue(), 'username');
+    assert.equal(await field('username').inputValue(), '');
+    await field('username').fill('Mat Champion 7');
+    await field('current').fill(password);
+    await submit();
+    await checkOverviewUsername('Mat Champion 7');
+    assert.equal(await board.getByText(addedEmail, { exact: true }).count(), 0);
     await profile.click();
     await visibility.selectOption('email');
     assert.equal(await field('confirmEmail').evaluate(input => input.required && !input.checked), true);

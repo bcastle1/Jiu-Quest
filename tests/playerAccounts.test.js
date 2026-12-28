@@ -505,6 +505,21 @@ test('renaming requires the owner password and permits login by the new username
   assert.equal((await send('register', login)).status, 409);
 });
 
+test('legacy review is private until the player saves a sharing choice', async () => {
+  const token = random();
+  const pending = { ...session, user: { ...user, username, visibility: 'review' } };
+  const responses = { session: pending, login: pending, [loginPath]: upstream };
+  const { send } = fixture(responses);
+  const review = { ...user, username, visibility: 'hidden', reviewVisibility: true };
+  assert.deepEqual((await send('login', credentials)).body.user, review);
+  assert.deepEqual((await send('session', {}, token)).body.user, review);
+  assert.equal((await send('profile', { username, visibility: 'review' }, token)).status, 400);
+  for (const visibility of ['hidden', 'username']) {
+    responses.profile = { user: { ...user, username, visibility } };
+    assert.deepEqual((await send('profile', { username, visibility }, token)).body, responses.profile);
+  }
+});
+
 test('real addresses require explicit opt-in, and private Auth aliases can never be displayed as email', async () => {
   const token = random();
   const responses = { session, profile: { user: { ...user, visibility: 'email' } } };

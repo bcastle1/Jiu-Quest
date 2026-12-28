@@ -29,7 +29,7 @@ export default function PlayerAccount({ account, Modal }) {
   const [host, setHost] = useState(null);
   const [view, setView] = useState(null);
   const [identifier, setIdentifier] = useState('');
-  const [visibility, setVisibility] = useState('hidden');
+  const [visibility, setVisibility] = useState('username');
   const [pendingEmail, setPendingEmail] = useState('');
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState('');
@@ -55,13 +55,19 @@ export default function PlayerAccount({ account, Modal }) {
   // Keep the dialog outside the header's stacking context, inside the game theme.
   useEffect(() => setHost(trigger.current.closest('.app-shell')), []);
 
+  // Older accounts may have inherited Fighter only. Nothing is shared by
+  // opening or dismissing the dialog. A saved choice ends the review.
+  useEffect(() => {
+    if (user?.reviewVisibility && !forced) show('profile');
+  }, [user?.reviewVisibility, forced]);
+
   function show(next, notice = '') {
     setView(next);
     setMessage(notice);
     setError('');
     if (next === 'profile') {
       setIdentifier(user.username ?? '');
-      setVisibility(user.visibility ?? 'hidden');
+      setVisibility(user.reviewVisibility ? 'username' : user.visibility ?? 'username');
     }
     if (!next || (next === 'register' && identifier.includes('@')) ||
         ((next === 'forgot' || next === 'emailRegister') && !identifier.includes('@'))) setIdentifier('');
@@ -240,6 +246,10 @@ export default function PlayerAccount({ account, Modal }) {
             </label>
           </>}
           {page === 'profile' && user && <>
+            {user.reviewVisibility && <p className="account-notice">
+              Choose how you appear on the leaderboard. Your username stays private until you save.
+              Select “Fighter only” to keep it hidden.
+            </p>}
             <label>Username
               <input autoFocus type="text" name="username" autoComplete="username" autoCapitalize="none"
                 spellCheck={false} maxLength={24} required={Boolean(user.username) || visibility === 'username'}
@@ -255,12 +265,12 @@ export default function PlayerAccount({ account, Modal }) {
             </label>}
             <label>Show on the public leaderboard
               <select name="visibility" value={visibility} disabled={pending} onChange={event => setVisibility(event.target.value)}>
-                <option value="hidden">Fighter only</option>
                 <option value="username">Fighter and username</option>
+                <option value="hidden">Fighter only</option>
                 {user.email && <option value="email">Fighter and email address</option>}
               </select>
             </label>
-            <small>Choose “Fighter and username” to show your username first throughout the top {leaderboardSize}. Anyone can view these fighters’ characters, ranks, stats, scores and learned and mastered techniques.</small>
+            <small>By default, your username appears above your fighter’s name in the top {leaderboardSize}. Choose “Fighter only” to hide your username. Your fighter’s rank, stats, score and techniques remain public.</small>
             {showEmail && <>
               <p className="account-public-warning">Anyone visiting JiuQuest will see {user.email} alongside each of your fighters in the top 10.</p>
               {user.visibility !== 'email' && <label className="account-public-confirm">
@@ -303,7 +313,7 @@ export default function PlayerAccount({ account, Modal }) {
           {(registering || page === 'invite') && <p>
             Each fighter ranks separately. The public top {leaderboardSize} shows each fighter’s name, full character, rank, stats, score and learned and mastered techniques.
             {page === 'register' ? ' Your username also appears throughout the leaderboard by default. Hide it anytime in Account.' :
-              ' Your email stays private unless you choose to show it in Account.'}
+              ' If you add a username, it appears by default. You can hide it in Account. Your email stays private unless you choose to share it.'}
           </p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           {action && <button type="submit" className={page === 'deleteAccount' ? 'secondary-button account-delete' : 'primary-button'} disabled={pending}>

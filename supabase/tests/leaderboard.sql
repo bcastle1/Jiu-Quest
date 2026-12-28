@@ -1,4 +1,4 @@
--- Run after the belt progression migration in an empty, isolated database.
+-- Run after the username default migration in an empty, isolated database.
 begin;
 set local plpgsql.check_asserts = on;
 
@@ -60,10 +60,11 @@ begin
            (champion, address, now(), now(), '{}');
   result := public.jq_game('login', rookie_session ||
     jsonb_build_object('valid', true, 'email', private_alias, 'id', rookie));
-  assert result#>>'{user,username}' = 'Rookie';
+  assert result#>>'{user,username}' = 'Rookie' and result#>>'{user,visibility}' = 'username';
   result := public.jq_game('login', champion_session ||
     jsonb_build_object('valid', true, 'email', address, 'id', champion));
-  assert result#>>'{user,visibility}' = 'hidden';
+  -- An email-first player shares no account details until they have a username.
+  assert result#>>'{user,visibility}' = 'username' and result#>'{user,username}' = 'null'::jsonb;
 
   -- Save updates both the roster and scoring inputs. A stale write updates neither.
   assert public.jq_game('save', rookie_session || saved) = '{"version":1}'::jsonb;
@@ -88,7 +89,8 @@ begin
   assert result#>>'{leaders,2,score}' = '265' and result#>'{leaders,2,profile}' = 'null'::jsonb;
   assert result#>>'{leaders,3,character}' = 'Rook' and result#>>'{leaders,4,character}' = 'Rook';
   assert result#>>'{leaders,3,score}' = '260' and result#>>'{leaders,4,score}' = '260';
-  assert result#>>'{leaders,5,score}' = '35';
+  assert result#>>'{leaders,5,score}' = '35' and result#>>'{leaders,5,name}' = 'Rookie';
+  assert position(address in result::text) = 0;
   mine := result->'roster';
   assert jsonb_array_length(mine) = 6;
   -- Names and scores can both tie. Each roster ID must still map to its
@@ -221,6 +223,11 @@ begin
     '{"previous":"","username":"mathero","visibility":"username"}'::jsonb) = '{"taken":true}'::jsonb;
   assert public.jq_game('profile', profile ||
     '{"previous":"MatHero","visibility":"email","confirmEmail":true}'::jsonb) = '{"conflict":true}'::jsonb;
+
+  -- Explicitly hiding a username takes effect even when the name is unchanged.
+  profile := rookie_session || '{"previous":"MatHero","username":"MatHero","visibility":"hidden"}'::jsonb;
+  assert public.jq_account('profile', profile)#>>'{user,visibility}' = 'hidden';
+  assert public.jq_account('leaderboard', boosted)#>'{leaders,0,name}' = 'null'::jsonb;
 
   -- Only an explicitly confirmed real email can become public. Hiding it is immediate.
   profile := champion_session || '{"previous":"","username":"TopPlayer","visibility":"email"}'::jsonb;

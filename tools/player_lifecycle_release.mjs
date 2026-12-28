@@ -47,10 +47,21 @@ async function upgrade() {
       await sql.unsafe(readFileSync('account.sql', 'utf8')).simple();
       await sql.unsafe(readFileSync('portraits.sql', 'utf8')).simple();
     }
-    if (!queryOnly) {
+    if (existsSync('username-spaces.sql')) {
       stage = 'username spaces';
       await sql.unsafe(readFileSync('username-spaces.sql', 'utf8')).simple();
       console.log('Username spaces migration ready.');
+    }
+    if (existsSync('username-default.sql')) {
+      stage = 'username visibility default';
+      await sql.unsafe(readFileSync('username-default.sql', 'utf8')).simple();
+      const [defaults] = await sql`select column_default = '''username''::text' as enabled,
+        exists (select from pg_constraint where conrelid = 'jq.players'::regclass
+          and conname = 'players_visibility_choice_check') as choices
+        from information_schema.columns where table_schema = 'jq' and table_name = 'players'
+          and column_name = 'visibility'`;
+      check(defaults?.enabled && defaults.choices);
+      console.log('Visibility defaults verified.');
     }
     if (!standings) return;
     // Switch the scoring query and derived counts together. The saved
