@@ -12,7 +12,7 @@ const server = await createServer({
 });
 let browser;
 
-async function run(mobile) {
+async function openArena(mobile, progress) {
   const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
@@ -25,16 +25,14 @@ async function run(mobile) {
     return request.method() === 'GET' && new URL(request.url()).origin === origin
       ? route.continue() : route.abort();
   });
-  await page.addInitScript(() => {
-    // Only two submissions are trained. No reps are assigned to switches,
-    // recovery, passing or advancing. Every legal reply has low resistance.
+  await page.addInitScript(progress => {
+    // No reps are assigned to position changes. Every legal reply has low resistance.
     localStorage.setItem('jiuquest:v1', JSON.stringify({
-      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test',
-        progress: { 'americana-armlock': 5, 'triangle-choke': 5 } }],
+      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress }],
       npcs: [{ id: 'rival', name: 'Rival', difficulty: 1 }],
       adminSettings: { algorithm: { npcVariance: 0 } },
     }));
-  });
+  }, progress);
   await page.goto(origin + '/?engine=snapshot', { waitUntil: 'domcontentloaded' });
   const press = target => mobile ? target.tap() : target.click();
   const button = name => page.getByRole('button', { name, exact: true });
@@ -83,6 +81,13 @@ async function run(mobile) {
   }
 
   await press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena', exact: true }));
+  return { page, press, button, move, record, capture, verifyPosition, play, errors };
+}
+
+async function checkGroundSwitches(mobile) {
+  const { page, press, button, move, record, capture, verifyPosition, play, errors } = await openArena(mobile, {
+    'americana-armlock': 5, 'triangle-choke': 5,
+  });
   await page.getByLabel('Your starting position').selectOption('mount-top');
   await press(button('Position Start'));
   await verifyPosition('mount-top');
@@ -112,15 +117,44 @@ async function run(mobile) {
   assert.deepEqual(await record(), before, 'no match or training credit for position changes');
   assert.deepEqual(errors, []);
   await page.close();
-  console.log('Arena defensive switches and follow-ups passed on ' + (mobile ? 'touch emulation.' : 'desktop.'));
+}
+
+async function checkSeatedGuard(mobile) {
+  const { page, press, button, move, record, capture, play, errors } = await openArena(mobile, {
+    'double-leg-takedown': 5, 'hook-sweep': 5, 'double-ankle-sweep': 5,
+  });
+  await press(button('Standing Start'));
+  const before = await record();
+  assert.ok(await move('double-leg-takedown').isEnabled());
+  assert.ok(await move('hook-sweep').isDisabled(), 'Hook Sweep cannot start from standing');
+  assert.ok(await move('double-ankle-sweep').isDisabled());
+  await capture('standing');
+  await play('arena-sit-guard', 'standing', 'open-guard-bottom');
+  assert.ok(await page.locator('.mat-window img[src$="/seated-guard.webp"]').evaluate(img => img.naturalWidth > 0));
+  assert.equal(await move('arena-sit-guard').count(), 0);
+  assert.ok(await move('double-leg-takedown').isDisabled());
+  assert.ok(await move('double-ankle-sweep').isEnabled());
+  assert.ok(await move('hook-sweep').isEnabled());
+  await capture('seated');
+  await press(move('hook-sweep'));
+  const order = page.getByRole('list', { name: /hook sweep.*step order/i });
+  await order.waitFor();
+  assert.equal(await order.getByRole('listitem').count(), 4);
+  assert.ok(await button('Execute Technique').isEnabled());
+  assert.deepEqual(await record(), before, 'sitting down and selecting a sweep grant no credit');
+  assert.deepEqual(errors, []);
+  await page.close();
 }
 
 try {
   await server.listen();
   browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--mute-audio'],
     channel: process.env.JIUQUEST_BROWSER_CHANNEL, executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE });
-  await run(false);
-  await run(true);
+  for (const mobile of [false, true]) {
+    await checkGroundSwitches(mobile);
+    await checkSeatedGuard(mobile);
+    console.log('Arena defensive switches, seated guard and Hook Sweep passed on ' + (mobile ? 'touch emulation.' : 'desktop.'));
+  }
 } finally {
   await browser?.close();
   await server.close();

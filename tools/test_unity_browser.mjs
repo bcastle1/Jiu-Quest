@@ -450,11 +450,11 @@ try {
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
   await page.getByLabel('Your starting position', { exact: true }).selectOption('open-guard-bottom');
   await page.getByRole('button', { name: 'Position Start', exact: true }).click();
-  assert.match(await page.locator('.snapshot-position').innerText(), /On your back, opponent standing/);
+  assert.match(await page.locator('.snapshot-position').innerText(), /Open guard, opponent standing/);
   assert.match(await page.locator('.snapshot-position').innerText(), /exact setup not pictured/);
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Restart match', exact: true }).click();
-  assert.match(await page.locator('.snapshot-position').innerText(), /On your back, opponent standing/);
+  assert.match(await page.locator('.snapshot-position').innerText(), /Open guard, opponent standing/);
   await page.goto(`${base}/?engine=snapshot`);
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
   const arenaModes = page.getByRole('group', { name: 'Arena mode', exact: true });

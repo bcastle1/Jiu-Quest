@@ -7,7 +7,7 @@ import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
 import { allMoves } from '../src/data/curriculum.js';
 import { pairedStudies } from '../src/data/rotoEdge.js';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
-import { readStudy, studyFrame, studyHandoff } from '../src/unreal/studyHandoff.js';
+import { readStudy, seatedGuardFrame, studyFrame, studyHandoff } from '../src/unreal/studyHandoff.js';
 
 const moves = pairedStudies.map(({ slug }) => allMoves.find(m => m.id === slug));
 const takes = new Map(moves.map(({ id }) => {
@@ -61,9 +61,10 @@ function point(m, actor, slot) {
 const distance = (a, b) => Math.hypot(...a.map((n, i) => n - b[i]));
 const length = (m, actor, slot) => distance(point(m, actor, slot), point(m, actor, slot - 1));
 
-function checkHandoff({ slug, opponentWins, end }, move) {
+function checkHandoff({ slug, opponentWins, end, seated }, move) {
   const previous = takes.get(slug), take = takes.get(move.id);
-  const opening = studyFrame(previous, end ? previous.count - 1 : 0, opponentWins);
+  const opening = seated ? seatedGuardFrame(previous, opponentWins)
+    : studyFrame(previous, end ? previous.count - 1 : 0, opponentWins);
   const sample = studyHandoff(opening, take);
   const duration = Math.round(take.fps / 2);
   const label = slug + ' → ' + move.id;
@@ -101,6 +102,24 @@ function checkHandoff({ slug, opponentWins, end }, move) {
   }
   assert.ok(sweep <= Math.PI + .001, label + ' spun the camera the long way');
 }
+
+test('seated open guard keeps the opponent standing and carries into both sweeps', () => {
+  const take = takes.get('hook-sweep');
+  const original = take.poses.slice();
+  const seat = seatedGuardFrame(take);
+  const swapped = seatedGuardFrame(take, true);
+  assert.ok(point(seat.pose, 0, 1)[2] < 20, 'seated hips');
+  assert.ok(point(seat.pose, 0, 54)[2] > 50, 'head raised');
+  assert.ok(point(seat.pose, 0, 32)[2] < 10, 'hand posted');
+  assert.ok(point(seat.pose, 1, 54)[2] > 120, 'standing partner');
+  for (const [i, j, n] of [[0, 65, 65], [65, 0, 65], [130, 132, 2], [132, 130, 2]]) {
+    assert.deepEqual(seat.pose.subarray(i * 12, (i + n) * 12), swapped.pose.subarray(j * 12, (j + n) * 12));
+  }
+  for (const move of moves.filter(m => m.starts.includes('open-guard-bottom'))) {
+    checkHandoff({ slug: 'hook-sweep', seated: true }, move);
+  }
+  assert.deepEqual(take.poses, original, 'the training animation stays intact');
+});
 
 test('all filmed follow-ups and position reference frames join without resetting either athlete', () => {
   for (const move of moves) {

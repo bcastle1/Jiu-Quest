@@ -302,7 +302,7 @@ async function checkPlayerOrder(mobile) {
   await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
   const unlocked = visible.filter(move => move.type === 'basic' || learned.includes(move.id));
   const standing = move => move.starts.includes('standing');
-  assert.deepEqual(await page.locator('.combat-moves > .combat-group button span').allTextContents(),
+  assert.deepEqual(await page.locator('.combat-moves > .combat-group:first-child button span').allTextContents(),
     names(unlocked.filter(standing)));
   await page.locator('.unavailable-techniques summary').click();
   assert.deepEqual(await page.locator('.unavailable-techniques button:disabled span').allTextContents(),
@@ -372,8 +372,9 @@ try {
   assert.equal(await starter.page.locator('.training-credit').count(), 10);
   await starter.go('Arena');
   await starter.page.getByRole('button', { name: 'Standing Start', exact: true }).click();
-  assert.equal(await starter.page.locator('.combat-moves button').count(), 10);
-  assert.equal(await starter.page.locator('.combat-moves button:enabled').count(), 3);
+  assert.equal(await starter.page.locator('.combat-moves button').count(), 11);
+  assert.equal(await starter.page.locator('.combat-moves button:enabled').count(), 4);
+  assert.ok(await starter.page.locator('button[data-move-id="arena-sit-guard"]').isEnabled());
   await starter.page.close();
   await checkPlayerOrder(false);
   await checkPlayerOrder(true);

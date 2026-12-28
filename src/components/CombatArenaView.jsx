@@ -59,6 +59,7 @@ export default function CombatArenaView({
   fittingRoutes = [],
   canStartFrom,
   canTrainForArena,
+  canTrainHookSweep,
   chooseCombatMove,
   resolveCombatTurn,
   startCombat,
@@ -101,6 +102,7 @@ export default function CombatArenaView({
   const positionStart = canStartFrom(preferredStart) ? preferredStart : trainingStartPositions.find(canStartFrom) ?? preferredStart;
   const isOrdering = combat.active && combat.phase === "ordering";
   const canChoose = combat.active && combat.phase === "selecting";
+  const offerHookSweep = canChoose && position === 'open-guard-bottom' && canTrainHookSweep;
   const isFinished = combat.phase === "finished" || combat.result?.finished === true;
   const canStart = !combat.active || isFinished;
   // On a no-tap result the defender can have the lower score.
@@ -531,8 +533,15 @@ export default function CombatArenaView({
             </details>}
           </div>
           {onTrain && <div className="arena-help">
-            <span>{isOrdering ? "Finish this sequence before opening training." : "Learn more techniques to build your options."}</span>
-            <button type="button" className="secondary-button full" disabled={isOrdering} onClick={() => { announce("Opening training. Your current match stays available."); onTrain(); }}><BookOpen size={16} />Open training</button>
+            <span>{isOrdering ? "Finish this sequence before opening training." : offerHookSweep
+              ? "Reach 5 clean reps to unlock Hook Sweep, then return to this match."
+              : "Learn more techniques to build your options."}</span>
+            <button type="button" className="secondary-button full" disabled={isOrdering} onClick={() => {
+              announce("Opening training. Your current match stays available.");
+              onTrain(offerHookSweep ? 'hook-sweep' : undefined);
+            }}>
+              <BookOpen size={16} />{offerHookSweep ? 'Train Hook Sweep' : 'Open training'}
+            </button>
           </div>}
         </aside>
 

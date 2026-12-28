@@ -967,11 +967,16 @@ function App({ account }) {
             fittingRoutes={fittingRoutes}
             canStartFrom={canStartFrom}
             canTrainForArena={trainingMoves.some(move => arenaMoves.includes(move))}
+            canTrainHookSweep={trainingMoves.some(move => move.id === 'hook-sweep'
+              && arenaMoves.includes(move) && !unlockedMoves.includes(move))}
             chooseCombatMove={chooseCombatMove}
             resolveCombatTurn={resolveCombatTurn}
             startCombat={startCombat}
             notify={notify}
-            onTrain={() => setView("training")}
+            onTrain={id => {
+              if (id) setSelectedMoveId(id);
+              setView("training");
+            }}
             onStanceChange={(stance) => updateFighter({ stance })}
           />
         )}

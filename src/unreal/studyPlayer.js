@@ -7,7 +7,7 @@ import { midtone, neckShading } from './neckShading.js';
 import { omariCrownWidth } from './shavedCrown.js';
 import { onRankBar } from './studyBelt.js';
 import { loadStudio } from './studio.js';
-import { readStudy, studyFrame, studyHandoff } from './studyHandoff.js';
+import { readStudy, seatedGuardFrame, studyFrame, studyHandoff } from './studyHandoff.js';
 import { victoryPose, VICTORY_SECONDS } from './victoryPose.js';
 import stanceAssets from './stanceAssets.json' with { type: 'json' };
 import files from './studyAssets.json' with { type: 'json' };
@@ -323,7 +323,7 @@ function makeStage(canvas, blocks, signal, format = 'film') {
 }
 
 export async function mountStudy({ canvas, video, slug, cast, opponentWins, signal, openingPose, fixedPose }) {
-  const fixed = fixedPose === 'first' || fixedPose === 'last';
+  const fixed = fixedPose === 'first' || fixedPose === 'last' || fixedPose === 'seated';
   const previous = !fixed && openingPose?.slug;
   const roles = opponentWins ? [cast[1], cast[0]] : cast;
   const [table, grips, take, prior, ...blocks] = await Promise.all([
@@ -336,11 +336,13 @@ export async function mountStudy({ canvas, video, slug, cast, opponentWins, sign
   const read = (data, id) => readStudy(data, sleeveContacts(table.default, id), wristContacts(grips.default, id));
   const study = read(take, slug);
   const { count, fps } = study;
-  let sample = frame => studyFrame(study, frame);
+  let sample = fixedPose === 'seated' ? () => seatedGuardFrame(study) : frame => studyFrame(study, frame);
   if (prior) {
     const before = read(prior, previous);
     const swap = Boolean(openingPose.opponentWins) !== Boolean(opponentWins);
-    sample = studyHandoff(studyFrame(before, openingPose.end ? before.count - 1 : 0, swap), study);
+    const opening = openingPose.seated ? seatedGuardFrame(before, swap)
+      : studyFrame(before, openingPose.end ? before.count - 1 : 0, swap);
+    sample = studyHandoff(opening, study);
   }
   const { bones, aim, drape } = makeStage(canvas,blocks,signal);
   let frame = -1, tick;

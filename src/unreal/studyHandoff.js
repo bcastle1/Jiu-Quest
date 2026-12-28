@@ -79,6 +79,24 @@ for (const side of [0, 1]) {
 }
 
 const offset = (actor, i) => (i < 65 ? actor * 65 + i : 130 + actor * 2 + i - 65) * 12;
+
+// Hook Sweep has a seated, posted fighter at frame 85 and a standing
+// partner at frame 0. Keep both complete rigs, including eyes and gi,
+// and give the seated fighter room for both feet in front of the partner.
+export function seatedGuardFrame(take, swap = false) {
+  const standing = studyFrame(take, 0, swap);
+  const seated = studyFrame(take, 85, swap);
+  const actor = swap ? 1 : 0;
+  const pose = standing.pose.slice();
+  for (let joint = 0; joint < 67; joint++) {
+    const j = offset(actor, joint);
+    pose.set(seated.pose.subarray(j, j + 12), j);
+    pose[j + 7] += 58; // Unreal Y, centimetres
+  }
+  const contacts = key => standing[key]?.map((value, i) => i === actor ? seated[key]?.[i] : value);
+  return { pose, camera: [0, 40, 65, 119, -.15, .28], pressure: contacts('pressure'), volume: contacts('volume') };
+}
+
 const matrix = q => new Matrix3().setFromMatrix4(new Matrix4().makeRotationFromQuaternion(q));
 
 function unpack(pose, actor) {

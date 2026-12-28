@@ -140,6 +140,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const headline = finished ? `${actorName} wins by submission with ${techniqueName}`
     : defended ? `${otherName} defends ${attack.name}. No tap.`
     : winnerMove?.voluntary && stopped?.isSubmission ? `${actorName} changes position to stop ${stopped.name}`
+    : winnerMove?.id === 'arena-sit-guard' ? `${actorName} sits into open guard`
     : winnerMove?.voluntary ? `${actorName} changes position`
     : winnerMove ? `${actorName} successfully executes ${techniqueName}`
     : `${actorName} resists ${move.name} and holds position`;

@@ -146,7 +146,7 @@ const FAMILY_LABELS = {
   clinch: ["Clinch", "Clinch"],
   scramble: ["Scramble", "Scramble"],
   guard: ["Top in guard", "Guard from bottom"],
-  "open-guard": ["Standing over guard", "On your back, opponent standing"],
+  "open-guard": ["Standing over guard", "Open guard, opponent standing"],
   "guard-side": ["Facing a back-take setup", "Bottom side position — back-take setup"],
   "rear-clinch": ["Rear clinch control", "Defending rear clinch"],
   "standing-headlock": ["Standing headlock control", "Defending a standing headlock"],

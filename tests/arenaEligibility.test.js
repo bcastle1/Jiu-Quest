@@ -123,7 +123,8 @@ test('a counter is selectable only if the rival has access to the matching threa
     const unrelated = byId.get('protect-position');
     const threat = threatFor(id, position);
     assert.deepEqual(playerOptions(current, [counter], [counter, unrelated]), []);
-    assert.deepEqual(playerOptions(current, [counter], [counter, threat]), [counter]);
+    assert.deepEqual(playerOptions(current, [counter], [counter, threat]).map(move => move.id),
+      position === 'standing' ? [counter.id, 'arena-sit-guard'] : [counter.id]);
     assert.deepEqual(npcResponses(current, unrelated, [counter]), []);
     assert.deepEqual(npcResponses(current, threat, [counter]), [counter]);
   }

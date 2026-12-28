@@ -32,6 +32,11 @@ export function exchangePoses(previous, { start, end, move, startedFrom, actorIs
     ? previous.endPose : positionPose(start);
   if (finished) return { openingPose, endPose: null };
   if (!move || start.position === end.position) return { openingPose, endPose: openingPose };
+  // The Hook Sweep setup keeps the opponent standing. Only play the
+  // sweep itself if the player selects and wins it on a later exchange.
+  if (move.id === 'arena-sit-guard') {
+    return { openingPose, endPose: { slug: 'hook-sweep', seated: true, end: false, opponentWins: !actorIsPlayer } };
+  }
   // Hip Toss stops before side control. Headlock Escape 2 demonstrates a
   // different finish. Settle into the actual pin recorded by the chart.
   const useLast = hasRotoEdgeAnimation(move) && startedFrom === move.starts[0]

@@ -44,7 +44,7 @@ export default function GrapplingSnapshotStage({ arenaPair = false, ...props }) 
     : positionPose(state));
   if (!pose) return <PositionPicture {...props} />;
   const pair = studyPair(fighter, opponent);
-  const key = [pose.slug, pose.end, pose.opponentWins, ...pair].join('|');
+  const key = [pose.slug, pose.end, pose.seated, pose.opponentWins, ...pair].join('|');
   return <ArenaPair key={key} pose={pose} pair={pair} {...props} />;
 }
 
@@ -71,7 +71,7 @@ function ArenaPair({ pose, pair, heldFrame, ...props }) {
       if (signal.aborted) return;
       await mountStudy({
         canvas: canvas.current, cast: pair, signal, slug: pose.slug, opponentWins: pose.opponentWins,
-        fixedPose: pose.end ? 'last' : 'first',
+        fixedPose: pose.seated ? 'seated' : pose.end ? 'last' : 'first',
       });
       clearTimeout(timer);
       if (signal.aborted) return;
@@ -116,7 +116,26 @@ function ArenaPair({ pose, pair, heldFrame, ...props }) {
   </figure>;
 }
 
-function PositionPicture({ state, fighter, opponent, fighterBelt, opponentBelt, result, onReplay, compact = false, unrealStills = true, standingCast = false, techniqueName }) {
+function PositionPicture(props) {
+  const { state } = props;
+  const [status, setStatus] = useState('loading');
+  if (!state.result?.endPose?.seated || status === 'error') return <ClassicPositionPicture {...props} />;
+  const snapshot = getArenaSnapshot(state);
+  return <figure className="grappling-snapshot-stage arena-pair" data-picture="reference"
+    data-position={snapshot.key} data-ready={status}
+    data-top-side={snapshot.topSide ?? 'neutral'} data-control-side={snapshot.controlSide ?? 'neutral'}>
+    <div className="snapshot-image-wrap">
+      <img className="arena-pair-canvas" src="/assets/arena/seated-guard.webp"
+        alt="A seated fighter faces a standing opponent in open guard."
+        onLoad={() => setStatus('ready')} onError={() => setStatus('error')} />
+    </div>
+    <figcaption className="snapshot-caption">
+      <div className="snapshot-position"><span>{snapshot.label}</span><small>Seated guard · position reference</small></div>
+    </figcaption>
+  </figure>;
+}
+
+function ClassicPositionPicture({ state, fighter, opponent, fighterBelt, opponentBelt, result, onReplay, compact = false, unrealStills = true, standingCast = false, techniqueName }) {
   const canvasRef = useRef(null);
   const neckFilter = useId();
   const [renderStatus, setRenderStatus] = useState({ key: null, status: 'loading' });

@@ -141,6 +141,7 @@ test('resistance without a reply and a defended finish cannot announce a winner'
 
 test('voluntary changes preserve the right roles, cost one exchange and leave fallback options intact', () => {
   const cases = [
+    ['standing', 'arena-sit-guard', 'open-guard-bottom', 'arena-sweep'],
     ['mount-top', 'arena-slide-side', 'side-top', 'arena-mount'],
     ['mount-top', 'arena-pull-guard', 'guard-bottom', 'arena-sweep'],
     ['mount-top', 'arena-yield-guard', 'guard-top', 'arena-pass'],
@@ -173,6 +174,30 @@ test('voluntary changes preserve the right roles, cost one exchange and leave fa
       assert.equal(settleExchange(current, { ...options, action: { ...action } }), current);
     }
   }
+});
+
+test('sitting defends the standing exchange and opens only the sweeps the player knows', () => {
+  const current = start('standing');
+  const toss = byId('hip-toss'), hook = byId('hook-sweep'), ankles = byId('double-ankle-sweep');
+  const arenaMoves = [byId('guillotine-choke'), toss, hook, ankles];
+  const options = { ...turn, arenaMoves, unlockedMoves: [toss] };
+  const action = playerOptions(current, [toss], arenaMoves).find(move => move.id === 'arena-sit-guard');
+  const seated = settleExchange(current, { ...options, action });
+  assert.equal(seated.position, 'open-guard-bottom');
+  assert.equal(getPositionForSide(seated, 'opponent'), 'open-guard-top');
+  assert.equal(seated.result.defense.moveId, 'guillotine-choke');
+  assert.equal(seated.result.finished, false);
+  assert.ok(seated.result.playerScore.total > 90);
+  assert.equal(seated.result.endPose.seated, true);
+  const choices = unlocked => playerOptions(seated, unlocked, arenaMoves).map(m => m.id);
+  assert.deepEqual(choices([toss]), ['arena-sweep']);
+  assert.deepEqual(choices([toss, ankles]), [ankles.id]);
+  const unlockedMoves = [toss, hook, ankles];
+  assert.deepEqual(choices(unlockedMoves), [hook.id, ankles.id]);
+  const sweep = submit(seated, hook, { ...options, unlockedMoves });
+  assert.equal(sweep.position, 'open-guard-top');
+  assert.deepEqual(sweep.result.openingPose, seated.result.endPose);
+  assert.equal(sweep.result.finished, false);
 });
 
 test('giving up mount opens guard submissions from the first exchange without granting new techniques', () => {

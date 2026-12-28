@@ -35,6 +35,8 @@ function defensiveSwitch(id, name, starts, endsIn, scenario) {
 }
 
 const switches = [
+  defensiveSwitch('sit-guard', 'Sit to Open Guard', ['standing'], 'open-guard-bottom',
+    'Sit facing your standing opponent to set up a sweep.'),
   defensiveSwitch('slide-side', 'Slide to Side Mount', ['mount-top'], 'side-top',
     'Give up full mount and keep top control.'),
   defensiveSwitch('pull-guard', 'Pull into Your Guard', ['mount-top', 'side-top'], 'guard-bottom',

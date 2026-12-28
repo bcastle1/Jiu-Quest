@@ -45,6 +45,7 @@ test('custom names stay local with a fighter or opponent recording as fallback',
 test('voluntary switches announce the settled position without a separate technique recording', () => {
   const switches = positionRoutes.filter(edge => edge.move.voluntary);
   const expected = {
+    'open-guard-bottom': 'Gus now has Ryu Tanaka in open guard.',
     'half-guard-bottom': 'Gus now has Ryu Tanaka in half guard.',
     'half-guard-top': 'Ryu Tanaka now has Gus in half guard.',
     'guard-bottom': 'Gus now has Ryu Tanaka in guard.',
