@@ -204,30 +204,26 @@ body:has(.rank-celebration) { overflow: hidden; }
 .rank-celebration .victory-cast canvas { mask-image: linear-gradient(black 96%, transparent); }
 .app-shell.jq-game .rank-celebration .arena-victory .victory-copy h2 {
   padding: 0;
-  font-size: 5.2cqw;
+  font-size: 4.65cqw;
+  line-height: 1.08;
 }
-.rank-lead {
+.rank-lead, .rank-belt {
   display: block;
   font: 500 max(16px, 2.4cqw)/1.3 system-ui;
   text-transform: none;
   letter-spacing: normal;
-  margin: 2cqw 0 .4cqw;
 }
+.rank-lead { margin: 2cqw 0 .4cqw; }
+.rank-belt { margin-top: .4cqw; }
 .rank-celebration .victory-copy h2 strong {
   display: block;
   font-size: 8.5cqw;
 }
 .rank-celebration .victory-copy h2 .new-stripe { font-size: 5.9cqw; }
-.rank-celebration .belt-rank { margin: 3cqw 0 1.4cqw; }
+.rank-celebration .belt-rank { margin: 2.4cqw 0 0; }
 .app-shell.jq-game .rank-celebration .belt-wrap { width: 10rem; height: 1.6rem; }
 .rank-celebration .belt-rank-bar { width: 46px; gap: 4px; padding-inline: 6px; }
 .rank-celebration .belt-rank-bar b { width: 5px; }
-.rank-recipient {
-  font-size: max(14px, 2cqw);
-  font-weight: 600;
-  color: #d3dfea;
-  overflow-wrap: anywhere;
-}
 .rank-challenge {
   margin: 1.6cqw auto 0;
   max-width: 32ch;
@@ -259,9 +255,9 @@ body:has(.rank-celebration) { overflow: hidden; }
     padding-top: 5cqw;
     background: linear-gradient(transparent, #0a1423 5cqw);
   }
-  .app-shell.jq-game .rank-celebration .arena-victory .victory-copy h2 { font-size: 9cqw; }
+  .app-shell.jq-game .rank-celebration .arena-victory .victory-copy h2 { font-size: 8.35cqw; }
   .rank-lead { margin: 3cqw 0 1cqw; }
   .rank-celebration .victory-copy h2 strong { font-size: 14cqw; }
   .rank-celebration .victory-copy h2 .new-stripe { font-size: 10cqw; }
-  .rank-celebration .belt-rank { margin: 4cqw 0 2cqw; }
+  .rank-celebration .belt-rank { margin: 3cqw 0 0; }
 }

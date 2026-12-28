@@ -19,17 +19,17 @@ const stripeAwards = ['first stripe', 'second stripe', 'third stripe', 'fourth s
 
 export function promotionCall(name, { belt, stripes }, challenge) {
   const fighter = cleanName(name);
+  const greeting = fighter ? `Congratulations, ${fighter}!` : 'Congratulations!';
   const lead = 'You’ve earned your';
-  const award = stripes ? stripeAwards[stripes - 1] : beltLabels[belt];
-  const headline = `Congratulations! ${lead} ${award}`;
-  // The popup shows the belt separately. Say the belt from this award
-  // before any instructions about the next belt.
-  const spoken = stripes ? `${headline} on your ${beltLabels[belt]}!` : `${headline}!`;
+  const award = stripes ? stripeAwards[stripes - 1] : `${beltLabels[belt]}!`;
+  const onBelt = stripes ? `on your ${beltLabels[belt]}!` : '';
+  const message = [lead, award, onBelt].filter(Boolean).join(' ');
   return {
-    lead, award, title: `${headline}!`,
-    text: challenge ? spoken + ' ' + challenge : spoken, useDevice: true,
-    greeting: fighter ? 'Congratulations, ' + fighter + '!' : '',
-    // Only the public roster names may be read by a non-local browser voice.
+    greeting, lead, award, onBelt, title: `${greeting} ${message}`,
+    // Keep the fallback free of typed names. The announcer substitutes the
+    // same greeting as the popup when the voice can safely read the name.
+    text: ['Congratulations!', message, challenge].filter(Boolean).join(' '),
+    useDevice: true,
     localGreetingOnly: Boolean(fighter && !voices.has(fighter.toLowerCase())),
   };
 }

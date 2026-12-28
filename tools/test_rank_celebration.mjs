@@ -83,7 +83,7 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
     + (futureBelts ? '-future' : learnedOmoplata ? '-early' : '');
   const rank = `White Belt, ${stripes} stripe${stripes === 1 ? '' : 's'}`;
   const ordinal = ['first', 'second', 'third', 'fourth'][stripes - 1];
-  const title = `Congratulations! You’ve earned your ${ordinal} stripe!`;
+  const title = `${greeting} You’ve earned your ${ordinal} stripe on your White Belt!`;
   const instruction = 'Beat a Blue Belt or higher to earn your Blue Belt.';
   const call = `Congratulations! You’ve earned your ${ordinal} stripe on your White Belt!`
     + (challenge ? ' ' + instruction : '');
@@ -128,10 +128,16 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
   const held = dialog.locator('.arena-victory[data-state="held"]');
   const playing = dialog.locator('.arena-victory[data-state="playing"]');
   const announcer = controls('Promotion announcer');
+  async function replay() {
+    await press(controls('Replay celebration'));
+    await playing.waitFor();
+    assert.deepEqual(await dialog.locator('h2, .rank-challenge').allTextContents(),
+      challenge ? [title, instruction] : [title], 'Replay keeps the named award and any challenge');
+  }
   const expectedCalls = [];
   async function checkVoice(...changes) {
-    for (const [action, title] of changes) {
-      const awardText = title.replace(/^Congratulations! /, '');
+    for (const [action, announcement] of changes) {
+      const awardText = announcement.replace(/^Congratulations! /, '');
       if (action === 'speak') {
         expectedCalls.push(['speak', greeting, 1.16, 1.14], ['end', greeting],
           ['speak', awardText, 1.08, 1.06]);
@@ -175,7 +181,7 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
   await cleanRep(5);
   await dialog.waitFor();
   assert.equal(await dialog.locator('h2').textContent(), title);
-  if (challenge) assert.equal(await dialog.locator('.rank-challenge').textContent(), instruction);
+  assert.deepEqual(await dialog.locator('.rank-challenge').allTextContents(), challenge ? [instruction] : []);
   assert.equal(await announcer.getAttribute('aria-pressed'), String(!startMuted));
   assert.ok(await controls('Continue').evaluate(el => document.activeElement === el));
   assert.equal(await dialog.locator('.belt-rank[role="img"]').getAttribute('aria-label'), rank);
@@ -210,8 +216,7 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
       assert.equal(await page.evaluate(() => localStorage.getItem('jiuquest:announcer')), 'off');
       await checkVoice(['cancel', call]);
     }
-    await press(controls('Replay celebration'));
-    await playing.waitFor();
+    await replay();
     await held.waitFor();
     if (startMuted) await checkVoice();
     else await checkVoice(['cancel', call], ['speak', call]);
@@ -219,8 +224,7 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
     await press(controls('Continue'));
   } else if (reduced) {
     // With reduced motion, only an explicit replay starts the animation and voice.
-    await press(controls('Replay celebration'));
-    await playing.waitFor();
+    await replay();
     await checkVoice(['speak', call]);
     await page.keyboard.press('Escape');
   } else await press(controls('Close'));

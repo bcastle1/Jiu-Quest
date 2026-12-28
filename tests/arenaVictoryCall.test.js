@@ -96,12 +96,12 @@ test('the device congratulates Gus by name on each promotion and stops blue befo
   assert.equal(stats.plays, 0);
 });
 
-test('each stripe call names the belt on the award while keeping the popup heading short', () => {
+test('the popup and the announcer use the same fighter, stripe number and current belt', () => {
   for (const belt of ['White', 'Blue', 'Purple', 'Brown']) {
     for (const [index, ordinal] of ['first', 'second', 'third', 'fourth'].entries()) {
       const rank = { belt: belt.toLowerCase(), stripes: index + 1 };
       const call = promotionCall('Gus', rank);
-      assert.equal(call.title, `Congratulations! You’ve earned your ${ordinal} stripe!`);
+      assert.equal(call.title, `Congratulations, Gus! You’ve earned your ${ordinal} stripe on your ${belt} Belt!`);
       assert.equal(call.text, `Congratulations! You’ve earned your ${ordinal} stripe on your ${belt} Belt!`);
     }
   }
@@ -120,6 +120,7 @@ test('a renamed fighter gets one personal greeting when a local voice loads, fol
   synth.dispatchEvent(new Event('voiceschanged'));
   stats.calls[0].onend();
   assert.deepEqual(stats.calls.map(line => line.text), ['Congratulations, Alex García!', award]);
+  assert.equal(stats.calls.map(line => line.text).join(' '), call.title + ' Beat a Purple Belt or higher to earn your Purple Belt.');
   assert.ok(stats.calls.every(line => line.voice === localVoice));
   stop();
 });
@@ -128,6 +129,8 @@ test('the default browser voice can say a roster name but never receives a custo
   for (const [name, greeting] of [['Gus', 'Congratulations, Gus!'], ['Private Name', 'Congratulations!'], ['  ', 'Congratulations!']]) {
     const { stats, host } = device([{ lang: 'en-US', localService: false }]);
     const call = promotionCall(name, { belt: 'blue', stripes: 2 });
+    assert.equal(call.title, (name.trim() ? `Congratulations, ${name.trim()}!` : 'Congratulations!') +
+      ' You’ve earned your second stripe on your Blue Belt!');
     const stop = playAnnouncement(null, call, assert.fail, host);
     stats.calls[0].onend();
     assert.deepEqual(stats.calls.map(line => line.text), [greeting, 'You’ve earned your second stripe on your Blue Belt!']);

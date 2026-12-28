@@ -79,7 +79,7 @@ import {
 } from "./storage";
 import TrainingPositionReference from "./components/TrainingPositionReference.jsx";
 import ArenaFaceoff from "./components/ArenaFaceoff.jsx";
-import { Celebration } from "./components/ArenaVictory.jsx";
+import { Celebration, PromotionHeading } from "./components/ArenaVictory.jsx";
 import { prefersReducedMotion } from "./unreal/matchMoments.js";
 import { introductionCall, promotionCall } from './arena/matchCalls.js';
 import { useMatchAnnouncer } from './audio/useMatchAnnouncer.js';
@@ -2489,25 +2489,16 @@ function RosterRank({ rank }) {
 
 function RankCelebration({ fighter, rank, announcer, onClose }) {
   const { belt, stripes } = rank;
-  const newBelt = stripes === 0;
   const challenge = stripes === MAX_STRIPES ? promotionGoal(BELTS[BELTS.indexOf(belt) + 1]) : null;
   const announcement = promotionCall(fighter.name, rank, challenge);
-  const { lead, award, title } = announcement;
   return (
-    <Modal title={title} className="rank-celebration" hideTitle onClose={onClose}>
+    <Modal title={announcement.title} className="rank-celebration" hideTitle onClose={onClose}>
       <Celebration key={`${belt}-${stripes}`} athlete={fighter} belt={belt} stripes={stripes} side="fighter"
         announcement={announcement}
         voice={announcer.enabled} onVoiceChange={announcer.setEnabled}
         autoPlay={!prefersReducedMotion()} onContinue={onClose}>
-        <h2>
-          Congratulations!{" "}
-          <span className="rank-lead">{lead}</span>{" "}
-          <strong className={newBelt ? "new-belt" : "new-stripe"}>{award}!</strong>
-        </h2>
+        <PromotionHeading announcement={announcement} />
         <Belt belt={belt} stripes={stripes} />
-        <div className="rank-recipient">
-          <bdi>{fighter.name}</bdi>{stripes > 0 && <> · {rankLabel(rank)}</>}
-        </div>
         {challenge && <div className="rank-challenge">{challenge}</div>}
       </Celebration>
     </Modal>

@@ -27,6 +27,18 @@ export default function ArenaVictory({ name, technique, moveId, ...props }) {
   );
 }
 
+export function PromotionHeading({ announcement }) {
+  const { greeting, lead, award, onBelt } = announcement;
+  return (
+    <h2>
+      <bdi>{greeting}</bdi>{' '}
+      <span className="rank-lead">{lead}</span>{' '}
+      <strong className={onBelt ? 'new-stripe' : 'new-belt'}>{award}</strong>
+      {onBelt && <>{' '}<span className="rank-belt">{onBelt}</span></>}
+    </h2>
+  );
+}
+
 export function Celebration({ athlete, belt, stripes, side, autoPlay, children, onContinue, announcement, voice, onVoiceChange }) {
   const { text, src, useDevice, greeting, localGreetingOnly } = announcement ?? {};
   const eventName = onContinue ? 'promotion' : 'victory';
@@ -80,7 +92,7 @@ export function Celebration({ athlete, belt, stripes, side, autoPlay, children, 
   }
 
   return (
-    <section className="arena-victory" data-winner={announcement?.winner && side} data-state={status} data-announcement={text} aria-label={text}>
+    <section className="arena-victory" data-winner={announcement?.winner && side} data-state={status} data-announcement={text} aria-label={announcement?.title ?? text}>
       <div className="victory-scene" data-motion={animate && ready}>
         <Confetti key={replay} />
         <div className="victory-cast" aria-hidden="true">

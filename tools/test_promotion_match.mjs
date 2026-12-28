@@ -112,11 +112,13 @@ async function run(mobile, opponent) {
   async function celebration(belt,stripes) {
     await modal.waitFor();
     await modal.locator('.arena-victory[data-state="held"] .victory-cast canvas[data-ready="true"]').waitFor();
-    const words=await text(modal);
-    assert.match(words,/congratulations/i);
+    const greeting=`Congratulations, ${player.name}!`;
+    const award=stripes===4 ? `You’ve earned your fourth stripe on your ${belt} Belt!` : `You’ve earned your ${belt} Belt!`;
+    const title=greeting+' '+award;
+    const instruction='Beat a Blue Belt or higher to earn your Blue Belt.';
+    assert.equal(await modal.locator('h2').textContent(),title);
+    assert.deepEqual(await modal.locator('.rank-challenge').allTextContents(),stripes===4?[instruction]:[]);
     await rank(modal,belt,stripes);
-    if(stripes===4) assert.match(words,challenge);
-    else assert.match(words,/earned your blue belt/i);
     assert.ok(await modal.evaluate(el => { const b=el.getBoundingClientRect(); return b.left>=-1 && b.top>=-1 && b.right<=innerWidth+1 && b.bottom<=innerHeight+1; }), 'dialog fits');
     await snapshot(stripes===4?'challenge':'award',modal);
     assert.deepEqual(await page.evaluate(()=>window.promotionCalls),[],'The muted announcer stays silent');
@@ -124,8 +126,11 @@ async function run(mobile, opponent) {
       const speaker=modal.getByRole('button',{name:'Promotion announcer',exact:true});
       await press(speaker);
       await page.waitForFunction(()=>window.promotionCalls.length>=2);
-      assert.deepEqual(await page.evaluate(()=>window.promotionCalls),
-        [`Congratulations, ${player.name}!`,'You’ve earned your Blue Belt!']);
+      assert.deepEqual(await page.evaluate(()=>window.promotionCalls),[greeting,award]);
+      await press(modal.getByRole('button',{name:'Replay celebration',exact:true}));
+      await page.waitForFunction(()=>window.promotionCalls.length>=4);
+      assert.deepEqual(await page.evaluate(()=>window.promotionCalls),[greeting,award,greeting,award]);
+      assert.deepEqual(await modal.locator('h2, .rank-challenge').allTextContents(),[title]);
       await press(speaker);
       assert.equal(await speaker.getAttribute('aria-pressed'),'false');
     }
