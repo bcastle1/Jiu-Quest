@@ -61,7 +61,50 @@ async function checkArena(width) {
   const mode = name => page.getByRole('group', { name: 'Arena mode' })
     .getByRole('button', { name: new RegExp('^' + name + ' ') }).click();
   const preview = page.locator('.arena-win-preview');
-  async function check(difficulty, modeName, win, loss) {
+  const signed = number => '+' + number.toLocaleString('en-US');
+  async function breakdown(trigger, outcome, difficulty, modeName, total) {
+    const won = outcome === 'win';
+    const weights = settings.leaderboardWeights;
+    const units = won ? difficulty - 20 : Math.floor((difficulty - 20) / 10);
+    const rate = won ? weights.rivalDifficulty : weights.lossRival;
+    const expected = {
+      match: weights.match, ...(won && { win: weights.win }),
+      mode: modeName === 'Easy' ? 0 : weights[won ? modeName.toLowerCase() : 'loss' + modeName],
+      rival: units * rate,
+    };
+    assert.ok(await trigger.evaluate(node => Boolean(node.closest('button'))));
+    await trigger.click();
+    const name = won ? 'Win breakdown' : 'Loss breakdown';
+    const dialog = page.locator('dialog.arena-points-dialog[open]').and(page.getByRole('dialog', { name, exact: true }));
+    await dialog.waitFor();
+    const text = (await dialog.innerText()).replace(/\s+/g, ' ');
+    assert.ok(text.includes(difficulty === 20 ? rivals[0].name : rivals[1].name), text);
+    assert.ok(text.includes('Difficulty ' + difficulty) && text.includes(modeName), text);
+    const rows = await dialog.locator('[data-factor]').evaluateAll(nodes => nodes.map(node => ({
+      key: node.dataset.factor, amount: node.querySelector('.score-value').textContent.trim(),
+      math: node.querySelector('.score-math').textContent.trim(),
+    })));
+    assert.deepEqual(rows.map(row => row.key).sort(), Object.keys(expected).sort());
+    for (const { key, amount, math } of rows) {
+      assert.equal(amount, signed(expected[key]), name + ' ' + key);
+      assert.equal(math, key === 'rival' ? units + ' × ' + rate : '1 × ' + expected[key]);
+    }
+    const explanation = await dialog.locator('.arena-rival-math').textContent();
+    assert.ok(explanation.includes(difficulty + ' − 20 = ' + (difficulty - 20)), explanation);
+    if (!won) assert.ok(explanation.includes('full groups of 10'), explanation);
+    assert.equal(Object.values(expected).reduce((a, b) => a + b, 0), total);
+    assert.match(await dialog.locator('.score-total').textContent(), /Projected total/);
+    assert.equal((await dialog.locator('.score-total strong').textContent()).match(/\+[\d,]+/)?.[0], signed(total));
+    assert.ok(await dialog.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+        && node.scrollWidth <= node.clientWidth;
+    }), name + ' fits at ' + width + 'px');
+    if (won) await page.keyboard.press('Escape');
+    else await dialog.getByRole('button', { name: 'Close points breakdown' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  }
+  async function check(difficulty, modeName, win, loss, openDetails = false) {
     await preview.filter({ hasText: new RegExp('Difficulty\\s+' + difficulty + '\\b', 'i') }).waitFor();
     assert.match(await preview.innerText(), new RegExp('\\b' + modeName + '\\b', 'i'));
     for (const [outcome, amount] of [['win', win], ['loss', loss]]) {
@@ -70,6 +113,7 @@ async function checkArena(width) {
       await value.filter({ hasText: new RegExp('(?:^|[^\\d,])' + formatted + '(?![\\d,])') }).waitFor({ timeout: 5000 });
       assert.equal((await value.textContent()).match(/-?[\d,]+/)?.[0], formatted,
         width + 'px ' + modeName + ' vs difficulty ' + difficulty + ' on a ' + outcome);
+      if (openDetails) await breakdown(value, outcome, difficulty, modeName, amount);
     }
     assert.ok(await preview.evaluate(node => {
       const root = document.documentElement;
@@ -92,13 +136,13 @@ async function checkArena(width) {
   }
 
   await opponent.selectOption(rivals[1].id);
-  await check(83, 'Easy', 88, 26);
+  await check(83, 'Easy', 88, 26, true);
   await mode('Traditional');
-  await check(83, 'Traditional', 93, 28);
+  await check(83, 'Traditional', 93, 28, true);
   await mode('Legendary');
-  await check(83, 'Legendary', 98, 30);
+  await check(83, 'Legendary', 98, 30, true);
   await opponent.selectOption(rivals[0].id);
-  await check(20, 'Legendary', 35, 24);
+  await check(20, 'Legendary', 35, 24, true);
   await opponent.selectOption(rivals[1].id);
   await check(83, 'Legendary', 98, 30);
 
@@ -106,32 +150,32 @@ async function checkArena(width) {
     lossTraditional: 3, lossLegendary: 7, lossRival: 2 };
   const disabledLoss = { lossTraditional: 0, lossLegendary: 0, lossRival: 0 };
   await publish({ version: 2, leaderboardWeights: custom });
-  await check(83, 'Legendary', 1327, 59);
+  await check(83, 'Legendary', 1327, 59, true);
   await mode('Traditional');
   await check(83, 'Traditional', 1320, 55);
   await publish({ version: 3, leaderboardWeights: { ...custom, ...disabledLoss } });
-  await check(83, 'Traditional', 1320, 40);
+  await check(83, 'Traditional', 1320, 40, true);
   await publish({ version: 4, leaderboardWeights: { ...custom, ...disabledLoss, match: 0, rivalDifficulty: 0 } });
   await check(83, 'Traditional', 20, 0);
   await mode('Easy');
   await check(83, 'Easy', 8, 0);
   await publish({ version: 5, leaderboardWeights: { ...defaults, ...disabledLoss, match: 0, win: 0, rivalDifficulty: 0 } });
-  await check(83, 'Easy', 0, 0);
+  await check(83, 'Easy', 0, 0, true);
   await publish({ version: 6, leaderboardWeights: defaults });
   await check(83, 'Easy', 88, 26);
 
   await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
   await page.locator('.arena-roles').waitFor();
   await publish({ rivalVersion: 2, rivals: [rivals[0], { ...rivals[1], difficulty: 98 }] });
-  await check(83, 'Easy', 88, 26);
+  await check(83, 'Easy', 88, 26, true);
   await mode('Traditional');
   await check(83, 'Traditional', 93, 28);
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Restart match', exact: true }).click();
-  await check(98, 'Traditional', 108, 29);
+  await check(98, 'Traditional', 108, 29, true);
   assert.deepEqual(errors, []);
   await context.close();
-  console.log('Arena win and loss points, live weights, opponent changes and match restart passed at ' + width + 'px.');
+  console.log('Arena win and loss breakdowns, live weights, opponent changes and match restart passed at ' + width + 'px.');
 }
 
 try {

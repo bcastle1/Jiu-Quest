@@ -20,12 +20,14 @@ const ordinaryBlue = defaultNpcs.find(npc => npc.belt === 'blue');
 const ordinaryWhite = defaultNpcs.find(npc => npc.belt === 'white');
 const higher = { ...ordinaryBlue, id: 'proof-purple', belt: 'purple', name: 'Purple Opponent', difficulty: 72 };
 const npcs = [ordinaryWhite, ordinaryBlue, higher];
-const progress = Object.fromEntries(promotionPaths.blue.map(id => [id, id === hip.id ? 4 : id === finish.id ? 50 : 5]));
 let browser;
 
 async function run(mobile, opponent) {
   const address = new URL(target || server.resolvedUrls.local[0]);
   const label = (mobile ? 'mobile' : 'desktop') + '-' + opponent.belt;
+  const progress = Object.fromEntries(promotionPaths.blue.map(id => [id, id === hip.id ? 4 : id === finish.id ? 50 : 5]));
+  // The phone fighter also trained the next path early. Winning Blue reveals four new stripes.
+  if (mobile) for (const id of promotionPaths.purple) progress[id] = 5;
   const page = await browser.newPage({
     serviceWorkers: 'block', viewport: mobile ? {width:390,height:844} : {width:1440,height:900},
     reducedMotion:'reduce', isMobile:mobile, hasTouch:mobile,
@@ -38,7 +40,7 @@ async function run(mobile, opponent) {
     const url = new URL(req.url());
     // No network writes, player accounts, telemetry or third-party media.
     if (req.method() !== 'GET') return route.abort();
-    if (url.href === 'https://jiuquest-settings.vercel.app/api/move-availability') return route.continue();
+    if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 1, availability: {} } });
     if (url.origin !== address.origin || /\.(mp3|m4a|wav|ogg|aac|opus|jqm|flac)$/i.test(url.pathname)) return route.abort();
     return route.continue();
   });
@@ -94,12 +96,42 @@ async function run(mobile, opponent) {
     }
     assert.deepEqual(await cards.locator('> p').allTextContents(),move.steps);
   }
-  async function win(npc) {
+  async function breakdown(trigger, npc, lines, total, earned = false) {
+    await press(trigger);
+    const dialog = page.locator('dialog.arena-points-dialog[open]')
+      .and(page.getByRole('dialog', { name: 'Win breakdown', exact: true }));
+    await dialog.waitFor();
+    const details = await text(dialog);
+    for (const item of [npc.name, 'Difficulty ' + npc.difficulty, 'Easy']) assert.ok(details.includes(item), details);
+    assert.equal(await dialog.locator('[data-factor]').count(), Object.keys(lines).length);
+    for (const [key, [count, rate]] of Object.entries(lines)) {
+      const line = dialog.locator('[data-factor="' + key + '"]');
+      assert.equal(await text(line.locator('.score-math')), count + ' × ' + rate);
+      assert.equal(await text(line.locator('.score-value')), '+' + count * rate);
+    }
+    assert.match(await dialog.locator('.score-total').textContent(), earned ? /Points earned/ : /Projected total/);
+    assert.equal((await text(dialog.locator('.score-total strong'))).match(/\+[\d,]+/)?.[0], total);
+    assert.ok(await dialog.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
+        && el.scrollWidth <= el.clientWidth;
+    }), label + ' promotion breakdown fits');
+    await press(dialog.getByRole('button', { name: 'Close points breakdown' }));
+    await dialog.waitFor({ state: 'hidden' });
+  }
+  async function win(npc, promotes = false) {
     await go('Arena');
     const choose=page.getByLabel('Choose opponent');
     await choose.selectOption(npc.id);
     assert.match(await text(choose.locator('option:checked')),new RegExp(npc.belt+' belt','i'));
-    const projected=await page.locator('.arena-win-points').textContent();
+    const lines = { match: [1, 20], win: [1, 5], mode: [1, 0], rival: [npc.difficulty - 20, 1] };
+    if (promotes) lines.belt = [1, 500];
+    if (promotes && mobile) lines.stripe = [4, 100];
+    const total = Object.values(lines).reduce((sum, [count, rate]) => sum + count * rate, 0);
+    const projected = '+' + total.toLocaleString('en-US');
+    const preview = page.locator('.arena-win-points');
+    assert.equal(await preview.textContent(), projected);
+    await breakdown(preview, npc, lines, projected);
     await page.getByLabel('Your starting position').selectOption('mount-top');
     await press(button('Position Start'));
     await press(page.locator('.combat-moves button:enabled[data-move-id="'+finish.id+'"]'));
@@ -107,8 +139,12 @@ async function run(mobile, opponent) {
     await press(button('Submit sequence'));
     const result=page.locator('.arena-outcome[data-finished="true"]');
     await result.waitFor();
-    assert.equal(await result.locator('.arena-earned-points').textContent(),projected+' leaderboard points earned');
+    const earned = result.locator('.arena-earned-points');
+    assert.equal(await earned.textContent(),projected+' leaderboard points earned');
     assert.match(await text(result.locator('> span')),/^Casey wins by submission with Straight Arm Lock/i);
+    if (promotes) await celebration('Blue',0);
+    await modal.waitFor({state:'detached'});
+    await breakdown(earned, npc, lines, projected, true);
     console.log(label,'won against '+npc.belt);
   }
   async function celebration(belt,stripes) {
@@ -137,6 +173,11 @@ async function run(mobile, opponent) {
       assert.equal(await speaker.getAttribute('aria-pressed'),'false');
     }
     await press(modal.getByRole('button',{name:'Continue',exact:true}));
+    if (mobile && belt === 'Blue') {
+      await modal.locator('h2').filter({hasText:'fourth stripe on your Blue Belt'}).waitFor();
+      await rank(modal,'Blue',4);
+      await press(modal.getByRole('button',{name:'Continue',exact:true}));
+    }
     await modal.waitFor({state:'detached'});
   }
   async function reload(belt,stripes,wins) {
@@ -149,7 +190,7 @@ async function run(mobile, opponent) {
     assert.equal(f.matches,wins);
     if(stripes===4 || belt==='Blue') assert.equal(f.earnedBelt, belt.toLowerCase());
     for(const [id,reps] of Object.entries(progress)) assert.equal(f.progress[id],id===hip.id && stripes!==3 ? 5 : reps,id);
-    if(stripes===4) assert.match(await text(home),challenge);
+    if(stripes===4 && belt==='White') assert.match(await text(home),challenge);
     await snapshot('saved-'+wins+'-'+stripes,home);
   }
   try {
@@ -182,11 +223,10 @@ async function run(mobile, opponent) {
       await rank(home,'White',4);
       await reload('White',4,++wins);
     }
-    await win(opponent);
-    await celebration('Blue',0);
+    await win(opponent,true);
     await go('Overview');
-    await rank(home,'Blue',0);
-    await reload('Blue',0,++wins);
+    await rank(home,'Blue',mobile ? 4 : 0);
+    await reload('Blue',mobile ? 4 : 0,++wins);
     assert.deepEqual(errors,[]);
     console.log('PASS',address.origin,label,'earnedBelt=blue, wins='+wins);
   } catch(error) {

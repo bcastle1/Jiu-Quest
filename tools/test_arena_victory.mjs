@@ -169,6 +169,20 @@ async function run(mobile, playerWins, reduced = false) {
   assert.deepEqual(await record(), expectedRecord);
   if (process.env.JIUQUEST_MAP_SCREENSHOTS) await victory.screenshot({ path: 'tmp/victory-' + label + '.png' });
 
+  // Changing the next mode must not rewrite the calculation for this result.
+  const nextMode = mode === 'legendary' ? 'Easy' : 'Legendary';
+  await click(page.getByRole('group', { name: 'Arena mode' }).getByRole('button', { name: new RegExp('^' + nextMode + ' ') }));
+  await click(outcome.locator('.arena-earned-points'));
+  const breakdown = page.getByRole('dialog', { name: playerWins ? 'Win breakdown' : 'Loss breakdown' });
+  await breakdown.waitFor();
+  assert.match(await breakdown.locator('.arena-points-rival').innerText(), new RegExp(mode, 'i'));
+  assert.equal(await breakdown.locator('[data-factor="rival"] .score-value').textContent(), playerWins ? '+22' : '+7');
+  assert.equal(await breakdown.locator('.score-total strong').textContent(), projected + ' points');
+  assert.match(await breakdown.locator('.score-total').innerText(), /Points earned/);
+  await press('Close points breakdown');
+  await breakdown.waitFor({ state: 'detached' });
+  assert.deepEqual(await record(), expectedRecord, 'Reviewing the breakdown does not update the fighter');
+
   // Leave voice enabled so a spurious call on review would be heard.
   await press('Final exchange');
   await film.waitFor();

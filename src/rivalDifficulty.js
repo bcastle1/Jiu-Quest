@@ -10,12 +10,16 @@ export function npcBaseDifficulty(npc) {
 
 // Only promotion guests deliberately use a belt instead of a difficulty.
 // Missing historical opponents and malformed ratings earn no extra credit.
-export function rivalWinCredit(npc) {
-  if (!npc) return 0;
+export function rivalScoringDifficulty(npc) {
+  if (!npc) return null;
   const guest = npc.promotionGuest === true && typeof npc.belt === 'string' && Object.hasOwn(npcBeltBase, npc.belt);
   const difficulty = guest && npc.difficulty === undefined ? npcBaseDifficulty(npc) : npc.difficulty;
   return Number.isInteger(difficulty) && difficulty >= minRivalDifficulty && difficulty <= maxRivalDifficulty
-    ? difficulty - minRivalDifficulty : 0;
+    ? difficulty : null;
+}
+
+export function rivalWinCredit(npc) {
+  return (rivalScoringDifficulty(npc) ?? minRivalDifficulty) - minRivalDifficulty;
 }
 
 // Each loss earns whole steps on its own, with no carry between opponents.

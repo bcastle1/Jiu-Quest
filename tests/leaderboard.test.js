@@ -147,15 +147,44 @@ test('Arena previews match the change in each fighter’s leaderboard score on a
           const preview = previewArenaPoints(rates, fighter, opponent, mode);
           assert.equal(preview.win, delta(won));
           assert.equal(preview.loss, delta(lost));
+          for (const [outcome, result] of [['win', won], ['loss', lost]]) {
+            const breakdown = preview.breakdowns[outcome];
+            assert.equal(breakdown.outcome, outcome);
+            assert.equal(breakdown.mode, mode);
+            assert.equal(breakdown.opponent, opponent.name);
+            assert.equal(breakdown.total, delta(result));
+            assert.equal(breakdown.lines.reduce((n, row) => n + row.count * row.rate, 0), breakdown.total);
+            assert.ok(breakdown.lines.every(row => row.amount === row.count * row.rate));
+          }
         }
       }
     }
     assert.deepEqual(fighter, original, 'previewing does not update the roster');
   }
-  assert.deepEqual(previewArenaPoints(weights, ready, rated, 'legendary'), { win: 998, loss: 30, rank: 900, rival: 63 });
+  const { breakdowns, ...totals } = previewArenaPoints(weights, ready, rated, 'legendary');
+  assert.deepEqual(totals, { win: 998, loss: 30, rank: 900, rival: 63 });
+  const details = outcome => breakdowns[outcome].lines.map(({ key, count, rate }) => [key, count, rate]);
+  assert.deepEqual(details('win'), [
+    ['match', 1, 20], ['win', 1, 5], ['mode', 1, 10], ['rival', 63, 1], ['belt', 1, 500], ['stripe', 4, 100],
+  ]);
+  assert.deepEqual(details('loss'), [['match', 1, 20], ['mode', 1, 4], ['rival', 6, 1]]);
   assert.equal(previewArenaPoints(weights, ready, guest, 'easy').rival, 38);
+  assert.equal(previewArenaPoints(weights, ready, guest, 'easy').breakdowns.loss.difficulty, 58);
+  assert.equal(previewArenaPoints(weights, ready, blueRival, 'easy').breakdowns.win.difficulty, null);
   assert.equal(previewArenaPoints(weights, ready, rated, 'legendary', null).win, 98,
     'training after a match has started cannot add a promotion');
+});
+
+test('the breakdown keeps the opponent, mode and individual rates from the result', () => {
+  const [gus] = loadState().fighters;
+  const rival = { ...blueRival, name: 'Mika', difficulty: 54 };
+  const rates = { ...weights, lossRival: 3 };
+  const { loss } = previewArenaPoints(rates, gus, rival, 'traditional').breakdowns;
+  rival.name = 'Renamed';
+  rival.difficulty = 98;
+  rates.lossRival = 8;
+  assert.deepEqual([loss.opponent, loss.difficulty, loss.mode, loss.total], ['Mika', 54, 'traditional', 31]);
+  assert.deepEqual(loss.lines.at(-1), { key: 'rival', count: 3, rate: 3, amount: 9 });
 });
 
 test('rival credit is limited by non-starter wins and optional for legacy saves', () => {

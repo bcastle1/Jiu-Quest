@@ -827,10 +827,11 @@ function App({ account }) {
     const record = item => withMatchResult(item, result, combat.arenaMode, timestamp, challenge, combat.npc);
     const after = getBeltStatus(record(fighter));
     const awards = promotionAwards(beltStatus, after);
-    const points = arenaLeaderboardPoints(shared.leaderboardWeights, combat.npc, combat.arenaMode, beltStatus, after);
+    const { breakdowns } = arenaLeaderboardPoints(shared.leaderboardWeights, combat.npc, combat.arenaMode, beltStatus, after);
+    const earnedBreakdown = result.matchPlayerWins ? breakdowns.win : breakdowns.loss;
     // Only a promotion replaces the normal victory animation and call.
     setCombat(current => current.result?.animationSignal === result.animationSignal
-      ? { ...current, awards: awards.length ? awards : null, earnedPoints: result.matchPlayerWins ? points.win : points.loss }
+      ? { ...current, awards: awards.length ? awards : null, earnedBreakdown }
       : current);
     setStore((current) => ({
       ...current,

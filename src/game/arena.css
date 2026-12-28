@@ -239,19 +239,52 @@
   font-size: 0.88rem;
   color: #bdcadb;
 }
-.app-shell.jq-game .arena-points-pair span {
+.app-shell.jq-game .arena-points-pair { gap: 0.4rem; }
+.app-shell.jq-game .arena-points-pair button {
   display: grid;
-  gap: 0.1rem;
-  min-width: 4.3rem;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.12rem 0.3rem;
+  padding: 0.38rem 0.42rem 0.38rem 0.8rem;
+  min-width: 5.4rem;
+  min-height: 44px;
   text-align: center;
   font: 600 0.83rem/1.1 var(--display);
   color: #bdcadb;
+  background: var(--jq-control-fill);
+  border: 1px solid var(--line-cool);
+  border-radius: var(--jq-r-row);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
-.app-shell.jq-game .arena-points-pair span + span {
-  border-left: 1px solid #374659;
-  padding-left: 0.75rem;
+.app-shell.jq-game .arena-points-pair svg {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+.app-shell.jq-game .arena-earned-points {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: .3rem;
+  min-height: 44px;
+  padding: .4rem .7rem;
+  margin-top: .25rem;
+  border: 1px solid var(--line-cool);
+  border-radius: var(--jq-r-row);
+  background: var(--jq-control-fill);
+  font-weight: 600;
+}
+.app-shell.jq-game .arena-outcome[data-finished="true"] .arena-earned-points svg {
+  width: 16px;
+  height: 16px;
+}
+.app-shell.jq-game :is(.arena-points-pair button, .arena-earned-points):hover {
+  border-color: var(--gold-strong);
+  color: var(--gold-strong);
+}
+.app-shell.jq-game :is(.arena-points-pair button, .arena-earned-points, .arena-points-dialog button):focus-visible {
+  outline: 2px solid var(--gold-strong);
+  outline-offset: 2px;
 }
 .app-shell.jq-game .arena-points-pair strong {
   font: 600 1.65rem/1 var(--display);
@@ -262,8 +295,35 @@
 @media (max-width: 520px) {
   .app-shell.jq-game .arena-win-preview { padding: 0.75rem; gap: 0.5rem; }
   .app-shell.jq-game .arena-points-heading svg { display: none; }
-  .app-shell.jq-game .arena-points-pair span { min-width: 3.4rem; }
+  .app-shell.jq-game .arena-points-pair button { min-width: 4rem; column-gap: 0; padding: .3rem .13rem .3rem .45rem; }
 }
+
+.app-shell.jq-game .arena-points-dialog .score-heading h2 { margin: 0; }
+.app-shell.jq-game .arena-points-dialog .score-heading > svg { color: var(--gold-strong); }
+.arena-points-rival {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .2rem .75rem;
+  padding: .65rem 0 .85rem;
+  border-bottom: 1px solid var(--line-cool);
+}
+.arena-points-rival bdi { font-weight: 600; overflow-wrap: anywhere; }
+.arena-points-rival span { color: var(--muted); font-size: .94rem; }
+.arena-points-dialog .score-group dl > div { flex-wrap: wrap; padding: .5rem 0; }
+.arena-points-dialog .score-group dd { margin-left: auto; }
+.arena-points-dialog .score-group .arena-rival-math {
+  display: block;
+  flex-basis: 100%;
+  text-align: left;
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.45;
+}
+.arena-points-dialog .score-total strong,
+.arena-points-dialog [role="timer"] { color: var(--gold-strong); }
+.arena-points-dialog .score-total { flex-wrap: wrap; gap: .25rem .5rem; }
 
 /* Start controls. */
 .app-shell.jq-game .combat-actions {

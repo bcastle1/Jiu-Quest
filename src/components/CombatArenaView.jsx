@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, BookOpen, Check, Play, RotateCcw, Shield, Swords, Trophy, Volume2, VolumeX } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronRight, Play, RotateCcw, Shield, Swords, Trophy, Volume2, VolumeX } from "lucide-react";
 import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { previewArenaPoints } from '../arena/leaderboardPoints.js';
 import { defaultLeaderboardWeights } from '../leaderboardWeights.js';
-import { npcBaseDifficulty } from '../rivalDifficulty.js';
 import { beltLabels, trainingStartPositions } from "../data/curriculum.js";
 import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
 import { gameplayClipViews, usesIllustrations } from '../unreal/gameplayClips.js';
 import ArenaVictory from "./ArenaVictory.jsx";
+import ArenaPointsDialog from './ArenaPointsDialog.jsx';
 import GrapplingSnapshotStage from "./GrapplingSnapshotStage.jsx";
 import GrapplingStage from "./GrapplingStage.jsx";
 import StancePicker from "./StancePicker.jsx";
@@ -57,20 +57,32 @@ function AthleteScore({ athlete, belt, stripes = 0, reverse = false }) {
 
 const formatPoints = new Intl.NumberFormat('en-US', { signDisplay: 'always' }).format;
 
-function PointsPreview({ fighter, opponent, mode, weights, challenge, nextMatch }) {
-  const { win, loss, rank } = previewArenaPoints(weights, fighter, opponent, mode, challenge);
+function PointsPreview({ fighter, opponent, mode, weights, challenge, nextMatch, onInspect }) {
+  const { breakdowns, rank } = previewArenaPoints(weights, fighter, opponent, mode, challenge);
+  const { difficulty } = breakdowns.win;
   return (
     <div className="arena-win-preview" id="arena-points" aria-live="polite" aria-atomic="true">
       <div className="arena-points-heading">
         <Trophy size={19} aria-hidden="true" />
         <div>
           <b>{nextMatch && 'Next match · '}Leaderboard points</b>
-          <small>Difficulty {npcBaseDifficulty(opponent)} · {arenaModeLabels[mode]}</small>
+          <small>{difficulty == null ? 'Unrated' : `Difficulty ${difficulty}`} · {arenaModeLabels[mode]}</small>
         </div>
       </div>
       <div className="arena-points-pair">
-        <span>Win <strong className="arena-win-points">{formatPoints(win)}</strong></span>
-        <span>Loss <strong className="arena-loss-points">{formatPoints(loss)}</strong></span>
+        {['win', 'loss'].map(outcome => {
+          const label = outcome === 'win' ? 'Win' : 'Loss';
+          const points = formatPoints(breakdowns[outcome].total);
+          return (
+            <button type="button" key={outcome} aria-haspopup="dialog"
+              aria-label={`${label} ${points} · Show points breakdown`}
+              onClick={() => onInspect({ breakdown: breakdowns[outcome] })}>
+              {label}
+              <strong className={`arena-${outcome}-points`}>{points}</strong>
+              <ChevronRight size={15} aria-hidden="true" />
+            </button>
+          );
+        })}
       </div>
       {rank > 0 && <small className="arena-rank-points">Win includes {formatPoints(rank)} for promotion and any new stripes.</small>}
     </div>
@@ -102,6 +114,7 @@ export default function CombatArenaView({
   onOpponentChange,
 }) {
   const [announcement, setAnnouncement] = useState("");
+  const [pointsDialog, setPointsDialog] = useState(null);
   const [preferredStart, setPositionStart] = useState('mount-bottom');
   const nextActionRef = useRef(null);
   const orderRef = useRef(null);
@@ -378,6 +391,10 @@ export default function CombatArenaView({
   return (
     <>
       {isFinished && (!watchFinish || combat.resultView?.signal === resultSignal) && promotion}
+      {pointsDialog && (
+        <ArenaPointsDialog {...pointsDialog} secondsLeft={isOrdering ? combat.secondsLeft : null}
+          onClose={() => setPointsDialog(null)} />
+      )}
       <div className="arena-page-heading">
         <div>
           <h1>Grappling arena</h1>
@@ -495,14 +512,18 @@ export default function CombatArenaView({
               <span>{isFinished && <Trophy size={16} aria-hidden="true" />} {combat.result.headline}</span>
               <small>{combat.result.line}</small>
               <small>Current position: {positionLabel.toLowerCase()}.</small>
-              {isFinished && combat.earnedPoints != null && (
-                <strong className="arena-earned-points">{formatPoints(combat.earnedPoints)} leaderboard {combat.earnedPoints === 1 ? 'point' : 'points'} earned</strong>
+              {isFinished && combat.earnedBreakdown && (
+                <button type="button" className="arena-earned-points" aria-haspopup="dialog"
+                  onClick={() => setPointsDialog({ breakdown: combat.earnedBreakdown, earned: true })}>
+                  {formatPoints(combat.earnedBreakdown.total)} leaderboard {combat.earnedBreakdown.total === 1 ? 'point' : 'points'} earned
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
               )}
             </div>
           )}
 
           <PointsPreview fighter={fighter} opponent={canStart ? nextOpponent : opponent}
-            mode={arenaMode} weights={leaderboardWeights} nextMatch={isFinished}
+            mode={arenaMode} weights={leaderboardWeights} nextMatch={isFinished} onInspect={setPointsDialog}
             challenge={canStart ? undefined : combat.challenge ?? null} />
           <div className="combat-actions">
             {canStart ? (
