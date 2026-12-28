@@ -255,7 +255,9 @@ const createGus = (id = gus.id) => createFighter({ ...gus, id });
 const isGus = fighter => typeof fighter.name === "string" && fighter.name.trim().toLowerCase() === "gus";
 
 export function rosterWithGus(fighters) {
-  if (fighters.some(isGus)) return fighters;
+  // A username change can rename the seventh, reserved fighter too. Never
+  // lose a fighter or send an eighth record to the account service.
+  if (fighters.length > MAX_FIGHTERS || fighters.some(isGus)) return fighters;
   // A renamed starter still owns his ID, selection and progress.
   let id = gus.id;
   for (let n = 2; fighters.some(fighter => fighter.id === id); n++) id = `${gus.id}-${n}`;

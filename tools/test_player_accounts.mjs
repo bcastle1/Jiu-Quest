@@ -48,6 +48,8 @@ const profiles = countsByFighter.map((counts, index) => {
 });
 
 const server = await createServer({
+  configFile: false, cacheDir: 'node_modules/.vite-player-accounts', esbuild: { jsx: 'automatic' },
+  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
   define: { 'import.meta.env.VITE_PLAYER_ACCOUNTS': JSON.stringify('true') },
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
   logLevel: 'error',

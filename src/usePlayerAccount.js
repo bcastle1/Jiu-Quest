@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { accountRequest, canUseAccounts } from './playerApi.js';
 import { loadState, pendingNameFilter, playerProgress, playerState } from './storage.js';
 import { playerSync } from './playerSync.js';
+import { cloudRoster, renameActiveFighter, restoreRoster } from './accountFighter.js';
 
 const sessionKey = 'jiuquest:session:v1';
 const fragment = new URLSearchParams(window.location.hash.slice(1));
@@ -30,9 +31,9 @@ function guestEdited(guest) {
   return comparable(guest) !== comparable(original);
 }
 
-function updatedProfile(session, user) {
+function updatedProfile(session, user, profileTime) {
   // Drop the old standings (including any previously shared name) on a profile change.
-  return { ...session, user, profileRevision: (session.profileRevision ?? 0) + 1 };
+  return { ...session, user, profileTime, profileRevision: (session.profileRevision ?? 0) + 1 };
 }
 
 export function usePlayerAccount() {
@@ -58,11 +59,11 @@ export function usePlayerAccount() {
     const device = loadState(pendingNameFilter);
     const useGuest = !user.mustChangePassword && !progress && importing && guestEdited(device) &&
       window.confirm('This account has no saved fighters. Copy this browser’s guest roster to your account? Choose Cancel to start with Gus and Ryon.');
-    const initial = playerState(useGuest ? device : progress, device, pendingNameFilter);
+    const initial = playerState(useGuest ? device : restoreRoster(progress), device, pendingNameFilter);
     const status = user.mustChangePassword ? 'Change your password to play.' : 'Progress saved to your account.';
     const queue = playerSync({
       // JSONB may reorder object keys. Compare the normalized in-game data.
-      version, saved: progress && playerProgress(initial),
+      version, saved: progress && cloudRoster(playerProgress(initial), user),
       write: body => accountRequest('save', body, token),
       report(status, error) {
         if (active.current !== queue) return;
@@ -109,7 +110,10 @@ export function usePlayerAccount() {
       event.returnValue = true;
     };
     const resume = async () => {
-      if (document.hidden) { await queue.flush(); return; }
+      // A quick return can race a previous rename's roster save. Finish
+      // that write before comparing this session with another device.
+      if (queue.dirty) await queue.flush();
+      if (document.hidden || active.current !== queue || queue.dirty) return;
       try {
         const latest = await accountRequest('session', {}, token);
         if (active.current !== queue || queue.dirty || latest.user.id !== user.id) return;
@@ -142,14 +146,25 @@ export function usePlayerAccount() {
   async function updateIdentity(action, body) {
     const { user } = await accountRequest(action, body, session.token);
     if (user?.id !== session.user.id) throw new Error('Couldn’t verify this account update. Please log in again.');
+    const { queue } = session;
+    if (active.current !== queue) return;
+    const now = Date.now();
+    // Queue the accepted name immediately. The account dialog waits for the
+    // same versioned save as the game, even if React has not rendered yet.
+    if (action === 'profile' && queue.progress) {
+      const roster = restoreRoster(queue.progress);
+      const renamed = renameActiveFighter(roster, session.user.username, user.username, now);
+      queue.update(cloudRoster(playerProgress(renamed), user));
+    }
     setSession(current => current?.queue === session.queue
-      ? updatedProfile(current, user)
+      ? updatedProfile(current, user, now)
       : current);
+    if (action === 'profile') await queue.flush();
   }
 
   return {
     enabled, token: session?.token, user: session?.user, initial: session?.initial, queue: session?.queue, generation: session?.generation,
-    profileRevision: session?.profileRevision ?? 0,
+    profileRevision: session?.profileRevision ?? 0, profileTime: session?.profileTime,
     recovery: Boolean(recovery), invitation: Boolean(invitation && recovery), signup: Boolean(signup && recovery),
     emailPaused, emailDelivery, notice, ...sync, retry,
     async login(identifier, password) {
@@ -175,7 +190,35 @@ export function usePlayerAccount() {
       leave(result.message);
       return result;
     },
-    updateProfile: profile => updateIdentity('profile', profile),
+    async updateProfile(profile) {
+      const { queue, user } = session;
+      const before = queue.progress;
+      // Remove any synced username from the always-public character field
+      // before confirming a switch to fighter-only or email visibility.
+      const protect = user.visibility === 'username' && profile.visibility !== 'username' &&
+        before?.fighters.some(fighter => fighter.publicAlias && !fighter.privateName);
+      const masked = protect && cloudRoster(before, profile);
+      if (protect) queue.update(masked);
+      await queue.flush();
+      if (active.current !== queue) return;
+      if (queue.dirty) throw new Error('Sync your progress before changing your account settings.');
+      try {
+        await updateIdentity('profile', profile);
+      } catch (error) {
+        // A rejection can also mean the profile changed on a second device.
+        // Restore the public name only if this account still shares it.
+        if (protect && (error.status === 400 || error.status === 409)) {
+          const latest = await accountRequest('session', {}, session.token).catch(() => null);
+          if (active.current === queue && queue.progress === masked && latest?.version === queue.version &&
+              latest.user?.visibility === 'username' && latest.user.username === user.username) {
+            queue.update(before);
+            await queue.flush();
+          }
+        }
+        throw error;
+      }
+      return { pending: queue.dirty };
+    },
     startEmail: (email, currentPassword) => accountRequest('email-start', { email, currentPassword }, session.token),
     confirmEmail: code => updateIdentity('email-confirm', { code }),
     async deleteAccount(currentPassword, confirm) {

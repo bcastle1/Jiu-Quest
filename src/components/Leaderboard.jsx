@@ -264,7 +264,7 @@ function ScoringGuide({ weights: w }) {
   );
 }
 
-export function Leaderboard({ token, username, syncStatus, version }) {
+export function Leaderboard({ token, username, syncStatus, version, fighters = [] }) {
   const [board, setBoard] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [selection, setSelection] = useState(null);
@@ -292,10 +292,7 @@ export function Leaderboard({ token, username, syncStatus, version }) {
     setBusy(true);
     setError(false);
     accountRequest('leaderboard', {}, token).then(result => {
-      if (!cancelled) setBoard({
-        ...result, leaders: result.leaders.map(displayStanding),
-        self: result.self && displayStanding(result.self),
-      });
+      if (!cancelled) setBoard(result);
     }).catch(() => {
       if (!cancelled) setError(true);
     }).finally(() => {
@@ -304,16 +301,23 @@ export function Leaderboard({ token, username, syncStatus, version }) {
     return () => { cancelled = true; };
   }, [token, syncStatus, version, request]);
 
-  const { leaders = [], weights } = board ?? {};
+  const { weights } = board ?? {};
   // Keep the fighter and rates from the same response if standings refresh
   // or another fighter takes this place while the breakdown is open.
   const inspect = row => setSelection({ row, weights });
   const openProfile = row => setProfile({ row, weights });
-  const self = token && board?.self;
   const roster = token ? (board?.roster ?? []) : [];
   // Multiple fighters can share a name or have no public player name.
   // Only ranked places are unique across both lists.
   const owned = new Map(roster.filter(row => row.place).map(row => [row.place, row]));
+  // Only the signed-in owner receives roster IDs. Show their own fighter's
+  // current name here, even if they use a different public leaderboard name.
+  const standing = (row, owner) => {
+    const fighter = owner && fighters.find(item => item.id === owner.fighterId);
+    return displayStanding(fighter ? { ...row, character: fighter.name } : row);
+  };
+  const leaders = (board?.leaders ?? []).map(row => standing(row, owned.get(row.place)));
+  const self = token && board?.self && standing(board.self, roster.find(row => row.active));
   const tableProps = { owned, busy, onSelect: inspect, onProfile: openProfile };
   return (
     <section className="panel leaderboard" aria-labelledby="leaderboard-title">
@@ -321,7 +325,7 @@ export function Leaderboard({ token, username, syncStatus, version }) {
         <Trophy size={26} aria-hidden="true" />
         <div>
           <h2 id="leaderboard-title">Top 5 fighters</h2>
-          {self ? <p>{username && <><strong><bdi>{username}</bdi></strong> · </>}Active fighter {self.profile
+          {self ? <p>{username && username !== self.character && <><strong><bdi>{username}</bdi></strong> · </>}Active fighter {self.profile
             ? <button type="button" className="leaderboard-profile-summary" aria-haspopup="dialog"
                 onClick={() => openProfile(self)}><bdi>{self.character}</bdi></button>
             : <strong><bdi>{self.character}</bdi></strong>} · {self.place ? '#' + number(self.place) : 'Unranked'} · <ScoreButton row={self} onSelect={inspect} inline /></p>

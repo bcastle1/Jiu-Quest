@@ -37,6 +37,7 @@ export function playerSync({ version, saved, write, report }) {
       timer = setTimeout(flush, 350);
     },
     flush,
+    get progress() { return latest; },
     get version() { return version; },
     get error() { return failure; },
     get dirty() { return Boolean(pending || (latest && last !== JSON.stringify(latest))); },

@@ -52,6 +52,7 @@ import PlayerAccount from './components/PlayerAccount.jsx';
 import PlayerAdmin from './components/PlayerAdmin.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import { usePlayerAccount } from './usePlayerAccount.js';
+import { cloudRoster, editFighter, renameActiveFighter } from './accountFighter.js';
 import { hasRotoEdgeAnimation, rotoEdgeFirst } from './data/rotoEdge.js';
 import { linkedPage } from './data/definitionDemos.js';
 import { isMoveVisible, preferredTechnique } from './moveAvailability.js';
@@ -347,6 +348,15 @@ function App({ account }) {
   const npcs = rivalSync.published;
   const settingsReady = Boolean(shared.snapshot || shared.error);
   const lastSavedStore = useRef(null);
+  const previousUsername = useRef(account.user?.username);
+  const username = account.user?.username;
+  useEffect(() => {
+    const previous = previousUsername.current;
+    previousUsername.current = username;
+    if (!username || previous === username) return;
+    const now = account.profileTime ?? Date.now();
+    setStore(current => renameActiveFighter(current, previous, username, now));
+  }, [username, account.profileTime]);
   const visibleMoves = useMemo(() => {
     const forPage = surface => availability ? allMoves.filter(move => isMoveVisible(availability, move, surface)) : [];
     return {
@@ -480,10 +490,16 @@ function App({ account }) {
   useEffect(() => {
     // Wait for the first list and avoid rewriting player progress just
     // because a later settings refresh masked a name on screen.
-    if (!settingsReady || lastSavedStore.current === savedStore) return;
-    lastSavedStore.current = savedStore;
+    const visibility = account.user?.visibility;
+    if (!settingsReady || (lastSavedStore.current?.store === savedStore && lastSavedStore.current.visibility === visibility)) return;
+    // A simultaneous visibility and username change has already queued the
+    // new name. Wait for the renamed roster before saving from this view.
+    if (lastSavedStore.current?.store === savedStore && lastSavedStore.current.username !== username) return;
+    lastSavedStore.current = { store: savedStore, visibility, username };
     if (account.queue) {
-      if (!account.user.mustChangePassword) account.queue.update(playerProgress(store));
+      if (!account.user.mustChangePassword) {
+        account.queue.update(cloudRoster(playerProgress(store), account.user, nameFilter));
+      }
       return;
     }
     const status = saveState(store, nameFilter);
@@ -492,7 +508,7 @@ function App({ account }) {
     setLocalStatus(status);
     if (!status.ok || status.recovered) notify(status.message, status.ok ? "info" : "error");
     else if (recoveredStorage) notify(status.message, "success");
-  }, [savedStore, store, nameFilter, settingsReady, notify, account.queue, account.user]);
+  }, [savedStore, store, nameFilter, settingsReady, notify, account.queue, account.user, username]);
 
   useEffect(() => {
     if (!account.user || !settingsReady) return;
@@ -652,7 +668,7 @@ function App({ account }) {
     setStore((current) => ({
       ...current,
       fighters: current.fighters.map((item) =>
-        item.id === fighter.id ? { ...item, ...patch, updatedAt: Date.now() } : item,
+        item.id === fighter.id ? editFighter(item, patch, Date.now()) : item,
       ),
     }));
   };
@@ -1385,7 +1401,7 @@ function Dashboard({
             <ChevronRight size={28} />
           </button>
         </div>
-        {account.enabled && <Leaderboard key={account.profileRevision} token={account.token}
+        {account.enabled && <Leaderboard key={account.profileRevision} token={account.token} fighters={fighters}
           username={account.user?.username} syncStatus={account.queue?.version} version={settingsVersion} />}
         <div className="showcase-strip" aria-label="Example JiuQuest fighter styles">
           {showcaseFighters.map((item) => (

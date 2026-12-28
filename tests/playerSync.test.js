@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { playerSync } from '../src/playerSync.js';
+import { cloudRoster, editFighter, renameActiveFighter, restoreRoster } from '../src/accountFighter.js';
+import { leaderboardStats } from '../settings-service/leaderboard.js';
+import { createNameFilter } from '../src/nameModeration.js';
 import { createFighter, loadState, playerProgress, playerState, saveDeviceSettings, saveState } from '../src/storage.js';
 
 test('a new account starts with Gus, and cloud rosters never replace guest fighters or device settings', t => {
@@ -28,6 +31,62 @@ test('a new account starts with Gus, and cloud rosters never replace guest fight
   assert.deepEqual(restored.npcs, device.npcs);
   assert.deepEqual(restored.fighters.map(f => f.name), ['New player', 'Ryon Gracie', 'Gus']);
   assert.deepEqual(playerState(null, device).fighters.map(f => f.name), ['Gus','Ryon Gracie']);
+});
+
+test('username edits follow the selected ID, including adding a username and changing only its case', () => {
+  const start = loadState();
+  start.selectedFighterId = start.fighters[1].id;
+  assert.equal(renameActiveFighter(start, 'Sky', 'Sky', 1), start);
+  assert.equal(renameActiveFighter(start, 'Sky', null, 1), start);
+  assert.equal(renameActiveFighter(start, null, 'sky@example.invalid', 1), start);
+  const first = renameActiveFighter(start, null, 'Sky', 2);
+  const next = renameActiveFighter(first, 'Sky', 'SKY', 3);
+  assert.equal(next.fighters[0], start.fighters[0]);
+  assert.deepEqual(next.fighters[1], {
+    ...start.fighters[1], name: 'SKY', publicAlias: 'Ryon Gracie', updatedAt: 3,
+  });
+  const edited = editFighter(next.fighters[1], { name: 'Custom' }, 4);
+  assert.deepEqual(edited, { ...start.fighters[1], name: 'Custom', updatedAt: 4 });
+  assert.equal(editFighter(next.fighters[1], { giTop: '#111111' }, 4).publicAlias, 'Ryon Gracie');
+});
+
+test('cloud saves preserve private names without publishing them in leaderboard data', () => {
+  const user = { username: 'New Player', visibility: 'username' };
+  const initial = loadState();
+  const renamed = renameActiveFighter(initial, 'Old Player', user.username, 1);
+  const progress = playerProgress(renamed);
+  const shared = cloudRoster(progress, user);
+  const stats = leaderboardStats(shared).fighters[0];
+  assert.equal(stats.character, user.username);
+  assert.equal(progress.fighters.length, 3);
+  for (const visibility of ['hidden', 'email']) {
+    const hidden = cloudRoster(shared, { ...user, visibility });
+    const publicStats = leaderboardStats(hidden);
+    assert.deepEqual(publicStats.fighters[0], { ...stats, character: 'Gus' });
+    assert.ok(!JSON.stringify(publicStats).includes(user.username));
+    assert.deepEqual(restoreRoster(JSON.parse(JSON.stringify(hidden))), progress);
+    const restored = playerState(restoreRoster(hidden), initial);
+    assert.deepEqual(restored.fighters, progress.fighters);
+    assert.deepEqual(cloudRoster(playerProgress(restored), user), shared);
+  }
+  const custom = { ...progress.fighters[0], publicAlias: 'Spark' };
+  const masked = cloudRoster({ fighters: [custom] }, { ...user, visibility: 'hidden' }, createNameFilter(['spark']));
+  assert.equal(masked.fighters[0].name, 'Challenger');
+  const sameName = { ...custom, publicAlias: '  NEW Player ' };
+  const privateSave = cloudRoster({ fighters: [sameName] }, { ...user, visibility: 'hidden' });
+  assert.equal(privateSave.fighters[0].name, 'Challenger');
+});
+
+test('renaming the extra Gus keeps all seven records within the account limit', () => {
+  const initial = loadState();
+  const six = Array.from({ length: 6 }, (_, index) => createFighter({ id: String(index), name: 'Player ' + index }));
+  const full = playerState({ fighters: six, selectedFighterId: 'fighter-gus', gusStarterApplied: true }, initial);
+  const renamed = renameActiveFighter(full, 'Old Player', 'New Player', 1);
+  const restored = playerState(playerProgress(renamed), initial);
+  assert.equal(restored.fighters.length, 7);
+  assert.deepEqual(restored.fighters.slice(0, 6), six);
+  assert.equal(restored.selectedFighterId, 'fighter-gus');
+  assert.deepEqual(restored.fighters[6], renamed.fighters[6]);
 });
 
 test('a delayed save never overtakes a newer edit or updates another session', async () => {

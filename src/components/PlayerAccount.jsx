@@ -125,12 +125,14 @@ export default function PlayerAccount({ account, Modal }) {
         if ((address || user.username || visibility === 'username') && !usernamePattern.test(address)) {
           throw new Error(usernameHint);
         }
-        await account.updateProfile({
+        const result = await account.updateProfile({
           username: address, visibility, confirmEmail: data.has('confirmEmail'),
           ...(showEmail && { displayEmail: user.email }),
           ...(changingName && { currentPassword: data.get('current') }),
         });
-        show('account', 'Account updated.');
+        show('account', result?.pending
+          ? 'Account updated. Your fighter changes still need to sync. Choose Retry sync below.'
+          : 'Account updated.');
       } else if (page === 'emailStart') {
         const email = data.get('email').trim();
         if (email.toLowerCase() === user.email?.toLowerCase()) throw new Error('Enter a different email address.');
@@ -248,7 +250,7 @@ export default function PlayerAccount({ account, Modal }) {
             </label>
             <small id="account-name-hint">
               {!user.username && visibility !== 'username' && 'A username is optional. '}
-              {usernameHint} Your new username appears on Overview and becomes your login.
+              {usernameHint} Changing your username also renames your active fighter and updates your login.
               {user.email && ' You can still log in with your email.'}</small>
             {changingName && <label>Current password
               <input type="password" name="current" autoComplete="current-password" required disabled={pending} />
@@ -260,7 +262,7 @@ export default function PlayerAccount({ account, Modal }) {
                 {user.email && <option value="email">Fighter and email address</option>}
               </select>
             </label>
-            <small>By default, your username appears above your fighter’s name in the top {leaderboardSize}. Choose “Fighter only” to hide your username. Your fighter’s rank, stats, score and techniques remain public.</small>
+            <small>Shared usernames appear in the top {leaderboardSize}. If you hide your username, a fighter renamed through Account keeps a separate public name. Your fighter’s rank, stats, score and techniques remain public.</small>
             {showEmail && <>
               <p className="account-public-warning">Anyone visiting JiuQuest will see {user.email} alongside each of your fighters in the top 10.</p>
               {user.visibility !== 'email' && <label className="account-public-confirm">

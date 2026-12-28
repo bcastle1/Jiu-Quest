@@ -1,0 +1,198 @@
+// Run node tools/test_account_rename.mjs locally, or set JIUQUEST_PREVIEW_URL to a release.
+// Both runs use a fresh session and a versioned in-memory account. No writes reach a server.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+import { allMoves } from '../src/data/curriculum.js';
+import { createFighter, playerProgress } from '../src/storage.js';
+import { leaderboardStats } from '../settings-service/leaderboard.js';
+
+const target = process.env.JIUQUEST_PREVIEW_URL;
+const server = target ? null : await createServer({
+  configFile: false, cacheDir: 'node_modules/.vite-account-rename', esbuild: { jsx: 'automatic' },
+  define: { 'import.meta.env.VITE_PLAYER_ACCOUNTS': JSON.stringify('true') },
+  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
+});
+const mount = allMoves.find(move => move.id === 'side-mount-to-full-mount');
+const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: move === mount }]));
+const token = randomUUID();
+const password = randomUUID();
+const custom = 'Custom Ace';
+const renamed = 'MatChampion';
+const initial = playerProgress({
+  selectedFighterId: 'active',
+  fighters: [
+    createFighter({ id: 'active', name: custom, progress: { [mount.id]: 50 }, matches: 12, wins: 8, losses: 4 }),
+    createFighter({ id: 'other', name: 'Other Star', progress: { 'hip-toss': 17 } }),
+  ],
+});
+const makeAccount = () => ({
+  user: { id: randomUUID(), username: 'OldPlayer', visibility: 'hidden' },
+  progress: initial, version: 1, emailPaused: true,
+});
+let account;
+const errors = [];
+function mockPlayers(route) {
+  const request = route.request();
+  const reply = (json, status = 200) => route.fulfill({ status, json });
+  const body = request.postDataJSON();
+  if (body.action === 'leaderboard') {
+    const { character } = leaderboardStats(account.progress).fighters[0];
+    const row = { place: 1, character, name: account.user.visibility === 'username' ? account.user.username : null,
+      score: 40, matches: 12, wins: 8, belt: 'white', stripes: 0 };
+    return reply({ leaders: [row], roster: [{ ...row, active: true, fighterId: 'active' }], self: row });
+  }
+  if (request.headers().authorization !== 'Bearer ' + token) return reply({ message: 'Unknown session' }, 401);
+  if (body.action === 'session') return reply(account);
+  if (body.action === 'profile') {
+    if (body.username !== account.user.username && body.currentPassword !== password) return reply({}, 403);
+    if (body.username === 'TakenPlayer') return reply({ message: 'That username is taken.' }, 409);
+    account.user = { ...account.user, username: body.username, visibility: body.visibility };
+    return reply({ user: account.user });
+  }
+  if (body.action === 'save') {
+    if (body.version !== account.version) return reply({}, 409);
+    account.progress = body.progress;
+    return reply({ version: ++account.version });
+  }
+  errors.push('Unexpected account action ' + body.action);
+  return reply({}, 400);
+}
+
+async function run(page, address) {
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/api/players' && request.method() === 'POST') return mockPlayers(route);
+    if (request.method() !== 'GET') return route.abort();
+    if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 0, availability } });
+    if (url.origin !== address.origin || /\.(mp3|m4a|wav|ogg|aac|opus|jqm|flac)$/i.test(url.pathname)) return route.abort();
+    return route.continue();
+  });
+  await page.addInitScript(({ token, availability }) => {
+    if (location.hostname === '127.0.0.1') window.__jqMoveAvailabilityForTests = availability;
+    sessionStorage.setItem('jiuquest:session:v1', token);
+    localStorage.setItem('jiuquest:announcer', 'off');
+    localStorage.setItem('jiuquest:v1', JSON.stringify({
+      npcs: [{ id: 'rival', name: 'Rival', belt: 'white', stripes: 0, difficulty: 30 }],
+      adminSettings: { algorithm: { npcVariance: 0 }, music: { enabled: false } },
+    }));
+  }, { token, availability });
+
+  const go = name => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
+  const button = name => page.getByRole('button', { name, exact: true });
+  const form = page.locator('.player-account');
+  async function editAccount(username, visibility) {
+    await button('Account').click();
+    await button('Username & leaderboard').click();
+    if (username) {
+      await form.locator('[name="username"]').fill(username);
+      await form.locator('[name="current"]').fill(password);
+    }
+    if (visibility) await form.locator('[name="visibility"]').selectOption(visibility);
+    await button('Save changes').click();
+    const failed = username === 'TakenPlayer';
+    await form.getByText(failed ? 'That username is taken.' : 'Account updated.', { exact: true }).waitFor();
+    if (!failed) await form.getByText('Progress saved to your account.', { exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    await form.waitFor({ state: 'hidden' });
+  }
+  async function checkRoster(name) {
+    assert.equal(await page.locator('.fighter-select strong').textContent(), name);
+    const roster = page.getByLabel('Active fighter', { exact: true });
+    assert.equal(await roster.inputValue(), 'active');
+    assert.deepEqual(await roster.locator('option').allTextContents(), [name, 'Other Star', 'Gus']);
+  }
+  async function checkProfile() {
+    await go('Overview');
+    assert.equal(await page.locator('.fighter-slot.selected strong').textContent(), renamed);
+    await go('Profile');
+    assert.equal(await page.locator('.profile-rank h1').textContent(), renamed);
+    assert.equal(await page.locator('.athlete-form').getByRole('textbox', { name: 'Name', exact: true }).inputValue(), renamed);
+  }
+
+  await page.goto(address.href, { waitUntil: 'domcontentloaded' });
+  assert.equal(await page.locator('.dashboard-kicker bdi').textContent(), 'OldPlayer');
+  await checkRoster(custom);
+  await editAccount(null, 'username'); // Sharing the existing username alone must preserve a custom name.
+  assert.equal(account.user.visibility, 'username');
+  await checkRoster(custom);
+  await editAccount('TakenPlayer');
+  await checkRoster(custom);
+
+  await go('Arena');
+  await page.getByLabel('Your starting position').selectOption('side-top');
+  await button('Position Start').click();
+  await page.locator('.combat-moves button:enabled[data-move-id="' + mount.id + '"]').click();
+  const cards = page.getByRole('list', { name: mount.name + ' step order' }).getByRole('listitem');
+  await cards.first().waitFor();
+  for (const [to, step] of mount.steps.entries()) {
+    const from = (await cards.locator('> p').allTextContents()).indexOf(step);
+    assert.ok(from >= to, step);
+    for (let i = from; i > to; i--) await cards.nth(i).getByRole('button', { name: /^Move step \d+ up:/ }).click();
+  }
+  await button('Submit sequence').click();
+  await page.locator('.arena-outcome[data-fighter-move="' + mount.id + '"]').waitFor();
+  const history = page.getByRole('log', { name: 'Exchange history' }).locator('p');
+  const before = await history.allTextContents();
+  assert.ok(before.includes(custom + ' versus Rival. Fight!'));
+  assert.ok(before[1].startsWith(custom + ' · ' + mount.name));
+
+  await editAccount(renamed);
+  await checkRoster(renamed);
+  assert.equal(await page.locator('.round-core > span').textContent(), 'Exchange 2');
+  assert.deepEqual(await page.locator('.arena-top .fighter-card strong').allTextContents(), [renamed, 'Rival']);
+  assert.deepEqual(await history.allTextContents(), before.map(line => line.replaceAll(custom, renamed)));
+  await checkProfile();
+
+  // A fresh session must load the actual saved roster. Ignore only edit timestamps.
+  const persisted = progress => progress.fighters.map(({ updatedAt, ...fighter }) => fighter);
+  const expected = persisted(initial);
+  expected[0].name = renamed;
+  expected[0].publicAlias = custom;
+  assert.equal(account.progress.selectedFighterId, initial.selectedFighterId);
+  assert.deepEqual(persisted(account.progress), expected);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await page.locator('.dashboard-kicker bdi').textContent(), renamed);
+  await checkRoster(renamed);
+  const signedInRow = page.locator('tr[data-active="true"] .leaderboard-name');
+  assert.equal(await signedInRow.textContent(), renamed);
+  await editAccount('TakenPlayer', 'hidden');
+  assert.equal(account.user.visibility, 'username');
+  assert.equal(leaderboardStats(account.progress).fighters[0].character, renamed);
+  await editAccount(null, 'hidden');
+  assert.equal(leaderboardStats(account.progress).fighters[0].character, custom);
+  assert.equal(await signedInRow.textContent(), renamed);
+  await editAccount('Private Player');
+  assert.equal(leaderboardStats(account.progress).fighters[0].character, custom);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await page.locator('.dashboard-kicker bdi').textContent(), 'Private Player');
+  await checkRoster('Private Player');
+  assert.equal(await signedInRow.textContent(), 'Private Player');
+  await editAccount(renamed, 'username');
+  assert.equal(leaderboardStats(account.progress).fighters[0].character, renamed);
+  await checkProfile();
+  assert.deepEqual(errors, []);
+  console.log('Account rename passed: visibility, rejected name, active match, roster, profile and reload.');
+}
+
+let browser;
+try {
+  await server?.listen();
+  browser = await chromium.launch({
+    args: ['--enable-unsafe-swiftshader', '--mute-audio'],
+    channel: process.env.JIUQUEST_BROWSER_CHANNEL, executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE,
+  });
+  for (const width of [1440, 390]) {
+    account = makeAccount();
+    const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    await run(page, new URL(target || server.resolvedUrls.local[0]));
+    await page.close();
+  }
+} finally {
+  await browser?.close();
+  await server?.close();
+}
