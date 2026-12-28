@@ -16,6 +16,32 @@ const move = allMoves.find(item => item.id === 'hip-toss');
 const fighter = { id: 'test', name: 'Alex', look: 'unreal', athleteFace: 'dean', giTop: '#b61f2b', giPants: '#b61f2b' };
 let browser;
 
+// Never use a real device voice. Hold each sentence open until the app cancels
+// it, so even a slow render tests closing a promotion while it is speaking.
+function installTestVoice() {
+  const calls = window.promotionCalls = [];
+  const voice = { name: 'Test voice', default: true, localService: true, lang: 'en-US' };
+  let current;
+  class TestUtterance extends EventTarget {
+    constructor(text) { super(); this.text = text; }
+  }
+  class TestSpeech extends EventTarget {
+    getVoices() { return [voice]; }
+    get speaking() { return Boolean(current); }
+    speak(utterance) {
+      calls.push(['speak', utterance.text]);
+      current = utterance;
+      utterance.onstart?.();
+    }
+    cancel() {
+      if (current) calls.push(['cancel', current.text]);
+      current = null;
+    }
+  }
+  Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: TestUtterance });
+  Object.defineProperty(window, 'speechSynthesis', { value: new TestSpeech() });
+}
+
 // The red gi makes the rendered belt easy to identify. Blue and purple both
 // have a strong blue channel, but purple has more red than green.
 function beltPixels(canvas) {
@@ -38,9 +64,13 @@ function beltPixels(canvas) {
 
 async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
   const belt = stripes === 0;
+  const reduced = mobile && belt;
+  const startMuted = stripes === 3;
   const label = (mobile ? 'phone' : 'desktop') + (learnedOmoplata ? '-double-blue' : belt ? '-belt' : '-stripe');
   const rank = belt ? 'Blue Belt, 0 stripes' : `White Belt, ${stripes} stripe${stripes === 1 ? '' : 's'}`;
   const award = belt ? 'your Blue Belt' : stripes === 1 ? 'your first stripe' : 'another stripe';
+  const call = `Congratulations! You’ve earned ${award}!`;
+  const purpleCall = 'Congratulations! You’ve earned your Purple Belt!';
   const threshold = Math.ceil(promotionPaths.blue.length * (belt ? 1 : stripes / 4));
   const learned = promotionPaths.blue.filter(id => id !== move.id).slice(0, threshold - 1);
   const progress = { ...Object.fromEntries(learned.map(id => [id, 5])), [move.id]: 4 };
@@ -49,7 +79,7 @@ async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block',
-    reducedMotion: mobile && belt ? 'reduce' : 'no-preference',
+    reducedMotion: reduced ? 'reduce' : 'no-preference',
   });
   page.setDefaultTimeout(45000);
   const errors = [];
@@ -63,10 +93,12 @@ async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
     if (url.origin !== new URL(origin).origin || /\.(mp3|wav|ogg|m4a|jqm|flac|opus|aac|oga)$/i.test(url.pathname)) return route.abort();
     return route.continue();
   });
+  await page.addInitScript(installTestVoice);
   await page.addInitScript(save => {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify(save));
   }, { selectedFighterId: fighter.id, gusStarterApplied: true, fighters: [{ ...fighter, progress }],
     adminSettings: { music: { enabled: false } } });
+  if (startMuted) await page.addInitScript(() => localStorage.setItem('jiuquest:announcer', 'off'));
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   const press = button => mobile ? button.tap() : button.click();
   const dialog = page.locator('[role="dialog"].rank-celebration');
@@ -74,6 +106,15 @@ async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
   const cast = dialog.locator('.victory-cast canvas[data-ready="true"]');
   const held = dialog.locator('.arena-victory[data-state="held"]');
   const playing = dialog.locator('.arena-victory[data-state="playing"]');
+  const announcer = controls('Promotion announcer');
+  const expectedCalls = [];
+  async function checkVoice(...changes) {
+    expectedCalls.push(...changes);
+    if (changes.length) await page.waitForFunction(count => window.promotionCalls.length >= count,
+      expectedCalls.length, { timeout: 5000 });
+    assert.deepEqual(await page.evaluate(() => window.promotionCalls), expectedCalls, 'Promotion speech order');
+    assert.equal(await dialog.locator('audio[src], audio source[src]').count(), 0, 'No recorded promotion audio');
+  }
   const perform = page.getByRole('button', { name: 'Perform Technique', exact: true });
   const reps = count => page.locator('.technique-head').getByText(count + '/50', { exact: true }).waitFor();
   const savedProgress = () => page.evaluate(id => JSON.parse(localStorage.getItem('jiuquest:v1'))
@@ -96,15 +137,23 @@ async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
   const afterFifth = { ...await savedProgress(), [move.id]: 5 };
   await cleanRep(5);
   await dialog.waitFor();
-  assert.equal(await dialog.locator('h2').textContent(), `Congratulations! You’ve earned ${award}!`);
-  assert.equal(await dialog.locator('audio').count(), 0, 'No submission call during promotion');
+  assert.equal(await dialog.locator('h2').textContent(), call);
+  assert.equal(await announcer.getAttribute('aria-pressed'), String(!startMuted));
   assert.ok(await controls('Continue').evaluate(el => document.activeElement === el));
   assert.equal(await dialog.locator('.belt-rank[role="img"]').getAttribute('aria-label'), rank);
   assert.equal(await dialog.locator('.belt-rank-bar b').count(), stripes);
   assert.ok((await dialog.textContent()).includes(fighter.name));
   await controls('Close').waitFor();
-  if (!(mobile && belt)) await playing.waitFor();
+  if (!reduced) await playing.waitFor();
   await held.waitFor();
+  assert.equal(await dialog.locator('.victory-scene').getAttribute('data-motion'), String(!reduced));
+  if (reduced || startMuted) await checkVoice();
+  else await checkVoice(['speak', call]);
+  if (startMuted) {
+    await press(announcer);
+    assert.equal(await page.evaluate(() => localStorage.getItem('jiuquest:announcer')), 'on');
+    await checkVoice(['speak', call]);
+  }
   assert.equal(await cast.getAttribute('data-lead'), fighter.athleteFace);
   const pixels = await cast.evaluate(beltPixels);
   assert.ok(pixels.opaque > 500, 'The fighter is visible');
@@ -123,9 +172,11 @@ async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
     assert.ok(pixels.blue > pixels.purple, 'The first celebration shows the blue belt');
     await press(controls(mobile ? 'Continue' : 'Close'));
     await dialog.getByRole('img', { name: finalRank, exact: true }).waitFor();
-    assert.equal(await dialog.locator('h2').textContent(), 'Congratulations! You’ve earned your Purple Belt!');
+    assert.equal(await dialog.locator('h2').textContent(), purpleCall);
     if (!mobile) await playing.waitFor();
     await held.waitFor();
+    if (reduced) await checkVoice();
+    else await checkVoice(['cancel', call], ['speak', purpleCall]);
     assert.equal(await cast.getAttribute('data-lead'), fighter.athleteFace);
     const next = await cast.evaluate(beltPixels);
     assert.ok(next.purple > 50 && next.purple > next.blue, 'The next celebration shows the purple belt');
@@ -136,24 +187,41 @@ async function run(mobile, stripes, { learnedOmoplata = false } = {}) {
     if (mobile) await page.keyboard.press('Escape');
     else await press(controls('Continue'));
   } else if (!mobile) {
+    if (startMuted) {
+      await press(announcer);
+      assert.equal(await announcer.getAttribute('aria-pressed'), 'false');
+      assert.equal(await page.evaluate(() => localStorage.getItem('jiuquest:announcer')), 'off');
+      await checkVoice(['cancel', call]);
+    }
     await press(controls('Replay celebration'));
     await playing.waitFor();
     await held.waitFor();
+    if (startMuted) await checkVoice();
+    else await checkVoice(['cancel', call], ['speak', call]);
     await reps(5);
     await press(controls('Continue'));
-  } else if (belt) await page.keyboard.press('Escape');
-  else await press(controls('Close'));
+  } else if (belt) {
+    // With reduced motion, only an explicit replay starts the animation and voice.
+    await press(controls('Replay celebration'));
+    await playing.waitFor();
+    await checkVoice(['speak', call]);
+    await page.keyboard.press('Escape');
+  } else await press(controls('Close'));
   await dialog.waitFor({ state: 'detached' });
+  if (expectedCalls.at(-1)?.[0] === 'speak') await checkVoice(['cancel', learnedOmoplata ? purpleCall : call]);
+  else await checkVoice();
   await page.waitForFunction(() => document.activeElement?.textContent.includes('Perform Technique'));
   if (!learnedOmoplata) {
     await cleanRep(6);
     assert.equal(await dialog.count(), 0, 'Further reps do not repeat a promotion');
+    await checkVoice();
   }
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('.rank-card .belt-rank').waitFor();
   assert.equal(await page.locator('.rank-card .belt-rank').getAttribute('aria-label'), finalRank);
   if (learnedOmoplata) assert.deepEqual(await savedProgress(), afterFifth);
   assert.equal(await dialog.count(), 0, 'Reloading a saved rank does not replay the celebration');
+  assert.deepEqual(await page.evaluate(() => window.promotionCalls), []);
   assert.deepEqual(errors, []);
   await page.close();
 }

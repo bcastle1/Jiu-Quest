@@ -229,6 +229,9 @@ body:has(.rank-celebration) { overflow: hidden; }
   overflow-wrap: anywhere;
 }
 .rank-celebration .victory-controls button { min-height: 44px; }
+.rank-celebration .victory-controls button:not(.rank-continue) { width: 44px; padding: 0; }
+.rank-celebration .victory-controls { flex-wrap: wrap; }
+.rank-voice-status { margin-top: 10px; font-size: 13px; color: #d3dfea; }
 .rank-celebration .victory-controls .rank-continue {
   min-width: 9rem;
   border-color: #ffe5a0;

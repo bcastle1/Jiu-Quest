@@ -1003,7 +1003,8 @@ function App({ account }) {
       </button>
 
       {promotions.length > 0 && (
-        <RankCelebration fighter={fighter} rank={promotions[0]} onClose={() => setPromotions(queue => queue.slice(1))} />
+        <RankCelebration fighter={fighter} rank={promotions[0]} announcer={announcer}
+          onClose={() => setPromotions(queue => queue.slice(1))} />
       )}
 
       {adminGateOpen && (
@@ -2408,7 +2409,7 @@ function RosterRank({ rank }) {
   return <small>{beltLabels[rank.belt]}{rank.stripes > 0 && <span className="roster-stripes">{stripeLabel(rank.stripes)}</span>}</small>;
 }
 
-function RankCelebration({ fighter, rank, onClose }) {
+function RankCelebration({ fighter, rank, announcer, onClose }) {
   const { belt, stripes } = rank;
   const newBelt = stripes === 0;
   const lead = newBelt || stripes === 1 ? "You’ve earned your" : "You’ve earned";
@@ -2417,6 +2418,7 @@ function RankCelebration({ fighter, rank, onClose }) {
   return (
     <Modal title={title} className="rank-celebration" hideTitle onClose={onClose}>
       <Celebration key={`${belt}-${stripes}`} athlete={fighter} belt={belt} stripes={stripes} side="fighter"
+        announcement={{ text: title, useDevice: true }} voice={announcer.enabled} onVoiceChange={announcer.setEnabled}
         autoPlay={!prefersReducedMotion()} onContinue={onClose}>
         <h2>
           Congratulations!{" "}

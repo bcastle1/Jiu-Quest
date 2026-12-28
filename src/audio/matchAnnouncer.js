@@ -40,6 +40,11 @@ export function playAnnouncement(audio, text, useDevice, onBlocked, host = windo
   function playRecording() {
     if (!active || recordings) return;
     stopSpeech();
+    // A promotion reads the award on screen. It has no match recording.
+    if (!audio) {
+      onBlocked();
+      return;
+    }
     // Fetch the rest of this exchange while the first phrase plays. Only
     // the ending of the current part can release the next one.
     recordings = [audio, ...following.map(src => {
@@ -69,14 +74,17 @@ export function playAnnouncement(audio, text, useDevice, onBlocked, host = windo
     if (!active || recordings || speech) return;
     try {
       const voices = synth.getVoices();
-      if (!voices.length) return; // Some browsers populate this list later.
+      if (!voices.length && audio) return; // Some browsers populate this list later.
       const english = voices.filter(v => v.localService && /^en(?:[-_]|$)/i.test(v.lang));
       const voice = english.find(v => v.default) ?? english.find(v => v.lang === 'en-US') ?? english[0];
-      if (!voice) return playRecording();
+      // Custom match calls contain player names, so keep their local-only rule.
+      // The promotion title contains only game text. Browsers that do not
+      // enumerate voices can still read it with their default English voice.
+      if (!voice && audio) return playRecording();
       stopWaiting();
       speech = new host.SpeechSynthesisUtterance(text);
-      speech.voice = voice;
-      speech.lang = voice.lang;
+      if (voice) speech.voice = voice;
+      speech.lang = voice?.lang ?? 'en-US';
       speech.onstart = stopWaiting;
       speech.onend = () => { stopWaiting(); speech = null; };
       speech.onerror = () => { speech = null; playRecording(); };
@@ -100,7 +108,7 @@ export function playAnnouncement(audio, text, useDevice, onBlocked, host = windo
     active = false;
     activeCalls.delete(host);
     stopSpeech();
-    for (const part of recordings ?? [audio]) {
+    for (const part of recordings ?? []) {
       part.onended = null;
       part.pause();
     }

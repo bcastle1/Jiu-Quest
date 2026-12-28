@@ -29,6 +29,7 @@ export default function ArenaVictory({ name, technique, moveId, ...props }) {
 
 export function Celebration({ athlete, belt, stripes, side, autoPlay, children, onContinue, announcement, voice, onVoiceChange }) {
   const { text, src, useDevice } = announcement ?? {};
+  const eventName = onContinue ? 'promotion' : 'victory';
   const look = studyLook(athlete, side, { belt, stripes });
   const canvas = useRef(null);
   const audio = useRef(null);
@@ -67,7 +68,7 @@ export function Celebration({ athlete, belt, stripes, side, autoPlay, children, 
 
   const ready = status !== 'loading';
   useEffect(() => {
-    if (!ready || !voice || (!animate && !voiceRequest)) return;
+    if (!ready || !voice || !text || (!animate && !voiceRequest)) return;
     return playAnnouncement(audio.current, text, useDevice, () => setBlocked(true));
   }, [ready, voice, animate, replay, voiceRequest, text, useDevice, src]);
 
@@ -79,7 +80,7 @@ export function Celebration({ athlete, belt, stripes, side, autoPlay, children, 
   }
 
   return (
-    <section className="arena-victory" data-winner={announcement && side} data-state={status} data-announcement={text} aria-label={text}>
+    <section className="arena-victory" data-winner={announcement?.winner && side} data-state={status} data-announcement={text} aria-label={text}>
       <div className="victory-scene" data-motion={animate && ready}>
         <Confetti key={replay} />
         <div className="victory-cast" aria-hidden="true">
@@ -100,13 +101,14 @@ export function Celebration({ athlete, belt, stripes, side, autoPlay, children, 
               setBlocked(false);
             }} disabled={!ready}><RotateCcw size={onContinue ? 18 : 15} aria-hidden="true" />{!onContinue && 'Replay celebration'}</button>
             {announcement && <>
-              <button type="button" onClick={toggleVoice} aria-label="Victory announcer" aria-pressed={voice && !blocked}
-                title={voice && !blocked ? 'Mute victory announcer' : 'Hear victory announcement'}>
+              <button type="button" onClick={toggleVoice} aria-label={onContinue ? 'Promotion announcer' : 'Victory announcer'} aria-pressed={voice && !blocked}
+                title={voice && !blocked ? `Mute ${eventName} announcer` : `Hear ${eventName} announcement`}>
                 {voice && !blocked ? <Volume2 size={17} /> : <VolumeX size={17} />}
               </button>
-              <audio ref={audio} preload="none" src={src} />
+              {src && <audio ref={audio} preload="none" src={src} />}
             </>}
           </div>
+          {blocked && onContinue && <div className="rank-voice-status" role="status">Voice unavailable. Tap the speaker to try again.</div>}
         </div>
       </div>
     </section>

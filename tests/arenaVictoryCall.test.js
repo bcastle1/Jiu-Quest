@@ -70,6 +70,41 @@ function device(voices) {
 
 const localVoice = { lang: 'en-US', localService: true };
 
+test('the device reads each promotion and stops blue before announcing purple', () => {
+  const { stats, host } = device([localVoice]);
+  const say = title => playAnnouncement(null, title, true, assert.fail, host);
+  const blue = 'Congratulations! You’ve earned your Blue Belt!';
+  const purple = 'Congratulations! You’ve earned your Purple Belt!';
+  const stopBlue = say(blue);
+  stats.calls[0].onstart();
+  const stopPurple = say(purple);
+  assert.deepEqual(stats.calls.map(line => line.text), [blue, purple]);
+  assert.equal(stats.calls[1].voice, localVoice);
+  assert.equal(stats.cancels, 1);
+  stopBlue();
+  stats.calls[1].onstart();
+  stats.calls[1].onend();
+  stopPurple();
+  assert.equal(stats.cancels, 1);
+  assert.equal(stats.plays, 0);
+});
+
+test('a stripe with no enumerated voices uses the browser default and reports unavailable speech', () => {
+  const { stats, host } = device([]);
+  const title = 'Congratulations! You’ve earned your first stripe!';
+  const say = () => playAnnouncement(null, title, true, () => stats.blocked++, host);
+  const stop = say();
+  assert.equal(stats.calls[0].lang, 'en-US');
+  assert.equal(stats.calls[0].text, title);
+  stats.calls[0].onerror();
+  stop();
+  assert.equal(stats.blocked, 1);
+  delete host.speechSynthesis;
+  say()();
+  assert.equal(stats.blocked, 2);
+  assert.equal(stats.plays, 0);
+});
+
 test('a late local voice speaks the full sentence once, and muting cancels it', () => {
   const voices = [];
   const { stats, synth, call } = device(voices);
