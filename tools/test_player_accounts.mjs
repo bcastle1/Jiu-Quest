@@ -174,6 +174,15 @@ try {
     const cards = await page.locator('.showcase-strip').boundingBox();
     const gap = cards.y - (panel.y + panel.height);
     assert.ok(gap >= 0 && gap < 24, 'Fighter cards sit directly below the leaderboard');
+    // Check narrow phones and desktops where the quest panel takes a third column.
+    await page.setViewportSize({ width: width === 390 ? 360 : 1440, height: 800 });
+    assert.ok(await top.locator('.leaderboard-score').evaluateAll(scores => scores.every(score => {
+      const range = document.createRange();
+      range.selectNodeContents(score.firstChild);
+      return range.getClientRects().length === 1;
+    })), 'Each score fits on one line');
+    assert.ok(await board.evaluate(node => node.scrollWidth <= node.clientWidth));
+    await page.setViewportSize({ width, height: 800 });
     await board.scrollIntoViewIfNeeded();
     const preset = board.locator('tr[data-place="1"] .leaderboard-face > img');
     const custom = board.locator('tr[data-place="2"] .leaderboard-face');
