@@ -1262,7 +1262,9 @@ function Dashboard({
             <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} handsOnHips />
           </div>
           <div className="hero-content">
-            <span className="dashboard-kicker">JiuQuest Platform</span>
+            <span className="dashboard-kicker">
+              {account.user?.username ? <bdi>{account.user.username}</bdi> : 'JiuQuest Platform'}
+            </span>
             <h1>JIUQUEST <span>JIU-JITSU</span></h1>
             <p>
               Manage fighters, structure skill development, and bring tested techniques into scenario-based rounds.
@@ -1301,8 +1303,8 @@ function Dashboard({
             <ChevronRight size={28} />
           </button>
         </div>
-        {account.enabled && <Leaderboard token={account.token} syncStatus={account.queue?.version}
-          version={settingsVersion + '/' + account.profileRevision} />}
+        {account.enabled && <Leaderboard key={account.profileRevision} token={account.token}
+          username={account.user?.username} syncStatus={account.queue?.version} version={settingsVersion} />}
         <div className="showcase-strip" aria-label="Example JiuQuest fighter styles">
           {showcaseFighters.map((item) => (
             <figure className="showcase-card" key={item.id}>

@@ -83,10 +83,13 @@ try {
       const respond = json => route.fulfill({ json });
       const signedIn = registered && req.headers().authorization === 'Bearer ' + session.token;
       if (body.action === 'status') return respond({ enabled: true, emailPaused: !mail, emailDelivery: mail });
+      if (body.action === 'session' && signedIn) return respond({
+        user: session.user, version: session.version, progress: session.progress, emailPaused: !mail, emailDelivery: mail,
+      });
       if (body.action === 'leaderboard') {
         const unscored = rankedCount === 0;
         const rows = countsByFighter.map((counts, index) => ({
-          place: index + 1, character: fighters[index], name: 'challenger' + (index + 1),
+          place: index + 1, character: fighters[index], name: index < 10 ? 'challenger' + (index + 1) : null,
           portrait: portraits[index % portraits.length], belt: counts.belt ? 'blue' : 'white', stripes: index === 1 ? 1 : counts.stripe % 4,
           matches: counts.match, wins: counts.win, counts, profile: profiles[index],
           score: Object.keys(weights).reduce((sum, key) => sum + counts[key] * weights[key], 0),
@@ -94,10 +97,12 @@ try {
         // One owned fighter appears on Overview, two more in the dialog.
         // Another player also has a Gus. The unranked recruit stays private.
         const owned = [rows[0], rows[6], rows[10], { ...rows[4], character: 'New recruit', place: null }];
-        if (registered) for (const row of owned) row.name = session.user[session.user.visibility] ?? null;
+        if (registered) for (const row of owned) {
+          row.name = row.place && row.place <= 10 ? session.user[session.user.visibility] ?? null : null;
+        }
         const roster = signedIn ? owned.map((row, index) => ({
           ...row, fighterId: 'private-fighter-' + index, active: row.place === place,
-          ...((unscored || !row.place) && { place: null, score: 0, matches: 0, wins: 0, counts: zero, belt: 'white', stripes: 0,
+          ...((unscored || !row.place) && { place: null, name: null, score: 0, matches: 0, wins: 0, counts: zero, belt: 'white', stripes: 0,
             profile: { ...row.profile, cleanReps: 0, techniques: {} } }),
         })) : [];
         const current = roster.find(row => row.active);
@@ -143,7 +148,11 @@ try {
         return respond({ message: 'Account created. Log in with your username and password.' });
       }
       if (body.action === 'login' && registered && body.username === session.user.username && body.password === password) return respond(session);
-      if (body.action === 'save') return respond({ version: body.version + 1 });
+      if (body.action === 'save' && signedIn) {
+        session.progress = body.progress;
+        session.version = body.version + 1;
+        return respond({ version: session.version });
+      }
       if (body.action === 'logout') return respond({});
       if (body.action === 'accept-invite' && body.tokenHash === invite && body.password === password) {
         accepted = true;
@@ -154,6 +163,8 @@ try {
     });
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     const bar = page.locator('.topbar');
+    const kicker = page.locator('.dashboard-kicker');
+    const homeName = kicker.locator('bdi');
     const join = bar.getByRole('button', { name: 'Create account' });
     const form = page.locator('.player-account');
     const field = name => form.locator('input[name="' + name + '"]');
@@ -166,6 +177,15 @@ try {
     const rankings = page.getByRole('dialog', { name: 'Top 25 fighters', exact: true });
     const allRows = rankings.locator('.leaderboard-leaders tr');
     const places = count => Array.from({ length: count }, (_, i) => String(i + 1));
+    async function checkOverviewUsername(username) {
+      await homeName.filter({ hasText: username }).waitFor();
+      assert.equal(await homeName.innerText(), username);
+      await mine.locator('.leaderboard-name').filter({ hasText: username }).waitFor();
+      assert.equal(await mine.locator('.leaderboard-name').textContent(), username);
+      assert.equal(await mine.locator('.leaderboard-player').textContent(), 'Mina');
+      assert.equal(await top.getByText(username, { exact: true }).count(), 1);
+      assert.equal(await board.locator('.leaderboard-heading strong:first-child bdi').textContent(), username);
+    }
     async function openRankings() {
       await viewAll.click();
       await rankings.waitFor();
@@ -243,6 +263,7 @@ try {
       await dialog.waitFor({ state: 'hidden' });
     }
     await board.locator('tbody').waitFor();
+    assert.equal(await kicker.textContent(), 'JiuQuest Platform');
     assert.deepEqual(await board.locator('tbody .leaderboard-place').allTextContents(), places(5));
     assert.equal(await outside.count(), 0);
     assert.equal(await mine.count(), 0);
@@ -334,7 +355,7 @@ try {
     assert.equal(await field('password').inputValue(), '');
     await field('password').fill(password);
     await submit();
-    await mine.getByText('Player 7', { exact: true }).waitFor();
+    await checkOverviewUsername('Player 7');
     assert.deepEqual(await mine.locator('.leaderboard-place').allTextContents(), ['1']);
     assert.deepEqual(await board.locator('tbody .leaderboard-place').allTextContents(), places(5));
     assert.equal(await outside.count(), 0);
@@ -379,17 +400,43 @@ try {
     await field('current').fill(password);
     await submit();
     await form.getByText('Mat Champion 7', { exact: true }).waitFor();
-    await mine.getByText('Mat Champion 7', { exact: true }).waitFor();
-    assert.equal(await top.getByText('Mat Champion 7', { exact: true }).count(), 1);
+    await checkOverviewUsername('Mat Champion 7');
+    await page.keyboard.press('Escape');
+    await form.waitFor({ state: 'hidden' });
+    await mine.locator('.leaderboard-name').click();
+    assert.equal(await page.locator('#fighter-profile-title bdi').first().textContent(), 'Mat Champion 7');
+    await page.getByRole('button', { name: 'Close fighter profile' }).click();
+    await mine.locator('.leaderboard-score').click();
+    assert.equal(await page.locator('#score-title bdi').textContent(), 'Mat Champion 7 (Mina)');
+    await page.getByRole('button', { name: 'Close score breakdown' }).click();
+    await openRankings();
+    const ownedRows = rankings.locator('tr[data-mine="true"]');
+    // Only places 1 and 7 share the updated username. Place 11 stays fighter-only.
+    assert.deepEqual(await ownedRows.locator('.leaderboard-name').allTextContents(), ['Mat Champion 7', 'Mat Champion 7', 'Gus']);
+    assert.deepEqual(await ownedRows.locator('.leaderboard-player').allTextContents(), ['Mina', 'Gus']);
+    assert.equal(await rankings.getByText('Player 7', { exact: true }).count(), 0);
+    await closeRankings();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await checkOverviewUsername('Mat Champion 7');
+    // A name changed on another device does not increment the roster save version.
+    for (const username of ['Mat Champion 8', 'Mat Champion 7']) {
+      session.user.username = username;
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await checkOverviewUsername(username);
+    }
+    await bar.getByRole('button', { name: 'Account', exact: true }).click();
     await profile.click();
     await visibility.selectOption('hidden');
     assert.equal(await field('current').count(), 0);
     await submit();
     await mine.locator('.leaderboard-player').waitFor({ state: 'detached' });
     await mine.getByText('Mina', { exact: true }).waitFor();
-    assert.equal(await board.getByText('Mat Champion 7').count(), 0);
+    assert.equal(await homeName.textContent(), 'Mat Champion 7');
+    assert.equal(await summary.getByText('Mat Champion 7').count(), 1);
+    assert.equal(await top.getByText('Mat Champion 7').count(), 0);
     await form.getByRole('button', { name: 'Log out' }).click();
     await join.waitFor();
+    assert.equal(await kicker.textContent(), 'JiuQuest Platform');
     await board.locator('tbody').waitFor();
     assert.equal(await mine.count(), 0);
     assert.equal(await outside.count(), 0);
@@ -460,6 +507,7 @@ try {
     await submit();
     await mine.getByText(addedEmail, { exact: true }).waitFor();
     assert.equal(await top.getByText(addedEmail, { exact: true }).count(), 1);
+    assert.equal(await homeName.textContent(), 'Mat Champion 7');
     await updateEmail('Change email', 'updated7@example.invalid');
     const deleteAccount = form.getByRole('button', { name: 'Delete account', exact: true });
     const keepAccount = form.getByRole('button', { name: 'No, keep my account' });

@@ -12,6 +12,21 @@ import './Leaderboard.css';
 const number = new Intl.NumberFormat('en-US').format;
 const points = value => `${number(value)} ${value === 1 ? 'point' : 'points'}`;
 
+// The service only supplies a name where the player chose to share it.
+// Keep the fighter visible because one account can hold several places.
+function displayStanding(row) {
+  const fighter = row.character || 'No fighter selected';
+  const shared = row.place && row.place <= 10 ? row.name : null;
+  const username = shared && !shared.includes('@') ? shared : null;
+  const primaryName = username || fighter;
+  const secondaryName = username ? fighter : shared;
+  return {
+    ...row, primaryName,
+    secondaryName: secondaryName === primaryName ? null : secondaryName,
+    scoreName: username && username !== fighter ? `${username} (${fighter})` : fighter,
+  };
+}
+
 function FighterFace({ portrait }) {
   const frame = useRef(null);
   const [nearby, setNearby] = useState(false);
@@ -60,7 +75,7 @@ function ScoreButton({ row, onSelect, inline = false }) {
   if (!row.counts) return <span className={inline ? undefined : 'leaderboard-score'}>{label}</span>;
   return (
     <button type="button" className={inline ? 'leaderboard-score-link' : 'leaderboard-score'}
-      aria-label={points(row.score) + ' · Score breakdown for ' + row.character}
+      aria-label={points(row.score) + ' · Score breakdown for ' + row.scoreName}
       aria-haspopup="dialog" onClick={() => onSelect(row)}>
       {label}{!inline && <ChevronRight size={15} aria-hidden="true" />}
     </button>
@@ -72,7 +87,7 @@ function ScoreBreakdown({ row, weights, onClose }) {
   useEffect(() => {
     if (!dialog.current.open) dialog.current.showModal();
   }, []);
-  const { character, place, portrait, counts, score } = row;
+  const { scoreName, place, portrait, counts, score } = row;
   const amount = key => counts[key] * weights[key];
   return (
     <dialog ref={dialog} className="score-breakdown" aria-labelledby="score-title" onClose={onClose}
@@ -81,7 +96,7 @@ function ScoreBreakdown({ row, weights, onClose }) {
         <FighterFace portrait={portrait} />
         <div id="score-title">
           <span>Score breakdown · {place ? '#' + number(place) : 'Unranked'}</span>
-          <bdi>{character}</bdi>
+          <bdi>{scoreName}</bdi>
         </div>
         <button type="button" aria-label="Close score breakdown" onClick={() => dialog.current.close()}>
           <X size={21} aria-hidden="true" />
@@ -124,7 +139,7 @@ function ProfileLink({ row, onProfile, children }) {
 }
 
 function Standing({ row, owned, onSelect, onProfile }) {
-  const { place, character, name, portrait, belt, stripes, matches, wins } = row;
+  const { place, primaryName, secondaryName, portrait, belt, stripes, matches, wins } = row;
   return (
     <tr data-place={place} data-mine={Boolean(owned)} data-active={owned?.active}>
       <td><span className="leaderboard-place">{place ? number(place) : '—'}</span></td>
@@ -132,10 +147,10 @@ function Standing({ row, owned, onSelect, onProfile }) {
         <ProfileLink row={row} onProfile={onProfile}>
           <FighterFace key={JSON.stringify(portrait)} portrait={portrait} />
           <span>
-            <bdi className="leaderboard-name">{character || 'No fighter selected'}</bdi>
+            <bdi className="leaderboard-name">{primaryName}</bdi>
             {owned && <span className="leaderboard-you">{owned.active ? 'Active' : 'Yours'}</span>}
             {!place ? <span className="leaderboard-player">Unranked</span>
-              : name && <bdi className="leaderboard-player">{name}</bdi>}
+              : secondaryName && <bdi className="leaderboard-player">{secondaryName}</bdi>}
             <small className="leaderboard-compact">
               <CurrentRank belt={belt} stripes={stripes} />
               {number(matches)} {matches === 1 ? 'match' : 'matches'} · {number(wins)} {wins === 1 ? 'win' : 'wins'}
@@ -159,7 +174,7 @@ function StandingsTable({ title, rows, owned, busy, onSelect, onProfile }) {
       <thead>
         <tr>
           <th scope="col" aria-label="Place">#</th>
-          <th scope="col">Fighter / Player</th>
+          <th scope="col">Player / Fighter</th>
           <th scope="col" className="leaderboard-detail">Current rank</th>
           <th scope="col" className="leaderboard-detail">Matches</th>
           <th scope="col" className="leaderboard-detail">Wins</th>
@@ -226,7 +241,7 @@ function ScoringGuide({ weights: w }) {
   );
 }
 
-export function Leaderboard({ token, syncStatus, version }) {
+export function Leaderboard({ token, username, syncStatus, version }) {
   const [board, setBoard] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [selection, setSelection] = useState(null);
@@ -238,9 +253,12 @@ export function Leaderboard({ token, syncStatus, version }) {
 
   useEffect(() => {
     const resume = () => { if (!document.hidden) refresh(); };
+    // Pick up other players' edits on a leaderboard left open.
+    const timer = window.setInterval(resume, 60000);
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('online', resume);
     return () => {
+      window.clearInterval(timer);
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('online', resume);
     };
@@ -251,7 +269,10 @@ export function Leaderboard({ token, syncStatus, version }) {
     setBusy(true);
     setError(false);
     accountRequest('leaderboard', {}, token).then(result => {
-      if (!cancelled) setBoard(result);
+      if (!cancelled) setBoard({
+        ...result, leaders: result.leaders.map(displayStanding),
+        self: result.self && displayStanding(result.self),
+      });
     }).catch(() => {
       if (!cancelled) setError(true);
     }).finally(() => {
@@ -277,7 +298,7 @@ export function Leaderboard({ token, syncStatus, version }) {
         <Trophy size={26} aria-hidden="true" />
         <div>
           <h2 id="leaderboard-title">Top 5 fighters</h2>
-          {self ? <p>Active fighter {self.profile
+          {self ? <p>{username && <><strong><bdi>{username}</bdi></strong> · </>}Active fighter {self.profile
             ? <button type="button" className="leaderboard-profile-summary" aria-haspopup="dialog"
                 onClick={() => openProfile(self)}><bdi>{self.character}</bdi></button>
             : <strong><bdi>{self.character}</bdi></strong>} · {self.place ? '#' + number(self.place) : 'Unranked'} · <ScoreButton row={self} onSelect={inspect} inline /></p>

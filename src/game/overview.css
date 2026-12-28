@@ -47,6 +47,12 @@
   color: var(--jq-gold-hi);
   letter-spacing: .18em !important;
 }
+.app-shell.jq-game .dashboard-kicker bdi {
+  text-transform: none;
+  letter-spacing: .035em;
+  font-size: 1.25em;
+  overflow-wrap: anywhere;
+}
 .app-shell.jq-game .hero-content .dashboard-kicker::before {
   width: 1.5rem;
   background: repeating-linear-gradient(90deg, #ffcf77 0 22%, transparent 22% 33.33%);
@@ -461,6 +467,7 @@
   .app-shell.jq-game .hero-content h1 { font-size: min(10.5cqw, 3rem); }
   .app-shell.jq-game .hero-content h1 span { display: block; }
   .app-shell.jq-game .hero-content .dashboard-kicker { font-size: min(3.6cqw, .9rem); }
+  .app-shell.jq-game .dashboard-kicker:has(bdi) { max-width: 58%; }
   .app-shell.jq-game .hero-content p { display: none; }
   @media (max-width: 520px) {
     .app-shell.jq-game .mode-card .mode-mark { display: none; }

@@ -248,7 +248,7 @@ export default function PlayerAccount({ account, Modal }) {
             </label>
             <small id="account-name-hint">
               {!user.username && visibility !== 'username' && 'A username is optional. '}
-              {usernameHint} Your new username becomes your login.
+              {usernameHint} Your new username appears on Overview and becomes your login.
               {user.email && ' You can still log in with your email.'}</small>
             {changingName && <label>Current password
               <input type="password" name="current" autoComplete="current-password" required disabled={pending} />
@@ -260,7 +260,7 @@ export default function PlayerAccount({ account, Modal }) {
                 {user.email && <option value="email">Fighter and email address</option>}
               </select>
             </label>
-            <small>This setting applies to your fighters in the top 10. Anyone can view the top {leaderboardSize} fighters’ characters, ranks, stats, scores and learned and mastered techniques.</small>
+            <small>Choose “Fighter and username” to show your username first in the top 10. Anyone can view the top {leaderboardSize} fighters’ characters, ranks, stats, scores and learned and mastered techniques.</small>
             {showEmail && <>
               <p className="account-public-warning">Anyone visiting JiuQuest will see {user.email} alongside each of your fighters in the top 10.</p>
               {user.visibility !== 'email' && <label className="account-public-confirm">

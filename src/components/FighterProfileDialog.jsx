@@ -32,7 +32,7 @@ export default function FighterProfileDialog({ row, rank, score, onClose }) {
     if (!dialog.current.open) dialog.current.showModal();
   }, []);
 
-  const { character, place, name, portrait, belt, matches, wins, profile } = row;
+  const { character, place, primaryName, secondaryName, portrait, belt, matches, wins, profile } = row;
   const { giTop, giPants, emblem, cleanReps, techniques } = profile;
   const fighter = { ...portrait, name: character, giTop, giPants, emblem };
   // Use the curriculum for display names. A mastered move counts toward
@@ -54,8 +54,8 @@ export default function FighterProfileDialog({ row, rank, score, onClose }) {
       <div className="fighter-profile-header">
         <div id="fighter-profile-title">
           <span>Fighter profile · {place ? '#' + number(place) : 'Unranked'}</span>
-          <bdi>{character}</bdi>
-          {name && place && <bdi className="fighter-profile-player">{name}</bdi>}
+          <bdi>{primaryName}</bdi>
+          {secondaryName && <bdi className="fighter-profile-player">{secondaryName}</bdi>}
         </div>
         <button type="button" aria-label="Close fighter profile" onClick={() => dialog.current.close()}>
           <X size={21} aria-hidden="true" />

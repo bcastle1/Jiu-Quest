@@ -30,6 +30,11 @@ function guestEdited(guest) {
   return comparable(guest) !== comparable(original);
 }
 
+function updatedProfile(session, user) {
+  // Drop the old standings (including any previously shared name) on a profile change.
+  return { ...session, user, profileRevision: (session.profileRevision ?? 0) + 1 };
+}
+
 export function usePlayerAccount() {
   const [enabled, setEnabled] = useState(false);
   const [emailPaused, setEmailPaused] = useState(true);
@@ -111,7 +116,7 @@ export function usePlayerAccount() {
         if (latest.version > queue.version) enter({ ...latest, token }, false);
         else if (latest.user.username !== user.username || latest.user.visibility !== user.visibility || latest.user.email !== user.email) {
           // Account details can change on another device without a roster save.
-          setSession(current => current === session ? { ...current, user: latest.user } : current);
+          setSession(current => current === session ? updatedProfile(current, latest.user) : current);
         }
       } catch (error) {
         if (active.current === queue && error.status === 401) leave(error.message);
@@ -138,7 +143,7 @@ export function usePlayerAccount() {
     const { user } = await accountRequest(action, body, session.token);
     if (user?.id !== session.user.id) throw new Error('Couldn’t verify this account update. Please log in again.');
     setSession(current => current?.queue === session.queue
-      ? { ...current, user, profileRevision: (current.profileRevision ?? 0) + 1 }
+      ? updatedProfile(current, user)
       : current);
   }
 
