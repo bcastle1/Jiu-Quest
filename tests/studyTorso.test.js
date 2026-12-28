@@ -152,10 +152,33 @@ test('both orbit athletes wear the same jacket, belt and trousers as the Unreal 
   for (const [name, data] of [['GiJacket', jacket], ['Belt', load(assets.belt)], ['GiPantsMesh', load(assets.pants)]]) {
     for (const role of ['Upper', 'Lower']) {
       const node = doc.nodes.find(n => n.name === role + name);
-      const index = doc.meshes[node.mesh].primitives[0].attributes.POSITION;
+      const primitive = doc.meshes[node.mesh].primitives[0];
+      const index = primitive.attributes.POSITION;
       const accessor = doc.accessors[index], view = doc.bufferViews[accessor.bufferView];
       const start = offset + (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
-      assert.equal(accessor.count, data.readUInt32LE(0));
+      const vertices = data.readUInt32LE(0);
+      if (name === 'Belt') {
+        // The study splits the panel edge at export, the orbit at draw time.
+        // All corners must still follow the original surface and skeleton.
+        const indices = doc.accessors[primitive.indices];
+        const first = offset + (doc.bufferViews[indices.bufferView].byteOffset ?? 0) + (indices.byteOffset ?? 0);
+        assert.equal(indices.componentType, 5123);
+        assert.equal(indices.count, data.readUInt32LE(4));
+        const used = new Set();
+        for (let corner = 0; corner < indices.count; corner++) {
+          const source = bytes.readUInt16LE(first + corner*2);
+          const target = data.readUInt32LE(8 + vertices*52 + corner*4);
+          used.add(target);
+          if (target === source) continue;
+          assert.ok(target >= accessor.count && target < vertices);
+          const a = 8 + source*52, b = 8 + target*52;
+          assert.deepEqual(data.subarray(a, a+24), data.subarray(b, b+24), 'position and normal');
+          assert.deepEqual(data.subarray(a+28, a+52), data.subarray(b+28, b+52), 'joints and weights');
+          assert.equal(data[a+27], 255);
+          assert.equal(data[b+27], 254);
+        }
+        assert.equal(used.size, vertices);
+      } else assert.equal(accessor.count, vertices);
       let checked = 0;
       for (let i = 0; i < accessor.count; i++) {
         const at = 8 + 52*i, height = data.readFloatLE(at+8);

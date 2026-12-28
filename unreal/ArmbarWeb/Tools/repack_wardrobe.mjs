@@ -8,7 +8,8 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fitShavedCrown } from '../../../src/unreal/studyPlayer.js';
-import { onRankBar } from '../../../src/unreal/studyBelt.js';
+import { gunzipSync } from 'node:zlib';
+import assets from '../../../src/unreal/studyAssets.json' with { type: 'json' };
 
 const pak = 'ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak';
 const wardrobe = 'ArmbarWeb/Content/Playback/Wardrobe/';
@@ -47,17 +48,6 @@ export function shave(data) {
   return data;
 }
 
-function rankBar(data) {
-  const count = vertexCount(data);
-  // This engine always loads a shared belt, then adds 0–4 ivory stripes.
-  // Alpha 254 exempts the dark backing from the belt's rank color.
-  for (let i = 0; i < count; i++) {
-    const p = 8 + i * 52;
-    if (onRankBar(data.readFloatLE(p), data.readFloatLE(p + 8))) data.set([18, 18, 18, 254], p + 24);
-  }
-  return data;
-}
-
 export function viewerWardrobe(output) {
   const folder = mkdtempSync(join(tmpdir(), 'JQWardrobe-'));
   const executable = join(process.env.UE_ROOT || join(homedir(), 'Epic Games/UE_5.9'), 'Engine/Binaries/Win64/UnrealPak.exe');
@@ -78,7 +68,13 @@ export function viewerWardrobe(output) {
     if (!key.startsWith(wardrobe)) continue;
     const name = key.slice(wardrobe.length);
     if (/^(face|beard)-shaved-/.test(name)) continue;
-    if (name === 'belt.part') edits.set(name, rankBar(readFileSync(path)));
+    // Use the same split seam as the inline player. Recoloring the
+    // shared vertices in the original belt would restore the gradient.
+    if (name === 'belt.part') {
+      const belt = gunzipSync(readFileSync(new URL('../../../public/assets/study-cast/' + assets.belt, import.meta.url)));
+      vertexCount(belt);
+      edits.set(name, belt);
+    }
     if (name.startsWith('face-')) edits.set(name.replace('face-', 'face-shaved-'), shave(readFileSync(path)));
     // Beard selection in the engine includes the face id in the filename.
     if (name.startsWith('beard-')) edits.set(name.replace('beard-', 'beard-shaved-'), readFileSync(path));

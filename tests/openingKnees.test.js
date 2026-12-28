@@ -64,33 +64,44 @@ test('the opening keeps a black panel on both Gus’s striped belt and a new pur
   }
   const { color, position } = scene.getObjectByName('LowerBelt').geometry.attributes;
   const purple = scene.getObjectByName('UpperBelt').geometry.attributes.color;
-  let bar = 0;
-  for (let i = 0; i < position.count; i++) {
-    if (position.getX(i) > 0 && position.getY(i) < .845) {
-      for (const cloth of [color, purple]) {
-        assert.ok(cloth.getX(i) < .02 && cloth.getY(i) < .02 && cloth.getZ(i) < .02);
+  let bar = 0, edge = 0;
+  for (let i = 0; i < position.count; i += 3) {
+    const face = [i, i+1, i+2];
+    const below = face.filter(j => position.getX(j) > 0 && position.getY(j) < .845).length;
+    if (below === 3) bar++;
+    else if (below) edge++;
+    for (const j of face) {
+      if (below === 3) {
+        for (const cloth of [color, purple]) {
+          assert.ok(cloth.getX(j) < .02 && cloth.getY(j) < .02 && cloth.getZ(j) < .02);
+        }
+      } else {
+        assert.ok(color.getX(j) > .9);
+        assert.ok(purple.getZ(j) > .9 && purple.getY(j) < .1);
       }
-      bar++;
-    } else {
-      assert.ok(color.getX(i) > .9);
-      assert.ok(purple.getZ(i) > .9 && purple.getY(i) < .1);
     }
   }
-  assert.ok(bar > 50);
+  assert.ok(bar > 50 && edge > 0);
 });
 
 test('the shared study belt always carries its own untinted black panel under the four tape slots', () => {
   const belt = load('belt');
-  let panel = 0;
-  for (let i = 0; i < belt.readUInt32LE(0); i++) {
-    const p = 8 + 52*i;
-    const onPanel = onRankBar(belt.readFloatLE(p), belt.readFloatLE(p + 8));
-    if (onPanel) {
-      assert.deepEqual([...belt.subarray(p+24, p+28)], [18, 18, 18, 254]);
-      panel++;
-    } else assert.equal(belt[p+27], 255);
+  const start = 8 + 52 * belt.readUInt32LE(0);
+  let panel = 0, edge = 0;
+  for (let i = start; i < belt.length; i += 12) {
+    const face = [i, i+4, i+8].map(j => 8 + 52 * belt.readUInt32LE(j));
+    const below = face.filter(p => onRankBar(belt.readFloatLE(p), belt.readFloatLE(p+8))).length;
+    if (below === 3) panel++;
+    else if (below) edge++;
+    for (const p of face) {
+      if (below === 3) assert.deepEqual([...belt.subarray(p+24, p+28)], [18, 18, 18, 254]);
+      else {
+        assert.equal(belt[p+27], 255, 'every corner of a cloth face takes the rank color');
+        assert.ok(belt[p+24] > 90, 'no baked black left on the cloth edge');
+      }
+    }
   }
-  assert.ok(panel > 50);
+  assert.ok(panel > 50 && edge > 0);
   for (let stripe = 1; stripe <= 4; stripe++) {
     const tape = load('stripe-' + stripe);
     for (let i = 0; i < tape.readUInt32LE(0); i++) {

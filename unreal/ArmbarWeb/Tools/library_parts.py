@@ -96,6 +96,25 @@ def publish(name, data):
     return filename
 
 
+def fit_rank_panel(v, tri):
+    """Give the black panel its own edge without changing the skinned surface."""
+    # The positive-X tail carries the tape. As in the legacy GLBs, the
+    # last row of cloth faces ends exactly where the first panel row starts.
+    below = (v["position"][:, 0] > 0) & (v["position"][:, 2] < 84.5)
+    faces = tri.reshape(-1, 3).copy()
+    panel = below[faces].all(axis=1)
+    # Shared colors would interpolate across a whole strip of cloth. Copy
+    # only the shared vertices, including normals, joints and skin weights.
+    seam = np.intersect1d(faces[panel], faces[~panel])
+    remap = np.arange(len(v), dtype=tri.dtype)
+    remap[seam] = len(v) + np.arange(len(seam))
+    faces[panel] = remap[faces[panel]]
+    v = np.concatenate((v, v[seam]))
+    # Alpha 254 keeps the black backing opaque and exempt from rank tint.
+    v["rgba"][faces[panel]] = (18, 18, 18, 254)
+    return v, faces.ravel()
+
+
 def build_wardrobe(rig, inventory, *, grip_surfaces=None):
     DIR.mkdir(parents=True, exist_ok=True)
     PUBLIC.mkdir(parents=True, exist_ok=True)
@@ -157,11 +176,7 @@ def build_wardrobe(rig, inventory, *, grip_surfaces=None):
                 v = v.copy()  # Preserve the framing sample.
             fit_torso(name, v["position"], v["normal"], tri)
             if name == "belt":
-                # The positive-X tail carries a permanent black panel beneath
-                # the separate stripe meshes. Alpha 254 keeps the fabric opaque
-                # but exempts it from belt tinting in both wardrobe readers.
-                panel = (v["position"][:, 0] > 0) & (v["position"][:, 2] < 84.5)
-                v["rgba"][panel] = (18, 18, 18, 254)
+                v, tri = fit_rank_panel(v, tri)
             if name == "pants":
                 fit_trousers(v["position"], v["normal"], v["rgba"])
             data = struct.pack("<II", len(v), len(tri)) + v.tobytes() + tri.tobytes()
