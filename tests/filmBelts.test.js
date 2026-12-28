@@ -37,6 +37,63 @@ test('each tape position uses its own wearer, including over previously recorded
   assert.throws(() => filmBeltPainter(bytes, 2, {}, {}), /frames/);
 });
 
+// The sample colours are from the top and bottom edges of the original
+// navy athlete's wrap in the Double Leg Takedown poster.
+function renderEdge(belt, { recorded = [60,14,125], gi = [0,4,44], role = 1 } = {}) {
+  const width = 19, height = 5;
+  const data = new Uint8ClampedArray(width * height * 4);
+  const at = (x, y = 2) => 4 * (y * width + x);
+  const read = (x, y) => [...data.slice(at(x,y), at(x,y) + 3)];
+  for (let p = 0; p < data.length; p += 4) data.set([...gi,255], p);
+  for (const x of [7, 8, 9, 10]) data.set(recorded, at(x));
+  for (const x of [2, 3, 6]) data.set([27,0,91], at(x));
+  data.set([183,122,81], at(11,1)); // hand crossing the end
+  data.set([16,18,22], at(11));
+  const samples = [1,75,75,1,115,127].map(byte => byte | (role << 7));
+  const bytes = Uint8Array.from([8,0,0,0, 20,0,0,0, 7,0,2,0,6,0, ...samples]);
+  const rank = { belt, stripes:1 }, other = { belt:'black', stripes:0 };
+  const paint = filmBeltPainter(bytes, 1, role ? other : rank, role ? rank : other);
+  paint({
+    canvas:{width,height},
+    getImageData(x,y,w,h) {
+      assert.deepEqual([x,y,w,h], [0,0,width,height]);
+      return {data,width,height};
+    },
+    putImageData() {},
+  }, 0);
+  return read;
+}
+
+test('recorded dye is removed from partial coverage and adjacent chroma without expanding the belt', () => {
+  const read = renderEdge('brown');
+  const brightness = ([r,g,b]) => (r*77 + g*150 + b*29) / 256;
+  for (const x of [3,6]) {
+    const [r,g,b] = read(x);
+    assert.ok(b > g && g >= r, 'navy jacket remains navy');
+    assert.ok(Math.abs(brightness(read(x)) - brightness([27,0,91])) < 1);
+  }
+  assert.deepEqual(read(2), [27,0,91], 'outside the four-pixel boundary');
+  assert.deepEqual(read(7,1), [0,4,44]);
+  assert.deepEqual(read(11,1), [183,122,81]);
+  assert.deepEqual(read(11), [248,244,233]);
+  assert.deepEqual(read(12), [16,18,22]);
+  for (const x of [7,10]) {
+    const [r,g,b] = read(x);
+    assert.ok(Math.min(r,b) - g < 5 && r > 20, 'the edge stays blended without a violet outline');
+  }
+  const purple = renderEdge('purple');
+  for (const x of [7,8,9,10]) {
+    const [r,g,b] = purple(x);
+    assert.ok(b > r && r > g, 'an earned purple belt retains its dye to the edge');
+  }
+});
+
+test('replacing a filmed black wrap blends once against light fabric', () => {
+  const read = renderEdge('white', { recorded:[8,9,12], gi:[200,200,200], role:0 });
+  const cloth = read(8);
+  assert.deepEqual(read(7), Array.from(new Uint8ClampedArray(cloth.map(c => (200+c)/2))));
+});
+
 test('every film uses registered fabric inside its own frames and camera bounds', () => {
   const views = pairedStudies.flatMap(({ slug, takes }) => takes.map(clip => {
     const name = slug + '-' + clip.performerSide;

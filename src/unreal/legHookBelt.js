@@ -173,6 +173,19 @@ function tint(material, x, y) {
   return stripe >= 0 && stripe < count * 10 && stripe % 10 < 6 ? tape : black;
 }
 
+// A weak blue edge must touch a strongly saturated part of the belt.
+// Test the untouched source so the result does not depend on scan order.
+function nearBelt(source, x, y, width, height) {
+  for (let j = Math.max(0, y - 3); j <= Math.min(y + 3, height - 1); j++) {
+    for (let i = Math.max(0, x - 3); i <= Math.min(x + 3, width - 1); i++) {
+      const p = 4 * (j * width + i);
+      const r = source[p], g = source[p+1], b = source[p+2];
+      if (b - r > 65 && b - g > 32 && g - r > 10) return true;
+    }
+  }
+  return false;
+}
+
 export function paintLegHookBelts(ctx, frame, playerRank, opponentRank) {
   const bounds = belts[frame];
   if (!bounds) return;
@@ -180,22 +193,28 @@ export function paintLegHookBelts(ctx, frame, playerRank, opponentRank) {
   const left = Math.min(wx, nx), top = Math.min(wy, ny);
   const pixels = ctx.getImageData(left, top, Math.max(wr, nr) - left, Math.max(wb, nb) - top);
   const { data, width, height } = pixels;
+  const source = data.slice();
   const player = fabric(playerRank, white[frame]);
   const opponent = fabric(opponentRank, navy[frame]);
   for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
     const x = i + left, y = j + top;
     const inWhite = x >= wx && x < wr && y >= wy && y < wb && x + y >= seam;
     const inNavy = x >= nx && x < nr && y >= ny && y < nb;
-    if (!inWhite && !inNavy) continue;
     const p = (j * width + i) * 4;
     const r = data[p], g = data[p + 1], b = data[p + 2];
     // Keep hands, jacket folds and the dark navy gi in front of the belt.
-    // Use the original blue pigment to recover the fabric's shading.
-    const coverage = Math.min(1, (b - 55) / 19, (b - r - 46) / 24, (b - g - 24) / 16, (g - r - 6) / 10);
-    if (coverage <= 0) continue;
+    if (b - r < 9 || b - g < 4 || g < r - 2 || (!inWhite && b < 53)) continue;
+    const key = Math.min(1, (b - 55) / 19, (b - r - 46) / 24, (b - g - 24) / 16, (g - r - 6) / 10);
+    if ((key <= 0 || (!inWhite && !inNavy)) && !nearBelt(source, i, j, width, height)) continue;
+    // The video shares chroma across pixels. Blend edge dye against the
+    // filmed brightness, never against the old blue pigment. On neighboring
+    // jacket pixels restore only the brightness, without extending the dye.
     const color = tint(inWhite ? player : opponent, x, y);
     const shade = Math.min(1, .22 + (b - .67 * r) / 200);
-    for (let c = 0; c < 3; c++) data[p+c] += (color[c] * shade - data[p+c]) * coverage;
+    const luma = .30 * r + .59 * g + .11 * b;
+    const coverage = inWhite || inNavy
+      ? Math.max(key, 0, Math.min(1, (b - r - 22) / 43, (b - 40) / 32, (185 - luma) / 90)) : 0;
+    for (let c = 0; c < 3; c++) data[p+c] = luma + (color[c] * shade - luma) * coverage;
   }
   ctx.putImageData(pixels, left, top);
 }

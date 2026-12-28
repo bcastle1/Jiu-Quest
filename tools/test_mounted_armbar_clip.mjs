@@ -529,7 +529,7 @@ async function verifyStudyFallback() {
     await seekPausedFrame(stage, frame, FILM.fps);
     await stage.locator(`canvas.technique-face-canvas[data-frame="${frame}"]`).waitFor();
     const runs = await clothRuns('straight-armlock-mount-fighter', frame);
-    const { changed, offSkin, belt } = await tint.evaluate((canvas, runs) => {
+    const { changed, offSkin, belt, haloErrors } = await tint.evaluate((canvas, runs) => {
       const video = canvas.closest('.unreal-clip-viewport').querySelector('video');
       const { width, height } = canvas;
       const raw = document.createElement('canvas');
@@ -540,19 +540,31 @@ async function verifyStudyFallback() {
       const before = ctx.getImageData(0, 0, width, height).data;
       const after = canvas.getContext('2d').getImageData(0, 0, width, height).data;
       const cloth = new Uint8Array(width * height);
+      for (const [x, y, count] of runs) {
+        for (let r = Math.max(0, y-4); r <= Math.min(height-1, y+4); r++) {
+          cloth.fill(2, r * width + Math.max(0, x-4), r * width + Math.min(width, x+count+4));
+        }
+      }
       for (const [x, y, count] of runs) cloth.fill(1, y * width + x, y * width + x + count);
-      let changed = 0, offSkin = 0, belt = 0;
+      const violet = (pixels, i) => Math.min(pixels[i], pixels[i+2]) - pixels[i+1];
+      const luma = (pixels, i) => .3 * pixels[i] + .59 * pixels[i+1] + .11 * pixels[i+2];
+      let changed = 0, offSkin = 0, belt = 0, haloErrors = 0;
       for (let i = 0; i < before.length; i += 4) {
+        if (cloth[i / 4] === 2 && violet(before,i) >= 5) {
+          if (violet(after,i) >= 5 || Math.abs(luma(before,i) - luma(after,i)) > 2) haloErrors++;
+          continue;
+        }
         if (Math.abs(before[i] - after[i]) < 8) continue;
-        if (cloth[i / 4]) { belt++; continue; }
+        if (cloth[i / 4] === 1) { belt++; continue; }
         changed++;
         if (before[i] <= before[i+1] || before[i] <= before[i+2]) offSkin++;
       }
-      return { changed, offSkin, belt };
+      return { changed, offSkin, belt, haloErrors };
     }, runs);
     assert.ok(belt > 0, 'The registered belt follows the fighter at frame ' + frame);
     assert.ok(changed > 100, 'The selected skin tone changes visible pixels at frame ' + frame);
-    assert.equal(offSkin, 0, 'The gi and mat retain their recorded colors');
+    assert.equal(haloErrors, 0, 'Restoring the gi edge removes the recorded purple while preserving brightness');
+    assert.equal(offSkin, 0, 'The rest of the gi and mat retain their recorded colors');
   }
   page.off('request', recordTrack);
   assert.deepEqual(tracks, ['/assets/clip-face-tracks/skin-study-straight-armlock-mount-fighter.png']);

@@ -9,7 +9,11 @@ function paint(frame, stripes = 0, source = [4, 43, 108]) {
   const ctx = {
     getImageData(left, top, width, height) {
       const data = new Uint8ClampedArray(width * height * 4);
-      for (let p = 0; p < data.length; p += 4) data.set([...source, 255], p);
+      for (let p = 0; p < data.length; p += 4) {
+        const pixel = typeof source === 'function'
+          ? source(left + (p / 4) % width, top + Math.floor(p / 4 / width)) : source;
+        data.set([...pixel, 255], p);
+      }
       return { data, width, height };
     },
     putImageData({ data, width }, left, top) {
@@ -57,4 +61,24 @@ test('Leg Hook preserves an occluding hand, both jackets and the mat', () => {
     assert.deepEqual(read(844, 324), source);
     assert.deepEqual(read(786, 297), source);
   }
+});
+
+test('Leg Hook removes old blue from mixed edge pixels only beside the belt', () => {
+  // Samples from the decoded opening at the top and underside of the wrap.
+  const jacket = [145, 143, 139], navy = [8, 19, 48], edge = [130, 145, 163];
+  const read = paint(0, 0, (x, y) => {
+    if (x === 730) return ({
+      275: edge, 282: edge, 284: [4, 43, 108], 292: [8, 36, 88], 294: [0, 13, 34],
+    })[y] ?? jacket;
+    if (x === 820) return ({ 264: [0, 34, 89], 265: [4, 43, 98], 266: [0, 21, 60] })[y] ?? navy;
+    return jacket;
+  });
+  assert.deepEqual(read(730, 275), edge, 'isolated blue-gray fabric is untouched');
+  assert.deepEqual(read(730, 283), jacket);
+  assert.deepEqual(read(730, 294), [11, 11, 11], 'the shadow stays dark without the old blue');
+  assert.deepEqual(read(820, 263), navy);
+  const [r, g, b] = read(730, 282);
+  assert.ok(b > r && r > g, 'the mixed player edge uses purple');
+  const [red, green, blue] = read(820, 266);
+  assert.ok(red > green && green > blue, 'the rival edge uses brown');
 });

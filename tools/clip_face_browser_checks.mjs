@@ -27,7 +27,7 @@ export async function clothRuns(name, frame) {
 // The older Leg Hook plate has solid blue garments at the two waists.
 // Independently measured windows enclose the visible wraps and hanging ends.
 const legHookWindows = {
-  0: [[710, 260, 775, 298], [768, 250, 860, 290]],
+  0: [[710, 260, 775, 298], [766, 250, 860, 290]],
   48: [[754, 258, 834, 323], [835, 258, 926, 347]],
   90: [[698, 360, 800, 424], [682, 431, 706, 454]],
 };
@@ -69,7 +69,7 @@ export async function assertPlayerPixels(stage, { face, frame, center, radius, p
     const cloth = new Uint8Array(width * height);
     for (const [x, y, count] of sample.runs) cloth.fill(1, y * width + x, y * width + x + count);
     let inside = 0, outside = 0, protectedChanges = 0, bodyChanges = 0;
-    let white = 0, brown = 0, panel = 0;
+    let white = 0, brown = 0, panel = 0, edges = 0;
     let hash = 2166136261;
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
@@ -83,6 +83,13 @@ export async function assertPlayerPixels(stage, { face, frame, center, radius, p
         if (sample.windows && differ >= 10) {
           const role = sample.windows.findIndex(([l,t,r,b]) => x >= l && x <= r && y >= t && y <= b);
           const blue = fitted[j+2];
+          // Weak blue on a mixed boundary must resolve to the white/brown
+          // ranks in this fixture or to a neutral shadow on the jacket.
+          if (role !== -1 && blue >= fitted[j] + 9 && blue >= fitted[j+1] + 4 && blue <= fitted[j] + 46
+              && out[j+2] <= out[j] + 7 && out[j+2] <= out[j+1] + 4) {
+            edges++;
+            continue;
+          }
           if (role !== -1 && blue > fitted[j] + 40 && blue > fitted[j+1] + 20) {
             if (role === 0 && out[j] > 120 && Math.abs(out[j+2] - out[j]) < 18) white++;
             if (role === 1 && out[j] > out[j+1] + 18 && out[j+1] > out[j+2] + 15) brown++;
@@ -95,9 +102,10 @@ export async function assertPlayerPixels(stage, { face, frame, center, radius, p
         if (near) inside++; else outside++;
       }
     }
-    return { inside, outside, protectedChanges, bodyChanges, white, brown, panel, hash: hash >>> 0 };
+    return { inside, outside, protectedChanges, bodyChanges, white, brown, panel, edges, hash: hash >>> 0 };
   }, { center, radius, poster, preserved, bodyPatch, runs, windows });
   if (windows) {
+    assert.ok(result.edges > 10, 'The original blue fringe is removed at Leg Hook belt boundaries');
     assert.ok(result.white >= 250, 'The player wears the saved white belt');
     assert.ok(result.brown >= (frame === 90 ? 5 : 250), 'The rival wears the saved brown belt');
     if (frame === 48) assert.ok(result.panel >= 20, 'The visible rival belt end carries a black panel');
