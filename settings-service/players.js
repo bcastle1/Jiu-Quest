@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { origins, signedIn } from './handler.js';
 import { hasPlayerMailer, sendAddressCode, sendPlayerMail } from './playerMail.js';
-import { leaderboardStats, validRecord } from './leaderboard.js';
+import { leaderboardStats, validRecord, withPortrait } from './leaderboard.js';
 import { storedLeaderboardWeights } from '../src/leaderboardWeights.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -145,7 +145,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         const weights = storedLeaderboardWeights(snapshot);
         const { leaders, self } = await rpc(action, { weights, ...(token && { hash: digest(token) }) });
         if (!Array.isArray(leaders) || leaders.length > 10) return reply(503);
-        return reply(200, { leaders, self: self ?? null, weights });
+        return reply(200, { leaders: leaders.map(withPortrait), self: self ? withPortrait(self) : null, weights });
       }
       if (action === 'admin-add' || (action === 'register' && input.username !== undefined)) {
         const email = usernameAddress(input.username);

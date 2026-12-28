@@ -40,6 +40,8 @@ async function upgrade() {
     await sql.unsafe(readFileSync('leaderboard.sql', 'utf8')).simple();
     stage = 'account settings migration';
     await sql.unsafe(readFileSync('account.sql', 'utf8')).simple();
+    stage = 'leaderboard portraits';
+    await sql.unsafe(readFileSync('portraits.sql', 'utf8')).simple();
     stage = 'historical scores';
     // Recalculate in small batches without touching progress or logging a
     // roster. A newer live save wins if a player trains during this build.
@@ -141,7 +143,8 @@ async function upgrade() {
         await call('save', { version: 0, progress }, token);
         const self = async () => (await call('leaderboard', {}, token)).self;
         const first = await self();
-        check(first.score === 0 && first.character === 'Gus' && first.name === (byEmail ? null : original));
+        check(first.score === 0 && first.character === 'Gus' && first.name === (byEmail ? null : original)
+          && first.portrait.athleteFace === 'dean' && first.belt === 'white' && first.stripes === 1);
         stage = 'rename and sign in';
         await call('profile', { username, visibility: 'username', currentPassword: password }, token);
         const next = await call('login', { username, password });

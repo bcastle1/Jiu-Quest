@@ -1,4 +1,4 @@
--- Run after the three player migrations in an empty, isolated database.
+-- Run after the leaderboard portraits migration in an empty, isolated database.
 begin;
 set local plpgsql.check_asserts = on;
 
@@ -15,6 +15,8 @@ declare
   board jsonb := jsonb_build_object('weights', weights);
   boosted jsonb := jsonb_set(board, '{weights,legendary}', '2000');
   saved jsonb := '{"version":0,"progress":{"fighters":[{"name":"Test"}]}}';
+  champion_stats jsonb := '{"match":12,"win":5,"traditional":1,"rep":5,"learned":1,"stripe":4,"belt":1,
+    "rank":4,"activeRank":3,"character":"Ace","portrait":{"look":"unreal","athleteFace":"dean"}}';
   profile jsonb;
   result jsonb;
 begin
@@ -39,9 +41,8 @@ begin
   assert public.jq_game('save', rookie_session || saved ||
     '{"stats":{"match":1,"win":1,"legendary":1,"rank":2,"character":"Rook"}}'::jsonb)
     = '{"version":1}'::jsonb;
-  assert public.jq_game('save', champion_session || saved ||
-    '{"stats":{"match":12,"win":5,"traditional":1,"rep":5,"learned":1,"stripe":4,"belt":1,
-               "rank":4,"character":"Ace"}}'::jsonb) = '{"version":1}'::jsonb;
+  assert public.jq_game('save', champion_session || saved || jsonb_build_object('stats', champion_stats))
+    = '{"version":1}'::jsonb;
   assert public.jq_game('save', rookie_session ||
     '{"version":0,"progress":{},"stats":{"match":99999}}'::jsonb) = '{"conflict":true}'::jsonb;
   assert public.jq_game('session', rookie_session)->'progress' = saved->'progress';
@@ -61,10 +62,11 @@ begin
   assert result = jq.standings(weights, rookie_session->>'hash');
   assert jsonb_array_length(result->'leaders') = 10;
   assert result#>'{leaders,0}' = '{"place":1,"character":"Ace","name":null,"score":1190,
-    "belt":"blue","stripes":0,"matches":12,"wins":5}'::jsonb;
+    "portrait":{"look":"unreal","athleteFace":"dean"},"belt":"white","stripes":3,"matches":12,"wins":5}'::jsonb;
   assert result#>>'{leaders,1,score}' = '220' and result#>>'{leaders,9,score}' = '60';
   assert result#>>'{self,place}' = '12' and result#>>'{self,score}' = '35';
   assert result#>>'{self,stripes}' = '2' and result#>>'{self,character}' = 'Rook';
+  assert result#>'{self,portrait}' = 'null'::jsonb, 'legacy saves use the character fallback';
   assert public.jq_game('leaderboard', board)->'self' = 'null'::jsonb;
   assert position('@' in result::text) = 0;
 
@@ -72,6 +74,17 @@ begin
   result := public.jq_game('leaderboard', boosted || rookie_session);
   assert result->'self' = result#>'{leaders,0}' and result#>>'{self,score}' = '2025';
   assert public.jq_game('leaderboard', board)#>>'{leaders,0,character}' = 'Ace';
+
+  -- Changing the selected fighter changes the public picture and belt, not the account score.
+  champion_stats := champion_stats || '{"activeRank":4,"character":"Mira",
+    "portrait":{"look":"unreal","athleteFace":"tuya"}}'::jsonb;
+  assert public.jq_account('save', champion_session || saved ||
+    jsonb_build_object('version', 1, 'stats', champion_stats)) = '{"version":2}'::jsonb;
+  result := public.jq_account('leaderboard', board || champion_session);
+  assert result->'self' = result#>'{leaders,0}';
+  assert result#>>'{self,score}' = '1190' and result#>>'{self,character}' = 'Mira';
+  assert result#>>'{self,belt}' = 'blue' and result#>>'{self,stripes}' = '0';
+  assert result#>'{self,portrait}' = champion_stats->'portrait';
 
   -- Renaming changes lookup and the public label, never the internal login address.
   profile := rookie_session || '{"previous":"Rookie","username":"MatHero","visibility":"username"}'::jsonb;

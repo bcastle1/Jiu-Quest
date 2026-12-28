@@ -1,27 +1,71 @@
-import { useEffect, useState } from 'react';
-import { RefreshCw, Trophy } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { RefreshCw, Trophy, UserRound } from 'lucide-react';
 import { beltColors, beltLabels } from '../data/curriculum.js';
 import { accountRequest } from '../playerApi.js';
+import { athleteHeadPicture } from '../unreal/athleteHeads.js';
+import UnrealAthlete from './UnrealAthlete.jsx';
 import './Leaderboard.css';
 
 const number = new Intl.NumberFormat('en-US').format;
 const points = value => `${number(value)} ${value === 1 ? 'point' : 'points'}`;
 
+function FighterFace({ portrait }) {
+  const frame = useRef(null);
+  const [nearby, setNearby] = useState(false);
+  const picture = portrait && athleteHeadPicture(portrait);
+  const preset = picture && !picture.head && !picture.hair && !portrait.athleteSkinTone
+    && !portrait.athleteFacialHair && picture.base;
+  // A native face needs just the studio base. Defer the extra custom layers
+  // until the player scrolls near this row.
+  useEffect(() => {
+    if (!portrait || preset || nearby) return;
+    if (!window.IntersectionObserver) return setNearby(true);
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setNearby(true);
+    }, { rootMargin: '200px' });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, [portrait, preset, nearby]);
+  return (
+    <span ref={frame} className="mini-portrait leaderboard-face" aria-hidden="true">
+      <UserRound size={22} />
+      {preset ? <img src={preset} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />
+        : nearby && <UnrealAthlete fighter={portrait} />}
+    </span>
+  );
+}
+
+function CurrentRank({ belt, stripes }) {
+  return (
+    <span className="leaderboard-rank">
+      <span className="leaderboard-belt" aria-hidden="true" style={{ backgroundColor: beltColors[belt] }}>
+        <span>{Array.from({ length: stripes }, (_, n) => <i key={n} />)}</span>
+      </span>
+      <span>{beltLabels[belt]} · {stripes} {stripes === 1 ? 'stripe' : 'stripes'}</span>
+    </span>
+  );
+}
+
 function Standing({ row, mine }) {
-  const { place, character, name, belt, stripes, score, matches, wins } = row;
-  const rank = beltLabels[belt] + (stripes ? ` · ${stripes} ${stripes === 1 ? 'stripe' : 'stripes'}` : '');
+  const { place, character, name, portrait, belt, stripes, score, matches, wins } = row;
   return (
     <tr data-place={place} data-mine={mine}>
       <td><span className="leaderboard-place">{number(place)}</span></td>
       <th scope="row">
-        <bdi>{character || 'No fighter selected'}</bdi>{mine && <span className="leaderboard-you">You</span>}
-        {name && <bdi className="leaderboard-player">{name}</bdi>}
-        <small className="leaderboard-compact">
-          {rank}<br />{number(matches)} {matches === 1 ? 'match' : 'matches'} · {number(wins)} {wins === 1 ? 'win' : 'wins'}
-        </small>
+        <span className="leaderboard-fighter">
+          <FighterFace key={JSON.stringify(portrait)} portrait={portrait} />
+          <span>
+            <bdi>{character || 'No fighter selected'}</bdi>{mine && <span className="leaderboard-you">You</span>}
+            {name && <bdi className="leaderboard-player">{name}</bdi>}
+            <small className="leaderboard-compact">
+              <CurrentRank belt={belt} stripes={stripes} />
+              {number(matches)} {matches === 1 ? 'match' : 'matches'} · {number(wins)} {wins === 1 ? 'win' : 'wins'}
+            </small>
+          </span>
+        </span>
       </th>
       <td className="leaderboard-detail">
-        <span className="leaderboard-belt" style={{ background: beltColors[belt] }} />{rank}
+        <CurrentRank belt={belt} stripes={stripes} />
       </td>
       <td className="leaderboard-detail">{number(matches)}</td>
       <td className="leaderboard-detail">{number(wins)}</td>
@@ -113,7 +157,7 @@ export function Leaderboard({ token, syncStatus, version }) {
             <tr>
               <th scope="col" aria-label="Place">#</th>
               <th scope="col">Fighter / Player</th>
-              <th scope="col" className="leaderboard-detail">Best rank</th>
+              <th scope="col" className="leaderboard-detail">Current rank</th>
               <th scope="col" className="leaderboard-detail">Matches</th>
               <th scope="col" className="leaderboard-detail">Wins</th>
               <th scope="col">Score</th>

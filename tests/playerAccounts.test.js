@@ -5,6 +5,7 @@ import { settingsHandler } from '../settings-service/handler.js';
 import { playerHandler } from '../settings-service/players.js';
 import { createPlayer } from '../tools/create_player.mjs';
 import { leaderboardStats } from '../settings-service/leaderboard.js';
+import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
 
 const random = () => randomBytes(32).toString('hex');
@@ -369,7 +370,9 @@ test('public standings use published weights and only the session can identify t
   assert.deepEqual((await send('leaderboard', request)).body, { leaders: [], self: null, weights });
   assert.deepEqual(calls.at(-1).input, { weights });
   responses.leaderboard.self = self;
-  assert.deepEqual((await send('leaderboard', request, token)).body, { leaders: [], self, weights });
+  assert.deepEqual((await send('leaderboard', request, token)).body, {
+    leaders: [], self: { ...self, portrait: savedAthleteAppearance(gusAppearance) }, weights,
+  });
   assert.deepEqual(calls.at(-1).input, { weights, hash: digest(token) });
   assert.ok(!JSON.stringify(calls).includes(token));
   const { send: save, calls: writes } = fixture({ save: { version: 1 } });

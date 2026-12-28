@@ -1,6 +1,12 @@
 import { allMoves } from '../src/data/curriculum.js';
 import { BLUE_BELT_REQUIREMENT, starterCreditFor, starterCredits } from '../src/starterCredits.js';
 import { arenaModes } from '../src/arenaModes.js';
+import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
+
+// A confirmed player can appear before the first roster sync.
+export function withPortrait(row) {
+  return { ...row, portrait: savedAthleteAppearance(row.portrait ?? gusAppearance) };
+}
 
 const promotionMoves = allMoves.filter(move => move.belt === 'blue' && !move.preview);
 
@@ -32,13 +38,17 @@ export function leaderboardStats({ fighters, selectedFighterId }) {
     belt: 0, stripe: 0, rank: 0, character: 'Gus' };
   const best = new Map();
   for (const fighter of fighters) {
+    const rank = steps(fighter.progress);
     if (fighter.id === selectedFighterId) {
       // A fighter name must never accidentally opt a player into sharing an address.
       const name = fighter.name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim();
       stats.character = name && !name.includes('@') ? name : 'Challenger';
+      stats.activeRank = rank;
+      // Use the same closed set of appearance options as the roster. Never
+      // publish a saved fighter object, arbitrary image URL or account metadata.
+      stats.portrait = savedAthleteAppearance(fighter);
     }
     const credit = baseline(fighter);
-    const rank = steps(fighter.progress);
     stats.rank = Math.max(stats.rank, rank);
     stats.stripe = Math.max(stats.stripe, rank - steps(credit?.progress));
     if (rank === 4) stats.belt = 1;

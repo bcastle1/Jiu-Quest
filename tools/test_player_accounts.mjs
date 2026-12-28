@@ -6,6 +6,14 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { defaultLeaderboardWeights as weights } from '../src/leaderboardWeights.js';
 
+const portraits = [
+  { athleteFace: 'tuya' },
+  { athleteFace: 'dean', athleteHair: 'curly-fade', athleteHairStyled: true, athleteHairColor: 'brown',
+    athleteBeard: 'stubble', athleteFacialHair: 'stubble', athleteSkinTone: '#a86b4d' },
+  ...['omari', 'bruce', 'vivian', 'aoi', 'mateo', 'celeste', 'orlando', 'trey', 'cameron'].map(athleteFace => ({ athleteFace })),
+];
+const fighters = ['Mina', 'Gus', 'Leon', 'Marco', 'Rhea', 'Kira', 'Gus', 'Sora', 'Noah', 'Jay', 'Gus'];
+
 const server = await createServer({
   define: { 'import.meta.env.VITE_PLAYER_ACCOUNTS': JSON.stringify('true') },
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
@@ -46,8 +54,9 @@ try {
       if (body.action === 'status') return respond({ enabled: true, emailPaused: !mail, emailDelivery: mail });
       if (body.action === 'leaderboard') {
         const rows = Array.from({ length: 11 }, (_, index) => ({
-          place: index + 1, character: 'Gus', name: 'challenger' + index,
-          belt: 'white', stripes: 1, matches: 80 - index, wins: 40 - index, score: 1800 - index * 25,
+          place: index + 1, character: fighters[index], name: 'challenger' + (index + 1),
+          portrait: portraits[index], belt: index ? 'white' : 'blue', stripes: index % 4,
+          matches: 80 - index, wins: 40 - index, score: 1800 - index * 25,
         }));
         const self = rows[place - 1];
         if (registered) self.name = session.user[session.user.visibility] ?? null;
@@ -107,6 +116,23 @@ try {
     await board.locator('tbody').waitFor();
     assert.equal(await board.locator('tbody tr').count(), 10);
     assert.equal(await mine.count(), 0);
+    await board.scrollIntoViewIfNeeded();
+    const preset = board.locator('tr[data-place="1"] .leaderboard-face > img');
+    const custom = board.locator('tr[data-place="2"] .leaderboard-face');
+    await preset.evaluate(image => image.decode());
+    assert.ok((await preset.boundingBox()).width >= 40);
+    await custom.locator('.unreal-athlete.is-ready[data-head^="dean/"] .athlete-front-appearance[data-ready="true"]').waitFor();
+    assert.ok((await custom.boundingBox()).width >= 40);
+    const rank = number => board.locator('tr[data-place="' + number + '"] .leaderboard-rank:visible');
+    assert.equal(await rank(1).innerText(), 'Blue Belt · 0 stripes');
+    assert.equal(await rank(2).innerText(), 'White Belt · 1 stripe');
+    assert.equal(await rank(4).locator('.leaderboard-belt i').count(), 3);
+    if (process.env.JQ_LEADERBOARD_SHOTS) {
+      await page.setViewportSize({ width, height: 1500 });
+      await board.locator('.leaderboard-face > img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
+      await board.screenshot({ path: 'tmp/leaderboard-' + width + '.png', animations: 'disabled' });
+      await page.setViewportSize({ width, height: 800 });
+    }
     await board.getByText('How points work').click();
     await board.getByText(/on Legendary/).waitFor();
     assert.ok(await board.evaluate(node => node.scrollWidth <= node.clientWidth));

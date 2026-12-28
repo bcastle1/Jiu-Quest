@@ -4,7 +4,7 @@ import { leaderboardStats, validRecord } from '../settings-service/leaderboard.j
 import { defaultLeaderboardWeights as weights } from '../src/leaderboardWeights.js';
 import { moves } from '../src/data/curriculum.js';
 import {
-  clearedProgress, createFighter, getBeltStatus, loadState, withMatchResult,
+  clearedProgress, createFighter, getBeltStatus, loadState, savedAthleteAppearance, withMatchResult,
 } from '../src/storage.js';
 
 const statsFor = (...fighters) => leaderboardStats({ fighters, selectedFighterId: fighters[0].id });
@@ -76,12 +76,49 @@ test('roster totals combine match records while counting personal bests and rank
   assert.equal(points(stats), 100 + 35 + 30 + 135 + 18 * 15 + 30);
 });
 
+test('switching fighters updates the portrait and active stripes while preserving account rank and points', () => {
+  const [gus] = loadState().fighters;
+  const champion = finish(createFighter({
+    id: 'champion', name: 'Mira', athleteFace: 'tuya', athleteHair: 'braided-updo',
+    athleteHairStyled: true, athleteHairColor: 'blond', athleteSkinTone: '#d99b71',
+    progress: learned(blue.slice(0, 36)),
+  }), 'legendary');
+  const fighters = [gus, champion];
+  const first = leaderboardStats({ fighters, selectedFighterId: gus.id });
+  const second = leaderboardStats({ fighters, selectedFighterId: champion.id });
+  assert.deepEqual(first.portrait, savedAthleteAppearance(gus));
+  assert.deepEqual(second.portrait, savedAthleteAppearance(champion));
+  assert.notDeepEqual(first.portrait, second.portrait);
+  assert.deepEqual([first.character, first.activeRank, first.rank], ['Gus', 1, 4]);
+  assert.deepEqual([second.character, second.activeRank, second.rank], ['Mira', 4, 4]);
+  assert.equal(points(first), points(second));
+});
+
+test('public portraits include only normalized head choices, including for classic and malformed saves', () => {
+  const url = 'https://example.invalid/untrusted.webp';
+  for (const appearance of [
+    { look: 'classic', gender: 'girl', hairStyle: 'curly guard', hairColor: '#3b251b', skinTone: '#a86b4d' },
+    { look: 'unreal', athleteFace: url, athleteHair: url, athleteHairStyled: url,
+      athleteHairColor: url, athleteSkinTone: url, athleteFacialHair: url, athleteBeard: url },
+  ]) {
+    const fighter = {
+      ...createFighter(), ...appearance, portrait: { url }, avatar: url, giTop: url,
+      email: 'private@example.invalid', activeRank: 4, stripes: 4, belt: 'blue',
+    };
+    const stats = statsFor(fighter);
+    assert.deepEqual(stats.portrait, savedAthleteAppearance(appearance));
+    assert.doesNotMatch(JSON.stringify(stats.portrait), /example\.invalid/);
+    assert.equal(stats.activeRank, 0, 'rank comes from earned progress');
+  }
+});
+
 test('stripes and belt bonuses track in-game promotion and retain all earned stripes', () => {
   for (const [count, rank] of [[8, 0], [9, 1], [18, 2], [27, 3], [35, 3], [36, 4], [37, 4]]) {
     const fighter = createFighter({ progress: learned(blue.slice(0, count)) });
     const { belt, stripes } = getBeltStatus(fighter);
     const stats = statsFor(fighter);
     assert.equal(stats.rank, rank);
+    assert.equal(stats.activeRank, rank);
     assert.equal(stats.rank, belt === 'blue' ? 4 : stripes);
     assert.equal(points(stats), count * (5 + 15) + rank * 100 + (rank === 4 ? 500 : 0));
   }

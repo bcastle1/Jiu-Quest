@@ -245,7 +245,7 @@ export default function PlayerAccount({ account, Modal }) {
                 {user.email && <option value="email">Fighter and email address</option>}
               </select>
             </label>
-            <small>Your active fighter’s name and score are always visible when you rank.</small>
+            <small>Your active fighter’s portrait, name, belt and stripes appear with your score when you rank.</small>
             {showEmail && <>
               <p className="account-public-warning">Anyone visiting JiuQuest will be able to see {user.email} when you rank.</p>
               {user.visibility !== 'email' && <label className="account-public-confirm">
@@ -286,7 +286,7 @@ export default function PlayerAccount({ account, Modal }) {
             </label>
           </>}
           {(registering || page === 'invite') && <p>
-            The public leaderboard shows your active fighter’s name and score.
+            The public leaderboard shows your active fighter’s portrait, name, belt and stripes alongside your score.
             {page === 'register' ? ' It also shows your username by default. Hide it anytime in Account.' :
               ' Your email stays private unless you choose to show it in Account.'}
           </p>}
