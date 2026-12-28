@@ -115,7 +115,7 @@ test('all legal techniques that can be stopped have both halves of the defense r
     playerOptions({ ...createArenaState(position), round: 2, active: true }, [], []));
   const checked = new Set();
   for (const move of [...allMoves, ...basics]) {
-    if (move.category === 'defense') continue;
+    if (move.category === 'defense' || move.voluntary) continue;
     for (const defenderName of names) for (const attackerName of names) for (const defenderIsPlayer of [true, false]) {
       const call = defenseCall({ outcome: 'exchange', defense: {
         defenderIsPlayer, defenderName, attackerName, moveId: move.id,

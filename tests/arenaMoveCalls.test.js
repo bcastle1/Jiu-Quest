@@ -46,6 +46,7 @@ test('voluntary switches announce the settled position without a separate techni
   const switches = positionRoutes.filter(edge => edge.move.voluntary);
   const expected = {
     'open-guard-bottom': 'Gus now has Ryu Tanaka in open guard.',
+    'standing': 'Gus and Ryu Tanaka are standing.',
     'half-guard-bottom': 'Gus now has Ryu Tanaka in half guard.',
     'half-guard-top': 'Ryu Tanaka now has Gus in half guard.',
     'guard-bottom': 'Gus now has Ryu Tanaka in guard.',
@@ -55,7 +56,7 @@ test('voluntary switches announce the settled position without a separate techni
   assert.ok(switches.some(edge => edge.from === 'guard-bottom' && edge.position === 'half-guard-bottom'));
   for (const { move, next } of switches) {
     assert.equal(move.type, 'position');
-    assert.equal(move.category, 'defense');
+    assert.equal(move.category, move.id === 'arena-stand-up' ? 'transition' : 'defense');
     const turn = { outcome: 'exchange', actorIsPlayer: true, actorName: 'Gus', otherName: 'Ryu Tanaka', move, end: next };
     assert.equal(moveCall(turn), null);
     const call = exchangeCall(turn);

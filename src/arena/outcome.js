@@ -84,10 +84,18 @@ export function startsFrom(move, position) {
   return Array.isArray(move?.starts) && move.starts.includes(position);
 }
 
+// Only a fighter who is already standing over open guard can attack the
+// legs as the other fighter rises. Ordinary open-guard exchanges are unchanged.
+export function isStandUpCounter(move, position, opposingMove) {
+  return position === 'open-guard-top' && opposingMove?.id === 'arena-stand-up'
+    && (move?.id === 'double-leg-takedown' || move?.id === 'basic-tackle')
+    && move.category === 'takedown' && startsFrom(move, 'standing');
+}
+
 export function canExecuteArenaMove(move, current, actorSide, opposingMove) {
-  return SIDES.has(actorSide)
-    && Boolean(parsePosition(typeof current === "string" ? current : current?.position))
-    && startsFrom(move, getPositionForSide(current, actorSide))
+  if (!SIDES.has(actorSide) || !parsePosition(typeof current === "string" ? current : current?.position)) return false;
+  const position = getPositionForSide(current, actorSide);
+  return (startsFrom(move, position) || isStandUpCounter(move, position, opposingMove))
     && isArenaCounterApplicable(move, current, opposingMove, actorSide);
 }
 

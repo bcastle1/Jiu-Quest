@@ -36,9 +36,11 @@ The game loads published settings on startup and checks for updates when a tab r
 
 From **Standing Start**, choose **Sit to Open Guard**. On success, **Prepare Next Action** offers learned sweeps while the opponent is standing. Players with fewer than five clean reps can use **Train Hook Sweep** to practice the technique and return to the same match.
 
+**Stand Back Up** uses one exchange from bottom open guard against a standing opponent. It uses the standard transition weight of 88 without the defensive bonus. The opponent can still pass guard or counter the rise with a Double Leg Takedown or Mat Tackle if enabled. A successful return to standing continues the current match.
+
 During a match, look under **Defensive position changes**. From top mount, slide to side mount or switch to guard. From either pin, **Pull into Your Guard** puts the player on the bottom to attack from closed guard. **Enter Their Guard** keeps the player on top. Either fighter role in closed guard can move to half guard without changing who is on top.
 
-These player choices use one exchange immediately and leave the rival’s usual responses available. The base weight is 140 compared with 88 for standard Arena position actions, with 12 extra scenario points against a submission. Difficulty, variance and Admin settings still apply. A successful change can stop a submission. It does not award reps or finish the match. Run `node tools/test_arena_defensive_switches.mjs` to check both roles on desktop and mobile.
+Sitting down and giving up control use one exchange immediately and leave the rival’s usual responses available. The base weight is 140 compared with 88 for standard Arena position actions, with 12 extra scenario points against a submission. Difficulty, variance and Admin settings still apply. A successful change can stop a submission. It does not award reps or finish the match. Run `node tools/test_arena_defensive_switches.mjs` to check both roles on desktop and mobile.
 
 ## Fighter leaderboard
 

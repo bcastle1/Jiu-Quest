@@ -1,5 +1,5 @@
 import { BELTS } from '../data/curriculum.js';
-import { canExecuteArenaMove, getPositionForSide, resolveArenaOutcome, startsFrom } from './outcome.js';
+import { canExecuteArenaMove, getPositionForSide, isStandUpCounter, resolveArenaOutcome, startsFrom } from './outcome.js';
 
 // A player can reach a position before learning any of its follow-ups.
 // Position decisions have no sequence to order, unlock no lessons and award no reps.
@@ -34,7 +34,14 @@ function defensiveSwitch(id, name, starts, endsIn, scenario) {
   };
 }
 
+// Getting to your feet exposes the legs. Keep the ordinary transition weight.
+const standUp = {
+  ...action('stand-up', 'Stand Back Up', ['open-guard-bottom'], 'transition', 'standing'),
+  voluntary: true, scenario: 'Your opponent can catch you with a takedown as you rise.',
+};
+
 const switches = [
+  standUp,
   defensiveSwitch('sit-guard', 'Sit to Open Guard', ['standing'], 'open-guard-bottom',
     'Sit facing your standing opponent to set up a sweep.'),
   defensiveSwitch('slide-side', 'Slide to Side Mount', ['mount-top'], 'side-top',
@@ -99,6 +106,16 @@ export function arenaRoutes(current, side, arenaMoves, {
     const basic = actions.find(move => startsFrom(move, from));
     const needed = needsContinuation(routes, from);
     if (basic && (needed || includeConditional)) append(basic, null, !needed);
+  }
+  // Keep guard passes in the draw. Only an actual attempt to stand exposes
+  // the player to an enabled shot. The full chart shows it as conditional.
+  if (from === 'open-guard-top' && (side === 'opponent' ? opposingMove === standUp : includeConditional)) {
+    for (const move of arenaMoves) {
+      if (!isStandUpCounter(move, from, standUp)) continue;
+      if (side === 'opponent' ? rivalKnows(current.npc, move) : unlockedMoves.includes(move)) {
+        append(move, standUp, side === 'fighter');
+      }
+    }
   }
   // Evaluate fallback moves first. Retreating must never replace the only
   // pass, sweep or finish, or let a player start without an unlocked move.

@@ -19,7 +19,7 @@ export function techniqueMap(availability) {
     return [from, [...enabled, ...missing].map(edge => {
       const { move, conditional } = edge;
       const on = enabled.includes(edge);
-      const status = conditional ? 'If needed' : move.voluntary ? 'Player choice' : move.type === 'position' ? 'Arena basic'
+      const status = conditional && !edge.threat ? 'If needed' : move.voluntary ? 'Player choice' : move.type === 'position' ? 'Arena basic'
         : on ? 'Arena on' : available.includes(move) ? 'Attack off' : 'Arena off';
       return { ...edge, enabled: on, status };
     })];

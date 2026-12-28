@@ -1,4 +1,4 @@
-import { canExecuteArenaMove, getArenaPositionLabel, getPositionForSide, normalizeArenaState } from './outcome.js';
+import { canExecuteArenaMove, getArenaPositionLabel, getPositionForSide, isStandUpCounter, normalizeArenaState } from './outcome.js';
 import { exchangePoses } from './continuity.js';
 import { arenaRoutes } from './positionActions.js';
 import { matchPoints, trainingPoints } from './bonuses.js';
@@ -34,9 +34,10 @@ function positionBonus(move, position, reply) {
   const base = move.good.includes(position) ? 10 : 3;
   // The weight rewards giving up control. Only an actual submission earns
   // the additional defensive bonus.
-  if (move.voluntary) return base + (reply?.isSubmission ? 12 : 0);
+  if (move.voluntary && move.category === 'defense') return base + (reply?.isSubmission ? 12 : 0);
   const opportunity =
-    (move.id === 'elevator-sweep' && reply?.category === 'pass')
+    isStandUpCounter(move, position, reply)
+    || (move.id === 'elevator-sweep' && reply?.category === 'pass')
     || (move.id === 'elbow-escape-side' && reply?.endsIn === 'mount-top')
     || (move.id === 'pull-guard' && reply?.category === 'takedown')
     || (move.id === 'trap-roll-escape' && reply?.category === 'submission')
@@ -128,7 +129,8 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   // attempt, with or without a successful counter of its own.
   const opposingAttempt = playerWins ? npcMove : playerScore.eligible ? move : null;
   const stopped = defended ? attack : opposingAttempt;
-  const defense = !finished && stopped && stopped.category !== 'defense' ? {
+  // A voluntary position change isn't an attack for the announcer to call.
+  const defense = !finished && stopped && !stopped.voluntary && stopped.category !== 'defense' ? {
     defenderIsPlayer: defended ? !playerWins : playerWins,
     defenderName: defended ? otherName : actorName,
     attackerName: defended ? actorName : otherName,
@@ -139,6 +141,9 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const techniqueName = winnerMove?.name ?? null;
   const headline = finished ? `${actorName} wins by submission with ${techniqueName}`
     : defended ? `${otherName} defends ${attack.name}. No tap.`
+    : winnerMove?.id === 'arena-stand-up' ? `${actorName} stands back up`
+    : isStandUpCounter(winnerMove, getPositionForSide(current, actor), stopped)
+      ? `${actorName} catches ${otherName} with ${winnerMove.name} on the way up`
     : winnerMove?.voluntary && stopped?.isSubmission ? `${actorName} changes position to stop ${stopped.name}`
     : winnerMove?.id === 'arena-sit-guard' ? `${actorName} sits into open guard`
     : winnerMove?.voluntary ? `${actorName} changes position`

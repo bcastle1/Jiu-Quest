@@ -142,6 +142,7 @@ test('resistance without a reply and a defended finish cannot announce a winner'
 test('voluntary changes preserve the right roles, cost one exchange and leave fallback options intact', () => {
   const cases = [
     ['standing', 'arena-sit-guard', 'open-guard-bottom', 'arena-sweep'],
+    ['open-guard-bottom', 'arena-stand-up', 'standing', 'arena-sit-guard'],
     ['mount-top', 'arena-slide-side', 'side-top', 'arena-mount'],
     ['mount-top', 'arena-pull-guard', 'guard-bottom', 'arena-sweep'],
     ['mount-top', 'arena-yield-guard', 'guard-top', 'arena-pass'],
@@ -190,14 +191,61 @@ test('sitting defends the standing exchange and opens only the sweeps the player
   assert.ok(seated.result.playerScore.total > 90);
   assert.equal(seated.result.endPose.seated, true);
   const choices = unlocked => playerOptions(seated, unlocked, arenaMoves).map(m => m.id);
-  assert.deepEqual(choices([toss]), ['arena-sweep']);
-  assert.deepEqual(choices([toss, ankles]), [ankles.id]);
+  assert.deepEqual(choices([toss]), ['arena-sweep', 'arena-stand-up']);
+  assert.deepEqual(choices([toss, ankles]), [ankles.id, 'arena-stand-up']);
   const unlockedMoves = [toss, hook, ankles];
-  assert.deepEqual(choices(unlockedMoves), [hook.id, ankles.id]);
+  assert.deepEqual(choices(unlockedMoves), [hook.id, ankles.id, 'arena-stand-up']);
   const sweep = submit(seated, hook, { ...options, unlockedMoves });
   assert.equal(sweep.position, 'open-guard-top');
   assert.deepEqual(sweep.result.openingPose, seated.result.endPose);
   assert.equal(sweep.result.finished, false);
+});
+
+test('standing up uses normal transition scoring and reopens standing moves without restarting', () => {
+  const options = { ...turn, unlockedMoves: [byId('hip-toss')] };
+  const seated = continueWithBasic(start('standing'), 'arena-sit-guard', options);
+  const stood = continueWithBasic(seated, 'arena-stand-up', options);
+  assert.equal(stood.result.move.weight, 88);
+  assert.equal(stood.result.move.category, 'transition');
+  assert.equal(stood.result.playerScore.scenario, 10);
+  assert.ok(stood.result.playerScore.total < seated.result.playerScore.total);
+  const score = scoreMove({ ...options, move: stood.result.move, current: seated, opposingMove: byId('guillotine-choke') });
+  assert.equal(score.scenario, 10, 'no defensive bonus');
+  assert.deepEqual(stood.result.openingPose, seated.result.endPose);
+  assert.equal(stood.result.endPose, null);
+  assert.deepEqual(stood.result.end, createArenaState('standing'));
+  assert.equal(stood.round, 3);
+  assert.equal(stood.playerExchanges, 2);
+  assert.equal(stood.greeting, false);
+  assert.deepEqual(playerOptions(stood, options.unlockedMoves, published).map(m => m.id), ['hip-toss', 'arena-sit-guard']);
+});
+
+test('only the rise exposes the legs to enabled shots and a successful counter keeps the opponent on top', () => {
+  const seated = { ...start('open-guard-bottom'), round: 2 };
+  const hook = byId('hook-sweep');
+  const [sweep, action] = playerOptions(seated, [hook], [hook]);
+  assert.equal(action.id, 'arena-stand-up');
+  const responses = (attempt, moves) => npcResponses(seated, attempt, moves).map(m => m.id);
+  assert.deepEqual(responses(action, [byId('hip-toss')]), ['arena-pass']);
+  for (const [id, end] of [['double-leg-takedown', 'side-bottom'], ['basic-tackle', 'guard-bottom']]) {
+    const arenaMoves = [hook, byId(id)];
+    assert.deepEqual(responses(sweep, arenaMoves), ['arena-pass']);
+    assert.deepEqual(responses(null, arenaMoves), ['arena-pass']);
+    assert.deepEqual(responses(action, arenaMoves), ['arena-pass', id]);
+    const rise = variance => settleExchange(seated, {
+      ...turn, fighter: { name: 'Rookie' }, action, arenaMoves, unlockedMoves: [hook], draw: 0.99, variance,
+    });
+    assert.equal(rise(0).position, 'standing');
+    const caught = rise(0.99);
+    assert.equal(caught.result.move.id, id);
+    assert.equal(caught.result.startedFrom, 'open-guard-top');
+    assert.equal(caught.result.actorIsPlayer, false);
+    assert.equal(caught.result.defense, null);
+    assert.equal(resolveArenaClipPlayback(caught.result), null);
+    assert.deepEqual(caught.result.end, createArenaState(end));
+    assert.equal(caught.active, true);
+    assert.equal(caught.npcExchanges, 1);
+  }
 });
 
 test('giving up mount opens guard submissions from the first exchange without granting new techniques', () => {

@@ -262,7 +262,11 @@ async function checkMap(browser, mobile) {
         assert.ok(id.startsWith('arena-') && (end === 'finish' || Object.hasOwn(positionLabels, end)), id);
         continue;
       }
-      assert.ok(move.starts.includes(role), id + ' is valid from ' + role);
+      if (role === 'open-guard-top' && ['double-leg-takedown', 'basic-tackle'].includes(id)) {
+        assert.match(await branch(id).innerText(), /Counters Stand Back Up/i);
+      } else {
+        assert.ok(move.starts.includes(role), id + ' is valid from ' + role);
+      }
       const holds = move.category === 'strike' || !move.endsIn;
       assert.equal(end, move.isSubmission ? 'finish' : holds ? role : move.endsIn, id);
       seen.add(id);

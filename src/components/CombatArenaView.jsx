@@ -88,8 +88,8 @@ export default function CombatArenaView({
   const position = getPositionForSide(combat, "fighter");
   const positionLabel = getArenaPositionLabel(combat);
   const fittingMoves = fittingRoutes.map(edge => edge.move);
-  const defensiveSwitches = fittingMoves.filter(move => move.voluntary);
-  const techniques = fittingMoves.filter(move => !move.voluntary);
+  const defensiveSwitches = fittingMoves.filter(move => move.voluntary && move.category === 'defense');
+  const techniques = fittingMoves.filter(move => !defensiveSwitches.includes(move));
   function moveHint(move) {
     if (move.isSubmission) return 'Submission · Win by tap';
     const edge = fittingRoutes.find(route => route.move === move);
@@ -121,7 +121,7 @@ export default function CombatArenaView({
   const settledPosition = combat.result && (canChoose || isOrdering) ? positionLabel : null;
   const pinCorrection = needsControlPose(combat.result?.move);
   const needsPinSnapshot = settledPosition && pinCorrection;
-  const idleStanding = !combat.result && combat.position === 'standing';
+  const idleStanding = combat.position === 'standing' && (!combat.result || combat.result.move?.id === 'arena-stand-up');
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
   const greeting = combat.greeting === true && idleStanding;
@@ -513,7 +513,7 @@ export default function CombatArenaView({
             <div className="combat-group">
               <h3>Available from this position · {techniques.length}</h3>
               {rotoEdgeFirst(techniques).map((move) => renderTechnique(move, true))}
-              {techniques.some(move => move.type === 'position') && (
+              {techniques.some(move => move.type === 'position' && !move.voluntary) && (
                 <p className="arena-help">An Arena basic plays immediately when you choose it.</p>
               )}
               {!fittingMoves.length && unlockedMoves.length > 0 && <p className="arena-help">{combat.active

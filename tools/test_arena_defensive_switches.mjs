@@ -56,6 +56,11 @@ async function openArena(mobile, progress) {
   async function verifyPosition(position) {
     assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(),
       [getArenaPositionLabel(position), getArenaPositionLabel(position, 'opponent')]);
+    if (position === 'standing') {
+      await page.locator('.mat-window .unreal-clip-stage[data-kind="stance"]').waitFor();
+      assert.equal(await page.locator('.mat-window [data-move="match_greeting"]').count(), 0);
+      return;
+    }
     const stage = page.locator('.mat-window .grappling-snapshot-stage');
     const snapshot = getArenaSnapshot(position);
     await page.locator('.mat-window .grappling-snapshot-stage[data-ready="ready"]').waitFor();
@@ -97,6 +102,7 @@ async function checkGroundSwitches(mobile) {
   assert.equal(await move('arena-half-top').count(), 0);
   await play('arena-pull-guard', 'mount-top', 'guard-bottom');
   await capture('guard');
+  assert.equal(await move('arena-stand-up').count(), 0, 'closed guard is not seated guard');
   assert.equal(await move('arena-half-top').count(), 0);
   await play('arena-half-bottom', 'guard-bottom', 'half-guard-bottom');
   await play('arena-recover', 'half-guard-bottom', 'guard-bottom');
@@ -136,12 +142,23 @@ async function checkSeatedGuard(mobile) {
   assert.ok(await move('double-ankle-sweep').isEnabled());
   assert.ok(await move('hook-sweep').isEnabled());
   await capture('seated');
+  const stand = move('arena-stand-up');
+  assert.equal(await stand.locator('span').textContent(), 'Stand Back Up');
+  const warning = stand.locator('.arena-cue');
+  assert.ok(await warning.isVisible());
+  assert.match(await warning.textContent(), /takedown|take you down|taken down/i);
+  await play('arena-stand-up', 'open-guard-bottom', 'standing');
+  assert.equal(await stand.count(), 0);
+  assert.ok(await move('double-leg-takedown').isEnabled());
+  assert.ok(await move('hook-sweep').isDisabled());
+  await play('arena-sit-guard', 'standing', 'open-guard-bottom');
+  assert.ok(await stand.isEnabled());
   await press(move('hook-sweep'));
   const order = page.getByRole('list', { name: /hook sweep.*step order/i });
   await order.waitFor();
   assert.equal(await order.getByRole('listitem').count(), 4);
   assert.ok(await button('Execute Technique').isEnabled());
-  assert.deepEqual(await record(), before, 'sitting down and selecting a sweep grant no credit');
+  assert.deepEqual(await record(), before, 'sitting, standing and selecting a sweep grant no credit');
   assert.deepEqual(errors, []);
   await page.close();
 }
@@ -153,7 +170,7 @@ try {
   for (const mobile of [false, true]) {
     await checkGroundSwitches(mobile);
     await checkSeatedGuard(mobile);
-    console.log('Arena defensive switches, seated guard and Hook Sweep passed on ' + (mobile ? 'touch emulation.' : 'desktop.'));
+    console.log('Arena defensive switches, seated guard, standing back up and Hook Sweep passed on ' + (mobile ? 'touch emulation.' : 'desktop.'));
   }
 } finally {
   await browser?.close();

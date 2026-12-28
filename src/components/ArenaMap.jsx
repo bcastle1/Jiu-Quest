@@ -21,7 +21,8 @@ export default function ArenaMap({ ref, availability, draft }) {
   const other = getPositionForSide(position, 'opponent');
   const graph = useMemo(() => expanded ? techniqueMap(availability) : {}, [expanded, availability]);
   const rows = graph[position]?.filter(edge => !enabledOnly || edge.enabled) ?? [];
-  const startsFor = (move, only) => move.starts.filter(from =>
+  // Keep the preferred start first and include counter-only routes in the map.
+  const startsFor = (move, only) => [...new Set([...move.starts, ...positions])].filter(from =>
     graph[from]?.some(edge => edge.move === move && (!only || edge.enabled)));
   const selectedStarts = selected ? startsFor(selected, enabledOnly) : [];
   const inspected = rows.find(edge => edge.move === selected);
@@ -135,9 +136,10 @@ export default function ArenaMap({ ref, availability, draft }) {
           <strong>{selected.name}</strong>
           {selected.scenario && <p><em>{selected.scenario}</em></p>}
           <div className="map-starts">
-            <span>{inspected.threat ? 'Against ' + inspected.threat.name + ' from' : 'Works from'}</span>
+            <span>Works from</span>
             {selectedStarts.map(start => <button key={start} type="button" aria-pressed={position === start}
               onClick={() => setPath(opening(start))}>{label(start)}</button>)}
+            {inspected.threat && <span>Against {inspected.threat.name}</span>}
             <ArrowRight size={17} aria-hidden="true" />
             <button type="button" className="map-follow" onClick={() => follow(inspected)}>
               {selected.isSubmission ? 'Submission win' : inspected.position === position ? 'Hold position' : label(inspected.position)}
