@@ -1,0 +1,79 @@
+-- One global placement per saved fighter. Fighter IDs are unique only
+-- within a roster and are returned exclusively to that roster's owner.
+create or replace function jq.standings(weights jsonb, session_hash text) returns jsonb
+language sql stable set search_path = '' as $$
+  with viewer as (
+    select p.user_id, p.progress->>'selectedFighterId' as selected
+      from jq.sessions s join jq.players p on p.user_id = s.user_id
+     where s.token_hash = session_hash and s.expires_at > now() and not p.locked and not p.archived
+  ), scores as (
+    select u.id, u.created_at, f.stats, f.stats->>'fighterId' as fighter_id,
+      v.user_id is not null as mine, v.selected = (f.stats->>'fighterId') as active,
+      case when p.visibility = 'username' then p.username
+           when p.visibility = 'email' and u.email not like '%@players.jiuquest.invalid' then u.email
+           else null end as display_name,
+      coalesce((select sum(w.value::bigint * (f.stats->>w.key)::bigint)
+                from jsonb_each_text(weights) w), 0)::bigint as score
+    from jq.players p join auth.users u on u.id = p.user_id
+    left join viewer v on v.user_id = p.user_id
+    cross join lateral jsonb_array_elements(p.score_stats->'fighters') as f(stats)
+    where u.email_confirmed_at is not null and u.deleted_at is null and u.email is not null
+      and (u.raw_app_meta_data->>'must_change_password') is distinct from 'true'
+      and not p.archived
+  ), placed as (
+    -- All weights are nonnegative. A zero stays on the private roster and
+    -- cannot fill a public slot with an untouched starter.
+    select *, case when score > 0 then row_number() over (order by score desc,
+      coalesce((stats->>'win')::bigint, 0) desc, coalesce((stats->>'match')::bigint, 0) desc,
+      created_at, id, fighter_id collate "C") end as place from scores
+  ), visible as (
+    select place, mine, active, fighter_id,
+      jsonb_build_object('place', place, 'score', score,
+        -- Players chose whether to show account details for the top 10 only.
+        'name', case when place <= 10 then display_name end,
+        'character', stats->>'character', 'portrait', stats->'portrait',
+        -- Only publish the fighter summary prepared by the service. The
+        -- service checks technique IDs against the current curriculum.
+        'profile', case when jsonb_typeof(stats->'profile') = 'object' then jsonb_build_object(
+          'giTop', case when stats#>>'{profile,giTop}' ~ '^#[0-9a-fA-F]{6}$' then stats#>>'{profile,giTop}' end,
+          'giPants', case when stats#>>'{profile,giPants}' ~ '^#[0-9a-fA-F]{6}$' then stats#>>'{profile,giPants}' end,
+          'emblem', case when stats#>>'{profile,emblem}' in ('none','triangle','lion','wave','star','phoenix','mountain')
+                         then stats#>>'{profile,emblem}' end,
+          'cleanReps', case when jsonb_typeof(stats#>'{profile,cleanReps}') = 'number'
+                              and stats#>>'{profile,cleanReps}' ~ '^[0-9]+$'
+                            then stats#>'{profile,cleanReps}' else '0'::jsonb end,
+          'techniques', coalesce((
+            select jsonb_object_agg(move.key, move.value)
+              from jsonb_each(case when jsonb_typeof(stats#>'{profile,techniques}') = 'object'
+                then stats#>'{profile,techniques}' else '{}'::jsonb end) move
+             where move.key ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+               and jsonb_typeof(move.value) = 'number' and move.value::text ~ '^([5-9]|[1-4][0-9]|50)$'
+          ), '{}'::jsonb)
+        ) end,
+        'belt', case when stats->>'rank' = '4' then 'blue' else 'white' end,
+        'stripes', coalesce((stats->>'rank')::integer % 4, 0),
+        'matches', coalesce((stats->>'match')::bigint, 0),
+        'wins', coalesce((stats->>'win')::bigint, 0),
+        -- Only the nine scoring inputs are public. Keep fighter IDs and
+        -- any future private save fields out of the point breakdown.
+        'counts', jsonb_build_object(
+          'belt', coalesce((stats->>'belt')::bigint, 0),
+          'stripe', coalesce((stats->>'stripe')::bigint, 0),
+          'match', coalesce((stats->>'match')::bigint, 0),
+          'win', coalesce((stats->>'win')::bigint, 0),
+          'traditional', coalesce((stats->>'traditional')::bigint, 0),
+          'legendary', coalesce((stats->>'legendary')::bigint, 0),
+          'rep', coalesce((stats->>'rep')::bigint, 0),
+          'learned', coalesce((stats->>'learned')::bigint, 0),
+          'mastered', coalesce((stats->>'mastered')::bigint, 0)
+        )) as entry
+    from placed where place <= 24 or mine
+  )
+  select jsonb_build_object(
+    'leaders', coalesce(jsonb_agg(entry order by place) filter (where place <= 24), '[]'::jsonb),
+    'self', (select entry from visible where mine and active),
+    'roster', coalesce(jsonb_agg(entry || jsonb_build_object('fighterId', fighter_id, 'active', active)
+      order by place nulls last, fighter_id collate "C") filter (where mine), '[]'::jsonb)
+  ) from visible;
+$$;
+revoke all on function jq.standings(jsonb, text) from public, anon, authenticated, service_role;

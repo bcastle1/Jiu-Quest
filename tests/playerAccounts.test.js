@@ -429,6 +429,16 @@ test('only the session hash identifies the owner on read, versioned save and log
   assert.equal((await send('session', {}, token)).status, 401);
 });
 
+test('the leaderboard accepts 24 ranked fighters and rejects oversized results', async () => {
+  const leaders = Array.from({ length: 24 }, (_, i) => ({ place: i + 1, score: 25 - i }));
+  const { send } = fixture({ leaderboard: { leaders } });
+  const response = await send('leaderboard');
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body.leaders.map(row => row.place), leaders.map(row => row.place));
+  leaders.push({ place: 25, score: 1 });
+  assert.equal((await send('leaderboard')).status, 503);
+});
+
 test('public standings use published weights and only the session can identify the viewer', async () => {
   const weights = { ...defaultLeaderboardWeights, match: 80 };
   const counts = { match: 1, win: 1, traditional: 0, legendary: 0, belt: 0, stripe: 0, rep: 0, learned: 0, mastered: 0 };

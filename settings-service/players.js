@@ -145,7 +145,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         const { snapshot } = await readSettings();
         const weights = storedLeaderboardWeights(snapshot);
         const { leaders, self, roster = [] } = await rpc(action, { weights, ...(token && { hash: digest(token) }) });
-        if (!Array.isArray(leaders) || leaders.length > 10 || !Array.isArray(roster) || roster.length > 7) return reply(503);
+        if (!Array.isArray(leaders) || leaders.length > 24 || !Array.isArray(roster) || roster.length > 7) return reply(503);
         const standing = row => publicStanding(row, weights);
         return reply(200, {
           leaders: leaders.map(standing), weights,

@@ -35,7 +35,8 @@ async function upgrade() {
         and column_name='archived') as upgraded`;
     check(before.installed);
     const standings = existsSync('fighter-standings.sql');
-    if (!standings) check(before.upgraded && before.accounts);
+    const queryOnly = standings && !existsSync('leaderboard.sql');
+    if (!standings || queryOnly) check(before.upgraded && before.accounts);
     stage = 'migration';
     if (!before.upgraded) await sql.unsafe(readFileSync('lifecycle.sql', 'utf8')).simple();
     console.log('Player lifecycle migration ready.');
@@ -46,32 +47,36 @@ async function upgrade() {
       await sql.unsafe(readFileSync('account.sql', 'utf8')).simple();
       await sql.unsafe(readFileSync('portraits.sql', 'utf8')).simple();
     }
-    stage = 'username spaces';
-    await sql.unsafe(readFileSync('username-spaces.sql', 'utf8')).simple();
-    console.log('Username spaces migration ready.');
+    if (!queryOnly) {
+      stage = 'username spaces';
+      await sql.unsafe(readFileSync('username-spaces.sql', 'utf8')).simple();
+      console.log('Username spaces migration ready.');
+    }
     if (!standings) return;
     // Switch the scoring query and derived counts together. The saved
     // fighters, selection, account settings and save versions stay intact.
     await sql.begin(async tx => {
       stage = 'individual fighter standings';
       await tx.unsafe(readFileSync('fighter-standings.sql', 'utf8')).simple();
-      stage = 'historical fighter scores';
-      let cursor = '00000000-0000-0000-0000-000000000000';
-      for (;;) {
-        const batch = await tx`select user_id, progress from jq.players
-          where user_id > ${cursor} and progress is not null order by user_id limit 50 for update`;
-        if (!batch.length) break;
-        for (const { user_id, progress } of batch) {
-          const stats = leaderboardStats(progress);
-          await tx`update jq.players set score_stats = ${tx.json(stats)}
-            where user_id = ${user_id} and score_stats is distinct from ${tx.json(stats)}`;
-          cursor = user_id;
+      if (!queryOnly) {
+        stage = 'historical fighter scores';
+        let cursor = '00000000-0000-0000-0000-000000000000';
+        for (;;) {
+          const batch = await tx`select user_id, progress from jq.players
+            where user_id > ${cursor} and progress is not null order by user_id limit 50 for update`;
+          if (!batch.length) break;
+          for (const { user_id, progress } of batch) {
+            const stats = leaderboardStats(progress);
+            await tx`update jq.players set score_stats = ${tx.json(stats)}
+              where user_id = ${user_id} and score_stats is distinct from ${tx.json(stats)}`;
+            cursor = user_id;
+          }
         }
       }
       const [test] = await tx`select public.jq_account('leaderboard',
         ${tx.json({ weights: defaultLeaderboardWeights })}) as board`;
-      check(test.board.roster.length === 0 && test.board.self === null &&
-        test.board.leaders.every(row => row.score > 0 && !('fighterId' in row)
+      check(test.board.roster.length === 0 && test.board.self === null && test.board.leaders.length <= 24 &&
+        test.board.leaders.every(row => row.score > 0 && !('fighterId' in row) && (row.place <= 10 || row.name === null)
           && scoreCounts(row.counts, defaultLeaderboardWeights, row.score)
           && publicFighterProfile(row.profile)));
     });
@@ -81,7 +86,7 @@ async function upgrade() {
       not has_function_privilege('anon', 'public.jq_account(text,jsonb)', 'execute') and
       not has_function_privilege('authenticated', 'public.jq_account(text,jsonb)', 'execute') and
       has_function_privilege('service_role', 'public.jq_account(text,jsonb)', 'execute') as restricted`;
-    check(test.restricted && test.board.self === null && test.board.roster.length === 0 && test.board.leaders.length <= 10 &&
+    check(test.restricted && test.board.self === null && test.board.roster.length === 0 && test.board.leaders.length <= 24 &&
       test.board.leaders.every((row, i) => row.place === i + 1 && Number.isSafeInteger(row.score) &&
         !row.name?.endsWith('@players.jiuquest.invalid')));
     console.log('Fighter standings, score breakdowns and public profiles verified.');

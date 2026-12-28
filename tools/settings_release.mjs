@@ -21,7 +21,8 @@ files.push({ file: 'catalog.js', data: 'export default ' + JSON.stringify(catalo
 // Explicit one-time release job. Regular deployments don't run migrations or
 // need a database driver. The build fails closed before the API is published.
 const standings = ['--player-lifecycle', '--leaderboard', '--check-leaderboard'].some(flag => process.argv.includes(flag));
-if (standings || process.argv.includes('--username-spaces')) {
+const queryOnly = !standings && process.argv.includes('--standings-query');
+if (standings || queryOnly || process.argv.includes('--username-spaces')) {
   const pkg = JSON.parse(files[0].data);
   pkg.devDependencies = { postgres: '3.4.8' };
   files[0].data = JSON.stringify(pkg);
@@ -32,9 +33,13 @@ if (standings || process.argv.includes('--username-spaces')) {
     files.push({ file: 'leaderboard.sql', data: source('supabase/migrations/202612270001_leaderboard.sql') });
     files.push({ file: 'account.sql', data: source('supabase/migrations/202612270002_account_settings.sql') });
     files.push({ file: 'portraits.sql', data: source('supabase/migrations/202612270003_leaderboard_portraits.sql') });
-    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612270006_fighter_profiles.sql') });
   }
-  files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });
+  if (standings || queryOnly) {
+    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202612280002_top_24_fighters.sql') });
+  }
+  if (!queryOnly) {
+    files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });
+  }
   if (process.argv.includes('--check-leaderboard')) {
     const { playerProgress, loadState } = await import('../src/storage.js');
     files.push({ file: 'starter.json', data: JSON.stringify(playerProgress(loadState())) });
