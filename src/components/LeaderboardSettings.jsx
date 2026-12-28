@@ -23,7 +23,7 @@ export default function LeaderboardSettings({ weights, disabled, onChange }) {
       <div className="leaderboard-settings-heading">
         <div>
           <h2 id="leaderboard-scoring">Leaderboard scoring</h2>
-          <p>Publishing recalculates every player’s overall score. Arena match outcomes stay the same.</p>
+          <p>Publishing recalculates each fighter’s score separately. Multiple fighters from one roster can make the top 10. Arena match outcomes stay the same.</p>
         </div>
         <button type="button" className="secondary-button" disabled={disabled} onClick={restore}>
           Restore scoring defaults
@@ -48,7 +48,7 @@ export default function LeaderboardSettings({ weights, disabled, onChange }) {
         </div>
       </div>
       <p>Every completed match counts. Wins add the win bonus, plus any extra for the recorded mode.
-        Players keep stripe points after promotion and earn technique bonuses at 5 and 50 clean reps.</p>
+        Fighters keep stripe points after promotion and earn technique bonuses at 5 and 50 clean reps.</p>
     </section>
   );
 }

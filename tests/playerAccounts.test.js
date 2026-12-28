@@ -362,16 +362,20 @@ test('only the session hash identifies the owner on read, versioned save and log
 
 test('public standings use published weights and only the session can identify the viewer', async () => {
   const weights = { ...defaultLeaderboardWeights, match: 80 };
-  const self = { place: 15, character: 'Gus', score: 0, name: null };
-  const responses = { leaderboard: { leaders: [], self: null, user } };
+  const self = { place: 15, character: 'Gus', score: 85, name: null, matches: 1, wins: 1, belt: 'white', stripes: 1 };
+  const leader = { ...self, place: 1, score: 170, matches: 2, wins: 2 };
+  const roster = [{ ...leader, fighterId: 'first', active: false }, { ...self, fighterId: 'other', active: true }];
+  const responses = { leaderboard: { leaders: [{ ...roster[0], userId: user.id }], self, roster, user } };
   const { send, calls } = fixture(responses, {}, { leaderboardWeights: weights });
   const token = random();
   const request = { hash: random(), weights: { win: 999 }, id: user.id };
-  assert.deepEqual((await send('leaderboard', request)).body, { leaders: [], self: null, weights });
+  const portrait = savedAthleteAppearance(gusAppearance);
+  assert.deepEqual((await send('leaderboard', request)).body, {
+    leaders: [{ ...leader, portrait }], self: null, roster: [], weights,
+  });
   assert.deepEqual(calls.at(-1).input, { weights });
-  responses.leaderboard.self = self;
   assert.deepEqual((await send('leaderboard', request, token)).body, {
-    leaders: [], self: { ...self, portrait: savedAthleteAppearance(gusAppearance) }, weights,
+    leaders: [{ ...leader, portrait }], self: { ...self, portrait }, roster: roster.map(row => ({ ...row, portrait })), weights,
   });
   assert.deepEqual(calls.at(-1).input, { weights, hash: digest(token) });
   assert.ok(!JSON.stringify(calls).includes(token));

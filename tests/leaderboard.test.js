@@ -7,7 +7,8 @@ import {
   clearedProgress, createFighter, getBeltStatus, loadState, savedAthleteAppearance, withMatchResult,
 } from '../src/storage.js';
 
-const statsFor = (...fighters) => leaderboardStats({ fighters, selectedFighterId: fighters[0].id });
+const rowsFor = (...fighters) => leaderboardStats({ fighters, selectedFighterId: fighters[0].id }).fighters;
+const statsFor = fighter => rowsFor(fighter)[0];
 const points = stats => Object.entries(weights).reduce((sum, [key, value]) => sum + stats[key] * value, 0);
 const blue = moves.filter(move => move.belt === 'blue' && !move.preview).map(move => move.id);
 const learned = ids => Object.fromEntries(ids.map(id => [id, 5]));
@@ -16,17 +17,17 @@ const finish = (fighter, mode, won = true) => withMatchResult(fighter, { finishe
 test('new and legacy rosters earn no leaderboard points from starter credits, even after renaming Gus', () => {
   const { fighters } = loadState();
   const [gus] = fighters;
-  assert.equal(statsFor(...fighters).rank, 1, 'the visible rank still matches the game');
-  assert.equal(points(statsFor(...fighters)), 0);
+  assert.equal(statsFor(gus).rank, 1, 'the visible rank still matches the game');
+  assert.deepEqual(rowsFor(...fighters).map(points), [0, 0]);
   gus.name = 'Renamed';
   for (const f of fighters) {
     delete f.starterCredit;
     delete f.winsByMode;
   }
-  assert.equal(points(statsFor(...fighters, ...loadState().fighters)), 0);
+  assert.deepEqual(rowsFor(...fighters).map(points), [0, 0]);
   gus.matches++;
   gus.wins++;
-  assert.equal(points(statsFor(...fighters)), 25, 'historical win has no difficulty multiplier');
+  assert.deepEqual(rowsFor(...fighters).map(points), [25, 0], 'historical win has no difficulty multiplier');
 });
 
 test('finishes pay for participation and add successively larger bonuses for wins', () => {
@@ -61,22 +62,34 @@ test('mode counters must be known, nonnegative whole wins within the earned reco
   assert.equal(statsFor({ ...record, matches: 500 }).match, 1, 'a match needs a recorded result');
 });
 
-test('roster totals combine match records while counting personal bests and rank only once', () => {
-  const first = finish(createFighter({ id: 'one', name: 'First', progress: {
+test('five fighters keep separate records, even with identical names and overlapping training', () => {
+  const first = finish(createFighter({ id: 'one', name: 'Mira', progress: {
     ...learned(blue.slice(0, 9)), [blue[0]]: 30, 'unknown-lesson': 50,
   } }), 'legendary');
-  const second = finish(createFighter({ id: 'two', name: 'Second', progress: {
+  const second = finish(createFighter({ id: 'two', name: 'Mira', progress: {
     ...learned(blue.slice(9, 18)), [blue[0]]: 50,
   } }), 'traditional');
-  const stats = statsFor(second, first);
-  assert.equal(stats.character, 'Second');
-  assert.deepEqual([stats.rank, stats.stripe, stats.belt], [1, 1, 0]);
-  assert.deepEqual([stats.match, stats.win, stats.traditional, stats.legendary], [2, 2, 1, 1]);
-  assert.deepEqual([stats.rep, stats.learned, stats.mastered], [17 * 5 + 50, 18, 1]);
-  assert.equal(points(stats), 100 + 35 + 30 + 135 + 18 * 15 + 30);
+  const third = finish(createFighter({ id: 'three', name: 'Jae' }), 'easy', false);
+  const fourth = createFighter({ id: 'four', name: 'Lee', progress: learned(blue.slice(0, 36)) });
+  const [gus] = loadState().fighters;
+  const fighters = [second, gus, third, first, fourth];
+  const result = leaderboardStats({ fighters, selectedFighterId: gus.id });
+  assert.deepEqual(Object.keys(result), ['fighters'], 'no aggregate account score');
+  assert.deepEqual(result.fighters.map(row => row.fighterId), fighters.map(fighter => fighter.id));
+  assert.deepEqual(result.fighters.map(row => row.character), ['Mira', 'Gus', 'Jae', 'Mira', 'Lee']);
+  assert.deepEqual(result.fighters, fighters.map(statsFor), 'each record matches the fighter scored alone');
+  const [traditional, , , legendary] = result.fighters;
+  assert.deepEqual([legendary.match, legendary.win, legendary.traditional, legendary.legendary], [1, 1, 0, 1]);
+  assert.deepEqual([traditional.match, traditional.win, traditional.traditional, traditional.legendary], [1, 1, 1, 0]);
+  assert.deepEqual([legendary.rep, legendary.learned, legendary.mastered], [8 * 5 + 30, 9, 0]);
+  assert.deepEqual([traditional.rep, traditional.learned, traditional.mastered], [9 * 5 + 50, 10, 1]);
+  assert.deepEqual(result.fighters.map(row => row.rank), [1, 1, 0, 1, 4]);
+  assert.deepEqual(result.fighters.map(points), [
+    100 + 30 + 95 + 10 * 15 + 30, 0, 20, 100 + 35 + 70 + 9 * 15, 500 + 400 + 36 * 20,
+  ]);
 });
 
-test('switching fighters updates the portrait and active stripes while preserving account rank and points', () => {
+test('switching the selected fighter leaves each portrait, rank and score unchanged', () => {
   const [gus] = loadState().fighters;
   const champion = finish(createFighter({
     id: 'champion', name: 'Mira', athleteFace: 'tuya', athleteHair: 'braided-updo',
@@ -86,12 +99,13 @@ test('switching fighters updates the portrait and active stripes while preservin
   const fighters = [gus, champion];
   const first = leaderboardStats({ fighters, selectedFighterId: gus.id });
   const second = leaderboardStats({ fighters, selectedFighterId: champion.id });
-  assert.deepEqual(first.portrait, savedAthleteAppearance(gus));
-  assert.deepEqual(second.portrait, savedAthleteAppearance(champion));
-  assert.notDeepEqual(first.portrait, second.portrait);
-  assert.deepEqual([first.character, first.activeRank, first.rank], ['Gus', 1, 4]);
-  assert.deepEqual([second.character, second.activeRank, second.rank], ['Mira', 4, 4]);
-  assert.equal(points(first), points(second));
+  assert.deepEqual(first, second);
+  const [starter, promoted] = first.fighters;
+  assert.deepEqual(starter.portrait, savedAthleteAppearance(gus));
+  assert.deepEqual(promoted.portrait, savedAthleteAppearance(champion));
+  assert.notDeepEqual(starter.portrait, promoted.portrait);
+  assert.deepEqual([starter.character, starter.rank, points(starter)], ['Gus', 1, 0]);
+  assert.deepEqual([promoted.character, promoted.rank, points(promoted)], ['Mira', 4, 500 + 400 + 36 * 20 + 35]);
 });
 
 test('public portraits include only normalized head choices, including for classic and malformed saves', () => {
@@ -107,8 +121,9 @@ test('public portraits include only normalized head choices, including for class
     };
     const stats = statsFor(fighter);
     assert.deepEqual(stats.portrait, savedAthleteAppearance(appearance));
-    assert.doesNotMatch(JSON.stringify(stats.portrait), /example\.invalid/);
-    assert.equal(stats.activeRank, 0, 'rank comes from earned progress');
+    assert.doesNotMatch(JSON.stringify(stats), /example\.invalid/);
+    assert.deepEqual(Object.keys(stats).sort(), ['fighterId', 'character', 'rank', 'portrait', ...Object.keys(weights)].sort());
+    assert.equal(stats.rank, 0, 'rank comes from earned progress');
   }
 });
 
@@ -118,7 +133,6 @@ test('stripes and belt bonuses track in-game promotion and retain all earned str
     const { belt, stripes } = getBeltStatus(fighter);
     const stats = statsFor(fighter);
     assert.equal(stats.rank, rank);
-    assert.equal(stats.activeRank, rank);
     assert.equal(stats.rank, belt === 'blue' ? 4 : stripes);
     assert.equal(points(stats), count * (5 + 15) + rank * 100 + (rank === 4 ? 500 : 0));
   }
@@ -130,15 +144,21 @@ test('stripes and belt bonuses track in-game promotion and retain all earned str
   assert.equal(points(promoted), 26 * (5 + 15) + 3 * 100 + 500);
 });
 
-test('training pays only new reps and thresholds, and resetting removes every previous credit', () => {
+test('training pays only new reps and thresholds and resetting or removing a fighter affects only that fighter', () => {
   const [gus, ryon] = loadState().fighters;
   gus.progress['hip-toss'] = 50;
   ryon.progress['take-the-back-mount'] = 5;
-  const stats = statsFor(gus, ryon);
-  assert.deepEqual([stats.rep, stats.learned, stats.mastered], [16, 1, 1]);
-  assert.equal(points(stats), 16 + 15 + 30);
-  const reset = { ...finish(gus, 'legendary'), ...clearedProgress() };
-  assert.equal(points(statsFor(reset)), 0);
+  const winner = finish(gus, 'legendary');
+  const [first, second] = rowsFor(winner, ryon);
+  assert.deepEqual([first.rep, first.learned, first.mastered, points(first)], [15, 0, 1, 15 + 30 + 35]);
+  assert.deepEqual([second.rep, second.learned, second.mastered, points(second)], [1, 1, 0, 1 + 15]);
+  const reset = { ...winner, ...clearedProgress() };
+  const [cleared, retained] = rowsFor(reset, ryon);
+  assert.equal(points(cleared), 0);
+  assert.equal(cleared.fighterId, first.fighterId);
+  assert.deepEqual(retained, second);
+  assert.deepEqual(rowsFor(winner), [first]);
+  assert.deepEqual(rowsFor(ryon), [second]);
   reset.progress['hip-toss'] = 5;
   assert.equal(points(statsFor(finish(reset, 'traditional'))), 5 + 15 + 30);
 });

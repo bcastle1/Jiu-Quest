@@ -3,9 +3,10 @@ import { BLUE_BELT_REQUIREMENT, starterCreditFor, starterCredits } from '../src/
 import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 
-// A confirmed player can appear before the first roster sync.
-export function withPortrait(row) {
-  return { ...row, portrait: savedAthleteAppearance(row.portrait ?? gusAppearance) };
+// Keep private roster keys and account IDs out of public standings.
+export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait }) {
+  return { place, character, name, score, matches, wins, belt, stripes,
+    portrait: savedAthleteAppearance(portrait ?? gusAppearance) };
 }
 
 const promotionMoves = allMoves.filter(move => move.belt === 'blue' && !move.preview);
@@ -31,49 +32,36 @@ export function validRecord(fighter) {
     && Object.values(winsByMode).reduce((sum, n) => sum + n, 0) <= Math.max(0, wins - (baseline(fighter)?.wins ?? 0));
 }
 
-// Save the counts, never the weighted score. Publishing weights immediately
-// updates every standing, including players who haven't returned to the site.
-export function leaderboardStats({ fighters, selectedFighterId }) {
-  const stats = { match: 0, win: 0, traditional: 0, legendary: 0, rep: 0, learned: 0, mastered: 0,
-    belt: 0, stripe: 0, rank: 0, character: 'Gus' };
-  const best = new Map();
-  for (const fighter of fighters) {
-    const rank = steps(fighter.progress);
-    if (fighter.id === selectedFighterId) {
-      // A fighter name must never accidentally opt a player into sharing an address.
-      const name = fighter.name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim();
-      stats.character = name && !name.includes('@') ? name : 'Challenger';
-      stats.activeRank = rank;
-      // Use the same closed set of appearance options as the roster. Never
-      // publish a saved fighter object, arbitrary image URL or account metadata.
-      stats.portrait = savedAthleteAppearance(fighter);
-    }
-    const credit = baseline(fighter);
-    stats.rank = Math.max(stats.rank, rank);
-    stats.stripe = Math.max(stats.stripe, rank - steps(credit?.progress));
-    if (rank === 4) stats.belt = 1;
-    if (validRecord(fighter)) {
-      // Only settled wins and losses count. Do not reward a stray match counter.
-      stats.match += Math.max(0, fighter.wins + fighter.losses - (credit?.matches ?? 0));
-      stats.win += Math.max(0, fighter.wins - (credit?.wins ?? 0));
-      stats.traditional += fighter.winsByMode?.traditional ?? 0;
-      stats.legendary += fighter.winsByMode?.legendary ?? 0;
-    }
-    for (const { id } of allMoves) {
-      const reps = fighter.progress[id] ?? 0;
-      const start = credit?.progress[id] ?? 0;
-      if (reps <= start) continue;
-      const move = best.get(id) ?? { earned: 0, learned: false, mastered: false };
-      move.earned = Math.max(move.earned, reps - start);
-      move.learned ||= reps >= 5 && start < 5;
-      move.mastered ||= reps >= 50 && start < 50;
-      best.set(id, move);
-    }
+// Cache counts for each fighter. The database applies the current published
+// weights at read time. Selecting a fighter only changes the UI highlight.
+function fighterStats(fighter) {
+  const rank = steps(fighter.progress);
+  const credit = baseline(fighter);
+  const name = fighter.name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+  const stats = {
+    fighterId: fighter.id,
+    character: name && !name.includes('@') ? name : 'Challenger',
+    portrait: savedAthleteAppearance(fighter),
+    rank, stripe: Math.max(0, rank - steps(credit?.progress)), belt: rank === 4 ? 1 : 0,
+    match: 0, win: 0, traditional: 0, legendary: 0, rep: 0, learned: 0, mastered: 0,
+  };
+  if (validRecord(fighter)) {
+    // Count settled results only, and leave starter matches out of every bonus.
+    stats.match = Math.max(0, fighter.wins + fighter.losses - (credit?.matches ?? 0));
+    stats.win = Math.max(0, fighter.wins - (credit?.wins ?? 0));
+    stats.traditional = fighter.winsByMode?.traditional ?? 0;
+    stats.legendary = fighter.winsByMode?.legendary ?? 0;
   }
-  for (const move of best.values()) {
-    stats.rep += move.earned;
-    if (move.learned) stats.learned++;
-    if (move.mastered) stats.mastered++;
+  for (const { id } of allMoves) {
+    const reps = fighter.progress[id] ?? 0;
+    const start = credit?.progress[id] ?? 0;
+    stats.rep += Math.max(0, reps - start);
+    if (reps >= 5 && start < 5) stats.learned++;
+    if (reps >= 50 && start < 50) stats.mastered++;
   }
   return stats;
+}
+
+export function leaderboardStats({ fighters }) {
+  return { fighters: fighters.map(fighterStats) };
 }

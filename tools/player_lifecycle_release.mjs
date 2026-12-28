@@ -30,43 +30,52 @@ async function upgrade() {
     connect_timeout: 12, onnotice: () => {} });
   try {
     const [before] = await sql`select to_regprocedure('public.jq_player(text,jsonb)') is not null as installed,
+      to_regprocedure('public.jq_account(text,jsonb)') is not null as accounts,
       exists(select from information_schema.columns where table_schema='jq' and table_name='players'
         and column_name='archived') as upgraded`;
     check(before.installed);
     stage = 'migration';
     if (!before.upgraded) await sql.unsafe(readFileSync('lifecycle.sql', 'utf8')).simple();
     console.log('Player lifecycle migration ready.');
-    stage = 'leaderboard migration';
-    await sql.unsafe(readFileSync('leaderboard.sql', 'utf8')).simple();
-    stage = 'account settings migration';
-    await sql.unsafe(readFileSync('account.sql', 'utf8')).simple();
-    stage = 'leaderboard portraits';
-    await sql.unsafe(readFileSync('portraits.sql', 'utf8')).simple();
-    stage = 'historical scores';
-    // Recalculate in small batches without touching progress or logging a
-    // roster. A newer live save wins if a player trains during this build.
-    let cursor = '00000000-0000-0000-0000-000000000000';
-    for (;;) {
-      const batch = await sql`select user_id, version, progress from jq.players
-        where user_id > ${cursor} and progress is not null order by user_id limit 50`;
-      if (!batch.length) break;
-      for (const { user_id, version, progress } of batch) {
-        const stats = leaderboardStats(progress);
-        await sql`update jq.players set score_stats = ${sql.json(stats)}
-          where user_id = ${user_id} and version = ${version}`;
-        cursor = user_id;
-      }
+    if (!before.accounts) {
+      stage = 'leaderboard migration';
+      await sql.unsafe(readFileSync('leaderboard.sql', 'utf8')).simple();
+      stage = 'account settings migration';
+      await sql.unsafe(readFileSync('account.sql', 'utf8')).simple();
+      await sql.unsafe(readFileSync('portraits.sql', 'utf8')).simple();
     }
+    // Switch the scoring query and derived counts together. The saved
+    // fighters, selection, account settings and save versions stay intact.
+    await sql.begin(async tx => {
+      stage = 'individual fighter standings';
+      await tx.unsafe(readFileSync('fighter-standings.sql', 'utf8')).simple();
+      stage = 'historical fighter scores';
+      let cursor = '00000000-0000-0000-0000-000000000000';
+      for (;;) {
+        const batch = await tx`select user_id, progress from jq.players
+          where user_id > ${cursor} and progress is not null order by user_id limit 50 for update`;
+        if (!batch.length) break;
+        for (const { user_id, progress } of batch) {
+          const stats = leaderboardStats(progress);
+          await tx`update jq.players set score_stats = ${tx.json(stats)} where user_id = ${user_id}`;
+          cursor = user_id;
+        }
+      }
+      const [test] = await tx`select public.jq_account('leaderboard',
+        ${tx.json({ weights: defaultLeaderboardWeights })}) as board`;
+      check(test.board.roster.length === 0 && test.board.self === null &&
+        test.board.leaders.every(row => row.score > 0 && !('fighterId' in row)));
+    });
     stage = 'leaderboard checks';
     const [test] = await sql`select public.jq_account('leaderboard',
       ${sql.json({ weights: defaultLeaderboardWeights })}) as board,
       not has_function_privilege('anon', 'public.jq_account(text,jsonb)', 'execute') and
       not has_function_privilege('authenticated', 'public.jq_account(text,jsonb)', 'execute') and
       has_function_privilege('service_role', 'public.jq_account(text,jsonb)', 'execute') as restricted`;
-    check(test.restricted && test.board.self === null && test.board.leaders.length <= 10 &&
+    check(test.restricted && test.board.self === null && test.board.roster.length === 0 && test.board.leaders.length <= 10 &&
       test.board.leaders.every((row, i) => row.place === i + 1 && Number.isSafeInteger(row.score) &&
         !row.name?.endsWith('@players.jiuquest.invalid')));
-    console.log('Leaderboard migration and historical scores verified.');
+    console.log('Individual fighter standings and historical scores verified.');
   } finally {
     await sql.end({ timeout: 2 });
   }
@@ -142,7 +151,9 @@ async function upgrade() {
         const progress = JSON.parse(readFileSync('starter.json', 'utf8'));
         await call('save', { version: 0, progress }, token);
         const self = async () => (await call('leaderboard', {}, token)).self;
-        const first = await self();
+        const initial = await call('leaderboard', {}, token);
+        const first = initial.self;
+        check(initial.roster.length === 2 && initial.roster.every(row => row.place === null && row.score === 0));
         check(first.score === 0 && first.character === 'Gus' && first.name === (byEmail ? null : original)
           && first.portrait.athleteFace === 'dean' && first.belt === 'white' && first.stripes === 1);
         stage = 'rename and sign in';
@@ -162,8 +173,10 @@ async function upgrade() {
         gus.matches++;
         gus.winsByMode.legendary++;
         await call('save', { version: 1, progress }, token);
-        const final = await self();
+        const { self: final, roster } = await call('leaderboard', {}, token);
         check(final.name === null && final.score === 35 && final.matches === 1 && final.wins === 1);
+        check(roster.length === 2 && roster[0].active && roster[0].fighterId === gus.id &&
+          !roster[1].active && roster[1].score === 0 && roster[1].place === null);
         stage = 'request email change';
         if (byEmail) await call('profile', { username, visibility: 'email', displayEmail: email, confirmEmail: true }, token);
         Object.assign(env, { PLAYER_EMAIL_PAUSED: 'false', RESEND_API_KEY: random(), PLAYER_EMAIL_FROM: 'accounts@jiuquest.com' });

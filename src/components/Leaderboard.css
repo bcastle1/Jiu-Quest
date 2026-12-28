@@ -13,6 +13,7 @@
   margin-bottom: .9rem;
 }
 .leaderboard-heading > svg { flex: none; color: var(--gold); }
+.leaderboard-heading > div { min-width: 0; overflow-wrap: anywhere; }
 .leaderboard-heading button { margin-left: auto; }
 .app-shell.jq-game .leaderboard p {
   margin: .25rem 0 0;
@@ -133,7 +134,20 @@
   font-size: .78rem;
   text-transform: uppercase;
 }
-.leaderboard tfoot { border-top: 2px solid var(--line-cool); }
+.leaderboard [data-active="true"] .leaderboard-you {
+  padding: .1rem .35rem;
+  border-radius: var(--jq-r-chip);
+  color: var(--jq-well);
+  background: var(--green);
+}
+.leaderboard .leaderboard-roster th[scope="rowgroup"] {
+  width: auto;
+  padding-block: .8rem;
+  text-align: left;
+  color: var(--text);
+  font: 600 1.1rem / 1.2 var(--display);
+  background: var(--jq-well);
+}
 .leaderboard-compact { display: none; }
 
 .leaderboard-footer {
@@ -158,7 +172,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   gap: 1rem;
-  margin-bottom: .75rem;
+  margin-block: .75rem;
 }
 .leaderboard-guide h3 { margin: 0; }
 .leaderboard details[open] { padding-bottom: .5rem; }
