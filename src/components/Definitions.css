@@ -170,6 +170,42 @@
   font-size: 1.07rem;
   line-height: 1.55;
 }
+.definition-demos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.definition-demos a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--jq-tap);
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--jq-line-plate);
+  border-radius: var(--jq-r-chip);
+  background: var(--jq-control-fill);
+  box-shadow: var(--jq-raised);
+  color: var(--jq-text);
+  text-decoration: none;
+  font: 600 1.12rem/1.2 var(--display);
+  font-weight: 600 !important;
+}
+.definition-demos a:hover,
+.definition-demos a:focus-visible {
+  border-color: var(--jq-gold);
+  color: var(--jq-gold-hi);
+}
+.definition-demos svg { flex: none; color: var(--jq-gold); }
+.definition-demos span {
+  color: var(--jq-gold-hi);
+  padding-right: 0.6rem;
+  border-right: 1px solid var(--jq-edge);
+  font: 600 0.9rem var(--display);
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em !important;
+}
 .definitions-top {
   position: fixed;
   right: 1.25rem;

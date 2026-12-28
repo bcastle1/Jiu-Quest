@@ -1,22 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUp, ChevronDown, ListFilter, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowUp, ChevronDown, CirclePlay, ListFilter, ScanEye, Search, X } from 'lucide-react';
 import { categories, findDefinitions, letters } from '../data/definitionSearch.js';
+import { availableDemos } from '../data/definitionDemos.js';
 import artwork from '../assets/lab-definitions.webp';
 import './Definitions.css';
 
-export default function Definitions() {
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('');
-  const [letter, setLetter] = useState('');
+export default function Definitions({ trainingMoves, visit }) {
+  const [saved] = useState(() => visit.current);
+  const [query, setQuery] = useState(saved?.query ?? '');
+  const [category, setCategory] = useState(saved?.category ?? '');
+  const [letter, setLetter] = useState(saved?.letter ?? '');
   const [showTop, setShowTop] = useState(false);
   const heading = useRef(null);
+  const returnLink = useRef(null);
   const search = useRef(null);
   const results = findDefinitions(query, category, letter);
+  const demos = useMemo(() => availableDemos(trainingMoves), [trainingMoves]);
 
   useEffect(() => {
     const title = document.title;
     document.title = 'Jiu-Jitsu Definitions | JiuQuest';
-    heading.current.focus({ preventScroll: true });
+    (returnLink.current ?? heading.current).focus({ preventScroll: true });
     return () => { document.title = title; };
   }, []);
 
@@ -103,6 +107,25 @@ export default function Definitions() {
               <dd>
                 {aliases && <span className="definitions-aliases">{aliases.join(' · ')}</span>}
                 {definition}
+                {demos[term]?.length > 0 && (
+                  <div className="definition-demos">
+                    {demos[term].map(({ page, id, label }) => {
+                      const href = `#${page}/${id}`;
+                      const Icon = page === 'lab' ? ScanEye : CirclePlay;
+                      return (
+                        <a key={href} href={href} ref={saved?.term === term && saved.href === href ? returnLink : null}
+                          onClick={event => {
+                            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                            visit.current = { query, category, letter, term, href, scrollY: window.scrollY };
+                          }}>
+                          <Icon size={17} aria-hidden="true" />
+                          <span>{page === 'lab' ? 'Lab' : 'Training'}</span>
+                          {label}
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
               </dd>
             </div>
           ))}

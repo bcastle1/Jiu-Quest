@@ -91,6 +91,21 @@
   pointer-events: none;
 }
 
+.training-definitions-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: var(--jq-tap);
+  margin-bottom: 0.5rem;
+  color: var(--jq-gold);
+  text-decoration: none;
+}
+.training-definitions-link:hover { color: var(--jq-gold-hi); text-decoration: underline; }
+/* A glossary link should open on the player, above the phone's lesson list. */
+@media (max-width: 760px) {
+  .linked-training .technique-stage { order: -1; }
+}
+
 /* Technique head. */
 .app-shell.jq-game .technique-head {
   padding-bottom: 0.9rem;

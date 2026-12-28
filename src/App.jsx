@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   BadgePlus,
   BookOpen,
@@ -49,7 +50,8 @@ import PlayerAccount from './components/PlayerAccount.jsx';
 import PlayerAdmin from './components/PlayerAdmin.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import { usePlayerAccount } from './usePlayerAccount.js';
-import { rotoEdgeFirst } from './data/rotoEdge.js';
+import { hasRotoEdgeAnimation, rotoEdgeFirst } from './data/rotoEdge.js';
+import { linkedPage } from './data/definitionDemos.js';
 import { isMoveVisible, preferredTechnique } from './moveAvailability.js';
 import { clampStripes, MAX_STRIPES, promotionAwards, promotionChallenge } from './beltProgress.js';
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
@@ -294,14 +296,6 @@ function chooseArenaKey(belt = "white") {
   return scenes[Math.floor(Math.random() * scenes.length)] ?? "studio";
 }
 
-// Both Lab pages can be bookmarked on the static site. The other tabs use
-// in-memory navigation, and the two Lab pages share the same music and tab.
-function labPage() {
-  if (window.location.hash === "#definitions") return "definitions";
-  if (window.location.hash === "#lab") return "grappling";
-  return null;
-}
-
 function App({ account }) {
   const [store, setStore] = useState(() => {
     const initial = account.initial ?? loadState();
@@ -324,8 +318,10 @@ function App({ account }) {
     if (tone !== "error") noticeTimer.current = window.setTimeout(() => setNotice(null), 4500);
   }, []);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
-  const [page, setView] = useState(() => labPage() ?? "dashboard");
-  const view = page === "definitions" ? "grappling" : page;
+  const [page, setView] = useState(() => linkedPage(window.location.hash) ?? "dashboard");
+  const [section, demoId] = page.split('/');
+  const view = section === "definitions" || section === "lab" ? "grappling" : section;
+  const glossaryVisit = useRef(null);
   const [adminToken, setAdminToken] = useState(null);
   const [adminGateOpen, setAdminGateOpen] = useState(false);
   const [adminExpired, setAdminExpired] = useState(false);
@@ -346,7 +342,9 @@ function App({ account }) {
   const [trainingSession, setTrainingSession] = useState(null);
   const [promotions, setPromotions] = useState([]);
   const lastMove = allMoves.find(move => move.id === trainingSession?.moveId);
-  const selectedMove = preferredTechnique(trainingMoves, lastMove?.id ?? 'rear-naked-choke', lastMove?.belt ?? 'blue');
+  const trainingLink = view === 'training' && Boolean(demoId);
+  const linkedMove = trainingLink && trainingMoves.find(move => move.id === demoId && hasRotoEdgeAnimation(move));
+  const selectedMove = preferredTechnique(trainingMoves, linkedMove?.id ?? lastMove?.id ?? 'rear-naked-choke', lastMove?.belt ?? 'blue');
   const selectedBelt = selectedMove?.belt;
   const selectedMoveId = selectedMove?.id;
   const trainingBelts = BELTS.filter(belt => trainingMoves.some(move => move.belt === belt));
@@ -354,8 +352,12 @@ function App({ account }) {
   const selectMove = move => {
     if (move) setTrainingSession(current => selectTrainingSession(current, move, shuffle));
   };
-  const setSelectedMoveId = id => selectMove(trainingMoves.find(move => move.id === id));
-  const setSelectedBelt = belt => selectMove(trainingMoves.find(move => move.belt === belt));
+  const chooseLesson = move => {
+    if (trainingLink && move && move.id !== demoId) setView('training');
+    selectMove(move);
+  };
+  const setSelectedMoveId = id => chooseLesson(trainingMoves.find(move => move.id === id));
+  const setSelectedBelt = belt => chooseLesson(trainingMoves.find(move => move.belt === belt));
   useEffect(() => {
     if (!selectedMove) setTrainingSession(null);
     else if (trainingSession?.moveId !== selectedMove.id) selectMove(selectedMove);
@@ -482,21 +484,22 @@ function App({ account }) {
 
   useEffect(() => {
     const followLink = () => {
-      const next = labPage();
-      setView(current => next ?? (current === "definitions" ? "grappling" : current));
+      const next = linkedPage(window.location.hash);
+      setView(current => next ?? (current === "definitions" || current.includes('/') ? "grappling" : current));
     };
     window.addEventListener("hashchange", followLink);
     return () => window.removeEventListener("hashchange", followLink);
   }, []);
 
   useEffect(() => {
-    // A tab click (including Lab from Definitions) leaves the current link.
-    const linked = labPage();
+    // Selecting a different tab or lesson leaves the bookmarked demonstration.
+    const linked = linkedPage(window.location.hash);
     if (linked && linked !== page) {
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     }
-    window.scrollTo(0, 0);
-  }, [page]);
+    if (!demoId && page !== 'definitions') glossaryVisit.current = null;
+    window.scrollTo(0, page === 'definitions' ? glossaryVisit.current?.scrollY ?? 0 : 0);
+  }, [page, demoId]);
 
   // The greeting belongs to the moment a match starts. Leaving the Arena ends
   // it, so coming back to a running match never plays it again.
@@ -951,14 +954,20 @@ function App({ account }) {
             {shared.error ? <>Move settings are unavailable. <button className="secondary-button" onClick={shared.refresh}>Retry</button></> : 'Loading moves…'}
           </section>
         )}
-        {view === "training" && shared.snapshot && !selectedMove && (
+        {trainingLink && shared.snapshot && !linkedMove ? (
+          <section className="panel" role="status">
+            <p>This demonstration is no longer available in Training.</p>
+            <a className="training-definitions-link" href="#definitions">Back to Definitions</a>
+          </section>
+        ) : view === "training" && shared.snapshot && !selectedMove && (
           <section className="panel training-sidebar">
             <h1>Skill Development</h1>
             <p>No drills are available right now.</p>
           </section>
         )}
-        {view === "training" && selectedMove && trainingSession?.moveId === selectedMove.id && (
+        {view === "training" && (!trainingLink || linkedMove) && selectedMove && trainingSession?.moveId === selectedMove.id && (
           <Training
+            fromDefinitions={trainingLink}
             trainingBelts={trainingBelts}
             arenaEnabled={arenaMoves.includes(selectedMove)}
             fighter={fighter}
@@ -1013,6 +1022,10 @@ function App({ account }) {
         {view === "grappling" && (
           <GrapplingLab
             showDefinitions={page === "definitions"}
+            demoId={demoId}
+            onBrowse={() => setView('grappling')}
+            trainingMoves={trainingMoves}
+            glossaryVisit={glossaryVisit}
             fighter={fighter}
             opponent={combat.npc}
             notify={notify}
@@ -1530,6 +1543,7 @@ function ProfileBuilder({ fighter, beltStatus, updateFighter, createNewFighter, 
 }
 
 function Training({
+  fromDefinitions,
   trainingBelts,
   arenaEnabled,
   fighter,
@@ -1545,6 +1559,18 @@ function Training({
   runTrainingTest,
   trainingResult,
 }) {
+  const backToDefinitions = useRef(null);
+  const currentLesson = useRef(null);
+  useEffect(() => {
+    if (!fromDefinitions) return;
+    backToDefinitions.current?.focus({ preventScroll: true });
+    // Move only the sidebar's scroll position, leaving the player on screen.
+    const row = currentLesson.current;
+    const list = row?.closest('.move-list');
+    if (list) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top
+      - (list.clientHeight - row.offsetHeight) / 2;
+  }, [fromDefinitions, selectedMove.id]);
+
   const selectedProgress = fighter.progress?.[selectedMove.id] ?? 0;
   const lockedFullPath = selectedMove.belt !== "blue" && selectedMove.preview;
   const trainingPosition = createArenaState(selectedMove.starts[0]);
@@ -1568,7 +1594,7 @@ function Training({
 
 
   return (
-    <section className="training-grid">
+    <section className={fromDefinitions ? "training-grid linked-training" : "training-grid"}>
       <div className="panel training-sidebar">
         <h1>Skill Development</h1>
         <p>Practice the steps in order. Five clean reps unlock eligible techniques in the Arena. The efficiency bonus stops at 50 reps.</p>
@@ -1590,6 +1616,7 @@ function Training({
             return (
               <button
                 key={move.id}
+                ref={selectedMove.id === move.id ? currentLesson : null}
                 type="button"
                 className={`move-row ${selectedMove.id === move.id ? "selected" : ""}`}
                 aria-pressed={selectedMove.id === move.id}
@@ -1616,6 +1643,11 @@ function Training({
       </div>
 
       <div className="panel technique-stage">
+        {fromDefinitions && (
+          <a ref={backToDefinitions} className="training-definitions-link" href="#definitions">
+            <ArrowLeft size={16} aria-hidden="true" />Back to Definitions
+          </a>
+        )}
         <div className="technique-head">
           <span>
             <small>{selectedMove.startingPosition ?? selectedMove.lesson}</small>

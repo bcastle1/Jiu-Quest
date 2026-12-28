@@ -149,21 +149,44 @@ function PositionImage({ position, state, fighter, opponent, beltStatus }) {
   );
 }
 
-export default function GrapplingPositionLab({ fighter, opponent, beltStatus, notify, showDefinitions }) {
-  const [positionId, setPositionId] = useState('standing');
-  const [grip, setGrip] = useState(null);
+export default function GrapplingPositionLab({
+  fighter, opponent, beltStatus, notify, showDefinitions, demoId, onBrowse, trainingMoves, glossaryVisit,
+}) {
+  const linkedPosition = POSITIONS.find(item => item.id === demoId);
+  const linkedGrip = GRIPS.find(item => item.id === demoId);
+  const [positionId, setPositionId] = useState(linkedPosition?.id ?? 'standing');
+  const [chosenGrip, setGrip] = useState(null);
   const [controller, setController] = useState('fighter');
   const [feedback, setFeedback] = useState('Choose a position or grip to study.');
   const definitionsLink = useRef(null);
   const wasReading = useRef(false);
   useEffect(() => {
-    if (wasReading.current && !showDefinitions) definitionsLink.current?.focus({ preventScroll: true });
+    if (wasReading.current && !showDefinitions && !linkedGrip) definitionsLink.current?.focus({ preventScroll: true });
     wasReading.current = showDefinitions;
-  }, [showDefinitions]);
+  }, [showDefinitions, linkedGrip]);
 
-  if (showDefinitions) return <Definitions />;
+  useEffect(() => {
+    const item = linkedPosition ?? linkedGrip;
+    if (!item) return;
+    setGrip(linkedGrip ?? null);
+    if (linkedPosition) {
+      setPositionId(linkedPosition.id);
+      setController('fighter');
+    }
+    setFeedback(`${item.name} selected. ${item.detail}.`);
+  }, [linkedPosition, linkedGrip]);
 
-  const position = POSITIONS.find((item) => item.id === positionId);
+  if (showDefinitions) return <Definitions trainingMoves={trainingMoves} visit={glossaryVisit} />;
+  if (demoId && !linkedPosition && !linkedGrip) {
+    return <section className="panel" role="status">
+      <p>This demonstration is no longer available in the Lab.</p>
+      <a className="position-lab-definitions" href="#definitions">Back to Definitions</a>
+    </section>;
+  }
+
+  // Render the linked view immediately, without starting the previous grip's video.
+  const grip = demoId ? linkedGrip : chosenGrip;
+  const position = linkedPosition ?? POSITIONS.find((item) => item.id === positionId);
   const selected = grip ?? position;
   const state = createArenaState(position.id, controller);
   const isBackControl = position.id === 'back-control';
@@ -175,12 +198,14 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
   };
 
   const choosePosition = (nextPosition) => {
+    if (demoId && nextPosition.id !== demoId) onBrowse();
     setGrip(null);
     setPositionId(nextPosition.id);
     report(`${nextPosition.name} selected. ${roleDescription(nextPosition, controller)}`);
   };
 
   const chooseGrip = (item) => {
+    if (demoId && item.id !== demoId) onBrowse();
     setGrip(item);
     // Use the Lab's live region so a toast won't cover the close-up on phones.
     setFeedback(`${item.name} selected. ${item.detail}.`);
@@ -192,6 +217,7 @@ export default function GrapplingPositionLab({ fighter, opponent, beltStatus, no
   };
 
   const reset = () => {
+    if (demoId) onBrowse();
     setGrip(null);
     setPositionId('standing');
     setController('fighter');
