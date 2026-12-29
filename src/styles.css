@@ -1755,11 +1755,24 @@ main {
 
 .belt-wrap {
   position: relative;
-  display: inline-block;
+  display: inline-flex;
+  overflow: hidden;
   width: 5.6rem;
   height: 1.25rem;
   border-radius: 999px;
   box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.32), 0 0 18px rgba(255, 255, 255, 0.08);
+}
+
+/* Paint the cloth beside the panel so even the rounded tip has no dye underneath. */
+.belt-wrap::before {
+  content: "";
+  flex: 1;
+  background: var(--belt-color);
+}
+
+.belt-wrap > .belt-rank-bar {
+  position: static;
+  flex: none;
 }
 
 .belt-wrap i {

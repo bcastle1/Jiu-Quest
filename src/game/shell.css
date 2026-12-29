@@ -413,7 +413,8 @@
     margin-right: .4em;
     border-radius: 1px;
     vertical-align: .05em;
-    box-shadow: inset -.32em 0 #14161a, 0 0 0 1px #5b6f84;
+    background: linear-gradient(to left, #14161a .32em, var(--belt-color) .32em);
+    box-shadow: 0 0 0 1px #5b6f84;
   }
 }
 .app-shell.jq-game .fighter-select strong,

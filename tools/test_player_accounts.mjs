@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 import { defaultLeaderboardWeights as weights } from '../src/leaderboardWeights.js';
 import { allMoves } from '../src/data/curriculum.js';
 import { starterCredits } from '../src/starterCredits.js';
+import { checkBeltTip } from './check_belt_badge.mjs';
 
 const portraits = [
   { athleteFace: 'tuya' },
@@ -334,6 +335,7 @@ try {
     assert.equal(await rank(1).innerText(), 'Blue Belt · 0 stripes');
     assert.equal(await rank(2).innerText(), 'White Belt · 2 stripes');
     assert.equal(await rank(4).locator('.leaderboard-belt i').count(), 3);
+    for (const place of [1, 2, 4]) await checkBeltTip(rank(place).locator('.leaderboard-belt > span'));
     await checkFighterProfile(top.locator('tr[data-place="1"]'), 0, 'face');
     await checkFighterProfile(top.locator('tr[data-place="2"]'), 1, 'name');
     await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,777', true);

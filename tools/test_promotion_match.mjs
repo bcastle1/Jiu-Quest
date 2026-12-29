@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { allMoves, promotionPaths } from '../src/data/curriculum.js';
 import { defaultNpcs } from '../src/storage.js';
+import { checkBeltTip } from './check_belt_badge.mjs';
 
 const target = process.env.JIUQUEST_PREVIEW_URL;
 const server = target ? null : await createServer({
@@ -78,6 +79,7 @@ async function run(mobile, opponent) {
     assert.equal(await badge.getAttribute('aria-label'),expected+' Belt, '+ count +' stripes');
     const bar=badge.locator('.belt-rank-bar');
     await bar.waitFor({state:'visible'});
+    await checkBeltTip(bar);
     assert.equal(await bar.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(17, 20, 26)');
     assert.equal(await bar.locator('b').count(),count);
   }
@@ -177,6 +179,21 @@ async function run(mobile, opponent) {
     await rank(modal,belt,stripes);
     assert.ok(await modal.evaluate(el => { const b=el.getBoundingClientRect(); return b.left>=-1 && b.top>=-1 && b.right<=innerWidth+1 && b.bottom<=innerHeight+1; }), 'dialog fits');
     await snapshot(stripes===4?'challenge':'award',modal);
+    if (mobile) {
+      const portrait = page.viewportSize();
+      for (const [width,height] of [[480,320],[568,320],[844,390]]) {
+        await page.setViewportSize({width,height});
+        assert.ok(await modal.evaluate(el => {
+          const bounds = el.getBoundingClientRect();
+          const actor = el.querySelector('.victory-cast > canvas').getBoundingClientRect();
+          const badge = el.querySelector('.belt-wrap').getBoundingClientRect();
+          return actor.top >= bounds.top && actor.bottom <= bounds.bottom
+            && badge.top >= bounds.top && badge.bottom <= bounds.bottom;
+        }), 'Both belts fit the landscape promotion at '+width+'×'+height);
+        await snapshot((stripes===4?'challenge':'award')+'-'+width,modal);
+      }
+      await page.setViewportSize(portrait);
+    }
     assert.deepEqual(await page.evaluate(()=>window.promotionCalls),[],'The muted announcer stays silent');
     if(belt==='Blue') {
       const speaker=modal.getByRole('button',{name:'Promotion announcer',exact:true});

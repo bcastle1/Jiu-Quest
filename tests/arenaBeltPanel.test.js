@@ -56,6 +56,32 @@ test('illustrated belt masks cover the last cloth pixels and stop before the gi'
   }
 });
 
+test('the backing reaches the hem of the standing belt without touching the neighboring tail', () => {
+  // Coordinates are from the original 1620 × 1080 light passes.
+  const side = findUnrealPositionStill('standing');
+  const front = art.front.still;
+  const karate = standingMotionShots.find(shot => shot.moveId === 'stance_karate').wardrobe;
+  for (const [still, name, hem, outside] of [
+    [side, 'leadBelt', [512, 618], [464, 557]],
+    [side, 'otherBelt', [1145, 626], [1145, 575]],
+    [front, 'otherBelt', [1001, 630], [978, 566]],
+    [karate, 'leadBelt', [488, 698], [514, 657]],
+  ]) {
+    const url = still.layers[name];
+    const svg = decodeURIComponent(standingBeltTint({ name, url, color: '#2368ff' }, 0, 0));
+    const [, x, y, angle, scale] = /translate\((\d+) (\d+)\) rotate\((-?\d+)\) scale\(1 ([.\d]+)\)/.exec(svg).map(Number);
+    const [, width, height] = /width="(\d+)" height="(\d+)" fill="#121212"/.exec(svg).map(Number);
+    const inside = ([u, v]) => {
+      const rad = angle * Math.PI / 180;
+      const dx = (u-x) * Math.cos(rad) + (v-y) * Math.sin(rad);
+      const dy = (v-y) * Math.cos(rad) - (u-x) * Math.sin(rad);
+      return Math.abs(dx) < width / 2 && dy > 0 && dy < height * scale;
+    };
+    assert.ok(inside(hem), url);
+    assert.ok(!inside(outside), url);
+  }
+});
+
 test('an explicit zero cannot reuse a scene with inherited stripes', () => {
   const player = { stripes: 3 };
   assert.notEqual(getArenaAppearanceKey('guard', player), getArenaAppearanceKey('guard', player, {}, { stripes: 0 }));
@@ -92,6 +118,8 @@ test('greeting and stance frames keep the black backing with zero or four stripe
     const empty = marks.splice(0);
     assert.equal(empty.length, hiddenLead ? 1 : 2, atlas.url);
     assert.ok(empty.every(([color]) => color === '#121212'));
+    // The swinging belt ends reach 50 pixels below the registered tape center.
+    assert.ok(empty.every(([, , top, , height]) => top + height >= 50), atlas.url);
     paintAtlasBeltPanels(ctx, atlas, { ...cast, fighterBelt: { stripes: 4 }, opponentBelt: { stripes: 1 } });
     assert.deepEqual(marks.filter(([color]) => color === '#121212'), empty);
     assert.equal(marks.filter(([color]) => color === '#f5e8d5').length, hiddenLead ? 1 : 5, atlas.url);
@@ -108,7 +136,7 @@ test('standing tints mark only visible belt tails and respect each athlete’s c
     for (const [still, name, expected] of [[side, 'leadBelt', n], [side, 'otherBelt', 4 - n], [front, 'otherBelt', 4 - n]]) {
       const svg = decodeURIComponent(standingBeltTint(tint(still, name), n, 4 - n));
       assert.match(svg, /fill="#2368ff"/);
-      assert.match(svg, /height="44" fill="#121212"/);
+      assert.match(svg, /fill="#121212"/);
       assert.equal(svg.match(/fill="#f5e8d5"/g)?.length ?? 0, expected);
     }
   }

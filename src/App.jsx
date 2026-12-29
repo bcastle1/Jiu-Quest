@@ -1218,7 +1218,7 @@ function Header({
           <small className="active-rank" title={rankLabel(beltStatus)}>
             {beltStatus.stripes > 0 ? <>
               <span className="rank-belt-name">{beltLabels[beltStatus.belt]} · </span>
-              <span className="rank-belt-mark" aria-hidden="true" style={{ backgroundColor: beltColors[beltStatus.belt] }} />
+              <span className="rank-belt-mark" aria-hidden="true" style={{ "--belt-color": beltColors[beltStatus.belt] }} />
               {stripeLabel(beltStatus.stripes)}
             </> : beltLabels[beltStatus.belt]}
           </small>
@@ -2642,7 +2642,7 @@ function BeltRankBar({ stripes }) {
 function Belt({ belt, stripes = 0 }) {
   return (
     <span className={`belt-rank belt-${belt}`} role="img" aria-label={`${beltLabels[belt]}, ${stripes} stripe${stripes === 1 ? "" : "s"}`}>
-      <span className="belt-wrap" style={{ background: beltColors[belt] }}>
+      <span className="belt-wrap" style={{ "--belt-color": beltColors[belt] }}>
         <i />
         <BeltRankBar stripes={stripes} />
       </span>

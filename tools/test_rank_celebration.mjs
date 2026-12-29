@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { allMoves, promotionPaths } from '../src/data/curriculum.js';
+import { checkBeltTip } from './check_belt_badge.mjs';
 
 const address = process.env.JIUQUEST_PREVIEW_URL;
 const artifacts = process.env.JIUQUEST_BROWSER_ARTIFACTS;
@@ -190,6 +191,7 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
   await controls('Close').waitFor();
   if (!reduced) await playing.waitFor();
   await held.waitFor();
+  await checkBeltTip(dialog.locator('.belt-rank-bar'));
   assert.equal(await dialog.locator('.victory-scene').getAttribute('data-motion'), String(!reduced));
   if (reduced || startMuted) await checkVoice();
   else await checkVoice(['speak', call]);
