@@ -6,7 +6,61 @@ import { leaderboardStats } from '../settings-service/leaderboard.js';
 import { createNameFilter } from '../src/nameModeration.js';
 import { createFighter, loadState, playerProgress, playerState, saveDeviceSettings, saveState } from '../src/storage.js';
 
-test('a new account starts with Gus, and cloud rosters never replace guest fighters or device settings', t => {
+test('a fresh username account personalizes the selected starter without changing its record or score', () => {
+  const device = loadState();
+  const user = { username: 'River Hawk', visibility: 'username' };
+  const first = playerState(null, device, undefined, user);
+  const [starter, ryon, gus] = first.fighters;
+  assert.equal(first.selectedFighterId, starter.id);
+  assert.equal(starter.id, device.selectedFighterId);
+  assert.deepEqual(starter, { ...device.fighters[0], name: user.username, publicAlias: 'Gus',
+    updatedAt: starter.updatedAt, createdAt: starter.createdAt });
+  assert.equal(ryon.name, 'Ryon Gracie');
+  assert.equal(gus.name, 'Gus');
+  assert.equal(new Set(first.fighters.map(f => f.id)).size, 3);
+  assert.equal(device.fighters[0].name, 'Gus');
+  const save = cloudRoster(playerProgress(first), user);
+  const baseline = leaderboardStats(playerProgress(device)).fighters[0];
+  assert.deepEqual(leaderboardStats(save).fighters[0], { ...baseline, character: user.username });
+  const again = playerState(restoreRoster(save), device, undefined, user);
+  assert.deepEqual(again.fighters, first.fighters);
+  const renamed = renameActiveFighter(again, user.username, 'New Name', 5);
+  assert.equal(renamed.fighters[0].name, 'New Name');
+  assert.equal(renamed.fighters[0].publicAlias, 'Gus');
+});
+
+test('guest imports personalize the active default starter and preserve training and custom names', () => {
+  const device = loadState();
+  const starter = device.fighters[0];
+  starter.progress['hip-toss'] = 49;
+  const options = { username: 'River Hawk', importGuest: true };
+  const imported = playerState(null, device, undefined, options);
+  assert.equal(imported.fighters[0].name, options.username);
+  assert.equal(imported.fighters[0].progress['hip-toss'], 49);
+  assert.equal(starter.name, 'Gus');
+  assert.equal(playerState(null, device, undefined, { username: options.username }).fighters[0].progress['hip-toss'], 35);
+  starter.name = 'Guest name';
+  assert.equal(playerState(null, device, undefined, options).fighters[0].name, 'Guest name');
+  starter.name = 'Gus';
+  device.selectedFighterId = device.fighters[1].id;
+  assert.deepEqual(playerState(null, device, undefined, options).fighters, device.fighters);
+});
+
+test('private starters and existing saves keep their own names and IDs', () => {
+  const device = loadState();
+  const user = { username: 'Private Player', visibility: 'hidden' };
+  const fresh = playerState(null, device, undefined, user);
+  const save = cloudRoster(playerProgress(fresh), user);
+  assert.ok(!JSON.stringify(leaderboardStats(save)).includes(user.username));
+  assert.deepEqual(playerState(restoreRoster(save), device, undefined, user).fighters, fresh.fighters);
+  const restored = playerState(playerProgress(device), device, undefined, user);
+  assert.equal(restored.selectedFighterId, device.selectedFighterId);
+  assert.deepEqual(restored.fighters, device.fighters);
+  assert.deepEqual(playerState(null, device, undefined, { username: 'Gus' }).fighters.map(f => f.name), ['Gus', 'Ryon Gracie']);
+  assert.equal(playerState(null, device, undefined, { username: 'person@example.invalid' }).fighters[0].name, 'Gus');
+});
+
+test('accounts without a username start with Gus, and cloud rosters never replace guest fighters or device settings', t => {
   const guest = { fighters: [createFighter({ name: 'My Guest', wins: 8 })], gusStarterApplied: true };
   guest.selectedFighterId = guest.fighters[0].id;
   const values = new Map([['jiuquest:v1', JSON.stringify(guest)]]);
@@ -25,7 +79,7 @@ test('a new account starts with Gus, and cloud rosters never replace guest fight
   assert.equal(loadState().adminSettings.algorithm.beltBonus, 7);
   const upload = playerProgress(first);
   assert.deepEqual(Object.keys(upload).sort(), ['fighters','gusStarterApplied','selectedFighterId']);
-  const restored = playerState({ ...upload, npcs: [{name:'Wrong'}], adminSettings: { algorithm: { beltBonus: 999 } } }, loadState());
+  const restored = playerState({ ...upload, npcs: [{name:'Wrong'}], adminSettings: { algorithm: { beltBonus: 999 } } }, loadState(), undefined, { username: 'New Login' });
   assert.equal(restored.fighters[0].wins, 76);
   assert.equal(restored.adminSettings.algorithm.beltBonus, 7);
   assert.deepEqual(restored.npcs, device.npcs);

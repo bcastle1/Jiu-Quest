@@ -1,5 +1,6 @@
 import { allMoves, moves } from "./data/curriculum.js";
 import { createNameFilter, defaultNameFilter } from "./nameModeration.js";
+import { matchFighterToUsername } from "./accountFighter.js";
 import { clampStripes, getBeltStatus, migrateEarnedBelt, qualifiesForBelt } from "./beltProgress.js";
 export { getBeltStatus } from "./beltProgress.js";
 import { arenaModes, validArenaMode } from "./arenaModes.js";
@@ -463,10 +464,21 @@ export function playerProgress(state) {
   };
 }
 
-export function playerState(progress, device, filter) {
+function startingRoster(device, { username, importGuest } = {}) {
+  const roster = importGuest ? device : defaultState();
+  // A guest can bring training on the starter into a new account. Keep a
+  // chosen guest name or a different selected fighter exactly as imported.
+  if (importGuest) {
+    const active = roster.fighters.find(fighter => fighter.id === roster.selectedFighterId);
+    if (active?.name !== gus.name || (active.id !== gus.id && active.starterCredit !== 'gus')) return roster;
+  }
+  return matchFighterToUsername(roster, username, Date.now());
+}
+
+export function playerState(progress, device, filter, options) {
   return normalizeState({
     ...device,
-    ...playerProgress(progress ?? defaultState()),
+    ...playerProgress(progress ?? startingRoster(device, options)),
   }, filter);
 }
 

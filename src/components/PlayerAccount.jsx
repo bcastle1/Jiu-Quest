@@ -301,8 +301,8 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
               value={identifier} onChange={event => setIdentifier(event.target.value)} />
           </label>}
           {registering && <small id="account-name-hint">
-            {needsEmail ? 'We’ll email you a link to confirm your address and set your password.' :
-              usernameHint + ' Add an email in Account to enable password resets.'}
+            {needsEmail ? 'We’ll email you a link to confirm your address and set your password. You can choose a username in Profile or Account after signing in.' :
+              usernameHint + ' Your first fighter starts with this name. You can change it anytime in Profile or Account.'}
           </small>}
           {page === 'change' && <label>Current password
             <input autoFocus type="password" name="current" autoComplete="current-password" required />
@@ -321,7 +321,7 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
           </>}
           {(registering || page === 'invite') && <p>
             Each fighter ranks separately. The public top {leaderboardSize} shows each fighter’s name, full character, rank, stats, score and learned and mastered techniques.
-            {page === 'register' ? ' Your username also appears throughout the leaderboard by default. Hide it anytime in Account.' :
+            {page === 'register' ? ' Your username is public by default. In Account, you can hide it or add an email for password resets.' :
               ' If you add a username, it appears by default. You can hide it in Account. Your email stays private unless you choose to share it.'}
           </p>}
           {error && <p className="form-error" role="alert">{error}</p>}
