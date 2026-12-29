@@ -464,11 +464,11 @@ export function playerProgress(state) {
   };
 }
 
-function startingRoster(device, { username, importGuest } = {}) {
+function startingRoster(device, { username, importGuest, claimedUsername } = {}) {
   const roster = importGuest ? device : defaultState();
-  // A guest can bring training on the starter into a new account. Keep a
-  // chosen guest name or a different selected fighter exactly as imported.
-  if (importGuest) {
+  // Ordinary imports keep custom names. A player explicitly choosing a
+  // username during login also names the active fighter they import.
+  if (importGuest && !claimedUsername) {
     const active = roster.fighters.find(fighter => fighter.id === roster.selectedFighterId);
     if (active?.name !== gus.name || (active.id !== gus.id && active.starterCredit !== 'gus')) return roster;
   }

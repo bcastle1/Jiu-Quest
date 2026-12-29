@@ -125,7 +125,7 @@ async function run(address, width) {
     await field('confirm').fill(password);
     await submit();
   }
-  await form.getByRole('button', { name: 'Log in', exact: true }).waitFor();
+  await form.getByRole('button', { name: lateConflict ? 'Save and log in' : 'Log in', exact: true }).waitFor();
   assert.ok(activated);
   assert.equal(await field('password').inputValue(), '');
   assert.equal(await field('username').inputValue(), lateConflict ? '' : username);

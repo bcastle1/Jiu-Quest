@@ -41,6 +41,10 @@ test('guest imports personalize the active default starter and preserve training
   assert.equal(playerState(null, device, undefined, { username: options.username }).fighters[0].progress['hip-toss'], 35);
   starter.name = 'Guest name';
   assert.equal(playerState(null, device, undefined, options).fighters[0].name, 'Guest name');
+  const named = playerState(null, device, undefined, { ...options, claimedUsername: true });
+  assert.equal(named.fighters[0].name, options.username);
+  assert.equal(named.fighters[0].progress['hip-toss'], 49);
+  assert.equal(starter.name, 'Guest name');
   starter.name = 'Gus';
   device.selectedFighterId = device.fighters[1].id;
   assert.deepEqual(playerState(null, device, undefined, options).fighters, device.fighters);

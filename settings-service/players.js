@@ -4,6 +4,7 @@ import { hasPlayerMailer, sendAddressCode, sendPlayerMail } from './playerMail.j
 import { leaderboardStats, validRecord, publicStanding } from './leaderboard.js';
 import { leaderboardSize, storedLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { usernameHint, usernamePattern } from '../src/playerUsername.js';
+import { cloudRoster, matchFighterToUsername } from '../src/accountFighter.js';
 import { createNameFilter, fighterNameError, storedBlockedWords } from '../src/nameModeration.js';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -98,9 +99,12 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
     const denied = () => error(401, 'Your session ended. Log in again.');
     const taken = () => error(409, 'That username is taken. Choose another or log in.');
     const inappropriate = () => error(400, 'Choose a username without profanity, vulgar language or blocked words.');
+    let requestFilter;
     async function nameFilter() {
+      if (requestFilter) return requestFilter;
       const { snapshot } = await readSettings();
-      return createNameFilter(storedBlockedWords(snapshot));
+      requestFilter = createNameFilter(storedBlockedWords(snapshot));
+      return requestFilter;
     }
     async function checkSignupName(name) {
       if (!usernamePattern.test(name)) return () => error(400, usernameHint);
@@ -114,6 +118,49 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
       if (result.taken) return null;
       if (result.user?.id !== session.user.id || result.user.username !== username) throw new Error('unavailable');
       return result.user;
+    }
+    async function finishEmailLogin(session, token, name, supplied) {
+      const hash = digest(token);
+      const { user, progress, version } = session;
+      const visibility = user.visibility ?? 'username';
+      let complete = false;
+      try {
+        const failure = await checkSignupName(name);
+        if (failure) {
+          if (supplied) return failure();
+          return reply(200, { needsUsername: true, visibility,
+            message: 'Choose an available username to finish logging in.' });
+        }
+
+        // Build the rename only from the authenticated save. Preserve every
+        // other fighter verbatim, including any owner-only names.
+        const payload = { hash, id: user.id, version, username: name, visibility };
+        if (progress) {
+          const active = progress.fighters.find(f => f.id === progress.selectedFighterId);
+          if (!active) throw new Error('unavailable');
+          const filter = await nameFilter();
+          const fighter = { ...active };
+          delete fighter.privateName;
+          const renamed = matchFighterToUsername({ fighters: [fighter], selectedFighterId: active.id }, name, Date.now());
+          const [saved] = cloudRoster(renamed, { username: name, visibility }, filter).fighters;
+          payload.progress = { ...progress, fighters: progress.fighters.map(f => f === active ? saved : f) };
+          payload.stats = leaderboardStats(payload.progress, filter);
+        }
+        // The claim and versioned save must either both commit or both roll back.
+        const { ok, data } = await call('/rest/v1/rpc/jq_claim_username', { payload });
+        if (!ok) throw new Error('unavailable');
+        if (data.taken) return taken();
+        if (data.conflict) return error(409, 'Your account changed on another device. Log in again.');
+        if (data.denied) return denied();
+        if (data.user?.id !== user.id || data.user.username !== name || data.user.visibility !== visibility ||
+            data.version !== version + (progress ? 1 : 0)) throw new Error('unavailable');
+        const response = await accountResponse({ token, user: data.user, version: data.version, progress: payload.progress ?? null,
+          ...(!progress && supplied && { claimedUsername: true }) });
+        complete = true;
+        return response;
+      } finally {
+        if (!complete) await rpc('logout', { hash });
+      }
     }
     async function accountResponse(result) {
       // Older rosters can still be played and renamed without losing progress.
@@ -157,9 +204,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
       return { ok: true };
     }
     const change = async (id, password, signup) => {
-      const result = await call('/auth/v1/admin/users/' + id, { password, app_metadata: {
-        must_change_password: false, ...(signup && { signup_username_required: true }),
-      } }, 'PUT');
+      const result = await call('/auth/v1/admin/users/' + id, { password, app_metadata: { must_change_password: false } }, 'PUT');
       if (!result.ok) return error(400, 'Choose a different, stronger password. Request a fresh link if necessary.');
       if ((await rpc('password-reset', { id })).denied) return inactive();
       if (signup) {
@@ -318,19 +363,13 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         const token = randomBytes(32).toString('hex');
         const session = await rpc('login', { email, valid, ...(valid && { id: data.user.id, hash: digest(token) }) });
         if (!valid || session.denied || session.user?.id !== data.user.id) return error(401, badLogin);
-        // Auth-managed email links and interrupted signups must finish naming
-        // the starter before the first roster can be saved.
-        const proposed = data.user.user_metadata?.signup_username;
-        if (!session.user.username && !session.progress && !session.user.mustChangePassword &&
-            (data.user.app_metadata?.signup_username_required === true || typeof proposed === 'string')) {
-          const name = typeof input.signupUsername === 'string' ? input.signupUsername.trim() : proposed || '';
-          const hash = digest(token);
-          const assigned = await checkSignupName(name) ? null : await assignSignupName(session, hash, name);
-          if (!assigned) {
-            await rpc('logout', { hash });
-            return reply(200, { needsUsername: true, message: 'Choose an available username to finish creating your account.' });
-          }
-          session.user = assigned;
+        if (!session.user.username && !session.user.mustChangePassword && emailAddress(session.user.email)) {
+          // Only a fresh, Auth-managed signup can already have a proposed
+          // name. Never infer one from an existing roster or email address.
+          const proposed = !session.progress && data.user.user_metadata?.signup_username;
+          const supplied = input.signupUsername !== undefined;
+          const name = supplied ? input.signupUsername : proposed;
+          return await finishEmailLogin(session, token, typeof name === 'string' ? name.trim() : '', supplied);
         }
         return await accountResponse({ ...session, token });
       }

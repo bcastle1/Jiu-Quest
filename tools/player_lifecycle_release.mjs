@@ -65,6 +65,17 @@ async function upgrade() {
       check(defaults?.enabled && defaults.choices && defaults.resolved);
       console.log('Visibility defaults verified. No profiles awaiting confirmation.');
     }
+    if (existsSync('claim-username.sql')) {
+      stage = 'first username on email login';
+      await sql.unsafe(readFileSync('claim-username.sql', 'utf8')).simple();
+      const [claim] = await sql`select
+        not has_function_privilege('anon', 'public.jq_claim_username(jsonb)', 'execute') and
+        not has_function_privilege('authenticated', 'public.jq_claim_username(jsonb)', 'execute') and
+        has_function_privilege('service_role', 'public.jq_claim_username(jsonb)', 'execute') as restricted,
+        public.jq_claim_username('{}'::jsonb) = '{"denied":true}'::jsonb as guarded`;
+      check(claim.restricted && claim.guarded);
+      console.log('Email login username claim installed and access verified.');
+    }
     if (!standings) return;
     // Switch the scoring query and derived counts together. The saved
     // fighters, selection, account settings and save versions stay intact.
@@ -153,17 +164,27 @@ async function upgrade() {
   const call = (action, data, token, expected) => invoke(players, { ...data, action }, token, expected);
   const lookup = async name => (await call('admin-list', { page: 1, search: name }, admin))
     .players.find(p => name.includes('@') ? p.email === name : p.username === name);
+  async function claimUsername(email, password, signupUsername) {
+    const prompt = await call('login', { email, password });
+    check(prompt.needsUsername === true && prompt.message && prompt.visibility === 'username');
+    check(!('user' in prompt) && !('token' in prompt) && !('progress' in prompt));
+    const player = await call('login', { email, password, signupUsername });
+    check(player.token && player.user.email === email && player.user.username === signupUsername &&
+      player.user.visibility === prompt.visibility);
+    return player;
+  }
   if (checkBoard) {
     for (const byEmail of [false, true]) {
-      const original = (byEmail ? 'jqtest_' : 'jqtest ') + random().slice(0, 17);
+      const original = 'jqtest ' + random().slice(0, 17);
       const username = 'jqtest ' + random().slice(0, 17);
-      const email = original + '@tests.jiuquest.invalid';
+      const email = 'jqtest_' + random() + '@tests.jiuquest.invalid';
       const replacement = 'jqnew_' + random() + '@tests.jiuquest.invalid';
       const identity = byEmail ? { email } : { username: original };
       const password = random();
       const name = byEmail ? email : original;
       stage = 'profile preflight';
       check(!await lookup(name) && !await lookup(username) && !await lookup(replacement));
+      if (byEmail) check(!await lookup(original));
       let id;
       try {
         stage = byEmail ? 'email account' : 'username registration';
@@ -172,7 +193,7 @@ async function upgrade() {
           const tokenHash = new URLSearchParams(new URL(inviteUrl).hash.slice(1)).get('invite');
           await call('accept-invite', { tokenHash, password });
         } else await call('register', { ...identity, password });
-        const player = await call('login', { ...identity, password });
+        const player = byEmail ? await claimUsername(email, password, original) : await call('login', { ...identity, password });
         id = player.user.id;
         check(Number.isFinite(Date.parse(player.user.createdAt)));
         const { token } = player;
@@ -183,18 +204,20 @@ async function upgrade() {
         const initial = await call('leaderboard', {}, token);
         const first = initial.self;
         check(initial.roster.length === 2 && initial.roster.every(row => row.place === null && row.score === 0));
-        check(first.score === 0 && first.character === 'Gus' && first.name === (byEmail ? null : original)
+        // A zero-point fighter has no public placement, even for its owner.
+        check(player.user.username === original && player.user.visibility === 'username');
+        check(first.score === 0 && first.character === 'Gus' && first.name === null
           && first.portrait.athleteFace === 'dean' && first.belt === 'white' && first.stripes === 2);
         check(first.profile.emblem === 'lion' && first.profile.techniques['double-leg-takedown'] === 50);
         stage = 'rename and sign in';
         await call('profile', { username, visibility: 'username', currentPassword: password }, token);
         const next = await call('login', { username, password });
-        check(next.user.id === id && next.version === 1 && (await self()).name === username);
+        check(next.user.id === id && next.user.username === username && next.version === 1 && (await self()).name === null);
         if (byEmail) {
           check((await call('login', { email, password })).user.id === id);
           await call('profile', { username, visibility: 'email' }, token, 400);
-          await call('profile', { username, visibility: 'email', displayEmail: email, confirmEmail: true }, token);
-          check((await self()).name === email);
+          const shared = await call('profile', { username, visibility: 'email', displayEmail: email, confirmEmail: true }, token);
+          check(shared.user.visibility === 'email' && shared.user.email === email && (await self()).name === null);
         } else await call('login', { ...identity, password }, null, 401);
         stage = 'hidden profile and Legendary results';
         await call('profile', { username, visibility: 'hidden' }, token);
@@ -260,16 +283,17 @@ async function upgrade() {
   }
   for (const mode of ['register', 'admin-add', 'admin-invite', 'email-signup', 'email-invite']) {
     const signup = mode === 'email-signup';
-    const suffix = random().slice(0, 17);
-    const username = (signup ? 'jqtest ' : 'jqtest_') + suffix;
-    const email = 'jqtest_' + suffix + '@tests.jiuquest.invalid';
     const checkEmail = mode.startsWith('email-');
-    const name = mode === 'admin-invite' || checkEmail ? email : username;
-    const identity = name === email ? { email } : { username };
+    const byEmail = mode === 'admin-invite' || checkEmail;
+    const suffix = random().slice(0, 17);
+    const username = (byEmail ? 'jqtest ' : 'jqtest_') + suffix;
+    const email = 'jqtest_' + suffix + '@tests.jiuquest.invalid';
+    const name = byEmail ? email : username;
+    const identity = byEmail ? { email } : { username };
     let password = random();
     stage = mode + ' preflight';
     check(!await lookup(name));
-    if (signup) check(!await lookup(username));
+    if (identity.email) check(!await lookup(username));
     try {
       stage = mode;
       let created;
@@ -283,11 +307,9 @@ async function upgrade() {
         stage = mode + ' activation';
         await call('accept-' + kind, activation);
         await call('accept-' + kind, activation, null, signup ? 409 : 400);
-        const original = await call('login', { email, password });
-        if (signup) {
-          check(original.user.email === email && original.user.username === username);
-          check((await call('login', { username, password })).user.id === original.user.id);
-        }
+        const original = signup ? await call('login', { email, password }) : await claimUsername(email, password, username);
+        check(original.user.email === email && original.user.username === username);
+        check((await call('login', { username, password })).user.id === original.user.id);
         stage = mode + ' reset';
         if (signup) await call('forgot', { email });
         else await call('admin-reset', { id: original.user.id }, admin);
@@ -313,6 +335,7 @@ async function upgrade() {
         stage = 'accept invite';
         await call('accept-invite', { tokenHash, password });
         await call('accept-invite', { tokenHash, password }, null, 400);
+        check((await claimUsername(email, password, username)).user.id === id);
       }
       if (mode === 'admin-add') {
         stage = 'temporary password';
@@ -324,7 +347,7 @@ async function upgrade() {
       stage = mode + ' login';
       const player = await call('login', { ...identity, password });
       check(!player.user.mustChangePassword && (identity.email ? player.user.email : player.user.username) === name);
-      if (signup) check(player.user.username === username);
+      check(player.user.username === username);
       const id = player.user.id;
       stage = mode + ' lifecycle';
       await call('admin-archive', { id }, admin);
@@ -340,7 +363,7 @@ async function upgrade() {
         await call('admin-archive', { id: test.id }, admin);
         await call('admin-delete', { id: test.id, confirm: name }, admin);
         check(!await lookup(name));
-        if (signup) check(!await lookup(username));
+        if (identity.email) check(!await lookup(username));
       }
       stage = previous;
     }

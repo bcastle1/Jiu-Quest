@@ -10,7 +10,7 @@ const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'pl
   file, data: source('settings-service/' + file).replaceAll('../src/', './'),
 }));
 for (const file of ['arenaModes.js', 'beltProgress.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
-  'nameModeration.js', 'customizationOptions.js', 'rivals.js', 'rivalDifficulty.js',
+  'accountFighter.js', 'nameModeration.js', 'customizationOptions.js', 'rivals.js', 'rivalDifficulty.js',
   'unreal/athlete.js', 'unreal/athleteHeadOptions.js', 'unreal/athleteBody.js', 'unreal/athleteSkin.js', 'unreal/facialHair.js',
   'unreal/athletePresetFronts.json', 'unreal/athletePresetStanding.json', 'unreal/feminineBodyFaces.json',
   'unreal/animationSkinColors.json', 'unreal/shavedCrown.js', 'unreal/athleteScalps.json']) {
@@ -26,7 +26,8 @@ const rebuild = process.argv.includes('--rebuild-standings');
 const standings = rebuild || ['--player-lifecycle', '--leaderboard', '--check-leaderboard'].some(flag => process.argv.includes(flag));
 const queryOnly = !standings && process.argv.includes('--standings-query');
 const usernameSchema = (standings && !rebuild) || process.argv.includes('--username-spaces');
-if (standings || usernameSchema || queryOnly || process.argv.includes('--username-default')) {
+const claimUsername = usernameSchema || process.argv.includes('--claim-username');
+if (standings || claimUsername || queryOnly || process.argv.includes('--username-default')) {
   const pkg = JSON.parse(files[0].data);
   pkg.devDependencies = { postgres: '3.4.8' };
   files[0].data = JSON.stringify(pkg);
@@ -47,6 +48,9 @@ if (standings || usernameSchema || queryOnly || process.argv.includes('--usernam
   if (usernameSchema || process.argv.includes('--username-default')) {
     files.push({ file: 'username-default.sql', data: source('supabase/migrations/202612280006_username_default.sql') });
     files.push({ file: 'resolve-review.sql', data: source('supabase/migrations/202612280007_resolve_username_review.sql') });
+  }
+  if (claimUsername) {
+    files.push({ file: 'claim-username.sql', data: source('supabase/migrations/202612290001_claim_username.sql') });
   }
   if (process.argv.includes('--check-leaderboard')) {
     const { playerProgress, loadState } = await import('../src/storage.js');

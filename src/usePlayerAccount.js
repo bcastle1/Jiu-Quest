@@ -58,12 +58,12 @@ export function usePlayerAccount() {
     setNotice(message);
   }
 
-  function enter({ token, user, progress, version }, importing) {
+  function enter({ token, user, progress, version, claimedUsername }, importing) {
     const device = loadState(pendingNameFilter);
     const useGuest = !user.mustChangePassword && !progress && importing && guestEdited(device) &&
       window.confirm('This account has no saved fighters. Copy this browser’s guest roster and progress? Choose Cancel to start with a fresh roster.');
     const initial = playerState(restoreRoster(progress), device, pendingNameFilter, {
-      username: user.username, importGuest: useGuest,
+      username: user.username, importGuest: useGuest, claimedUsername,
     });
     const status = user.mustChangePassword ? 'Change your password to play.' : 'Progress saved to your account.';
     const queue = playerSync({

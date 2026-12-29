@@ -30,7 +30,8 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
   const [host, setHost] = useState(null);
   const [view, setView] = useState(null);
   const [identifier, setIdentifier] = useState('');
-  const [finishSignup, setFinishSignup] = useState(false);
+  const [nameVisibility, setNameVisibility] = useState(null);
+  const nameInput = useRef(null);
   const [visibility, setVisibility] = useState('username');
   const [pendingEmail, setPendingEmail] = useState('');
   const [sending, setSending] = useState(false);
@@ -40,12 +41,13 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
   const forced = user?.mustChangePassword;
   const page = account.invitation ? 'invite' : account.signup ? 'signup' : recovery ? 'reset' : forced ? 'change'
     : fighterRename ? 'rename' : view;
-  const [title, action, intro] = screens[page] ?? [];
+  const naming = page === 'login' && Boolean(nameVisibility);
+  const [title, action, intro] = naming ? ['Choose a username', 'Save and log in'] : screens[page] ?? [];
   const pending = sending || account.busy;
   const canEmail = account.emailDelivery && !account.emailPaused;
   const registrationPage = canEmail ? 'emailRegister' : 'register';
   const registering = page === 'emailRegister' || page === 'register';
-  const emailSignup = page === 'emailRegister' || page === 'signup' || (page === 'login' && finishSignup);
+  const emailSignup = page === 'emailRegister' || page === 'signup' || naming;
   const needsEmail = page === 'emailRegister' || page === 'forgot';
   const identityLabel = needsEmail ? 'Email' : page === 'register' ? 'Username' : 'Username or email';
   const linkPassword = ['signup', 'reset', 'invite'].includes(page);
@@ -60,9 +62,12 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
 
   // Keep the dialog outside the header's stacking context, inside the game theme.
   useEffect(() => setHost(trigger.current.closest('.app-shell')), []);
+  useEffect(() => {
+    if (naming && !pending) nameInput.current?.focus();
+  }, [naming, pending]);
 
   function show(next, notice = '') {
-    setFinishSignup(false);
+    setNameVisibility(null);
     setView(next);
     setMessage(notice);
     setError('');
@@ -122,7 +127,7 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
       if (page === 'login') {
         const result = await account.login(address, password, signupName);
         if (result?.needsUsername) {
-          setFinishSignup(true);
+          setNameVisibility(result.visibility ?? 'username');
           return setMessage(result.message);
         }
         show(null);
@@ -170,7 +175,7 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
         const result = await account.resetPassword(password, signupName);
         if (page === 'signup') setIdentifier(result.needsUsername ? '' : result.username ?? signupName);
         show('login', result?.message || 'Password reset. Log in with your new password.');
-        if (result.needsUsername) setFinishSignup(true);
+        if (result.needsUsername) setNameVisibility('username');
       } else if (page === 'change') {
         const result = await account.changePassword(data.get('current'), password);
         if (result?.message) {
@@ -312,15 +317,19 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
               value={identifier} onChange={event => setIdentifier(event.target.value)} />
           </label>}
           {page === 'emailRegister' && <small>We’ll email you a link to confirm your address and set your password.</small>}
-          {emailSignup && <label>Username
-            <input required type="text" name={page === 'login' ? 'signupUsername' : 'username'}
-              autoComplete={page === 'login' ? 'off' : 'username'} autoCapitalize="none"
+          {emailSignup && <label>{naming ? 'New username' : 'Username'}
+            <input ref={nameInput} required type="text" name={naming ? 'signupUsername' : 'username'}
+              autoComplete={naming ? 'off' : 'username'} autoCapitalize="none"
               spellCheck={false} maxLength={24} aria-describedby="account-name-hint"
               defaultValue={page === 'signup' ? account.signupUsername : ''} disabled={pending} />
           </label>}
           {(registering || emailSignup) && <small id="account-name-hint">
-            {usernameHint} Your first fighter starts with this name. You can change it anytime in Profile or Account.
+            {usernameHint} {naming ? 'Your active fighter will use this name. Your other fighters and training progress stay the same.' :
+              'Your first fighter starts with this name.'} You can change it anytime in Profile or Account.
           </small>}
+          {naming && <small>{nameVisibility === 'username'
+            ? 'Your username will appear on the leaderboard. You can hide it in Account.'
+            : 'Your username stays private. Your current leaderboard settings will stay the same.'}</small>}
           {page === 'change' && <label>Current password
             <input autoFocus type="password" name="current" autoComplete="current-password" required />
           </label>}

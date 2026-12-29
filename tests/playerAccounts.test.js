@@ -29,6 +29,7 @@ const updatePath = '/auth/v1/admin/users/' + user.id;
 const createPath = '/auth/v1/admin/users';
 const invitePath = '/auth/v1/admin/generate_link';
 const verifyPath = '/auth/v1/verify';
+const claimPath = '/rest/v1/rpc/jq_claim_username';
 const username = 'gus_7-1';
 const alias = username + '@players.jiuquest.invalid';
 const namedAccount = { ...upstream.user, email: alias };
@@ -136,7 +137,7 @@ test('player API requires an enabled backend, approved origin and bounded JSON r
 });
 
 test('a mail outage pauses email registration and reset requests without blocking existing players', async () => {
-  const { send, calls } = fixture({ [loginPath]: upstream, login: session }, mailPaused);
+  const { send, calls } = fixture({ [loginPath]: upstream, login: { ...session, user: { ...user, username } } }, mailPaused);
   assert.deepEqual((await send('status')).body, { enabled: true, emailPaused: true });
   for (const action of ['register', 'forgot']) {
     const unavailable = await send(action, credentials);
@@ -239,7 +240,7 @@ test('a published word blocks embedded usernames and fighters even if a player s
 test('the same player service applies additions and removals to old saves and cached standings', async () => {
   const snapshot = { blockedWords: ['spark'] };
   const row = { name: 'Spark King', character: 'Blue Spark', score: 25, fighterId: fighter.id };
-  const stored = { ...session, progress: { ...progress, fighters: [{ ...fighter, name: row.character }] } };
+  const stored = { ...session, user: { ...user, username: row.name }, progress: { ...progress, fighters: [{ ...fighter, name: row.character }] } };
   const { send } = fixture({ session: stored, login: stored, [loginPath]: upstream,
     leaderboard: { leaders: [row], self: row, roster: [row] } }, {}, snapshot);
   for (const blocked of [true, false]) {
@@ -326,10 +327,10 @@ test('Auth-managed registration requires a username and claims it only on confir
   const existing = fixture({ [signupPath]: Response.json({ error_code: 'user_already_exists' }, { status: 422 }) });
   assert.deepEqual(await existing.send('register', { ...credentials, username }), created);
   const native = fixture({ [loginPath]: { ...upstream, user: { ...upstream.user, user_metadata: { signup_username: username } } },
-    login: session, profile: { user: { ...user, username, visibility: 'username' } } });
+    login: session, [claimPath]: { user: { ...user, username, visibility: 'username' }, version: 0 } });
   const result = await native.send('login', credentials);
   assert.equal(result.body.user.username, username);
-  assert.equal(native.calls.at(-1).input.hash, digest(result.body.token));
+  assert.equal(native.calls.at(-1).input.payload.hash, digest(result.body.token));
 });
 
 function deliveryFixture(type = 'invite', players = []) {
@@ -417,7 +418,7 @@ test('a last-moment username collision requires a replacement before returning a
   const incomplete = await send('login', credentials);
   assert.ok(incomplete.body.needsUsername && !incomplete.body.token);
   assert.equal(calls.at(-1).route, 'logout');
-  responses.profile = { user: { ...user, username: 'New Name', visibility: 'username' } };
+  responses[claimPath] = { user: { ...user, username: 'New Name', visibility: 'username' }, version: 0 };
   const completed = await send('login', { ...credentials, signupUsername: 'New Name' });
   assert.equal(completed.body.user.username, 'New Name');
   assert.ok(completed.body.token);
@@ -425,6 +426,74 @@ test('a last-moment username collision requires a replacement before returning a
   const returning = await send('login', { ...credentials, signupUsername: 'Unwanted' });
   assert.equal(returning.body.user.username, 'Custom Name');
   assert.equal(returning.body.user.visibility, 'hidden');
+});
+
+test('unnamed email players get no session until they choose an available username', async () => {
+  const responses = { [loginPath]: upstream, login: { ...session, progress, version: 8 }, logout: { ok: true } };
+  const { calls, send } = fixture(responses, mailPaused, { blockedWords: ['spark'] });
+  const prompt = await send('login', credentials);
+  assert.equal(prompt.status, 200);
+  assert.deepEqual(prompt.body, { needsUsername: true, visibility: 'username',
+    message: 'Choose an available username to finish logging in.' });
+  assert.deepEqual(calls.at(-1).input, { hash: calls.at(-2).input.hash });
+  for (const signupUsername of ['', null, 'ab', 'a  b', email, 'BrightSpark']) {
+    assert.equal((await send('login', { ...credentials, signupUsername })).status, 400);
+    assert.equal(calls.at(-1).route, 'logout');
+  }
+  responses.lookup = { email: 'taken@example.invalid' };
+  const submitted = { ...credentials, signupUsername: 'Taken Name' };
+  assert.equal((await send('login', submitted)).status, 409);
+  assert.equal(calls.at(-1).route, 'logout');
+  assert.ok(!calls.some(c => c.route === claimPath));
+  responses.lookup = { email: null };
+  for (const outcome of [{ taken: true }, { conflict: true }, { denied: true }]) {
+    responses[claimPath] = outcome;
+    const result = await send('login', submitted);
+    assert.equal(result.status, outcome.denied ? 401 : 409);
+    assert.ok(!result.body.token && !result.body.user && !result.body.progress);
+    assert.equal(calls.at(-1).route, 'logout');
+  }
+  responses.login = { ...session, user: { ...user, mustChangePassword: true } };
+  assert.equal((await send('login', credentials)).body.user.mustChangePassword, true);
+  assert.equal(calls.at(-1).route, 'login');
+});
+
+test('the first username renames only the selected fighter and preserves progress and privacy', async () => {
+  const username = 'River Fox';
+  const active = { ...fighter, id: 'active', name: 'Old Champion', progress: { 'hip-toss': 41 }, wins: 19, matches: 64 };
+  const roster = { ...progress, selectedFighterId: active.id, fighters: [fighter, active] };
+  for (const visibility of ['username', 'hidden', 'email']) {
+    const initial = { user: { ...user, username: null, visibility }, version: 7, progress: roster };
+    const claimed = { user: { ...user, username, visibility }, version: 8 };
+    const responses = { [loginPath]: { ...upstream, user: { ...upstream.user, user_metadata: { signup_username: 'Stale' } } },
+      login: initial, logout: { ok: true }, [claimPath]: claimed };
+    const { send, calls } = fixture(responses);
+    assert.equal((await send('login', credentials)).body.needsUsername, true);
+    const login = await send('login', { ...credentials, signupUsername: ' ' + username + ' ',
+      visibility: 'email', id: randomUUID(), progress, version: 99 });
+    assert.equal(login.status, 200);
+    assert.deepEqual(login.body.user, claimed.user);
+    assert.equal(login.body.version, 8);
+    const { payload } = calls.at(-1).input;
+    assert.equal(calls.at(-1).route, claimPath);
+    assert.equal(payload.id, user.id);
+    assert.equal(payload.hash, digest(login.body.token));
+    assert.equal(payload.version, 7);
+    assert.equal(payload.visibility, visibility);
+    assert.deepEqual(payload.progress, login.body.progress);
+    assert.equal(payload.progress.selectedFighterId, active.id);
+    assert.deepEqual(payload.progress.fighters[0], fighter);
+    const renamed = payload.progress.fighters[1];
+    assert.deepEqual(renamed, { ...active, name: visibility === 'username' ? username : active.name,
+      ...(visibility !== 'username' && { privateName: username }), publicAlias: active.name, updatedAt: renamed.updatedAt });
+    assert.equal(payload.stats.fighters[1].character, renamed.name);
+    assert.ok(!JSON.stringify(payload.stats).includes(email));
+    responses.login = { ...claimed, progress: payload.progress };
+    const next = await send('login', { ...credentials, signupUsername: 'Ignored' });
+    assert.equal(next.body.user.username, username);
+    assert.equal(next.body.version, 8);
+    assert.equal(calls.at(-1).route, 'login');
+  }
 });
 
 test('Admin can send a pending invitation directly without receiving the private link', async () => {
@@ -520,7 +589,7 @@ test('cloud saves reject offensive fighter names in every slot before writing sc
 
 test('cached standings and old account saves mask a flagged fighter without dropping its stats', async () => {
   const name = 'Guard Sh1t Pro';
-  const stored = { ...session, progress: { ...progress, fighters: [{ ...fighter, name }] } };
+  const stored = { ...session, user: { ...user, username: 'Guard Pass' }, progress: { ...progress, fighters: [{ ...fighter, name }] } };
   const row = { name: 'Guard Pass', character: name, score: 25, wins: 1, matches: 1, fighterId: fighter.id };
   const { send } = fixture({ login: stored, session: stored, [loginPath]: upstream,
     leaderboard: { leaders: [row], self: row, roster: [row] } });
@@ -539,17 +608,18 @@ test('cached standings and old account saves mask a flagged fighter without drop
 });
 
 test('only the session hash identifies the owner on read, versioned save and logout', async () => {
-  const responses = { [loginPath]: upstream, login: session, session, save: { version: 1 }, logout: { ok: true } };
+  const existing = { ...session, user: { ...user, username } };
+  const responses = { [loginPath]: upstream, login: existing, session: existing, save: { version: 1 }, logout: { ok: true } };
   const { send, calls } = fixture(responses);
   const loggedIn = await send('login', credentials);
   const { token, ...account } = loggedIn.body;
   assert.match(token, /^[a-f0-9]{64}$/);
-  assert.deepEqual(account, session);
+  assert.deepEqual(account, existing);
   const hash = digest(token);
   assert.equal(calls.at(-1).input.hash, hash);
   const extra = { id: randomUUID(), email: 'other@example.invalid', hash: random(), token: random() };
   assert.equal((await send('session', extra)).status, 401);
-  assert.deepEqual((await send('session', extra, token)).body, session);
+  assert.deepEqual((await send('session', extra, token)).body, existing);
   assert.deepEqual(calls.at(-1).input, { hash });
   const save = { version: 0, progress };
   assert.deepEqual((await send('save', { ...extra, ...save }, token)).body, { version: 1 });
