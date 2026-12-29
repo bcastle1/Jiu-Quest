@@ -6,7 +6,7 @@ import { moveSurfaces } from '../src/moveAvailability.js';
 const catalog = Object.fromEntries(allMoves.map(move => [move.id, moveSurfaces]));
 const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'players.js', 'playerMail.js',
-  'handler.js', 'leaderboard.js', 'settingsStore.js'].map(file => ({
+  'handler.js', 'leaderboard.js', 'settingsStore.js', 'playActivity.js'].map(file => ({
   file, data: source('settings-service/' + file).replaceAll('../src/', './'),
 }));
 for (const file of ['arenaModes.js', 'beltProgress.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
@@ -27,10 +27,14 @@ const standings = rebuild || ['--player-lifecycle', '--leaderboard', '--check-le
 const queryOnly = !standings && process.argv.includes('--standings-query');
 const usernameSchema = (standings && !rebuild) || process.argv.includes('--username-spaces');
 const claimUsername = usernameSchema || process.argv.includes('--claim-username');
-if (standings || claimUsername || queryOnly || process.argv.includes('--username-default')) {
+const playActivity = process.argv.includes('--play-activity');
+if (standings || claimUsername || queryOnly || process.argv.includes('--username-default') || playActivity) {
   const pkg = JSON.parse(files[0].data);
   pkg.devDependencies = { postgres: '3.4.8' };
   files[0].data = JSON.stringify(pkg);
+  if (playActivity) {
+    files.push({ file: 'play-activity.sql', data: source('supabase/migrations/202612290002_play_activity.sql') });
+  }
   if (process.argv.includes('--player-lifecycle')) {
     files.push({ file: 'lifecycle.sql', data: source('supabase/migrations/202612240002_player_lifecycle.sql') });
   }

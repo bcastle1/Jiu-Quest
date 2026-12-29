@@ -346,6 +346,7 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
             </label>
           </>}
           {(registering || page === 'invite') && <p>
+            Play history can include match and training activity, time and approximate region for 365 days. Use Privacy in the game to turn it off.{' '}
             Each fighter ranks separately. The public top {leaderboardSize} shows each fighter’s name, full character, rank, stats, score and learned and mastered techniques.
             {page === 'register' ? ' Your username is public by default. In Account, you can hide it or add an email for password resets.' :
               page === 'emailRegister' ? ' Your username is public by default. You can hide it in Account. Your email stays private unless you choose to share it.' :

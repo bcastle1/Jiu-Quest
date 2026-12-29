@@ -76,6 +76,17 @@ async function upgrade() {
       check(claim.restricted && claim.guarded);
       console.log('Email login username claim installed and access verified.');
     }
+    if (existsSync('play-activity.sql')) {
+      stage = 'play activity';
+      await sql.unsafe(readFileSync('play-activity.sql', 'utf8')).simple();
+      const [checks] = await sql`select
+        not has_function_privilege('anon','public.jq_play_activity(text,jsonb)','EXECUTE') and
+        not has_function_privilege('authenticated','public.jq_play_activity(text,jsonb)','EXECUTE') and
+        has_function_privilege('service_role','public.jq_play_activity(text,jsonb)','EXECUTE') and
+        jsonb_typeof(public.jq_play_activity('admin-play-history', '{"days":1}'::jsonb)->'events') = 'array' as ready`;
+      check(checks?.ready);
+      console.log('Play history and access controls verified.');
+    }
     if (!standings) return;
     // Switch the scoring query and derived counts together. The saved
     // fighters, selection, account settings and save versions stay intact.

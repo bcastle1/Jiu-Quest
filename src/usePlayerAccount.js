@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { accountRequest, canUseAccounts } from './playerApi.js';
+import { forgetGuest } from './playActivity.js';
 import { loadState, pendingNameFilter, playerProgress, playerState } from './storage.js';
 import { playerSync } from './playerSync.js';
 import { cloudRoster, renameActiveFighter, restoreRoster } from './accountFighter.js';
@@ -76,6 +77,7 @@ export function usePlayerAccount() {
         setSync({ status, syncError: error?.message });
       },
     });
+    forgetGuest();
     remember(token);
     active.current = queue;
     setNotice('');

@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { origins, signedIn } from './handler.js';
+import { activityActions, playActivity } from './playActivity.js';
 import { hasPlayerMailer, sendAddressCode, sendPlayerMail } from './playerMail.js';
 import { leaderboardStats, validRecord, publicStanding } from './leaderboard.js';
 import { leaderboardSize, storedLeaderboardWeights } from '../src/leaderboardWeights.js';
@@ -227,6 +228,10 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
 
     try {
       const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization)?.[1];
+      if (activityActions.has(action)) {
+        return await playActivity({ action, input, token, headers: req.headers,
+          env, digest, ip, limited, call, uuid, reply, denied });
+      }
       if (action === 'leaderboard') {
         await limited(action, ip, 120, 60);
         const { snapshot } = await readSettings();

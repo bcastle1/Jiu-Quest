@@ -52,6 +52,8 @@ import PlayerAccount from './components/PlayerAccount.jsx';
 import PlayerAdmin from './components/PlayerAdmin.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import { usePlayerAccount } from './usePlayerAccount.js';
+import { recordPlay } from './playActivity.js';
+import ActivityPrivacy from './components/ActivityPrivacy.jsx';
 import { cloudRoster, editFighter, matchFighterToUsername, renameActiveFighter } from './accountFighter.js';
 import { usernameHint, usernamePattern } from './playerUsername.js';
 import { hasRotoEdgeAnimation, rotoEdgeFirst } from './data/rotoEdge.js';
@@ -722,6 +724,7 @@ function App({ account }) {
   const runTrainingTest = (event) => {
     if (!selectedMove || selectedMove.id !== trainingSession?.moveId) return;
     const ratio = correctRatio(trainingOrder, selectedMove.steps);
+    recordPlay({ kind: 'training_complete', technique: selectedMove.id, result: ratio === 1 ? 'pass' : 'fail' }, account.token);
     if (ratio === 1) {
       const next = clampProgress((fighter.progress?.[selectedMove.id] ?? 0) + 1);
       const progress = { ...fighter.progress, [selectedMove.id]: next };
@@ -796,11 +799,12 @@ function App({ account }) {
     }
     const intro = introductionCall(fighter.name, npc.name);
     announcer.introduce(intro);
+    const mode = view === "combat" ? arenaMode : shared.defaultArenaMode;
     setCombat({
       ...createCombatState(npc),
       active: true,
       challenge: promotionChallenge(fighter, npc),
-      arenaMode: view === "combat" ? arenaMode : shared.defaultArenaMode,
+      arenaMode: mode,
       phase: "selecting",
       ...createArenaState(startPosition),
       startPosition,
@@ -810,6 +814,7 @@ function App({ account }) {
       greeting: createArenaState(startPosition).position === "standing",
       log: [matchIntroduction, `Match started from ${getArenaPositionLabel(createArenaState(startPosition))}. Choose your first action.`],
     });
+    recordPlay({ kind: 'match_start', mode }, account.token);
   };
 
   const chooseCombatMove = (move) => {
@@ -873,9 +878,11 @@ function App({ account }) {
 
   useEffect(() => {
     const result = combat.result;
-    if (!result?.finished || !result.animationSignal || recordedCombatSignalRef.current === result.animationSignal) return;
+    if (!result?.finished || typeof result.matchPlayerWins !== 'boolean' || !result.animationSignal ||
+      recordedCombatSignalRef.current === result.animationSignal) return;
     recordedCombatSignalRef.current = result.animationSignal;
     recordCombatResult(result);
+    recordPlay({ kind: 'match_complete', mode: combat.arenaMode, result: result.matchPlayerWins ? 'win' : 'loss' }, account.token);
   }, [combat.result?.animationSignal]);
 
   const resetProgress = () => {
@@ -963,6 +970,7 @@ function App({ account }) {
 
       <main>
         <div className={`save-status ${saveStatus.ok === false ? "error" : ""}`}>
+          <ActivityPrivacy Modal={Modal} />
           <span role="status">{saveStatus.message}</span>
           {saveStatus.ok === false && (
             <button className="save-retry" type="button" onClick={() => {

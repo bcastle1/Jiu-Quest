@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Archive, ArchiveRestore, ChevronDown, ChevronUp, Copy, Link2, Mail, RefreshCw, Trash2, Unlock, UserPlus } from 'lucide-react';
 import { accountRequest } from '../playerApi.js';
 import { usernameHint, usernamePattern } from '../playerUsername.js';
+import PlayActivity, { ActivityTime } from './PlayActivity.jsx';
 import './PlayerAdmin.css';
 
 const pageSize = 25;
@@ -15,6 +16,8 @@ export default function PlayerAdmin({ token, onExpired }) {
 function AccountPanel({ token, onExpired }) {
   const [open, setOpen] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [history, setHistory] = useState(null);
+  const [revision, setRevision] = useState(0);
   // Hide the directory at the end of the signed Admin session, even if idle.
   useEffect(() => {
     const expires = Number(/^(\d{13})\./.exec(token)?.[1]);
@@ -24,7 +27,7 @@ function AccountPanel({ token, onExpired }) {
   }, [token]);
   useEffect(() => { if (expired) onExpired?.(); }, [expired, onExpired]);
 
-  return (
+  return (<>
     <section className="panel player-admin" aria-labelledby="player-admin-title">
       <div className="player-admin-bar">
         <div>
@@ -38,9 +41,16 @@ function AccountPanel({ token, onExpired }) {
           </button>
         )}
       </div>
-      {open && !expired && <Directory token={token} expire={() => setExpired(true)} />}
+      {open && !expired && <Directory token={token} expire={() => setExpired(true)}
+        showHistory={player => setHistory({ id: player.id, name: playerName(player) })}
+        refreshHistory={deletedId => {
+          if (deletedId) setHistory(current => current?.id === deletedId ? null : current);
+          setRevision(value => value + 1);
+        }} />}
     </section>
-  );
+    {!expired && <PlayActivity token={token} expire={() => setExpired(true)}
+      history={history} setHistory={setHistory} revision={revision} />}
+  </>);
 }
 
 function CreatePlayer({ action, run, busy, cancel, emailDelivery }) {
@@ -130,7 +140,7 @@ function DeletePlayer({ player, run, busy, cancel }) {
   );
 }
 
-function Directory({ token, expire }) {
+function Directory({ token, expire, showHistory, refreshHistory }) {
   const [directory, setDirectory] = useState(null);
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState(null);
@@ -139,6 +149,24 @@ function Directory({ token, expire }) {
   const [editor, setEditor] = useState(null);
   const [privateResult, setPrivateResult] = useState(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
+  const [flags, setFlags] = useState(null);
+
+  // Keep account administration available even when activity reporting is offline.
+  const players = directory?.players;
+  useEffect(() => {
+    setFlags(null);
+    if (!players?.length) return;
+    let active = true;
+    const ids = players.map(player => player.id);
+    accountRequest('admin-play-flags', { ids }, token).then(({ flags }) => {
+      if (active) setFlags(new Map(flags.map(item => [item.id, item.internal])));
+    }).catch(error => {
+      if (!active) return;
+      if (error.status === 401 || error.status === 403) expire();
+      else setFlags(false);
+    });
+    return () => { active = false; };
+  }, [players, token]);
 
   useEffect(() => {
     if (!privateResult) return;
@@ -182,7 +210,12 @@ function Directory({ token, expire }) {
       }
       const result = await accountRequest(action, body, token);
       setEditor(null);
-      if (action === 'admin-limit') {
+      if (action === 'admin-play-classify') {
+        if (result.ok !== true) throw new Error('Couldn’t confirm the change. Refresh the player list.');
+        setFlags(new Map(flags).set(player.id, body.internal));
+        setFeedback({ id: player.id, message: body.internal ? 'Marked as an internal tester.' : 'Marked as a player.' });
+        refreshHistory();
+      } else if (action === 'admin-limit') {
         setDirectory({ ...directory, limit });
         setDraft(null);
         setFeedback({ message: 'Login attempt limit saved.' });
@@ -205,6 +238,7 @@ function Directory({ token, expire }) {
         } else {
           const verb = { 'admin-archive': 'archived', 'admin-restore': 'restored', 'admin-delete': 'deleted' }[action];
           setFeedback({ message: `${playerName(player)} was ${verb}.` });
+          if (action === 'admin-delete') refreshHistory(player.id);
           await refresh(directory.page, directory.search);
         }
       }
@@ -243,6 +277,13 @@ function Directory({ token, expire }) {
     const body = action === 'admin-invite' ? { email: player.email } : { id: player.id };
     if (send && emailDelivery) body.send = true;
     run(action, body, player);
+  }
+
+  function classify(player, internal) {
+    const group = internal ? 'internal tests' : 'players';
+    if (window.confirm(`Move ${playerName(player)}’s past and future activity to ${group}? Play recorded in a test tab stays in internal tests.`)) {
+      run('admin-play-classify', { id: player.id, internal }, player);
+    }
   }
 
   const notice = feedback && <p role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>;
@@ -296,6 +337,8 @@ function Directory({ token, expire }) {
       {busy && <p role="status" className="player-admin-busy">{directory ? 'Updating accounts…' : 'Loading accounts…'}</p>}
       {!feedback?.id && notice}
       {refreshFailed && <p role="alert">The change was saved. Refresh the list to see the latest accounts.</p>}
+      {flags && <p>Company accounts at @brocotech.ai default to internal testing. You can change a classification below.</p>}
+      {flags === false && <p role="alert">Player classifications are unavailable. Refresh the player list to retry.</p>}
       {!directory && !busy && feedback && (
         <button type="button" className="secondary-button" onClick={() => load()}>Retry loading accounts</button>
       )}
@@ -307,7 +350,20 @@ function Directory({ token, expire }) {
               <div>
                 <strong>{playerName(player)}</strong>
                 {player.handle && <p>Username · {player.handle}</p>}
-                <p>{player.username ? 'Username' : player.confirmed ? 'Email account' : 'Pending activation'}{player.createdAt && ' · Joined ' + new Date(player.createdAt).toLocaleDateString()}</p>
+                <p>{player.username ? 'Username' : player.confirmed ? 'Email account' : 'Pending activation'}
+                  {player.createdAt && <> · Joined <ActivityTime value={player.createdAt} /></>}</p>
+                <div className="play-account-tools">
+                  <button type="button" className="play-link" disabled={busy} onClick={() => showHistory(player)}
+                    aria-label={`View activity for ${playerName(player)}`}>View activity</button>
+                  {flags && flags.has(player.id) && <>
+                    <span data-test={flags.get(player.id)}>{flags.get(player.id) ? 'Internal tester' : 'Player'}</span>
+                    <button type="button" className="play-link" disabled={busy}
+                      onClick={() => classify(player, !flags.get(player.id))}
+                      aria-label={`Mark ${playerName(player)} as ${flags.get(player.id) ? 'a player' : 'an internal tester'}`}>
+                      {flags.get(player.id) ? 'Mark as player' : 'Mark as tester'}
+                    </button>
+                  </>}
+                </div>
                 {feedback?.id === player.id && notice}
               </div>
               <div>

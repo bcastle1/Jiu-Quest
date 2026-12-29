@@ -1,0 +1,33 @@
+.app-shell.jq-game .save-status .activity-privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: auto;
+  min-height: 32px;
+  margin-block: -8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #acc1cd;
+  font: inherit;
+  cursor: pointer;
+}
+@media (max-width: 540px) {
+  .app-shell.jq-game .save-status .activity-privacy span { display: none; }
+}
+.app-shell.jq-game .activity-privacy:is(:hover, :focus-visible) { color: #f2f5f8; text-decoration: underline; }
+.app-shell.jq-game .activity-consent p { margin: 0; color: #c9d9e1; line-height: 1.45; }
+.app-shell.jq-game .activity-consent .play-permission {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.app-shell.jq-game .activity-consent .play-permission input {
+  width: 19px;
+  height: 19px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--jq-jade);
+}
