@@ -3,11 +3,14 @@ import { accountRequest, canUseAccounts } from './playerApi.js';
 import { loadState, pendingNameFilter, playerProgress, playerState } from './storage.js';
 import { playerSync } from './playerSync.js';
 import { cloudRoster, renameActiveFighter, restoreRoster } from './accountFighter.js';
+import { usernamePattern } from './playerUsername.js';
 
 const sessionKey = 'jiuquest:session:v1';
 const fragment = new URLSearchParams(window.location.hash.slice(1));
 const invitation = fragment.get('invite');
 const signup = fragment.get('signup');
+const suggestedName = signup ? fragment.get('username') ?? '' : '';
+const signupUsername = usernamePattern.test(suggestedName) ? suggestedName : '';
 const recoveryKey = invitation || signup || fragment.get('reset');
 // Email links carry credentials only in the fragment. Remove it before
 // navigation, and never persist a recovery token or a Supabase session.
@@ -168,19 +171,22 @@ export function usePlayerAccount() {
     enabled, token: session?.token, user: session?.user, initial: session?.initial, queue: session?.queue, generation: session?.generation,
     profileRevision: session?.profileRevision ?? 0, profileTime: session?.profileTime,
     recovery: Boolean(recovery), invitation: Boolean(invitation && recovery), signup: Boolean(signup && recovery),
-    emailPaused, emailDelivery, notice, ...sync, retry,
-    async login(identifier, password) {
+    signupUsername, emailPaused, emailDelivery, notice, ...sync, retry,
+    async login(identifier, password, signupUsername) {
       const identity = identifier.includes('@') ? { email: identifier } : { username: identifier };
-      enter(await accountRequest('login', { ...identity, password }), true);
+      const result = await accountRequest('login', { ...identity, password, signupUsername });
+      if (result.needsUsername) return result;
+      enter(result, true);
     },
-    register: (identifier, password) => accountRequest('register', identifier.includes('@')
-      ? emailDelivery ? { email: identifier } : { email: identifier, password }
+    register: (identifier, password, username) => accountRequest('register', identifier.includes('@')
+      ? { email: identifier, username }
       : { username: identifier, password }),
     requestReset: email => accountRequest('forgot', { email }),
     cancelRecovery: () => setRecovery(null),
-    async resetPassword(password) {
+    async resetPassword(password, username) {
       const action = invitation ? 'accept-invite' : signup ? 'accept-signup' : 'reset';
-      const result = await accountRequest(action, { password, tokenHash: recovery });
+      const result = await accountRequest(action, { password, tokenHash: recovery,
+        ...(action === 'accept-signup' && { username }) });
       setRecovery(null);
       leave();
       return result;

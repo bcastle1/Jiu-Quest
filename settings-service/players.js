@@ -69,7 +69,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
     if (action === 'status') return reply(200, { enabled, ...mail });
     if (!enabled) return reply(503);
     if (mail.emailPaused && (action === 'forgot' || action === 'admin-reset' ||
-        (action === 'register' && input.username === undefined))) {
+        (action === 'register' && input.email !== undefined))) {
       return error(503, 'Registration and password reset emails are temporarily unavailable. Please try again later.');
     }
 
@@ -101,6 +101,19 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
     async function nameFilter() {
       const { snapshot } = await readSettings();
       return createNameFilter(storedBlockedWords(snapshot));
+    }
+    async function checkSignupName(name) {
+      if (!usernamePattern.test(name)) return () => error(400, usernameHint);
+      if ((await nameFilter()).containsProfanity(name)) return inappropriate;
+      if ((await rpc('lookup', { username: name })).email) return taken;
+      return null;
+    }
+    async function assignSignupName(session, hash, username) {
+      if (!session.user || session.user.username || session.progress || session.user.mustChangePassword) throw new Error('unavailable');
+      const result = await rpc('profile', { hash, previous: '', username, visibility: 'username', confirmEmail: false });
+      if (result.taken) return null;
+      if (result.user?.id !== session.user.id || result.user.username !== username) throw new Error('unavailable');
+      return result.user;
     }
     async function accountResponse(result) {
       // Older rosters can still be played and renamed without losing progress.
@@ -143,10 +156,27 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
       await sendPlayerMail(env, request, email, 'reset', await privateLink(email, 'reset', player));
       return { ok: true };
     }
-    const change = async (id, password) => {
-      const result = await call('/auth/v1/admin/users/' + id, { password, app_metadata: { must_change_password: false } }, 'PUT');
+    const change = async (id, password, signup) => {
+      const result = await call('/auth/v1/admin/users/' + id, { password, app_metadata: {
+        must_change_password: false, ...(signup && { signup_username_required: true }),
+      } }, 'PUT');
       if (!result.ok) return error(400, 'Choose a different, stronger password. Request a fresh link if necessary.');
       if ((await rpc('password-reset', { id })).denied) return inactive();
+      if (signup) {
+        // The one-use link verified this identity. Scope the profile write to
+        // that player and never give the browser a session from the link.
+        const hash = randomBytes(32).toString('hex');
+        try {
+          const session = await rpc('login', { id, email: signup.email, valid: true, hash });
+          if (session.user?.id !== id) return inactive();
+          const assigned = await assignSignupName(session, hash, signup.username);
+          if (!assigned) return reply(200, { needsUsername: true,
+            message: 'That username was just taken. Log in with your email and choose another username.' });
+          return reply(200, { username: assigned.username, message: 'Account created. Log in with your username or email.' });
+        } finally {
+          await rpc('logout', { hash });
+        }
+      }
       return reply(200, { message: 'Password updated. Log in with your new password.' });
     };
 
@@ -169,7 +199,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         });
       }
       const username = typeof input.username === 'string' ? input.username.trim() : '';
-      if (action === 'admin-add' || (action === 'register' && input.username !== undefined)) {
+      if (action === 'admin-add' || (action === 'register' && input.email === undefined)) {
         if (!usernamePattern.test(username) || input.email !== undefined) return error(400, usernameHint);
         if ((await nameFilter()).containsProfanity(username)) return inappropriate();
         // Dots are reserved for spaces in the private Auth address. Existing aliases stay unchanged.
@@ -252,19 +282,23 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
           return reply(200, { message: emailMessage });
         }
         if (action === 'register') {
+          if (!usernamePattern.test(username)) return error(400, usernameHint);
+          if (!mail.emailDelivery && !validPassword(password)) return error(400, 'Use at least 10 characters and no more than 72 bytes.');
+          await limited('register', ip, 10, 900);
+          const failure = await checkSignupName(username);
+          if (failure) return failure();
           if (mail.emailDelivery) {
-            await limited('register', ip, 10, 900);
             await limited('signup-email', email, 3, 3600);
             const existing = await findPlayer(email);
             if (!existing?.confirmed && !existing?.archived) {
               const link = await privateLink(email, 'signup', existing);
-              await sendPlayerMail(env, request, email, 'signup', link);
+              await sendPlayerMail(env, request, email, 'signup', link, username);
             }
             return reply(200, { message: signupMessage });
           }
-          if (!validPassword(password)) return error(400, 'Use at least 10 characters and no more than 72 bytes.');
-          await limited('register', ip, 10, 900);
-          const { ok, data } = await call('/auth/v1/signup?redirect_to=' + encodeURIComponent(site), { email, password });
+          // With Auth-managed delivery the name is claimed after confirmed login.
+          const { ok, data } = await call('/auth/v1/signup?redirect_to=' + encodeURIComponent(site),
+            { email, password, data: { signup_username: username } });
           if (!ok && !['user_already_exists','email_exists'].includes(data.error_code)) {
             return error(400, 'Registration failed. Check your email address and choose a stronger password.');
           }
@@ -284,6 +318,20 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         const token = randomBytes(32).toString('hex');
         const session = await rpc('login', { email, valid, ...(valid && { id: data.user.id, hash: digest(token) }) });
         if (!valid || session.denied || session.user?.id !== data.user.id) return error(401, badLogin);
+        // Auth-managed email links and interrupted signups must finish naming
+        // the starter before the first roster can be saved.
+        const proposed = data.user.user_metadata?.signup_username;
+        if (!session.user.username && !session.progress && !session.user.mustChangePassword &&
+            (data.user.app_metadata?.signup_username_required === true || typeof proposed === 'string')) {
+          const name = typeof input.signupUsername === 'string' ? input.signupUsername.trim() : proposed || '';
+          const hash = digest(token);
+          const assigned = await checkSignupName(name) ? null : await assignSignupName(session, hash, name);
+          if (!assigned) {
+            await rpc('logout', { hash });
+            return reply(200, { needsUsername: true, message: 'Choose an available username to finish creating your account.' });
+          }
+          session.user = assigned;
+        }
         return await accountResponse({ ...session, token });
       }
       if (action === 'reset' || action === 'accept-invite' || action === 'accept-signup') {
@@ -292,6 +340,11 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         const [inviteId, hash, extra] = type === 'invite' ? input.tokenHash.split('.') : [null, input.tokenHash];
         if (extra !== undefined || (type === 'invite' && !uuid(inviteId)) || !/^[a-zA-Z0-9_-]{32,256}$/.test(hash)) return reply(400);
         await limited('recovery', ip, 20, 900);
+        if (action === 'accept-signup') {
+          // A taken or blocked name must not consume the one-use email link.
+          const failure = await checkSignupName(username);
+          if (failure) return failure();
+        }
         // Do not consume a pending invitation during an archive. Only the
         // identity returned by Auth may be used for the password change.
         const invited = inviteId ? await rpc('admin-reset', { id: inviteId }) : null;
@@ -302,7 +355,7 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         }
         const target = invited || await rpc('admin-reset', { id: data.user.id });
         if (!target.email || target.email !== data.user.email || !emailAddress(target.email)) return inactive();
-        return await change(data.user.id, password);
+        return await change(data.user.id, password, action === 'accept-signup' ? { email: target.email, username } : null);
       }
 
       if (!token) return denied();

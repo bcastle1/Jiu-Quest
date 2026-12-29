@@ -126,12 +126,14 @@ async function upgrade() {
     outbox.push(message);
     return Response.json({ id: random() });
   } });
-  function delivered(email, kind) {
+  function delivered(email, kind, username = null) {
     const mail = outbox.shift();
     check(mail?.to[0] === email && !outbox.length);
     const link = mail.text.split('\n').find(line => line.startsWith('https://jiuquest.com/#' + kind + '='));
-    check(link && mail.html.includes(link));
-    return new URLSearchParams(new URL(link).hash.slice(1)).get(kind);
+    check(link && mail.html.includes('href="' + link.replaceAll('&', '&amp;') + '"'));
+    const params = new URLSearchParams(new URL(link).hash.slice(1));
+    check(params.get(kind) && params.get('username') === username);
+    return params.get(kind);
   }
   const testIP = random();
   async function invoke(handler, body, token, expected = 200) {
@@ -150,7 +152,7 @@ async function upgrade() {
   check(admin);
   const call = (action, data, token, expected) => invoke(players, { ...data, action }, token, expected);
   const lookup = async name => (await call('admin-list', { page: 1, search: name }, admin))
-    .players.find(p => (p.username || p.email) === name);
+    .players.find(p => name.includes('@') ? p.email === name : p.username === name);
   if (checkBoard) {
     for (const byEmail of [false, true]) {
       const original = (byEmail ? 'jqtest_' : 'jqtest ') + random().slice(0, 17);
@@ -257,29 +259,37 @@ async function upgrade() {
     return;
   }
   for (const mode of ['register', 'admin-add', 'admin-invite', 'email-signup', 'email-invite']) {
-    const username = 'jqtest_' + random().slice(0, 17);
-    const email = username + '@tests.jiuquest.invalid';
+    const signup = mode === 'email-signup';
+    const suffix = random().slice(0, 17);
+    const username = (signup ? 'jqtest ' : 'jqtest_') + suffix;
+    const email = 'jqtest_' + suffix + '@tests.jiuquest.invalid';
     const checkEmail = mode.startsWith('email-');
     const name = mode === 'admin-invite' || checkEmail ? email : username;
     const identity = name === email ? { email } : { username };
     let password = random();
     stage = mode + ' preflight';
     check(!await lookup(name));
+    if (signup) check(!await lookup(username));
     try {
       stage = mode;
       let created;
       if (checkEmail) {
         Object.assign(env, { PLAYER_EMAIL_PAUSED: 'false', RESEND_API_KEY: random(), PLAYER_EMAIL_FROM: 'accounts@jiuquest.com' });
-        const kind = mode === 'email-signup' ? 'signup' : 'invite';
-        if (kind === 'signup') await call('register', { email });
+        const kind = signup ? 'signup' : 'invite';
+        if (signup) await call('register', { email, username });
         else check((await call('admin-invite', { email, send: true }, admin)).sent);
-        const tokenHash = delivered(email, kind);
+        const tokenHash = delivered(email, kind, signup ? username : null);
+        const activation = signup ? { tokenHash, password, username } : { tokenHash, password };
         stage = mode + ' activation';
-        await call('accept-' + kind, { tokenHash, password });
-        await call('accept-' + kind, { tokenHash, password }, null, 400);
+        await call('accept-' + kind, activation);
+        await call('accept-' + kind, activation, null, signup ? 409 : 400);
         const original = await call('login', { email, password });
+        if (signup) {
+          check(original.user.email === email && original.user.username === username);
+          check((await call('login', { username, password })).user.id === original.user.id);
+        }
         stage = mode + ' reset';
-        if (kind === 'signup') await call('forgot', { email });
+        if (signup) await call('forgot', { email });
         else await call('admin-reset', { id: original.user.id }, admin);
         const reset = delivered(email, 'reset');
         password = random();
@@ -313,7 +323,8 @@ async function upgrade() {
       }
       stage = mode + ' login';
       const player = await call('login', { ...identity, password });
-      check(!player.user.mustChangePassword && (player.user.username || player.user.email) === name);
+      check(!player.user.mustChangePassword && (identity.email ? player.user.email : player.user.username) === name);
+      if (signup) check(player.user.username === username);
       const id = player.user.id;
       stage = mode + ' lifecycle';
       await call('admin-archive', { id }, admin);
@@ -329,6 +340,7 @@ async function upgrade() {
         await call('admin-archive', { id: test.id }, admin);
         await call('admin-delete', { id: test.id, confirm: name }, admin);
         check(!await lookup(name));
+        if (signup) check(!await lookup(username));
       }
       stage = previous;
     }

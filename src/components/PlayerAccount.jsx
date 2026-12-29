@@ -11,7 +11,7 @@ const screens = {
   login: ['Log in', 'Log in', 'Pick up your roster and training progress on any device.'],
   emailRegister: ['Create account', 'Send confirmation link', registrationIntro],
   register: ['Create account', 'Create account', registrationIntro],
-  signup: ['Finish registration', 'Set password', 'Choose a password, then log in with the email address you registered.'],
+  signup: ['Finish registration', 'Set password', 'Confirm your username and choose a password. You can log in with your username or email.'],
   forgot: ['Forgot password?', 'Send reset link', 'Enter your account email to request a password reset link.'],
   reset: ['Choose a password', 'Reset password'],
   invite: ['Accept invitation', 'Set password', 'Choose a password, then log in with the email address your admin invited.'],
@@ -30,6 +30,7 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
   const [host, setHost] = useState(null);
   const [view, setView] = useState(null);
   const [identifier, setIdentifier] = useState('');
+  const [finishSignup, setFinishSignup] = useState(false);
   const [visibility, setVisibility] = useState('username');
   const [pendingEmail, setPendingEmail] = useState('');
   const [sending, setSending] = useState(false);
@@ -44,6 +45,7 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
   const canEmail = account.emailDelivery && !account.emailPaused;
   const registrationPage = canEmail ? 'emailRegister' : 'register';
   const registering = page === 'emailRegister' || page === 'register';
+  const emailSignup = page === 'emailRegister' || page === 'signup' || (page === 'login' && finishSignup);
   const needsEmail = page === 'emailRegister' || page === 'forgot';
   const identityLabel = needsEmail ? 'Email' : page === 'register' ? 'Username' : 'Username or email';
   const linkPassword = ['signup', 'reset', 'invite'].includes(page);
@@ -60,6 +62,7 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
   useEffect(() => setHost(trigger.current.closest('.app-shell')), []);
 
   function show(next, notice = '') {
+    setFinishSignup(false);
     setView(next);
     setMessage(notice);
     setError('');
@@ -107,20 +110,26 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const address = renaming ? fighterRename : identifier.trim();
+    const signupName = emailSignup ? data.get(page === 'login' ? 'signupUsername' : 'username').trim() : undefined;
     const password = data.get('password') ?? '';
     run(async () => {
+      if (emailSignup && !usernamePattern.test(signupName)) throw new Error(usernameHint);
       if (newPassword) {
         if (Array.from(password).length < 10) throw new Error('Use at least 10 characters.');
         if (new TextEncoder().encode(password).length > 72) throw new Error('Use 72 bytes or fewer. Some characters take more than one byte.');
         if (password !== data.get('confirm')) throw new Error('The new passwords don’t match.');
       }
       if (page === 'login') {
-        await account.login(address, password);
+        const result = await account.login(address, password, signupName);
+        if (result?.needsUsername) {
+          setFinishSignup(true);
+          return setMessage(result.message);
+        }
         show(null);
       } else if (registering) {
         if (page === 'register' && address.includes('@')) throw new Error('Enter a username without an email address.');
         if (page === 'register' && !usernamePattern.test(address)) throw new Error(usernameHint);
-        const result = await account.register(address, password);
+        const result = await account.register(address, password, signupName);
         if (result?.message) show('login', result.message);
         else show(null);
       } else if (page === 'forgot') {
@@ -158,8 +167,10 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
         await account.deleteAccount(data.get('current'), data.get('confirm'));
         show(null);
       } else if (linkPassword) {
-        const result = await account.resetPassword(password);
+        const result = await account.resetPassword(password, signupName);
+        if (page === 'signup') setIdentifier(result.needsUsername ? '' : result.username ?? signupName);
         show('login', result?.message || 'Password reset. Log in with your new password.');
+        if (result.needsUsername) setFinishSignup(true);
       } else if (page === 'change') {
         const result = await account.changePassword(data.get('current'), password);
         if (result?.message) {
@@ -294,15 +305,21 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
               onClick={() => show(method)}>{method === 'emailRegister' ? 'Email' : 'Username'}</button>)}
           </div>}
           {(page === 'login' || registering || page === 'forgot') && <label>{identityLabel}
-            <input autoFocus required type={needsEmail ? 'email' : 'text'} name="username"
-              autoComplete="username" autoCapitalize="none" spellCheck={false}
-              aria-describedby={registering ? 'account-name-hint' : undefined}
+            <input autoFocus required type={needsEmail ? 'email' : 'text'} name={page === 'emailRegister' ? 'email' : 'username'}
+              autoComplete={needsEmail ? 'email' : 'username'} autoCapitalize="none" spellCheck={false}
+              aria-describedby={page === 'register' ? 'account-name-hint' : undefined}
               maxLength={page === 'register' ? 24 : 254}
               value={identifier} onChange={event => setIdentifier(event.target.value)} />
           </label>}
-          {registering && <small id="account-name-hint">
-            {needsEmail ? 'We’ll email you a link to confirm your address and set your password. You can choose a username in Profile or Account after signing in.' :
-              usernameHint + ' Your first fighter starts with this name. You can change it anytime in Profile or Account.'}
+          {page === 'emailRegister' && <small>We’ll email you a link to confirm your address and set your password.</small>}
+          {emailSignup && <label>Username
+            <input required type="text" name={page === 'login' ? 'signupUsername' : 'username'}
+              autoComplete={page === 'login' ? 'off' : 'username'} autoCapitalize="none"
+              spellCheck={false} maxLength={24} aria-describedby="account-name-hint"
+              defaultValue={page === 'signup' ? account.signupUsername : ''} disabled={pending} />
+          </label>}
+          {(registering || emailSignup) && <small id="account-name-hint">
+            {usernameHint} Your first fighter starts with this name. You can change it anytime in Profile or Account.
           </small>}
           {page === 'change' && <label>Current password
             <input autoFocus type="password" name="current" autoComplete="current-password" required />
@@ -322,6 +339,7 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
           {(registering || page === 'invite') && <p>
             Each fighter ranks separately. The public top {leaderboardSize} shows each fighter’s name, full character, rank, stats, score and learned and mastered techniques.
             {page === 'register' ? ' Your username is public by default. In Account, you can hide it or add an email for password resets.' :
+              page === 'emailRegister' ? ' Your username is public by default. You can hide it in Account. Your email stays private unless you choose to share it.' :
               ' If you add a username, it appears by default. You can hide it in Account. Your email stays private unless you choose to share it.'}
           </p>}
           {error && <p className="form-error" role="alert">{error}</p>}

@@ -141,11 +141,11 @@ try {
         return respond({ deleted: true });
       }
       if (mail && body.email === email && !('password' in body)) {
-        if (body.action === 'register') return respond({ message: 'Check your email to confirm your account.' });
+        if (body.action === 'register' && body.username === 'Email User') return respond({ message: 'Check your email to confirm your account.' });
         if (body.action === 'forgot') return respond({ message: 'Check your email for a reset link.' });
       }
       if (mail && body.password === password &&
-          ((body.action === 'accept-signup' && body.tokenHash === signup) ||
+          ((body.action === 'accept-signup' && body.tokenHash === signup && body.username === 'Email User') ||
           (body.action === 'reset' && body.tokenHash === reset))) return respond({ message: 'Password updated.' });
       if (body.action === 'register' && body.username === 'Bad Word') {
         return route.fulfill({ status: 400, json: { message: 'Choose a username without profanity or vulgar language.' } });
@@ -540,7 +540,8 @@ try {
     await join.click();
     await form.getByRole('button', { name: 'Send confirmation link' }).waitFor();
     assert.equal(await field('password').count(), 0);
-    await field('username').fill(email);
+    await field('email').fill(email);
+    await field('username').fill('Email User');
     await submit();
     await form.getByText(/Check your email to confirm/).waitFor();
     await form.getByRole('button', { name: 'Forgot password?' }).click();
@@ -551,6 +552,8 @@ try {
       await page.goto(url + '?test=' + kind + '#' + kind + '=' + value, { waitUntil: 'domcontentloaded' });
       await field('confirm').waitFor();
       assert.ok(!page.url().includes('#'));
+      if (kind === 'signup') await field('username').fill('Email User');
+      else assert.equal(await field('username').count(), 0);
       await field('password').fill(password);
       await field('confirm').fill(password);
       await submit();

@@ -295,7 +295,7 @@ test('username registration validates input and never overwrites an existing acc
     assert.equal((await send('register', { username: invalid, password })).status, 400);
     assert.equal((await send('login', { username: invalid, password })).status, 400);
   }
-  for (const input of [{ username, ...credentials }, { username, password: 'short' }, { username, password: 'é'.repeat(37) }]) {
+  for (const input of [{ username, password: 'short' }, { username, password: 'é'.repeat(37) }]) {
     assert.equal((await send('register', input)).status, 400);
   }
   for (const action of ['register', 'login', 'forgot']) {
@@ -313,18 +313,23 @@ test('username registration validates input and never overwrites an existing acc
   assert.deepEqual(calls.map(c => c.route), [...Array(3).fill(['rate', 'lookup', createPath]).flat(), 'rate']);
 });
 
-test('registration validates the password byte limit and does not expose duplicate accounts or Auth credentials', async () => {
+test('Auth-managed registration requires a username and claims it only on confirmed login', async () => {
   const { send, calls } = fixture({ [signupPath]: upstream });
-  for (const input of [{ email: 'broken', password }, { email, password: 'short' }, { email, password: 'é'.repeat(37) }]) {
+  for (const input of [credentials, { email: 'broken', username, password }, { email, username, password: 'short' }, { email, username, password: 'é'.repeat(37) }]) {
     assert.equal((await send('register', input)).status, 400);
   }
   assert.equal(calls.length, 0);
-  const created = await send('register', { ...credentials, app_metadata: { admin: true }, redirect_to: 'https://unrelated.invalid' });
+  const created = await send('register', { ...credentials, username, app_metadata: { admin: true }, redirect_to: 'https://unrelated.invalid' });
   assert.equal(created.status, 200);
-  assert.deepEqual(calls.map(c => c.route), ['rate', signupPath]);
-  assert.deepEqual(calls.at(-1).input, { email, password });
+  assert.deepEqual(calls.map(c => c.route), ['rate', 'lookup', signupPath]);
+  assert.deepEqual(calls.at(-1).input, { email, password, data: { signup_username: username } });
   const existing = fixture({ [signupPath]: Response.json({ error_code: 'user_already_exists' }, { status: 422 }) });
-  assert.deepEqual(await existing.send('register', credentials), created);
+  assert.deepEqual(await existing.send('register', { ...credentials, username }), created);
+  const native = fixture({ [loginPath]: { ...upstream, user: { ...upstream.user, user_metadata: { signup_username: username } } },
+    login: session, profile: { user: { ...user, username, visibility: 'username' } } });
+  const result = await native.send('login', credentials);
+  assert.equal(result.body.user.username, username);
+  assert.equal(native.calls.at(-1).input.hash, digest(result.body.token));
 });
 
 function deliveryFixture(type = 'invite', players = []) {
@@ -337,7 +342,7 @@ function deliveryFixture(type = 'invite', players = []) {
   return { ...fixture(responses, mailEnabled), responses, link };
 }
 
-function checkDelivery(calls, link, fragment) {
+function checkDelivery(calls, link, fragment, name) {
   const messages = calls.filter(c => c.route === mailEndpoint);
   assert.equal(messages.length, 1);
   assert.equal(messages[0].method, 'POST');
@@ -345,35 +350,81 @@ function checkDelivery(calls, link, fragment) {
   assert.deepEqual(mail.to, [email]);
   assert.equal(mail.from, 'JiuQuest <accounts@jiuquest.com>');
   assert.ok(mail.subject && !mail.subject.includes(link.hashed_token));
-  const url = origin + '/#' + fragment + '=' + (fragment === 'reset' ? '' : user.id + '.') + link.hashed_token;
-  assert.ok(mail.text.includes(url) && mail.html.includes(url));
+  const url = origin + '/#' + fragment + '=' + (fragment === 'reset' ? '' : user.id + '.') + link.hashed_token +
+    (name ? '&username=' + encodeURIComponent(name) : '');
+  assert.ok(mail.text.split('\n').includes(url) && mail.html.includes('href="' + url.replaceAll('&', '&amp;') + '"'));
   for (const value of [password, link.action_link, mailEnabled.RESEND_API_KEY]) assert.ok(!JSON.stringify(mail).includes(value));
   assert.deepEqual(calls.find(c => c.route === invitePath).input, { email, type: link.verification_type });
 }
 
-test('email signup sends a private activation link and sets a password only after verification', async () => {
+test('email signup carries the username across devices and claims it only after email verification', async () => {
   const { send, calls, responses, link } = deliveryFixture();
+  const username = 'River Hawk';
   assert.equal((await send('status')).body.emailDelivery, true);
-  const created = await send('register', { email: credentials.email, redirect_to: link.action_link });
+  const created = await send('register', { email: credentials.email, username: ' ' + username + ' ', redirect_to: link.action_link });
   assert.equal(created.status, 200);
   assert.deepEqual(Object.keys(created.body), ['message']);
   assert.ok(!JSON.stringify(created).includes(link.hashed_token));
-  checkDelivery(calls, link, 'signup');
-  assert.ok(!calls.some(c => c.route === updatePath || c.route === createPath));
+  checkDelivery(calls, link, 'signup', username);
+  assert.ok(!calls.some(c => [updatePath, createPath, 'profile', 'login'].includes(c.route)));
   for (const state of [{ confirmed: true }, { archived: true }]) {
     calls.length = 0;
     responses['admin-list'].players = [{ ...user, ...state }];
-    assert.deepEqual(await send('register', { email }), created);
+    assert.deepEqual(await send('register', { email, username }), created);
     assert.ok(!calls.some(c => c.route === mailEndpoint || c.route === invitePath));
   }
   calls.length = 0;
-  const activation = { tokenHash: user.id + '.' + link.hashed_token, password };
-  assert.equal((await send('accept-signup', activation)).status, 200);
+  const activation = { tokenHash: user.id + '.' + link.hashed_token, password, username, email: 'unrelated@example.invalid' };
+  Object.assign(responses, { login: session, profile: { user: { ...user, username, visibility: 'username' } }, logout: { ok: true } });
+  const accepted = await send('accept-signup', activation);
+  assert.equal(accepted.status, 200);
+  assert.deepEqual(accepted.body, { username, message: 'Account created. Log in with your username or email.' });
   assert.deepEqual(calls.find(c => c.route === verifyPath).input, { type: 'invite', token_hash: link.hashed_token });
-  assert.ok(calls.some(c => c.route === updatePath));
+  assert.deepEqual(calls.slice(-5).map(c => c.route), [updatePath, 'password-reset', 'login', 'profile', 'logout']);
+  const { hash } = calls.at(-1).input;
+  assert.match(hash, /^[a-f0-9]{64}$/);
+  assert.deepEqual(calls.at(-3).input, { email, id: user.id, valid: true, hash });
+  assert.deepEqual(calls.at(-2).input, { hash, previous: '', username, visibility: 'username', confirmEmail: false });
   responses[verifyPath] = Response.json({ error_code: 'otp_expired' }, { status: 403 });
   assert.equal((await send('accept-signup', activation)).status, 400);
   assert.equal(calls.at(-1).route, verifyPath);
+});
+
+test('missing, invalid, blocked and unavailable signup names cannot send mail or consume a confirmation link', async () => {
+  const { send, calls, responses, link } = deliveryFixture();
+  const tokenHash = user.id + '.' + link.hashed_token;
+  for (const name of [undefined, null, ' ', 'ab', 'a'.repeat(25), 'bad  name', email, 'TheFuCkMaster', 'Taken']) {
+    if (name === 'Taken') responses.lookup = { email: 'taken@example.invalid' };
+    const status = name === 'Taken' ? 409 : 400;
+    assert.equal((await send('register', { email, username: name })).status, status);
+    assert.equal((await send('accept-signup', { tokenHash, password, username: name })).status, status);
+  }
+  assert.ok(calls.every(c => ['lookup', 'rate'].includes(c.route)));
+  responses.lookup = { email: null };
+  responses[verifyPath] = { user: { ...upstream.user, id: randomUUID() } };
+  assert.equal((await send('accept-signup', { tokenHash, password, username })).status, 400);
+  assert.equal(calls.at(-1).route, verifyPath);
+});
+
+test('a last-moment username collision requires a replacement before returning a playable session', async () => {
+  const { send, calls, responses, link } = deliveryFixture();
+  Object.assign(responses, { login: session, profile: { taken: true }, logout: { ok: true } });
+  const accepted = await send('accept-signup', { tokenHash: user.id + '.' + link.hashed_token, password, username });
+  assert.ok(accepted.body.needsUsername && !accepted.body.token);
+  assert.equal(calls.at(-1).route, 'logout');
+  const metadata = calls.find(c => c.route === updatePath).input.app_metadata;
+  responses[loginPath] = { ...upstream, user: { ...upstream.user, app_metadata: metadata } };
+  const incomplete = await send('login', credentials);
+  assert.ok(incomplete.body.needsUsername && !incomplete.body.token);
+  assert.equal(calls.at(-1).route, 'logout');
+  responses.profile = { user: { ...user, username: 'New Name', visibility: 'username' } };
+  const completed = await send('login', { ...credentials, signupUsername: 'New Name' });
+  assert.equal(completed.body.user.username, 'New Name');
+  assert.ok(completed.body.token);
+  responses.login = { ...session, user: { ...user, username: 'Custom Name', visibility: 'hidden' }, progress };
+  const returning = await send('login', { ...credentials, signupUsername: 'Unwanted' });
+  assert.equal(returning.body.user.username, 'Custom Name');
+  assert.equal(returning.body.user.visibility, 'hidden');
 });
 
 test('Admin can send a pending invitation directly without receiving the private link', async () => {
