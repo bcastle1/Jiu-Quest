@@ -126,10 +126,8 @@ async function run(mobile) {
     const field = label.control.getBoundingClientRect();
     return text.height > 0 && text.bottom <= field.top && Math.abs(text.left - field.left) < 1;
   }), 'The opponent label sits above the dropdown');
-  const history = await page.getByRole('log', { name: 'Exchange history' }).boundingBox();
-  const nextMove = await page.locator('.sequence-panel .empty-state').boundingBox();
-  assert.ok(mobile ? history.y + history.height <= nextMove.y : history.x + history.width <= nextMove.x,
-    'Exchange history comes before Your next move on both layouts');
+  assert.equal(await page.locator('.sequence-panel, .combat-log, .arena-history').count(), 0);
+  assert.equal(await page.getByText('Your next move', { exact: true }).count(), 0);
   const checkStanding = async () => assert.deepEqual(
     await page.locator('.arena-roles dd').allTextContents(), ['Standing', 'Standing']);
   const heading = page.locator('.arena-page-heading');
@@ -162,9 +160,8 @@ async function run(mobile) {
     await page.locator('.combat-moves button:enabled').first().waitFor();
     assert.deepEqual(await plays(), [], 'Mute persists after reload');
     await inView(['.arena-top', '.combat-group button:enabled']);
-    await press('Exchange history');
-    await page.getByRole('dialog', { name: 'Exchange history' }).waitFor();
-    await press('Close history');
+    assert.equal(await button('Exchange history').count(), 0);
+    assert.equal(await page.locator('.sequence-panel').count(), 0);
     await click(page.locator('.combat-moves button[data-move-id="hip-toss"]'));
     await checkSequence();
   } else {

@@ -100,8 +100,7 @@ async function run(mobile) {
     const matchup = await outcome.locator('> small').first().textContent();
     assert.equal(expected[1], `${matchup} Submitted in ${details[0]} · Speed bonus ${details[1]}.`);
     assert.deepEqual(await outcome.locator('.arena-submission dd').allTextContents(), details);
-    assert.deepEqual(await page.locator('.result-card .arena-submission dd').allTextContents(), details);
-    assert.equal(await page.locator('.sequence-panel .result-card p').first().textContent(), headline);
+    assert.equal(await page.locator('.sequence-panel').count(), 0, 'the result is shown once on the mat');
     if (finished) {
       assert.equal(await page.locator('.victory-name').textContent(), after);
       assert.equal(await page.locator('.arena-victory').getAttribute('data-announcement'),

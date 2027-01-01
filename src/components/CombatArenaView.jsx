@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, BookOpen, Check, ChevronRight, History, Maximize2, Minimize2, Play, RotateCcw, Swords, Trophy, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronRight, Maximize2, Minimize2, Play, RotateCcw, Swords, Trophy, Volume2, VolumeX } from "lucide-react";
 import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { previewArenaPoints } from '../arena/leaderboardPoints.js';
@@ -133,7 +133,6 @@ export default function CombatArenaView({
 }) {
   const [announcement, setAnnouncement] = useState("");
   const [pointsDialog, setPointsDialog] = useState(null);
-  const historyRef = useRef(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const nextActionRef = useRef(null);
@@ -417,15 +416,7 @@ export default function CombatArenaView({
     </button>
   );
 
-  const showLog = combat.active || isFinished;
   const expandLabel = expanded ? 'Show match' : isOrdering ? 'Expand sequence' : 'Expand techniques';
-  const history = (
-    <div className="combat-log" role="log" aria-label="Exchange history" aria-live="polite" aria-relevant="additions">
-      <h3>Exchange history</h3>
-      {(combat.log ?? []).map((line, index) => <p key={`${line}-${index}`}>{line}</p>)}
-      {!combat.log?.length && <p className="combat-log-empty">No exchanges yet.</p>}
-    </div>
-  );
 
   return (
     <>
@@ -433,16 +424,6 @@ export default function CombatArenaView({
       {pointsDialog && (
         <ArenaPointsDialog {...pointsDialog} secondsLeft={isOrdering ? combat.secondsLeft : null}
           onClose={() => setPointsDialog(null)} />
-      )}
-      {showLog && <div className="sr-only">{history}</div>}
-      {showLog && !isOrdering && (
-        <dialog className="arena-history panel" ref={historyRef} aria-label="Exchange history" onClick={event => {
-          if (event.target === event.currentTarget) historyRef.current.close();
-        }}>
-          <button type="button" className="ghost-button" aria-label="Close history" onClick={() => historyRef.current.close()}><X size={18} /></button>
-          <h3>Exchange history</h3>
-          <ol>{combat.log?.map((line, index) => <li key={`${line}-${index}`}>{line}</li>)}</ol>
-        </dialog>
       )}
       <div className="arena-page-heading">
         <div>
@@ -462,12 +443,6 @@ export default function CombatArenaView({
               {expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
             </button>
           )}
-          {showLog && !isOrdering && (
-            <button type="button" className="ghost-button" aria-label="Exchange history" title="Exchange history"
-              aria-haspopup="dialog" onClick={() => historyRef.current.showModal()}>
-              <History size={17} />History
-            </button>
-          )}
           {!showVictory && announcer && (
             <button type="button" className="ghost-button" aria-label="Match announcer"
               aria-pressed={announcer.enabled && !announcer.retry}
@@ -483,6 +458,11 @@ export default function CombatArenaView({
       </div>
 
       <section className="combat-grid" aria-label="Grappling match" data-phase={isFinished ? "finished" : combat.phase} data-expanded={expanded} data-setup={setupOpen}>
+        {(combat.active || isFinished) && (
+          <div className="sr-only" role="log" aria-label="Exchange history" aria-live="polite" aria-relevant="additions">
+            {combat.log?.map((line, index) => <p key={`${line}-${index}`}>{line}</p>)}
+          </div>
+        )}
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
 
         <div className="panel arena-panel">
@@ -687,49 +667,33 @@ export default function CombatArenaView({
           </div>}
         </aside>
 
-        <div className="panel sequence-panel" aria-label="Exchange history and technique sequence">
-          {!showLog && history}
-
-          {selectedMove && isOrdering ? (
-            <>
-              <div className="section-heading" ref={orderRef} tabIndex={-1}>
-                <div>
-                  <h2>{selectedMove.name}</h2>
-                  <p className="arena-setup">{positionLabel} · {moveHint(selectedMove)}</p>
-                  <p>Use the arrows to order the steps. {speedEnabled && "Perfect early submissions earn a speed bonus. "}Auto-submits at zero.</p>
-                </div>
+        {selectedMove && isOrdering && (
+          <div className="panel sequence-panel" aria-label="Technique sequence">
+            <div className="section-heading" ref={orderRef} tabIndex={-1}>
+              <div>
+                <h2>{selectedMove.name}</h2>
+                <p className="arena-setup">{positionLabel} · {moveHint(selectedMove)}</p>
+                <p>Use the arrows to order the steps. {speedEnabled && "Perfect early submissions earn a speed bonus. "}Auto-submits at zero.</p>
               </div>
-              <div className="order-stack" role="list" aria-label={`${selectedMove.name} step order`}>
-                {selectedOrder.map((step, index) => (
-                  <div key={step} className="order-card" role="listitem">
-                    <span aria-label={`Step ${index + 1}`}>{index + 1}</span>
-                    <p><TechniqueStep move={selectedMove} step={step} /></p>
-                    <div>
-                      <button type="button" aria-label={`Move step ${index + 1} up: ${step}`} disabled={index === 0 || !isOrdering} onClick={() => moveStep(index, -1)}><ArrowUp size={16} /></button>
-                      <button type="button" aria-label={`Move step ${index + 1} down: ${step}`} disabled={index === selectedOrder.length - 1 || !isOrdering} onClick={() => moveStep(index, 1)}><ArrowDown size={16} /></button>
-                    </div>
+            </div>
+            <div className="order-stack" role="list" aria-label={`${selectedMove.name} step order`}>
+              {selectedOrder.map((step, index) => (
+                <div key={step} className="order-card" role="listitem">
+                  <span aria-label={`Step ${index + 1}`}>{index + 1}</span>
+                  <p><TechniqueStep move={selectedMove} step={step} /></p>
+                  <div>
+                    <button type="button" aria-label={`Move step ${index + 1} up: ${step}`} disabled={index === 0 || !isOrdering} onClick={() => moveStep(index, -1)}><ArrowUp size={16} /></button>
+                    <button type="button" aria-label={`Move step ${index + 1} down: ${step}`} disabled={index === selectedOrder.length - 1 || !isOrdering} onClick={() => moveStep(index, 1)}><ArrowDown size={16} /></button>
                   </div>
-                ))}
-              </div>
-              <div className="sequence-actions">
-                <button type="button" className="primary-button" onClick={resolveCombatTurn}><Check size={16} />Submit sequence</button>
-                <span className="clock-pill" role="timer" aria-live="off">{combat.secondsLeft}s remaining</span>
-              </div>
-            </>
-          ) : combat.result ? (
-            <div className={`result-card ${tied ? "is-tie" : playerSucceeded ? "success" : "danger"}`} data-finished={isFinished ? "true" : undefined}>
-              <h2>{isFinished ? "Match complete" : "Exchange settled"}</h2>
-              <p>{combat.result.headline}</p>
-              <SubmissionDetails submission={combat.result.submission} />
-              <p>{isFinished ? "Start a new match when you are ready." : "The next exchange begins from the position shown above."}</p>
+                </div>
+              ))}
             </div>
-          ) : (
-            <div className="empty-state">
-              <h2>Your next move</h2>
-              <p>{unlockedMoves.length ? `Choose a move, then order its steps in ${arenaSeconds[arenaMode]} seconds.` : nextStep}</p>
+            <div className="sequence-actions">
+              <button type="button" className="primary-button" onClick={resolveCombatTurn}><Check size={16} />Submit sequence</button>
+              <span className="clock-pill" role="timer" aria-live="off">{combat.secondsLeft}s remaining</span>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </section>
     </>
   );
