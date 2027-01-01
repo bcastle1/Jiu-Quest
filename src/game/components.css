@@ -547,6 +547,11 @@
     grid-template-columns: var(--color-label-width) minmax(0, 1fr);
     column-gap: 6px;
   }
+  /* A scrollbar can take another 15px. Keep four 44px targets and
+     allow one pixel for rounding when dividing the remaining space. */
+  .app-shell.jq-game .builder-panel .swatch-row > div {
+    column-gap: clamp(2px, (100% - 177px) / 3, 8px);
+  }
   .app-shell.jq-game .builder-panel .gi-colors.with-athlete .gi-colors-athlete { width: 100%; }
   .app-shell.jq-game .builder-panel .gi-colors.with-athlete .swatch-row { grid-template-columns: minmax(0, 1fr); }
   .app-shell.jq-game .builder-panel .swatch-row :is(.original-skin-tone, .groom-color-choice) { grid-column: 2; }
