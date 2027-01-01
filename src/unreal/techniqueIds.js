@@ -20,20 +20,21 @@ export function unrealClipMoveId(curriculumMoveId) {
   return resolveUnityMove(curriculumMoveId) ?? curriculumMoveId.replaceAll('-', '_');
 }
 
-// The position a technique's clips are rendered from, its clip start: the first
-// of the positions it starts in (`move.starts[0]`). Null when the move names no
-// start.
+// Films are rendered from the first curriculum position, independent of the
+// roles selected for the Arena. Null when the move names no start.
 export function unrealClipStart(move) {
-  const start = Array.isArray(move?.starts) ? move.starts[0] : undefined;
+  const starts = move?.lessonStarts ?? move?.starts;
+  const start = Array.isArray(starts) ? starts[0] : undefined;
   return typeof start === 'string' && start !== '' ? start : null;
 }
 
-// An Arena exchange can include the setup for the filmed hold. Other
-// alternate starts still use the position picture.
+// Admin-added starts use the lesson film as a setup, like the built-in
+// setup routes. Other curriculum alternatives retain the position picture.
 export function isArenaClipStart(move, position) {
   const start = unrealClipStart(move);
-  return start !== null && (position === start ||
-    (typeof position === 'string' && position === move.arenaSetupFrom && move.starts.includes(position)));
+  if (start === null || typeof position !== 'string' || !move.starts.includes(position)) return false;
+  return position === start || position === move.arenaSetupFrom
+    || Boolean(move.lessonStarts && !move.lessonStarts.includes(position));
 }
 
 // The result records the actual start from the winner's perspective.

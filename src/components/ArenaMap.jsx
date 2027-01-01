@@ -9,7 +9,7 @@ import '../game/arenaMap.css';
 const alphabetic = [...allMoves].sort((a, b) => a.name.localeCompare(b.name));
 const opening = position => [{ position }];
 
-export default function ArenaMap({ ref, availability, draft }) {
+export default function ArenaMap({ ref, availability, arenaStarts, draft }) {
   const details = useRef(null);
   const origin = useRef(null);
   const controls = useRef(null);
@@ -19,13 +19,14 @@ export default function ArenaMap({ ref, availability, draft }) {
   const [enabledOnly, setEnabledOnly] = useState(false);
   const { position, finish } = path.at(-1);
   const other = getPositionForSide(position, 'opponent');
-  const graph = useMemo(() => expanded ? techniqueMap(availability) : {}, [expanded, availability]);
+  const graph = useMemo(() => expanded ? techniqueMap(availability, arenaStarts) : {}, [expanded, availability, arenaStarts]);
   const rows = graph[position]?.filter(edge => !enabledOnly || edge.enabled) ?? [];
   // Keep the preferred start first and include counter-only routes in the map.
-  const startsFor = (move, only) => [...new Set([...move.starts, ...positions])].filter(from =>
-    graph[from]?.some(edge => edge.move === move && (!only || edge.enabled)));
+  const configured = move => arenaStarts?.[move.id] ?? move.lessonStarts ?? move.starts;
+  const startsFor = (move, only) => [...new Set([...configured(move), ...positions])].filter(from =>
+    graph[from]?.some(edge => edge.move.id === move.id && (!only || edge.enabled)));
   const selectedStarts = selected ? startsFor(selected, enabledOnly) : [];
-  const inspected = rows.find(edge => edge.move === selected);
+  const inspected = rows.find(edge => edge.move.id === selected?.id);
 
   function inspect(move, from) {
     setSelected(move);
@@ -33,7 +34,7 @@ export default function ArenaMap({ ref, availability, draft }) {
     if (!from) setEnabledOnly(false);
     if (from === position && !finish) return;
     const starts = startsFor(move, false);
-    setPath(opening(from ?? (starts.includes(position) ? position : starts[0] ?? move.starts[0])));
+    setPath(opening(from ?? (starts.includes(position) ? position : starts[0] ?? configured(move)[0] ?? position)));
   }
 
   function setFilter(value) {
@@ -74,7 +75,7 @@ export default function ArenaMap({ ref, availability, draft }) {
     return (
       <li key={move.id}>
         <button type="button" data-move-id={move.id} data-end-position={move.isSubmission ? 'finish' : next}
-          data-enabled={enabled} data-highlight={selected === move}
+          data-enabled={enabled} data-highlight={selected?.id === move.id}
           className="map-branch" onClick={() => follow(edge)}>
           <span className="map-branch-info">
             <strong>{move.name}</strong>
@@ -132,19 +133,24 @@ export default function ArenaMap({ ref, availability, draft }) {
             Arena only
           </label>
         </div>
-        {inspected && <div className="map-inspection" aria-live="polite">
+        {selected && <div className="map-inspection" aria-live="polite">
           <strong>{selected.name}</strong>
-          {selected.scenario && <p><em>{selected.scenario}</em></p>}
-          <div className="map-starts">
+          {inspected && selected.scenario && (!inspected.move.lessonStarts || inspected.move.lessonStarts.includes(position))
+            && <p><em>{selected.scenario}</em></p>}
+          {!selectedStarts.length ? <p>{configured(selected).length
+            ? 'No matching Arena route. Check the required attack and Arena availability.'
+            : 'No Arena positions selected.'}</p> : <div className="map-starts">
             <span>Works from</span>
             {selectedStarts.map(start => <button key={start} type="button" aria-pressed={position === start}
               onClick={() => setPath(opening(start))}>{label(start)}</button>)}
-            {inspected.threat && <span>Against {inspected.threat.name}</span>}
-            <ArrowRight size={17} aria-hidden="true" />
-            <button type="button" className="map-follow" onClick={() => follow(inspected)}>
-              {selected.isSubmission ? 'Submission win' : inspected.position === position ? 'Hold position' : label(inspected.position)}
-            </button>
-          </div>
+            {inspected && <>
+              {inspected.threat && <span>Against {inspected.threat.name}</span>}
+              <ArrowRight size={17} aria-hidden="true" />
+              <button type="button" className="map-follow" onClick={() => follow(inspected)}>
+                {selected.isSubmission ? 'Submission win' : inspected.position === position ? 'Hold position' : label(inspected.position)}
+              </button>
+            </>}
+          </div>}
         </div>}
         {path.length > 1 && <ol className="map-path" aria-label="Sequence">
           {path.map((step, index) => <li key={index}>

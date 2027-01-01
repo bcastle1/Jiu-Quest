@@ -38,6 +38,9 @@ export async function adminSession(code) {
 function checkedSettings(snapshot) {
   if (!Number.isSafeInteger(snapshot?.version) || snapshot.version < 0 || !snapshot.availability
       || typeof snapshot.availability !== 'object' || Array.isArray(snapshot.availability)) return null;
+  const starts = snapshot.arenaStarts;
+  if (starts !== undefined && (!starts || typeof starts !== 'object' || Array.isArray(starts)
+      || !Object.values(starts).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string')))) return null;
   if (snapshot.rivals === undefined && snapshot.rivalVersion === undefined) return snapshot;
   if (!Number.isSafeInteger(snapshot.rivalVersion) || snapshot.rivalVersion < 0) return null;
   const rivals = normalizeRivals(snapshot.rivals, createNameFilter(storedBlockedWords(snapshot)));

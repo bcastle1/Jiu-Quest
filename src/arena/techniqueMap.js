@@ -1,5 +1,5 @@
 import { allMoves, positionLabels } from '../data/curriculum.js';
-import { isMoveVisible } from '../moveAvailability.js';
+import { configuredArenaMoves, isMoveVisible } from '../moveAvailability.js';
 import { createArenaState } from './outcome.js';
 import { arenaRoutes } from './positionActions.js';
 
@@ -8,13 +8,14 @@ const stateAt = position => ({ ...createArenaState(position), npc: { belt: 'blac
 
 // Both views trace the same successful exchange, including the required
 // opposing attack for counters and the Arena's fallback position actions.
-export function techniqueMap(availability) {
-  const available = allMoves.filter(move => isMoveVisible(availability, move, 'arena'));
+export function techniqueMap(availability, arenaStarts) {
+  const moves = configuredArenaMoves(allMoves, arenaStarts);
+  const available = moves.filter(move => isMoveVisible(availability, move, 'arena'));
   return Object.fromEntries(mapPositions.map(from => {
     const state = stateAt(from);
     const options = { includeConditional: true };
     const enabled = arenaRoutes(state, 'fighter', available, options);
-    const catalog = arenaRoutes(state, 'fighter', allMoves, options);
+    const catalog = arenaRoutes(state, 'fighter', moves, options);
     const missing = catalog.filter(edge => !enabled.some(route => route.move === edge.move));
     return [from, [...enabled, ...missing].map(edge => {
       const { move, conditional } = edge;
