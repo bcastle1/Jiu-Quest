@@ -1,0 +1,46 @@
+// Run with `node tools/test_iphone_gi.mjs` after `pnpm exec playwright install webkit`.
+// Chromium doesn't reproduce WebKit's grid sizing beside the live gi preview.
+import assert from 'node:assert/strict';
+import { devices, webkit } from 'playwright';
+import { createServer } from 'vite';
+import { customizationOptions } from '../src/customizationOptions.js';
+
+const target = process.env.JIUQUEST_PREVIEW_URL;
+const server = target ? null : await createServer({
+  cacheDir: 'node_modules/.vite-iphone-gi',
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
+  logLevel: 'error',
+});
+let browser;
+try {
+  await server?.listen();
+  browser = await webkit.launch({ executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE });
+  const page = await browser.newPage({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
+  await page.goto((target || server.resolvedUrls.local[0]) + '?engine=snapshot', { timeout: 120000 });
+  await page.getByRole('button', { name: 'Profile', exact: true }).tap();
+  const picker = page.locator('.gi-colors');
+  await picker.locator('.gi-colors-athlete.is-ready').waitFor();
+  for (const [width, height] of [[320, 568], [390, 844], [430, 932], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await picker.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    // The page itself can hide overflow even when the buttons are cut in half.
+    const clipped = await picker.locator('button').evaluateAll(buttons => buttons.filter(button => {
+      const r = button.getBoundingClientRect();
+      const row = button.closest('.swatch-row').getBoundingClientRect();
+      return r.width < 44 || r.height < 44 || r.left < row.left || r.right > row.right ||
+        r.left < 0 || r.right > innerWidth || document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== button;
+    }).map(button => button.getAttribute('aria-label')));
+    assert.deepEqual(clipped, [], `Every gi color must fit and accept taps at ${width}px`);
+    for (const garment of ['Gi Jacket', 'Gi Pants']) {
+      for (const color of customizationOptions.giColors) {
+        const choice = picker.getByRole('button', { name: `${garment}: ${color}`, exact: true });
+        await choice.tap();
+        assert.equal(await choice.getAttribute('aria-pressed'), 'true');
+      }
+    }
+    console.log(`WebKit ${width} × ${height} passed for jacket and pants`);
+  }
+} finally {
+  await browser?.close();
+  await server?.close();
+}

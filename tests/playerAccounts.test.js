@@ -30,6 +30,7 @@ const createPath = '/auth/v1/admin/users';
 const invitePath = '/auth/v1/admin/generate_link';
 const verifyPath = '/auth/v1/verify';
 const claimPath = '/rest/v1/rpc/jq_claim_username';
+const directoryPath = '/rest/v1/rpc/jq_player_directory';
 const username = 'gus_7-1';
 const alias = username + '@players.jiuquest.invalid';
 const namedAccount = { ...upstream.user, email: alias };
@@ -288,6 +289,22 @@ test('existing players can still log in, hide or replace blocked names without p
   assert.equal((await send('profile', { username: 'Guard Pass', visibility: 'username', currentPassword: password }, token)).status, 200);
 });
 
+test('new passwords accept eight digits or longer text and reject seven characters before using a link', async () => {
+  const { send, calls } = fixture({ [createPath]: namedAccount });
+  const digits = '08462731';
+  for (const action of ['register', 'accept-signup', 'accept-invite', 'reset', 'change']) {
+    const input = { username, password: digits.slice(1), currentPassword: password, tokenHash: random() };
+    const result = await send(action, input, random());
+    assert.equal(result.status, 400);
+    assert.match(result.body.message, /at least 8 characters/);
+  }
+  assert.equal(calls.length, 0);
+  for (const value of [digits, 'abcdefgh', password]) {
+    assert.equal((await send('register', { username, password: value })).status, 200);
+    assert.equal(calls.at(-1).input.password, value);
+  }
+});
+
 test('username registration validates input and never overwrites an existing account', async () => {
   const responses = {};
   const { send, calls } = fixture(responses);
@@ -337,6 +354,7 @@ function deliveryFixture(type = 'invite', players = []) {
   const link = { id: user.id, email, verification_type: type, hashed_token: random(), action_link: 'https://unrelated.invalid/' };
   const responses = {
     'admin-list': { players, total: players.length, limit: 10 }, 'admin-reset': { email },
+    [directoryPath]: { players, total: players.length, limit: 10 },
     [invitePath]: link, [mailEndpoint]: { id: randomUUID() },
     [verifyPath]: upstream, [updatePath]: {}, 'password-reset': { ok: true },
   };
@@ -899,7 +917,7 @@ test('password changes require the current password for the signed-in player and
 
 test('only a signed settings-admin session can manage player accounts', async () => {
   const list = { players: [user], total: 1, limit: 10 };
-  const { send, env, calls } = fixture({ 'admin-list': list, 'admin-limit': { limit: 5 }, 'admin-unlock': { ok: true },
+  const { send, env, calls } = fixture({ [directoryPath]: list, 'admin-limit': { limit: 5 }, 'admin-unlock': { ok: true },
     'admin-reset': { email }, [recoverPath]: {} });
   for (const action of ['admin-list', 'admin-limit', 'admin-unlock', 'admin-reset', 'admin-add', 'admin-invite',
     'admin-archive', 'admin-restore', 'admin-delete']) {
@@ -913,7 +931,7 @@ test('only a signed settings-admin session can manage player accounts', async ()
   for (const limit of [0, 101, 2.5, '10']) assert.equal((await send('admin-limit', { limit }, token)).status, 400);
   assert.equal(calls.length, 0);
   assert.deepEqual((await send('admin-list', { page: 1, search: 'player' }, token)).body, list);
-  assert.deepEqual(calls.at(-1).input, { page: 1, search: 'player' });
+  assert.deepEqual(calls.at(-1), { route: directoryPath, method: 'POST', input: { payload: { page: 1, search: 'player' } } });
   assert.equal((await send('admin-limit', { limit: 5 }, token)).status, 200);
   assert.deepEqual(calls.at(-1).input, { limit: 5 });
   assert.equal((await send('admin-unlock', { id: user.id }, token)).status, 200);
@@ -926,7 +944,7 @@ test('Admin creates a username with a server-generated temporary password and no
   const player = { id: user.id, email: alias, archived: true };
   const responses = {
     [createPath]: { ...namedAccount, app_metadata: { must_change_password: true } },
-    'admin-list': { players: [player], total: 1, limit: 10 }, 'admin-reset': { email: alias },
+    [directoryPath]: { players: [player], total: 1, limit: 10 }, 'admin-reset': { email: alias },
   };
   const { send, calls, env } = fixture(responses, mailPaused);
   const token = await adminToken(env);

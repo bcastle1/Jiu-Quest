@@ -10,9 +10,10 @@ const server = target ? null : await createServer({
   optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
 });
+const toss = allMoves.find(move => move.id === 'hip-toss');
 const mount = allMoves.find(move => move.id === 'side-mount-to-full-mount');
 const finish = allMoves.find(move => move.id === 'straight-armlock-mount');
-const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: move === mount || move === finish }]));
+const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: [toss, mount, finish].includes(move) }]));
 let browser;
 
 async function run(mobile) {
@@ -43,7 +44,7 @@ async function run(mobile) {
     localStorage.setItem('jiuquest:v1', JSON.stringify(save));
   }, { availability, save: {
     selectedFighterId: 'test', gusStarterApplied: true,
-    fighters: [{ id: 'test', name: initial, progress: { [mount.id]: 50, [finish.id]: 50 } }],
+    fighters: [{ id: 'test', name: initial, progress: { [toss.id]: 50, [mount.id]: 50, [finish.id]: 50 } }],
     npcs: [{ id: 'rival', name: rival, belt: 'white', stripes: 0, difficulty: 30 }],
     adminSettings: { algorithm: { npcVariance: 0 }, music: { enabled: false } },
   } });
@@ -68,7 +69,8 @@ async function run(mobile) {
   }
   async function rename(before, after, finished) {
     const lines = await history.allTextContents();
-    assert.ok(lines.includes(intro(before)));
+    if (finished) assert.equal(lines.length, 8, 'three exchanges fill the history and displace the intro');
+    else assert.ok(lines.includes(intro(before)));
     assert.match(lines[1], /\d+% vs\. Mount River · .+ \d+%\.$/);
     const expected = lines.map(line => line.startsWith(before + ' ') ? after + line.slice(before.length) : line);
     await go('Profile');
@@ -86,9 +88,9 @@ async function run(mobile) {
     await go('Arena');
     await board.waitFor();
     assert.deepEqual(await board.locator('.fighter-card strong').allTextContents(), [after, rival]);
-    assert.equal(await board.locator('.round-core > span').textContent(), finished ? 'Match over' : 'Exchange 2');
+    assert.equal(await board.locator('.round-core > span').textContent(), finished ? 'Match over' : 'Exchange 3');
     assert.equal(await board.locator('.round-core > strong').getAttribute('aria-label'),
-      after + ': ' + (finished ? 2 : 1) + ' exchanges. ' + rival + ': 0 exchanges.');
+      after + ': ' + (finished ? 3 : 2) + ' exchanges. ' + rival + ': 0 exchanges.');
     assert.deepEqual(await history.allTextContents(), expected, 'All history lines retain their scores, moves and opponent');
     const headline = after + (finished ? ' wins by submission with ' + finish.name : ' successfully executes ' + mount.name);
     assert.equal((await outcome.locator('> span').textContent()).trim(), headline);
@@ -105,9 +107,10 @@ async function run(mobile) {
   }
   await page.goto(address.href, { waitUntil: 'domcontentloaded' });
   await go('Arena');
-  await page.getByLabel('Your starting position').selectOption('side-top');
-  await press(button('Position Start'));
+  await press(button('Standing Start'));
   assert.equal(await history.first().textContent(), intro(initial));
+  await execute(toss);
+  await press(button('Prepare Next Action'));
   await execute(mount);
   await rename(initial, middle, false);
   await press(button('Prepare Next Action'));

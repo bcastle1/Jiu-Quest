@@ -217,6 +217,21 @@ test('limited training still allows a continuous positional chain to submission 
   }
 });
 
+test('a ground-only unlock still requires a standing exchange to reach the ground', () => {
+  const triangle = byId('triangle-choke');
+  const options = { unlockedMoves: [triangle], arenaMoves: [triangle] };
+  const current = start('standing');
+  assert.deepEqual(playerOptions(current, options.unlockedMoves, []), [], 'disabled moves cannot open a match');
+  assert.deepEqual(playerOptions({ ...current, active: false }, options.unlockedMoves, options.arenaMoves)
+    .map(move => move.id), ['arena-clinch-entry']);
+  const [action] = playerOptions(current, options.unlockedMoves, options.arenaMoves);
+  const next = settleExchange(current, { ...turn, ...options, action });
+  assert.equal(next.result.start.position, 'standing');
+  assert.equal(next.round, 2);
+  assert.equal(next.position, 'guard-bottom');
+  assert.ok(playerOptions(next, options.unlockedMoves, options.arenaMoves).includes(triangle));
+});
+
 test('every recognized role has a continuation for either athlete even without any matching lessons', () => {
   for (const position of Object.keys(positionLabels)) {
     const current = { ...start(position), round: 2 };

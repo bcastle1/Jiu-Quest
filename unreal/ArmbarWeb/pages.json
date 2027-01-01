@@ -116,11 +116,11 @@
     "sha256": "026fcbe451237c27f93bc029c01669d172a41d6ef5adf084cbf17b6f44b6271c"
   },
   "sw.js": {
-    "bytes": 57537,
-    "sha256": "b90663f6736b78073f275f4da462cadc2da8851d788e558c10e7691aa8ee81d7"
+    "bytes": 57775,
+    "sha256": "f290079c2a65ce335eb8b2abbbae83629da4a0a97db06a28f826ba513a18b243"
   },
   "index.html": {
-    "bytes": 26697,
-    "sha256": "4170103b907a19395c0fa2377a1f884df6919294ce4ae2c43970b8277de571ef"
+    "bytes": 27816,
+    "sha256": "06cbe7d87b74ba9b52403ae5b2a77555ca49f1f684c7b7b236d41c5e8ee370dd"
   }
 }

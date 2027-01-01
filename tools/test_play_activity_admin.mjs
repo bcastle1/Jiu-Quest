@@ -59,7 +59,10 @@ try {
       const { action, ...body } = request.postDataJSON();
       const reply = (json, status = 200) => route.fulfill({ json, status });
       if (expire) return reply({}, 401);
-      if (action === 'admin-list') return reply({ players: [player], limit: 10, total: 1 });
+      if (action === 'admin-list') {
+        const last = { id: player.id, handle: 'Zebra', email: 'alpha@example.invalid', confirmed: true, failedAttempts: 0 };
+        return reply({ players: body.page === 2 ? [last] : [player], limit: 10, total: 26 });
+      }
       if (action === 'admin-play-flags') {
         assert.deepEqual(body.ids, [player.id]);
         return flagsOffline ? reply({}, 503) : reply({ flags: [{ id: player.id, internal }] });
@@ -151,6 +154,14 @@ try {
     await button('Manage accounts').click();
     await page.getByText(/Joined Dec 27, 2026, 4:57:43 PM MST/).waitFor();
     await page.getByText(/classifications are unavailable/).waitFor();
+    await button('Archive Demo Player').waitFor();
+    const list = page.getByRole('list', { name: 'Registered players' });
+    assert.equal(await list.locator('strong').textContent(), '1. Demo Player');
+    await button('Next').click();
+    await list.getByText('alpha@example.invalid').waitFor();
+    assert.equal(await list.locator('strong').textContent(), '26. Zebra');
+    await noOverflow();
+    await button('Previous').click();
     await button('Archive Demo Player').waitFor();
     flagsOffline = false;
     await button('Refresh player accounts').click();

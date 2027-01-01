@@ -31,6 +31,41 @@ test('the armbar route contains the reviewed player files and no authoring asset
   for (const [, name] of html.matchAll(/<script src="([^"]+)"/g)) assert.ok(inventory[name], name);
 });
 
+test('Full 3D can exit before scripts arrive, during downloads and during playback', () => {
+  const html = read('index.html').toString();
+  assert.match(html, /<html class="any-orientation">/, 'No portrait prompt may cover Cancel while external scripts load');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const [tag, script] = scripts.find(([, text]) => text.includes('cancel-3d'));
+  assert.ok(html.indexOf(tag) < html.indexOf('<script src='));
+  assert.match(read('wasm-loader.js').toString(), /function stopLoads\(/);
+  assert.match(read('wasm-play.js').toString(), /function stopGame\(/);
+  const actions = [];
+  const handlers = {};
+  const window = {
+    stop: () => actions.push('stop'),
+    close: () => actions.push('close'),
+    addEventListener: (key, handler) => { handlers[key] = handler; },
+  };
+  const location = { replace: path => actions.push(path) };
+  const document = { getElementById: id => ({
+    addEventListener(key, handler) {
+      assert.equal(key, 'click');
+      assert.ok(html.includes('<button id="' + id + '"'));
+      handlers[id] = handler;
+    },
+  }) };
+  runInNewContext(script, { window, document, location });
+  handlers['cancel-3d']();
+  assert.deepEqual(actions.splice(0), ['stop', 'close', '/']);
+  window.stopLoads = why => actions.push(why);
+  window.stopGame = () => actions.push('terminate');
+  window.closed = true;
+  for (const action of ['cancel-3d', 'close-3d', 'keydown']) {
+    handlers[action]({ key: 'Escape' });
+    assert.deepEqual(actions.splice(0), ['cancel', 'terminate', 'stop', 'close']);
+  }
+});
+
 test('Full 3D selects the lesson and matching fallback film for each winner', () => {
   const scripts = read('index.html').toString().matchAll(/<script>([\s\S]*?)<\/script>/g);
   const [, selectTake] = [...scripts].find(([, script]) => script.includes('study-film'));

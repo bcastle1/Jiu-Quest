@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CloudAlert, KeyRound, LogIn, LogOut, Mail, Trash2, UserRoundCheck, UserRoundPlus } from 'lucide-react';
 import { usernameHint, usernamePattern } from '../playerUsername.js';
+import { minPasswordLength, passwordError, passwordHint } from '../playerPassword.js';
 import { leaderboardSize } from '../leaderboardWeights.js';
 import './PlayerAccount.css';
 
@@ -120,8 +121,8 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
     run(async () => {
       if (emailSignup && !usernamePattern.test(signupName)) throw new Error(usernameHint);
       if (newPassword) {
-        if (Array.from(password).length < 10) throw new Error('Use at least 10 characters.');
-        if (new TextEncoder().encode(password).length > 72) throw new Error('Use 72 bytes or fewer. Some characters take more than one byte.');
+        const problem = passwordError(password);
+        if (problem) throw new Error(problem);
         if (password !== data.get('confirm')) throw new Error('The new passwords don’t match.');
       }
       if (page === 'login') {
@@ -304,11 +305,6 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
               </label>}
             </>}
           </>}
-          {registering && canEmail && <div className="segmented" role="group" aria-label="Register with">
-            {['emailRegister', 'register'].map(method => <button key={method} type="button" disabled={pending}
-              aria-pressed={page === method} className={page === method ? 'active' : ''}
-              onClick={() => show(method)}>{method === 'emailRegister' ? 'Email' : 'Username'}</button>)}
-          </div>}
           {(page === 'login' || registering || page === 'forgot') && <label>{identityLabel}
             <input autoFocus required type={needsEmail ? 'email' : 'text'} name={page === 'emailRegister' ? 'email' : 'username'}
               autoComplete={needsEmail ? 'email' : 'username'} autoCapitalize="none" spellCheck={false}
@@ -336,11 +332,11 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
           {(newPassword || page === 'login') && <label>
             {page === 'change' || linkPassword ? 'New password' : 'Password'}
             <input autoFocus={linkPassword} required name="password" type="password"
-              autoComplete={newPassword ? 'new-password' : 'current-password'} minLength={newPassword ? 10 : undefined}
+              autoComplete={newPassword ? 'new-password' : 'current-password'} minLength={newPassword ? minPasswordLength : undefined}
               aria-describedby={newPassword ? 'account-password-hint' : undefined} />
           </label>}
           {newPassword && <>
-            <small id="account-password-hint">Use at least 10 characters.</small>
+            <small id="account-password-hint">{passwordHint}</small>
             <label>Confirm password
               <input required type="password" name="confirm" autoComplete="new-password" />
             </label>

@@ -28,11 +28,8 @@
 // It also checks the same standing reference when no technique view plays, that the
 // clip plays again once the technique is opened anew, and the player's and the
 // rival's clip in the Arena. For the Mat Tackle it checks that the Arena plays
-// the winner's clip after a standing start and the position picture after a
-// kneeling start. For the fighter-only technique, it checks
-// the whole Training stage under "Movement preview", and that the player's
-// Arena wins from a Position Start at the matching clip start
-// play the player's clip. It also measures every legend at 1440x900, 390x844
+// the winner's clip after a standing start. The fighter-only technique's
+// Training stage is checked under "Movement preview". It also measures every legend at 1440x900, 390x844
 // and 320x700: each colour dot sits beside its own text.
 // The bundles keep the real match greeting, so a match that starts on the feet
 // opens with it; choosing the technique ends it, as it does for a player, and
@@ -51,7 +48,7 @@ import { build } from 'vite';
 import { resolveUnityMove } from '../src/unity/bridge.js';
 import { UNREAL_CLIPS, findUnrealClip } from '../src/unreal/techniqueClips.js';
 import { FIGHTER_ONLY_CLIP_IDS, TECHNIQUE_PERFORMERS, techniqueClipPerformers } from '../src/unreal/techniquePicture.js';
-import { CARD, MAT, arenaStart, checkArenaWin, checkLegend, checkTraining, checkTrainingPhone, checkTrainingReducedMotion, clipState, curriculumMove, inTraining, legendLines, openTrainingTechnique, playArena, techniqueStage, watchUnity } from './unreal_technique_checks.mjs';
+import { CARD, MAT, checkArenaWin, checkLegend, checkTraining, checkTrainingPhone, checkTrainingReducedMotion, clipState, curriculumMove, inTraining, legendLines, openTrainingTechnique, playArena, techniqueStage, watchUnity } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
 import { waitForMovingStance } from './standing_animation_browser.mjs';
 
@@ -61,16 +58,14 @@ const MOVE = 'double_leg';
 const PREVIEW = '?studies=off&stancePlayer=legacy';
 // A technique Unity does not animate, which starts standing like the double leg.
 const NO_UNITY = 'establish_clinch';
-// A technique that starts in two positions the Arena has a start button for:
-// standing, the first of its starts and so its clip start, and kneeling. Its
-// clips play only after a standing start.
+// A multi-position technique whose Arena clip starts on the feet.
 const TWO_STARTS = 'basic_tackle';
 const FIXTURE_MOVES = [MOVE, NO_UNITY, TWO_STARTS];
 // Prefer the familiar Hook Sweep fixture while the rival cannot perform it.
 // A future transition or starting position may open that role to the rival.
 const eligible = FIGHTER_ONLY_CLIP_IDS.filter(id => {
   const move = curriculumMove(id);
-  return inTraining(move) && !move.preview && !resolveUnityMove(move.id) && arenaStart(move)?.button === 'Position Start';
+  return inTraining(move) && !move.preview && !resolveUnityMove(move.id);
 });
 const FIGHTER_ONLY_MOVE = eligible.includes('hook_sweep') ? 'hook_sweep' : eligible[0];
 // Every technique a bundle has fixture clips of; the server answers their
@@ -97,8 +92,6 @@ const SEED = 20261113;
 const TITLE = curriculumMove(MOVE).name;
 const NO_UNITY_TITLE = curriculumMove(NO_UNITY).name;
 const TWO_STARTS_TITLE = curriculumMove(TWO_STARTS).name;
-// The Arena's note over the position picture of an exchange no animation shows.
-const NO_ANIMATION = 'This exchange has no matching successful Unity animation yet.';
 // The sizes every legend is measured at.
 const LEGEND_VIEWPORTS = [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 700 }];
 let browser, server, page, bundle;
@@ -406,17 +399,12 @@ try {
   });
   await context.close();
 
-  // ---- Arena: a technique that starts in two positions plays its clip only after its clip start ----
-  // The Mat Tackle starts standing, the first of its starts and so the
-  // position its clips are rendered from, and kneeling. The Arena starts a
-  // match in either with a button of its own. The player chooses it until the
-  // player has won with it once, then another technique, so the rival can win
-  // with it too.
+  // Mat Tackle still lists two lesson positions. Only standing opens a match.
   const twoStartsViews = { fighter: views(both, 'fighter', TWO_STARTS), opponent: views(both, 'opponent', TWO_STARTS) };
   context = await open({}, { saved: TACKLER, seeded: true });
   unity = watchUnity(page);
   arena.twoStartsStanding = await playArena(page, {
-    base, search: PREVIEW, moveId: TWO_STARTS, unity, startAt: 'standing',
+    base, search: PREVIEW, moveId: TWO_STARTS, unity,
     want: (seen) => seen.fighter >= 1 && seen.opponent >= 1,
     playerTries: (seen) => seen.fighter < 1,
     onWin: async (win) => {
@@ -426,30 +414,6 @@ try {
     },
   });
   await context.close();
-  // After a kneeling start the same wins show what they show today: the
-  // position picture under the Arena's note, and no clip is even requested.
-  context = await open({}, { saved: TACKLER, seeded: true });
-  unity = watchUnity(page);
-  const twoStartsFiles = [];
-  page.on('request', (request) => { if (new URL(request.url()).pathname.startsWith(`/assets/unreal-clips/${TWO_STARTS}/`)) twoStartsFiles.push(new URL(request.url()).pathname); });
-  arena.twoStartsKneeling = await playArena(page, {
-    base, search: PREVIEW, moveId: TWO_STARTS, unity, startAt: 'kneeling',
-    want: (seen) => seen.fighter >= 1 && seen.opponent >= 1,
-    playerTries: (seen) => seen.fighter < 1,
-    onWin: async (win) => {
-      await page.locator(`${MAT} .unity-unavailable .grappling-snapshot-stage`).waitFor({ timeout: 10000 });
-      await settledPicture(MAT);
-      assert.equal(await page.locator(`${MAT} .unreal-clip-stage, ${MAT} .unity-stage`).count(), 0, `${win.headline}: after a kneeling start no clip plays`);
-      assert.equal((await page.locator(`${MAT} .unity-unavailable > p`).textContent()).trim(), NO_ANIMATION, win.headline);
-      await page.waitForTimeout(300);
-      assert.deepEqual(twoStartsFiles, [], `${win.headline}: no ${TWO_STARTS} file is requested`);
-      assert.deepEqual(unity.since(win.unityMark), [], `${win.headline}: no Unity file is requested`);
-      if (win.count === 1) await capture(`arena-${TWO_STARTS}-kneeling-${win.performer}-wins`);
-      checks.push(`Arena, Kneeling Start: ${win.headline} shows the position picture under "${NO_ANIMATION}", with no clip stage, no Unity stage and no ${TWO_STARTS} file requested.`);
-    },
-  });
-  await context.close();
-
   // ---- Legends: each colour dot sits beside its own text ----
   // Measured in the page, at each size: the technique clip in Training, the
   // stance clip in the Arena, and the technique clip of a player's and of a
@@ -535,7 +499,6 @@ try {
     const POSITIONAL_PLAYER = { selectedFighterId: 'clipper', fighters: [{ ...PLAYER.fighters[0], progress: { ...PLAYER.fighters[0].progress, [fighterOnlyMove.id]: 50 } }] };
     assert.equal(resolveUnityMove(fighterOnlyMove.id), null, `Unity does not animate ${FIGHTER_ONLY_MOVE}`);
     assert.ok(inTraining(fighterOnlyMove), `Training lists ${FIGHTER_ONLY_TITLE}`);
-    assert.deepEqual(arenaStart(fighterOnlyMove), { button: 'Position Start', position: fighterOnlyMove.starts[0] }, `the Arena starts a match in ${FIGHTER_ONLY_TITLE}'s clip start`);
     // The rival never performs it from its clip start, so its fighter clips
     // switch it over. Training plays its clip under "Movement preview": the whole
     // study stage, as for the double leg, with no Unity file requested.
@@ -543,21 +506,7 @@ try {
     unity = watchUnity(page);
     await checkTraining(page, { base, search: PREVIEW, moveId: FIGHTER_ONLY_MOVE, views: views(fighterOnly, 'fighter', FIGHTER_ONLY_MOVE), unity, capture, checks });
     await context.close();
-    // The chosen lesson's first position is the one that plays the clip.
-    context = await open({}, { saved: POSITIONAL_PLAYER, seeded: true });
-    unity = watchUnity(page);
-    arena.fighterOnlyTechnique = await playArena(page, {
-      base, search: PREVIEW, moveId: FIGHTER_ONLY_MOVE, unity,
-      want: (seen) => seen.fighter >= 2,
-      onWin: async (win) => {
-        assert.equal(win.performer, 'fighter', `${win.headline}: only the player wins with ${FIGHTER_ONLY_TITLE}`);
-        await checkArenaWin(page, { win, moveId: FIGHTER_ONLY_MOVE, views: { fighter: views(fighterOnly, 'fighter', FIGHTER_ONLY_MOVE) }, unity, title: FIGHTER_ONLY_TITLE });
-        if (win.count === 1) await capture(`arena-${FIGHTER_ONLY_MOVE}-fighter-wins`);
-        checks.push(`Arena, Position Start in ${fighterOnlyMove.starts[0]}, fighter clips only: ${win.headline} shows the player's ${FIGHTER_ONLY_MOVE} clip from frame 0, labelled as theirs, with no Unity request.`);
-      },
-    });
-    await context.close();
-    checks.push(`With clips for the fighter only, ${FIGHTER_ONLY_TITLE}, which the rival never performs from its clip start, plays its clip in Training under "Movement preview" and after the player's Arena wins from its clip start.`);
+    checks.push(`With fighter clips alone, ${FIGHTER_ONLY_TITLE} plays in Training under "Movement preview".`);
   } else {
     checks.push('No positional lesson in this catalog requires fighter-only clips.');
   }

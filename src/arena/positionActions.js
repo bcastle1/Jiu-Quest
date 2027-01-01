@@ -115,14 +115,16 @@ export function arenaRoutes(current, side, arenaMoves, {
       if (threat && canExecuteArenaMove(move, current, side, threat)) append(move, threat);
     }
   }
+  // Fighters who have only unlocked ground techniques can still enter from
+  // standing. Use the existing basic to reach guard through a real exchange.
+  const groundOnlyStart = side === 'fighter' && from === 'standing' && !routes.length
+    && unlockedMoves.some(move => arenaMoves.includes(move) && !startsFrom(move, 'standing'));
   // A standing player can always try the basic pass alongside learned passes.
-  // Position Start still needs an unlocked Arena move. Later exchanges keep
-  // working even if the player has no usable lessons left.
   const continuing = current.active && current.round > 1;
   if (side === 'fighter' && from === 'open-guard-top'
       && (continuing || unlockedMoves.some(move => arenaMoves.includes(move)))) {
     append(openGuardPass, null);
-  } else if (current.round > 1 && (side === 'opponent' || current.active)) {
+  } else if (groundOnlyStart || (current.round > 1 && (side === 'opponent' || current.active))) {
     const basic = actions.find(move => startsFrom(move, from));
     const needed = needsContinuation(routes, from);
     if (basic && (needed || includeConditional)) append(basic, null, !needed);

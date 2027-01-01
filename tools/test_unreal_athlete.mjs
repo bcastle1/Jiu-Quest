@@ -405,7 +405,7 @@ try {
   await page.getByRole('heading', { level: 1, name: 'Fighter Creator', exact: true }).waitFor();
   await unrealOnly();
   await athleteReady(stageFigure());
-  assert.deepEqual(await formLabels(), { fields: ['Name', 'Country', 'Start Position', 'Fighting Stance', 'Aura', 'Patch Emblem'], swatches: ['Hair Color', 'Skin Tone', 'Gi Jacket', 'Gi Pants'] });
+  assert.deepEqual(await formLabels(), { fields: ['Name', 'Country', 'Fighting Stance', 'Aura', 'Patch Emblem'], swatches: ['Hair Color', 'Skin Tone', 'Gi Jacket', 'Gi Pants'] });
   const patchField = page.locator('.builder-panel .field').filter({ hasText: 'Patch Emblem' });
   await fittedPatch(stageFigure(), 'triangle');
   await patchField.locator('.image-select-trigger').click();

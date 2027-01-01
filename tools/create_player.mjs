@@ -1,13 +1,14 @@
 // One-off provisioning for a verified player. Use a dedicated JiuQuest project.
 // Supply secrets to this process through the vault, never command arguments.
 import { pathToFileURL } from 'node:url';
+import { passwordError } from '../src/playerPassword.js';
 
 export async function createPlayer(email, env, request = fetch) {
   const url = env.SUPABASE_URL?.replace(/\/$/, '');
   const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
   const password = env.JIUQUEST_TEMPORARY_PASSWORD;
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) || !key || !password || [...password].length < 10 ||
-      Buffer.byteLength(password) > 72 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Check provisioning settings.');
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) || !key || passwordError(password) ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Check provisioning settings.');
   const post = async (path, value) => {
     const response = await request(url + path, {
       method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),

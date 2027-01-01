@@ -34,7 +34,7 @@ async function run(mobile, strongRival = false) {
   page.setDefaultTimeout(45000);
 
   const standing = mobile || strongRival;
-  const ids = standing ? ['hip-toss', 'americana-armlock'] : ['trap-roll-escape', 'elevator-sweep', 'americana-armlock'];
+  const ids = standing ? ['hip-toss', 'americana-armlock'] : ['hip-toss', 'trap-roll-escape', 'elevator-sweep', 'americana-armlock'];
   if (mobile) ids.push('twisting-arm-control');
   const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: ids.includes(move.id) }]));
   const save = loadState();
@@ -42,6 +42,7 @@ async function run(mobile, strongRival = false) {
   save.selectedOpponentId = 'npc-ryu';
   const progress = save.fighters.find(f => f.id === 'fighter-gus').progress;
   progress['americana-armlock'] = 50;
+  if (!standing) progress['hip-toss'] = 5;
   if (mobile) progress['twisting-arm-control'] = 50;
   save.npcs = save.npcs.map(npc => ({ ...npc, difficulty: strongRival ? 95 : mobile ? 42 : 55 }));
   // On the phone the reversed Americana scores 50, enough to win the
@@ -173,7 +174,7 @@ async function run(mobile, strongRival = false) {
     const { name, steps } = allMoves.find(move => move.id === id);
     await choose(name);
     // The standing fixtures have a clear winner in any order.
-    if (id !== 'hip-toss') {
+    if (id !== 'hip-toss' || reverse) {
       const cards = page.locator('.order-stack .order-card');
       const desired = reverse ? [...steps].reverse() : steps;
       for (const [target, step] of desired.entries()) {
@@ -195,11 +196,7 @@ async function run(mobile, strongRival = false) {
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await menu('Arena');
-  if (standing) await press('Standing Start');
-  else {
-    await page.getByLabel('Your starting position').selectOption('mount-bottom');
-    await press('Position Start');
-  }
+  await press('Standing Start');
   await page.waitForFunction(() => window.arenaCalls[0]?.audible);
   await checkCalls();
   if (strongRival) {
@@ -260,6 +257,12 @@ async function run(mobile, strongRival = false) {
     await prepare();
     await submit('americana-armlock');
   } else {
+    await submit('hip-toss', true);
+    await hearExchange('side-bottom', 'defenses/ryu-tanaka-vs-gus/hip-toss', 'moves/ryu-tanaka/hip-toss');
+    await prepare();
+    await choose('Recover Guard');
+    await hearExchange('mount-bottom', 'defenses/ryu-tanaka', 'defenses/gus/arena-recover', 'moves/ryu-tanaka/arena-mount');
+    await prepare();
     await submit('trap-roll-escape');
     assert.match(await outcome.innerText(), /Gus successfully executes Trap and Roll Escape/);
     await hearExchange('guard-top', 'defenses/gus', 'defenses/ryu-tanaka/americana-armlock', 'moves/gus/trap-roll-escape');

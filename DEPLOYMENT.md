@@ -42,9 +42,11 @@ The settings endpoint stores the roster with a separate `rivalVersion`. An authe
 
 ## Defensive position changes
 
+Every new Arena match begins with both fighters standing. **Standing Start**, **Restart match** and **Open Arena** use the same opening. **Open Arena** resumes an active match in its current position. Saved fighting stances still apply. A fighter who has only unlocked ground techniques can use **Drag to Guard** to try to reach the ground in the first exchange.
+
 From **Top in guard**, select **Break Guard and Stand Up**. This costs one exchange with a flat 50% success chance. A success leaves you standing over the seated opponent. A miss allows their usual response, including sweeps and submissions. There is no ordering sequence, training credit or guard-break animation.
 
-In **Arena**, select **Standing over guard** under **Your starting position** and choose **Position Start**. You can also reach this position with a successful Hook Sweep. **Enter Their Guard** keeps you on top inside closed guard. **Pass Guard to Side Mount** attempts to move past their legs into top side control. Both options cost one exchange. Entering guard has the defensive bonus and passing uses the normal pass weight.
+After a successful guard break or **Hook Sweep**, you are standing over guard. **Enter Their Guard** keeps you on top inside closed guard. **Pass Guard to Side Mount** attempts to move past their legs into top side control. Both options cost one exchange. Entering guard has the defensive bonus and passing uses the normal pass weight.
 
 From **Standing Start**, choose **Sit to Open Guard**. On success, **Prepare Next Action** offers learned sweeps while the opponent is standing. Players with fewer than five clean reps can use **Train Hook Sweep** to practice the technique and return to the same match.
 
@@ -80,7 +82,7 @@ Run `node --test tests/leaderboard.test.js tests/playerAccounts.test.js tests/pl
 
 Guest play works independently. The account controls appear when the production player API reports that accounts are enabled. A signed-in player's roster, appearance, selected fighter, training progress and match record sync to Supabase. The first sign-in to an empty account offers to copy an edited guest roster. Declining starts a fresh roster and leaves the guest save intact. A second device cannot silently overwrite a newer version. The player can use Retry sync to review a conflict and load the newer save.
 
-With email delivery enabled, **Create account → Email** requires an email address and an available username. The single-use link prefills the username on any device. The player can change it before setting a password. The service checks the name again before using the link and claims it only after email verification. Older signup links ask the player to enter a name. Players can log in with either the username or the verified email. **Log in → Forgot password?** requests a reset link. Signup and recovery use generic responses to keep email membership private.
+With email delivery enabled, **Create account** asks for an email address and an available username in one form. The single-use link prefills the username on any device. The player can change it before setting a password. New passwords require at least eight characters and at most 72 UTF-8 bytes. Eight digits are enough. The service checks the name again before using the link and claims it only after email verification. Older signup links ask the player to enter a name. Players can log in with either the username or the verified email. **Log in → Forgot password?** requests a reset link. Signup and recovery use generic responses to keep email membership private.
 
 An existing email account without a username must choose one at its next password login. A required temporary password change comes first. Closing the username prompt leaves the player signed out. The new name applies to the active fighter and keeps the roster, match history, training and leaderboard privacy choice. Existing sessions continue until the player signs out or the session expires. The next login accepts either the username or the email address.
 
@@ -88,7 +90,7 @@ For an existing service, deploy the package from `node tools/settings_release.mj
 
 Run `node tools/test_email_starter.mjs` and `node tools/test_existing_email_username.mjs` to check signup, confirmation, first login, existing rosters, username conflicts, reload and repeat login on desktop and mobile. Both tests intercept account requests and send no email.
 
-Players can also register with a username and password. Usernames are case-insensitive and allow single spaces between words. Each space counts toward the 3–24 character limit. The service checks new and changed usernames for profanity, including words within longer names and common substitutions. Older accounts can still sign in and change a flagged username. A flagged username stays off public standings. Username-only accounts have a private Auth identifier under `@players.jiuquest.invalid` until they verify an email address. The settings service resolves the current username to the correct Auth identity before checking the password.
+When email delivery is unavailable, the form falls back to username and password registration. Usernames are case-insensitive and allow single spaces between words. Each space counts toward the 3–24 character limit. The service checks new and changed usernames for profanity, including words within longer names and common substitutions. Older accounts can still sign in and change a flagged username. A flagged username stays off public standings. Username-only accounts have a private Auth identifier under `@players.jiuquest.invalid` until they verify an email address. The settings service resolves the current username to the correct Auth identity before checking the password.
 
 Apply [the username spaces migration](supabase/migrations/202612280001_username_spaces.sql) after the standings migrations and before releasing the new API and game. On an existing project with per-fighter standings, the `node tools/settings_release.mjs --username-spaces` package applies just this migration before serving the API. The leaderboard upgrade package also includes it. Existing usernames and private identifiers stay unchanged.
 
@@ -110,7 +112,9 @@ For an existing account service, release the package generated by `node tools/se
 
 ### Player administration
 
-Open **Admin Console → Player accounts → Manage accounts** to manage players.
+Open **Admin Console → Player accounts → Manage accounts** to manage players. The directory sorts by username, falling back to email for accounts without one. Numbering continues across pages of 25 and starts at 1 for each new search.
+
+For an existing service, deploy the package from `node tools/settings_release.mjs --player-directory` once, then deploy the normal package. This installs the [private directory query](supabase/migrations/202701010001_player_directory.sql) and checks access. Add `--check-signup` to verify signup with an eight-digit password, login, reset and cleanup using one disposable test account and an in-memory outbox. Run the [directory SQL test](supabase/tests/player_directory.sql) only on an empty isolated database.
 
 - **Add player** creates a username with a temporary password. The player must change it before playing.
 - **Invite player → Send invitation** emails a single-use link to the specified address. **Create invite link** lets an admin share a private link manually. Replacing a pending invitation invalidates its previous link. The player sets a password and then logs in with that address.

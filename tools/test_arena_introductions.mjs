@@ -37,6 +37,8 @@ async function run(mobile) {
     if (/\.(?:mp3|wav|ogg|m4a|jqm|flac|opus|aac|oga)$/i.test(url.pathname)) return route.abort();
     return route.continue();
   });
+  const save = loadState();
+  for (const fighter of save.fighters) fighter.startPose = 'kneeling';
   await page.addInitScript(({ save, availability }) => {
     if (location.hostname === '127.0.0.1') window.__jqMoveAvailabilityForTests = availability;
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify(save));
@@ -51,7 +53,7 @@ async function run(mobile) {
       }
       return play.apply(this, args);
     };
-  }, { save: loadState(), availability });
+  }, { save, availability });
 
   const click = button => mobile ? button.tap() : button.click();
   const button = name => page.getByRole('button', { name, exact: true });
@@ -89,6 +91,10 @@ async function run(mobile) {
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await go('Arena');
   await button('Standing Start').waitFor();
+  assert.equal(await page.locator('.combat-actions button').count(), 1);
+  assert.equal(await page.locator('.combat-actions select').count(), 1);
+  const checkStanding = async () => assert.deepEqual(
+    await page.locator('.arena-roles dd').allTextContents(), ['Standing', 'Standing']);
   const heading = page.locator('.arena-page-heading');
   await page.evaluate(() => document.fonts.ready);
   assert.ok(await heading.evaluate(node => document.documentElement.scrollWidth <= innerWidth
@@ -104,10 +110,12 @@ async function run(mobile) {
   if (mobile) {
     await go('Overview');
     await press('Open Arena');
+    await checkStanding();
     await checkIntro(ryu);
     await press('Match announcer');
     assert.equal(await button('Match announcer').getAttribute('aria-pressed'), 'false');
     await restart(true);
+    await checkStanding();
     assert.deepEqual(await plays(), [ryu], 'Muted restart stays silent');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await go('Arena');
@@ -117,6 +125,7 @@ async function run(mobile) {
     assert.deepEqual(await plays(), [], 'Mute persists after reload');
   } else {
     await press('Standing Start');
+    await checkStanding();
     await checkIntro(ryu);
     await restart(false);
     assert.deepEqual(await plays(), [ryu], 'Cancelling a restart keeps the current match');
@@ -135,9 +144,8 @@ async function run(mobile) {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await go('Arena');
     await page.getByLabel('Choose opponent').selectOption('npc-luana');
-    await page.getByLabel('Your starting position').selectOption('mount-bottom');
     assert.deepEqual(await plays(), [], 'Selecting the next opponent is not a match start');
-    await press('Position Start');
+    await press('Standing Start');
     await checkIntro(luana);
   }
   assert.deepEqual(errors, []);

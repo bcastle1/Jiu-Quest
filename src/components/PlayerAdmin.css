@@ -87,6 +87,7 @@
   padding-block: 0.85rem;
 }
 .player-admin-list li + li { border-top: 1px solid var(--line); }
+.player-admin-number { color: var(--gold-strong); white-space: nowrap; }
 .player-admin-actions { justify-content: flex-end; }
 .app-shell.jq-game .player-admin .secondary-button { padding-inline: 0.8rem; }
 @container (max-width: 50rem) {

@@ -124,7 +124,7 @@ import { selectTrainingSession, updateTrainingOrder, updateTrainingResult } from
 import { groupTechniques } from './data/techniqueSteps.js';
 import CombatArena from "./components/CombatArenaView";
 import GrapplingLab from "./components/GrapplingPositionLab";
-import { createArenaState, getArenaPositionLabel } from "./arena/outcome.js";
+import { createArenaState } from "./arena/outcome.js";
 import { arenaRoutes, playerOptions } from "./arena/positionActions.js";
 import { correctRatio, settleExchange } from "./arena/exchange.js";
 import { matchIntroduction, presentCombat } from "./arena/matchText.js";
@@ -460,8 +460,7 @@ function App({ account }) {
     [combat, unlockedMoves, arenaMoves],
   );
   const fittingMoves = useMemo(() => fittingRoutes.map(edge => edge.move), [fittingRoutes]);
-  const canStartFrom = position =>
-    playerOptions({ ...createArenaState(position), npc: combat.npc }, unlockedMoves, arenaMoves).length > 0;
+  const canStartMatch = playerOptions({ ...createArenaState("standing"), npc: combat.npc }, unlockedMoves, arenaMoves).length > 0;
   useEffect(() => {
     if (combat.phase !== 'ordering') return;
     const move = fittingMoves.find(item => item.id === combat.selectedMoveId);
@@ -792,9 +791,9 @@ function App({ account }) {
     shared.refresh();
   };
 
-  const startCombat = (npc = opponents.find(item => item.id === combat.npc.id) ?? selectedOpponent, startPosition = fighter.startPose) => {
-    if (!canStartFrom(startPosition)) {
-      notify(unlockedMoves.length ? "Choose a starting position for one of your unlocked techniques." : "You have no unlocked techniques available in the Arena.", "info");
+  const startCombat = (npc = opponents.find(item => item.id === combat.npc.id) ?? selectedOpponent) => {
+    if (!canStartMatch) {
+      notify("Unlock a standing technique in Training to start a match.", "info");
       return;
     }
     const intro = introductionCall(fighter.name, npc.name);
@@ -806,13 +805,8 @@ function App({ account }) {
       challenge: promotionChallenge(fighter, npc),
       arenaMode: mode,
       phase: "selecting",
-      ...createArenaState(startPosition),
-      startPosition,
-      // A match that starts on the feet asks for the greeting, which plays
-      // once in the Arena if Unreal has rendered one. The flag is never saved,
-      // and it is cleared when the greeting ends or anything takes its place.
-      greeting: createArenaState(startPosition).position === "standing",
-      log: [matchIntroduction, `Match started from ${getArenaPositionLabel(createArenaState(startPosition))}. Choose your first action.`],
+      greeting: true,
+      log: [matchIntroduction, "Match started from Standing. Choose your first action."],
     });
     recordPlay({ kind: 'match_start', mode }, account.token);
   };
@@ -1076,7 +1070,7 @@ function App({ account }) {
             onOpponentChange={id => setStore(current => ({ ...current, selectedOpponentId: id }))}
             unlockedMoves={unlockedMoves}
             fittingRoutes={fittingRoutes}
-            canStartFrom={canStartFrom}
+            canStartMatch={canStartMatch}
             arenaTrainingMoves={trainingMoves.filter(move => arenaMoves.includes(move))}
             chooseCombatMove={chooseCombatMove}
             resolveCombatTurn={resolveCombatTurn}
@@ -1590,14 +1584,6 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
                 <option key={country}>{country}</option>
               ))}
             </select>
-          </Field>
-          <Field label="Start Position">
-            <Segmented
-              label="Start position"
-              value={fighter.startPose}
-              options={["standing", "kneeling"]}
-              onChange={(startPose) => updateFighter({ startPose })}
-            />
           </Field>
           <Field label="Fighting Stance">
             <StancePicker value={fighter.stance} rank={beltStatus} onChange={(stance) => updateFighter({ stance })} />
@@ -2472,7 +2458,7 @@ function createCombatState(npc) {
     // kept with the match, so it is still the player's choice after a visit to
     // another screen, and like the rest of the match it is never saved.
     resultView: null,
-    log: ["Choose a standing, kneeling, or position start to begin your match."],
+    log: ["Choose an opponent and press Standing Start to begin your match."],
   };
 }
 
@@ -2857,25 +2843,6 @@ function Field({ label, children }) {
       <span>{label}</span>
       {children}
     </label>
-  );
-}
-
-function Segmented({ label = "Options", value, options, onChange }) {
-  return (
-    <span className="segmented" role="group" aria-label={label}>
-      {options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-label={`${label}: ${option}`}
-          aria-pressed={value === option}
-          className={value === option ? "active" : ""}
-          onClick={() => onChange(option)}
-        >
-          {option}
-        </button>
-      ))}
-    </span>
   );
 }
 

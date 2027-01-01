@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { BELTS, allMoves, blueBeltPositionGroups, moves, positionLabels, starterMoves, trainingStartPositions } from '../src/data/curriculum.js';
+import { BELTS, allMoves, blueBeltPositionGroups, moves, positionLabels, starterMoves } from '../src/data/curriculum.js';
 import { groupTechniques } from '../src/data/techniqueSteps.js';
 import { createArenaState, getPositionForSide, isArenaCounterApplicable, resolveArenaOutcome } from '../src/arena/outcome.js';
 import { FIGHTER_ONLY_CLIP_IDS, TECHNIQUE_PERFORMERS, fighterOnlyClipIds, techniqueClipPerformers } from '../src/unreal/techniquePicture.js';
@@ -42,18 +42,7 @@ function rivalChoices(npc, position, opposingMove, arenaMoves = allMoves) {
 // white: BELTS.indexOf gives -1.
 const RIVAL_BELTS = Object.freeze([...BELTS, undefined]);
 
-// Every position a match can start from, read from the screens: the Arena's
-// start buttons with a fixed position (Standing Start, Kneeling Start), its
-// Position Start options, and the start poses a profile can choose, which the
-// Overview's Open Arena button starts from.
-function matchStarts() {
-  const buttons = [...arenaView.matchAll(/\bbegin\(([^()]*)\)/g)].map((match) => match[1]);
-  const fixed = buttons.filter((argument) => /^"[a-z-]+"$/.test(argument)).map((argument) => JSON.parse(argument));
-  const profile = /value=\{fighter\.startPose\}\r?\n\s*options=\{(\[[^\]]*\])\}/.exec(app);
-  return { buttons, fixed, positionStart: [...trainingStartPositions], profile: profile ? JSON.parse(profile[1]) : null };
-}
-
-// Every Arena state the game can reach from those starts, and what happens in
+// Every Arena state reachable from Standing Start, and what happens in
 // each. The player chooses any curriculum technique the Arena offers from the
 // player's position. The rival answers with any technique npcResponses can
 // return, for any rival belt. Either side may win, the player only when the
@@ -68,8 +57,7 @@ function searchArena() {
     states.set(key(state), state);
     queue.push(state);
   };
-  const { fixed, positionStart, profile } = matchStarts();
-  for (const start of new Set([...fixed, ...positionStart, ...(profile ?? [])])) reach(createArenaState(start));
+  reach(createArenaState('standing'));
   const rivalPositions = new Set();
   const playerPositions = new Set();
   // For each clip id, the positions the rival was offered that technique in.
@@ -83,7 +71,7 @@ function searchArena() {
     const rivalAt = getPositionForSide(state, 'opponent');
     playerPositions.add(playerAt);
     rivalPositions.add(rivalAt);
-    for (const playerMove of playerOptions({ ...state, npc: { belt: 'black' } }, allMoves, allMoves)) {
+    for (const playerMove of playerOptions({ ...state, active: true, round: 2, npc: { belt: 'black' } }, allMoves, allMoves)) {
       for (const belt of RIVAL_BELTS) {
         const choiceKey = `${belt}|${rivalAt}|${playerMove.id}`;
         if (!choices.has(choiceKey)) choices.set(choiceKey, rivalChoices({ belt }, rivalAt, playerMove));
@@ -94,7 +82,7 @@ function searchArena() {
           for (const exchangePlayerWins of playerCounterApplies ? [true, false] : [false]) {
             const winnerMove = exchangePlayerWins ? playerMove : rivalMove;
             const losingMove = exchangePlayerWins ? rivalMove : playerMove;
-            const result = { move: winnerMove, actorIsPlayer: exchangePlayerWins, animationSucceeded: true, startedFrom: getPositionForSide(state, exchangePlayerWins ? 'fighter' : 'opponent') };
+            const result = { move: winnerMove, actorIsPlayer: exchangePlayerWins, animationSucceeded: winnerMove.type !== 'position', startedFrom: getPositionForSide(state, exchangePlayerWins ? 'fighter' : 'opponent') };
             const clip = resolveArenaClipPlayback(result);
             if (clip) asked[clip.performerSide].add(clip.clipMoveId);
             reach(resolveArenaOutcome(state, winnerMove, exchangePlayerWins ? 'fighter' : 'opponent', { opposingMove: losingMove }));
@@ -160,35 +148,18 @@ test('Training and Arena request technique clips using the actual performer', ()
   assert.match(arenaView, /const clipPlayback = resolveArenaClipPlayback\(combat\.result\);/);
 });
 
-test('a match starts from Standing Start, Kneeling Start, any Position Start option or a profile start pose, and from nowhere else', () => {
-  const { buttons, fixed, positionStart, profile } = matchStarts();
-  // The start buttons: two with a fixed position, and Position Start with the chosen option.
-  assert.deepEqual(buttons, ['"standing"', '"kneeling"', 'positionStart']);
-  assert.deepEqual(fixed, ['standing', 'kneeling']);
-  assert.match(arenaView, /onClick=\{\(\) => begin\("standing"\)\}><Play size=\{15\} \/>Standing Start<\/button>/);
-  assert.match(arenaView, /onClick=\{\(\) => begin\("kneeling"\)\}>Kneeling Start<\/button>/);
-  assert.match(arenaView, /onClick=\{\(\) => begin\(positionStart\)\}>Position Start<\/button>/);
-  assert.match(arenaView, /\{trainingStartPositions\.map\(\(position\) => <option key=\{position\} value=\{position\} disabled=\{!canStartFrom\(position\)\}>\{getArenaPositionLabel\(position\)\}<\/option>\)\}/);
-  assert.match(arenaView, /onChange=\{\(event\) => setPositionStart\(event\.target\.value\)\}/);
-  assert.match(arenaView, /const \[preferredStart, setPositionStart\] = useState\('mount-bottom'\);/);
-  assert.match(arenaView, /const positionStart = canStartFrom\(preferredStart\) \? preferredStart : trainingStartPositions\.find\(canStartFrom\) \?\? preferredStart;/);
-  assert.ok(positionStart.includes('mount-bottom'), 'the Position Start choice begins on one of its options');
+test('Standing Start, Restart match and Open Arena all start on the feet', () => {
+  assert.match(arenaView, /onClick=\{begin\}><Play size=\{15\} \/>Standing Start<\/button>/);
+  assert.doesNotMatch(arenaView, /Kneeling Start|Position Start|Your starting position|startPosition/);
+  assert.doesNotMatch(app, /startPose|startPosition|label="Start Position"/);
   // New starts use the latest rival shown in the preview. A running match keeps its opponent.
   assert.match(arenaView, /const nextOpponent = npcs\.find\(npc => npc\.id === opponent\.id\) \?\? npcs\[0\];/);
   assert.match(arenaView, /<PointsPreview fighter=\{fighter\} opponent=\{canStart \? nextOpponent : opponent\}/);
-  assert.match(arenaView, /const begin = \(startPosition\) => \{\r?\n {4}startCombat\(nextOpponent, startPosition\);/);
-  // Restart match starts again from where this match started.
-  assert.match(arenaView, /const startPosition = createArenaState\(combat\.startPosition\)\.position;\r?\n {4}startCombat\(nextOpponent, startPosition\);/);
-  assert.deepEqual([...arenaView.matchAll(/\bstartCombat\(([^()]*)\)/g)].map((match) => match[1]), ['nextOpponent, startPosition', 'nextOpponent, startPosition']);
-  assert.match(app, /const startCombat = \(npc = opponents\.find\(item => item\.id === combat\.npc\.id\) \?\? selectedOpponent, startPosition = fighter\.startPose\) => \{/);
-  assert.match(app, /\n {6}\.\.\.createArenaState\(startPosition\),\r?\n {6}startPosition,\r?\n/);
-  // The Overview's Open Arena button starts from the profile's start pose, one of the profile's options.
-  assert.deepEqual([...app.matchAll(/\bstartCombat\(([^()]*)\)/g)].map((match) => match[1]), ['']);
-  assert.deepEqual(profile, ['standing', 'kneeling']);
-  assert.match(app, /label="Start position"\r?\n\s+value=\{fighter\.startPose\}\r?\n\s+options=\{\["standing", "kneeling"\]\}\r?\n\s+onChange=\{\(startPose\) => updateFighter\(\{ startPose \}\)\}/);
-  assert.match(source('src/storage.js'), /startPose: overrides\.startPose \?\? "standing",/);
-  // So the search starts from these, the Position Start options in the curriculum's order.
-  assert.deepEqual([...new Set([...fixed, ...positionStart, ...profile])], ['standing', 'kneeling', ...trainingStartPositions.filter((position) => !['standing', 'kneeling'].includes(position))]);
+  assert.deepEqual([...arenaView.matchAll(/\bstartCombat\(([^()]*)\)/g)].map(match => match[1]), ['nextOpponent', 'nextOpponent']);
+  assert.match(app, /if \(!matchActive\) startCombat\(\);/);
+  assert.match(app, /const startCombat = \(npc = opponents\.find\(item => item\.id === combat\.npc\.id\) \?\? selectedOpponent\) => \{/);
+  assert.match(app, /setCombat\(\{\s+\.\.\.createCombatState\(npc\),\s+active: true,/);
+  assert.match(app, /function createCombatState\(npc\) \{[^}]*\.\.\.createArenaState\("standing"\)/);
 });
 
 test('new positions and promoted lessons update which performers are required without a list edit', () => {

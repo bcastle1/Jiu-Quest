@@ -4,7 +4,7 @@ import { createOpeningScene } from '../animation/openingOrbitScene.js';
 import { studyPair } from '../unreal/studyCast.js';
 import './OpeningOrbitView.css';
 
-export default function OpeningOrbitView({ performerSide = 'fighter', fighter, opponent, onUnavailable }) {
+export default function OpeningOrbitView({ performerSide = 'fighter', fighter, opponent, onUnavailable, onLoadingChange }) {
   const [look, rivalLook] = studyPair(fighter, opponent);
   const canvasRef = useRef(null);
   const scene = useRef(null);
@@ -31,6 +31,7 @@ export default function OpeningOrbitView({ performerSide = 'fighter', fighter, o
   }, [performerSide, look, rivalLook]);
 
   const loading = playback === 'loading';
+  useEffect(() => { onLoadingChange?.(loading); }, [loading, onLoadingChange]);
   const unavailable = playback === 'error';
   const playing = playback === 'playing';
   const ended = playback === 'ended';

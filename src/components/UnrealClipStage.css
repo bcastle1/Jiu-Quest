@@ -241,7 +241,8 @@
     pointer-events: none;
   }
 
-  .unreal-clip-controls button {
+  .unreal-clip-controls button,
+  .unreal-clip-full-view {
     background: rgba(10, 16, 22, 0.82);
     pointer-events: auto;
   }

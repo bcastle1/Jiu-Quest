@@ -4,7 +4,7 @@ import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { previewArenaPoints } from '../arena/leaderboardPoints.js';
 import { defaultLeaderboardWeights } from '../leaderboardWeights.js';
-import { beltLabels, trainingStartPositions } from "../data/curriculum.js";
+import { beltLabels } from "../data/curriculum.js";
 import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
 import { gameplayClipViews, usesIllustrations } from '../unreal/gameplayClips.js';
@@ -103,7 +103,7 @@ export default function CombatArenaView({
   npcs,
   unlockedMoves,
   fittingRoutes = [],
-  canStartFrom,
+  canStartMatch,
   arenaTrainingMoves = [],
   chooseCombatMove,
   resolveCombatTurn,
@@ -115,7 +115,6 @@ export default function CombatArenaView({
 }) {
   const [announcement, setAnnouncement] = useState("");
   const [pointsDialog, setPointsDialog] = useState(null);
-  const [preferredStart, setPositionStart] = useState('mount-bottom');
   const nextActionRef = useRef(null);
   const orderRef = useRef(null);
   const chooseRef = useRef(null);
@@ -145,7 +144,6 @@ export default function CombatArenaView({
   }
   const selectedMove = fittingMoves.find((move) => move.id === combat.selectedMoveId);
   const unavailableMoves = unlockedMoves.filter(move => !fittingMoves.includes(move));
-  const positionStart = canStartFrom(preferredStart) ? preferredStart : trainingStartPositions.find(canStartFrom) ?? preferredStart;
   const isOrdering = combat.active && combat.phase === "ordering";
   const canChoose = combat.active && combat.phase === "selecting";
   const lesson = guardLessons[position];
@@ -299,9 +297,9 @@ export default function CombatArenaView({
   // The result still shows the original opponent. A new match uses the
   // latest published version or the first available replacement.
   const nextOpponent = npcs.find(npc => npc.id === opponent.id) ?? npcs[0];
-  const begin = (startPosition) => {
-    startCombat(nextOpponent, startPosition);
-    announce(`Match started against ${nextOpponent.name} from ${getArenaPositionLabel(startPosition)}. Choose your first technique.`, "success");
+  const begin = () => {
+    startCombat(nextOpponent);
+    announce(`Match started against ${nextOpponent.name} from Standing. Choose your first technique.`, "success");
   };
 
   const changeOpponent = (event) => {
@@ -315,7 +313,6 @@ export default function CombatArenaView({
       active: false,
       phase: "idle",
       round: 1,
-      startPosition: "standing",
       selectedMoveId: null,
       order: [],
       secondsLeft: 0,
@@ -325,7 +322,7 @@ export default function CombatArenaView({
       result: null,
       greeting: false,
       resultView: null,
-      log: [`${nextNpc.name} selected. Choose a starting position.`],
+      log: [`${nextNpc.name} selected. Press Standing Start to begin.`],
     }));
     announce(`${nextNpc.name} selected. Ready for a new match.`);
   };
@@ -347,9 +344,8 @@ export default function CombatArenaView({
     }
     // Whether focus is on the stance loop's own controls, which a greeting would take away.
     stanceFocusRef.current = Boolean(matRef.current?.querySelector('.unreal-clip-stage[data-kind="stance"]')?.contains(document.activeElement));
-    const startPosition = createArenaState(combat.startPosition).position;
-    startCombat(nextOpponent, startPosition);
-    announce(`Match restarted against ${nextOpponent.name} from ${getArenaPositionLabel(startPosition)}.`, "success");
+    startCombat(nextOpponent);
+    announce(`Match restarted against ${nextOpponent.name} from Standing.`, "success");
   };
 
   const moveStep = (index, direction) => {
@@ -409,7 +405,7 @@ export default function CombatArenaView({
               {announcer.enabled && !announcer.retry ? <Volume2 size={17} /> : <VolumeX size={17} />}Announcer
             </button>
           )}
-          <button type="button" className="ghost-button" title="Restart match" disabled={!canStartFrom(combat.startPosition ?? "standing")} onClick={restart}>
+          <button type="button" className="ghost-button" title="Restart match" disabled={!canStartMatch} onClick={restart}>
             <RotateCcw size={16} />Restart match
           </button>
         </span>
@@ -531,14 +527,7 @@ export default function CombatArenaView({
                 <select aria-label="Choose opponent" aria-describedby="arena-points" value={nextOpponent.id} onChange={changeOpponent}>
                   {npcs.map((npc) => <option key={npc.id} value={npc.id}>{npc.name} · {beltLabels[npc.belt] ?? npc.belt}</option>)}
                 </select>
-                <button type="button" className="primary-button" disabled={!canStartFrom("standing")} onClick={() => begin("standing")}><Play size={15} />Standing Start</button>
-                <button type="button" className="secondary-button" disabled={!canStartFrom("kneeling")} onClick={() => begin("kneeling")}>Kneeling Start</button>
-                <label className="position-start-choice">Your starting position
-                  <select aria-label="Your starting position" value={positionStart} onChange={(event) => setPositionStart(event.target.value)}>
-                    {trainingStartPositions.map((position) => <option key={position} value={position} disabled={!canStartFrom(position)}>{getArenaPositionLabel(position)}</option>)}
-                  </select>
-                </label>
-                <button type="button" className="secondary-button" disabled={!canStartFrom(positionStart)} onClick={() => begin(positionStart)}>Position Start</button>
+                <button type="button" className="primary-button" disabled={!canStartMatch} onClick={begin}><Play size={15} />Standing Start</button>
               </>
             ) : isOrdering ? (
               <>
@@ -593,7 +582,7 @@ export default function CombatArenaView({
               )}
               {!fittingMoves.length && unlockedMoves.length > 0 && <p className="arena-help">{combat.active
                 ? "Train a technique for this position to continue."
-                : "Choose a starting position for one of your techniques."}</p>}
+                : "Unlock a standing technique in Training to start a match."}</p>}
             </div>
             {defensiveSwitches.length > 0 && (
               <div className="combat-group">

@@ -391,12 +391,11 @@ async function stillShown(base) {
   await labStudioPictures();
   checks.push('Scenario Readiness shows the faceoff video and the Lab loads the standing grip exchange artwork.');
 
-  // ---- Arena, with position pictures instead of the Unity player ----
+  // The headlock setup is available as a lesson. Matches begin standing.
   await page.goto(`${base}/?engine=snapshot`);
-  await nav('Arena');
-  await page.getByLabel('Your starting position', { exact: true }).selectOption('standing-headlock');
-  await page.getByRole('button', { name: 'Position Start', exact: true }).click();
-  stage = await settled('.mat-window', 'unreal');
+  await nav('Training');
+  await technique('Standing headlock defense');
+  stage = await settled('main', 'unreal');
   assert.match(await stage.locator('.snapshot-position').innerText(), /General reference · exact setup not pictured$/);
   await page.reload();
   await nav('Arena');
@@ -419,7 +418,7 @@ async function stillShown(base) {
     await capture('desktop-arena-settled');
   }
   report.arenaSettled = { label: settledLabel, stillChecked: settledLabel === 'Standing' };
-  checks.push('In the Arena a standing headlock start uses the still as a general reference; when an exchange settles on the feet the still shows it, and Review repaints it.');
+  checks.push('The standing headlock lesson uses the general reference. A standing Arena outcome uses the still and Review repaints it.');
   await desktop.close();
   for (const url of Object.values(STILL.layers)) assert.ok(stillRequests.includes(url),'the personalized standing picture requested '+url);
 
@@ -496,12 +495,10 @@ async function stillHeldBack(base) {
   await labStudioPictures();
   checks.push('With the standing still held back, Training shows the classic picture, the Lab loads its own artwork and Scenario Readiness offers the faceoff video.');
 
-  // ---- Arena, with position pictures instead of the Unity player ----
   await page.goto(`${base}/?engine=snapshot`);
-  await nav('Arena');
-  await page.getByLabel('Your starting position', { exact: true }).selectOption('standing-headlock');
-  await page.getByRole('button', { name: 'Position Start', exact: true }).click();
-  stage = await settled('.mat-window', 'classic');
+  await nav('Training');
+  await technique('Standing headlock defense');
+  stage = await settled('main', 'classic');
   assert.match(await stage.locator('.snapshot-position').innerText(), /General reference · exact setup not pictured$/);
   await page.reload();
   await nav('Arena');
@@ -517,7 +514,7 @@ async function stillHeldBack(base) {
   await stage.scrollIntoViewIfNeeded();
   await capture('desktop-arena-settled');
   report.arenaSettled = { label: settledLabel, stillChecked: false };
-  checks.push('In the Arena a standing headlock start and a settled exchange both show the classic picture.');
+  checks.push('The standing headlock lesson and a settled Arena exchange both show the classic picture.');
   await desktop.close();
 
   // ---- Phones ----

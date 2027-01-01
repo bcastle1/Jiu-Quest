@@ -1,6 +1,6 @@
 import {
   AnimationMixer, Box3, Color, DirectionalLight, Fog, GridHelper, HemisphereLight,
-  LoopOnce, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera,
+  LoadingManager, LoopOnce, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera,
   PlaneGeometry, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { animationCastPath } from '../unreal/animationCast.js';
@@ -180,6 +180,9 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
   document.addEventListener('visibilitychange', syncAnimation);
   reducedMotion.addEventListener('change', motionChanged);
 
+  // The GLB wrapper references external meshes and textures. Keep their
+  // requests scoped to this opening so dismissal can also stop those loads.
+  const assets = new LoadingManager();
   async function load() {
     const players = pair.map(look => {
       const [face, hair, beard, , , , tone, , , , native] = look.split('.');
@@ -193,10 +196,10 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
     if (!response.ok) throw new Error('3D opening could not be loaded');
     const [bytes, ...shaved] = await Promise.all([
       openingFacialHair(await response.arrayBuffer(), players.map(player => player.facialHair)),
-      ...players.map(player => player.shaved ? loadShavedHead(player.look) : null),
+      ...players.map(player => player.shaved ? loadShavedHead(player.look, { signal: request.signal }) : null),
     ]);
     if (disposed) return;
-    const gltf = await new GLTFLoader().parseAsync(bytes, new URL('.', url).href);
+    const gltf = await new GLTFLoader(assets).parseAsync(bytes, new URL('.', url).href);
     if (disposed) {
       releaseObjects(gltf.scene);
       return;
@@ -261,6 +264,7 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
     dispose() {
       disposed = true;
       request.abort();
+      assets.abort();
       stopTick();
       observer.disconnect();
       document.removeEventListener('visibilitychange', syncAnimation);

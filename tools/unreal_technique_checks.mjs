@@ -3,7 +3,7 @@
 // self-switching block in tools/test_unreal_clip_stage.mjs (the real release).
 // Each check drives one Playwright page and throws on the first difference.
 import assert from 'node:assert/strict';
-import { allMoves, moves, trainingStartPositions } from '../src/data/curriculum.js';
+import { allMoves, moves } from '../src/data/curriculum.js';
 import { TECHNIQUE_OPENING_CAMERA } from '../src/unreal/techniquePicture.js';
 import { unrealClipMoveId, unrealClipStart } from '../src/unreal/techniqueIds.js';
 import { techniqueNote } from '../src/unreal/clipPlayback.js';
@@ -41,20 +41,8 @@ export async function openTrainingTechnique(page, move) {
   await page.waitForFunction((name) => document.querySelector('.technique-head h1')?.textContent === name, move.name);
 }
 
-// The Arena's button that starts a match in `position`: on the feet, kneeling,
-// or from its position menu. Null when it offers none of them there.
-export function arenaStartAt(position) {
-  if (position === 'standing') return { button: 'Standing Start', position };
-  if (position === 'kneeling') return { button: 'Kneeling Start', position };
-  if (trainingStartPositions.includes(position)) return { button: 'Position Start', position };
-  return null;
-}
-
-// How the Arena starts a match in this technique's clip start, the position its
-// clips are rendered from and the only start after which they play. Null when
-// the Arena cannot start a match there: a technique that starts only from the
-// top of the guard is reached during a match.
-export const arenaStart = (move) => arenaStartAt(unrealClipStart(move));
+// Only standing techniques can play directly from the opening exchange.
+export const arenaStart = move => unrealClipStart(move) === 'standing' ? { position: 'standing' } : null;
 
 // The view a technique opens on, given the views that exist for one performer.
 export function openingView(moveId, views) {
@@ -358,19 +346,19 @@ export async function checkTrainingPhone(page, { base, search = '', moveId, view
   return { viewport, stage: stageBox, smallestButton: Math.min(...heights) };
 }
 
-// Start (or restart) a match in `start` (by default the technique's clip start),
+// Start (or restart) a match and play any required setup exchanges,
 // choose the technique (or, when `own` is false, another one, so the rival can
 // win with it) and submit. Returns what settled and the stance picture's box
 // just before, if one showed.
-async function exchange(page, move, unity, own = true, start = arenaStart(move)) {
-  assert.ok(start, `the Arena can start a match where ${move.name} starts`);
-  const startButton = page.getByRole('button', { name: start.button, exact: true });
+async function exchange(page, move, unity, own = true, setup) {
+  assert.ok(setup || arenaStart(move), `${move.name} requires a setup from standing`);
+  const startButton = page.getByRole('button', { name: 'Standing Start', exact: true });
   if (await startButton.isVisible()) {
-    if (start.button === 'Position Start') await page.getByLabel('Your starting position', { exact: true }).selectOption(start.position);
     await startButton.click();
   } else {
     await page.locator('.arena-page-heading').getByRole('button', { name: 'Restart match' }).click();
   }
+  await setup?.(page);
   // The techniques on offer from this position, by exactly their names.
   const group = page.locator('.combat-moves .combat-group').first();
   await group.locator('button:not([disabled])').first().waitFor();
@@ -402,20 +390,18 @@ async function exchange(page, move, unity, own = true, start = arenaStart(move))
 }
 
 // Plays exchanges until `want` says to stop, calling `onWin` for each exchange
-// the technique wins (by either athlete). Every match starts in `startAt` (a
-// position id; by default the technique's clip start). The player chooses the
+// the technique wins (by either athlete). Every match starts standing.
+// Setup exchanges reach the clip's starting position. The player chooses the
 // technique while `playerTries(seen)` is true, and another one after. The
 // page's Math.random must be seeded.
-export async function playArena(page, { base, search = '', moveId, cap = 150, want, onWin, unity, playerTries = () => true, startAt }) {
+export async function playArena(page, { base, search = '', moveId, cap = 150, want, onWin, unity, playerTries = () => true, setup }) {
   const move = curriculumMove(moveId);
-  const start = startAt === undefined ? arenaStart(move) : arenaStartAt(startAt);
-  if (startAt !== undefined) assert.ok(move.starts.includes(startAt), `${move.name} starts in ${startAt}`);
   page.on('dialog', (dialog) => dialog.accept());
   await page.goto(`${base}/${search}`);
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
   const seen = { fighter: 0, opponent: 0, exchanges: 0, headlines: [] };
   while (seen.exchanges < cap && !want(seen)) {
-    const result = await exchange(page, move, unity, playerTries(seen), start);
+    const result = await exchange(page, move, unity, playerTries(seen), setup);
     seen.exchanges += 1;
     if (!result.won) continue;
     seen[result.performer] += 1;

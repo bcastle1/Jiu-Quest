@@ -230,11 +230,9 @@ console.log(JSON.stringify([result.selected.map((clip) => clip.file), result.not
 
 // ---- The match state (src/App.jsx) ----
 
-test('a match that starts on the feet asks for the greeting with a flag that is never saved', () => {
+test('every new match asks for the greeting with a flag that is never saved', () => {
   const app = source('src/App.jsx');
-  // startCombat is where Standing Start, Restart match and the Overview's Open Arena all pass
-  // (tests/unrealRivalReach.test.js pins that). The flag follows the start position.
-  assert.match(app, /\n {6}\.\.\.createArenaState\(startPosition\),\r?\n {6}startPosition,\r?\n(?: {6}\/\/[^\n]*\r?\n)+ {6}greeting: createArenaState\(startPosition\)\.position === "standing",\r?\n/);
+  assert.match(app, /const startCombat = [\s\S]*?phase: "selecting",\s+greeting: true,/);
   // A match that is not running asks for none.
   const idle = /function createCombatState\(npc\) \{(?<body>[\s\S]*?)\n\}/.exec(app)?.groups.body;
   assert.ok(idle?.split(/\r?\n/).some((line) => line.trim() === 'greeting: false,'), 'createCombatState starts without the flag');
@@ -247,7 +245,7 @@ test('a match that starts on the feet asks for the greeting with a flag that is 
   assert.match(app, /useEffect\(\(\) => \{\r?\n {4}if \(view !== "combat"\) setCombat\(\(current\) => \(current\.greeting \? \{ \.\.\.current, greeting: false \} : current\)\);\r?\n {2}\}, \[view\]\);/);
   // Set in one place and cleared in three places here and once in settleExchange. Nothing else in App.jsx reads it:
   // the only other mention, outside comments, is the test in the leaving effect.
-  assert.equal(app.match(/\bgreeting: createArenaState\(/g).length, 1);
+  assert.equal(app.match(/\bgreeting: true\b/g).length, 1);
   assert.equal(app.match(/\bgreeting: false\b/g).length, 3);
   const code = app.split(/\r?\n/).filter((line) => !line.trim().startsWith('//')).join('\n');
   assert.equal(code.match(/\bgreeting\b/g).length, 5, 'the flag, its three local clearings and the test in the leaving effect');
@@ -298,7 +296,7 @@ test('the Arena asks the stage for the greeting only at the idle standing start,
   // that restart greets, focus the greeting took from the stance loop's own controls (a browser that
   // does not focus a clicked button leaves it there) goes to the technique heading. Restart notes
   // where focus is just before the start, and the greeting's arrival uses the note once.
-  assert.match(arena, /\/\/ Whether focus is on the stance loop's own controls, which a greeting would take away\.\r?\n {4}stanceFocusRef\.current = Boolean\(matRef\.current\?\.querySelector\('\.unreal-clip-stage\[data-kind="stance"\]'\)\?\.contains\(document\.activeElement\)\);\r?\n {4}const startPosition = createArenaState\(combat\.startPosition\)\.position;/);
+  assert.match(arena, /\/\/ Whether focus is on the stance loop's own controls, which a greeting would take away\.\r?\n {4}stanceFocusRef\.current = Boolean\(matRef\.current\?\.querySelector\('\.unreal-clip-stage\[data-kind="stance"\]'\)\?\.contains\(document\.activeElement\)\);\r?\n {4}startCombat\(nextOpponent\);/);
   assert.match(arena, /useEffect\(\(\) => \{\r?\n {4}const lost = stanceFocusRef\.current;\r?\n {4}stanceFocusRef\.current = false;\r?\n {4}const focused = document\.activeElement;\r?\n {4}if \(greeting && lost && \(!focused \|\| focused === document\.body\)\) chooseRef\.current\?\.focus\(\{ preventScroll: true \}\);\r?\n {2}\}, \[greeting\]\);/);
   assert.equal(arena.match(/\bstanceFocusRef\b/g).length, 4, 'declared, noted by Restart match, and read and cleared by the greeting\'s arrival: nothing else');
 });
@@ -1078,7 +1076,7 @@ test('the Arena brings back the stance picker with the standing loop after Stand
     const result = moveId ? { move: { id: moveId }, animationSignal: moveId, finished: false } : null;
     const combat = { ...createArenaState(position), npc: RIVAL, active: true, phase, round: 2, result, order: [], log: [] };
     const tree = runner.render(Arena, { fighter, beltStatus: fighter, combat, npcs: [RIVAL], unlockedMoves: [],
-      canStartFrom: () => true, onStanceChange() {} });
+      canStartMatch: true, onStanceChange() {} });
     const stage = findElement(tree, named('GrapplingStage')).props;
     const picker = findElement(tree, named('StancePicker'));
     const label = [position, phase, moveId].join(' ');
@@ -1102,7 +1100,7 @@ test('the next selection and order keep the winning position for either performe
       const runner = globalThis.__hookRunner = createHookRunner();
       for (const phase of ['result', 'selecting', 'ordering']) {
         const combat = { ...state, npc: RIVAL, active: true, phase, round: 2, startPosition: move.starts[0], result, order: [], log: [] };
-        const tree = runner.render(Arena, { fighter, beltStatus: fighter, combat, npcs: [RIVAL], unlockedMoves: [], fittingMoves: [], canStartFrom: () => true });
+        const tree = runner.render(Arena, { fighter, beltStatus: fighter, combat, npcs: [RIVAL], unlockedMoves: [], fittingMoves: [], canStartMatch: true });
         const stage = findElement(tree, named('GrapplingStage')).props;
         const pin = phase !== 'result' && ['hip-toss', 'headlock-escape-2'].includes(id);
         assert.equal(stage.signal, result.animationSignal);
@@ -1173,7 +1171,7 @@ test('every submission celebrates the winner and only waits on a matching film',
       const setCombat = change => { combat = change(combat); };
       const runner = globalThis.__hookRunner = createHookRunner();
       const render = () => runner.render(Arena, { fighter, beltStatus: fighter, combat, setCombat,
-        npcs: [RIVAL], unlockedMoves: [], canStartFrom: () => true });
+        npcs: [RIVAL], unlockedMoves: [], canStartMatch: true });
       const opening = render();
       const film = findElement(opening, named('GrapplingStage'));
       assert.equal(Boolean(film), hasRotoEdgeAnimation(move) && start === move.starts[0], signal);
@@ -1211,7 +1209,7 @@ test('the picture chosen for a finished match is kept with the match: it still s
       globalThis.__hookRunner = runner;
       return runner.render(CombatArenaView, {
         fighter: { name: 'Clipper', giTop: '#ffffff', giPants: '#ffffff', stance: 'wrestling stance' }, beltStatus: { belt: 'white', stripes: 0 },
-        combat: match.combat, setCombat, npcs: [RIVAL], unlockedMoves: [], fittingMoves: [], canStartFrom: () => true, chooseCombatMove() {}, resolveCombatTurn() {}, startCombat() {}, notify() {}, onTrain() {}, onStanceChange() {},
+        combat: match.combat, setCombat, npcs: [RIVAL], unlockedMoves: [], fittingMoves: [], canStartMatch: true, chooseCombatMove() {}, resolveCombatTurn() {}, startCombat() {}, notify() {}, onTrain() {}, onStanceChange() {},
       });
     };
   };
@@ -1344,21 +1342,21 @@ test('a restart that greets sends focus the greeting took from the stance loop\'
   const restartButton = { name: 'Restart match' };
   const heading = { name: 'the technique heading' };
   // A match on the feet while a technique is being chosen, its greeting over (the flag is cleared).
-  const choosing = (startPosition) => ({
-    npc: RIVAL, active: true, phase: 'selecting', ...createArenaState(startPosition), round: 1, startPosition, selectedMoveId: null, order: [], secondsLeft: 10,
+  const choosing = () => ({
+    npc: RIVAL, active: true, phase: 'selecting', ...createArenaState('standing'), round: 1, selectedMoveId: null, order: [], secondsLeft: 10,
     playerExchanges: 0, npcExchanges: 0, playerPoints: 0, npcPoints: 0, bestPlayer: null, bestNpc: null, result: null, greeting: false, resultView: null, log: [],
   });
   // The Arena over that match, with focus on `focus`. Restart match is confirmed, as a player would.
   const open = ({ focus, reduce = false }) => {
     globalThis.window = { confirm: () => true, matchMedia: motionWindow(reduce).window.matchMedia };
     globalThis.document = { body, activeElement: focus };
-    const page = { combat: choosing('standing'), focused: [], loopShows: true };
+    const page = { combat: choosing(), focused: [], loopShows: true };
     const props = {
       fighter: { name: 'Clipper', giTop: '#ffffff', giPants: '#ffffff', stance: 'wrestling stance' }, beltStatus: { belt: 'white', stripes: 0 },
       setCombat: (update) => { page.combat = typeof update === 'function' ? update(page.combat) : update; },
-      npcs: [RIVAL], unlockedMoves: [], fittingMoves: [], canStartFrom: () => true, chooseCombatMove() {}, resolveCombatTurn() {}, notify() {}, onTrain() {}, onStanceChange() {},
+      npcs: [RIVAL], unlockedMoves: [], fittingMoves: [], canStartMatch: true, chooseCombatMove() {}, resolveCombatTurn() {}, notify() {}, onTrain() {}, onStanceChange() {},
       // As App's startCombat: a new match, and on the feet it asks for the greeting.
-      startCombat: (npc, startPosition) => { page.combat = { ...choosing(startPosition), npc, greeting: createArenaState(startPosition).position === 'standing' }; },
+      startCombat: npc => { page.combat = { ...choosing(), npc, greeting: true }; },
     };
     const runner = createHookRunner();
     page.draw = () => { globalThis.__hookRunner = runner; return runner.render(CombatArenaView, { ...props, combat: page.combat }); };
