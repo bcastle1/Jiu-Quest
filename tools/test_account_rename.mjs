@@ -48,6 +48,7 @@ function mockPlayers(route) {
   }
   if (request.headers().authorization !== 'Bearer ' + token) return reply({ message: 'Unknown session' }, 401);
   if (body.action === 'session') return reply(account);
+  if (body.action === 'play-event' && body.kind === 'match_start' && body.test) return reply({ ok: true });
   if (body.action === 'profile') {
     profileRequests++;
     if (body.username !== account.user.username && body.currentPassword !== password) {
