@@ -410,7 +410,7 @@ try {
     onWin: async (win) => {
       await checkArenaWin(page, { win, moveId: TWO_STARTS, views: twoStartsViews, unity, title: TWO_STARTS_TITLE });
       if (win.count === 1) await capture(`arena-${TWO_STARTS}-standing-${win.performer}-wins`);
-      checks.push(`Arena, Standing Start: ${win.headline} shows the ${win.performer === 'fighter' ? "player's" : "rival's"} ${TWO_STARTS} clip from frame 0, labelled as theirs, with no Unity request.`);
+      checks.push(`Arena, START: ${win.headline} shows the ${win.performer === 'fighter' ? "player's" : "rival's"} ${TWO_STARTS} clip from frame 0, labelled as theirs, with no Unity request.`);
     },
   });
   await context.close();

@@ -132,7 +132,7 @@ async function run(page, address) {
   await checkRoster(custom);
 
   await go('Arena');
-  await button('Standing Start').click();
+  await button('START').click();
   await page.locator('.combat-moves button:enabled[data-move-id="' + toss.id + '"]').click();
   const cards = page.getByRole('list', { name: toss.name + ' step order' }).getByRole('listitem');
   await cards.first().waitFor();

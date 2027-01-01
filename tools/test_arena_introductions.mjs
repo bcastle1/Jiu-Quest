@@ -90,7 +90,7 @@ async function run(mobile) {
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await go('Arena');
-  await button('Standing Start').waitFor();
+  await button('START').waitFor();
   assert.equal(await page.locator('.combat-actions button').count(), 1);
   assert.equal(await page.locator('.combat-actions select').count(), 1);
   const checkStanding = async () => assert.deepEqual(
@@ -120,11 +120,11 @@ async function run(mobile) {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await go('Arena');
     assert.equal(await button('Match announcer').getAttribute('aria-pressed'), 'false');
-    await press('Standing Start');
+    await press('START');
     await page.locator('.combat-moves button:enabled').first().waitFor();
     assert.deepEqual(await plays(), [], 'Mute persists after reload');
   } else {
-    await press('Standing Start');
+    await press('START');
     await checkStanding();
     await checkIntro(ryu);
     await restart(false);
@@ -145,7 +145,7 @@ async function run(mobile) {
     await go('Arena');
     await page.getByLabel('Choose opponent').selectOption('npc-luana');
     assert.deepEqual(await plays(), [], 'Selecting the next opponent is not a match start');
-    await press('Standing Start');
+    await press('START');
     await checkIntro(luana);
   }
   assert.deepEqual(errors, []);

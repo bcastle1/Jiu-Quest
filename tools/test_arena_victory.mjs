@@ -94,7 +94,7 @@ async function run(mobile, playerWins, reduced = false) {
     .getByRole('button', { name: new RegExp('^' + mode + ' ', 'i') }));
   const projected = await page.locator(playerWins ? '.arena-win-points' : '.arena-loss-points').textContent();
   assert.equal(projected, playerWins ? '+47' : { easy: '+27', traditional: '+29', legendary: '+31' }[mode]);
-  await press('Standing Start');
+  await press('START');
   await playToMount(page, playerWins);
   assert.deepEqual(await record(), [0, 0, 0, lossesByMode, 0], 'Starting a match earns no loss credits');
   const move = playerWins ? finish : escape;

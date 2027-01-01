@@ -127,7 +127,7 @@
 /* Clip stage chrome: paint only, sizes untouched. */
 .app-shell.jq-game .mat-window { background: #000000; }
 .app-shell.jq-game .unreal-clip-stage { background: #000000; }
-/* Kickers on the stage are neutral: "Standing Start" is the only gold control. Colour only. */
+/* Kickers on the stage are neutral: "START" is the only gold control. Colour only. */
 .app-shell.jq-game .unreal-clip-heading span,
 .app-shell.jq-game .stance-picker-heading span { color: #8797a5; }
 .app-shell.jq-game .unreal-clip-controls button {

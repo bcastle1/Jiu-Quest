@@ -363,7 +363,7 @@ export async function checkTrainingPhone(page, { base, search = '', moveId, view
 // just before, if one showed.
 async function exchange(page, move, unity, own = true, setup) {
   assert.ok(setup || arenaStart(move), `${move.name} requires a setup from standing`);
-  const startButton = page.getByRole('button', { name: 'Standing Start', exact: true });
+  const startButton = page.getByRole('button', { name: 'START', exact: true });
   if (await startButton.isVisible()) {
     await startButton.click();
   } else {

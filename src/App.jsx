@@ -2461,7 +2461,7 @@ function createCombatState(npc) {
     // kept with the match, so it is still the player's choice after a visit to
     // another screen, and like the rest of the match it is never saved.
     resultView: null,
-    log: ["Choose an opponent and press Standing Start to begin your match."],
+    log: ["Choose an opponent and press START to begin your match."],
   };
 }
 

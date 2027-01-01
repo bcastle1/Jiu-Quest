@@ -48,13 +48,13 @@ The settings endpoint stores the roster with a separate `rivalVersion`. An authe
 
 Rear Takedown and Standing Headlock Defense can start from standing. Headlock Escape 2 is available underneath side control. All three lead to top mount on success. From top mount, Lion Killer or Rear Naked Choke can finish the match. Each technique retains its original Training setup, film, five-rep unlock and Admin availability switch.
 
-Every new Arena match begins with both fighters standing. **Standing Start**, **Restart match** and **Open Arena** use the same opening. **Open Arena** resumes an active match in its current position. Saved fighting stances still apply. A fighter who has only unlocked ground techniques can use **Drag to Guard** to try to reach the ground in the first exchange.
+Every new Arena match begins with both fighters standing. **START**, **Restart match** and **Open Arena** use the same opening. **Open Arena** resumes an active match in its current position. Saved fighting stances still apply. A fighter who has only unlocked ground techniques can use **Drag to Guard** to try to reach the ground in the first exchange.
 
 From **Top in guard**, select **Break Guard and Stand Up**. This costs one exchange with a flat 50% success chance. A success leaves you standing over the seated opponent. A miss allows their usual response, including sweeps and submissions. There is no ordering sequence, training credit or guard-break animation.
 
 After a successful guard break or **Hook Sweep**, you are standing over guard. **Enter Their Guard** keeps you on top inside closed guard. **Pass Guard to Side Mount** attempts to move past their legs into top side control. Both options cost one exchange. Entering guard has the defensive bonus and passing uses the normal pass weight.
 
-From **Standing Start**, choose **Sit to Open Guard**. On success, **Prepare Next Action** offers learned sweeps while the opponent is standing. Players with fewer than five clean reps can use **Train Hook Sweep** to practice the technique and return to the same match.
+From **START**, choose **Sit to Open Guard**. On success, **Prepare Next Action** offers learned sweeps while the opponent is standing. Players with fewer than five clean reps can use **Train Hook Sweep** to practice the technique and return to the same match.
 
 **Stand Back Up** uses one exchange from bottom open guard against a standing opponent. It uses the standard transition weight of 88 without the defensive bonus. The opponent can still pass guard or counter the rise with a Double Leg Takedown or Mat Tackle if enabled. A successful return to standing continues the current match.
 

@@ -717,13 +717,13 @@ try {
   assert.equal(await scoreboard.locator('.snapshot-kit').count(), 0);
   await scoreboard.scrollIntoViewIfNeeded();
   await capture('desktop-arena-scoreboard', { fullPage: false });
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   const stance = page.locator('.mat-window ' + stanceStage);
   await canvasFrame(page, '.mat-window', 'side', 0);
   assert.equal(await stance.getByRole('button', { name: 'Play', exact: true }).count(), 1);
   assert.equal(await page.locator('.mat-window video, .mat-window .grappling-snapshot-stage').count(), 0);
   assert.equal(await page.getByRole('button', { name: /^(Your fighters|Stance animation)$/ }).count(), 0);
-  checks.push('Standing Start shows the personalized stance without a view switch. Reduced motion keeps the first frame ready to play.');
+  checks.push('START shows the personalized stance without a view switch. Reduced motion keeps the first frame ready to play.');
   await desktop.close();
 
   // A normal visit on a phone, using a haircut saved before this standing update.
@@ -748,7 +748,7 @@ try {
   assert.equal(await rivalBelt.evaluate((layer) => getComputedStyle(layer).backgroundColor), rgb(beltColors.blue));
   await nav('Arena');
   async function mobileOpening() {
-    await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+    await page.getByRole('button', { name: 'START', exact: true }).click();
     await page.locator('.mat-window [data-move="match_greeting"]').getByRole('button', { name: 'Skip', exact: true }).click();
     await waitForMovingStance(page, { moveId: 'standing_stance', camera: 'side' });
     return canvasFrame(page, '.mat-window', 'side', 0);
@@ -823,7 +823,7 @@ try {
       await nav('Arena');
       const [player] = (await savedState()).fighters;
       assert.deepEqual([player.id, player.look, player.athleteFace], [oldPlayer.id, 'unreal', 'tuya']);
-      await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+      await page.getByRole('button', { name: 'START', exact: true }).click();
       const image = await canvasFrame(page, '.mat-window', 'side', 0);
       assert.equal(await page.locator('.mat-window video').count(), 0);
       return image;

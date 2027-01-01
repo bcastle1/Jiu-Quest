@@ -208,7 +208,7 @@ try {
   await page.goto(base + '/');
   await nav('Arena');
   await page.locator('.is-standing-pair canvas[data-player-stance="wrestling"][data-opponent-stance="wrestling"]').waitFor();
-  await page.getByRole('button',{name:'Standing Start',exact:true}).click();
+  await page.getByRole('button',{name:'START',exact:true}).click();
   await page.locator('.is-standing-pair canvas[data-player-stance="greeting"]').waitFor();
   await page.locator('.is-standing-pair canvas[data-player-stance="wrestling"]').waitFor();
   await opener.close();
@@ -230,9 +230,9 @@ try {
     assert.ok(await image.evaluate((element) => element.complete && element.naturalWidth === 480 && element.naturalHeight === 600), 'each picture loads at its real size');
   }
   // It sits between the stage and the start buttons without pushing them off screen.
-  const [stageBox, pickerBox, start] = [await box(stage()), await box(picker()), await box(page.getByRole('button', { name: 'Standing Start', exact: true }))];
+  const [stageBox, pickerBox, start] = [await box(stage()), await box(picker()), await box(page.getByRole('button', { name: 'START', exact: true }))];
   assert.ok(pickerBox.y >= stageBox.bottom - 1 && pickerBox.bottom <= start.y + 1, 'the picker is under the stage and above the start buttons');
-  assert.ok(start.bottom <= 900, `Standing Start is visible without scrolling (${Math.round(start.bottom)})`);
+  assert.ok(start.bottom <= 900, `START is visible without scrolling (${Math.round(start.bottom)})`);
   checks.push('The Arena offers the five stances as pictures under the stage, with the fighter\'s own stance chosen.');
 
   await radio('Karate Stance').check();
@@ -241,8 +241,8 @@ try {
   // One announcement carries the change, and the note when there is one.
   assert.equal(await page.locator('.combat-grid .sr-only[role="status"]').innerText(), ['Karate Stance selected as your starting stance.', karate.exact ? null : notReady('karate stance')].filter(Boolean).join(' '));
   assert.equal(await page.locator('.app-feedback').count(), 0, 'the change is spoken, with no pop-up message to cover the picker');
-  const startWithNote = await box(page.getByRole('button', { name: 'Standing Start', exact: true }));
-  assert.ok(startWithNote.bottom <= 900, `Standing Start stays visible with the note showing (${Math.round(startWithNote.bottom)})`);
+  const startWithNote = await box(page.getByRole('button', { name: 'START', exact: true }));
+  assert.ok(startWithNote.bottom <= 900, `START stays visible with the note showing (${Math.round(startWithNote.bottom)})`);
   layouts.push({ viewport: page.viewportSize(), stage: stageBox, picker: pickerBox, standingStartBottom: start.bottom, standingStartBottomWithNote: startWithNote.bottom });
   await capture('desktop-karate');
   checks.push(`Choosing the Karate Stance plays ${karate.moveId}${karate.exact ? '' : ' and says plainly that its own animation is not ready'}.`);
@@ -325,7 +325,7 @@ try {
   await page.goto(`${base}/?engine=snapshot&stancePlayer=legacy`);
   await nav('Arena');
   await picker().waitFor();
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   // A match that starts on the feet opens with the match greeting in the stance clip's place
   // (tools/test_match_moments.mjs checks it). The picker stays beside it, and a new stance is
   // what the player asked to see: it ends the greeting and its clip shows.
@@ -344,7 +344,7 @@ try {
   await page.reload();
   await nav('Arena');
   await picker().waitFor();
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   assert.equal(await picker().count(), 1);
   checks.push('The stance picker stays beside the greeting and ends it when a new stance is chosen. It leaves once an exchange settles and returns for a new standing match.');
   await match.close();
@@ -359,7 +359,7 @@ try {
   await rivalGuard.and(page.locator('[data-ready="true"]')).waitFor();
   await page.reload();
   await nav('Arena');
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   await boxer.and(page.locator('[data-ready="true"]')).waitFor();
   await rivalGuard.and(page.locator('[data-ready="true"]')).waitFor();
   assert.equal(await rivalGuard.getAttribute('data-frame'), '0');

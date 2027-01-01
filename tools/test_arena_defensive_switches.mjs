@@ -166,7 +166,7 @@ async function checkGroundSwitches(mobile) {
   const { page, press, button, move, record, capture, verifyPosition, play, errors } = await openArena(mobile, {
     'americana-armlock': 5, 'triangle-choke': 5, 'kimura-guard': 5, 'hip-toss': 5,
   });
-  await press(button('Standing Start'));
+  await press(button('START'));
   await playToMount(page, true);
   await verifyPosition('mount-top');
   const before = await record();
@@ -210,7 +210,7 @@ async function checkStandingOverGuard(mobile) {
   const { page, press, button, move, record, capture, verifyPosition, play, errors } = await openArena(mobile, {
     'hip-toss': 5,
   });
-  await press(button('Standing Start'));
+  await press(button('START'));
   await play('arena-sit-guard', 'standing', 'open-guard-bottom');
   await play('arena-sweep', 'open-guard-bottom', 'guard-top');
   await page.evaluate(() => { window.savedRandom = Math.random; Math.random = () => 0.25; });
@@ -266,7 +266,7 @@ async function checkSeatedGuard(mobile) {
   const { page, press, button, move, record, capture, play, errors } = await openArena(mobile, {
     'double-leg-takedown': 5, 'hook-sweep': 5, 'double-ankle-sweep': 5,
   });
-  await press(button('Standing Start'));
+  await press(button('START'));
   const before = await record();
   assert.ok(await move('double-leg-takedown').isEnabled());
   assert.ok(await move('hook-sweep').isDisabled(), 'Hook Sweep cannot start from standing');

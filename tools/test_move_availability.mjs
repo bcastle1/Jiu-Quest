@@ -117,7 +117,7 @@ async function checkTrainingUnlocks({ page, go }) {
     await page.locator('.progress-row').filter({ hasText: move.name }).getByText('5/50').waitFor();
   }
   await go('Arena');
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await arena(toss).click();
   await orderSteps(page, toss);
@@ -168,7 +168,7 @@ async function checkArenaChain({ start = 'standing', difficulty, reps = 50, lock
     return [matches, wins, losses];
   });
   await go('Arena');
-  await press('Standing Start');
+  await press('START');
   if (start === 'mount-bottom') await playToMount(page, false);
 
   let role = start;
@@ -312,7 +312,7 @@ async function checkPlayerOrder(mobile) {
   await go('Insights');
   assert.deepEqual(await page.locator('.progress-row strong').allTextContents(), names(visible));
   await go('Arena');
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   const unlocked = visible.filter(move => move.type === 'basic' || learned.includes(move.id));
   const standing = move => move.starts.includes('standing');
   assert.deepEqual(await page.locator('.combat-moves > .combat-group:first-child button span').allTextContents(),
@@ -475,7 +475,7 @@ async function checkAvailability() {
   assert.deepEqual(await starter.page.locator('.combat-bonus .stat strong').allTextContents(), ['120', '75', '45']);
   assert.equal(await starter.page.locator('.training-credit').count(), 10);
   await starter.go('Arena');
-  await starter.page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await starter.page.getByRole('button', { name: 'START', exact: true }).click();
   assert.equal(await starter.page.locator('.combat-moves button').count(), 11);
   assert.equal(await starter.page.locator('.combat-moves button:enabled').count(), 4);
   assert.ok(await starter.page.locator('button[data-move-id="arena-sit-guard"]').isEnabled());
@@ -551,7 +551,7 @@ async function checkAvailability() {
   await page.getByRole('list', { name: fallback + ' step order' }).waitFor();
   await go('Arena');
   await checkMode(page, 'Easy', 30);
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   assert.ok(await arena.isDisabled(), 'a learned ground move is unavailable on the feet');
   const standingMove = page.locator('.combat-moves button[data-move-id="hip-toss"]');
   assert.ok(await standingMove.isEnabled());

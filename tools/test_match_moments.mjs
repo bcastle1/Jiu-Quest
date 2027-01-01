@@ -304,11 +304,11 @@ async function personalizedGreeting() {
     const loop = stanceStage();
     const greeting = momentStage(MATCH_GREETING);
     const box = await pageBox(loop.locator('.unreal-clip-viewport'));
-    await press(button('Standing Start'));
+    await press(button('START'));
     await greeting.locator('canvas[data-ready="true"]').waitFor();
     assert.equal(await greeting.locator('video').count(),0);
     assert.deepEqual(await texts(greeting.getByRole('button')),['Skip']);
-    assert.equal(await onHeading(),true,'Standing Start keeps keyboard focus on the technique heading');
+    assert.equal(await onHeading(),true,'START keeps keyboard focus on the technique heading');
     assert.ok(sameBox(box,await pageBox(greeting.locator('.unreal-clip-viewport'))),'the opening shares the loop viewport');
     await greeting.waitFor({ state:'detached',timeout:30000 });
     await waitForMovingStance(page,IDLE_CLIP);
@@ -357,7 +357,7 @@ async function greetingScopes() {
     await page.goto(base+'/?stancePlayer=legacy'); await press(navButton('Arena'));
     const canvas = stanceStage().locator('canvas[data-ready="true"]');
     await canvas.waitFor();
-    await press(button('Standing Start'));
+    await press(button('START'));
     await hint('Select your response from standing.');
     assert.equal(await canvas.getAttribute('data-frame'),'0');
     assert.deepEqual((await stages()).filter(key=>key.startsWith('moment:')),[]);
@@ -370,7 +370,7 @@ async function greetingScopes() {
     const loop = stanceStage();
     await press(loop.getByRole('button',{name:'Pause',exact:true}));
     await press(loop.getByRole('button',{name:'Play',exact:true}));
-    await press(button('Standing Start'));
+    await press(button('START'));
     const greeting = momentStage(MATCH_GREETING);
     await greeting.locator('canvas[data-ready="true"]').waitFor();
     await page.emulateMedia({reducedMotion:'reduce'});
@@ -395,7 +395,7 @@ async function greetingScopes() {
       const choice = stanceLoop(stance.toLowerCase(), DEFAULT_STANCE);
       const clip = findUnrealClip(choice.moveId,choice.performerSide,camera);
       await waitForMovingStance(page,clip);
-      await press(button('Standing Start'));
+      await press(button('START'));
       await hint('Select your response from standing.');
       await waitForMovingStance(page,clip);
       assert.equal(await stanceStage().getAttribute('data-camera'),camera);
@@ -419,7 +419,7 @@ async function unavailableGreeting() {
         else { await waiting; await route.continue().catch(() => {}); }
       });
       await openArena();
-      await press(button('Standing Start'));
+      await press(button('START'));
       await Promise.race([intercepted, page.waitForTimeout(4000).then(() => { throw Error('The greeting atlas was never requested'); })]);
       const greeting = momentStage(MATCH_GREETING);
       if (interrupted === 'late') {
@@ -462,7 +462,7 @@ async function delayedMiddlePose() {
     });
     await page.clock.install();
     await page.clock.pauseAt(await page.evaluate(()=>Date.now()+250));
-    await press(button('Standing Start'));
+    await press(button('START'));
     const canvas=momentStage(MATCH_GREETING).locator('canvas[data-ready="true"]');
     await canvas.waitFor();
     await new Promise(resolve=>setTimeout(resolve,220));
@@ -497,7 +497,7 @@ async function delayedMiddlePose() {
 async function playToTheEnd({ techniqueName, rival = null, expectToggle }) {
   if (rival) await page.getByLabel('Choose opponent', { exact: true }).selectOption(rival.id);
   await page.evaluate((expect) => { window.__expectToggle = expect; }, expectToggle);
-  await press(button('Standing Start'));
+  await press(button('START'));
   const outcome = page.locator('.arena-outcome');
   await press(technique(techniqueName));
   await page.locator('.sequence-panel .order-stack').waitFor();
@@ -766,7 +766,7 @@ async function resultCannotLoad() {
 async function narrowPhone() {
   const context = await open({ saved: WINNER });
   await openArena('?studies=off');
-  await press(button('Standing Start'));
+  await press(button('START'));
   await momentStage(MATCH_GREETING).locator('canvas[data-ready="true"]').waitFor();
   assert.equal(await fits(), true, 'the greeting fits a 320 pixel phone');
   assert.ok((await momentStage().getByRole('button', { name: 'Skip', exact: true }).boundingBox()).height >= 44, 'Skip is easy to tap');

@@ -152,7 +152,7 @@ async function run(mobile, opponent) {
     const preview = page.locator('.arena-win-points');
     assert.equal(await preview.textContent(), projected);
     await breakdown(preview, npc, lines, projected);
-    await press(button('Standing Start'));
+    await press(button('START'));
     await press(page.locator('.combat-moves button:enabled[data-move-id="'+finish.id+'"]'));
     await order(finish);
     await press(button('Submit sequence'));

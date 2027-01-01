@@ -164,7 +164,7 @@ async function checkArena(width) {
   await publish({ version: 6, leaderboardWeights: defaults });
   await check(83, 'Easy', 88, 26);
 
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.locator('.arena-roles').waitFor();
   await publish({ rivalVersion: 2, rivals: [rivals[0], { ...rivals[1], difficulty: 98 }] });
   await check(83, 'Easy', 88, 26, true);

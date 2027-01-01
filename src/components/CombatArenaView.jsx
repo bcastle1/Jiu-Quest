@@ -328,7 +328,7 @@ export default function CombatArenaView({
       result: null,
       greeting: false,
       resultView: null,
-      log: [`${nextNpc.name} selected. Press Standing Start to begin.`],
+      log: [`${nextNpc.name} selected. Press START to begin.`],
     }));
     announce(`${nextNpc.name} selected. Ready for a new match.`);
   };
@@ -535,7 +535,7 @@ export default function CombatArenaView({
                 <select aria-label="Choose opponent" aria-describedby="arena-points" value={nextOpponent.id} onChange={changeOpponent}>
                   {npcs.map((npc) => <option key={npc.id} value={npc.id}>{npc.name} · {beltLabels[npc.belt] ?? npc.belt}</option>)}
                 </select>
-                <button type="button" className="primary-button" disabled={!canStartMatch} onClick={begin}><Play size={15} />Standing Start</button>
+                <button type="button" className="primary-button" disabled={!canStartMatch} onClick={begin}><Play size={15} />START</button>
               </>
             ) : isOrdering ? (
               <>

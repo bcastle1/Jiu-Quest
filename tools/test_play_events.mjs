@@ -119,7 +119,7 @@ try {
     assert.equal(events.at(-1).technique, hip.id);
     await go('Arena');
     const start = waitForEvent('match_start');
-    await button('Standing Start').click();
+    await button('START').click();
     await start;
     await page.locator('.combat-moves button:enabled[data-move-id="guillotine-choke"]').click();
     await order(finish);
