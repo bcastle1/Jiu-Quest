@@ -331,7 +331,7 @@ export default function CombatArenaView({
   // The scoreboard and mat show the published look. Scoring keeps the rival
   // from the start of the match, including its original promotion challenge.
   const nextOpponent = npcs.find(npc => npc.id === opponent.id) ?? npcs[0];
-  const scoringOpponent = canStart ? nextOpponent : combat.matchOpponent;
+  const scoringOpponent = canStart ? nextOpponent : combat.matchOpponent ?? opponent;
   const preview = previewArenaPoints(leaderboardWeights, fighter, scoringOpponent, arenaMode,
     canStart ? undefined : combat.challenge ?? null);
   const earned = pointsDialog === 'earned';

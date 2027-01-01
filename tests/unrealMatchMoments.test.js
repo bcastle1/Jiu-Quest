@@ -1039,6 +1039,8 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
   react: STAND_IN_REACT,
   '../arenaModes.js': repoModule('src/arenaModes.js'),
   '../arena/leaderboardPoints.js': repoModule('src/arena/leaderboardPoints.js'),
+  '../arena/matchText.js': repoModule('src/arena/matchText.js'),
+  '../unreal/studyCast.js': repoModule('src/unreal/studyCast.js'),
   '../leaderboardWeights.js': repoModule('src/leaderboardWeights.js'),
   '../data/rotoEdge.js': repoModule('src/data/rotoEdge.js'),
   'lucide-react': asModule('export const ArrowDown = () => null, ArrowUp = () => null, BookOpen = () => null, Check = () => null, ChevronRight = () => null, Maximize2 = () => null, Minimize2 = () => null, Play = () => null, RotateCcw = () => null, Swords = () => null, Trophy = () => null, Volume2 = () => null, VolumeX = () => null;'),
