@@ -263,6 +263,30 @@
   grid-column: 2;
   grid-row: 1 / 3;
 }
+.arena-submission {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0.3rem 0;
+  padding-block: 0.5rem;
+  border-block: 1px solid #324052;
+  font-size: 0.93rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.arena-submission dt { color: #aab6c2; }
+.arena-submission dd { margin: 0; color: #f2f5f8; font-weight: 600; }
+.arena-submission div:nth-child(2) dd { color: var(--gold-strong); }
+@container (max-width: 30rem) {
+  .arena-submission > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 0.5rem;
+    width: 100%;
+  }
+}
 .app-shell.jq-game .arena-earned-points {
   display: inline-flex;
   justify-self: start;

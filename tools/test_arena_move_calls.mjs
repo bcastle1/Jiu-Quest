@@ -40,7 +40,9 @@ async function run(mobile, strongRival = false) {
   const save = loadState();
   save.selectedFighterId = 'fighter-gus';
   save.selectedOpponentId = 'npc-ryu';
-  const progress = save.fighters.find(f => f.id === 'fighter-gus').progress;
+  const gus = save.fighters.find(f => f.id === save.selectedFighterId);
+  gus.watchedTechniques = ids;
+  const progress = gus.progress;
   progress['americana-armlock'] = 50;
   if (!standing) progress['hip-toss'] = 5;
   if (mobile) progress['twisting-arm-control'] = 50;

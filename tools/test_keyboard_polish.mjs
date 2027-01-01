@@ -15,7 +15,7 @@ import { createServer } from 'node:http';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
-import { defaultMusicTracks } from '../src/storage.js';
+import { defaultMusicTracks, loadState } from '../src/storage.js';
 import { fontPreloadTags, PRELOADED_FACES } from './vite_font_preload.mjs';
 import { runnerNetwork } from './runner_network.mjs';
 
@@ -342,6 +342,9 @@ async function arenaByKeyboard() {
   // One legal standing technique for each fighter guarantees a non-finishing
   // exchange. Either winner must leave the player a response on the ground.
   const context = await open(size.options, { arena: ['hip-toss'] });
+  const save = loadState();
+  save.fighters.find(f => f.id === save.selectedFighterId).watchedTechniques = ['hip-toss'];
+  await page.addInitScript(saved => localStorage.setItem('jiuquest:v1', JSON.stringify(saved)), save);
   await openArena();
   await page.getByLabel('Choose opponent', { exact: true }).selectOption('npc-dante');
   const standing = startButton('START');

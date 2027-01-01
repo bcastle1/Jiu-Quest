@@ -178,7 +178,7 @@ export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, ar
             onClick={() => navigate(path.slice(0, -1))}><ArrowLeft size={15} aria-hidden="true" /> Back one move</button>
         </div>
         {!finish && <ul className="map-branches">{rows.map(branch)}</ul>}
-        <p className="map-legend">The chart assumes all enabled techniques are learned. Players still need five clean reps to unlock each trained move.
+        <p className="map-legend">The chart assumes all enabled techniques are unlocked. Players need five clean reps and one full viewing of the Training video when available.
           “Player choice” marks an immediate defensive change that costs one exchange and requires no training.
           “If needed” marks an Arena basic that fills a gap in either fighter’s learned moves after the first exchange. Counters need the matching attack. Only a successful submission ends the match.</p>
       </div>}

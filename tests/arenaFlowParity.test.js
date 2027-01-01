@@ -111,7 +111,8 @@ for (const [name, availability] of Object.entries(configurations)) {
   test(`chart and Arena agree for every role, player option and rival response with ${name}`, () => {
     const graph = techniqueMap(availability);
     const arenaMoves = allMoves.filter(move => isMoveVisible(availability, move, 'arena'));
-    const limited = arenaMoves.filter(move => isMoveUnlocked({ progress: { 'hip-toss': 5 } }, move));
+    const novice = { progress: { 'hip-toss': 5 }, watchedTechniques: ['hip-toss'] };
+    const limited = arenaMoves.filter(move => isMoveUnlocked(novice, move));
     assert.deepEqual(Object.keys(graph).sort(), [...roles].sort());
     for (const role of roles) {
       const current = currentAt(role);

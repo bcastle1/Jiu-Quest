@@ -38,11 +38,13 @@ const NARROW = { name: 'phone-320', touch: true, options: { viewport: { width: 3
 // behind them. From a standing start the choke beats anything the first rival
 // can answer with and ends the match by submission in the first exchange,
 // whatever order its steps are in: the player always wins.
-const WINNER = { selectedFighterId: 'clipper', fighters: [{ id: 'clipper', name: 'Clipper', matches: 1000, progress: { 'guillotine-choke': 50 } }] };
+const WINNER = { selectedFighterId: 'clipper', fighters: [{ id: 'clipper', name: 'Clipper', matches: 1000,
+  watchedTechniques: ['guillotine-choke'], progress: { 'guillotine-choke': 50 } }] };
 const WINNING_TECHNIQUE = 'Guillotine choke';
 // Only a choke and its counter are enabled in these finish fixtures. A rookie
 // defending against the third rival faces the choke as the sole legal attack.
-const ROOKIE = { selectedFighterId: 'rookie', fighters: [{ id: 'rookie', name: 'Rookie', progress: { 'guillotine-defense': 5 } }] };
+const ROOKIE = { selectedFighterId: 'rookie', fighters: [{ id: 'rookie', name: 'Rookie',
+  watchedTechniques: ['guillotine-defense'], progress: { 'guillotine-defense': 5 } }] };
 const STRONG_RIVAL = defaultNpcs[2];
 const LOSING_TECHNIQUE = 'Guillotine Defense';
 // Math.random is replaced by this seeded generator, so a run repeats and the
