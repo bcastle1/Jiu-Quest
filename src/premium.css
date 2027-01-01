@@ -91,8 +91,6 @@
 .app-shell .secondary-button,
 .app-shell .danger-button,
 .app-shell .ghost-button,
-.app-shell .mode-card strong,
-.app-shell .mode-mark,
 .app-shell .stat strong,
 .app-shell .hero-metrics em,
 .app-shell .progress-orb strong,
@@ -107,7 +105,6 @@
 .app-shell .brand-lockup,
 .app-shell .primary-button,
 .app-shell .danger-button,
-.app-shell .mode-card strong,
 .app-shell .stat strong,
 .app-shell .hero-metrics em,
 .app-shell .progress-orb strong,
@@ -120,7 +117,6 @@
 .app-shell .bottom-nav button span,
 .app-shell .secondary-button,
 .app-shell .ghost-button,
-.app-shell .mode-mark,
 .app-shell .rep-count,
 .app-shell .xp-chip {
   font-weight: 600 !important;
@@ -534,62 +530,6 @@
   font-style: normal;
   line-height: 1.1;
   color: var(--gold-strong);
-}
-
-.app-shell .mode-card {
-  border-color: var(--line);
-  background:
-    linear-gradient(115deg, rgba(232, 194, 122, 0.1), transparent 46%),
-    linear-gradient(180deg, #131d26, #0b1218);
-  box-shadow: var(--edge), 0 10px 26px rgba(0, 0, 0, 0.3);
-  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
-}
-
-.app-shell .mode-card.skill,
-.app-shell .mode-card.combat {
-  border-color: var(--line);
-}
-
-.app-shell .mode-card.combat {
-  background:
-    linear-gradient(115deg, rgba(255, 138, 138, 0.12), transparent 46%),
-    linear-gradient(180deg, #131d26, #0b1218);
-}
-
-.app-shell .mode-card:hover {
-  border-color: rgba(232, 194, 122, 0.6);
-  box-shadow: var(--edge), var(--glow-gold);
-  transform: translateY(-2px);
-}
-
-.app-shell .mode-card strong {
-  font-size: 1.5rem;
-  line-height: 1.1;
-  letter-spacing: 0.03em !important;
-  text-transform: uppercase;
-}
-
-.app-shell .mode-card small {
-  color: var(--muted);
-}
-
-.app-shell .mode-card > svg {
-  color: var(--gold);
-}
-
-.app-shell .mode-mark,
-.app-shell .mode-mark.fist {
-  border-color: var(--gold-deep);
-  border-radius: 10px 3px;
-  background: linear-gradient(145deg, #2a2415, #11161b);
-  color: var(--gold-strong);
-  font-size: 1.15rem;
-}
-
-.app-shell .mode-card.combat .mode-mark {
-  border-color: #a8524f;
-  background: linear-gradient(145deg, #3a1c1b, #14161b);
-  color: #ffb3ad;
 }
 
 .app-shell .showcase-card {
@@ -1013,10 +953,6 @@
     font-size: 1.42rem;
   }
 
-  .app-shell .mode-card strong {
-    font-size: 1.3rem;
-  }
-
   .app-shell .brand-lockup {
     font-size: 1.6rem;
   }
@@ -1039,7 +975,6 @@
 @media (prefers-reduced-motion: reduce) {
   .app-shell .primary-button,
   .app-shell .danger-button,
-  .app-shell .mode-card,
   .app-shell .showcase-card,
   .app-shell .fighter-slot,
   .app-shell .quest-row,
@@ -1049,7 +984,6 @@
 
   .app-shell .primary-button:not(:disabled):hover,
   .app-shell .danger-button:not(:disabled):hover,
-  .app-shell .mode-card:hover,
   .app-shell .showcase-card:hover,
   .app-shell .fighter-slot:hover,
   .app-shell .quest-row:hover,

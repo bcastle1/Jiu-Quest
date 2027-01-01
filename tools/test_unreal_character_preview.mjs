@@ -182,15 +182,17 @@ try {
   assert.equal(new URL(page.url()).searchParams.has('preview'), false);
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: width === 320 ? 740 : 1000 });
-    await page.locator('.mode-cards .skill').waitFor();
-    await page.locator('.mode-cards .combat').waitFor();
     await page.locator('.showcase-strip').waitFor();
+    assert.equal(await page.locator('.mode-cards, .mode-card').count(), 0);
+    for (const name of ['Training', 'Arena']) {
+      await page.getByRole('button', { name, exact: true }).waitFor();
+    }
     assert.equal(await page.locator('a[href*="preview=unreal"]').count(), 0);
     assert.equal(await page.getByText(/Unreal Character Preview/i).count(), 0);
     assert.equal(await fits(), true, 'Overview must fit the viewport.');
     await capture(width === 320 ? 'overview-phone' : 'overview-desktop');
   }
-  checks.push('Return to JiuQuest opens the Overview with both game modes and the fighter showcase, without a gallery link on desktop or phone.');
+  checks.push('Overview keeps Training and Arena in navigation, removes the shortcut cards and shows the fighter showcase on desktop and phone.');
   await desktop.close();
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }, { width: 844, height: 390 }]) {

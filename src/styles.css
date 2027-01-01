@@ -486,12 +486,6 @@ main {
     linear-gradient(90deg, rgba(5, 7, 13, 0.48), transparent 25%, transparent 70%, rgba(5, 7, 13, 0.54));
 }
 
-.mode-cards {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
 .showcase-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -541,58 +535,6 @@ main {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-shadow: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.7);
-}
-
-.mode-card {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 1rem;
-  align-items: center;
-  min-height: 7.5rem;
-  border-radius: var(--radius);
-  padding: 1rem 1.25rem;
-  text-align: left;
-  color: var(--text);
-  background: rgba(12, 16, 30, 0.74);
-  backdrop-filter: blur(12px);
-}
-
-.mode-card.skill {
-  border: 1px solid rgba(139, 92, 255, 0.86);
-  box-shadow: 0 0 24px rgba(139, 92, 255, 0.28);
-}
-
-.mode-card.combat {
-  border: 1px solid rgba(255, 69, 79, 0.86);
-  box-shadow: 0 0 24px rgba(255, 69, 79, 0.2);
-}
-
-.mode-card strong {
-  display: block;
-  font-size: 2rem;
-  line-height: 1.04;
-}
-
-.mode-card small {
-  display: block;
-  margin-top: 0.35rem;
-  font-size: 1rem;
-}
-
-.mode-mark {
-  display: grid;
-  width: 4.9rem;
-  height: 4.9rem;
-  place-items: center;
-  border: 3px solid currentColor;
-  border-radius: 50%;
-  color: var(--violet);
-  font-size: 3rem;
-  line-height: 1;
-}
-
-.mode-mark.fist {
-  color: var(--red);
 }
 
 .quest-rail {
@@ -4524,27 +4466,6 @@ input[type="range"] {
 }
 
 @media (max-width: 1500px) {
-  .mode-cards {
-    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
-  }
-
-  .mode-card {
-    min-height: 5.2rem;
-  }
-
-  .mode-card strong {
-    font-size: 1.5rem;
-  }
-
-  .mode-card small {
-    font-size: 0.9rem;
-  }
-
-  .mode-mark {
-    width: 3.65rem;
-    height: 3.65rem;
-    font-size: 2.2rem;
-  }
 
   .showcase-card {
     min-height: 10rem;
@@ -4717,20 +4638,6 @@ input[type="range"] {
   .avatar-profile {
     --avatar-w: 15rem;
     --avatar-h: 31rem;
-  }
-
-  .mode-card {
-    min-height: 6rem;
-  }
-
-  .mode-card strong {
-    font-size: 1.35rem;
-  }
-
-  .mode-mark {
-    width: 3.4rem;
-    height: 3.4rem;
-    font-size: 2rem;
   }
 
   .rank-card,
@@ -5230,47 +5137,6 @@ main {
   white-space: nowrap;
 }
 
-.mode-cards {
-  gap: 0.85rem;
-}
-
-.mode-card {
-  min-height: 6.4rem;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  background: rgba(17, 24, 32, 0.8);
-  box-shadow: var(--shadow);
-}
-
-.mode-card.skill,
-.mode-card.combat {
-  border-color: rgba(148, 163, 184, 0.2);
-  box-shadow: var(--shadow);
-}
-
-.mode-card:hover {
-  border-color: rgba(69, 184, 214, 0.44);
-  background: rgba(20, 29, 38, 0.9);
-}
-
-.mode-card strong {
-  font-size: 1.45rem;
-}
-
-.mode-card small {
-  color: var(--muted);
-  font-size: 0.92rem;
-}
-
-.mode-mark,
-.mode-mark.fist {
-  width: 3.2rem;
-  height: 3.2rem;
-  border: 1px solid rgba(205, 176, 113, 0.42);
-  border-radius: var(--radius);
-  color: var(--gold);
-  font-size: 0.95rem;
-}
-
 .showcase-strip {
   gap: 0.65rem;
 }
@@ -5662,7 +5528,6 @@ main {
   }
 
   .hero-metrics,
-  .mode-cards,
   .showcase-strip {
     grid-template-columns: 1fr;
   }
@@ -6188,42 +6053,6 @@ main {
 .round-core em {
   color: var(--muted);
   text-transform: none;
-}
-
-.mode-cards {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.mode-card {
-  min-height: 5.4rem;
-  gap: 0.7rem;
-  padding: 0.8rem;
-  background: #111d26;
-  box-shadow: none;
-}
-
-.mode-card.skill,
-.mode-card.combat {
-  border-color: var(--line);
-  box-shadow: none;
-}
-
-.mode-card strong {
-  font-size: 1rem;
-  line-height: 1.35;
-}
-
-.mode-card small {
-  font-size: 0.76rem;
-}
-
-.mode-mark,
-.mode-mark.fist {
-  width: 2.7rem;
-  height: 2.7rem;
-  border-color: #344b71;
-  color: var(--blue);
-  font-size: 0.85rem;
 }
 
 .showcase-strip {
@@ -7207,18 +7036,6 @@ main {
 
   .hero-metrics em {
     font-size: 0.86rem;
-  }
-
-  .mode-cards {
-    grid-template-columns: 1fr;
-  }
-
-  .mode-card {
-    min-height: 5.2rem;
-  }
-
-  .mode-card strong {
-    font-size: 1.1rem;
   }
 
   .showcase-strip {

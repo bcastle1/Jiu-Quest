@@ -330,6 +330,10 @@
   border-top: 1px solid #222e3a;
   background: #080c12;
 }
+.app-shell.jq-game .combat-actions:has(> .arena-opponent-label) {
+  padding-top: 0.55rem;
+  row-gap: 0.4rem;
+}
 .app-shell.jq-game .arena-opponent-label {
   flex: 0 0 100%;
   color: var(--gold-strong);
