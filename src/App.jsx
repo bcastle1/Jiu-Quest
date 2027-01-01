@@ -104,6 +104,7 @@ import { introductionCall, promotionCall } from './arena/matchCalls.js';
 import { useMatchAnnouncer } from './audio/useMatchAnnouncer.js';
 import { matchPoints, trainingPoints } from "./arena/bonuses.js";
 import { arenaLeaderboardPoints } from "./arena/leaderboardPoints.js";
+import { applyArenaSettings } from './arena/liveMatch.js';
 import GrapplingStage from "./components/GrapplingStage.jsx";
 import TrainingPlayer from "./components/TrainingPlayer.jsx";
 import UnityCombatPreview from "./components/UnityCombatPreview.jsx";
@@ -444,13 +445,13 @@ function App({ account }) {
   const [adminCode, setAdminCode] = useState("");
   const [adminCheckStatus, setAdminCheckStatus] = useState("idle");
   const adminCheckRef = useRef(null);
-  const [musicFailed, setMusicFailed] = useState(false);
+  const [failedMusicKey, setFailedMusicKey] = useState(null);
   const [musicWaiting, setMusicWaiting] = useState(false);
   const selectedOpponent = npcs.find(npc => npc.id === store.selectedOpponentId) ?? npcs[0];
   const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
   const arenaMode = combat.arenaMode ?? shared.defaultArenaMode;
 
-  // A fresh visit uses the published default. A match in progress keeps its mode.
+  // Leaving an idle Arena clears the player's mode selection.
   useEffect(() => {
     if (view !== "combat" && !combat.active && combat.arenaMode) {
       setCombat(current => ({ ...current, arenaMode: null }));
@@ -479,12 +480,9 @@ function App({ account }) {
     () => store.fighters.find((item) => item.id === store.selectedFighterId) ?? store.fighters[0],
     [store.fighters, store.selectedFighterId],
   );
-  // Keep the last rating if the rival is removed. Sync it before a timed
-  // submission can settle, without changing move eligibility or the challenge.
   const rival = npcs.find(row => row.id === combat.npc.id) ?? combat.npc;
-  if (combat.active && rival.difficulty !== combat.npc.difficulty) {
-    setCombat({ ...combat, npc: { ...combat.npc, difficulty: rival.difficulty } });
-  }
+  const updatedCombat = applyArenaSettings(combat, shared, rival, fighter, performance.now());
+  if (updatedCombat !== combat) setCombat(updatedCombat);
   const displayCombat = useMemo(() => {
     const name = nameFilter.safeFighterName(rival.name);
     return presentCombat(combat, fighter.name, name === rival.name ? rival : { ...rival, name });
@@ -543,7 +541,9 @@ function App({ account }) {
     [view, playerMusicTracks, selectedMusicId, pageSongId],
   );
   const activeMusicTrack = music.track;
-  const musicOn = Boolean(activeMusicTrack && settingsReady && preferences.enabled !== false && !musicFailed);
+  // A fixed URL or replacement track can play again without overriding mute.
+  const activeMusicTrackKey = musicTrackKey(activeMusicTrack);
+  const musicOn = Boolean(activeMusicTrack && settingsReady && preferences.enabled !== false && failedMusicKey !== activeMusicTrackKey);
 
   useEffect(() => {
     // Wait for the first list and avoid rewriting player progress just
@@ -622,7 +622,6 @@ function App({ account }) {
   // intensity is handed to the engine, which crossfades to it; only the music switch stops it.
   const musicLevel = music.level;
   const musicVolume = library.volume;
-  const activeMusicTrackKey = musicTrackKey(activeMusicTrack);
 
   useEffect(() => {
     musicSettingsRef.current = { track: activeMusicTrack, volume: musicVolume, intensity: musicLevel };
@@ -635,7 +634,7 @@ function App({ account }) {
     }
     const engine = musicEngine();
     engine.setErrorHandler((message) => {
-      setMusicFailed(true);
+      setFailedMusicKey(activeMusicTrackKey);
       notify(message, "error");
     });
     engine.play(musicSettingsRef.current.track, musicSettingsRef.current);
@@ -707,7 +706,7 @@ function App({ account }) {
       resolveCombatTurn();
       return;
     }
-    // Recalculate from the original deadline even if the tab was throttled.
+    // Recalculate from the current deadline even if the tab was throttled.
     const deadline = combat.orderDeadline;
     let timer;
     const tick = () => {
@@ -867,8 +866,10 @@ function App({ account }) {
     setCombat({
       ...createCombatState(npc),
       active: true,
-      challenge: promotionChallenge(fighter, npc),
+      startingRank: beltStatus,
+      challenge: promotionChallenge(fighter, npc, beltStatus),
       arenaMode: mode,
+      publishedMode: shared.defaultArenaMode,
       phase: "selecting",
       greeting: true,
       log: [matchIntroduction, "Match started from Standing. Choose your first action."],
@@ -1033,7 +1034,7 @@ function App({ account }) {
             return;
           }
           if (!musicOn && musicTrackKind(activeMusicTrack) !== "hosted") musicEngine().prime();
-          setMusicFailed(false);
+          setFailedMusicKey(null);
           saveMusicSettings({ enabled: !musicOn });
         }}
         musicTracks={playerMusicTracks}
@@ -1159,7 +1160,9 @@ function App({ account }) {
             arenaSeconds={shared.arenaSeconds}
             speedEnabled={outcome.algorithm.submissionSpeed > 0}
             leaderboardWeights={shared.leaderboardWeights}
-            onModeChange={mode => setCombat(current => ({ ...current, arenaMode: mode }))}
+            onModeChange={mode => setCombat(current => ({
+              ...current, arenaMode: mode, publishedMode: shared.defaultArenaMode,
+            }))}
             npcs={opponents}
             promotion={combat.awards?.length > 0 && (
               <RankCelebration fighter={fighter} rank={combat.awards[0]} announcer={announcer}
@@ -2391,7 +2394,7 @@ function AdminPanel({ setView, shared, rivalSync, accountToken, onExpired, expir
         <div className="section-heading">
           <span>
             <h2>Non-Player Characters</h2>
-            <p>Rivals save automatically. Select Save character to save now or confirm your changes. Difficulty changes apply immediately in active matches.</p>
+            <p>Rivals save automatically. Select Save character to save now or confirm your changes. Edits take effect in active matches, including belt, stripes and difficulty.</p>
           </span>
           <button className="primary-button" onClick={addNpc} disabled={rivalSync.disabled || rivalSync.rows.length >= maxRivals}>
             <Plus size={18} />

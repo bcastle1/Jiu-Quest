@@ -110,19 +110,21 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
     let retry;
     const received = hint => latest.current && latest.current.version >= hint.version
       && (latest.current.rivalVersion ?? 0) >= hint.rivalVersion;
-    const stop = listenForSettings(events, async hint => {
+    async function sync(hint, attempt = 0) {
       // A save can land while a previous read is still in flight. Wait for
       // that read to finish, then fetch again if it missed the announcement.
       if (pending.current) await pending.current;
       if (!active) return;
       if (hint && received(hint)) return;
       await refresh();
-      // One short retry covers a transient read error or lag behind the write.
-      if (active && hint && !received(hint)) {
+      // A read replica can lag the notification. Recheck the announced
+      // revision briefly without starting overlapping requests.
+      if (active && hint && !received(hint) && attempt < 3) {
         clearTimeout(retry);
-        retry = setTimeout(() => { if (!received(hint)) refresh(); }, 350);
+        retry = setTimeout(() => sync(hint, attempt + 1), 350 * 2 ** attempt);
       }
-    }, setLiveReady);
+    }
+    const stop = listenForSettings(events, sync, setLiveReady);
     return () => { active = false; clearTimeout(retry); stop(); };
   }, [refresh]);
 
@@ -150,9 +152,9 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
 
   useEffect(() => {
     if (!endpoint) return;
-    // If a network blocks event streams, keep an open Arena close to live.
-    // Healthy connections still use the normal low-frequency safety check.
-    const delay = !inArena ? 30000 : liveReady || error ? 10000 : 2000;
+    // Every visible screen needs the same fallback when streams are blocked.
+    // Keep a slower safety check for a missed event on a healthy stream.
+    const delay = !liveReady || error ? 2000 : inArena ? 10000 : 30000;
     const interval = setInterval(() => {
       if (!document.hidden && navigator.onLine !== false) refresh();
     }, delay);

@@ -328,7 +328,7 @@ export default function CombatArenaView({
     if (greeting && lost && (!focused || focused === document.body)) chooseRef.current?.focus({ preventScroll: true });
   }, [greeting]);
 
-  // The match opponent tracks live difficulty but keeps its promotion challenge.
+  // Keep a removed opponent through the finish. Restarts use the live roster.
   const nextOpponent = npcs.find(npc => npc.id === opponent.id) ?? npcs[0];
   const scoringOpponent = canStart ? nextOpponent : combat.matchOpponent ?? opponent;
   const preview = previewArenaPoints(leaderboardWeights, fighter, scoringOpponent, arenaMode,
@@ -441,6 +441,9 @@ export default function CombatArenaView({
         <div>
           <h1>Grappling arena</h1>
           <p className={beltStatus.ready ? 'promotion-goal' : undefined}>{matchGoal}</p>
+          {combat.active && nextOpponent.id !== opponent.id && (
+            <small role="status">Rival removed from the roster. You can finish this match.</small>
+          )}
           {combat.active && preview.breakdowns.win.difficulty != null && (
             <small role="status" className="arena-live-difficulty">Difficulty {preview.breakdowns.win.difficulty}</small>
           )}

@@ -8,6 +8,7 @@ import { exchangeCall, moveCall } from '../src/arena/matchCalls.js';
 import { matchIntroduction, presentCombat } from '../src/arena/matchText.js';
 import { npcResponses, playerOptions } from '../src/arena/positionActions.js';
 import { scoreMove, scoreNpc, settleExchange } from '../src/arena/exchange.js';
+import { applyArenaSettings } from '../src/arena/liveMatch.js';
 import { resolveArenaClipPlayback } from '../src/unreal/techniqueIds.js';
 
 const byId = id => allMoves.find(move => move.id === id);
@@ -128,6 +129,56 @@ test('the displayed percentages decide ties, while a higher percentage still win
   assert.equal(tied.playerWins, null);
   assert.equal(play(68).result.move, toss);
   assert.equal(play(70).result.move, shot);
+});
+
+test('live mode and timer edits keep the original start and score the current sequence once', () => {
+  const toss = byId('hip-toss');
+  const timing = { defaultArenaMode: 'traditional', arenaSeconds: { easy: 30, traditional: 20, legendary: 10 } };
+  const active = { ...start('standing'), phase: 'ordering', selectedMoveId: toss.id, order: toss.steps,
+    arenaMode: 'easy', publishedMode: 'traditional', orderDurationMs: 30000, orderDeadline: 45000, secondsLeft: 25 };
+  assert.equal(applyArenaSettings(active, timing, npc, fighter, 20000), active, 'keep a manual mode on unrelated saves');
+  const changed = { ...timing, defaultArenaMode: 'legendary' };
+  const shorter = applyArenaSettings(active, changed, npc, fighter, 20000);
+  assert.equal(shorter.arenaMode, 'legendary');
+  assert.equal(shorter.orderDeadline, 25000);
+  assert.equal(shorter.secondsLeft, 5);
+  const resize = seconds => ({ ...changed, arenaSeconds: { ...timing.arenaSeconds, legendary: seconds } });
+  const longer = applyArenaSettings(shorter, resize(40), npc, fighter, 21250);
+  assert.equal(longer.orderDeadline, 55000);
+  assert.equal(longer.secondsLeft, 34);
+  assert.equal(longer.order, active.order);
+  const options = { ...turn, arenaMoves: [toss], unlockedMoves: [toss], submittedAt: 25000 };
+  assert.equal(settleExchange(longer, options).result.submission.bonus, '+9 percentage points');
+  const expired = applyArenaSettings(longer, resize(4), npc, fighter, 25000);
+  assert.equal(expired.secondsLeft, 0);
+  const result = settleExchange(expired, options);
+  assert.match(result.result.submission.timeLabel, /Auto-submitted/);
+  assert.equal(result.result.submission.bonus, '+0 percentage points');
+  assert.equal(settleExchange(result, options), result);
+  const finishing = { ...result, active: false, result: { finished: true } };
+  assert.equal(applyArenaSettings(finishing, timing, npc, fighter, 25000), finishing);
+  const earned = { ...finishing, earnedBreakdown: { mode: 'legendary', total: 111 } };
+  const rematch = applyArenaSettings(earned, timing, npc, fighter, 25000);
+  assert.equal(rematch.arenaMode, 'traditional');
+  assert.equal(rematch.earnedBreakdown, earned.earnedBreakdown);
+});
+
+test('an active rival uses the latest stripes, belt and difficulty with the fighter’s opening eligibility', () => {
+  const timing = { defaultArenaMode: 'easy', arenaSeconds: { easy: 30 } };
+  const active = { ...start('standing'), npc: { ...npc, id: 'same' }, startingRank: { ready: true, target: 'blue' } };
+  const rival = { ...active.npc, difficulty: 61, belt: 'blue', stripes: 4 };
+  const edit = (match, row) => applyArenaSettings(match, timing, row, { ...fighter, id: 'player' }, 3000);
+  const updated = edit(active, rival);
+  assert.equal(scoreNpc({ current: updated, settings, variance: 0 }).total, 69);
+  assert.equal(updated.challenge.belt, 'blue');
+  assert.equal(edit(updated, active.npc).challenge, null);
+  assert.equal(edit({ ...active, startingRank: { ready: false, target: 'blue' } }, rival).challenge, null);
+  assert.equal(edit(updated, { ...rival, id: 'another' }), updated);
+  assert.equal(edit(updated, null), updated, 'removal keeps the last confirmed rival');
+  const guest = { ...active, npc: { ...active.npc, promotionGuest: true } };
+  assert.equal(edit(guest, rival), guest);
+  const finished = { ...updated, active: false, phase: 'finished' };
+  assert.equal(edit(finished, active.npc), finished);
 });
 
 test('a correct 10s submission beats the same 30s order in the actual exchange and history', () => {

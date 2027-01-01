@@ -270,11 +270,29 @@ function ScoringGuide({ weights: w, limit }) {
   );
 }
 
+// Standings expose no public fighter ID. Follow a unique, unchanged public
+// record through a re-rank, or close the detail if the match is uncertain.
+// An owner's roster ID stays local and is never passed to the public dialogs.
+function detailKey(board, row, summary) {
+  const owner = board.roster?.find(item => summary ? item.active : item.place === row.place);
+  if (owner?.fighterId) return 'owned:' + owner.fighterId;
+  const { character, name, portrait, belt, stripes, matches, wins, counts, profile } = row;
+  return JSON.stringify([character, name, portrait, belt, stripes, matches, wins, counts, profile]);
+}
+
+function refreshDetail(detail, board) {
+  if (!detail || !detail.key) return null;
+  const rows = detail.summary ? [board.self] : board.leaders;
+  const matches = rows.filter(row => row && detailKey(board, row, detail.summary) === detail.key);
+  const row = matches.length === 1 && matches[0];
+  if (!row || (detail.profile && !row.profile) || (detail.score && !row.counts)) return null;
+  return { ...detail, row };
+}
+
 export function Leaderboard({ token, username, syncStatus, version, fighters = [] }) {
   const [board, setBoard] = useState(null);
   const [expanded, setExpanded] = useState(false);
-  const [selection, setSelection] = useState(null);
-  const [profile, setProfile] = useState(null);
+  const [detail, setDetail] = useState(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(true);
   const [request, setRequest] = useState(0);
@@ -298,7 +316,9 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
     setBusy(true);
     setError(false);
     accountRequest('leaderboard', {}, token).then(result => {
-      if (!cancelled) setBoard(result);
+      if (cancelled) return;
+      setBoard(result);
+      setDetail(current => refreshDetail(current, result));
     }).catch(() => {
       if (!cancelled) setError(true);
     }).finally(() => {
@@ -309,10 +329,6 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
 
   const { weights } = board ?? {};
   const limit = storedFighterLimit(board);
-  // Keep the fighter and rates from the same response if standings refresh
-  // or another fighter takes this place while the breakdown is open.
-  const inspect = row => setSelection({ row, weights });
-  const openProfile = row => setProfile({ row, weights });
   const roster = token ? (board?.roster ?? []) : [];
   // Multiple fighters can share a name or have no public player name.
   // Only ranked places are unique across both lists.
@@ -324,7 +340,19 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
     return displayStanding(fighter ? { ...row, character: fighter.name } : row);
   };
   const leaders = (board?.leaders ?? []).map(row => standing(row, owned.get(row.place)));
-  const self = token && board?.self && standing(board.self, roster.find(row => row.active));
+  const active = roster.find(row => row.active);
+  const self = token && board?.self && standing(board.self, active);
+  function openDetail(displayed, profile) {
+    const summary = displayed === self;
+    const row = summary ? board.self : board.leaders.find(item => item.place === displayed.place);
+    const key = detailKey(board, row, summary);
+    const opened = { row, summary, profile, score: !profile, key };
+    // Two anonymous fighters may already share every public field.
+    setDetail(refreshDetail(opened, board) ?? { ...opened, key: null });
+  }
+  const current = detail && standing(detail.row, detail.summary ? active : owned.get(detail.row.place));
+  const inspect = row => openDetail(row, false);
+  const openProfile = row => openDetail(row, true);
   const tableProps = { owned, busy, onSelect: inspect, onProfile: openProfile };
   return (
     <section className="panel leaderboard" aria-labelledby="leaderboard-title">
@@ -358,10 +386,11 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
         {token && <p>Choose what to share in Account → Username &amp; leaderboard.</p>}
       </div>
       {expanded && <LeaderboardDialog rows={leaders.slice(0, leaderboardSize)} limit={limit} {...tableProps} onClose={() => setExpanded(false)} />}
-      {profile && <FighterProfileDialog row={profile.row} onClose={() => setProfile(null)}
-        rank={<CurrentRank belt={profile.row.belt} stripes={profile.row.stripes} />}
-        score={<ScoreButton row={profile.row} inline onSelect={() => setSelection(profile)} />} />}
-      {selection && <ScoreBreakdown {...selection} onClose={() => setSelection(null)} />}
+      {detail?.profile && <FighterProfileDialog row={current} onClose={() => setDetail(null)}
+        rank={<CurrentRank belt={current.belt} stripes={current.stripes} />}
+        score={<ScoreButton row={current} inline onSelect={() => setDetail({ ...detail, score: true })} />} />}
+      {detail?.score && <ScoreBreakdown row={current} weights={weights}
+        onClose={() => setDetail(detail.profile ? { ...detail, score: false } : null)} />}
     </section>
   );
 }
