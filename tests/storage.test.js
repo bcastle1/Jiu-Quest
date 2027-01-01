@@ -98,6 +98,16 @@ test("local and synced profiles ignore retired match starts without changing sta
   }
 });
 
+test("older outcome weights gain submission speed without changing accuracy or losing a saved zero", () => {
+  values.set("jiuquest:v1", JSON.stringify({ adminSettings: { algorithm: { stepAccuracy: 2 } } }));
+  const state = loadState();
+  assert.equal(state.adminSettings.algorithm.stepAccuracy, 2);
+  assert.equal(state.adminSettings.algorithm.submissionSpeed, 1);
+  state.adminSettings.algorithm.submissionSpeed = 0;
+  assert.ok(saveState(state).ok);
+  assert.equal(loadState().adminSettings.algorithm.submissionSpeed, 0);
+});
+
 test("Gus starts with ten learned techniques, the basic Arena punch and a credited record", () => {
   const { fighters, selectedFighterId, adminSettings: { algorithm } } = loadState();
   const gus = fighters.find(fighter => fighter.id === selectedFighterId);

@@ -22,6 +22,10 @@ In **Admin Console → Arena mode and timers**, choose the **Default Arena mode*
 
 The published default is preselected on each fresh Arena visit. Players can select another mode until they choose their first technique. Resuming or restarting a match keeps the mode the player chose. Modes affect only the time to order the steps.
 
+In **Admin Console → Arena Outcome Weights**, **submissionSpeed** defaults to 1 and ranges from 0 to 2 on this device. A completely correct order earns up to 12 percentage points times this weight, in proportion to the fraction of the original timer left. At 1, submitting in 10 of 30 seconds adds up to 8 points. Before the bonus, timed moves are capped at 100 minus 6 times the weight so a faster answer can still help at high accuracy. The final rate caps at 100%. The exchange history shows the actual increase after rounding.
+
+Incorrect orders and timeouts earn no bonus. Set the weight to 0 to restore the original rates. The setting leaves immediate position changes, opponents, training and leaderboard point values unchanged.
+
 On jiuquest.com, Admin checks the existing access code with the JiuQuest Settings service. In Move availability, set Training, Arena and Insights independently and choose **Publish changes**. Edits stay in the open panel until published. Hiding a move preserves reps, belt progress and match history. Arena eligibility still depends on position, unlocks and the opponent's available responses.
 
 In **Admin Console → Move availability**, choose **Positions** beside a technique. Set **Ending position** for the technique, then choose a different ending under any checked starting position. For example, Rear Takedown can lead to Top mount from Standing and Top side control from Rear clinch control. **Use default** follows the technique's ending. **Keep current position** retains both roles. An explicit choice stays fixed when the technique's default changes.

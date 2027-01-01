@@ -95,7 +95,7 @@ import { Celebration, PromotionHeading } from "./components/ArenaVictory.jsx";
 import { prefersReducedMotion } from "./unreal/matchMoments.js";
 import { introductionCall, promotionCall } from './arena/matchCalls.js';
 import { useMatchAnnouncer } from './audio/useMatchAnnouncer.js';
-import { matchPoints, trainingPoints } from "./arena/bonuses.js";
+import { matchPoints, submissionSpeedLimits, trainingPoints } from "./arena/bonuses.js";
 import { arenaLeaderboardPoints } from "./arena/leaderboardPoints.js";
 import GrapplingStage from "./components/GrapplingStage.jsx";
 import TrainingPlayer from "./components/TrainingPlayer.jsx";
@@ -472,7 +472,7 @@ function App({ account }) {
     if (combat.phase !== 'ordering') return;
     const move = fittingMoves.find(item => item.id === combat.selectedMoveId);
     if (move) return;
-    setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [], orderDeadline: null, secondsLeft: 0 }));
+    setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [], orderDeadline: null, orderDurationMs: 0, secondsLeft: 0 }));
     notify('Arena availability changed. Choose another technique.', 'info');
   }, [fittingMoves, combat.phase, combat.selectedMoveId, notify]);
   const musicTracks = useMemo(() => {
@@ -829,7 +829,8 @@ function App({ account }) {
     }
     notify(`${move.name} selected. Order the steps, then submit.`, "info");
     const secondsLeft = shared.arenaSeconds[arenaMode];
-    const orderDeadline = performance.now() + secondsLeft * 1000;
+    const orderDurationMs = secondsLeft * 1000;
+    const orderDeadline = performance.now() + orderDurationMs;
     setCombat((current) => ({
       ...current,
       active: true,
@@ -837,6 +838,7 @@ function App({ account }) {
       order: shuffle(move.steps),
       secondsLeft,
       orderDeadline,
+      orderDurationMs,
       phase: "ordering",
       greeting: false,
       log: [
@@ -850,6 +852,7 @@ function App({ account }) {
   const submitExchange = action => {
     const turn = {
       action, fighter, belt: beltStatus.belt, settings: store.adminSettings, arenaMoves, unlockedMoves,
+      submittedAt: performance.now(),
       draw: Math.random(), variance: Math.random(), timestamp: Date.now(),
       chanceRoll: action?.successChance != null ? Math.random() : undefined,
     };
@@ -1068,6 +1071,7 @@ function App({ account }) {
             announcer={announcer}
             arenaMode={arenaMode}
             arenaSeconds={shared.arenaSeconds}
+            speedEnabled={store.adminSettings.algorithm.submissionSpeed > 0}
             leaderboardWeights={shared.leaderboardWeights}
             onModeChange={mode => setCombat(current => ({ ...current, arenaMode: mode }))}
             npcs={opponents}
@@ -2042,6 +2046,7 @@ function RivalSyncStatus({ sync }) {
 
 function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken, onExpired }) {
   const [adminMode, setAdminMode] = useState("console");
+  const { maxBonus, baseCap } = submissionSpeedLimits(store.adminSettings.algorithm.submissionSpeed);
   const music = store.adminSettings.music ?? defaultAdminSettings.music;
   const tracks = Array.isArray(music.tracks) && music.tracks.length ? music.tracks : defaultMusicTracks;
 
@@ -2170,15 +2175,22 @@ function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken,
       <PublishMoves shared={shared} />
       <PlayerAdmin token={accountToken} onExpired={onExpired} />
 
-      <div className="panel">
+      <div className="panel arena-weights">
         <h2>Arena Outcome Weights</h2>
+        <p id="submission-speed-help">
+          {maxBonus > 0
+            ? `A perfect order in 10 of 30 seconds adds up to ${Number((maxBonus * 2 / 3).toFixed(1))} percentage points. Timed moves can reach ${Number(baseCap.toFixed(1))}% before the speed bonus and 100% with it.`
+            : "Speed is off. Raise submissionSpeed to reward players who submit a perfect order early."}
+          {" "}These weights apply on this device.
+        </p>
         <div className="slider-grid">
           {Object.entries(store.adminSettings.algorithm).map(([key, value]) => (
             <label key={key}>
               <span>{key}</span>
               <input
                 type="range"
-                min={key === "npcVariance" ? 0 : 0.1}
+                aria-describedby={key === "submissionSpeed" ? "submission-speed-help" : undefined}
+                min={key === "npcVariance" || key === "submissionSpeed" ? 0 : 0.1}
                 max={key === "npcVariance" ? 35 : 2}
                 step={key === "npcVariance" ? 1 : 0.05}
                 value={value}
@@ -2503,6 +2515,7 @@ function createCombatState(npc) {
     order: [],
     secondsLeft: 0,
     orderDeadline: null,
+    orderDurationMs: 0,
     strikesLanded: { fighter: 0, opponent: 0 },
     playerExchanges: 0,
     npcExchanges: 0,
