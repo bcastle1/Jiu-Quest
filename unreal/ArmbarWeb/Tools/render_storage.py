@@ -292,6 +292,9 @@ def install_staged(job: Path, checkout: Path, pairs: list[tuple[Path, Path]]):
         media = ((relative.parent.parent == Path("public/assets") and pattern
                   and pattern.fullmatch(asset.name))
                  or relative.as_posix() == "src/unreal/mountedStudy.json"
+                 or relative.as_posix() == "src/unreal/positionStills.data.js"
+                 or re.fullmatch(r"public/assets/unreal-positions/[a-z0-9-]+/"
+                                 r"(?:base|(?:lead|other)-(?:gi|jacket|pants|belt))\.webp", relative.as_posix())
                  or (relative.parent.as_posix() == "public/assets/study-cast"
                      and re.fullmatch(r"[a-z0-9-]+-[0-9a-f]{12}\.gz\.bin", asset.name)))
         if not os.path.lexists(asset):

@@ -71,6 +71,59 @@ export function prepareOutputDirectory(absoluteDirectory) {
   return false;
 }
 
+export function ensureOutputDir(dir) {
+  if (path.dirname(dir) !== dir) ensureOutputDir(path.dirname(dir));
+  if (!fs.lstatSync(dir, { throwIfNoEntry: false })) fs.mkdirSync(dir);
+  if (!fs.lstatSync(dir).isDirectory()) throw new Error('Unsafe output directory: ' + dir);
+}
+
+// Keep both versions through publication. Undo moves in reverse order without
+// replacing a path that appeared during rollback.
+export function publishStaged(entries) {
+  const undo = [];
+  const exists = file => fs.lstatSync(file, { throwIfNoEntry: false });
+  function move(from, to) {
+    if (exists(to)) throw new Error('Occupied output: ' + to);
+    fs.renameSync(from, to);
+    undo.push([to, from]);
+  }
+  try {
+    for (const { file, previous, fresh } of entries) {
+      if (exists(file)) move(file, previous);
+      move(fresh, file);
+    }
+  } catch (error) {
+    for (const [from, to] of undo.reverse()) {
+      try { if (!exists(to)) fs.renameSync(from, to); }
+      catch { console.warn('Retained output at ' + from); }
+    }
+    throw error;
+  }
+}
+
+// A position can share its output directory with hand-edited layers. Keep any
+// differing versions for review and skip writing identical files altogether.
+export function publishPositionLayers(repo, outputs) {
+  const changed = [];
+  for (const [file, bytes] of outputs) {
+    ensureOutputDir(path.dirname(file));
+    const old = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (old && (!old.isFile() || old.nlink !== 1)) throw new Error('Unsafe layer: ' + file);
+    if (!old || !fs.readFileSync(file).equals(bytes)) changed.push({ file, bytes });
+  }
+  if (!changed.length) return;
+  ensureOutputDir(path.join(repo, 'tmp'));
+  const stage = fs.mkdtempSync(path.join(repo, 'tmp', 'position-layers-'));
+  console.warn('Position layer staging and prior versions: ' + stage);
+  for (const [i, item] of changed.entries()) {
+    item.name = i + '-' + path.basename(item.file);
+    item.fresh = path.join(stage, item.name);
+    item.previous = path.join(stage, 'previous-' + item.name);
+    fs.writeFileSync(item.fresh, item.bytes, { flag: 'wx' });
+  }
+  publishStaged(changed);
+}
+
 function populated(root, output) {
   let entry = root;
   for (const part of path.relative(root, output).split(path.sep)) {

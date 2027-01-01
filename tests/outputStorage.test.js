@@ -5,7 +5,23 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { prepareOutputDirectory, viteOutputStorage, runStorageHelper, storagePython } from '../tools/output_storage.mjs';
+import { prepareOutputDirectory, viteOutputStorage, runStorageHelper, storagePython, publishPositionLayers } from '../tools/output_storage.mjs';
+
+test('position rebuilds keep old layers, unrelated drafts and avoid identical rewrites', (t) => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'jq-layers-'));
+  t.after(() => fs.rmSync(repo, { recursive:true, force:true }));
+  const asset = path.join(repo, 'base.webp'), draft = path.join(repo, 'sketch.webp');
+  fs.writeFileSync(asset, 'private');
+  fs.writeFileSync(draft, 'draft');
+  const layers = new Map([[asset, Buffer.from('rendered')]]);
+  publishPositionLayers(repo, layers);
+  const [job] = fs.readdirSync(path.join(repo, 'tmp'));
+  assert.equal(fs.readFileSync(path.join(repo, 'tmp', job, 'previous-0-base.webp'), 'utf8'), 'private');
+  assert.equal(fs.readFileSync(draft, 'utf8'), 'draft');
+  assert.equal(fs.readFileSync(asset, 'utf8'), 'rendered');
+  publishPositionLayers(repo, layers);
+  assert.deepEqual(fs.readdirSync(path.join(repo, 'tmp')), [job]);
+});
 
 test('Vite prepares only dist and dedicated tmp builds in this checkout', () => {
   const repo = path.join(os.tmpdir(), 'JiuQuest fixture');

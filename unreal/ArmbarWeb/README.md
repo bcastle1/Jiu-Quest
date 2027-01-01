@@ -88,6 +88,8 @@ Raw BGRA frames, private MKVs, geometry, logs and prior jobs stay local. A publi
 
 The mask and shaved-film renderers can also discard exact input copies in the new, one-use project after successful processing. They compare playback against the decompressed, hash-pinned assets on GitHub. They keep altered parts, reusable projects and every raw capture.
 
+The standing builders keep intermediate fitted plates in memory and skip writing identical preset images. The head and position builders preserve prior versions when publishing. Look for the recovery folder printed by the Node tools or the private render folder printed by the Python position builder. They leave unrelated layers and unfinished jobs alone.
+
 ### Automatic build cleanup on Windows
 
 - Unreal 5.9 starts a temporary helper in the ArmbarWeb prebuild step. It waits for UnrealBuildTool to exit successfully. The web packaging script waits for the outer build to complete. Both check project source, configuration and project descriptor against the same GitHub main commit before and after the build. Look for the result in `Local/BuildCleanup-*.log`.
