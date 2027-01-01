@@ -78,9 +78,9 @@ async function staticSite() {
   return `http://127.0.0.1:${server.address().port}`;
 }
 
-async function open(options, { abortClips = false } = {}) {
+async function open(options, { abortClips = false, arena } = {}) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
-  await enableFullCurriculum(context);
+  await enableFullCurriculum(context, { arena });
   if (!quietUnity) await seedRivalStance(context);
   page = await context.newPage();
   // Chromium can deliver an aborted request's console message after Retry is enabled.
@@ -120,7 +120,9 @@ async function open(options, { abortClips = false } = {}) {
 // to win with a white-belt starter now and then. Math.random is seeded so the
 // run repeats.
 async function seededFight(move, options = { viewport: { width: 1440, height: 900 } }) {
-  const fight = await open(options);
+  // Both sides need to win with each starter. Offer that starter to both
+  // athletes instead of waiting for the rival to pick it from the full roster.
+  const fight = await open(options, { arena: move.type === 'basic' ? [move.id] : undefined });
   const progress = { 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50, 'trap-roll-escape': 50, [move.id]: 50 };
   await fight.addInitScript(({ key, value }) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem(key, value); } }, {
     key: 'jiuquest:v1', value: JSON.stringify({ selectedFighterId: 'clipper',
@@ -174,6 +176,18 @@ async function illustratedTechnique(scope, move, winner = 'fighter') {
 }
 
 async function settledArenaPosition(move, winner) {
+  const strike = { 'basic-punch': 'right-rib-punch', 'basic-kick': 'front-kick' }[move.id];
+  if (strike) {
+    const film = techniqueStage(page, MAT);
+    await film.locator('canvas.study-cast-canvas[data-ready="true"][data-setting="indoor-dojo"]').waitFor();
+    assert.equal(await film.getAttribute('data-performer'), winner);
+    assert.equal(await film.getAttribute('data-move'), unrealClipMoveId(move.id));
+    const video = new URL(await film.locator('video').getAttribute('src'), page.url());
+    assert.equal(video.pathname, `/assets/unreal-studies/${strike}-${winner}.mp4`);
+    assert.equal(await page.locator('.arena-outcome').getAttribute('data-end-position'), 'standing');
+    assert.equal(await page.locator(MAT + ' .unity-stage').count(), 0);
+    return;
+  }
   const start = createArenaState(move.starts[0], winner);
   const expected = getArenaSnapshot(resolveArenaOutcome(start, move, winner));
   const stage = page.locator(`${MAT} .grappling-snapshot-stage[data-ready="ready"]`);
@@ -425,6 +439,7 @@ try {
     });
     assert.equal(new URL(page.url()).search, '');
     await fight.close();
+    console.log('Arena playback passed for both winners:', move.id);
     checks.push(move.name + ' shows the resulting position for either winner on the default Arena route.');
   }
   for (const moveId of ready) {
@@ -571,6 +586,7 @@ try {
     });
     assert.equal(new URL(page.url()).search, preview, 'the preview retains the configured engine');
     await fight.close();
+    console.log('Arena fallback passed for both winners:', moveId);
     checks.push(`Training does not list ${move.name}. In the Arena, the wins with it by the player and by the rival (${seen.headlines.join('; ')}) show the ${unity ? 'Unity stage' : 'position picture'} and no clip.`);
   }
   report.techniqueClips.shown = shown;

@@ -399,8 +399,10 @@ async function exchange(page, move, unity, own = true, setup) {
   await outcome.waitFor();
   const headline = flat(await outcome.locator('span').first().innerText());
   const performer = (await outcome.getAttribute('class')).includes('success') ? 'fighter' : 'opponent';
-  // The technique that won: the one whose exact name ends the headline.
-  const technique = allMoves.find((item) => headline.endsWith(` executes ${flat(item.name)}`) || headline.endsWith(` with ${flat(item.name)}`));
+  // A strike in the opening exchange also reports the first hit of three.
+  const technique = allMoves.find(item => headline.endsWith(` executes ${flat(item.name)}`)
+    || headline.endsWith(` with ${flat(item.name)}`)
+    || (item.category === 'strike' && headline.endsWith(` lands ${flat(item.name)} (1/3)`)));
   return { headline, performer, technique, won: technique === move, stanceBox, unityMark };
 }
 
