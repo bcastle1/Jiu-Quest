@@ -532,25 +532,6 @@
   color: var(--gold-strong);
 }
 
-.app-shell .showcase-card {
-  border-color: var(--line);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
-  transition: transform 160ms ease, border-color 160ms ease;
-}
-
-.app-shell .showcase-card:hover {
-  border-color: rgba(232, 194, 122, 0.55);
-  transform: translateY(-2px);
-}
-
-.app-shell .showcase-card figcaption {
-  font-family: var(--display);
-  font-size: 0.95rem;
-  font-weight: 600 !important;
-  letter-spacing: 0.08em !important;
-  text-transform: uppercase;
-}
-
 .app-shell .plus-box {
   border-color: var(--line-cool);
   color: var(--gold);
@@ -975,7 +956,6 @@
 @media (prefers-reduced-motion: reduce) {
   .app-shell .primary-button,
   .app-shell .danger-button,
-  .app-shell .showcase-card,
   .app-shell .fighter-slot,
   .app-shell .quest-row,
   .app-shell .move-row {
@@ -984,7 +964,6 @@
 
   .app-shell .primary-button:not(:disabled):hover,
   .app-shell .danger-button:not(:disabled):hover,
-  .app-shell .showcase-card:hover,
   .app-shell .fighter-slot:hover,
   .app-shell .quest-row:hover,
   .app-shell .move-row:hover {

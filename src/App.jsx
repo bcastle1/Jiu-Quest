@@ -118,7 +118,6 @@ import { emblemAssets, patchEdge } from './unreal/athlete.js';
 import { selectedAthleteSkinTone, skinTones } from './unreal/athleteSkin.js';
 import { classicFacialHair } from './unreal/facialHair.js';
 import { athleteFace } from './unreal/athleteHeadOptions.js';
-import showcaseFighters from './showcaseCards.data.js';
 import unrealStancePictures from './unreal/stancePictures.data.js';
 import StanceCard from './components/StanceCard.jsx';
 import { standingMediaUrl } from './unreal/standingMedia.js';
@@ -1456,14 +1455,6 @@ function Dashboard({
         </div>
         {account.enabled && <Leaderboard key={account.profileRevision} token={account.token} fighters={fighters}
           username={account.user?.username} syncStatus={account.queue?.version} version={settingsVersion} />}
-        <div className="showcase-strip" aria-label="Example JiuQuest fighter styles">
-          {showcaseFighters.map((item) => (
-            <figure className="showcase-card" key={item.id}>
-              <img src={item.src} alt={`${item.label} fighter style`} width={item.width} height={item.height} loading="lazy" decoding="async" />
-              <figcaption>{item.label}</figcaption>
-            </figure>
-          ))}
-        </div>
       </section>
 
       <aside className="quest-rail">

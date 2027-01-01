@@ -486,57 +486,6 @@ main {
     linear-gradient(90deg, rgba(5, 7, 13, 0.48), transparent 25%, transparent 70%, rgba(5, 7, 13, 0.54));
 }
 
-.showcase-strip {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-.showcase-card {
-  position: relative;
-  margin: 0;
-  min-height: 12rem;
-  overflow: hidden;
-  border: 1px solid rgba(139, 92, 255, 0.22);
-  border-radius: var(--radius);
-  background: rgba(7, 13, 24, 0.76);
-  box-shadow: 0 0.9rem 1.8rem rgba(0, 0, 0, 0.24);
-}
-
-.showcase-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, transparent 38%, rgba(4, 8, 14, 0.82)),
-    radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.16), transparent 42%);
-  pointer-events: none;
-}
-
-.showcase-card img {
-  width: 100%;
-  height: 100%;
-  min-height: inherit;
-  object-fit: cover;
-  object-position: center 24%;
-  filter: saturate(1.08) contrast(1.05);
-  transform: scale(1.01);
-}
-
-.showcase-card figcaption {
-  position: absolute;
-  left: 0.62rem;
-  right: 0.62rem;
-  bottom: 0.62rem;
-  z-index: 2;
-  color: var(--text);
-  font-size: 0.76rem;
-  font-weight: 400;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  text-shadow: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.7);
-}
-
 .quest-rail {
   display: grid;
   align-self: start;
@@ -4455,10 +4404,6 @@ input[type="range"] {
     grid-template-columns: minmax(16rem, 22rem) 1fr;
   }
 
-  .showcase-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .quest-rail,
   .test-panel {
     grid-column: span 2;
@@ -4479,13 +4424,6 @@ input[type="range"] {
 
   .arena-panel {
     grid-row: auto;
-  }
-}
-
-@media (max-width: 1500px) {
-
-  .showcase-card {
-    min-height: 10rem;
   }
 }
 
@@ -4543,10 +4481,6 @@ input[type="range"] {
 
   .hero-stage {
     min-height: 34rem;
-  }
-
-  .showcase-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .form-grid,
@@ -5154,26 +5088,6 @@ main {
   white-space: nowrap;
 }
 
-.showcase-strip {
-  gap: 0.65rem;
-}
-
-.showcase-card {
-  min-height: 10.5rem;
-  border-color: rgba(148, 163, 184, 0.16);
-  background: rgba(12, 18, 25, 0.74);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
-}
-
-.showcase-card::after {
-  background: linear-gradient(180deg, transparent 44%, rgba(8, 12, 17, 0.84));
-}
-
-.showcase-card figcaption {
-  font-size: 0.72rem;
-  text-transform: none;
-}
-
 .xp-chip,
 .clock-pill,
 .rep-count,
@@ -5544,8 +5458,7 @@ main {
     min-height: 26rem;
   }
 
-  .hero-metrics,
-  .showcase-strip {
+  .hero-metrics {
     grid-template-columns: 1fr;
   }
 
@@ -6070,19 +5983,6 @@ main {
 .round-core em {
   color: var(--muted);
   text-transform: none;
-}
-
-.showcase-strip {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-.showcase-card {
-  min-height: 8rem;
-  box-shadow: none;
-}
-
-.showcase-card figcaption {
-  font-size: 0.68rem;
 }
 
 .stat {
@@ -6759,14 +6659,6 @@ main {
   .test-panel {
     position: static;
   }
-
-  .showcase-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .showcase-card {
-    min-height: 8rem;
-  }
 }
 
 @media (max-width: 760px) {
@@ -7053,14 +6945,6 @@ main {
 
   .hero-metrics em {
     font-size: 0.86rem;
-  }
-
-  .showcase-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .showcase-card {
-    min-height: 7.5rem;
   }
 
   .fighter-slots {

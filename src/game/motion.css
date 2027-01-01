@@ -18,7 +18,6 @@
 .app-shell.jq-game .step-line,
 .app-shell.jq-game .progress-row,
 .app-shell.jq-game .stat,
-.app-shell.jq-game .showcase-card,
 .app-shell.jq-game .position-lab-option {
   transition: none;
 }
@@ -28,7 +27,6 @@
 .app-shell.jq-game .move-row:hover,
 .app-shell.jq-game .quest-row:hover,
 .app-shell.jq-game .fighter-slot:hover,
-.app-shell.jq-game .showcase-card:hover,
 .app-shell.jq-game .combat-group button:not(:disabled):hover,
 .app-shell.jq-game .primary-button:not(:disabled):hover,
 .app-shell.jq-game .danger-button:not(:disabled):hover {
@@ -180,8 +178,7 @@
   .app-shell.jq-game .save-retry,
   .app-shell.jq-game .corner-admin,
   .app-shell.jq-game .slot-delete,
-  .app-shell.jq-game .app-feedback button,
-  .app-shell.jq-game .showcase-card {
+  .app-shell.jq-game .app-feedback button {
     transition: none;
     transform: none;
   }

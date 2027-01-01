@@ -311,10 +311,7 @@ try {
     const nav = await page.locator('.bottom-nav').boundingBox();
     const visibleBottom = width === 390 ? nav.y : page.viewportSize().height;
     assert.ok(first.y >= 0 && first.y + first.height <= visibleBottom, 'First standing is visible before scrolling');
-    const panel = await board.boundingBox();
-    const cards = await page.locator('.showcase-strip').boundingBox();
-    const gap = cards.y - (panel.y + panel.height);
-    assert.ok(gap >= 0 && gap < 24, 'Fighter cards sit directly below the leaderboard');
+    assert.equal(await page.locator('.showcase-strip, .showcase-card').count(), 0);
     // Check narrow phones and desktops where the quest panel takes a third column.
     await page.setViewportSize({ width: width === 390 ? 360 : 1440, height: 800 });
     assert.ok(await top.locator('.leaderboard-score').evaluateAll(scores => scores.every(score => {
