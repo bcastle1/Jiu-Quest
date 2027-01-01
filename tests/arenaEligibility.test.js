@@ -15,7 +15,7 @@ const roles = [
     'guillotine-choke', 'standing-headlock-defense', 'haymaker-defense', 'guillotine-defense',
     'standing-armlock', 'hip-toss', 'rear-takedown',
   ]],
-  ['kneeling', 'kneeling', ['basic-punch', 'basic-tackle']],
+  ['kneeling', 'kneeling', ['basic-tackle']],
   ['clinch', 'clinch', [
     'leg-hook-takedown', 'body-fold-takedown', 'pull-guard', 'guillotine-choke', 'guillotine-defense',
   ]],

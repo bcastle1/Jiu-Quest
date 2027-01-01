@@ -71,9 +71,10 @@ test('Guillotine Defense places the partner in the hold and stays distinct from 
 });
 
 test('alternate starts and general defense keep the applicable posture without modifying match state', () => {
-  for (const move of ['basic-tackle', 'basic-punch', 'protect-position']) {
+  for (const move of ['basic-tackle', 'protect-position']) {
     assert.equal(getArenaSnapshot(techniqueReference(move, 'opponent', 'kneeling')).key, 'kneeling');
   }
+  assert.equal(getArenaSnapshot(techniqueReference('basic-punch', 'opponent', 'kneeling')).key, 'standing');
   const settled = Object.freeze({ ...createArenaState('back-defending'), round: 4 });
   for (const slug of ['protect-position', 'unknown', '__proto__', undefined]) {
     assert.deepEqual(techniqueReference(slug, 'opponent', settled), createArenaState('back-defending'));

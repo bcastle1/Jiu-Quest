@@ -37,6 +37,13 @@ export function isArenaClipStart(move, position) {
     || Boolean(move.lessonStarts && !move.lessonStarts.includes(position));
 }
 
+// A third hit has its own ending. A kick uses just the fall, never the punch.
+export function arenaStrikeSlug({ move, startedFrom, knockdown }) {
+  if (startedFrom !== 'standing' || move?.category !== 'strike') return null;
+  if (move.id === 'basic-punch') return knockdown ? 'right-rib-knockdown' : 'right-rib-punch';
+  return knockdown ? 'strike-knockdown' : null;
+}
+
 // The result records the actual start from the winner's perspective.
 export function resolveArenaClipPlayback(result) {
   if (result?.animationSucceeded !== true || typeof result.actorIsPlayer !== 'boolean') return null;

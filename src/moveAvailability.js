@@ -44,9 +44,15 @@ export function configuredArenaMoves(moves, arenaStarts, arenaEnds) {
   });
 }
 
+// The standing punch has an Arena animation but no paired Training lesson.
+export function hasArenaAnimation(move) {
+  return move.id === 'basic-punch' || hasRotoEdgeAnimation(move);
+}
+
 export function isMoveVisible(availability, move, surface) {
   const value = availability?.[move.id]?.[surface];
-  return typeof value === 'boolean' ? value : hasRotoEdgeAnimation(move);
+  if (typeof value === 'boolean') return value;
+  return surface === 'arena' ? hasArenaAnimation(move) : hasRotoEdgeAnimation(move);
 }
 
 // Publish only differences from the curriculum so new moves retain their defaults.

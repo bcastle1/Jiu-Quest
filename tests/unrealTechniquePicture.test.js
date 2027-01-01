@@ -495,7 +495,7 @@ test('Training and the Arena hand the stage the clip id beside the engine move i
   assert.match(arena, /import \{ resolveArenaClipPlayback \} from "\.\.\/unreal\/techniqueIds\.js";/);
   assert.match(arena, /const unityPlayback = clipPlayback \? resolveArenaUnityPlayback\(combat\.result\) : null;/);
   assert.match(arena, /const clipPlayback = resolveArenaClipPlayback\(combat\.result\);/);
-  assert.match(arena, /<GrapplingStage\s+idleStanding=\{idleStanding\}\s+moveId=\{unityPlayback\?\.moveId\}\s+performerSide=\{unityPlayback\?\.performerSide\}\s+clipMoveId=\{clipPlayback && !needsPinSnapshot \? clipPlayback\.clipMoveId : null\}\s+clipPerformerSide=\{clipPlayback\?\.performerSide\}\s+moveLabel=\{combat\.result\?\.techniqueName\}\s+signal=\{combat\.result\?\.animationSignal\}/);
+  assert.match(arena, /<GrapplingStage\s+idleStanding=\{idleStanding\}\s+moveId=\{unityPlayback\?\.moveId\}\s+performerSide=\{unityPlayback\?\.performerSide\}\s+clipMoveId=\{clipPlayback && !needsPinSnapshot \? clipPlayback\.clipMoveId : null\}\s+clipPerformerSide=\{clipPlayback\?\.performerSide\}\s+trainingClip=\{arenaStrikeClip\(combat\.result, clipPlayback\)\}\s+moveLabel=\{combat\.result\?\.techniqueName\}\s+signal=\{combat\.result\?\.animationSignal\}/);
 });
 
 test('the Leg Hook Takedown lesson plays its own Unreal preview and preserves explicit renderer choices', () => {

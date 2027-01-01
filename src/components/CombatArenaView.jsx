@@ -7,7 +7,7 @@ import { defaultLeaderboardWeights } from '../leaderboardWeights.js';
 import { beltLabels } from "../data/curriculum.js";
 import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
-import { gameplayClipViews, usesIllustrations } from '../unreal/gameplayClips.js';
+import { arenaStrikeClip, gameplayClipViews, usesIllustrations } from '../unreal/gameplayClips.js';
 import ArenaVictory from "./ArenaVictory.jsx";
 import ArenaPointsDialog from './ArenaPointsDialog.jsx';
 import GrapplingSnapshotStage from "./GrapplingSnapshotStage.jsx";
@@ -46,15 +46,16 @@ function requiredPosition(move, position) {
 }
 
 // The visible name beside each portrait also identifies it to screen readers.
-function AthleteScore({ athlete, belt, stripes = 0, reverse = false }) {
+function AthleteScore({ athlete, belt, stripes = 0, strikes = 0, reverse = false }) {
   return (
-    <div className={reverse ? "fighter-card reverse has-portrait" : "fighter-card has-portrait"}>
+    <div data-strikes-landed={strikes} className={reverse ? "fighter-card reverse has-portrait" : "fighter-card has-portrait"}>
       <span className="mini-portrait" aria-hidden="true">
         <UnrealAthlete fighter={athlete} belt={belt} stripes={stripes} />
       </span>
       <span>
         <strong>{athlete.name}</strong>
         <small>{beltLabels[belt] ?? belt}{stripes ? ` · ${stripes} stripe${stripes === 1 ? "" : "s"}` : ""}</small>
+        <small className="strike-count" aria-label={`${athlete.name} landed ${strikes} of 3 strikes`}>Strikes {strikes}/3</small>
       </span>
     </div>
   );
@@ -143,6 +144,10 @@ export default function CombatArenaView({
   function moveHint(move) {
     const edge = fittingRoutes.find(route => route.move === move);
     if (move.isSubmission) return 'Submission · Win by tap' + (move.arenaEnd ? ' · ' + getArenaPositionLabel(edge.position) : '');
+    if (move.category === 'strike' && position === 'standing') {
+      if (combat.strikesLanded?.fighter === 2) return 'Next hit knocks them down';
+      if (!move.arenaEnd) return 'Strike · Third hit knocks them down';
+    }
     const action = edge.threat ? 'Against ' + edge.threat.name : move.category;
     const destination = edge.position === position ? 'Hold position' : getArenaPositionLabel(edge.position);
     return action + ' → ' + destination;
@@ -171,10 +176,10 @@ export default function CombatArenaView({
   const clipPlayback = resolveArenaClipPlayback(combat.result);
   const unityPlayback = clipPlayback ? resolveArenaUnityPlayback(combat.result) : null;
   const settledPosition = combat.result && (canChoose || isOrdering) ? positionLabel : null;
-  const pinCorrection = needsControlPose(combat.result?.move);
+  const pinCorrection = !combat.result?.knockdown && needsControlPose(combat.result?.move);
   const needsPinSnapshot = settledPosition && pinCorrection;
   const idleStanding = combat.position === 'standing' && (!combat.result || tied
-    || combat.result.move?.id === 'arena-stand-up' || Boolean(settledPosition && combat.result.move?.arenaEnd));
+    || combat.result.move?.id === 'arena-stand-up' || Boolean(settledPosition && (combat.result.move?.arenaEnd || combat.result.move?.category === 'strike')));
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
   const greeting = combat.greeting === true && idleStanding;
@@ -323,6 +328,7 @@ export default function CombatArenaView({
       order: [],
       secondsLeft: 0,
       orderDeadline: null,
+      strikesLanded: { fighter: 0, opponent: 0 },
       playerExchanges: 0,
       npcExchanges: 0,
       result: null,
@@ -424,7 +430,7 @@ export default function CombatArenaView({
 
         <div className="panel arena-panel">
           <div className="arena-top" aria-label="Match scoreboard">
-            <AthleteScore athlete={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} />
+            <AthleteScore athlete={fighter} strikes={combat.strikesLanded?.fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} />
             <div className="round-core">
               <span>{isFinished ? "Match over" : `Exchange ${combat.round}`}</span>
               <strong key={`${combat.playerExchanges ?? 0}-${combat.npcExchanges ?? 0}`} aria-label={`${fighter.name}: ${combat.playerExchanges ?? 0} exchanges. ${opponent.name}: ${combat.npcExchanges ?? 0} exchanges.`}>
@@ -432,7 +438,7 @@ export default function CombatArenaView({
               </strong>
               <small>Exchanges won</small>
             </div>
-            <AthleteScore athlete={opponent} belt={opponent.belt} stripes={opponent.stripes} reverse />
+            <AthleteScore athlete={opponent} strikes={combat.strikesLanded?.opponent} belt={opponent.belt} stripes={opponent.stripes} reverse />
           </div>
 
           <div ref={matRef} className={`mat-window cinematic-mode ${combat.result ? "result-mode" : ""}`}>
@@ -466,6 +472,7 @@ export default function CombatArenaView({
                 performerSide={unityPlayback?.performerSide}
                 clipMoveId={clipPlayback && !needsPinSnapshot ? clipPlayback.clipMoveId : null}
                 clipPerformerSide={clipPlayback?.performerSide}
+                trainingClip={arenaStrikeClip(combat.result, clipPlayback)}
                 moveLabel={combat.result?.techniqueName}
                 signal={combat.result?.animationSignal}
                 momentId={momentId}
@@ -585,6 +592,9 @@ export default function CombatArenaView({
           <div className="combat-moves">
             <div className="combat-group">
               <h3>Available from this position · {techniques.length}</h3>
+              {position === 'standing' && techniques.some(move => move.category === 'strike') && (
+                <p className="arena-help">A takedown against a strike gets a 50% bonus, up to 100%.</p>
+              )}
               {rotoEdgeFirst(techniques).map((move) => renderTechnique(move, true))}
               {techniques.some(move => move.type === 'position' && !move.voluntary) && (
                 <p className="arena-help">An Arena basic plays immediately when you choose it.</p>

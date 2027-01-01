@@ -3,21 +3,21 @@ import ArenaMap from './ArenaMap.jsx';
 import ArenaPositionEditor, { endingLabel } from './ArenaPositionEditor.jsx';
 import { Search, Video, VideoOff } from 'lucide-react';
 import { allMoves, BELTS, beltColors, beltLabels } from '../data/curriculum.js';
-import { splitByAnimation } from '../data/rotoEdge.js';
-import { hasRotoEdgeAnimation, moveSurfaces, isMoveVisible } from '../moveAvailability.js';
+import { hasArenaAnimation, hasRotoEdgeAnimation, moveSurfaces, isMoveVisible } from '../moveAvailability.js';
 import '../game/moveAvailability.css';
 
 const surfaceLabels = { training: 'Training', arena: 'Arena', insights: 'Insights' };
-const { animated: animatedMoves, other: otherMoves } = splitByAnimation(allMoves);
+const animatedMoves = allMoves.filter(hasArenaAnimation);
+const otherMoves = allMoves.filter(move => !hasArenaAnimation(move));
 const adminMoves = [...animatedMoves, ...otherMoves];
 
 function AnimationBadge({ move }) {
-  const animated = hasRotoEdgeAnimation(move);
+  const animated = hasArenaAnimation(move);
   const Icon = animated ? Video : VideoOff;
   return (
     <span className="move-animation" data-animated={animated}>
       <Icon size={15} aria-hidden="true" />
-      {animated ? 'Animated' : 'No animation'}
+      {hasRotoEdgeAnimation(move) ? 'Animated' : animated ? 'Arena film' : 'No animation'}
     </span>
   );
 }
@@ -31,7 +31,7 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
   const query = search.trim().toLowerCase().replace(/\s+/g, ' ');
   const matches = adminMoves.filter((move) => {
     if (group && group !== move.belt) return false;
-    if (animation && hasRotoEdgeAnimation(move) !== (animation === 'animated')) return false;
+    if (animation && hasArenaAnimation(move) !== (animation === 'animated')) return false;
     return [move.name, move.id, move.category].some((field) =>
       field?.toLowerCase().replace(/\s+/g, ' ').includes(query),
     );
@@ -45,7 +45,7 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
           <h2 id="move-availability-title">Move availability</h2>
           <span><strong>{animatedMoves.length} with animation</strong> · {otherMoves.length} without</span>
         </div>
-        <p>Only animated moves are on by default. Use Positions to choose where each Arena move can start and where it ends on success. Changes apply to both fighters. Training and unlock rules stay the same.</p>
+        <p>Moves with Training films are on by default in all three areas. The standing punch is on by default only in Arena. Use Positions to choose where each Arena move starts and ends for both fighters.</p>
       </div>
       <div className="availability-filters">
         <label>

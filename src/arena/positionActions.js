@@ -115,9 +115,10 @@ export function arenaRoutes(current, side, arenaMoves, {
       if (threat && canExecuteArenaMove(move, current, side, threat)) append(move, threat);
     }
   }
-  // Fighters who have only unlocked ground techniques can still enter from
-  // standing. Use the existing basic to reach guard through a real exchange.
-  const groundOnlyStart = side === 'fighter' && from === 'standing' && !routes.length
+  // A starter strike still leaves a ground specialist without a grappling
+  // entry. Keep Drag to Guard until a standing technique fills that gap.
+  const groundOnlyStart = side === 'fighter' && from === 'standing'
+    && routes.every(route => route.move.category === 'strike')
     && unlockedMoves.some(move => arenaMoves.includes(move) && !startsFrom(move, 'standing'));
   // A standing player can always try the basic pass alongside learned passes.
   const continuing = current.active && current.round > 1;

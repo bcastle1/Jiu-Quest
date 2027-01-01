@@ -73,6 +73,15 @@ export const positionLabels = {
   "back-defending": "Defending Back Control",
 };
 
+const punchSteps = [
+  { runs: [{ text: 'Clench your fist', bold: true }] },
+  { runs: [
+    { text: 'Throw your right hand at the ribs, ' },
+    { text: 'punching through your target', bold: true },
+    { text: ' by aiming a few inches past it.' },
+  ] },
+];
+
 export const starterMoves = [
   {
     id: 'protect-position', name: 'Protect Your Position', belt: 'white',
@@ -91,15 +100,16 @@ export const starterMoves = [
     category: "strike",
     type: "basic",
     phase: "Range Finder",
-    starts: ["standing", "kneeling"],
+    starts: ["standing"],
     good: ["standing"],
     poor: ["guard-bottom", "mount-bottom", "back-control"],
     endsIn: "standing",
-    weight: 36,
+    weight: 72,
     isSubmission: false,
-    steps: ["Clench your fist", "Drive from your stance", "Swing through the target"],
-    scenario: "A low-value strike used only to keep space or interrupt pressure before chaining to grappling.",
-    description: "Fast, simple, and always available, but the system rewards technical jiu-jitsu over trading punches.",
+    stepDetails: punchSteps,
+    steps: punchSteps.map(step => step.runs.map(run => run.text).join('')),
+    scenario: "Keep your left hand up and land a right to the ribs.",
+    description: "Three landed strikes from standing knock your opponent down into open guard. A takedown against a strike gets a 50% bonus.",
   },
   {
     id: "basic-kick",

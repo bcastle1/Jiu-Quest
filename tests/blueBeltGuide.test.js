@@ -114,7 +114,11 @@ test('safe rich text renders the original emphasis for learning and shuffled seq
   assert.deepEqual(stepRuns(technique, [...technique.steps].reverse().at(-1)), technique.stepDetails[0].runs);
   const escaped = renderToStaticMarkup(createElement(RichText, { runs: [{ text: '<img src=x onerror=alert(1)>', bold: true }] }));
   assert.equal(escaped, '<strong>&lt;img src=x onerror=alert(1)&gt;</strong>');
-  assert.equal(renderToStaticMarkup(createElement(TechniqueStep, { move: move('basic-punch'), step: 'Clench your fist' })), 'Clench your fist');
+  const punch = move('basic-punch');
+  assert.deepEqual(punch.steps.map(step => renderToStaticMarkup(createElement(TechniqueStep, { move: punch, step }))), [
+    '<strong>Clench your fist</strong>',
+    'Throw your right hand at the ribs, <strong>punching through your target</strong> by aiming a few inches past it.',
+  ]);
 });
 
 test('each technique appears exactly once under the performing player starting position', () => {
