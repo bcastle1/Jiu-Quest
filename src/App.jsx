@@ -1775,7 +1775,7 @@ function Training({
           <div className="step-scroll">
             {selectedMove.steps.map((step, index) => (
               <div key={`${selectedMove.id}-${index}`} className="step-line">
-                <span>{selectedMove.stepDetails?.[index] ? <RichText runs={selectedMove.stepDetails[index].labelRuns} /> : index + 1}</span>
+                <span>{selectedMove.stepDetails?.[index]?.labelRuns ? <RichText runs={selectedMove.stepDetails[index].labelRuns} /> : index + 1}</span>
                 <p><TechniqueStep move={selectedMove} step={step} /></p>
               </div>
             ))}

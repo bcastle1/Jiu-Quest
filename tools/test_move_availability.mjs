@@ -694,6 +694,7 @@ async function checkAvailability() {
   await page.locator('.belt-tabs [data-belt="white"]').click();
   await page.locator('.move-row').getByText(punch).click();
   await page.locator('.technique-head').getByText(punch).waitFor();
+  assert.deepEqual(await page.locator('.step-line > span').allTextContents(), ['1', '2']);
 
   const phone = await device(true);
   await phone.go('Arena');
