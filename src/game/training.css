@@ -333,9 +333,10 @@ body:has(.training-animation-card[data-size="fullscreen"]) { overflow: hidden; }
 .app-shell.jq-game .step-line p strong { color: #f2f5f8; }
 
 /* Proficiency Test. */
+/* Bound the belt column so the portrait cannot displace the test controls in WebKit. */
 .app-shell.jq-game .test-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 9rem;
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   gap: .5rem;
 }
@@ -544,6 +545,7 @@ body:has(.training-animation-card[data-size="fullscreen"]) { overflow: hidden; }
   .app-shell.jq-game .training-grid .progress-orb small { font-size: .73rem; }
   .app-shell.jq-game .training-grid .test-panel {
     align-self: stretch;
+    grid-template-columns: minmax(0, 1fr) 6rem;
     grid-template-rows: auto minmax(0, 1fr) auto auto;
     min-height: 11.5rem;
     gap: .3rem;
@@ -645,7 +647,10 @@ body:has(.training-animation-card[data-size="fullscreen"]) { overflow: hidden; }
     grid-column: 2;
     grid-row: 1;
   }
-  .app-shell.jq-game .training-grid .test-panel:has(.result-card) { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .app-shell.jq-game .training-grid .test-panel:has(.result-card) {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
   .app-shell.jq-game .test-panel:has(.result-card) > .result-live { grid-column: 1; grid-row: 1; }
   .app-shell.jq-game .test-panel .result-card { padding: .2rem .4rem; }
   .app-shell.jq-game .test-panel .result-card strong { font-size: 1.1rem; }
