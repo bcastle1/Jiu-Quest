@@ -58,7 +58,7 @@ import { cloudRoster, editFighter, matchFighterToUsername, renameActiveFighter }
 import { usernameHint, usernamePattern } from './playerUsername.js';
 import { hasRotoEdgeAnimation, rotoEdgeFirst } from './data/rotoEdge.js';
 import { linkedPage } from './data/definitionDemos.js';
-import { isMoveVisible, preferredTechnique } from './moveAvailability.js';
+import { configuredArenaMoves, isMoveVisible, preferredTechnique } from './moveAvailability.js';
 import { clampStripes, MAX_STRIPES, promotionAwards, promotionChallenge } from './beltProgress.js';
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
 import { useSharedRivals } from './useSharedRivals.js';
@@ -345,6 +345,7 @@ function App({ account }) {
   }, []);
   const shared = useMoveAvailability(adminToken, renewAdmin, view === 'combat');
   const availability = shared.snapshot?.availability;
+  const arenaStarts = shared.snapshot?.arenaStarts;
   const { nameFilter } = shared;
   const store = useMemo(() => moderatedRoster(savedStore, nameFilter), [savedStore, nameFilter]);
   const rivalSync = useSharedRivals(shared, store.npcs);
@@ -364,10 +365,10 @@ function App({ account }) {
     const forPage = surface => availability ? allMoves.filter(move => isMoveVisible(availability, move, surface)) : [];
     return {
       training: rotoEdgeFirst(forPage('training')),
-      arena: forPage('arena'),
+      arena: configuredArenaMoves(forPage('arena'), arenaStarts),
       insights: rotoEdgeFirst(forPage('insights')),
     };
-  }, [availability]);
+  }, [availability, arenaStarts]);
   const { training: trainingMoves, arena: arenaMoves, insights: insightsMoves } = visibleMoves;
   const [trainingSession, setTrainingSession] = useState(null);
   const [promotions, setPromotions] = useState([]);
@@ -377,6 +378,7 @@ function App({ account }) {
   const selectedMove = preferredTechnique(trainingMoves, linkedMove?.id ?? lastMove?.id ?? 'rear-naked-choke', lastMove?.belt ?? 'blue');
   const selectedBelt = selectedMove?.belt;
   const selectedMoveId = selectedMove?.id;
+  const selectedInArena = arenaMoves.some(move => move.id === selectedMoveId);
   const trainingBelts = BELTS.filter(belt => trainingMoves.some(move => move.belt === belt));
   const beltMoves = trainingMoves.filter(move => move.belt === selectedBelt);
   const selectMove = move => {
@@ -465,7 +467,7 @@ function App({ account }) {
     if (combat.phase !== 'ordering') return;
     const move = fittingMoves.find(item => item.id === combat.selectedMoveId);
     if (move) return;
-    setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [] }));
+    setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [], orderDeadline: null, secondsLeft: 0 }));
     notify('Arena availability changed. Choose another technique.', 'info');
   }, [fittingMoves, combat.phase, combat.selectedMoveId, notify]);
   const musicTracks = useMemo(() => {
@@ -736,7 +738,7 @@ function App({ account }) {
       }
       setTrainingResult({
         tone: "success",
-        title: next === 5 && arenaMoves.includes(selectedMove) && selectedMove.type !== 'basic' ? "Technique unlocked for combat." : "Clean rep logged.",
+        title: next === 5 && selectedInArena && selectedMove.type !== 'basic' ? "Technique unlocked for combat." : "Clean rep logged.",
         message: `${selectedMove.name} is now ${next}/50.`,
       });
       setTrainingOrder(shuffle(selectedMove.steps));
@@ -1035,7 +1037,7 @@ function App({ account }) {
           <Training
             fromDefinitions={trainingLink}
             trainingBelts={trainingBelts}
-            arenaEnabled={arenaMoves.includes(selectedMove)}
+            arenaEnabled={selectedInArena}
             fighter={fighter}
             opponent={selectedOpponent}
             beltStatus={beltStatus}
@@ -1071,7 +1073,7 @@ function App({ account }) {
             unlockedMoves={unlockedMoves}
             fittingRoutes={fittingRoutes}
             canStartMatch={canStartMatch}
-            arenaTrainingMoves={trainingMoves.filter(move => arenaMoves.includes(move))}
+            arenaTrainingMoves={arenaMoves.filter(move => isMoveVisible(availability, move, 'training'))}
             chooseCombatMove={chooseCombatMove}
             resolveCombatTurn={resolveCombatTurn}
             startCombat={startCombat}

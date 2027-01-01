@@ -7,7 +7,7 @@ import {
 import {
   defaultLeaderboardWeights, leaderboardLabels, maxLeaderboardWeight, storedLeaderboardWeights, validLeaderboardWeights,
 } from '../src/leaderboardWeights.js';
-import { allMoves, starterMoves } from '../src/data/curriculum.js';
+import { allMoves, positionLabels, starterMoves } from '../src/data/curriculum.js';
 import {
   moveSurfaces, preferredTechnique,
   isMoveVisible, updateAvailability, visibleBlueProgress,
@@ -135,6 +135,69 @@ test('shared settings enforce authentication, field validation and concurrent pu
   assert.equal((await send('PUT', { version: 1, availability: {} }, token)).status, 200);
   assert.deepEqual((await send('GET')).body, { version: 2, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
   assert.equal(fixture.writes, 2);
+});
+
+test('Arena start overrides validate exact technique and role IDs and preserve legacy edits', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const initial = (await send('GET')).body;
+  assert.ok(!Object.hasOwn(initial, 'arenaStarts'));
+  const arenaStarts = { 'hip-toss': ['clinch', 'standing'], 'headlock-escape-2': ['side-bottom'], 'rear-takedown': [] };
+  const draft = { ...initial, arenaStarts, availability: { 'hip-toss': { training: false } }, maxFightersPerAccount: 4 };
+  assert.equal((await send('PUT', draft)).status, 401);
+  const { token } = (await send('POST', { code })).body;
+  assert.equal((await send('PUT', draft, token, 'https://unrelated.invalid')).status, 403);
+  for (const invalid of [
+    null, false, 1, 'standing', [], { unknown: [] }, { constructor: [] }, { ['__proto__']: [] },
+    { 'Hip Toss': ['standing'] }, { 'arena-stand-up': ['clinch'] },
+    ...[null, {}, 'standing', [false], [1], [null], [{}], [['standing']], [''], ['Standing'],
+      ['standing '], ['mount'], ['constructor'], ['__proto__'], ['standing', 'standing'],
+    ].map(positions => ({ 'hip-toss': positions })),
+  ]) {
+    assert.equal((await send('PUT', { ...draft, arenaStarts: invalid }, token)).status, 400);
+  }
+  assert.equal(fixture.writes, 0);
+  const simultaneous = await Promise.all([send('PUT', draft, token), send('PUT', draft, token)]);
+  assert.deepEqual(simultaneous.map(res => res.status).sort(), [200, 409]);
+  assert.deepEqual((await send('GET')).body, { ...draft, version: 1 });
+  assert.equal((await send('PUT', { ...draft, arenaStarts: {} }, token)).status, 409);
+  const legacy = await send('PUT', { version: 1, availability: draft.availability }, token);
+  assert.deepEqual(legacy.body, { ...draft, version: 2 });
+  const words = await send('PUT', { version: 2, blockedWords: ['spark'] }, token);
+  assert.deepEqual(words.body.arenaStarts, arenaStarts);
+  const roster = await send('PUT', { rivalVersion: 0, rivals: defaultNpcs }, token);
+  assert.deepEqual(roster.body.arenaStarts, arenaStarts);
+  const reset = await send('PUT', { version: 3, availability: draft.availability, arenaStarts: {} }, token);
+  assert.deepEqual(reset.body, { ...roster.body, version: 4, arenaStarts: {} });
+  assert.deepEqual((await send('GET')).body, reset.body);
+});
+
+test('a full set of Arena position selections fits the bounded settings request', async () => {
+  const { code, send } = settingsFixture();
+  const { token } = (await send('POST', { code })).body;
+  const draft = {
+    version: 0,
+    availability: Object.fromEntries(allMoves.map(({ id }) => [id, { arena: true, training: false, insights: false }])),
+    arenaStarts: Object.fromEntries(allMoves.map(({ id }) => [id, Object.keys(positionLabels)])),
+  };
+  assert.ok(Buffer.byteLength(JSON.stringify(draft)) > 16 * 1024);
+  assert.equal((await send('PUT', draft, token, undefined, { 'content-length': 64 * 1024 + 1 })).status, 413);
+  assert.equal((await send('PUT', { ...draft, extra: 'á'.repeat(32768) }, token)).status, 413);
+  assert.equal((await send('PUT', draft, token)).status, 200);
+  assert.deepEqual((await send('GET')).body.arenaStarts, draft.arenaStarts);
+});
+
+test('position-only overrides use the published catalog for new techniques after authentication', async () => {
+  let reads = 0;
+  const { code, send } = settingsFixture(async () => { reads++; return ['new-guard-pass']; });
+  const { token } = (await send('POST', { code })).body;
+  const draft = { version: 0, availability: {}, arenaStarts: { 'new-guard-pass': ['guard-top'] } };
+  assert.equal((await send('PUT', draft)).status, 401);
+  assert.equal(reads, 0);
+  assert.equal((await send('PUT', draft, token)).status, 200);
+  assert.equal(reads, 1);
+  assert.deepEqual((await send('GET')).body.arenaStarts, draft.arenaStarts);
+  assert.equal((await send('PUT', { ...draft, version: 1, arenaStarts: { unknown: ['standing'] } }, token)).status, 400);
 });
 
 test('only Admin can save a validated blocked list, independently of other shared settings', async () => {
@@ -480,7 +543,7 @@ test('a later Pages release can add move switches without another settings deplo
   assert.equal((await send('PUT', { availability: {}, version: 1 }, token)).status, 200);
   assert.equal(reads, before);
   assert.equal(fixture.writes, 2);
-  for (const invalid of [[], { arbitrary: true }, ['constructor'], ['not a slug'], ['__proto__']]) {
+  for (const invalid of [[], { arbitrary: true }, ['constructor'], ['not a slug'], ['__proto__'], ['hip-toss', 'hip-toss']]) {
     await assert.rejects(publishedMoveIds(async () => Response.json(invalid)), /Invalid game catalog/);
   }
   const unavailable = settingsFixture(() => publishedMoveIds(async () => new Response('', { status: 503 })));

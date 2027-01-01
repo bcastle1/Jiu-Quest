@@ -85,9 +85,10 @@ export function startsFrom(move, position) {
 }
 
 // Only a fighter who is already standing over open guard can attack the
-// legs as the other fighter rises. Ordinary open-guard exchanges are unchanged.
+// legs as the other fighter rises. A custom selection replaces this implicit
+// route so that a takedown can never appear twice or from an unselected role.
 export function isStandUpCounter(move, position, opposingMove) {
-  return position === 'open-guard-top' && opposingMove?.id === 'arena-stand-up'
+  return !move?.lessonStarts && position === 'open-guard-top' && opposingMove?.id === 'arena-stand-up'
     && (move?.id === 'double-leg-takedown' || move?.id === 'basic-tackle')
     && move.category === 'takedown' && startsFrom(move, 'standing');
 }

@@ -68,7 +68,7 @@ export default function ArenaFlow({ graph, enabledOnly, setFilter, position, sel
   const hubs = new Set(lanes.map(lane => lane.hub));
   const direct = showAll ? Object.entries(graph).map(([from, edges]) => [from, edges.filter(edge =>
     (!enabledOnly || edge.enabled) && (edge.move.isSubmission ? !hubs.has(from) :
-      edge.position === from && (edge.move.id !== 'protect-position' || from === (position ?? 'standing')))
+      edge.position === from && (edge.move.id !== 'protect-position' || edge.move.lessonStarts || from === (position ?? 'standing')))
   )]).filter(([, edges]) => edges.length) : [];
 
   function roleButton(role, hub = false) {
@@ -91,7 +91,7 @@ export default function ArenaFlow({ graph, enabledOnly, setFilter, position, sel
       {move.isSubmission && <Trophy size={14} aria-hidden="true" />}
       <span>{move.name}{threat && <small>Against {threat.name}</small>}
         {edge.conditional && !threat && <small>If needed</small>}
-        {move.id === 'protect-position' && <small>Any position</small>}
+        {move.id === 'protect-position' && !move.lessonStarts && <small>Any position</small>}
       </span>
     </button>;
   }

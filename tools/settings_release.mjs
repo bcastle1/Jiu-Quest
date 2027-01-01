@@ -1,6 +1,6 @@
 // Package the settings and account APIs without any game assets or secrets.
 import { readFileSync } from 'node:fs';
-import { allMoves, BELTS, promotionPaths } from '../src/data/curriculum.js';
+import { allMoves, BELTS, positionLabels, promotionPaths } from '../src/data/curriculum.js';
 import { moveSurfaces } from '../src/moveAvailability.js';
 
 const catalog = Object.fromEntries(allMoves.map(move => [move.id, moveSurfaces]));
@@ -17,7 +17,7 @@ for (const file of ['arenaModes.js', 'beltProgress.js', 'starterCredits.js', 'le
   files.push({ file, data: source('src/' + file) });
 }
 const techniques = allMoves.map(({ id, belt, preview }) => ({ id, belt, preview }));
-files.push({ file: 'data/curriculum.js', data: Object.entries({ allMoves: techniques, BELTS, promotionPaths })
+files.push({ file: 'data/curriculum.js', data: Object.entries({ allMoves: techniques, BELTS, positionLabels, promotionPaths })
   .map(([name, value]) => 'export const ' + name + ' = ' + JSON.stringify(value) + ';\n').join('') });
 files.push({ file: 'catalog.js', data: 'export default ' + JSON.stringify(catalog) + ';\n' });
 // Explicit one-time release job. Regular deployments don't run migrations or

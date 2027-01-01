@@ -1,7 +1,33 @@
 import { hasRotoEdgeAnimation } from './data/rotoEdge.js';
+import { positionLabels } from './data/curriculum.js';
 export { hasRotoEdgeAnimation };
 
 export const moveSurfaces = ['training', 'arena', 'insights'];
+
+export function samePositions(left, right) {
+  return left.length === right.length && left.every(id => right.includes(id));
+}
+
+// Only save exceptions. Removing the last exception restores the curriculum,
+// while an explicit empty selection removes the technique from the Arena.
+export function updateArenaStarts(current, move, selected) {
+  const next = { ...current };
+  const starts = Object.keys(positionLabels).filter(id => selected.includes(id));
+  if (samePositions(starts, move.starts)) delete next[move.id];
+  else next[move.id] = starts;
+  return next;
+}
+
+// The lesson's original starts still determine its film, including when a
+// match offers it from an entirely different role. Keep Training unchanged.
+export function configuredArenaMoves(moves, arenaStarts) {
+  if (!arenaStarts) return moves;
+  return moves.flatMap(move => {
+    const starts = arenaStarts[move.id];
+    if (!starts) return [move];
+    return starts.length ? [{ ...move, starts, lessonStarts: move.starts }] : [];
+  });
+}
 
 export function isMoveVisible(availability, move, surface) {
   const value = availability?.[move.id]?.[surface];

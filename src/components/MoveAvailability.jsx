@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import ArenaMap from './ArenaMap.jsx';
+import ArenaPositionEditor from './ArenaPositionEditor.jsx';
 import { Search, Video, VideoOff } from 'lucide-react';
 import { allMoves, BELTS, beltColors, beltLabels } from '../data/curriculum.js';
 import { splitByAnimation } from '../data/rotoEdge.js';
@@ -21,8 +22,9 @@ function AnimationBadge({ move }) {
   );
 }
 
-export default function MoveAvailability({ availability, onChange, disabled, draft }) {
+export default function MoveAvailability({ availability, arenaStarts = {}, onChange, onPositionsChange, disabled, draft }) {
   const map = useRef(null);
+  const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
   const [animation, setAnimation] = useState('');
@@ -37,13 +39,13 @@ export default function MoveAvailability({ availability, onChange, disabled, dra
 
   return (
     <>
-      <ArenaMap ref={map} availability={availability} draft={draft} />
+      <ArenaMap ref={map} availability={availability} arenaStarts={arenaStarts} draft={draft} />
       <div>
         <div className="availability-heading">
           <h2 id="move-availability-title">Move availability</h2>
           <span><strong>{animatedMoves.length} with RotoEdge</strong> · {otherMoves.length} without</span>
         </div>
-        <p>Only moves with RotoEdge animations are on by default. Published changes apply to all visitors. Player progress and Arena unlock rules stay the same.</p>
+        <p>Only moves with RotoEdge animations are on by default. Use Positions to choose where each move can start in the Arena. Published changes apply to all visitors. Player progress and Arena unlock rules stay the same.</p>
       </div>
       <div className="availability-filters">
         <label>
@@ -86,6 +88,17 @@ export default function MoveAvailability({ availability, onChange, disabled, dra
                         <i style={{ background: beltColors[move.belt] }} aria-hidden="true" />
                         {beltLabels[move.belt]}<span> · {move.category}</span>
                       </small>
+                      <button type="button" className="edit-positions" aria-haspopup="dialog"
+                        aria-label={`Edit Arena positions for ${move.name}`}
+                        aria-describedby={`position-count-${move.id}`}
+                        data-position-editor={move.id} disabled={disabled}
+                        onClick={event => setEditing({ move, trigger: event.currentTarget })}>
+                        Positions
+                        <span id={`position-count-${move.id}`}>
+                          <b>{(arenaStarts[move.id] ?? move.starts).length}</b>
+                          {arenaStarts[move.id] && <strong>Custom</strong>}
+                        </span>
+                      </button>
                     </div>
                     <AnimationBadge move={move} />
                   </div>
@@ -110,6 +123,11 @@ export default function MoveAvailability({ availability, onChange, disabled, dra
           </tbody>
         </table>
       </div>
+      {editing && (
+        <ArenaPositionEditor move={editing.move} starts={arenaStarts[editing.move.id] ?? editing.move.starts}
+          enabled={isMoveVisible(availability, editing.move, 'arena')} disabled={disabled}
+          onApply={onPositionsChange} onClose={() => { setEditing(null); editing.trigger.focus(); }} />
+      )}
     </>
   );
 }

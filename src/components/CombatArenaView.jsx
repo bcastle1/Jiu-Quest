@@ -153,7 +153,7 @@ export default function CombatArenaView({
   const canChoose = combat.active && combat.phase === "selecting";
   const lesson = guardLessons[position];
   const offerLesson = canChoose && lesson && arenaTrainingMoves.some(move =>
-    move.id === lesson.id && !unlockedMoves.includes(move));
+    move.id === lesson.id && move.starts.includes(position) && !unlockedMoves.includes(move));
   const isFinished = combat.phase === "finished" || combat.result?.finished === true;
   const canStart = !combat.active || isFinished;
   // On a no-tap result the defender can have the lower score.
@@ -382,7 +382,7 @@ export default function CombatArenaView({
       }}
     >
       <span>{move.name}</span>
-      {available && move.scenario && canChoose && (
+      {available && move.scenario && canChoose && (!move.lessonStarts || move.lessonStarts.includes(position)) && (
         <em className="arena-cue">{move.arenaSetupFrom === position ? setupCues[move.id] : move.scenario}</em>
       )}
       <small>{available
