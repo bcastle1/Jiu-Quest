@@ -1,0 +1,17 @@
+from pathlib import Path
+import hashlib, json, shutil
+from render_studies import capture_specs
+d=Path('__USER_HOME_FORWARD__/AppData/Local/Temp/JQSkinMotion-gp75b6q0')
+masks=json.load(open(d/'masks.json'))
+assert hashlib.sha256((d/'masks.json').read_bytes()).hexdigest()=='1b4fee7e5af0d40ccf5adcc7811115ccaf223505cc0c260510e03c0a6431bc42'
+assert len(masks)==36
+takes=json.load(open(d/'takes.json'))
+for s in capture_specs():
+ n=s['slug']
+ assert hashlib.sha256((Path('unreal/ArmbarWeb/Content/Playback')/(n+'.take')).read_bytes()).hexdigest()==takes['take-'+n]
+ for side in ['fighter','opponent']:
+  name='skin-study-'+n+'-'+side+'.png'
+  path=Path('public/assets/clip-face-tracks')/name
+  assert hashlib.sha256((d/path).read_bytes()).hexdigest()==masks[name]
+  shutil.copyfile(d/path,path)
+print('Verified 18 takes + 36 masks')

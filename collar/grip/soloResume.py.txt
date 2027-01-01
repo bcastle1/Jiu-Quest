@@ -1,0 +1,12 @@
+import sys
+sys.path.insert(0,'__USER_HOME_FORWARD__/JQRuntime/JQGripFilm20261223G/unreal/ArmbarWeb/Tools')
+import render_studies as render
+specs=[s for s in render.capture_specs() if s['slug']=='guillotine-defense']
+assert len(specs)==1
+render.capture_specs=lambda: specs
+old=render.subprocess.Popen
+def pick(cmd,*a,**kw):
+    if '-JQCapture' in cmd:cmd.append('-JQTake=guillotine-defense')
+    return old(cmd,*a,**kw)
+render.subprocess.Popen=pick
+render.main()

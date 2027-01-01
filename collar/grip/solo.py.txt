@@ -1,0 +1,10 @@
+from pathlib import Path
+exec(open('tmp/cuffColor.py',encoding='utf-8-sig').read().replace('__USER_HOME_FORWARD__/JQRuntime/JQCuffFilm20261222','__USER_HOME_FORWARD__/JQRuntime/JQGripFilm20261223G').replace("shutil.copytree((source if d.startswith('Binaries') else Path('.'))/project/d,dest/project/d)",'''shutil.copytree((source if d.startswith('Binaries') else Path('.'))/project/d,dest/project/d,ignore=lambda directory,files:[file for file in files if file.endswith(".take") and file!="guillotine-defense.take"])''').replace("for k,name in catalog.items():","for k,name in catalog.items():\n if k.startswith('take-') and k!='take-guillotine-defense':continue"))
+assert len(list((dest/project/'Content/Playback').glob("*.take")))==1
+import sys
+sys.path.insert(0,str(dest/project/'Tools'))
+import render_studies as render
+specs=[s for s in render.capture_specs() if s['slug']=='guillotine-defense']
+assert len(specs)==1
+render.capture_specs=lambda:specs
+render.main()

@@ -1,0 +1,95 @@
+"""Resume held jaw-merge editor stage or replace selected changed captures."""
+from concurrent.futures import ThreadPoolExecutor
+import argparse,copy,re,tempfile,time
+from pathlib import Path
+import selfRelease3 as r
+from selfRelease3 import p,SCRATCH,REPO,read,write,require,json_bytes,record,rel
+old=SCRATCH/'Self-n8zxaa24'
+def await_original():
+    deadline=time.monotonic()+1500
+    while not (old/'Pins/receipt.json').is_file():
+        if time.monotonic()>deadline:raise TimeoutError('Awaiting initial capture completion')
+        time.sleep(2)
+    for section,n in [('Studies',22),('Film',120),('Pins',1),('Pak',5)]:
+        require(len(read(old/section/'receipt.json')['outputs'])==n,'Incomplete initial section '+section)
+
+def collected(section):
+    out={}
+    for key,value in read(section/'receipt.json')['outputs'].items():
+        data=(section/'After'/key).read_bytes()
+        require(record(data)==value,'Staged output changed: '+key)
+        out[REPO/key]=data
+    return out
+
+def initial_assets(req):
+    # Verify the native data used for every earlier take before reuse.
+    original=old/'Pak/Verified'/p.PLAY
+    changed=set()
+    for key,raw in req.data.items():
+        if (original/key).read_bytes()!=raw:
+            require(key.endswith('.take'),'Native wardrobe changed: '+key)
+            changed.add(key[:-5])
+    return sorted(changed)
+
+def publish(req,install):
+    r.aggregate(req)
+    if install:
+        r.clean()
+        r.install(req.job)
+    else:r.verify(req.job)
+    print('Ready',req.job.name,flush=True)
+
+def original(req,install):
+    await_original()
+    req.job=old
+    require(not initial_assets(req),'Motion revisions require a separate stage')
+    gate=old/'release.json'
+    if gate.is_dir():
+        # Leave the initial process no opportunity to bypass the hold.
+        deadline=time.monotonic()+90
+        while 'PermissionError:' not in (SCRATCH/'self-fit3.log').read_text(encoding='utf8',errors='ignore'):
+            if time.monotonic()>deadline:raise TimeoutError('Wait for held process to finish')
+            time.sleep(1)
+        require(gate.resolve()==old/'release.json' and not any(gate.iterdir()),'Unexpected gate contents')
+        gate.rmdir()
+    publish(req,install)
+
+def revise(req,selected,install):
+    changed=initial_assets(req)
+    require(set(changed)==set(selected) and r.MOUNT not in changed,'Changed slugs: '+str(changed))
+    job=req.job=Path(tempfile.mkdtemp(prefix='Self-',dir=SCRATCH))
+    print('Revision job',job.name,'selected',changed,flush=True)
+    small=copy.copy(req)
+    small.slugs=changed
+    small.groups=1
+    small.requested={slug+'.take' for slug in changed}
+    write(job/'pose-changes.json',json_bytes(req.changes))
+    with ThreadPoolExecutor(2) as pool:
+        packaging=pool.submit(p.package,req,False)
+        captures=pool.submit(p.films,small,False)
+        packaging.result()
+        captures.result()
+    r.verify_capture(small)
+    await_original()
+    reworked=collected(job/'Film')
+    write(job/'revision.json',json_bytes(dict(previous=old.name,captured=changed,files=read(job/'Film/receipt.json')['outputs'])))
+    all_films=collected(old/'Film')
+    require(len(reworked)==len(changed)*6 and reworked.keys()<=all_films.keys(),'Capture coverage')
+    all_films.update(reworked)
+    p.install(job/'Film',all_films,req,False)
+    first=collected(old/'Studies')
+    p.install(job/'Studies',{**req.replacements,r.ORBIT:first[r.ORBIT]},req,False)
+    p.install(job/'Pins',collected(old/'Pins'),req,False)
+    publish(req,install)
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser()
+    cli.add_argument('--revise',nargs='+')
+    cli.add_argument('--install',action='store_true')
+    cli.add_argument('--source',type=Path,default=SCRATCH.parent/'selfFit2/final')
+    args=cli.parse_args()
+    r.clean()
+    req=r.Inputs(args.source,2)
+    require(len(req.changes)==20,'Missing final candidates')
+    if args.revise:revise(req,args.revise,args.install)
+    else:original(req,args.install)

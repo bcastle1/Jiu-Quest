@@ -1,0 +1,90 @@
+"""Capture two disjoint batches, then publish a single verified set locally."""
+from pathlib import Path
+import tempfile, sys, time, re, argparse, copy
+from concurrent.futures import ThreadPoolExecutor
+import selfRelease as r
+from selfRelease import p, SCRATCH, require, read, write, json_bytes, sha
+
+def select(req,slugs):
+    short=copy.copy(req)
+    short.slugs=sorted(slugs)
+    short.requested={x+'.take' for x in short.slugs}
+    short.data={k:d for k,d in req.data.items() if k.startswith('Wardrobe/') or k in short.requested}
+    return short
+
+def first(req,count):
+    require(len(req.slugs)==count,'Incorrect batch count')
+    req.job=Path(tempfile.mkdtemp(prefix='Self-',dir=SCRATCH))
+    print('First batch',req.job.name,req.slugs,flush=True)
+    import render_studies as render
+    import build_study_skin_masks as skin
+    p.preflight(req)
+    job=req.job/'Film'
+    render.dest=job/'Movies'
+    sheets=job/'Sheets'
+    for path in [render.dest,sheets]:path.mkdir(parents=True)
+    note={'base':r.BASE,'slugs':req.slugs,'hashes':{name:sha(data) for name,data in select(req,req.slugs).data.items()}}
+    write(req.job/'first.json',json_bytes(note))
+    def bake(name,spec,source):
+        skin.bake(source,spec,sheets/('skin-study-'+name+'.png'))
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            color=pool.submit(p.capture,job,req,False,render.encode)
+            markers=pool.submit(p.capture,job,req,True,bake)
+            color.result()
+            markers.result()
+        req.unchanged()
+        write(req.job/'first-completed.json',json_bytes(note))
+        print('Completed first batch',req.job.name,flush=True)
+    except BaseException:
+        write(req.job/'first-failed.txt',b'Check capture logs.')
+        raise
+
+def complete(req,name,install):
+    require(re.fullmatch(r'Self-[a-z0-9_]{8}',name),'Invalid batch')
+    job=req.job=SCRATCH/name
+    note=read(job/'first.json')
+    require(note['base']==r.BASE,'Different source sets')
+    require(len(req.slugs)==20 and len(note['slugs'])<20,'Incomplete input set')
+    for key,digest in note['hashes'].items():require(sha(req.data[key])==digest,'Changed first batch: '+key)
+    rest=select(req,set(req.slugs)-set(note['slugs']))
+    print('Remaining batch',name,rest.slugs,flush=True)
+    def remainder(folder,allinputs,markers,process):
+        p.run_capture(folder/'Group2',rest,markers,process)
+        end=time.monotonic()+1800
+        while not (job/'first-completed.json').is_file():
+            if (job/'first-failed.txt').exists(): raise RuntimeError('First batch failed')
+            if time.monotonic()>=end: raise TimeoutError('Waiting for first batch')
+            time.sleep(2)
+        require(read(job/'first-completed.json')==note,'First batch receipt mismatch')
+    p.capture=remainder
+    write(job/'pose-changes.json',json_bytes(req.changes))
+    with ThreadPoolExecutor(3) as pool:
+        pack=pool.submit(p.package,req,False)
+        orbit=pool.submit(r.stage_orbit,req)
+        film=pool.submit(p.films,req,False)
+        for result in [pack,orbit,film]:result.result()
+    r.verify_capture(req)
+    r.aggregate(req)
+    if install:
+        r.clean()
+        r.install(job)
+    else:
+        r.verify(job)
+    print('Combined release complete',job.name,flush=True)
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser()
+    cli.add_argument('action',choices=['first','complete'])
+    cli.add_argument('--count',type=int)
+    cli.add_argument('--source',type=Path,default=SCRATCH.parent/'selfFit/final')
+    cli.add_argument('--groups',type=int,choices=[1,2],default=1)
+    cli.add_argument('--job')
+    cli.add_argument('--install',action='store_true')
+    args=cli.parse_args()
+    r.clean()
+    req=r.Inputs(args.source,args.groups)
+    req.slugs=sorted(req.changes)
+    req.requested={s+'.take' for s in req.slugs}
+    if args.action=='first':first(req,args.count)
+    else:complete(req,args.job,args.install)

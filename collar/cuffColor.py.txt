@@ -1,0 +1,21 @@
+from pathlib import Path
+import shutil,gzip,hashlib,json
+source=Path('__USER_HOME_FORWARD__/JQRuntime/JQSkinFilm20261222')
+dest=Path('__USER_HOME_FORWARD__/JQRuntime/JQCuffFilm20261222')
+dest.mkdir()
+project=Path('unreal/ArmbarWeb')
+for d in ['Binaries/Win64','Config','Source','Content/Playback']:
+ shutil.copytree((source if d.startswith('Binaries') else Path('.'))/project/d,dest/project/d)
+for d in ['ArmbarWeb.uproject','Tools/render_studies.py']:
+ (dest/project/d).parent.mkdir(exist_ok=True,parents=True)
+ shutil.copy2(project/d,dest/project/d)
+(dest/project/'Local').mkdir()
+(dest/'src/unreal').mkdir(parents=True)
+for x in ['techniqueStudies.json','straightArmLockFilm.json']:
+ shutil.copy2(Path('src/unreal')/x,dest/'src/unreal'/x)
+catalog=json.load(open("src/unreal/studyAssets.json"))
+for k,name in catalog.items():
+ path=dest/project/'Content/Playback'/((k[5:]+'.take') if k.startswith('take-') else ('Wardrobe/'+k+'.part'))
+ assert gzip.decompress((Path('public/assets/study-cast')/name).read_bytes())==path.read_bytes(),k
+(dest/'assets.json').write_text(json.dumps(catalog))
+print(len(catalog),'assets verified')

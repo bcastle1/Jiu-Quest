@@ -1,0 +1,215 @@
+"""Capture only in a new isolated workspace. Never install files in the game."""
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+from tempfile import mkdtemp
+import gzip,json,math,os,re,shutil,struct,subprocess,sys,time,threading
+sys.dont_write_bytecode=True
+os.environ["OPENBLAS_NUM_THREADS"]="1"
+here=Path(__file__).resolve().parent
+repo=here.parents[1]
+project=repo/'unreal/ArmbarWeb'
+sys.path[0:0]=[str(project/'Tools'),str(repo/'tmp/pairs/lib')]
+import render_studies as render
+import build_study_skin_masks as skin
+from PIL import Image
+import numpy as np
+runtime=Path.home()/'JQRuntime'
+build=runtime/'AthleticTorso20261223/prep'
+compiled=build/'Final/UE'
+editor=Path.home()/'Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
+silent=getattr(subprocess,'CREATE_NO_WINDOW',0)
+marker=['-JQPlayer=original.fringe.none.lion.08090d.0.ff0000.17151a.f8fbff.f8fbff.d99b71',
+        '-JQRival=tuya.curly-bob.none.phoenix.8b3ffc.0.00ff00.3b251b.112a58.112a58.b47a52']
+films=Path('public/assets/unreal-studies')
+sheets=Path('public/assets/clip-face-tracks')
+digest=lambda b:sha256(b).hexdigest()
+record=lambda b:dict(bytes=len(b),sha256=digest(b))
+specs={r['slug']:r for r in render.capture_specs()}
+takes={slug+'-'+side:s for slug,s in specs.items() for side in ['fighter','opponent']}
+assert len(specs)==20 and len(takes)==40 and sum(s['frames'] for s in takes.values())==6874
+def names(folder):
+    return {f.relative_to(folder).as_posix() for f in folder.rglob('*') if f.is_file()}
+def save(f,b):
+    f.parent.mkdir(parents=True,exist_ok=True)
+    with f.open('xb') as out:out.write(b)
+def check():
+    assert editor.is_file() and shutil.which('ffmpeg') and shutil.which('ffprobe')
+    proof=json.loads((build/'Final/capture-sources.json').read_bytes())
+    stamp=json.loads((build/'Native/compiled.json').read_bytes())
+    assert stamp['sources']==proof['editor']['sources'] and len(stamp['sources'])==18
+    keys={'ArmbarWeb.uproject'}|{'Source/'+k for k in names(project/'Source')}|{'Config/'+k for k in names(project/'Config')}
+    assert keys==set(stamp['sources'])
+    staged={}
+    for k,h in stamp['sources'].items():
+        data=(compiled/k).read_bytes()
+        assert h==digest(data) and data.replace(b'\r\n',b'\n')==(project/k).read_bytes().replace(b'\r\n',b'\n'),k
+        staged[k]=data
+    for k,meta in stamp['binaries'].items():
+        if k.startswith('Binaries/Win64/'):
+            data=(compiled/k).read_bytes()
+            staged[k]=data
+        else:
+            f=repo/'public/armbar/ArmbarWeb'/k
+            data=gzip.decompress(Path(str(f)+'.gz.bin').read_bytes()) if k.endswith('.wasm') else f.read_bytes()
+        assert meta==record(data),k
+    assert len(staged)==22 and len(stamp['binaries'])==6
+    catalog=json.loads((repo/'src/unreal/studyAssets.json').read_bytes())
+    prior=json.loads(subprocess.check_output(['git','show','80a9e844577c9efa2656e416a5e080506f433353:src/unreal/studyAssets.json'],cwd=repo))
+    assert catalog.keys()==prior.keys() and len(catalog)==122
+    stale=[]; changed=[]
+    for key,f in catalog.items():
+        assert re.fullmatch('[a-z0-9-]+',key) and Path(f).name==f
+        packed=(repo/'public/assets/study-cast'/f).read_bytes()
+        assert f==key+'-'+digest(packed)[:12]+'.gz.bin'
+        raw=gzip.decompress(packed)
+        if key.startswith('take-'):
+            slug=key[5:]
+            s=specs[slug]
+            name=slug+'.take'
+            header=struct.unpack_from('<4sIIfIII64sffI',raw)
+            assert (header[:4],header[6],header[-1])==((b'JQAB',2,s['frames'],24),134,2)
+            assert (s['width'],s['height'],s['fps'])==(1280,720,24) and len(raw)==104+s['frames']*(16+134*48)
+        else:
+            name='Wardrobe/'+key+'.part'
+            n,idx=struct.unpack_from('<II',raw)
+            assert n and idx and idx%3==0 and len(raw)==8+52*n+4*idx
+            assert np.frombuffer(raw,dtype='<u4',offset=8+52*n).max()<n
+        if prior[key]!=f:changed.append(key)
+        path='Content/Playback/'+name
+        staged[path]=raw
+    assert len(staged)==144
+    head=json.loads(subprocess.check_output(['git','show','HEAD:src/unreal/studyAssets.json'],cwd=repo))
+    uncommitted=[k for k in catalog if head.get(k)!=catalog[k]]
+    assert head.keys()==catalog.keys() and all(k=='body' or k.startswith('face-') for k in uncommitted),uncommitted
+    print('Verified 18 UE sources, 4 native and 2 Web binaries. 122 current compressed assets.',flush=True)
+    print('Changed since integrated wardrobe:',changed,flush=True)
+    return staged,changed
+lock=threading.Lock()
+finished={}
+outputs={}
+def process(scratch,kind,name,spec,source):
+    if kind=='Color':
+        render.encode(name,spec,source)
+    else:
+        skin.bake(source,spec,scratch/sheets/('skin-study-'+name+'.png'))
+    # When both passes close, validate this pair and release its temporary BGRA frames.
+    with lock:
+        pair=finished.setdefault(name,{})
+        assert source.name==name+'.bgra' and kind not in pair
+        pair[kind]=source
+        if len(pair)<2:return
+    result=inspect(scratch,name)
+    with lock:
+        assert not outputs.keys() & result.keys()
+        outputs.update(result)
+        complete=len(outputs)//3
+    assert scratch.resolve().parent==runtime.resolve() and re.fullmatch('JQJaw-[a-z_0-9]{8}',scratch.name)
+    assert name in takes and re.fullmatch('[a-z0-9-]+-(fighter|opponent)',name)
+    assert set(pair)=={'Color','Markers'}
+    for tag,f in pair.items():
+        expected=scratch/tag/'Local/Films'/(name+'.bgra')
+        assert expected==f.resolve() and expected.is_file() and not expected.is_symlink()
+        assert f.stat().st_size==spec['frames']*spec['width']*spec['height']*4
+        f.unlink()
+    print('Verified',complete,'of 40',name,flush=True)
+def capture(scratch,kind):
+    root=scratch/kind
+    local=root/'Local'
+    raw=local/'Films'
+    raw.mkdir(parents=True,exist_ok=True)
+    command=[str(editor),str(root/'ArmbarWeb.uproject'),'-game','-JQCapture','-JQTake='+sorted(specs)[0],
+             '-RenderOffscreen','-Multiprocess','-unattended','-NoSplash','-NoSound','-NoScreenMessages',
+             '-NoVsync','-windowed','-ResX=1280','-ResY=720','-ForceRes','-NoLiveCoding','-NoLoadingScreen',
+             '-stdout','-FullStdOutLogOutput','-abslog='+str(local/'Studio.log'),
+             '-ExecCmds=DisableAllScreenMessages,r.ScreenPercentage 100,r.AntiAliasingMethod 1']
+    if kind=='Markers':command+=marker
+    tasks=[]
+    pending=takes.copy()
+    with (local/'capture.log').open('wb') as log,ThreadPoolExecutor(2) as workers:
+        p=subprocess.Popen(command,cwd=root,stdout=log,stderr=subprocess.STDOUT,creationflags=silent)
+        print(kind,'PID',p.pid,root,flush=True)
+        while True:
+            result=p.poll()
+            for name,s in list(pending.items()):
+                src=raw/(name+'.bgra')
+                if not src.is_file() or src.stat().st_size!=s['frames']*1280*720*4:continue
+                try:
+                    with src.open('rb'):pass
+                except PermissionError:continue
+                tasks.append(workers.submit(process,scratch,kind,name,s,src))
+                del pending[name]
+            if result is not None:break
+            time.sleep(.65)
+        for task in tasks:task.result()
+        assert result==0 and not pending,(kind,result,list(pending))
+def inspect(scratch,name):
+    s=takes[name]; n=s['frames']
+    video=scratch/films/(name+'.mp4')
+    poster=video.with_suffix('.webp')
+    sheet=scratch/sheets/('skin-study-'+name+'.png')
+    tracks=json.loads(subprocess.check_output(['ffprobe','-v','error','-threads','2','-count_frames','-show_entries',
+        'stream=codec_type,codec_name,profile,pix_fmt,width,height,r_frame_rate,nb_read_frames,duration',
+        '-of','json',str(video)],creationflags=silent))['streams']
+    assert len(tracks)==1 and abs(float(tracks[0].pop('duration'))-n/24)<.001
+    assert tracks[0]==dict(codec_type='video',codec_name='h264',profile='High',pix_fmt='yuv420p',width=1280,
+         height=720,r_frame_rate='24/1',nb_read_frames=str(n)), (name,tracks)
+    data=video.read_bytes()
+    assert 0<=data.find(b'moov')<data.find(b'mdat')
+    with Image.open(poster) as img:
+        img.load()
+        assert img.size==(1280,720) and img.format=='WEBP'
+    with Image.open(sheet) as img:
+        assert img.mode=='P' and img.size==(2560,180*math.ceil(n/8))
+        assert img.getpalette()[:9]==[0,0,0,85,85,85,170,170,170]
+        labels=np.asarray(img).reshape(-1,180,8,320).transpose(0,2,1,3).reshape(-1,180,320)
+        assert labels.max()==2 and not np.any(labels[n:]) and np.all(np.any(labels[:n],axis=(1,2))),name
+        for label in (1,2):assert (labels[:n]==label).any(),name
+    return {f.relative_to(scratch).as_posix():record(f.read_bytes()) for f in [video,poster,sheet]}
+def verify_projects(root,inputs):
+    for kind in ['Color','Markers']:
+        for path,data in inputs.items():assert (root/kind/path).read_bytes()==data,(kind,path)
+        got=names(root/kind/'Content/Playback')
+        assert got=={k[len('Content/Playback/'):] for k in inputs if k.startswith('Content/Playback/')}
+def verify(root,inputs):
+    verify_projects(root,inputs)
+    if outputs:
+        files=outputs.copy()
+    else:
+        with ThreadPoolExecutor(3) as pool:
+            files={path:meta for group in pool.map(lambda key:inspect(root,key),takes) for path,meta in group.items()}
+    assert len(files)==120 and names(root/'public')=={key[len('public/'):] for key in files}
+    deltas={suffix:sum(1 for k,meta in files.items() if k.endswith(suffix) and record((repo/k).read_bytes())!=meta) for suffix in ('.mp4','.webp','.png')}
+    result=dict(base=(root/'base.txt').read_text().strip(),inputs={k:digest(b) for k,b in inputs.items()},outputs=files)
+    receipt=root/'receipt.json'
+    if receipt.exists():assert json.loads(receipt.read_bytes())==result
+    else:save(receipt,json.dumps(result,indent=2).encode())
+    print('Verified 6874 frames, 40 silent videos, posters and masks. Different from current files:',deltas,flush=True)
+    print('Verified receipt',receipt,flush=True)
+def main():
+    mode=sys.argv[1] if len(sys.argv)>1 else 'check'
+    staged,changed=check()
+    if mode=='check':return
+    if mode=='run':
+        assert {k for k in changed if k.startswith('face-')}=={k for k in json.loads((repo/'src/unreal/studyAssets.json').read_bytes()) if k.startswith('face-')}
+        assert shutil.disk_usage(runtime).free>16_000_000_000
+        root=Path(mkdtemp(prefix='JQJaw-',dir=runtime))
+        save(root/'base.txt',subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo))
+        print('Scratch',root,flush=True)
+        for kind in ['Color','Markers']:
+            for k,b in staged.items():save(root/kind/k,b)
+        verify_projects(root,staged)
+        (root/films).mkdir(parents=True)
+        (root/sheets).mkdir(parents=True)
+        (here/'scratch.txt').write_text(str(root))
+    else:
+        root=Path((here/'scratch.txt').read_text()).resolve()
+        assert root.parent==runtime.resolve() and re.fullmatch('JQJaw-[a-z_0-9]{8}',root.name)
+        verify_projects(root,staged)
+    render.dest=root/films
+    if mode in ('run','resume'):
+        assert not (root/'receipt.json').exists()
+        with ThreadPoolExecutor(2) as pool:list(pool.map(lambda kind:capture(root,kind),['Markers','Color']))
+    elif mode!='verify':raise ValueError(mode)
+    verify(root,staged)
+if __name__=='__main__':main()

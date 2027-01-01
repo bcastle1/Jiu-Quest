@@ -1,0 +1,170 @@
+"""Rehearse, stage, capture, verify and install marker sheets from current manifest."""
+from pathlib import Path
+import json, gzip, hashlib, shutil, sys, time, tempfile, struct, subprocess, concurrent.futures
+from PIL import Image, ImageChops
+import numpy as np
+root=Path(__file__).resolve().parents[2]
+project=root/'unreal/ArmbarWeb'
+sys.path.insert(0,str(project/'Tools'))
+import render_studies as films, build_study_skin_masks as mask
+engine=Path.home()/'Epic Games/UE_5.9'
+source=Path.home()/'JQRuntime/Delivery20261223/scratch/UE'
+work=root/'tmp/handopening'
+editor=engine/'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
+sha=lambda b:hashlib.sha256(b).hexdigest()
+studies=films.capture_specs()
+sides=['fighter','opponent']
+specs={s['slug']+'-'+side:s for s in studies for side in sides}
+rawsize=lambda spec:spec['frames']*spec['height']*spec['width']*4
+outputs={name:'skin-study-'+name+'.png' for name in specs}
+def sources():
+    cfg=json.loads((root/'src/unreal/studyAssets.json').read_text(encoding='utf8'))
+    assert len([k for k in cfg if k.startswith('take-')])==len(studies)
+    check={}
+    for k,v in cfg.items():
+        blob=(root/'public/assets/study-cast'/v).read_bytes()
+        assert sha(blob)[:12] in v, v
+        data=gzip.decompress(blob)
+        if k.startswith('take-'):
+            filename=k[5:]+'.take'
+            spec=specs[k[5:]+'-fighter']
+            shape=struct.unpack_from('<IIfIII',data,4)
+            assert shape[:3]==(2,spec['frames'],24) and shape[-1]==134,(k,shape)
+        else:
+            filename='Wardrobe/'+k+'.part'
+        assert filename not in check
+        check[filename]=data
+    return check
+def preflight():
+    assert editor.is_file() and source.is_dir()
+    for folder in ('Config','Source'):
+        for p in (project/folder).rglob('*'):
+            if p.is_file(): assert p.read_bytes()==(source/p.relative_to(project)).read_bytes(),p
+    required=sum(rawsize(s)for s in specs.values())+1500000000
+    free=shutil.disk_usage(Path.home()).free
+    assert free>required,(free,required)
+    dll=source/'Binaries/Win64/UnrealEditor-ArmbarWeb.dll'
+    assert sha(dll.read_bytes())=='74b57658500d07d8810bf2e004b7ff87c8bb6ee22bfe8ac095d90402c27c6bba'
+    print('Ready',len(sources()),'assets',len(specs),'films',sum(s['frames'] for s in specs.values()),'frames','requires',round(required/1e9,2),'GB',round(free/1e9,2),'GB free')
+def new():
+    preflight()
+    files=sources()
+    scratch=Path(tempfile.mkdtemp(prefix='JQGripMasks-',dir=Path.home()/'JQRuntime'))
+    shutil.copytree(source,scratch,dirs_exist_ok=True)
+    for filename,b in files.items():
+        file=scratch/'Content/Playback'/filename
+        assert file.resolve().is_relative_to(scratch) and not file.exists()
+        file.parent.mkdir(exist_ok=True,parents=True)
+        file.write_bytes(b)
+    assert all((scratch/'Content/Playback'/key).read_bytes()==value for key,value in files.items())
+    (scratch/'Local/Films').mkdir(parents=True)
+    (scratch/'Sheets').mkdir()
+    (scratch/'inventory.json').write_text(json.dumps({k:sha(b)for k,b in files.items()},sort_keys=True))
+    (work/'job.txt').write_text(str(scratch))
+    return scratch
+def ready():
+    path=Path((work/'job.txt').read_text()).resolve()
+    assert path.parent==(Path.home()/'JQRuntime').resolve() and path.name.startswith('JQGripMasks-')
+    return path
+def verify(s):
+    files=sources()
+    assert all((s/'Content/Playback'/key).read_bytes()==value for key,value in files.items())
+    assert json.loads((s/'inventory.json').read_text())=={k:sha(b)for k,b in files.items()}
+    print('Readback matched all',len(files),'inputs')
+def capture(s):
+    verify(s)
+    local=s/'Local'
+    command=[str(editor), str(s/'ArmbarWeb.uproject'),'-game','-JQCapture',
+               '-JQPlayer=original.fringe.none.lion.08090d.0.ff0000.17151a.f8fbff.f8fbff.d99b71',
+               '-JQRival=tuya.curly-bob.none.phoenix.8b3ffc.0.00ff00.3b251b.112a58.112a58.b47a52',
+               '-RenderOffscreen','-unattended','-NoSplash','-NoSound','-NoScreenMessages',
+               '-NoVsync','-windowed','-ResX=1280','-ResY=720','-ForceRes','-NoLiveCoding',
+               '-NoLoadingScreen','-stdout','-FullStdOutLogOutput',f"-abslog={local/'Studio.log'}",
+               '-ExecCmds=DisableAllScreenMessages,r.ScreenPercentage 100,r.AntiAliasingMethod 1']
+    todo=specs.copy()
+    print('Starting',local,flush=True)
+    start=time.monotonic()
+    jobs=[]
+    with (local/'capture.log').open('wb') as log, concurrent.futures.ThreadPoolExecutor(3) as pool:
+        editor_proc=subprocess.Popen(command,cwd=s,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
+        while True:
+            status=editor_proc.poll()
+            for name,spec in list(todo.items()):
+                raw=local/'Films'/(name+'.bgra')
+                sheet=s/'Sheets'/outputs[name]
+                if raw.exists() and raw.stat().st_size==rawsize(spec):
+                    try:
+                        with raw.open('rb'):pass
+                    except PermissionError:continue
+                    jobs.append(pool.submit(mask.bake,raw,spec,sheet))
+                    del todo[name]
+            if status is not None:
+                if status or todo:
+                    print((local/'capture.log').read_text(errors='ignore')[-1500:])
+                    raise RuntimeError((status,list(todo)))
+                break
+            if time.monotonic()-start>2400:
+                editor_proc.kill();editor_proc.wait()
+                raise RuntimeError('Capture timed out')
+            time.sleep(.5)
+        for job in jobs: job.result()
+    print('Finished',len(jobs),'sheets in',round(time.monotonic()-start,1),'s')
+def audit(s):
+    verify(s)
+    def check(name):
+        spec=specs[name]
+        image=s/'Sheets'/outputs[name]
+        n,w,h=spec['frames'],spec['width']//4,spec['height']//4
+        with Image.open(image)as im:
+            assert im.mode=='P' and im.size==(8*w,(n+7)//8*h)
+            got=np.asarray(im).reshape(-1,h,8,w).transpose(0,2,1,3).reshape(-1,h,w)
+            assert set(np.unique(got))=={0,1,2} and not got[n:].any()
+            visible=(got[:n]>0).any((1,2))
+            assert np.all(visible), (name,np.where(~visible))
+            # Sample the strongest primary pixels of each role at native resolution and
+            # verify corresponding ownership at the rescaled cell center for every pose.
+            probe=np.zeros((n,2,2),np.int64)
+            raw=s/'Local/Films'/(name+'.bgra')
+            assert raw.stat().st_size==rawsize(spec)
+            with raw.open('rb')as f:
+                for i in range(n):
+                    # Every second pixel of each dimension. Skip background, antialiasing
+                    # and fabric patches through high chroma and minimum block coverage.
+                    bgrx=np.frombuffer(f.read(w*h*64),np.uint8).reshape(h*4,w*4,4)[1::2,1::2,:3]
+                    for role in (1,2):
+                        c=bgrx[...,3-role]
+                        a=bgrx[...,0]
+                        b=bgrx[...,role]
+                        good=(c>146)&(a<55)&(b<55)
+                        sample=good[::2,::2]&good[1::2,::2]&good[::2,1::2]&good[1::2,1::2]
+                        probe[i,role-1]=sample.sum(),np.sum(sample&(got[i]==role))
+            empty=((got[:n,...,None]==[1,2]).sum((1,2))==0)
+            return sha(image.read_bytes()),probe.sum(axis=0),empty.sum(),np.sum(empty&(probe[...,0]>3))
+    with concurrent.futures.ThreadPoolExecutor(3) as pool: results=list(pool.map(check,sorted(specs)))
+    stats=np.array([r[1]for r in results]).sum(0)
+    rate=stats[:,1]/np.maximum(stats[:,0],1)
+    print('Raw strong marker probe',stats,'rates',rate,'hidden role frames',sum(r[2]for r in results),'unresolved',sum(r[3]for r in results))
+    assert np.all(rate>.96) and sum(r[3]for r in results)==0
+    hist={outputs[n]:r[0] for n,r in zip(sorted(specs),results)}
+    (s/'masks.json').write_text(json.dumps(hist,sort_keys=True))
+    print('Verified',len(hist),'masks',sum(x['frames']for x in specs.values()),'frames, manifest',sha((s/'masks.json').read_bytes()))
+def publish(s):
+    verify(s)
+    hist=json.loads((s/'masks.json').read_text())
+    assert set(hist)==set(outputs.values())
+    dest=mask.OUTPUT
+    changed=[]
+    for file,h in hist.items():
+        assert sha((s/'Sheets'/file).read_bytes())==h and (dest/file).is_file()
+        if sha((dest/file).read_bytes())!=h:changed.append(file)
+    for name in changed:
+        shutil.copyfile(s/'Sheets'/name,dest/name)
+    assert all(sha((dest/file).read_bytes())==h for file,h in hist.items())
+    print('Installed',len(changed),'changed masks;',len(hist),'verified,',sum((dest/f).stat().st_size for f in hist),'bytes')
+if __name__=='__main__':
+    for cmd in sys.argv[1:]:
+        if cmd=='check':preflight()
+        elif cmd=='new':print(new())
+        elif cmd in ('capture','audit','publish'):globals()[cmd](ready())
+        else:raise ValueError(cmd)
+

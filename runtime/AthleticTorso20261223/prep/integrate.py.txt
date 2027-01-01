@@ -1,0 +1,96 @@
+"""Render paired groups using only native binaries proven to match the working tree."""
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+import json,subprocess,sys,time,os
+from types import SimpleNamespace
+import resume as p
+from render_studies import capture_specs
+
+prior=p.SCRATCH
+p.SCRATCH=prior/"Integrated"
+p.SCRATCH.mkdir(exist_ok=True)
+elbow=Path.home()/"JQRuntime/AthleticArms20261223/elbow/UE"
+
+def sources(root):
+    paths=[root/"ArmbarWeb.uproject"]
+    for group in ("Source","Config"):paths.extend((root/group).rglob("*"))
+    return {f.relative_to(root).as_posix():p.sha(f.read_bytes()) for f in paths if f.is_file()}
+
+def prepare():
+    expected=sources(p.PROJECT)
+    editor_files=["Binaries/Win64/"+leaf for leaf in ["UnrealEditor-ArmbarWeb.dll","UnrealEditor.modules","UnrealEditor.uclasses","ArmbarWebEditor.target"]]
+    build=prior/"UE"
+    if sources(build)==expected:
+        binary={f:p.record((build/f).read_bytes()) for f in editor_files}
+    else:
+        stamp=json.loads((elbow/"compiled.json").read_bytes())
+        p.require(stamp["sources"]==expected,"Elbow editor not compiled from current sources")
+        paths=[elbow/"ArmbarWeb",*[x/"UE" for x in (elbow/"jobs").iterdir() if x.is_dir()]]
+        for path in paths:
+            if (path/"ArmbarWeb.uproject").exists() and sources(path)==expected and all(p.record((path/f).read_bytes())==stamp["binaries"][f] for f in editor_files):
+                build=path
+                break
+        else: raise RuntimeError("No compiled receipt found for updated native sources")
+        binary={f:stamp["binaries"][f] for f in editor_files}
+    out=p.SCRATCH/"UE"
+    for key in [*expected,*binary]:
+        payload=(build/key).read_bytes()
+        if key in binary:p.require(p.record(payload)==binary[key],key)
+        else:p.require(p.sha(payload)==expected[key],key)
+        dest=out/key
+        if not dest.exists() or dest.read_bytes()!=payload:p.write(dest,payload)
+    p.require(sources(out)==expected,"Unexpected staged editor mismatch")
+    p.write(p.SCRATCH/"native.json",p.json_bytes(dict(sources=expected,binaries=binary)))
+    print("Using native editor",build,"for",len(expected),"source files",flush=True)
+
+def inputs():
+    stamp=json.loads((p.SCRATCH/"native.json").read_bytes())
+    p.require(sources(p.SCRATCH/"UE")==stamp["sources"]==sources(p.PROJECT),"Project unexpectedly changed")
+    for f,digest in stamp["binaries"].items():
+        p.require(p.record((p.SCRATCH/"UE"/f).read_bytes())==digest,f)
+    specs=capture_specs()
+    p.require(len(specs)==20 and specs[-1]["slug"]==p.MOUNT,"Unexpected take inventory")
+    req=p.Inputs([s["slug"] for s in specs[:-1]])
+    req.specs[p.MOUNT]=specs[-1]
+    req.slugs=sorted(req.specs)
+    p.require(int.from_bytes(req.data[p.MOUNT+".take"][8:12],"little")==specs[-1]["frames"],"Mount timing")
+    for file in [p.PROJECT/k for k in stamp["sources"]]: req.read(file)
+    return req
+
+original=p.capture
+def grouped(job,req,markers,process):
+    groups=[[],[]]
+    counts=[0,0]
+    for slug in sorted(req.slugs,key=lambda slug:(-req.specs[slug]["frames"],slug)):
+        k=counts.index(min(counts))
+        groups[k].append(slug)
+        counts[k]+=req.specs[slug]["frames"]
+    def capture(k,slugs):
+        requested={slug+".take" for slug in slugs}
+        data={name:value for name,value in req.data.items() if name.startswith("Wardrobe/") or name in requested}
+        subset=SimpleNamespace(slugs=sorted(slugs),data=data,specs=req.specs,requested=requested)
+        print("Group",k,counts[k],"frames per role",sorted(slugs),flush=True)
+        original(job/("Group"+str(k)),subset,markers,process)
+    with ThreadPoolExecutor(2) as pool:
+        jobs=[pool.submit(capture,k,group) for k,group in enumerate(groups)]
+        for task in jobs:task.result()
+
+if __name__=="__main__":
+    op=sys.argv[1]
+    if op=="check":
+        prepare()
+        req=inputs()
+        p.browser_inputs(req)
+        p.preflight(req)
+    elif op=="films":
+        req=inputs()
+        req.requested={slug+".take" for slug in req.slugs}
+        p.capture=grouped
+        p.films(req,True)
+        subprocess.run(["node","tools/publish_straight_arm_lock_film.mjs","--pin-study"],cwd=p.REPO,check=True)
+    elif op=="pack":
+        req=inputs()
+        req.requested={"Wardrobe/"+k+".part" for k in ["jacket","pants","belt",*sys.argv[2:]]}
+        p.require(req.requested<=req.data.keys(),"Unknown part requested")
+        p.package(req,True)
+    else: raise RuntimeError(op)

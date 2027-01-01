@@ -1,0 +1,83 @@
+"""Verify a staged capture against the checkout. Install only on explicit --install."""
+from pathlib import Path
+import argparse,subprocess,tempfile,re,os,sys,json
+from hashlib import sha256
+import capture as c
+
+def git(*args):
+    return subprocess.check_output(['git',*args],cwd=c.repo).decode().strip()
+
+def replace(p,data):
+    with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as temp:
+        temp.write(data)
+    os.replace(temp.name,p)
+    if p.read_bytes()!=data:raise RuntimeError(f'Failed to verify {p}')
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument('--install',action='store_true')
+    ap.add_argument('--scratch',type=Path)
+    ap.add_argument('--base')
+    args=ap.parse_args()
+    root=(args.scratch or Path((c.here/'scratch.txt').read_text())).resolve()
+    if root.parent!=c.runtime.resolve() or not re.fullmatch('JQNape-[a-z_0-9]{8}',root.name):raise ValueError(root)
+    receipt=json.loads((root/'receipt.json').read_bytes())
+    args.base=args.base or receipt['base']
+    if not re.fullmatch('[a-f0-9]{40}',args.base):raise ValueError(args.base)
+    manifest=receipt['outputs']
+    expected=set()
+    for name in c.takes:
+        expected.update([(c.films/(name+ext)).as_posix() for ext in ('.mp4','.webp')])
+        expected.add((c.sheets/('skin-study-'+name+'.png')).as_posix())
+    if not len(expected)==120 or set(manifest)!=expected:raise ValueError('Unexpected paths in media receipt')
+    pin='src/unreal/mountedStudy.json'
+    paths=sorted(expected|{pin})
+    context=['src/unreal/studyAssets.json','src/unreal/techniqueStudies.json','src/unreal/straightArmLockFilm.json',
+             'unreal/ArmbarWeb/Source','unreal/ArmbarWeb/Config','unreal/ArmbarWeb/ArmbarWeb.uproject',
+             'unreal/ArmbarWeb/Tools/render_studies.py','unreal/ArmbarWeb/Tools/build_study_skin_masks.py',
+             'tools/publish_straight_arm_lock_film.mjs']
+    if sorted(git('ls-files','--',*paths).splitlines())!=paths:raise ValueError('Missing tracked media')
+    upstream=git('merge-base',args.base,'origin/main')
+    allowed=json.loads(git('show',args.base+':src/unreal/studyAssets.json'))
+    before=json.loads(git('show',upstream+':src/unreal/studyAssets.json'))
+    diff={k for k in before.keys()|allowed.keys() if before.get(k)!=allowed.get(k)}
+    if not all(k.startswith('face-') or k=='body' for k in diff):
+        raise ValueError('Capture base includes other changes: '+str(diff))
+    for rev,initial in [('HEAD',args.base),('origin/main',upstream)]:
+        updates=git('diff','--name-only',initial,rev,'--',*paths,*context)
+        if updates:raise ValueError(f'Reconcile changes to source, asset catalog or media in {rev}: {updates[:500]}')
+    dirty=git('diff','--name-only','HEAD','--',*paths,*context[1:])
+    if dirty:raise ValueError('Unexpected changes in release inputs or media: '+dirty[:500])
+    staged,changed=c.check()
+    c.verify_projects(root,staged)
+    current={k:c.digest(b) for k,b in staged.items()}
+    if current!=receipt['inputs']:raise ValueError('Underlying rig, wardrobe or take has changed')
+    old={}
+    for key in paths:
+        p=c.repo/key
+        if not p.is_file() or p.resolve()!=p:raise ValueError(p)
+        old[key]=c.record(p.read_bytes())
+        if key==pin:continue
+        source=root/key
+        if source.resolve()!=source or c.record(source.read_bytes())!=manifest[key]:raise ValueError(source)
+    different=[k for k in manifest if old[k]!=manifest[k]]
+    print(f'Validated 120 staged files, {len(different)} differ from this checkout. Receipt {root}')
+    if not args.install:return
+    for key in different:
+        target=c.repo/key
+        if c.record(target.read_bytes())!=old[key]:raise RuntimeError('Concurrent edits to '+key)
+        data=(root/key).read_bytes()
+        if c.record(data)!=manifest[key]:raise RuntimeError('Capture output changed: '+key)
+        replace(target,data)
+    if c.record((c.repo/pin).read_bytes())!=old[pin]:raise RuntimeError('Concurrent mounted pin edits')
+    subprocess.run(['node','tools/publish_straight_arm_lock_film.mjs','--pin-study'],cwd=c.repo,check=True)
+    for key,meta in manifest.items():
+        if c.record((c.repo/key).read_bytes())!=meta:raise RuntimeError('Media verification failed: '+key)
+    records=json.loads((c.repo/pin).read_bytes())
+    if len(records)!=2 or {r['performerSide'] for r in records}!={'fighter','opponent'}:raise RuntimeError(pin)
+    for row in records:
+        stem=(c.films/('straight-armlock-mount-'+row['performerSide'])).as_posix()
+        for ext,b,h in [('.mp4','bytes','sha256'),('.webp','posterBytes','posterSha256')]:
+            if manifest[stem+ext]!={'bytes':row[b],'sha256':row[h]}:raise RuntimeError(pin)
+    print('Verified 120 installed files and both mounted film and poster pins')
+if __name__=='__main__':main()

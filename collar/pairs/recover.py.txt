@@ -1,0 +1,15 @@
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1])/'unreal/ArmbarWeb/Tools'))
+import render_studies as films
+import json,subprocess
+for spec in films.capture_specs():
+ for role in ['fighter','opponent']:
+  name=spec['slug']+'-'+role
+  src=films.frames/(name+'.bgra')
+  assert src.stat().st_size==spec['frames']*spec['width']*spec['height']*4,name
+  video=films.dest/(name+'.mp4')
+  img=films.dest/(name+'.webp')
+  if not video.is_file() or not img.is_file() or video.stat().st_size<5000 or img.stat().st_size<1000:
+   print('Re-encoding',name,flush=True)
+   films.encode(name,spec,src)

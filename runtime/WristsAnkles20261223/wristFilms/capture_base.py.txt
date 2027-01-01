@@ -1,0 +1,484 @@
+"""Rebuild JiuQuest wrist and ankle films and Full 3D from the game study inventory."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import gzip
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.dont_write_bytecode = True
+HOME = Path(__file__).resolve().parents[1]
+REPO = HOME / "game"
+PARTS = {"body", "jacket", "pants"}
+FOREARMS = (7, 31, 72, 96)
+SCRATCH = HOME / "prep"
+PROJECT = REPO / "unreal/ArmbarWeb"
+STUDIES = REPO / "src/unreal/techniqueStudies.json"
+ASSETS = REPO / "src/unreal/studyAssets.json"
+BINDIR = Path.home() / "Epic Games/UE_5.9/Engine/Binaries/Win64"
+EDITOR = BINDIR / "UnrealEditor-Cmd.exe"
+UNREALPAK = BINDIR / "UnrealPak.exe"
+PAK = "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak"
+VIEWER = REPO / "public/armbar"
+PLAY = "ArmbarWeb/Content/Playback/"
+PAGES = PROJECT / "pages.json"
+TEMPLATE = SCRATCH / "PakList_ArmbarWeb-Wasm.txt"
+MOUNT = "straight-armlock-mount"
+MANIFESTS = ("wasm-cache.json", "wasm-manifest.json")
+FILMS = Path("public/assets/unreal-studies")
+MASKS = Path("public/assets/clip-face-tracks")
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+sys.path.insert(0, str(PROJECT / "Tools"))
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def record(data):
+    return dict(bytes=len(data), sha256=sha(data))
+
+
+def inventory(folder):
+    return {f.relative_to(folder).as_posix() for f in folder.rglob("*") if f.is_file()}
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+def json_bytes(value):
+    return (json.dumps(value, indent=2) + "\n").encode()
+
+
+def check_forearms(before, after, key):
+    """Allow only the four 3x4 forearm matrices to change in each frame."""
+    count = struct.unpack_from("<I", after, 8)[0]
+    start, stride = 104 + count * 16, 134 * 48
+    require(len(before) == len(after) == start + count * stride, "Different take size: " + key)
+    require(before[:start] == after[:start], "Changed header or camera: " + key)
+    last = start
+    for frame in range(count):
+        for joint in FOREARMS:
+            offset = start + frame * stride + joint * 48
+            require(before[last:offset] == after[last:offset], f"Non-forearm change in {key} before frame {frame}, joint {joint}")
+            require(all(map(math.isfinite, struct.unpack_from("<12f", after, offset))),
+                    f"Non-finite matrix in {key}, frame {frame}, joint {joint}")
+            last = offset + 48
+    require(before[last:] == after[last:], "Non-forearm change at end of " + key)
+
+
+def require_full_render(slugs, selected):
+    """Do not start a partial pass until all 40 films have been delivered."""
+    def outputs(slug):
+        for side in ("fighter", "opponent"):
+            name = slug + "-" + side
+            yield (FILMS / (name + ".mp4")).as_posix()
+            yield (FILMS / (name + ".webp")).as_posix()
+            yield (MASKS / ("skin-study-" + name + ".png")).as_posix()
+    expected = {key for slug in slugs for key in outputs(slug)}
+    unaffected = expected - set(outputs(selected))
+    require(len(expected) == 120, "Expected 40 films, 40 posters and 40 masks")
+    for path in sorted(SCRATCH.glob("Film-*/receipt.json"), key=lambda p:p.stat().st_mtime, reverse=True):
+        receipt = json.loads(path.read_bytes())
+        written = receipt["outputs"]
+        if set(receipt["slugs"]) != set(slugs) or written.keys() != expected:
+            continue
+        # The selected pair can already have its new frames if pack runs after films.
+        if all((REPO / key).is_file() for key in expected) and all(
+                record((REPO / key).read_bytes()) == written[key] for key in unaffected):
+            print(f"Full render verified from {path}. Selected {selected} only.", flush=True)
+            return
+    raise ValueError("--only needs a completed full 40-film render and its installed outputs")
+
+
+class Inputs:
+    def __init__(self, slugs, forearms=False, only=None):
+        require(len(slugs) == len(set(slugs)), "Duplicate slug")
+        self.slugs = sorted(slugs)
+        self.specs = {}
+        self.data = {}
+        self.sources = {}
+        for spec in json.loads(self.read(STUDIES)):
+            slug = spec["slug"]
+            require(re.fullmatch(r"[a-z0-9-]{1,64}", slug) and slug not in self.specs and slug != MOUNT, slug)
+            require(re.fullmatch(r"[A-Za-z0-9 -]{1,63}", spec["title"]), spec["title"])
+            require((spec["width"], spec["height"], spec["fps"]) == (1280, 720, 24), slug)
+            require(spec["poster"] and spec["styled"] and 1 <= spec["frames"] <= 1440, slug)
+            self.specs[slug] = spec
+        unknown = set(slugs) - set(self.specs)
+        require(not unknown, f"Missing techniqueStudies.json slugs or reserved mount: {unknown}")
+        self.requested = {f"{slug}.take" for slug in slugs}
+        index = json.loads(self.read(ASSETS))
+        expected = {"take-" + key for key in [*self.specs, MOUNT]}
+        actual = {k for k in index if k.startswith("take-")}
+        require(actual == expected, f"Study asset index mismatch: {actual ^ expected}")
+        require(PARTS <= index.keys(), "Missing wardrobe")
+        base = json.loads(subprocess.check_output(
+            ["git", "show", "HEAD:src/unreal/studyAssets.json"], cwd=REPO, creationflags=NO_WINDOW))
+        require(index.keys() == base.keys(), "Expected unchanged study inventory")
+        changes = {key for key, value in index.items() if value != base[key]}
+        allowed = PARTS | expected if forearms else PARTS
+        if only is not None:
+            require("take-" + only in expected, f"Unknown selection {only}")
+            allowed = {"take-" + only}
+            require(changes <= allowed, f"Checkpoint the full render before --only. Other changes: {changes - allowed}")
+            require_full_render([*self.specs, MOUNT], only)
+        require(changes <= allowed, f"Unexpected changed assets: {changes - allowed}")
+        self.changed_takes = {key[5:] + ".take" for key in changes & expected}
+        print(f"Wardrobe changes from HEAD: {sorted(changes & PARTS)}", flush=True)
+        print(f"Forearm takes from HEAD: {sorted(self.changed_takes)}", flush=True)
+        for name, filename in index.items():
+            require(re.fullmatch(r"[a-z0-9-]+", name) and Path(filename).name == filename, name)
+            packed = self.read(REPO / "public/assets/study-cast" / filename)
+            require(filename == f"{name}-{sha(packed)[:12]}.gz.bin", "Asset hash mismatch " + filename)
+            raw = gzip.decompress(packed)
+            if name.startswith("take-"):
+                slug = name[5:]
+                key = slug + ".take"
+                magic, version, count, fps, _, _, bones, title, _, _, mode = struct.unpack_from("<4sIIfIII64sffI", raw)
+                require((magic, version, fps, bones, mode) == (b"JQAB", 2, 24, 134, 2), key)
+                require(len(raw) == 104 + count * (16 + 134 * 48), "Length mismatch " + key)
+                if key in self.changed_takes:
+                    old = subprocess.check_output(
+                        ["git", "show", "HEAD:public/assets/study-cast/" + base[name]],
+                        cwd=REPO, creationflags=NO_WINDOW)
+                    require(base[name] == f"{name}-{sha(old)[:12]}.gz.bin", "Baseline hash mismatch " + key)
+                    check_forearms(gzip.decompress(old), raw, key)
+                if slug != MOUNT:
+                    require(count == self.specs[slug]["frames"], "Frame count mismatch " + key)
+                    require(title.split(b"\0")[0].decode() == self.specs[slug]["title"], "Title mismatch " + key)
+            else:
+                key = "Wardrobe/" + name + ".part"
+                n, indices = struct.unpack_from("<II", raw)
+                require(len(raw) == 8 + n * 52 + indices * 4 and n and indices, key)
+            self.data[key] = raw
+        for slug in (self.slugs if only is None else [only] if only != MOUNT else []):
+            key = slug + ".take"
+            print(f"{slug}: {self.specs[slug]['frames']} frames, {sha(self.data[key])[:16]}", flush=True)
+
+    def read(self, path):
+        data = path.read_bytes()
+        self.sources[path] = sha(data)
+        return data
+
+    def unchanged(self):
+        for path, digest in self.sources.items():
+            require(sha(path.read_bytes()) == digest, f"Input changed while working: {path}")
+
+
+def install(job, outputs, inputs, apply):
+    stage = job / "After"
+    before = job / "Before"
+    prior = {}
+    for path, data in outputs.items():
+        key = path.relative_to(REPO)
+        write(stage / key, data)
+        prior[path] = path.read_bytes() if path.exists() else None
+        if prior[path] is not None:
+            write(before / key, prior[path])
+    inputs.unchanged()
+    write(job / "receipt.json", json_bytes({
+        "slugs": inputs.slugs,
+        "inputs": {k.relative_to(REPO).as_posix(): v for k, v in inputs.sources.items()},
+        "outputs": {k.relative_to(REPO).as_posix(): record(v) for k, v in outputs.items()}
+    }))
+    if not apply:
+        print(f"Verified {len(outputs)} files staged under {stage}. No change to the app.", flush=True)
+        return
+    for path, data in outputs.items():
+        require((path.read_bytes() if path.exists() else None) == prior[path], f"Output changed: {path}")
+        if prior[path] == data:
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+            tmp.write(data)
+        os.replace(tmp.name, path)
+        require(path.read_bytes() == data, f"Failed to install {path}")
+    print(f"Installed and read back {len(outputs)} verified files. Receipt {job / 'receipt.json'}", flush=True)
+
+
+def template():
+    rows = {}
+    for line in TEMPLATE.read_text(encoding="utf-8-sig").splitlines():
+        if not line:
+            continue
+        match = re.fullmatch(r'"[^"]+" "\.\./\.\./\.\./([^"]+)"( -compress)?', line)
+        require(match, f"Unexpected PakList row {line}")
+        key, mode = match.groups()
+        require(key not in rows and ".." not in Path(key).parts and not Path(key).is_absolute(), key)
+        rows[key] = mode or ""
+    return rows
+
+
+def patch_manifest(data, old, new):
+    items = json.loads(data)
+    slot, = [obj for obj in items if obj.get("url") == PAK]
+    for name in ("size", "sha1"):
+        value = lambda raw: len(raw) if name == "size" else hashlib.sha1(raw).hexdigest()
+        before, after = value(old), value(new)
+        pattern = str(before).encode()
+        require(slot[name] == before and data.count(pattern) == 1, "Unexpected manifest field " + name)
+        slot[name] = after
+        data = data.replace(pattern, str(after).encode())
+    require(json.loads(data) == items, "Additional changes in viewer manifest")
+    return data
+
+
+def patch_html(data, inputs):
+    # Match stage_pages.mjs without touching the generated loader, CSP or film pins.
+    matches = list(re.finditer(rb'(?<=const s=)\{[^{}]*"hip-toss"[^{}]*\}(?=,t=new URLSearchParams\(location.search\))', data))
+    require(len(matches) == 1, "Cannot locate the Full 3D technique catalogue")
+    match = matches[0]
+    old = json.loads(match.group())
+    new = {slug: spec["title"] for slug, spec in inputs.specs.items()}
+    changed = {slug for slug in old.keys() | new.keys() if old.get(slug) != new.get(slug)}
+    require(changed.issubset(inputs.slugs), f"Unexpected title changes: {changed - set(inputs.slugs)}")
+    for slug, title in old.items():
+        require(slug in new, "Removing an existing take is not supported")
+    replacement = json.dumps(new, separators=(",", ":")).encode()
+    return data[:match.start()] + replacement + data[match.end():]
+
+
+def browser_inputs(inputs):
+    pages = json.loads(inputs.read(PAGES))
+    files = {key: inputs.read(VIEWER / key) for key in (PAK, *MANIFESTS, "index.html")}
+    for key, raw in files.items():
+        require(record(raw) == pages[key], "Unexpected prior hash " + key)
+    for name in MANIFESTS:
+        patch_manifest(files[name], files[PAK], files[PAK])
+    html = files["index.html"]
+    require(UNREALPAK.is_file(), str(UNREALPAK))
+    rows = template()
+    require(len(rows) == 1268, "Expected 1268 package entries")
+    expected = {PLAY + key for key in inputs.data}
+    actual = {key for key in rows if key.startswith(PLAY) and key.endswith((".part", ".take"))}
+    require(actual == expected, f"Study and package assets differ: {actual ^ expected}")
+    return pages, files, html, rows
+
+
+def package(inputs, apply):
+    pages, prior, html, rows = browser_inputs(inputs)
+    job = Path(tempfile.mkdtemp(prefix="Pak-", dir=SCRATCH))
+    print(f"Packaging in {job}", flush=True)
+    original, verified = job / "Base", job / "Verified"
+    source, output = job / "Prior.pak", job / "ArmbarWeb-Wasm.pak"
+    source.write_bytes(prior[PAK])
+
+    def run(*args, log):
+        subprocess.run([str(UNREALPAK), *map(str, args), "-abslog=" + str(job / log)], check=True,
+                       cwd=job, stdout=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=300)
+
+    run(source, "-Extract", original, log="extract.log")
+    existing = inventory(original)
+    require(existing == set(rows), "Original package entries do not match template")
+    original_assets = {key[len(PLAY):] for key in existing
+                       if key.startswith(PLAY) and key.endswith((".take", ".part"))}
+    require(original_assets <= inputs.data.keys(), f"Uncatalogued prior assets {original_assets - inputs.data.keys()}")
+    changed = {}
+    for key, data in inputs.data.items():
+        path = PLAY + key
+        if path in existing and (original / path).read_bytes() == data:
+            continue
+        require(key in inputs.requested, "Unselected wardrobe/take differs from current pak: " + key)
+        if key.endswith(".take"):
+            check_forearms((original / path).read_bytes(), data, key)
+        changed[path] = data
+        rows.setdefault(path, " -compress")
+        write(job / "Replacements" / path, data)
+    require(len(rows) == 1268 and set(rows) == existing, "Expected exact 1268-file inventory")
+    print("Packaged changes", sorted(changed), flush=True)
+    if changed:
+        instructions = []
+        for key, mode in rows.items():
+            location = (job / "Replacements" if key in changed else original) / key
+            instructions.append(f'"{location}" "../../../{key}"{mode}')
+        listing = job / TEMPLATE.name
+        listing.write_text("\n".join(instructions) + "\n", encoding="utf8", newline="\n")
+        run(output, "-create=" + str(listing), "-unattended", "-compressionformats=Oodle",
+            "-compresslevel=4", "-compressmethod=Kraken", "-platform=Wasm", log="pack.log")
+        run(output, "-Extract", verified, log="verify.log")
+        require(inventory(verified) == set(rows), "Repacked file list mismatch")
+        for key in rows:
+            expected = changed[key] if key in changed else (original / key).read_bytes()
+            require((verified / key).read_bytes() == expected, "Repack byte mismatch: " + key)
+        new_pak = output.read_bytes()
+    else:
+        new_pak = prior[PAK]
+    fresh = {PAK: new_pak, "index.html": html}
+    for name in MANIFESTS:
+        fresh[name] = patch_manifest(prior[name], prior[PAK], new_pak)
+    for key, data in fresh.items():
+        pages[key] = record(data)
+    print(f"Verified {len(rows)} files with {len(inputs.specs)} paired takes", flush=True)
+    install(job, {**{VIEWER / name: data for name, data in fresh.items()}, PAGES: json_bytes(pages)}, inputs, apply)
+
+
+def preflight(inputs):
+    import render_studies
+    import build_study_skin_masks
+    from PIL import Image
+    for exe in ("ffmpeg", "ffprobe"):
+        require(shutil.which(exe), f"Missing executable {exe}")
+    require(EDITOR.is_file(), str(EDITOR))
+    base = SCRATCH / "UE"
+    for file in ["ArmbarWeb.uproject", "Binaries/Win64/UnrealEditor-ArmbarWeb.dll", "Binaries/Win64/UnrealEditor.modules"]:
+        require((base / file).is_file(), f"Missing project file {file}")
+    for folder in ("Config", "Source"):
+        for key in inventory(PROJECT / folder):
+            require((base / folder / key).read_bytes() == (PROJECT / folder / key).read_bytes(),
+                    "Source mismatch " + str(key))
+    frames = sum(inputs.specs[slug]["frames"] for slug in inputs.slugs)
+    space = frames * 1280 * 720 * 4 * 4
+    require(shutil.disk_usage(SCRATCH).free > space + 2_000_000_000, f"Need {space} bytes for raw frames")
+    print(f"Editor ready. {2 * frames} total color frames and {2 * frames} mask frames", flush=True)
+
+
+def capture(job, inputs, markers, process):
+    project = job / ("Markers" if markers else "Color")
+    shutil.copytree(SCRATCH / "UE", project)
+    base = project / "Content/Playback"
+    for key, data in inputs.data.items():
+        if key.startswith("Wardrobe/") or key in inputs.requested:
+            write(base / key, data)
+    local = project / "Local"
+    films = local / "Films"
+    films.mkdir(parents=True)
+    command = [str(EDITOR), str(project / "ArmbarWeb.uproject"), "-game", "-JQCapture", "-Multiprocess",
+               "-JQTake=" + inputs.slugs[0], "-RenderOffscreen", "-unattended", "-NoSplash", "-NoSound",
+               "-NoScreenMessages", "-NoVsync", "-windowed", "-ResX=1280", "-ResY=720", "-ForceRes",
+               "-NoLiveCoding", "-NoLoadingScreen", "-stdout", "-FullStdOutLogOutput",
+               "-abslog=" + str(local / "Studio.log"),
+               "-ExecCmds=DisableAllScreenMessages,r.ScreenPercentage 100,r.AntiAliasingMethod 1"]
+    if markers:
+        command.extend(["-JQPlayer=original.fringe.none.lion.08090d.0.ff0000.17151a.f8fbff.f8fbff.d99b71",
+                        "-JQRival=tuya.curly-bob.none.phoenix.8b3ffc.0.00ff00.3b251b.112a58.112a58.b47a52"])
+    todo = {slug + "-" + role: inputs.specs[slug] for slug in inputs.slugs for role in ("fighter", "opponent")}
+    tasks = []
+    started = time.monotonic()
+    print(f"Starting {project.name} pass at {local}", flush=True)
+    with (local / "capture.log").open("wb") as log, ThreadPoolExecutor(max_workers=2) as pool:
+        editor = subprocess.Popen(command, cwd=project, stdout=log, stderr=subprocess.STDOUT,
+                                  creationflags=NO_WINDOW)
+        try:
+            while True:
+                status = editor.poll()
+                for name, spec in list(todo.items()):
+                    source = films / (name + ".bgra")
+                    if not source.exists() or source.stat().st_size != spec["frames"] * 1280 * 720 * 4:
+                        continue
+                    try:
+                        with source.open("rb"):
+                            pass
+                    except PermissionError:
+                        continue
+                    tasks.append(pool.submit(process, name, spec, source))
+                    del todo[name]
+                if status is not None:
+                    require(status == 0 and not todo, f"Editor exit {status}, missing {list(todo)}. See {local / 'capture.log'}")
+                    break
+                if time.monotonic() - started > 1800:
+                    raise TimeoutError(f"Unreal capture exceeded 30 minutes. See {local / 'capture.log'}")
+                time.sleep(.5)
+        finally:
+            if editor.poll() is None:
+                editor.kill()
+                editor.wait()
+        for task in tasks:
+            task.result()
+
+
+def films(inputs, apply):
+    import render_studies as render
+    import build_study_skin_masks as skin
+    from PIL import Image
+    preflight(inputs)
+    job = Path(tempfile.mkdtemp(prefix="Film-", dir=SCRATCH))
+    print(f"Rendering in {job}", flush=True)
+    render.dest = job / "Movies"
+    render.dest.mkdir()
+    sheets = job / "Sheets"
+    sheets.mkdir()
+
+    def bake(name, spec, source):
+        skin.bake(source, spec, sheets / f"skin-study-{name}.png")
+
+    capture(job, inputs, False, render.encode)
+    capture(job, inputs, True, bake)
+    outputs = {}
+    for slug in inputs.slugs:
+        count = inputs.specs[slug]["frames"]
+        for role in ("fighter", "opponent"):
+            name = slug + "-" + role
+            video = render.dest / (name + ".mp4")
+            poster = render.dest / (name + ".webp")
+            sheet = sheets / f"skin-study-{name}.png"
+            streams = json.loads(subprocess.check_output(
+                ["ffprobe", "-loglevel", "error", "-select_streams", "v:0", "-show_entries",
+                 "stream=width,height,nb_frames,r_frame_rate", "-of", "json", str(video)],
+                creationflags=NO_WINDOW))["streams"]
+            require(len(streams) == 1, name)
+            stream = streams[0]
+            require((stream["width"], stream["height"], int(stream["nb_frames"]), stream["r_frame_rate"])
+                    == (1280, 720, count, "24/1"), f"Video audit failed {name}")
+            with Image.open(poster) as image:
+                image.load()
+                require(image.size == (1280, 720) and image.format == "WEBP", "Poster " + name)
+            with Image.open(sheet) as image:
+                image.load()
+                require(image.size == (8 * 320, ((count + 7) // 8) * 180), "Mask dimensions " + name)
+                require(image.mode == "P" and set(image.tobytes()) == {0, 1, 2}, "Mask colors " + name)
+            outputs[REPO / FILMS / video.name] = video.read_bytes()
+            outputs[REPO / FILMS / poster.name] = poster.read_bytes()
+            outputs[REPO / MASKS / sheet.name] = sheet.read_bytes()
+    install(job, outputs, inputs, apply)
+
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["check", "films", "pack"])
+    parser.add_argument("--apply", action="store_true", help="Write outputs to the game worktree")
+    parser.add_argument("--forearms", action="store_true",
+                        help="Also accept changes confined to forearm matrices 7, 31, 72 and 96")
+    parser.add_argument("--only", metavar="SLUG",
+                        help="After a complete checkpoint, refit one take's forearms and both film assignments")
+    args = parser.parse_args()
+    from render_studies import capture_specs
+    specs = capture_specs()
+    require(len(specs) == 20 and specs[-1]["slug"] == MOUNT, "Expected 20 paired takes")
+    request = Inputs([spec["slug"] for spec in specs[:-1]], args.forearms, args.only)
+    request.specs[MOUNT] = specs[-1]
+    request.slugs = [args.only] if args.only is not None else sorted(request.specs)
+    require(struct.unpack_from("<I",request.data[MOUNT+".take"],8)[0] == specs[-1]["frames"], "Mount frame count")
+    if args.action == "check":
+        require(not args.apply, "check is read only")
+        browser_inputs(request)
+        preflight(request)
+        print("Read-only preflight complete. No render or package started.")
+    elif args.action == "films":
+        request.requested = {name+".take" for name in request.slugs}
+        films(request, args.apply)
+        if args.apply and MOUNT in request.slugs:
+            subprocess.run(["node", "tools/publish_straight_arm_lock_film.mjs", "--pin-study"], cwd=REPO, check=True)
+    else:
+        request.requested = set() if args.only is not None else {"Wardrobe/"+name+".part" for name in PARTS}
+        request.requested.update(request.changed_takes)
+        require(request.requested <= request.data.keys(),"Unknown rebuilt parts")
+        package(request, args.apply)
+

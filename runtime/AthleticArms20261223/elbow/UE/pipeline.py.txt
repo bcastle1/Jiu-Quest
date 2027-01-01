@@ -1,0 +1,166 @@
+"""Build receipts, isolated paired captures, and staging of code-only UE browser changes."""
+import argparse
+import gzip
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+GAME = ROOT / "game"
+SOURCE = GAME / "unreal/ArmbarWeb"
+BUILD = HERE / "ArmbarWeb"
+WEB = Path.home() / "Epic Games/UE_5.9/Engine/Platforms/Wasm/Build/Tools/web"
+sys.path[:0] = [str(ROOT / "prep"), str(WEB)]
+import paired as ue
+from paired import require, record, sha, write, json_bytes
+from prewarm_pack import code_hash
+from update_stage_binaries import memory_of
+
+require(ue.REPO == GAME, "Wrong game checkout")
+WASM = "Binaries/Wasm/ArmbarWeb-Wasm-Shipping.wasm"
+JS = WASM[:-4] + "js"
+WIN = ["Binaries/Win64/" + s for s in ("UnrealEditor-ArmbarWeb.dll", "UnrealEditor.modules",
+                                      "UnrealEditor.uclasses", "ArmbarWebEditor.target")]
+PLAN = HERE / "building.json"
+STAMP = HERE / "compiled.json"
+
+
+def sources(root):
+    files = [root / "ArmbarWeb.uproject"]
+    for folder in ("Source", "Config"):
+        files.extend(sorted(f for f in (root / folder).rglob("*") if f.is_file()))
+    return {f.relative_to(root).as_posix(): sha(f.read_bytes()) for f in files}
+
+
+def snapshot(refresh):
+    if refresh:
+        desired = sources(SOURCE)
+        previous = sources(BUILD)
+        require(previous.keys() <= desired.keys(), "Unexpected extra source in scratch project")
+        for key, digest in desired.items():
+            if previous.get(key) != digest:
+                write(BUILD / key, (SOURCE / key).read_bytes())
+                print("Synced", key, flush=True)
+        require(sources(BUILD) == desired, "Source changed during refresh")
+    write(PLAN, json_bytes(sources(BUILD)))
+    print("Captured isolated build sources", sha(PLAN.read_bytes())[:16], flush=True)
+
+
+def build_receipt():
+    return dict(sources=sources(BUILD), binaries={key: record((BUILD / key).read_bytes()) for key in WIN + [WASM, JS]})
+
+
+def stamp():
+    receipt = build_receipt()
+    require(receipt["sources"] == json.loads(PLAN.read_bytes()), "Source changed while compiling")
+    write(STAMP, json_bytes(receipt))
+    print("Compiled Editor + Shipping Wasm", receipt["binaries"], flush=True)
+
+
+def inputs(apply):
+    from render_studies import capture_specs
+    compiled = json.loads(STAMP.read_bytes())
+    require(build_receipt() == compiled, "Stale scratch build. Run build.ps1.")
+    if apply:
+        require(sources(SOURCE) == compiled["sources"], "Run build.ps1 -FromRepo before applying results")
+    # Copy only the editor DLL, module metadata and corresponding sources.
+    # The fresh study inventory is installed by paired.capture separately in each pass.
+    ue.SCRATCH = HERE / "jobs" / sha(STAMP.read_bytes())[:16]
+    slim = ue.SCRATCH / "UE"
+    for key in list(compiled["sources"]) + WIN:
+        dest = slim / key
+        data = (BUILD / key).read_bytes()
+        if not dest.is_file() or dest.read_bytes() != data:
+            write(dest, data)
+    ue.PROJECT = BUILD
+    specs = capture_specs()
+    require(len(specs) == 20 and specs[-1]["slug"] == ue.MOUNT, "Unexpected study set")
+    req = ue.Inputs([s["slug"] for s in specs[:-1]])
+    req.specs[ue.MOUNT] = specs[-1]
+    req.slugs = sorted(req.specs)
+    require(int.from_bytes(req.data[ue.MOUNT + ".take"][8:12], "little") == specs[-1]["frames"], "Mount timing")
+    print("Using", STAMP, "in", ue.SCRATCH, flush=True)
+    return req
+
+
+def package(req, apply):
+    # Preserve the cooked assets and site loader. The original packer verifies every
+    # entry before installing anything. Add the two game binaries in the same receipt.
+    req.requested = {s + ".take" for s in req.slugs} | {"Wardrobe/jacket.part"}
+    install = ue.install
+
+    def with_code(job, outputs, checked, publish):
+        cache_path = ue.VIEWER / "wasm-cache.json"
+        cache = json.loads(outputs[cache_path])
+        pages = json.loads(outputs[ue.PAGES])
+        for key in (JS, WASM):
+            name = "ArmbarWeb/" + key
+            item, = [f for f in cache if f["url"] == name]
+            data = (BUILD / key).read_bytes()
+            if key == WASM:
+                limits = memory_of(str(BUILD / key))
+                require(limits and limits["index"] == "i32" and b'ue-memory64" content="lowered"' in outputs[ue.VIEWER / "index.html"], "Wasm memory mode changed")
+                require("memory" not in item, "Unexpected explicit memory profile")
+                item["code"] = code_hash(BUILD / key)
+                name += ".gz.bin"
+                compressed = gzip.compress(data, compresslevel=9, mtime=0)
+                require(gzip.decompress(compressed) == data, "Wasm compression failure")
+                item["br"] = len(compressed)
+                item["parts"] = [dict(url=name, sha1=hashlib.sha1(compressed).hexdigest(), size=len(compressed))]
+                print("Wasm memory", limits, "code", item["code"], flush=True)
+            item.update(size=len(data), sha1=hashlib.sha1(data).hexdigest())
+            dest = ue.VIEWER / name
+            require(record(checked.read(dest)) == pages[name], "Stale page pin " + name)
+            outputs[dest] = compressed if key == WASM else data
+            pages[name] = record(outputs[dest])
+        outputs[cache_path] = json_bytes(cache)
+        pages["wasm-cache.json"] = record(outputs[cache_path])
+        outputs[ue.PAGES] = json_bytes(pages)
+        require(build_receipt() == json.loads(STAMP.read_bytes()), "Compiled binaries changed during staging")
+        install(job, outputs, checked, publish)
+        if not publish:
+            # Make the staged player runnable from a scratch HTTP server.
+            site = job / "After/public/armbar"
+            for key, expected in pages.items():
+                if not (site / key).exists():
+                    (site / key).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(ue.VIEWER / key, site / key)
+                require(record((site / key).read_bytes()) == expected, "Invalid staged asset " + key)
+            print("Scratch player", site, flush=True)
+
+    ue.install = with_code
+    try:
+        ue.package(req, apply)
+    finally:
+        ue.install = install
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=("refresh", "snapshot", "stamp", "check", "pack", "films"))
+    parser.add_argument("--apply", action="store_true")
+    args = parser.parse_args()
+    if args.mode in ("refresh", "snapshot"):
+        return snapshot(args.mode == "refresh")
+    if args.mode == "stamp":
+        return stamp()
+    req = inputs(args.apply)
+    if args.mode == "check":
+        ue.browser_inputs(req)
+        ue.preflight(req)
+        print("Checks passed. No package or render started.", flush=True)
+    elif args.mode == "pack":
+        package(req, args.apply)
+    elif args.mode == "films":
+        req.requested = {s + ".take" for s in req.slugs}
+        ue.films(req, args.apply)
+        if args.apply:
+            subprocess.run(["node", "tools/publish_straight_arm_lock_film.mjs", "--pin-study"], cwd=GAME, check=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,336 @@
+"""Rebuild JiuQuest paired contact films and Full 3D from the game study inventory."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import gzip
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.dont_write_bytecode = True
+HOME = Path(__file__).resolve().parents[1]
+REPO = HOME / "game"
+SCRATCH = HOME / "contactsRelease"
+PROJECT = REPO / "unreal/ArmbarWeb"
+STUDIES = REPO / "src/unreal/techniqueStudies.json"
+ASSETS = REPO / "src/unreal/studyAssets.json"
+BINDIR = Path.home() / "Epic Games/UE_5.9/Engine/Binaries/Win64"
+EDITOR = BINDIR / "UnrealEditor-Cmd.exe"
+UNREALPAK = BINDIR / "UnrealPak.exe"
+PAK = "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak"
+VIEWER = REPO / "public/armbar"
+PLAY = "ArmbarWeb/Content/Playback/"
+PAGES = PROJECT / "pages.json"
+TEMPLATE = SCRATCH / "PakList_ArmbarWeb-Wasm.txt"
+MOUNT = "straight-armlock-mount"
+MANIFESTS = ("wasm-cache.json", "wasm-manifest.json")
+FILMS = Path("public/assets/unreal-studies")
+MASKS = Path("public/assets/clip-face-tracks")
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+sys.path.insert(0, str(PROJECT / "Tools"))
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def record(data):
+    return dict(bytes=len(data), sha256=sha(data))
+
+
+def inventory(folder):
+    return {f.relative_to(folder).as_posix() for f in folder.rglob("*") if f.is_file()}
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+def json_bytes(value):
+    return (json.dumps(value, indent=2) + "\n").encode()
+
+
+def install(job, outputs, inputs, apply):
+    require(not apply,"Use release.py install to apply a verified complete stage")
+    stage = job / "After"
+    before = job / "Before"
+    prior = {}
+    for path, data in outputs.items():
+        key = path.relative_to(REPO)
+        write(stage / key, data)
+        prior[path] = path.read_bytes() if path.exists() else None
+        if prior[path] is not None:
+            write(before / key, prior[path])
+    inputs.unchanged()
+    write(job / "receipt.json", json_bytes({
+        "slugs": inputs.slugs,
+        "inputs": {k.relative_to(REPO).as_posix(): v for k, v in inputs.sources.items()},
+        "outputs": {k.relative_to(REPO).as_posix(): record(v) for k, v in outputs.items()}
+    }))
+    if not apply:
+        print(f"Verified {len(outputs)} files staged under {stage}. No change to the app.", flush=True)
+        return
+def template():
+    rows = {}
+    for line in TEMPLATE.read_text(encoding="utf-8-sig").splitlines():
+        if not line:
+            continue
+        match = re.fullmatch(r'"[^"]+" "\.\./\.\./\.\./([^"]+)"( -compress)?', line)
+        require(match, f"Unexpected PakList row {line}")
+        key, mode = match.groups()
+        require(key not in rows and ".." not in Path(key).parts and not Path(key).is_absolute(), key)
+        rows[key] = mode or ""
+    return rows
+
+
+def patch_manifest(data, old, new):
+    items = json.loads(data)
+    slot, = [obj for obj in items if obj.get("url") == PAK]
+    for name in ("size", "sha1"):
+        value = lambda raw: len(raw) if name == "size" else hashlib.sha1(raw).hexdigest()
+        before, after = value(old), value(new)
+        pattern = str(before).encode()
+        require(slot[name] == before and data.count(pattern) == 1, "Unexpected manifest field " + name)
+        slot[name] = after
+        data = data.replace(pattern, str(after).encode())
+    require(json.loads(data) == items, "Additional changes in viewer manifest")
+    return data
+
+
+def browser_inputs(inputs):
+    pages = json.loads(inputs.read(PAGES))
+    files = {key: inputs.read(VIEWER / key) for key in (PAK, *MANIFESTS, "index.html")}
+    for key, raw in files.items():
+        require(record(raw) == pages[key], "Unexpected prior hash " + key)
+    for name in MANIFESTS:
+        patch_manifest(files[name], files[PAK], files[PAK])
+    html = files["index.html"]
+    require(UNREALPAK.is_file(), str(UNREALPAK))
+    rows = template()
+    require(len(rows) == 1268, "Expected 1268 package entries")
+    expected = {PLAY + key for key in inputs.data}
+    actual = {key for key in rows if key.startswith(PLAY) and key.endswith((".part", ".take"))}
+    require(actual == expected, f"Study and package assets differ: {actual ^ expected}")
+    return pages, files, html, rows
+
+
+def package(inputs, apply):
+    pages, prior, html, rows = browser_inputs(inputs)
+    job = inputs.job / "Pak"
+    job.mkdir()
+    print(f"Packaging in {job}", flush=True)
+    original, verified = job / "Base", job / "Verified"
+    source, output = job / "Prior.pak", job / "ArmbarWeb-Wasm.pak"
+    source.write_bytes(prior[PAK])
+
+    def run(*args, log):
+        subprocess.run([str(UNREALPAK), *map(str, args), "-abslog=" + str(job / log)], check=True,
+                       cwd=job, stdout=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=300)
+
+    run(source, "-Extract", original, log="extract.log")
+    existing = inventory(original)
+    require(existing == set(rows), "Original package entries do not match template")
+    original_assets = {key[len(PLAY):] for key in existing
+                       if key.startswith(PLAY) and key.endswith((".take", ".part"))}
+    require(original_assets <= inputs.data.keys(), f"Uncatalogued prior assets {original_assets - inputs.data.keys()}")
+    changed = {}
+    for key, data in inputs.data.items():
+        path = PLAY + key
+        if path in existing and (original / path).read_bytes() == data:
+            continue
+        require(key in inputs.requested, "Unselected wardrobe/take differs from current pak: " + key)
+        if key.endswith(".take"):
+            inputs.verify_take(key,(original / path).read_bytes(),data)
+        changed[path] = data
+        rows.setdefault(path, " -compress")
+        write(job / "Replacements" / path, data)
+    require(len(rows) == 1268 and set(rows) == existing, "Expected exact 1268-file inventory")
+    print("Packaged changes", sorted(changed), flush=True)
+    if changed:
+        instructions = []
+        for key, mode in rows.items():
+            location = (job / "Replacements" if key in changed else original) / key
+            instructions.append(f'"{location}" "../../../{key}"{mode}')
+        listing = job / TEMPLATE.name
+        listing.write_text("\n".join(instructions) + "\n", encoding="utf8", newline="\n")
+        run(output, "-create=" + str(listing), "-unattended", "-compressionformats=Oodle",
+            "-compresslevel=4", "-compressmethod=Kraken", "-platform=Wasm", log="pack.log")
+        run(output, "-Extract", verified, log="verify.log")
+        require(inventory(verified) == set(rows), "Repacked file list mismatch")
+        for key in rows:
+            expected = changed[key] if key in changed else (original / key).read_bytes()
+            require((verified / key).read_bytes() == expected, "Repack byte mismatch: " + key)
+        new_pak = output.read_bytes()
+    else:
+        new_pak = prior[PAK]
+    fresh = {PAK: new_pak, "index.html": html}
+    for name in MANIFESTS:
+        fresh[name] = patch_manifest(prior[name], prior[PAK], new_pak)
+    for key, data in fresh.items():
+        pages[key] = record(data)
+    print(f"Verified {len(rows)} files with {len(inputs.specs)} paired takes", flush=True)
+    install(job, {**{VIEWER / name: data for name, data in fresh.items()}, PAGES: json_bytes(pages)}, inputs, apply)
+
+
+def preflight(inputs):
+    import render_studies
+    import build_study_skin_masks
+    from PIL import Image
+    for exe in ("ffmpeg", "ffprobe"):
+        require(shutil.which(exe), f"Missing executable {exe}")
+    require(EDITOR.is_file(), str(EDITOR))
+    base = SCRATCH / "UE"
+    for file in ["ArmbarWeb.uproject", "Binaries/Win64/UnrealEditor-ArmbarWeb.dll", "Binaries/Win64/UnrealEditor.modules"]:
+        require((base / file).is_file(), f"Missing project file {file}")
+    for folder in ("Config", "Source"):
+        for key in inventory(PROJECT / folder):
+            require((base / folder / key).read_bytes().replace(b"\r\n", b"\n") == (PROJECT / folder / key).read_bytes().replace(b"\r\n", b"\n"),
+                    "Source mismatch " + str(key))
+    frames = sum(inputs.specs[slug]["frames"] for slug in inputs.slugs)
+    space = frames * 1280 * 720 * 4 * 4
+    require(shutil.disk_usage(SCRATCH).free > space + 2_000_000_000, f"Need {space} bytes for raw frames")
+    print(f"Editor ready. {2 * frames} total color frames and {2 * frames} mask frames", flush=True)
+
+
+def run_capture(job, inputs, markers, process):
+    project = job / ("Markers" if markers else "Color")
+    shutil.copytree(SCRATCH / "UE", project)
+    base = project / "Content/Playback"
+    for key, data in inputs.data.items():
+        if key.startswith("Wardrobe/") or key in inputs.requested:
+            write(base / key, data)
+    local = project / "Local"
+    films = local / "Films"
+    films.mkdir(parents=True)
+    command = [str(EDITOR), str(project / "ArmbarWeb.uproject"), "-game", "-JQCapture",
+               "-JQTake=" + inputs.slugs[0], "-RenderOffscreen", "-unattended", "-NoSplash", "-NoSound",
+               "-NoScreenMessages", "-NoVsync", "-windowed", "-ResX=1280", "-ResY=720", "-ForceRes",
+               "-NoLiveCoding", "-NoLoadingScreen", "-stdout", "-FullStdOutLogOutput",
+               "-abslog=" + str(local / "Studio.log"),
+               "-ExecCmds=DisableAllScreenMessages,r.ScreenPercentage 100,r.AntiAliasingMethod 1"]
+    if markers:
+        command.extend(["-JQPlayer=original.fringe.none.lion.08090d.0.ff0000.17151a.f8fbff.f8fbff.d99b71",
+                        "-JQRival=tuya.curly-bob.none.phoenix.8b3ffc.0.00ff00.3b251b.112a58.112a58.b47a52"])
+    todo = {slug + "-" + role: inputs.specs[slug] for slug in inputs.slugs for role in ("fighter", "opponent")}
+    tasks = []
+    started = time.monotonic()
+    print(f"Starting {project.name} pass at {local}", flush=True)
+    with (local / "capture.log").open("wb") as log, ThreadPoolExecutor(max_workers=1) as pool:
+        editor = subprocess.Popen(command, cwd=project, stdout=log, stderr=subprocess.STDOUT,
+                                  creationflags=NO_WINDOW)
+        try:
+            while True:
+                status = editor.poll()
+                for name, spec in list(todo.items()):
+                    source = films / (name + ".bgra")
+                    if not source.exists() or source.stat().st_size != spec["frames"] * 1280 * 720 * 4:
+                        continue
+                    try:
+                        with source.open("rb"):
+                            pass
+                    except PermissionError:
+                        continue
+                    tasks.append(pool.submit(process, name, spec, source))
+                    del todo[name]
+                if status is not None:
+                    require(status == 0 and not todo, f"Editor exit {status}, missing {list(todo)}. See {local / 'capture.log'}")
+                    break
+                if time.monotonic() - started > 1800:
+                    raise TimeoutError(f"Unreal capture exceeded 30 minutes. See {local / 'capture.log'}")
+                time.sleep(.5)
+        finally:
+            if editor.poll() is None:
+                editor.kill()
+                editor.wait()
+        for task in tasks:
+            task.result()
+
+
+def films(inputs, apply):
+    import render_studies as render
+    import build_study_skin_masks as skin
+    from PIL import Image
+    preflight(inputs)
+    job = inputs.job / "Film"
+    job.mkdir(exist_ok=True)
+    print(f"Rendering in {job}", flush=True)
+    render.dest = job / "Movies"
+    render.dest.mkdir()
+    sheets = job / "Sheets"
+    sheets.mkdir()
+
+    def bake(name, spec, source):
+        skin.bake(source, spec, sheets / f"skin-study-{name}.png")
+
+    with ThreadPoolExecutor(2) as pool:
+        color = pool.submit(capture, job, inputs, False, render.encode)
+        masks = pool.submit(capture, job, inputs, True, bake)
+        color.result()
+        masks.result()
+    outputs = {}
+    for slug in inputs.slugs:
+        count = inputs.specs[slug]["frames"]
+        for role in ("fighter", "opponent"):
+            name = slug + "-" + role
+            video = render.dest / (name + ".mp4")
+            poster = render.dest / (name + ".webp")
+            sheet = sheets / f"skin-study-{name}.png"
+            streams = json.loads(subprocess.check_output(
+                ["ffprobe", "-loglevel", "error", "-count_frames", "-show_entries",
+                 "stream=width,height,nb_read_frames,r_frame_rate,codec_name,pix_fmt,codec_type", "-of", "json", str(video)],
+                creationflags=NO_WINDOW))["streams"]
+            require(len(streams) == 1, name)
+            stream = streams[0]
+            require((stream['codec_type'],stream['codec_name'],stream['pix_fmt'])==('video','h264','yuv420p'), name)
+            movie = video.read_bytes()
+            require(0<=movie.find(b'moov')<movie.find(b'mdat'),"Missing faststart "+name)
+            require((stream["width"], stream["height"], int(stream["nb_read_frames"]), stream["r_frame_rate"])
+                    == (1280, 720, count, "24/1"), f"Video audit failed {name}")
+            with Image.open(poster) as image:
+                image.load()
+                require(image.size == (1280, 720) and image.format == "WEBP", "Poster " + name)
+            with Image.open(sheet) as image:
+                image.load()
+                require(image.size == (8 * 320, ((count + 7) // 8) * 180), "Mask dimensions " + name)
+                require(image.mode == "P" and set(image.tobytes()) == {0, 1, 2}, "Mask colors " + name)
+            outputs[REPO / FILMS / video.name] = video.read_bytes()
+            outputs[REPO / FILMS / poster.name] = poster.read_bytes()
+            outputs[REPO / MASKS / sheet.name] = sheet.read_bytes()
+    install(job, outputs, inputs, apply)
+
+
+
+
+from types import SimpleNamespace
+def capture(job,req,markers,process):
+    groups=[[] for _ in range(req.groups)]
+    counts=[0]*req.groups
+    for slug in sorted(req.slugs,key=lambda slug:(-req.specs[slug]["frames"],slug)):
+        k=counts.index(min(counts))
+        groups[k].append(slug)
+        counts[k]+=req.specs[slug]["frames"]
+    def capture(k,slugs):
+        requested={slug+".take" for slug in slugs}
+        data={name:value for name,value in req.data.items() if name.startswith("Wardrobe/") or name in requested}
+        subset=SimpleNamespace(slugs=sorted(slugs),data=data,specs=req.specs,requested=requested)
+        print("Group",k,counts[k],"frames per role",sorted(slugs),flush=True)
+        run_capture(job/("Group"+str(k)),subset,markers,process)
+    with ThreadPoolExecutor(2) as pool:
+        jobs=[pool.submit(capture,k,group) for k,group in enumerate(groups)]
+        for task in jobs:task.result()
+
+

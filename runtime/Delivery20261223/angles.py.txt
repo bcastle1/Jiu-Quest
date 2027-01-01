@@ -1,0 +1,40 @@
+import sys,struct
+import numpy as np
+from pathlib import Path
+import pack_studies as p
+from library_parts import build_wardrobe
+import library_parts
+D=Path(__file__).parent
+sys.path.insert(0,str(D/'helpers'))
+import deliver as h
+rig=p.Armbar(p.ROOT/'Local/armbar.glb')
+library_parts.PUBLIC=D/'temp-cast'
+samples,*_=build_wardrobe(rig,{})
+options={'elbow-escape-fish-hook':([0,53,83,125,181,238,323],[(185,20),(202,28),(218,34),(167,32),(340,29)]),'guillotine-defense':([0,44,91,139,156,176,210],[(305,24),(245,22),(202,20),(143,22),(69,27),(11,31)])}
+inputs=h.Inputs(list(options))
+inputs.slugs=[]
+inputs.specs={}
+inputs.requested=set()
+for slug,(frames,choices) in options.items():
+ source=inputs.data[slug+'.take']
+ n=struct.unpack_from('<I',source,8)[0]
+ palette=np.frombuffer(source,offset=104+n*16,dtype='<f4').reshape(n,134,3,4)
+ for yaw,pitch in choices:
+  name=slug+'-'+str(yaw)
+  tmp=bytearray(source[:104])
+  struct.pack_into('<I',tmp,8,len(frames))
+  struct.pack_into('<ff',tmp,92,yaw,pitch)
+  p.angle=lambda *args:(yaw,pitch)
+  _,_,track=p.camera(rig,samples,palette,slug)
+  inputs.data[name+'.take']=tmp+track[frames].tobytes()+palette[frames].tobytes()
+  inputs.requested.add(name+'.take')
+  inputs.slugs.append(name)
+  inputs.specs[name]=dict(frames=len(frames))
+def strip(name,spec,src):
+ if name.endswith('fighter'):
+  h.subprocess.run(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','bgra','-s','1280x720','-i',str(src),'-vf','scale=352:198,tile=1x7','-frames:v','1','-q:v','2',str(D/(name+'.jpg'))],check=True)
+job=Path(h.tempfile.mkdtemp(prefix='Angles-',dir=h.SCRATCH))
+h.capture(job,inputs,False,strip)
+for slug,(frames,choices) in options.items():
+ paths=sum([['-i',str(D/(slug+'-'+str(yaw)+'-fighter.jpg'))] for yaw,pitch in choices],[])
+ h.subprocess.run(['ffmpeg','-loglevel','error','-y',*paths,'-filter_complex','hstack=inputs='+str(len(choices)),'-frames:v','1','-q:v','2',str(D/(slug+'-angles.jpg'))],check=True)

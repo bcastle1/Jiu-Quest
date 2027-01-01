@@ -1,0 +1,15 @@
+exec(open('tmp/cuffColor.py',encoding='utf-8-sig').read().replace('__USER_HOME_FORWARD__/JQRuntime/JQCuffFilm20261222','__USER_HOME_FORWARD__/JQRuntime/JQHairFilm20261223d'))
+chosen=['double-leg-takedown','rear-naked-choke']
+folder=dest/project/'Content/Playback'
+spare=dest/'others'
+spare.mkdir()
+for take in folder.glob('*.take'):
+ if take.stem not in chosen:
+  take.rename(spare/take.name)
+assert sorted(p.stem for p in folder.glob('*.take'))==chosen
+file=dest/project/'Tools/render_studies.py'
+src=file.read_text().replace('    return specs','    return [s for s in specs if s["slug"] in '+repr(chosen)+']').replace('"-JQCapture",','"-JQCapture", "-JQTake=double-leg-takedown",')
+file.write_text(src)
+file=dest/'src/unreal/techniqueStudies.json'
+file.write_text(json.dumps([s for s in json.loads(file.read_text()) if s["slug"] in chosen]))
+print('Prepared four clips')

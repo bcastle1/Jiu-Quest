@@ -1,0 +1,105 @@
+"""Check the staged capture, guard merged source equivalence, then install only on explicit request."""
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+import subprocess,json,sys,gzip,tempfile
+import audit_media as audit
+import integrate as lib
+p=lib.p
+home=p.SCRATCH
+film=home/"Film-kldtjkhl"
+proof=json.loads((home/"capture-sources.json").read_bytes())
+native=json.loads((home/"editor-build.json").read_bytes())
+p.require(native["sources"]==proof["editor"]["sources"],"Native stamp mismatch")
+for name,meta in proof["editor"]["binaries"].items():
+    p.require(meta==native["binaries"][name],"Native binary mismatch "+name)
+
+def browser(check_git=False):
+    for key,metadata in native["binaries"].items():
+        if "Wasm/" not in key: continue
+        rel="ArmbarWeb/"+key+(".gz.bin" if key.endswith(".wasm") else "")
+        data=(subprocess.check_output(["git","show",proof["native_revision"]+":public/armbar/"+rel],cwd=p.REPO)
+              if check_git else (p.VIEWER/rel).read_bytes())
+        if key.endswith(".wasm"):data=gzip.decompress(data)
+        p.require(p.record(data)==metadata,"Viewer source does not match compiled native release: "+key)
+    print("Wasm and JS match the native compiler receipt",flush=True)
+
+def inventory():
+    p.require(json.loads(p.ASSETS.read_bytes())==proof["study_assets"],"The study inventory changed")
+    specs=lib.capture_specs()
+    req=p.Inputs([s["slug"] for s in specs[:-1]])
+    req.specs[p.MOUNT]=specs[-1]
+    req.slugs=sorted(req.specs)
+    for stage in ("Color","Markers"):
+        project=film/stage
+        p.require(lib.sources(project)==proof["editor"]["sources"],"Stage sources changed")
+        for key,meta in proof["editor"]["binaries"].items():
+            p.require(p.record((project/key).read_bytes())==meta,key)
+        base=project/"Content/Playback"
+        p.require(p.inventory(base)==set(req.data),"Stage asset mismatch")
+        for key,raw in req.data.items():p.require((base/key).read_bytes()==raw,key)
+    print("Both projects verified against",len(req.data),"asset hashes, editor receipt and source/config inventory",flush=True)
+    return req
+
+def integrated():
+    normalized={k:p.sha((p.PROJECT/k).read_bytes().replace(b"\r\n",b"\n")) for k in lib.sources(p.PROJECT)}
+    p.require(normalized==proof["normalized_sources"],"Merged native source differs from the captured project")
+    browser()
+    req=inventory()
+    for key in normalized: req.read(p.PROJECT/key)
+    return req
+
+def staged(req,decode=False):
+    receipt=json.loads((film/"receipt.json").read_bytes())
+    p.require(len(receipt["outputs"])==120 and receipt["slugs"]==req.slugs,"Incomplete staged receipt")
+    files={p.REPO/key:(film/"After"/key).read_bytes() for key in receipt["outputs"]}
+    for dest,data in files.items():
+        p.require(p.record(data)==receipt["outputs"][dest.relative_to(p.REPO).as_posix()],str(dest))
+    if decode:
+        audit.p.REPO=film/"After"
+        audit.film_dir=film
+        audit.film=receipt
+        audit.mounted=[]
+        for side in ["fighter","opponent"]:
+            base=audit.p.REPO/p.FILMS/(p.MOUNT+"-"+side)
+            audit.mounted.append(dict(performerSide=side,sha256=p.sha(base.with_suffix(".mp4").read_bytes()),posterSha256=p.sha(base.with_suffix(".webp").read_bytes())))
+        with ThreadPoolExecutor(3) as pool:
+            stats=list(pool.map(audit.verify_one,[(s,r) for s in lib.capture_specs() for r in ("fighter","opponent")]))
+        frames,videos,masks=map(sum,zip(*stats))
+        p.require(len(stats)==40 and frames==6874,"Unexpected frame count")
+        p.write(home/"decoded.json",p.json_bytes(dict(frames=frames,videos=len(stats),changed_videos=videos,changed_masks=masks,receipt=p.sha((film/"receipt.json").read_bytes()))))
+        print("Successfully decoded",frames,"frames of 40 silent H.264 24 fps films, posters and masks.",videos,"videos and",masks,"masks differ from pre-installation set",flush=True)
+    else:
+        p.require(json.loads((home/"decoded.json").read_bytes())["receipt"]==p.sha((film/"receipt.json").read_bytes()),"Staged receipt changed after decode")
+    return files
+
+def release():
+    req=integrated()
+    files=staged(req)
+    job=Path(tempfile.mkdtemp(prefix="Install-",dir=home))
+    p.install(job,files,req,True)
+    subprocess.run(["node","tools/publish_straight_arm_lock_film.mjs","--pin-study"],cwd=p.REPO,check=True)
+    req.requested={"Wardrobe/"+name+".part" for name in proof["study_assets"] if name in ("jacket","pants","belt","body") or name.startswith("face-")}
+    p.package(req,True)
+    packs=sorted(home.glob("Pak-*/receipt.json"),key=lambda f:f.stat().st_mtime)
+    pack=packs[-1].parent
+    audit.p.SCRATCH=home
+    audit.receipt(pack)
+    audit.receipt(job)
+    for key,raw in req.data.items():
+        p.require((pack/"Verified"/p.PLAY/key).read_bytes()==raw,key)
+    pages=json.loads(p.PAGES.read_bytes())
+    for key,meta in pages.items():p.require(p.record((p.VIEWER/key).read_bytes())==meta,key)
+    for row in json.loads((p.REPO/"src/unreal/mountedStudy.json").read_bytes()):
+        base=p.REPO/p.FILMS/(p.MOUNT+"-"+row["performerSide"])
+        for ext,name in [(".mp4","sha256"),(".webp","posterSha256")]:
+            p.require(row[name]==p.sha(base.with_suffix(ext).read_bytes()),name)
+    print("Verified 120 released film assets, mounted hashes, all",len(pages),"viewer file pins,",len(req.data),"packed takes and parts.",flush=True)
+
+if __name__=="__main__":
+    action=sys.argv[1]
+    if action=="preflight":
+        browser(True);inventory()
+    elif action=="decode":staged(inventory(),True)
+    elif action=="check":integrated()
+    elif action=="install":release()
+    else:raise RuntimeError(action)

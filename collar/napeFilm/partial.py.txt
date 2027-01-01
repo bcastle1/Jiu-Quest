@@ -1,0 +1,106 @@
+"""Verified nine-technique replay, with byte-exact reuse of eleven equal captures."""
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from tempfile import mkdtemp
+import json,re,shutil,sys,subprocess
+import capture as c
+
+prior=c.runtime/'JQNape-o8q19ict'
+prior_digest='16c3bf91a520f902f22a791368d073c2009f4dc034e750fdf67d5e5bd945e413'
+upstream='1b1dcb1b67e117a5d7be86ba454d756dd566c387'
+baseline='dcf747b4872bffe83432094b64a24d9ae0c7b0cf'
+def git(*args):
+    return subprocess.check_output(['git',*args],cwd=c.repo)
+def keyset(slugs):
+    files=set()
+    for slug in slugs:
+        for side in ['opponent','fighter']:
+            name=slug+'-'+side
+            files.update((c.films/(name+ext)).as_posix() for ext in ['.mp4','.webp'])
+            files.add((c.sheets/('skin-study-'+name+'.png')).as_posix())
+    return files
+def verify_prior():
+    data=(prior/'receipt.json').read_bytes()
+    assert c.digest(data)==prior_digest
+    info=json.loads(data)
+    assert info['base']=='39dd6978e168da9637f0041fbe693dbbe79eef37'
+    assert not git('diff','--name-only',baseline,upstream,'--',
+        'src/unreal/techniqueStudies.json','src/unreal/straightArmLockFilm.json',
+        'unreal/ArmbarWeb/Source','unreal/ArmbarWeb/Config','unreal/ArmbarWeb/ArmbarWeb.uproject',
+        'unreal/ArmbarWeb/Tools/render_studies.py','unreal/ArmbarWeb/Tools/build_study_skin_masks.py')
+    old,new=[json.loads(git('show',rev+':src/unreal/studyAssets.json')) for rev in [baseline,upstream]]
+    assert old.keys()==new.keys()
+    change={k for k in old if old[k]!=new[k]}
+    assert len(change)==9 and all(k.startswith('take-') for k in change),change
+    slugs={k[5:] for k in change}
+    assert slugs<=set(c.specs)
+    reuse=set(c.specs)-slugs
+    assert len(reuse)==11
+    assert set(info['outputs'])==keyset(c.specs)
+    print('Nine changed takes',sorted(slugs),'frames per role',sum(c.specs[t]['frames'] for t in slugs),flush=True)
+    return info,slugs,reuse,new
+def main():
+    mode=sys.argv[1] if len(sys.argv)>1 else 'check'
+    info,slugs,reuse,new=verify_prior()
+    if mode=='prior':return
+    staged,_=c.check()
+    catalog=json.loads((c.repo/'src/unreal/studyAssets.json').read_bytes())
+    assert set(catalog)==set(new)
+    edited={k for k in catalog if catalog[k]!=new[k]}
+    assert len(edited)==19 and all(key.startswith('face-') for key in edited),edited
+    got={k:c.digest(b) for k,b in staged.items()}
+    assert got.keys()==info['inputs'].keys()
+    changed={k for k in got if got[k]!=info['inputs'][k]}
+    assert changed=={'Content/Playback/'+slug+'.take' for slug in slugs},changed
+    paths=keyset(reuse)
+    reused={p:info['outputs'][p] for p in paths}
+    assert len(paths)==66
+    for p,v in reused.items():
+        assert c.record((prior/p).read_bytes())==v,p
+    print('All 102 parts, 11 reused takes, editor, configuration and 66 reusable outputs verified',flush=True)
+    if mode=='check':return
+    old_specs,old_takes=c.specs,c.takes
+    live={p:b for p,b in staged.items() if not p.endswith('.take') or p in changed}
+    rest={p:b for p,b in staged.items() if p not in live}
+    assert len(rest)==11
+    spec={'source':prior.name,'prior_sha256':prior_digest,'captured':sorted(slugs),'reused':sorted(reuse),
+        'captured_inputs':{k:got[k] for k in live},'reused_outputs':reused}
+    if mode=='run':
+        assert shutil.disk_usage(c.runtime).free>35_000_000_000
+        root=Path(mkdtemp(prefix='JQNape-',dir=c.runtime))
+        c.save(root/'base.txt',git('rev-parse','HEAD'))
+        c.save(root/'incremental.json',json.dumps(spec,indent=2).encode())
+        print('Scratch',root,flush=True)
+        for kind in ['Color','Markers']:
+            for p,b in live.items():c.save(root/kind/p,b)
+        for p in paths:c.save(root/p,(prior/p).read_bytes())
+        (c.here/'scratch.txt').write_text(str(root))
+    else:
+        root=Path((c.here/'scratch.txt').read_text()).resolve()
+        assert root.parent==c.runtime.resolve() and re.fullmatch('JQNape-[a-z_0-9]{8}',root.name)
+        assert json.loads((root/'incremental.json').read_bytes())==spec
+    if mode in ['run','resume']:
+        c.verify_projects(root,live)
+        c.render.dest=root/c.films
+        c.specs={k:s for k,s in old_specs.items() if k in slugs}
+        c.takes={k:s for k,s in old_takes.items() if s['slug'] in slugs}
+        assert len(c.takes)==18
+        with ThreadPoolExecutor(2) as pool:list(pool.map(lambda kind:c.capture(root,kind),['Markers','Color']))
+        c.specs,c.takes=old_specs,old_takes
+        c.verify_projects(root,live)
+    elif mode!='verify':raise ValueError(mode)
+    for kind in ['Color','Markers']:
+        raws=list((root/kind/'Local/Films').glob('*.bgra'))
+        assert {f.stem for f in raws}=={k for k,s in old_takes.items() if s['slug'] in slugs}
+        for f in raws:assert f.stat().st_size==old_takes[f.stem]['frames']*1280*720*4
+        # Restore the unchanged motion files after both editors stop. This leaves a
+        # complete synchronized playback tree for install.py and future full runs.
+        for p,b in rest.items():
+            if not (root/kind/p).is_file():c.save(root/kind/p,b)
+    for p,v in reused.items():assert c.record((root/p).read_bytes())==v,p
+    assert staged==c.check()[0]
+    c.verify(root,staged)
+    receipt=json.loads((root/'receipt.json').read_bytes())
+    assert all(receipt['outputs'][p]==v for p,v in reused.items())
+    print('Verified exact reuse of 66 outputs and recomputed 54 outputs for 9 adjusted takes',flush=True)
+if __name__=='__main__':main()

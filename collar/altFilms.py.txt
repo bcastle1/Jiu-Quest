@@ -1,0 +1,28 @@
+from pathlib import Path
+import shutil,gzip,hashlib,json
+source=Path.home()/'.codex/worktrees/jiuquest-stance-shoulders-20261222/Jiu-Quest'
+dest=Path('__USER_HOME_FORWARD__/JQRuntime/JQSkinFilm20261222')
+dest.mkdir()
+project=Path("unreal/ArmbarWeb")
+for d in ['Binaries/Win64','Config','Source','Content/Playback']:
+ shutil.copytree(source/project/d,dest/project/d)
+shutil.copytree(project/'Content/Playback/Wardrobe',dest/project/'Content/Playback/Wardrobe',dirs_exist_ok=True)
+for d in ['ArmbarWeb.uproject','Tools/render_studies.py']:
+ (dest/project/d).parent.mkdir(exist_ok=True,parents=True)
+ shutil.copy2(source/project/d,dest/project/d)
+(dest/project/'Local').mkdir()
+(dest/'src/unreal').mkdir(parents=True)
+for x in ['techniqueStudies.json','straightArmLockFilm.json']:
+ shutil.copy2(source/'src/unreal'/x,dest/'src/unreal'/x)
+catalog=json.load(open("src/unreal/studyAssets.json"))
+updates=json.load(open(source/"src/unreal/studyAssets.json"))
+actual={}
+for k,name in catalog.items():
+ take=k.startswith('take-')
+ path=dest/project/'Content/Playback'/((k[5:]+'.take') if take else ('Wardrobe/'+k+'.part'))
+ raw=path.read_bytes()
+ src=source/'public/assets/study-cast'/updates[k] if take else Path('public/assets/study-cast')/name
+ assert gzip.decompress(src.read_bytes())==raw,k
+ actual[k]=updates[k] if take else name
+(dest/'assets.json').write_text(json.dumps(actual))
+print(len(actual),'assets verified')

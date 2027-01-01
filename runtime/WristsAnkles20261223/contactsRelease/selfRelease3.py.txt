@@ -1,0 +1,337 @@
+"""Stage and verify paired contact media. Only install writes to the application."""
+import argparse, gzip, json, os, re, struct, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import numpy as np
+import selfCapture as p
+from selfCapture import REPO, SCRATCH, PROJECT, require, record, sha, write, json_bytes
+from render_studies import capture_specs
+
+BASE='feb7a0ae82b22c67561ecff574381b0e7f30e9be'
+NATIVE=SCRATCH.parents[1]/'AthleticTorso20261223/prep'
+CAST=REPO/'public/assets/study-cast'
+ORBIT=REPO/'public/assets/orbit/straight-arm-lock-opening.glb'
+PINS=REPO/'src/unreal/mountedStudy.json'
+SCRIPT=PROJECT/'Tools/sync_opening.mjs'
+PINNER=REPO/'tools/publish_straight_arm_lock_film.mjs'
+TAKES='take-'
+MOUNT=p.MOUNT
+
+def read(path):return json.loads(path.read_bytes())
+def rel(path):return path.relative_to(REPO).as_posix()
+def prior(path):
+    return subprocess.check_output(['git','show',BASE+':'+rel(path)],cwd=REPO,creationflags=p.NO_WINDOW)
+def compare(a,b):return a.replace(b'\r\n',b'\n')==b.replace(b'\r\n',b'\n')
+def native():
+    compiled=read(NATIVE/'Native/compiled.json')
+    expected={f.relative_to(PROJECT).as_posix() for d in ('Config','Source') for f in (PROJECT/d).rglob('*') if f.is_file()}
+    expected.add('ArmbarWeb.uproject')
+    require(expected==compiled['sources'].keys(),'Native file inventory changed')
+    for key,digest in compiled['sources'].items():
+        binary=(NATIVE/'Final/UE'/key).read_bytes()
+        require(sha(binary)==digest and compare(binary,(PROJECT/key).read_bytes()),'Native source mismatch: '+key)
+        write(SCRATCH/'UE'/key,binary)
+    for key,meta in compiled['binaries'].items():
+        if 'Win64' in key:
+            binary=(NATIVE/'Final/UE'/key).read_bytes()
+            require(record(binary)==meta,key)
+            write(SCRATCH/'UE'/key,binary)
+        else:
+            dest=p.VIEWER/'ArmbarWeb'/key
+            binary=gzip.decompress(Path(str(dest)+'.gz.bin').read_bytes()) if key.endswith('.wasm') else dest.read_bytes()
+            require(record(binary)==meta,'Viewer binary mismatch: '+key)
+    print('Compiled native editor, source/config files and browser binaries verified.',flush=True)
+    return compiled
+
+def readpose(raw):
+    count=struct.unpack_from('<I',raw,8)[0]
+    return np.frombuffer(raw,dtype='<f4',offset=104+16*count).reshape(count,134,3,4)
+def candidate(root,slug,original):
+    paths=[root/(name+ext) for name in (slug,TAKES+slug) for ext in ('','.take','.npy','.take.gz','.gz.bin')]
+    found=[x for x in paths if x.is_file()]
+    if not found:return original
+    require(len(found)==1,'Duplicate input '+slug)
+    path=found[0]
+    if path.suffix=='.npy':
+        m=np.load(path,allow_pickle=False)
+        require(m.shape==readpose(original).shape and np.issubdtype(m.dtype,np.floating),'Pose layout for '+slug)
+        return original[:104+16*len(m)]+np.ascontiguousarray(m,dtype='<f4').tobytes()
+    raw=path.read_bytes()
+    return raw if raw.startswith(b'JQAB') else gzip.decompress(raw)
+
+class Inputs:
+    def __init__(self,root,groups):
+        self.groups=groups
+        self.data={}
+        self.sources={}
+        self.changes={}
+        self.replacements={}
+        self.base={}
+        self.origins={}
+        self.native=native()
+        for key in self.native['sources']:self.read(PROJECT/key)
+        for path in (p.STUDIES,SCRIPT,PINNER,REPO/'src/unreal/straightArmLockFilm.json',PROJECT/'Tools/render_studies.py',PROJECT/'Tools/build_study_skin_masks.py',REPO/'src/animation/openingHair.js'):
+            self.read(path)
+        self.specs={r['slug']:r for r in capture_specs()}
+        self.slugs=sorted(self.specs)
+        self.requested={slug+'.take' for slug in self.slugs}
+        require(len(self.specs)==20 and sum(r['frames'] for r in self.specs.values())==3437,'20 takes expected')
+        require(all((r['fps'],r['width'],r['height'])==(24,1280,720) for r in self.specs.values()),'Wrong film dimensions')
+        index=json.loads(self.read(p.ASSETS))
+        original=json.loads(prior(p.ASSETS))
+        require(index.keys()==original.keys() and len(index)==122,'Unexpected inventory')
+        require({key[5:] for key in index if key.startswith(TAKES)}==set(self.slugs),'Take inventory')
+        self.index=index.copy()
+        for key,file in index.items():
+            require(Path(file).name==file and re.fullmatch('[a-z0-9-]+',key),key)
+            packed=self.read(CAST/file)
+            require(file==key+'-'+sha(packed)[:12]+'.gz.bin','Hash: '+file)
+            raw=gzip.decompress(packed)
+            if not key.startswith(TAKES):
+                require(file==original[key],'Wardrobe change: '+key)
+                v,t=struct.unpack_from('<II',raw)
+                require(v>0 and t>0 and len(raw)==8+52*v+4*t,key)
+                self.data['Wardrobe/'+key+'.part']=raw
+                continue
+            slug=key[5:]
+            name=slug+'.take'
+            base=raw if file==original[key] else gzip.decompress(prior(CAST/original[key]))
+            self.base[name]=base
+            if root:
+                new=candidate(root,slug,base)
+                require(raw in (base,new),'Conflicting pending update '+slug)
+                if new!=raw:
+                    packed=gzip.compress(new,compresslevel=6,mtime=0)
+                    self.index[key]=key+'-'+sha(packed)[:12]+'.gz.bin'
+                    self.replacements[CAST/self.index[key]]=packed
+                    raw=new
+            self.data[name]=raw
+            self.verify_take(name,base,raw)
+            if raw!=base:
+                a,b=readpose(base),readpose(raw)
+                mask=np.any(a!=b,axis=(2,3))
+                self.changes[slug]=dict(joints=np.flatnonzero(np.any(mask,axis=0)).tolist(),frames=int(np.any(mask,axis=1).sum()),max_delta=float(np.abs(a-b).max()))
+                print('Changed',slug, self.changes[slug]['frames'],'frames,',len(self.changes[slug]['joints']),'joints',flush=True)
+            if original[key]!=self.index[key]:
+                self.origins[original[key]]=self.index[key]
+        if self.index!=index:self.replacements[p.ASSETS]=json_bytes(self.index)
+        self.changed_takes={slug+'.take' for slug in self.changes}
+        print(len(self.changes),'changed takes,',len(self.data),'total motion/wardrobe inputs',flush=True)
+        self.read(ORBIT)
+        self.read(PINS)
+        for key,meta in read(p.PAGES).items():
+            require(record(self.read(p.VIEWER/key))==meta,'Viewer pin: '+key)
+        p.browser_inputs(self)
+    def read(self,path):
+        data=path.read_bytes()
+        self.sources[path]=sha(data)
+        return data
+    def unchanged(self):
+        for path,digest in self.sources.items():require(sha(path.read_bytes())==digest,'Input changed '+str(path))
+    def verify_take(self,key,before,after):
+        require(self.base[key]==before,'Original viewer does not match game: '+key)
+        magic,version,n,fps,_,_,bones,title,_,_,mode=struct.unpack_from('<4sIIfIII64sffI',after)
+        spec=self.specs[key[:-5]]
+        require((magic,version,n,fps,bones,mode)==(b'JQAB',2,spec['frames'],24,134,2),key)
+        require(len(before)==len(after)==104+n*(16+48*134) and before[:104+n*16]==after[:104+n*16],'Header or camera changed '+key)
+        require(np.isfinite(readpose(after)).all(),'Bad floats '+key)
+        if 'title' in spec:require(title.split(b'\0')[0].decode()==spec['title'],key)
+
+def baseline(req):
+    base=SCRATCH/'Baseline'/req.sources[p.VIEWER/p.PAK][:16]
+    if not base.exists():
+        path=base.parent
+        path.mkdir(parents=True,exist_ok=True)
+        subprocess.run([str(p.UNREALPAK),str(p.VIEWER/p.PAK),'-Extract',str(base),'-abslog='+str(path/'extract.log')],
+                       check=True,stdout=subprocess.DEVNULL,creationflags=p.NO_WINDOW,cwd=path,timeout=180)
+    require(p.inventory(base)==p.template().keys(),'1,268-file template mismatch')
+    for key,expected in req.data.items():
+        require((base/p.PLAY/key).read_bytes()==req.base.get(key,expected),'Prior package differs: '+key)
+    print('Baseline verified against 1,268 unpacked files and all 122 active cast assets.',flush=True)
+
+def runnode(script,*args,syntax=False):
+    command=['node','--check',str(script)] if syntax else ['node',str(script),*args]
+    run=subprocess.run(command,cwd=script.parent,creationflags=p.NO_WINDOW,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    if run.stdout:print(run.stdout.decode('utf8',errors='replace').encode('ascii',errors='replace').decode('ascii'),flush=True)
+    run.check_returncode()
+
+def prepare_scripts(job,check=False):
+    # Mirror just the study inputs under scratch, resolving code imports in the repository.
+    root=job/'Studies'/'After'
+    app=job/'Film'/'After'
+    for source,dest in [(SCRIPT,root/rel(SCRIPT)),(PINNER,app/rel(PINNER))]:
+        def resolve(m):
+            path=m.group(1)
+            if path.startswith('node:'):return m.group()
+            if path=='three':path=REPO/'node_modules/three/build/three.module.js'
+            elif path=='three/addons/loaders/GLTFLoader.js':path=REPO/'node_modules/three/examples/jsm/loaders/GLTFLoader.js'
+            elif path.endswith('/studyAssets.json'):return m.group()
+            else:path=(source.parent/path).resolve()
+            require(path.is_file(),'Missing import: '+str(path))
+            return "from '"+path.as_uri()+"'"
+        text=re.sub(r"from '([^']+)'",resolve,source.read_text(encoding='utf8'))
+        # The mounted opening stays isolated. Other avatar geometry is read from the app.
+        text=text.replace("new URL('../public/assets/' + path, import.meta.url)",
+                          "new URL('../public/assets/' + path, path===opening?import.meta.url:'"+source.as_uri()+"')")
+        write(dest,text.encode())
+
+    return root,app
+
+
+def stage_orbit(req):
+    output=dict(req.replacements)
+    if MOUNT in req.slugs:
+        root,app=prepare_scripts(req.job)
+        if not np.array_equal(readpose(req.base[MOUNT+'.take'])[:80],readpose(req.data[MOUNT+'.take'])[:80]):
+            file=req.index['take-'+MOUNT]
+            write(root/rel(p.ASSETS),json_bytes(req.index))
+            write(root/rel(CAST/file),req.replacements[CAST/file])
+            target=root/rel(ORBIT)
+            write(target,ORBIT.read_bytes())
+            runnode(root/rel(SCRIPT))
+            output[ORBIT]=target.read_bytes()
+            print('Updated 80-frame mounted orbit from fitted take.',flush=True)
+        else:print('Mounted opening unchanged.',flush=True)
+    p.install(req.job/'Studies',output,req,False)
+
+def verify_capture(req):
+    job=req.job
+    for kind in ('Color','Markers'):
+        seen=set()
+        for group in sorted((job/'Film').glob('Group*')):
+            project=group/kind
+            for key,digest in req.native['sources'].items():
+                require(sha((project/key).read_bytes())==digest,'Changed editor source '+key)
+            for key,meta in req.native['binaries'].items():
+                if 'Win64' in key:require(record((project/key).read_bytes())==meta,'Changed editor '+key)
+            base=project/'Content/Playback'
+            files=p.inventory(base)
+            takes={key for key in files if key.endswith('.take')}
+            require(not seen.intersection(takes),'Duplicate group takes')
+            seen.update(takes)
+            require(files==takes|{key for key in req.data if key.endswith('.part')},'Incomplete cast capture')
+            for key in files:require((base/key).read_bytes()==req.data[key],'Incorrect captured '+key)
+        require(seen==req.requested,'Missing captures: '+str(req.requested-seen))
+    pak=job/'Pak'/'Verified'
+    require(p.inventory(pak)==p.template().keys(),'Package inventory changed')
+    for key,data in req.data.items():require((pak/p.PLAY/key).read_bytes()==data,'Staged pak mismatch: '+key)
+    if MOUNT not in req.slugs:return
+    app=job/'Film'/'After'
+    (app/rel(PINS)).parent.mkdir(parents=True,exist_ok=True)
+    runnode(app/rel(PINNER),'--pin-study')
+    p.install(job/'Pins',{PINS:(app/rel(PINS)).read_bytes()},req,False)
+    print('Both color and marker sets verified against mounted 3D and all paired animation inputs.',flush=True)
+
+def aggregate(req):
+    out={}
+    need_orbit=int(ORBIT.relative_to(REPO).as_posix() in read(req.job/'Studies'/'receipt.json')['outputs'])
+    groups=[('Film',6*len(req.slugs)),('Studies',len(req.replacements)+need_orbit),('Pak',5)]
+    if MOUNT in req.slugs:groups.append(('Pins',1))
+    for name,expected in groups:
+        meta=read(req.job/name/'receipt.json')
+        require(len(meta['outputs'])==expected and meta['slugs']==req.slugs,'Output inventory: '+name)
+        for key,after in meta['outputs'].items():
+            require(key not in out,'Duplicate asset '+key)
+            old=req.job/name/'Before'/key
+            out[key]={'group':name,'before':record(old.read_bytes()) if old.is_file() else None,'after':after}
+    req.unchanged()
+    receipt={'base':BASE,'inputs':{rel(k):v for k,v in req.sources.items()},'outputs':out,'changes':req.changes,'superseded':req.origins}
+    write(req.job/'release.json',json_bytes(receipt))
+    return receipt
+
+def stage(req):
+    require(req.changes,'Stage requires updated motion data')
+    req.job=Path(tempfile.mkdtemp(prefix='Self-',dir=SCRATCH))
+    print('Staging under',req.job,flush=True)
+    write(req.job/'pose-changes.json',json_bytes(req.changes))
+    with ThreadPoolExecutor(3) as pool:
+        pack=pool.submit(p.package,req,False)
+        orbit=pool.submit(stage_orbit,req)
+        films=pool.submit(p.films,req,False)
+        for task in (pack,orbit,films):task.result()
+    verify_capture(req)
+    aggregate(req)
+    print('Staged',req.job.name,flush=True)
+
+def verify(job,installed=False):
+    report=read(job/'release.json')
+    require(report['base']==BASE,'Wrong release base')
+    out=report['outputs']
+    def staged(key):
+        if key not in out or installed:return (REPO/key).read_bytes()
+        return (job/out[key]['group']/'After'/key).read_bytes()
+    for key,digest in report['inputs'].items():
+        if installed and key in out:continue
+        require(sha((REPO/key).read_bytes())==digest,'Input changed '+key)
+    for key,r in out.items():
+        require(not Path(key).is_absolute() and '..' not in Path(key).parts and (REPO/key).resolve().is_relative_to(REPO),key)
+        require(record(staged(key))==r['after'],'Mismatch '+key)
+        if not installed:
+            old=REPO/key
+            require((record(old.read_bytes()) if old.is_file() else None)==r['before'],'Output changed '+key)
+    pages=json.loads(staged(rel(p.PAGES)))
+    for key,meta in pages.items():require(record(staged(rel(p.VIEWER/key)))==meta,'Viewer hash mismatch '+key)
+    for row in json.loads(staged(rel(PINS))):
+        for ext,pin in [('.mp4','sha256'),('.webp','posterSha256')]:
+            require(sha(staged((p.FILMS/(p.MOUNT+'-'+row['performerSide']+ext)).as_posix()))==row[pin],'Mount pin mismatch')
+    index=json.loads(staged(rel(p.ASSETS)))
+    for name,filename in index.items():
+        data=staged(rel(CAST/filename))
+        require(filename==name+'-'+sha(data)[:12]+'.gz.bin',name)
+        path=(name[5:]+'.take') if name.startswith('take-') else 'Wardrobe/'+name+'.part'
+        require((job/'Pak'/'Verified'/p.PLAY/path).read_bytes()==gzip.decompress(data),'Different 3D track: '+name)
+    print('Verified',len(index),'cast assets,',len(pages),'viewer files,',2*len(report['changes']),'videos and matching posters/masks. Changed files:',sum(r['before']!=r['after'] for r in out.values()),flush=True)
+    return out
+
+def install(job):
+    out=verify(job)
+    for key,r in sorted(out.items(),key=lambda pair:pair[0].endswith('.json')):
+        if r['before']==r['after']:continue
+        path=REPO/key
+        require((record(path.read_bytes()) if path.exists() else None)==r['before'],'Unexpected change '+key)
+        data=(job/r['group']/'After'/key).read_bytes()
+        require(record(data)==r['after'],'Source changed: '+key)
+        with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as tmp:tmp.write(data)
+        os.replace(tmp.name,path)
+    verify(job,True)
+    # Only files referenced by the known study inventory have been installed.
+    print('Installed verified study assets. See release.json superseded for old motion filenames.',flush=True)
+
+
+def head():
+    return subprocess.check_output(['git','rev-parse','HEAD'],cwd=REPO).decode().strip()
+def clean():
+    folders=['src/unreal/studyAssets.json','public/assets/unreal-studies','public/assets/clip-face-tracks/skin-study-*.png','public/assets/orbit/straight-arm-lock-opening.glb','public/armbar','src/unreal/studyAssets.json','src/unreal/mountedStudy.json','unreal/ArmbarWeb/pages.json']
+    if head()!=BASE:
+        overlap=subprocess.check_output(['git','diff','--name-only',BASE,'HEAD','--',*folders],cwd=REPO).decode().strip()
+        require(not overlap,'Concurrent study asset changes: '+overlap)
+    dirty=subprocess.check_output(['git','status','--porcelain','--untracked-files=no','--',*folders],cwd=REPO).decode().strip()
+    require(not dirty,'Concurrent asset changes: '+dirty)
+if __name__=='__main__':
+    cli=argparse.ArgumentParser()
+    cli.add_argument('action',choices=['stage','install','publish_local'])
+    cli.add_argument('--source',type=Path,default=SCRATCH.parent/'selfFit2'/'final')
+    cli.add_argument('--groups',type=int,choices=[1,2],default=2)
+    cli.add_argument('--job')
+    args=cli.parse_args()
+    clean()
+    if args.action=='install':
+        require(args.job and re.fullmatch(r'Self-[A-Za-z0-9_]{8}',args.job),'Invalid job ID')
+        install(SCRATCH/args.job)
+    else:
+        require(args.source.is_dir(),'Missing candidates '+str(args.source))
+        req=Inputs(args.source,args.groups)
+        requested={x.name[5:] for x in args.source.glob('take-*') if x.is_file()}
+        require(requested and requested<=set(req.slugs),'Unexpected raw take file: '+str(requested-set(req.slugs)))
+        req.slugs=sorted(req.changes)
+        require(req.slugs and set(req.slugs)<=requested,'No matching changed takes')
+        req.requested={slug+'.take' for slug in req.slugs}
+        frames=sum(req.specs[slug]['frames'] for slug in req.slugs)
+        req.groups=args.groups if frames>900 and len(req.slugs)>1 else 1
+        print('Selected',len(req.slugs),'takes of',len(requested),'submitted,',frames,'frames per role,',req.groups,'groups.',flush=True)
+        stage(req)
+        if args.action=='publish_local':
+            clean()
+            install(req.job)
+        else:
+            verify(req.job)
