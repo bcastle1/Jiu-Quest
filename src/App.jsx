@@ -50,6 +50,8 @@ import {
   BELTS,
   positionLabels,
 } from "./data/curriculum";
+import { ArenaWeights, useMusicEditor, usePlatformDraft } from './components/PlatformSettings.jsx';
+import { musicLimits } from './platformSettings.js';
 import PublishMoves from './components/PublishMoves.jsx';
 import BlockedWords from './components/BlockedWords.jsx';
 import PlayerAccount from './components/PlayerAccount.jsx';
@@ -99,7 +101,7 @@ import { Celebration, PromotionHeading } from "./components/ArenaVictory.jsx";
 import { prefersReducedMotion } from "./unreal/matchMoments.js";
 import { introductionCall, promotionCall } from './arena/matchCalls.js';
 import { useMatchAnnouncer } from './audio/useMatchAnnouncer.js';
-import { matchPoints, submissionSpeedLimits, trainingPoints } from "./arena/bonuses.js";
+import { matchPoints, trainingPoints } from "./arena/bonuses.js";
 import { arenaLeaderboardPoints } from "./arena/leaderboardPoints.js";
 import GrapplingStage from "./components/GrapplingStage.jsx";
 import TrainingPlayer from "./components/TrainingPlayer.jsx";
@@ -143,6 +145,7 @@ import {
 } from "./animation/bjjAnimationMap";
 import { createMusicEngine, musicTrackKind } from "./audio/musicEngine.js";
 import {
+  isSelectableMusic,
   licensedDefaultPatch,
   licensedTracksFrom,
   musicTrackKey,
@@ -157,6 +160,13 @@ import {
 
 // The licensed music this build carries, if any (docs/music.md). Fixed for the life of the page.
 const licensedMusicTracks = licensedTracksFrom(readLicensedMusicIndex());
+
+const defaultOutcome = { algorithm: defaultAdminSettings.algorithm, categoryWeights: defaultAdminSettings.categoryWeights };
+const defaultLibrary = {
+  tracks: defaultMusicTracks,
+  volume: defaultAdminSettings.music.volume,
+  activeTrackId: licensedMusicTracks.length ? SOUNDTRACK_ID : defaultAdminSettings.music.activeTrackId,
+};
 
 const navItems = [
   { id: "dashboard", label: "Overview", icon: Home },
@@ -349,6 +359,12 @@ function App({ account }) {
   const [adminToken, setAdminToken] = useState(null);
   const [adminGateOpen, setAdminGateOpen] = useState(false);
   const [adminExpired, setAdminExpired] = useState(false);
+  useEffect(() => {
+    const expires = Number(/^(\d{13})\./.exec(adminToken)?.[1]);
+    if (!expires) return;
+    const timer = window.setTimeout(() => setAdminExpired(true), Math.max(0, expires - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [adminToken]);
   const renewAdmin = useCallback(() => {
     setAdminExpired(true);
     setAdminGateOpen(true);
@@ -360,6 +376,10 @@ function App({ account }) {
   const arenaEndsByStart = shared.snapshot?.arenaEndsByStart;
   const { nameFilter } = shared;
   const store = useMemo(() => moderatedRoster(savedStore, nameFilter), [savedStore, nameFilter]);
+  // Old device-only controls must never override a published setting or be
+  // uploaded implicitly. Standalone builds without the service retain local fixtures.
+  const outcome = shared.snapshot?.outcome ?? (shared.connected ? defaultOutcome : store.adminSettings);
+  const library = shared.snapshot?.music ?? (shared.connected ? defaultLibrary : store.adminSettings.music);
   const rivalSync = useSharedRivals(shared, store.npcs);
   const npcs = rivalSync.published;
   const settingsReady = Boolean(shared.snapshot || shared.error);
@@ -423,7 +443,6 @@ function App({ account }) {
   const adminCheckRef = useRef(null);
   const [musicFailed, setMusicFailed] = useState(false);
   const [musicWaiting, setMusicWaiting] = useState(false);
-  const musicOn = store.adminSettings.music.enabled !== false && !musicFailed;
   const selectedOpponent = npcs.find(npc => npc.id === store.selectedOpponentId) ?? npcs[0];
   const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
   const arenaMode = combat.arenaMode ?? shared.defaultArenaMode;
@@ -486,10 +505,7 @@ function App({ account }) {
     setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [], orderDeadline: null, orderDurationMs: 0, secondsLeft: 0 }));
     notify('Arena availability changed. Choose another technique.', 'info');
   }, [fittingMoves, combat.phase, combat.selectedMoveId, notify]);
-  const musicTracks = useMemo(() => {
-    const tracks = store.adminSettings.music?.tracks;
-    return Array.isArray(tracks) && tracks.length ? tracks : defaultMusicTracks;
-  }, [store.adminSettings.music?.tracks]);
+  const musicTracks = library.tracks;
   const playerMusicTracks = useMemo(
     () => playerTrackList(licensedMusicTracks, musicTracks),
     [musicTracks],
@@ -499,15 +515,23 @@ function App({ account }) {
   // screen or only until the screen changes (`pageSong`: a pick made for one screen).
   const [pageSong, setPageSong] = useState(null);
   const hasSoundtrack = licensedMusicTracks.length > 0;
-  const selectedMusicId = store.adminSettings.music?.activeTrackId;
+  const preferences = store.adminSettings.music;
+  const personalTrackId = preferences.activeTrackId;
+  // Older saves have no flag distinguishing the initial soundtrack from an
+  // explicit choice. Preserve non-default songs and the per-page preference.
+  const personalChoice = preferences.choseTrack ?? (personalTrackId !== defaultLibrary.activeTrackId
+    || preferences.keepSongAcrossPages === false);
+  const selectedMusicId = !shared.connected || (personalChoice &&
+    isSelectableMusic(personalTrackId, licensedMusicTracks, playerMusicTracks))
+    ? personalTrackId : library.activeTrackId;
   const keepChosenSong = store.adminSettings.music?.keepSongAcrossPages !== false;
   const pageSongId = pageSong?.view === view ? pageSong.id : null;
   const music = useMemo(
     () => resolveMusic({ view, licensedTracks: licensedMusicTracks, playerTracks: playerMusicTracks, selectedId: selectedMusicId, pagePickId: pageSongId }),
     [view, playerMusicTracks, selectedMusicId, pageSongId],
   );
-  // With every track hidden from players, the saved selection still plays, as it always did.
-  const activeMusicTrack = music.track ?? musicTracks.find((track) => track.id === selectedMusicId) ?? musicTracks[0] ?? defaultMusicTracks[0];
+  const activeMusicTrack = music.track;
+  const musicOn = Boolean(activeMusicTrack && settingsReady && preferences.enabled !== false && !musicFailed);
 
   useEffect(() => {
     // Wait for the first list and avoid rewriting player progress just
@@ -586,7 +610,7 @@ function App({ account }) {
   // Music keeps playing while the player moves around the app. A change of screen, song or
   // intensity is handed to the engine, which crossfades to it; only the music switch stops it.
   const musicLevel = music.level;
-  const musicVolume = store.adminSettings.music.volume;
+  const musicVolume = library.volume;
   const activeMusicTrackKey = musicTrackKey(activeMusicTrack);
 
   useEffect(() => {
@@ -650,8 +674,8 @@ function App({ account }) {
   // it can. A build without licensed songs leaves a saved soundtrack or licensed song alone,
   // so the choice is still there when the music is back.
   useEffect(() => {
-    if (!playerMusicTracks.length) return;
-    const repaired = repairedSelection(selectedMusicId, licensedMusicTracks, playerMusicTracks);
+    if (!shared.snapshot || !playerMusicTracks.length) return;
+    const repaired = repairedSelection(personalTrackId, licensedMusicTracks, playerMusicTracks);
     if (!repaired) return;
     setStore((current) => ({
       ...current,
@@ -660,10 +684,11 @@ function App({ account }) {
         music: {
           ...current.adminSettings.music,
           activeTrackId: repaired,
+          choseTrack: false,
         },
       },
     }));
-  }, [playerMusicTracks, selectedMusicId]);
+  }, [playerMusicTracks, personalTrackId, shared.snapshot]);
 
   useEffect(() => {
     if (!combat.active || combat.phase !== "ordering") return;
@@ -873,7 +898,7 @@ function App({ account }) {
   const resolveCombatTurn = () => submitExchange(null);
   const submitExchange = action => {
     const turn = {
-      action, fighter, belt: beltStatus.belt, settings: store.adminSettings, arenaMoves, unlockedMoves,
+      action, fighter, belt: beltStatus.belt, settings: outcome, arenaMoves, unlockedMoves,
       submittedAt: performance.now(),
       draw: Math.random(), variance: Math.random(), timestamp: Date.now(),
       chanceRoll: action?.successChance != null ? Math.random() : undefined,
@@ -926,6 +951,7 @@ function App({ account }) {
         ...current.adminSettings,
         music: {
           ...current.adminSettings.music,
+          ...(patch.activeTrackId !== undefined && { choseTrack: true }),
           ...patch,
         },
       },
@@ -941,7 +967,7 @@ function App({ account }) {
       return;
     }
     setPageSong({ id: trackId, view });
-    if (selectedMusicId !== SOUNDTRACK_ID) saveMusicSettings({ activeTrackId: SOUNDTRACK_ID });
+    saveMusicSettings({ activeTrackId: SOUNDTRACK_ID });
   };
 
   // Switching the option carries the song that is playing over to the new rule: it becomes
@@ -984,8 +1010,8 @@ function App({ account }) {
         }}
         musicTracks={playerMusicTracks}
         hasSoundtrack={hasSoundtrack}
-        selectedTrackId={music.mode === "soundtrack" ? SOUNDTRACK_ID : activeMusicTrack.id}
-        playingTitle={activeMusicTrack.title}
+        selectedTrackId={music.mode === "soundtrack" ? SOUNDTRACK_ID : activeMusicTrack?.id}
+        playingTitle={activeMusicTrack?.title}
         selectMusicTrack={selectMusicTrack}
         keepChosenSong={keepChosenSong}
         setKeepChosenSong={setKeepChosenSong}
@@ -1003,7 +1029,7 @@ function App({ account }) {
           )}
           <ActivityPrivacy Modal={Modal} />
           {view === "combat" && adminButton}
-          <span role="status">{saveStatus.message}</span>
+          {(view !== "admin" || !saveStatus.ok) && <span role="status">{saveStatus.message}</span>}
           {saveStatus.ok === false && (
             <button className="save-retry" type="button" onClick={() => {
               if (account.user) return account.retry().catch(error => notify(error.message, 'error'));
@@ -1102,7 +1128,7 @@ function App({ account }) {
             announcer={announcer}
             arenaMode={arenaMode}
             arenaSeconds={shared.arenaSeconds}
-            speedEnabled={store.adminSettings.algorithm.submissionSpeed > 0}
+            speedEnabled={outcome.algorithm.submissionSpeed > 0}
             leaderboardWeights={shared.leaderboardWeights}
             onModeChange={mode => setCombat(current => ({ ...current, arenaMode: mode }))}
             npcs={opponents}
@@ -1146,7 +1172,7 @@ function App({ account }) {
             beltStatus={beltStatus}
             insightsMoves={insightsMoves}
             trainingMoves={trainingMoves}
-            algorithm={store.adminSettings.algorithm}
+            algorithm={outcome.algorithm}
             visit={insightsVisit}
             onTrain={origin => {
               insightsVisit.current = origin;
@@ -1159,11 +1185,11 @@ function App({ account }) {
         {view === "admin" && adminAuthed && (
           <AdminPanel
             rivalSync={rivalSync}
+            expired={adminExpired}
+            reopen={openAdmin}
             accountToken={account.enabled ? adminToken : null}
             onExpired={() => setAdminExpired(true)}
             shared={shared}
-            store={store}
-            setStore={setStore}
             setView={setView}
           />
         )}
@@ -1282,7 +1308,7 @@ function Header({
       </RosterPicker>
       {account.enabled && <PlayerAccount account={account} Modal={Modal}
         fighterRename={fighterRename} clearRename={clearRename} />}
-      <button className={`music-toggle ${musicOn ? "active" : ""}`} aria-label={musicWaiting ? "Play music" : musicOn ? "Turn music off" : "Turn music on"} aria-pressed={musicOn} onClick={toggleMusic}>
+      <button disabled={!musicTracks.length} className={`music-toggle ${musicOn ? "active" : ""}`} aria-label={musicWaiting ? "Play music" : musicOn ? "Turn music off" : "Turn music on"} aria-pressed={musicOn} onClick={toggleMusic}>
         {musicWaiting ? <Play size={19} /> : <Music size={19} />}
         <span>{musicWaiting ? "Play music" : "Music"}</span>
         {!musicWaiting && <span className="toggle-dot" />}
@@ -2205,37 +2231,13 @@ function RivalSyncStatus({ sync }) {
   );
 }
 
-function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken, onExpired }) {
+function AdminPanel({ setView, shared, rivalSync, accountToken, onExpired, expired, reopen }) {
   const [adminMode, setAdminMode] = useState("console");
-  const { maxBonus, baseCap } = submissionSpeedLimits(store.adminSettings.algorithm.submissionSpeed);
-  const music = store.adminSettings.music ?? defaultAdminSettings.music;
-  const tracks = Array.isArray(music.tracks) && music.tracks.length ? music.tracks : defaultMusicTracks;
-
-  const updateAlgorithm = (key, value) => {
-    setStore((current) => ({
-      ...current,
-      adminSettings: {
-        ...current.adminSettings,
-        algorithm: {
-          ...current.adminSettings.algorithm,
-          [key]: Number(value),
-        },
-      },
-    }));
-  };
-
-  const updateCategory = (key, value) => {
-    setStore((current) => ({
-      ...current,
-      adminSettings: {
-        ...current.adminSettings,
-        categoryWeights: {
-          ...current.adminSettings.categoryWeights,
-          [key]: Number(value),
-        },
-      },
-    }));
-  };
+  const weights = usePlatformDraft(shared, 'outcome', shared.snapshot?.outcome ?? defaultOutcome);
+  const editingMusic = adminMode === "music" && !expired;
+  const editor = useMusicEditor(shared, editingMusic, defaultLibrary);
+  const music = editor.value ?? defaultLibrary;
+  const tracks = music.tracks;
 
   const updateNpc = (id, patch) => {
     rivalSync.change(rows => rows.map(npc => npc.id === id ? { ...npc, ...patch } : npc));
@@ -2252,16 +2254,12 @@ function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken,
   };
 
   const updateMusic = (patch) => {
-    setStore((current) => ({
-      ...current,
-      adminSettings: {
-        ...current.adminSettings,
-        music: {
-          ...current.adminSettings.music,
-          ...patch,
-        },
-      },
-    }));
+    const next = { ...music, ...patch };
+    const options = playerTrackList(licensedMusicTracks, next.tracks);
+    if (!isSelectableMusic(next.activeTrackId, licensedMusicTracks, options)) {
+      next.activeTrackId = licensedMusicTracks.length ? SOUNDTRACK_ID : options[0]?.id ?? "";
+    }
+    editor.edit(next);
   };
 
   const updateTrack = (id, patch) => {
@@ -2290,16 +2288,14 @@ function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken,
   };
 
   const removeTrack = (id) => {
-    const nextTracks = tracks.filter((track) => track.id !== id);
-    updateMusic({
-      tracks: nextTracks.length ? nextTracks : tracks,
-      activeTrackId: music.activeTrackId === id ? nextTracks[0]?.id ?? tracks[0]?.id : music.activeTrackId,
-    });
+    if (tracks.length > 1) updateMusic({ tracks: tracks.filter(track => track.id !== id) });
   };
 
-  if (adminMode === "music") {
-    return (
+  return (
+    <>
+    {editingMusic && (
       <MusicGeneratorPage
+        editor={editor}
         music={music}
         tracks={tracks}
         licensedTracks={licensedMusicTracks}
@@ -2310,19 +2306,17 @@ function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken,
         setAdminMode={setAdminMode}
         setView={setView}
       />
-    );
-  }
-
-  return (
-    <section className="admin-grid">
+    )}
+    {/* Keep move, timer and scoring drafts mounted while the library is open. */}
+    <section className="admin-grid" hidden={editingMusic}>
       <div className="panel admin-hero">
         <div>
           <h1>Admin Console</h1>
-          <p>Manage rivals, blocked words, leaderboard scoring, Arena mode, timers and move availability for everyone. Music and Arena outcome settings stay on this device.</p>
+          <p>Save each section to update the game for all players. Rivals save automatically. Personal music choices stay on each device.</p>
         </div>
         <div className="admin-actions">
           <BlockedWords shared={shared} />
-          <button className="primary-button" onClick={() => setAdminMode("music")}>
+          <button className="primary-button" onClick={expired ? reopen : () => setAdminMode("music")}>
             <Headphones size={18} />
             Music Generator
           </button>
@@ -2336,45 +2330,7 @@ function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken,
       <PublishMoves shared={shared} />
       <PlayerAdmin token={accountToken} onExpired={onExpired} />
 
-      <div className="panel arena-weights">
-        <h2>Arena Outcome Weights</h2>
-        <p id="submission-speed-help">
-          {maxBonus > 0
-            ? `A perfect order in 10 of 30 seconds adds up to ${Number((maxBonus * 2 / 3).toFixed(1))} percentage points. Timed moves can reach ${Number(baseCap.toFixed(1))}% before the speed bonus and 100% with it.`
-            : "Speed is off. Raise submissionSpeed to reward players who submit a perfect order early."}
-          {" "}These weights apply on this device.
-        </p>
-        <div className="slider-grid">
-          {Object.entries(store.adminSettings.algorithm).map(([key, value]) => (
-            <label key={key}>
-              <span>{key}</span>
-              <input
-                type="range"
-                aria-describedby={key === "submissionSpeed" ? "submission-speed-help" : undefined}
-                min={key === "npcVariance" || key === "submissionSpeed" ? 0 : 0.1}
-                max={key === "npcVariance" ? 35 : 2}
-                step={key === "npcVariance" ? 1 : 0.05}
-                value={value}
-                onChange={(event) => updateAlgorithm(key, event.target.value)}
-              />
-              <strong>{value}</strong>
-            </label>
-          ))}
-        </div>
-      </div>
-
-      <div className="panel">
-        <h2>Move Category Multipliers</h2>
-        <div className="slider-grid">
-          {Object.entries(store.adminSettings.categoryWeights).map(([key, value]) => (
-            <label key={key}>
-              <span>{key}</span>
-              <input type="range" min="0.4" max="1.6" step="0.02" value={value} onChange={(event) => updateCategory(key, event.target.value)} />
-              <strong>{value}</strong>
-            </label>
-          ))}
-        </div>
-      </div>
+      <ArenaWeights editor={weights} />
 
       <div className="panel npc-admin">
         <div className="section-heading">
@@ -2505,11 +2461,12 @@ function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken,
         <code>TXT _dmarc v=DMARC1; p=reject; adkim=s; aspf=s</code>
       </div>
     </section>
+    </>
   );
 }
 
-function MusicGeneratorPage({ music, tracks, licensedTracks = [], updateMusic, updateTrack, addTrack, removeTrack, setAdminMode, setView }) {
-  const selectableTracks = [...licensedTracks, ...tracks];
+function MusicGeneratorPage({ editor, music, tracks, licensedTracks = [], updateMusic, updateTrack, addTrack, removeTrack, setAdminMode, setView }) {
+  const selectableTracks = playerTrackList(licensedTracks, tracks);
   const activeTrackId = music.activeTrackId ?? selectableTracks[0]?.id;
 
   return (
@@ -2560,12 +2517,14 @@ Create an original instrumental JiuQuest background track for a Brazilian jiu-ji
       </div>
 
       <div className="panel music-library">
+        {editor.controls}
+        {editor.value && <fieldset disabled={editor.disabled} className="music-editor">
         <div className="section-heading">
           <span>
             <h2>Admin Music Library</h2>
-            <p>Choose which tracks players can select, set the default, and point tracks to hosted audio files.</p>
+            <p>The default applies until a player chooses a song. Visible tracks and audio links are public. Hidden tracks, source references and notes stay in Admin.</p>
           </span>
-          <button className="primary-button" onClick={addTrack}>
+          <button className="primary-button" onClick={addTrack} disabled={tracks.length >= musicLimits.tracks}>
             <Plus size={18} />
             Add Track
           </button>
@@ -2573,8 +2532,9 @@ Create an original instrumental JiuQuest background track for a Brazilian jiu-ji
 
         <div className="music-controls">
           <Field label="Default Track">
-            {/* A song set here is the song for every page, so the "keep my song" option goes on with it. */}
-            <select value={activeTrackId} onChange={(event) => updateMusic(event.target.value === SOUNDTRACK_ID ? { activeTrackId: SOUNDTRACK_ID } : { activeTrackId: event.target.value, keepSongAcrossPages: true })}>
+            <select value={activeTrackId} disabled={!selectableTracks.length}
+              onChange={event => updateMusic({ activeTrackId: event.target.value })}>
+              {!selectableTracks.length && <option value="">No visible tracks</option>}
               {licensedTracks.length ? <option value={SOUNDTRACK_ID}>{SOUNDTRACK_TITLE}: a song for each page</option> : null}
               {selectableTracks.map((track) => (
                 <option key={track.id} value={track.id}>
@@ -2627,7 +2587,7 @@ Create an original instrumental JiuQuest background track for a Brazilian jiu-ji
               </div>
               <div className="track-fields">
                 <Field label="Title">
-                  <input value={track.title} onChange={(event) => updateTrack(track.id, { title: event.target.value })} />
+                  <input maxLength={musicLimits.title} value={track.title} onChange={(event) => updateTrack(track.id, { title: event.target.value })} />
                 </Field>
                 <Field label="BPM">
                   <input
@@ -2639,22 +2599,23 @@ Create an original instrumental JiuQuest background track for a Brazilian jiu-ji
                   />
                 </Field>
                 <Field label="Mood">
-                  <input value={track.mood} onChange={(event) => updateTrack(track.id, { mood: event.target.value })} />
+                  <input maxLength={musicLimits.mood} value={track.mood} onChange={(event) => updateTrack(track.id, { mood: event.target.value })} />
                 </Field>
                 <Field label="Audio URL or Path">
-                  <input value={track.url} onChange={(event) => updateTrack(track.id, { url: event.target.value })} />
+                  <input maxLength={musicLimits.url} value={track.url} onChange={(event) => updateTrack(track.id, { url: event.target.value })} />
                 </Field>
                 <Field label="Source Reference">
-                  <input value={track.source} onChange={(event) => updateTrack(track.id, { source: event.target.value })} />
+                  <input maxLength={musicLimits.source} value={track.source} onChange={(event) => updateTrack(track.id, { source: event.target.value })} />
                 </Field>
                 <label className="field track-notes">
                   <span>Notes</span>
-                  <textarea value={track.notes} onChange={(event) => updateTrack(track.id, { notes: event.target.value })} />
+                  <textarea maxLength={musicLimits.notes} value={track.notes} onChange={(event) => updateTrack(track.id, { notes: event.target.value })} />
                 </label>
               </div>
             </div>
           ))}
         </div>
+        </fieldset>}
       </div>
     </section>
   );

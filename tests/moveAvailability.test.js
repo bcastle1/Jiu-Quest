@@ -17,6 +17,9 @@ import { unrealClipMoveId } from '../src/unreal/techniqueIds.js';
 import studies from '../src/unreal/techniqueStudies.json' with { type: 'json' };
 import { publishedMoveIds, settingsHandler } from '../settings-service/handler.js';
 import { defaultNpcs, getBeltStatus, isMoveUnlocked } from '../src/storage.js';
+import {
+  defaultAdminSettings, defaultMusicTracks, musicLimits, publicMusic, validMusic, validOutcome, validPublicMusic,
+} from '../src/platformSettings.js';
 import { maxRivals, normalizeRivals } from '../src/rivals.js';
 
 const catalog = Object.fromEntries(allMoves.map(m => [m.id, moveSurfaces]));
@@ -120,7 +123,7 @@ function settingsFixture(loadMoveIds) {
     },
   });
   const send = async (method, body, token, origin = 'https://jiuquest.com', extraHeaders) => {
-    const headers = { origin, authorization: 'Bearer ' + token, 'content-type': 'application/json', ...extraHeaders };
+    const headers = { origin, ...(token && { authorization: 'Bearer ' + token }), 'content-type': 'application/json', ...extraHeaders };
     const result = { headers: {} };
     await handler({ method, body, headers }, {
       setHeader(key, value) { result.headers[key] = value; },
@@ -157,6 +160,124 @@ test('shared settings enforce authentication, field validation and concurrent pu
   assert.equal((await send('PUT', { version: 1, availability: {} }, token)).status, 200);
   assert.deepEqual((await send('GET')).body, { version: 2, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
   assert.equal(fixture.writes, 2);
+});
+
+test('outcome weights reach players and survive unrelated publications without stale overwrites', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const { token } = (await send('POST', { code })).body;
+  assert.equal((await send('GET')).body.outcome, undefined);
+  const algorithm = { ...defaultAdminSettings.algorithm, submissionSpeed: 0, npcVariance: 35 };
+  const categoryWeights = { ...defaultAdminSettings.categoryWeights, takedown: 1.6 };
+  const outcome = { algorithm, categoryWeights };
+  const draft = { version: 0, outcome };
+  assert.equal((await send('PUT', draft)).status, 401);
+  assert.equal((await send('PUT', { ...draft, availability: {} }, token)).status, 400);
+  for (const bad of [
+    null, [], {}, { algorithm }, { categoryWeights }, { ...outcome, music: {} },
+    { ...outcome, categoryWeights: { ...categoryWeights, unknown: 1 } },
+    ...[0.39, 1.61, '1', null].map(pass => ({ ...outcome, categoryWeights: { ...categoryWeights, pass } })),
+    ...[{ npcVariance: 36 }, { npcVariance: 3.5 }, { submissionSpeed: -0.1 }, { baseTechnique: 0 },
+      { matchBonus: 2.1 }, { stepAccuracy: '1' }, { newField: 1 }].map(patch => ({
+      ...outcome, algorithm: { ...algorithm, ...patch },
+    })),
+  ]) {
+    assert.equal(validOutcome(bad), false);
+    assert.equal((await send('PUT', { version: 0, outcome: bad }, token)).status, 400);
+  }
+  assert.equal(fixture.writes, 0);
+  const simultaneous = await Promise.all([send('PUT', draft, token), send('PUT', draft, token)]);
+  assert.deepEqual(simultaneous.map(r => r.status).sort(), [200, 409]);
+  assert.deepEqual((await send('GET')).body.outcome, outcome);
+  assert.equal((await send('PUT', draft, token)).status, 409);
+  const legacy = await send('PUT', { version: 1, availability: { 'hip-toss': { arena: false } } }, token);
+  assert.deepEqual(legacy.body.outcome, outcome);
+  const words = await send('PUT', { version: 2, blockedWords: ['spark'] }, token);
+  assert.deepEqual(words.body.outcome, outcome);
+  const roster = await send('PUT', { rivalVersion: 0, rivals: defaultNpcs }, token);
+  assert.deepEqual(roster.body.outcome, outcome);
+  assert.deepEqual((await send('GET')).body, roster.body);
+});
+
+test('music publication sends only enabled tracks and player fields to the public', async () => {
+  const { code, send } = settingsFixture();
+  const { token } = (await send('POST', { code })).body;
+  const [first] = defaultMusicTracks;
+  const visible = { ...first, url: 'https://media.example.org/loop%201.mp3', source: 'Editorial', notes: 'Private notes' };
+  const hidden = { ...first, id: 'track-2', title: 'In review', url: '', playerEnabled: false };
+  const music = { activeTrackId: first.id, volume: 0.2, tracks: [visible, hidden] };
+  const draft = { version: 0, music };
+  assert.equal((await send('GET')).body.music, undefined);
+  assert.equal((await send('PUT', draft)).status, 401);
+  assert.equal((await send('PUT', draft, token, 'https://unrelated.invalid')).status, 403);
+  const saved = await send('PUT', draft, token);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.version, 1);
+  assert.deepEqual(saved.body.music, music);
+  const guest = await send('GET');
+  const { source, notes, ...publicTrack } = visible;
+  assert.deepEqual(guest.body.music, { ...music, tracks: [publicTrack] });
+  assert.deepEqual(guest.body.music, publicMusic(music));
+  assert.equal(validPublicMusic(guest.body.music), true);
+  assert.equal(validPublicMusic(music), false);
+  assert.equal(validMusic(guest.body.music), false);
+  assert.match(guest.headers['Cache-Control'], /no-store/);
+  assert.match(guest.headers.Vary, /Authorization/);
+  assert.deepEqual((await send('GET', undefined, token)).body, saved.body);
+  assert.equal((await send('GET', undefined, token + '0')).status, 401);
+  assert.equal((await send('PUT', { version: 1, music: guest.body.music }, token)).status, 400);
+  const legacy = await send('PUT', { version: 1, availability: {} }, token);
+  assert.deepEqual(legacy.body.music, guest.body.music);
+  const { algorithm, categoryWeights } = defaultAdminSettings;
+  const outcome = { algorithm, categoryWeights };
+  const weights = await send('PUT', { version: 2, outcome }, token);
+  assert.deepEqual(weights.body.music, guest.body.music);
+  const words = await send('PUT', { version: 3, blockedWords: ['spark'] }, token);
+  assert.deepEqual(words.body.music, guest.body.music);
+  const roster = await send('PUT', { rivalVersion: 0, rivals: defaultNpcs }, token);
+  assert.deepEqual(roster.body.music, guest.body.music);
+  assert.deepEqual((await send('GET', undefined, token)).body.music, music);
+  assert.equal((await send('PUT', { ...draft, version: 2 }, token)).status, 409);
+  const allHidden = { volume: 0, activeTrackId: '', tracks: [hidden] };
+  const removed = await send('PUT', { version: 4, music: allHidden }, token);
+  assert.deepEqual(removed.body.outcome, outcome);
+  assert.deepEqual((await send('GET')).body.music, { ...allHidden, tracks: [] });
+  assert.equal(validPublicMusic(publicMusic(allHidden)), true);
+  assert.deepEqual((await send('GET', undefined, token)).body.music, allHidden);
+});
+
+test('shared music validates complete bounded metadata, safe asset paths and an available default', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const { token } = (await send('POST', { code })).body;
+  const [track] = defaultMusicTracks;
+  const music = { activeTrackId: 'soundtrack', volume: 0.8, tracks: [track] };
+  assert.equal(validMusic(music), true);
+  assert.equal(validMusic({ ...music, activeTrackId: 'licensed-lesson-one' }), true);
+  const tracks = Array.from({ length: musicLimits.tracks }, (_, i) => ({
+    ...track, id: 'track-' + i, notes: 'a'.repeat(musicLimits.notes),
+  }));
+  for (const bad of [
+    null, [], {}, { ...music, enabled: true }, { ...music, tracks: [] },
+    { ...music, tracks: [track, track] }, { ...music, tracks: [...tracks, track] },
+    { ...music, activeTrackId: track.id, tracks: [{ ...track, playerEnabled: false }] },
+    ...['', 'missing', 'licensed-', 1].map(activeTrackId => ({ ...music, activeTrackId })),
+    ...[-1, 0.81, '0.5'].map(volume => ({ ...music, volume })),
+    ...[{ id: 'licensed-abc' }, { id: 'soundtrack' }, { title: '   ' }, { bpm: 181 }, { bpm: 89.5 },
+      { source: null }, { notes: 'a'.repeat(musicLimits.notes + 1) }, { extra: true }, { playerEnabled: 1 },
+      ...['//other.example/track.wav', 'http://other.example/track.wav', 'https://user:pass@example.org/a.mp3',
+        'data:audio/wav;base64,AA==', '/asset.js', 'file:///a.mp3', '/audio/a.wav?token=1', '/audio/a.wav#clip',
+        '/a/../song.mp3', '/a/%2e%2e/song.mp3', '/\\example.org/song.mp3', '/a%3Ftoken=1.mp3',
+      ].map(url => ({ url }))].map(patch => ({ ...music, tracks: [{ ...track, ...patch }] })),
+  ]) {
+    assert.equal((await send('PUT', { version: 0, music: bad }, token)).status, 400);
+  }
+  const draft = { version: 0, music: { ...music, tracks } };
+  assert.equal((await send('PUT', { ...draft, blockedWords: [] }, token)).status, 400);
+  assert.equal((await send('PUT', { ...draft, extra: 'x'.repeat(128 * 1024) }, token)).status, 413);
+  assert.equal(fixture.writes, 0);
+  assert.equal((await send('PUT', draft, token)).status, 200);
+  assert.deepEqual((await send('GET')).body.music, publicMusic(draft.music));
 });
 
 test('Arena start overrides validate exact technique and role IDs and preserve legacy edits', async () => {
@@ -468,7 +589,7 @@ test('the shared blob condition prevents overlapping roster and settings writes 
   assert.deepEqual((await send('GET')).body, retry.body);
 });
 
-test('only roster writes allow up to 128 KiB and limits apply without a Content-Length', async () => {
+test('roster writes allow up to 128 KiB and limits apply without a Content-Length', async () => {
   const fixture = settingsFixture();
   const { code, send } = fixture;
   const { token } = (await send('POST', { code })).body;

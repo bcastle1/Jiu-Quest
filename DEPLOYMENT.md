@@ -22,7 +22,9 @@ In **Admin Console → Arena mode and timers**, choose the **Default Arena mode*
 
 The published default is preselected on each fresh Arena visit. Players can select another mode until they choose their first technique. Resuming or restarting a match keeps the mode the player chose. Modes affect only the time to order the steps.
 
-In **Admin Console → Arena Outcome Weights**, **submissionSpeed** defaults to 1 and ranges from 0 to 2 on this device. A completely correct order earns up to 12 percentage points times this weight, in proportion to the fraction of the original timer left. At 1, submitting in 10 of 30 seconds adds up to 8 points. Before the bonus, timed moves are capped at 100 minus 6 times the weight so a faster answer can still help at high accuracy. The final rate caps at 100%. The Arena shows elapsed seconds, the actual bonus after rounding and the change in success rate for each timed exchange. Exchange history keeps the time and bonus. Automatic submissions show the full timer and a zero bonus.
+Choose **Save Arena weights** to publish **Arena Outcome Weights** and **Move Category Multipliers** together. These values apply to guests and signed-in players. Arena exchanges and Insights read the latest confirmed settings. Earlier device-only weights do not override them. Timer, scoring and move drafts remain separate.
+
+**submissionSpeed** defaults to 1 and ranges from 0 to 2. A completely correct order earns up to 12 percentage points times this weight, in proportion to the fraction of the original timer left. At 1, submitting in 10 of 30 seconds adds up to 8 points. Before the bonus, timed moves are capped at 100 minus 6 times the weight so a faster answer can still help at high accuracy. The final rate caps at 100%. The Arena shows elapsed seconds, the actual bonus after rounding and the change in success rate for each timed exchange. Exchange history keeps the time and bonus. Automatic submissions show the full timer and a zero bonus.
 
 Incorrect orders and timeouts earn no bonus. Set the weight to 0 to restore the original rates. The setting leaves immediate position changes, opponents, training and leaderboard point values unchanged.
 
@@ -46,7 +48,13 @@ The first fighter on a fresh account uses the player’s username and starts wit
 
 In **Admin Console → Blocked words**, search for a word and select its × to remove it, or enter a word and select **Add word**. **Save changes** updates the same list for usernames and fighter names without publishing other drafts. The list starts with the built-in words. Saving an empty list disables word matching. Entries use up to 28 letters or digits after normalization, with up to 256 entries. Short entries can match many names. The game reserves the starter label Gus and the fallback label Challenger. The game downloads the list for local checks, so keep private information out of it.
 
-The game loads shared settings at launch, on entering the Arena, when the tab regains focus and when it reconnects. Visible Arena sessions refresh every 10 seconds. Other visible screens refresh every 30 seconds. A device can use its last confirmed copy if the service is unavailable. Music, local opponent selection, Arena outcome settings and guest fighters stay on the device.
+The game loads shared settings at launch, on entering the Arena, when the tab regains focus and when it reconnects. Visible Arena sessions refresh every 10 seconds. Other visible screens refresh every 30 seconds. A device can use its last confirmed copy if the service is unavailable. A save also triggers a refresh in other visible tabs on the same browser. Personal song choices, mute, opponent selection and guest fighters stay on the device.
+
+### Shared music library
+
+In **Admin Console → Music Generator**, choose **Save music settings** to publish the library, default track and game volume. The default applies until a player chooses a track. Hiding or deleting a selected track switches the player to the current default. Older local libraries are never uploaded automatically. Check the title and use whole BPM from 90 to 180. Audio files must use a site path or a public HTTPS URL without credentials, a query or a fragment.
+
+Only the authenticated music editor receives hidden tracks, sources and notes. Player settings and the browser cache include only visible tracks and playback fields. The library and Arena weights use separate saves with the shared settings version and storage ETag. Deploy the standard settings service package before Pages. Run `node tools/test_platform_settings.mjs` for the isolated two-browser save, retry, conflict and privacy checks.
 
 ### Shared Arena rivals
 

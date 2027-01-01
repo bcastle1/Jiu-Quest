@@ -9,7 +9,8 @@ import { maxRivalDifficulty, rivalLossCredit, rivalWinCredit } from "./rivalDiff
 import { starterCreditFor, starterCredits } from "./starterCredits.js";
 import { palette, savedAthleteAppearance, gusAppearance } from "./athleteAppearance.js";
 import { customizationOptions } from "./customizationOptions.js";
-export { customizationOptions };
+import { defaultAdminSettings, defaultMusicTracks } from "./platformSettings.js";
+export { customizationOptions, defaultAdminSettings, defaultMusicTracks };
 export { savedAthleteAppearance } from "./athleteAppearance.js";
 
 // Keep the creation limit. A full roster can also hold the built-in Gus.
@@ -27,50 +28,6 @@ const normalizeStance = (stance) => (fightingStances.includes(stance) ? stance :
 
 // Older saves include a copy of the built-in library alongside custom tracks.
 const retiredMusicIds = new Set(["power-clash", "paradise-circuit", "dojo-pulse"]);
-
-export const defaultMusicTracks = [
-  {
-    id: "ascension-gate",
-    title: "Ascension Gate",
-    bpm: 145,
-    mood: "Dark techno combat surge",
-    source: "Generated from broad energy reference: 01 Believer.mp3",
-    url: "/assets/audio/ascension-gate.wav",
-    playerEnabled: true,
-    notes: "Original instrumental loop for JiuQuest. No singing, no lyrics, no copied melody, and no recognizable beat pattern from the source file.",
-  },
-];
-
-export const defaultAdminSettings = {
-  algorithm: {
-    baseTechnique: 1,
-    stepAccuracy: 1,
-    submissionSpeed: 1,
-    trainingBonus: 1,
-    beltBonus: 1,
-    matchBonus: 1,
-    scenarioBonus: 1,
-    basicMovePenalty: 0.7,
-    npcVariance: 18,
-  },
-  categoryWeights: {
-    strike: 0.74,
-    takedown: 1,
-    control: 0.94,
-    transition: 0.98,
-    escape: 0.92,
-    sweep: 1.02,
-    pass: 1.03,
-    defense: 0.9,
-    submission: 1.14,
-  },
-  music: {
-    enabled: true,
-    activeTrackId: "ascension-gate",
-    volume: 0.34,
-    tracks: defaultMusicTracks,
-  },
-};
 
 export const defaultNpcs = [
   {

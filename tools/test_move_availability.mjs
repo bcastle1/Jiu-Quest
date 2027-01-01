@@ -9,6 +9,7 @@ import { getArenaPositionLabel, getArenaSnapshot, getPositionForSide } from '../
 import { techniqueMap } from '../src/arena/techniqueMap.js';
 import { playToMount } from './arena_mount.mjs';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { defaultAdminSettings } from '../src/platformSettings.js';
 
 const code = randomBytes(18).toString('hex');
 const salt = randomBytes(16).toString('hex');
@@ -493,6 +494,11 @@ async function checkPlayerOrder(mobile) {
 
 async function device(mobile = false, fixture) {
   const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
+  let isolated = fixture && { version: 0, availability: fixture.availability };
+  if (fixture?.difficulty) isolated.outcome = {
+    algorithm: { ...defaultAdminSettings.algorithm, npcVariance: 0 },
+    categoryWeights: defaultAdminSettings.categoryWeights,
+  };
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce',
@@ -504,7 +510,14 @@ async function device(mobile = false, fixture) {
     const url = new URL(request.url());
     if (url.origin !== origin) return route.abort();
     if (url.pathname !== '/move-availability') return route.continue();
-    if (fixture) return route.fulfill({ json: { version: 0, availability: fixture.availability } });
+    if (fixture) {
+      if (request.method() === 'PUT') {
+        const { version, outcome } = request.postDataJSON();
+        if (!outcome || version !== isolated.version) return route.fulfill({ status: 409 });
+        isolated = { ...isolated, version: version + 1, outcome };
+      }
+      return route.fulfill({ json: isolated });
+    }
     if (request.method() === 'PUT') {
       const { availability, arenaSeconds = published.arenaSeconds, defaultArenaMode = published.defaultArenaMode,
         leaderboardWeights = published.leaderboardWeights, maxFightersPerAccount, version } = request.postDataJSON();
@@ -519,7 +532,6 @@ async function device(mobile = false, fixture) {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
       selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress, watchedTechniques }],
       npcs: difficulty ? [{ id: 'rival', name: 'Rival', difficulty }] : undefined,
-      adminSettings: difficulty ? { algorithm: { npcVariance: 0 } } : undefined,
     }));
   }, { progress, watchedTechniques, difficulty: fixture?.difficulty });
   if (!mobile) await page.clock.install();
@@ -590,6 +602,8 @@ async function checkSubmissionSpeed() {
   assert.equal(fast, expired + 8);
   await admin();
   await speed.press('Home');
+  await press('Save Arena weights');
+  await page.locator('.platform-save [data-state="published"]').waitFor();
   await page.reload();
   await admin();
   assert.equal(await speed.inputValue(), '0');
