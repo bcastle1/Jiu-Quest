@@ -20,6 +20,13 @@
   touch-action: none;
 }
 
+/* Returning to eye level at zero yaw reveals the original layered portrait.
+   Keep the pointer surface active so the same drag can continue past front. */
+.profile-orbit[data-renderer="unreal"][data-state="ready"]
+  .profile-orbit-canvas[data-angle="0"][data-pitch="0"][data-zoom="1"] {
+  opacity: 0;
+}
+
 .profile-orbit:has(canvas:focus-visible)::after {
   content: '';
   position: absolute;

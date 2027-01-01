@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Orbit, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { studyLook } from '../unreal/studyCast.js';
+import { capturedCamera, matchesProfileTake } from '../unreal/profileTake.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
 import { frontArtwork } from './FrontAppearance.jsx';
 import './ProfileOrbit.css';
@@ -10,6 +11,9 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export default function ProfileOrbit({ fighter, beltStatus }) {
   const look = studyLook(fighter, 'fighter', beltStatus);
+  const native = matchesProfileTake(fighter, beltStatus);
+  const renderer = native ? 'unreal' : 'mesh';
+  const identity = renderer + ':' + look;
   const canvas = useRef(null);
   const draw = useRef(null);
   const pointers = useRef(new Map());
@@ -19,7 +23,7 @@ export default function ProfileOrbit({ fighter, beltStatus }) {
   const [loaded, setLoaded] = useState('');
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const ready = active && loaded === look;
+  const ready = active && loaded === identity;
   const state = failed ? 'error' : ready ? 'ready' : active ? 'loading' : 'idle';
 
   useEffect(() => {
@@ -40,22 +44,30 @@ export default function ProfileOrbit({ fighter, beltStatus }) {
     }
     const timer = setTimeout(unavailable, 20000);
     surface.addEventListener('webglcontextlost', unavailable, { signal });
-    import('../unreal/profileScene.js').then(async ({ profileScene }) => {
+    async function startScene() {
+      if (native) {
+        const { profileCapture } = await import('../unreal/profileCapture.js');
+        if (!signal.aborted) return profileCapture(surface, view.current, signal, unavailable);
+        return;
+      }
+      const { profileScene } = await import('../unreal/profileScene.js');
       if (signal.aborted) return;
       const artwork = frontArtwork(fighter, athleteHeadPicture(fighter));
-      const render = await profileScene(surface, look, signal, artwork.load);
+      return profileScene(surface, look, signal, artwork.load);
+    }
+    startScene().then(render => {
       if (signal.aborted) return;
       clearTimeout(timer);
       draw.current = render;
       render(view.current);
-      setLoaded(look);
+      setLoaded(identity);
     }).catch(unavailable);
     return () => {
       clearTimeout(timer);
       request.abort();
       draw.current = null;
     };
-  }, [active, look]);
+  }, [active, identity]);
 
   function reset() {
     pointers.current.clear();
@@ -78,11 +90,13 @@ export default function ProfileOrbit({ fighter, beltStatus }) {
 
   function keyDown(event) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = native ? capturedCamera(view.current.tilt).step * Math.PI / 180 : Math.PI / 12;
+    const incline = native ? Math.PI / 18 : .09;
     switch (event.key) {
-      case 'ArrowLeft': move(-Math.PI / 12, 0); break;
-      case 'ArrowRight': move(Math.PI / 12, 0); break;
-      case 'ArrowUp': move(0, .09); break;
-      case 'ArrowDown': move(0, -.09); break;
+      case 'ArrowLeft': move(-step, 0); break;
+      case 'ArrowRight': move(step, 0); break;
+      case 'ArrowUp': move(0, incline); break;
+      case 'ArrowDown': move(0, -incline); break;
       case '+': case '=': move(0, 0, view.current.zoom + .3); break;
       case '-': move(0, 0, view.current.zoom - .3); break;
       case 'Escape': case 'Home': reset(); break;
@@ -112,12 +126,12 @@ export default function ProfileOrbit({ fighter, beltStatus }) {
     }
     last.x = event.clientX;
     last.y = event.clientY;
-    move(dx / event.currentTarget.clientWidth * 2 * Math.PI, dy / event.currentTarget.clientHeight * 1.4);
+    move((native ? -dx : dx) / event.currentTarget.clientWidth * 2 * Math.PI, dy / event.currentTarget.clientHeight * 1.4);
   }
 
   return (
-    <div className="profile-orbit" data-state={state} onKeyDown={keyDown}>
-      <canvas key={attempt} ref={canvas} className="profile-orbit-canvas" tabIndex={0} role="application"
+    <div className="profile-orbit" data-state={state} data-renderer={renderer} onKeyDown={keyDown}>
+      <canvas key={renderer + attempt} ref={canvas} className="profile-orbit-canvas" tabIndex={0} role="application"
         aria-label="Rotate fighter in 3D" aria-describedby={instructions}
         onPointerDown={start} onPointerMove={turn}
         onLostPointerCapture={event => pointers.current.delete(event.pointerId)} />
