@@ -335,7 +335,8 @@ function App({ account }) {
   }, []);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
   const [page, setView] = useState(() => linkedPage(window.location.hash) ?? "dashboard");
-  const [section, demoId] = page.split('/');
+  const fromInsights = page === "insights-training";
+  const [section, demoId] = fromInsights ? ["training"] : page.split('/');
   const view = section === "definitions" || section === "lab" ? "grappling" : section;
   const glossaryVisit = useRef(null);
   const [adminToken, setAdminToken] = useState(null);
@@ -1039,6 +1040,7 @@ function App({ account }) {
         {view === "training" && (!trainingLink || linkedMove) && selectedMove && trainingSession?.moveId === selectedMove.id && (
           <Training
             fromDefinitions={trainingLink}
+            fromInsights={fromInsights}
             trainingBelts={trainingBelts}
             arenaEnabled={selectedInArena}
             fighter={fighter}
@@ -1102,7 +1104,19 @@ function App({ account }) {
           />
         )}
 
-        {view === "progress" && shared.snapshot && <ProgressLab fighter={fighter} beltStatus={beltStatus} insightsMoves={insightsMoves} algorithm={store.adminSettings.algorithm} />}
+        {view === "progress" && shared.snapshot && (
+          <ProgressLab
+            fighter={fighter}
+            beltStatus={beltStatus}
+            insightsMoves={insightsMoves}
+            trainingMoves={trainingMoves}
+            algorithm={store.adminSettings.algorithm}
+            onTrain={id => {
+              setSelectedMoveId(id);
+              setView("insights-training");
+            }}
+          />
+        )}
 
         {view === "admin" && adminAuthed && (
           <AdminPanel
@@ -1613,6 +1627,7 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
 
 function Training({
   fromDefinitions,
+  fromInsights,
   trainingBelts,
   arenaEnabled,
   fighter,
@@ -1629,16 +1644,18 @@ function Training({
   trainingResult,
 }) {
   const backToDefinitions = useRef(null);
+  const lessonHeading = useRef(null);
   const currentLesson = useRef(null);
   useEffect(() => {
-    if (!fromDefinitions) return;
-    backToDefinitions.current?.focus({ preventScroll: true });
+    if (!fromDefinitions && !fromInsights) return;
+    const target = fromDefinitions ? backToDefinitions : lessonHeading;
+    target.current?.focus({ preventScroll: true });
     // Move only the sidebar's scroll position, leaving the player on screen.
     const row = currentLesson.current;
     const list = row?.closest('.move-list');
     if (list) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top
       - (list.clientHeight - row.offsetHeight) / 2;
-  }, [fromDefinitions, selectedMove.id]);
+  }, [fromDefinitions, fromInsights, selectedMove.id]);
 
   const selectedProgress = fighter.progress?.[selectedMove.id] ?? 0;
   const lockedFullPath = selectedMove.belt !== "blue" && selectedMove.preview;
@@ -1663,7 +1680,7 @@ function Training({
 
 
   return (
-    <section className={fromDefinitions ? "training-grid linked-training" : "training-grid"}>
+    <section className={fromDefinitions || fromInsights ? "training-grid linked-training" : "training-grid"}>
       <div className="panel training-sidebar">
         <h1>Skill Development</h1>
         <p>Practice the steps in order. Five clean reps unlock eligible techniques in the Arena. The efficiency bonus stops at 50 reps.</p>
@@ -1720,7 +1737,7 @@ function Training({
         <div className="technique-head">
           <span>
             <small>{selectedMove.startingPosition ?? selectedMove.lesson}</small>
-            <h1>{selectedMove.name}</h1>
+            <h1 ref={lessonHeading} tabIndex={fromInsights ? -1 : undefined}>{selectedMove.name}</h1>
             {selectedMove.description && <p>{selectedMove.description}</p>}
           </span>
           <div className="progress-orb">
@@ -1868,7 +1885,7 @@ function RankProgress({ status }) {
   );
 }
 
-function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
+function ProgressLab({ fighter, beltStatus, insightsMoves, trainingMoves, algorithm, onTrain }) {
   const [selectedBelt, setSelectedBelt] = useState("all");
   const [detailsOpen, setDetailsOpen] = useState(false);
   const catalog = useRef(null);
@@ -1880,6 +1897,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
     }
   }
   const techniques = selectedBelt === "all" ? insightsMoves : insightsMoves.filter(move => move.belt === selectedBelt);
+  const trainingIds = new Set(trainingMoves.map(move => move.id));
   const filterLabel = selectedBelt === "all" ? "All belts" : beltLabels[selectedBelt];
   const currentBeltIndex = BELTS.indexOf(beltStatus.belt);
   const progressLabel = (belt, index) => {
@@ -1967,12 +1985,20 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
           {techniques.map((move) => {
             const count = fighter.progress?.[move.id] ?? 0;
             const bonus = trainingPoints(count, algorithm);
+            const canTrain = trainingIds.has(move.id);
             return (
               <div key={move.id} className="progress-row" data-category={move.category} data-belt={move.belt}>
                 <span>
-                  <strong>{move.name}</strong>{" "}
+                  {canTrain ? (
+                    <button type="button" className="insights-train" onClick={() => onTrain(move.id)}
+                      aria-label={`Open ${move.name} in Training`}>
+                      <strong>{move.name}</strong>
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </button>
+                  ) : <strong>{move.name}</strong>}
                   <small>
                     {beltLabels[move.belt]} · {move.category}
+                    {!canTrain && " · Not in Training"}
                     {bonus > 0 && <span className="training-credit"> · +{Number(bonus.toFixed(2))} training pts</span>}
                   </small>
                 </span>
