@@ -34,34 +34,38 @@ function play(current, move, reply, difficulty, settings = defaultAdminSettings)
   return after;
 }
 
-test('a new white belt can land a correct standing punch against Ryu, who can counter with a takedown', () => {
-  const current = {
-    ...start(), npc: defaultNpcs.find(npc => npc.id === 'npc-ryu'),
-    phase: 'ordering', selectedMoveId: punch.id, order: punch.steps,
-  };
-  const turn = {
-    fighter, belt: 'white', settings: defaultAdminSettings, draw: 0.05, variance: 0.5, timestamp: 1,
-    arenaMoves: arena, unlockedMoves: arena.filter(move => isMoveUnlocked(fighter, move)),
-  };
-  assert.deepEqual(turn.unlockedMoves, [punch]);
-  const hit = settleExchange(current, turn);
-  assert.equal(hit.result.opponentMoveId, punch.id);
-  assert.equal(Math.round(hit.result.playerScore.total), 53);
-  assert.equal(hit.strikesLanded.fighter, 1);
-  const miss = settleExchange({ ...current, order: [...punch.steps].reverse() }, turn);
-  assert.equal(miss.result.playerWins, false);
-  assert.equal(miss.strikesLanded.fighter, 0);
-  const counter = settleExchange(current, { ...turn, draw: 0.2 });
-  assert.equal(counter.result.opponentMoveId, shot.id);
-  assert.equal(counter.result.npcScore.total, 97.5);
-  assert.equal(counter.position, 'side-bottom');
-  assert.equal(counter.strikesLanded.fighter, 0);
-});
+for (const [move, draw] of [[punch, 0.05], [kick, 0.15]]) {
+  test(`a new white belt can land ${move.name} against Ryu, who can counter with a takedown`, () => {
+    const current = {
+      ...start(), npc: defaultNpcs.find(npc => npc.id === 'npc-ryu'),
+      phase: 'ordering', selectedMoveId: move.id, order: move.steps,
+    };
+    const turn = {
+      fighter, belt: 'white', settings: defaultAdminSettings, draw, variance: 0.5, timestamp: 1,
+      arenaMoves: arena, unlockedMoves: arena.filter(move => isMoveUnlocked(fighter, move)),
+    };
+    assert.deepEqual(turn.unlockedMoves, [punch, kick]);
+    const hit = settleExchange(current, turn);
+    assert.equal(hit.result.opponentMoveId, move.id);
+    assert.equal(Math.round(hit.result.playerScore.total), 53);
+    assert.equal(hit.strikesLanded.fighter, 1);
+    const miss = settleExchange({ ...current, order: [...move.steps].reverse() }, turn);
+    assert.equal(miss.result.playerWins, false);
+    assert.equal(miss.strikesLanded.fighter, 0);
+    assert.equal(miss.strikesLanded.opponent, 1);
+    const counter = settleExchange(current, { ...turn, draw: 0.3 });
+    assert.equal(counter.result.opponentMoveId, shot.id);
+    assert.equal(counter.result.npcScore.total, 97.5);
+    assert.equal(counter.position, 'side-bottom');
+    assert.equal(counter.strikesLanded.fighter, 0);
+  });
+}
 
-test('the starter punch keeps Drag to Guard available to someone who has only learned ground techniques', () => {
+test('starter strikes keep Drag to Guard available to someone who has only learned ground techniques', () => {
   const novice = { progress: { 'triangle-choke': 5 }, watchedTechniques: ['triangle-choke'] };
   const options = () => playerOptions(start(), arena.filter(move => isMoveUnlocked(novice, move)), arena);
   assert.ok(options().includes(punch));
+  assert.ok(options().includes(kick));
   assert.ok(options().some(move => move.id === 'arena-clinch-entry'));
   novice.progress[shot.id] = 5;
   assert.ok(options().some(move => move.id === 'arena-clinch-entry'));
@@ -69,22 +73,26 @@ test('the starter punch keeps Drag to Guard available to someone who has only le
   assert.ok(!options().some(move => move.id === 'arena-clinch-entry'));
 });
 
-for (const side of ['fighter', 'opponent']) {
-  test(`three successful standing hits by the ${side} put only the other fighter down`, () => {
+for (const [side, finisher, middle] of [
+  ['fighter', punch, kick], ['fighter', kick, punch],
+  ['opponent', punch, kick], ['opponent', kick, punch],
+]) {
+  test(`mixed standing hits ending with ${finisher.name} by the ${side} put only the other fighter down`, () => {
     const other = side === 'fighter' ? 'opponent' : 'fighter';
     const win = side === 'fighter' ? 1 : 98;
     const lose = side === 'fighter' ? 98 : 1;
-    const first = play(start(), punch, punch, win);
+    const first = play(start(), finisher, finisher, win);
     assert.deepEqual(first.strikesLanded, { [side]: 1, [other]: 0 });
     assert.match(first.result.headline, /1\/3/);
     assert.equal(first.position, 'standing');
-    const interrupted = play(first, kick, kick, lose);
+    const interrupted = play(first, middle, middle, lose);
     assert.deepEqual(interrupted.strikesLanded, { fighter: 1, opponent: 1 });
-    const second = play(interrupted, kick, kick, win);
+    const second = play(interrupted, middle, middle, win);
     assert.match(second.result.headline, /2\/3/);
     assert.equal(second.result.knockdown, false);
     assert.equal(second.position, 'standing');
-    const third = play(second, punch, punch, win);
+    const third = play(second, finisher, finisher, win);
+    assert.equal(third.result.move.id, finisher.id);
     assert.deepEqual(second.strikesLanded, { [side]: 2, [other]: 1 }, 'previous round is immutable');
     assert.deepEqual(third.strikesLanded, { [side]: 0, [other]: 1 });
     assert.equal(third.result.knockdown, true);
@@ -95,9 +103,10 @@ for (const side of ['fighter', 'opponent']) {
     assert.equal(third.result.matchPlayerWins, null);
     assert.equal(third.active, true);
     assert.equal(third.phase, 'result');
-    const followUps = playerOptions(third, [punch], [punch]).map(move => move.id);
+    const followUps = playerOptions(third, [punch, kick], arena).map(move => move.id);
     assert.ok(followUps.includes(side === 'fighter' ? 'arena-pass' : 'arena-stand-up'));
     assert.ok(!followUps.includes(punch.id));
+    assert.ok(!followUps.includes(kick.id));
     const display = presentCombat(third, 'Renamed');
     assert.ok(display.log[0].includes(display.result.headline));
     assert.ok(display.result.headline.includes('Renamed'));

@@ -7,6 +7,7 @@ import { allMoves } from '../src/data/curriculum.js';
 import { getArenaPositionLabel } from '../src/arena/outcome.js';
 
 const punch = allMoves.find(move => move.id === 'basic-punch');
+const kick = allMoves.find(move => move.id === 'basic-kick');
 const server = await createServer({
   configFile: false, cacheDir: 'node_modules/.vite-arena-strikes', esbuild: { jsx: 'automatic' },
   optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
@@ -53,16 +54,18 @@ async function run(mobile) {
     assert.deepEqual(counters, [String(count), '0'], device + ' landed strikes by fighter');
   }
 
-  async function land(hit) {
-    await press(move(punch.id));
+  async function land(hit, strike) {
+    await press(move(strike.id));
     await cards.first().waitFor();
-    for (const [index, step] of punch.steps.entries()) {
+    for (const [index, step] of strike.steps.entries()) {
       const from = (await cards.locator('> p').allTextContents()).indexOf(step);
       assert.ok(from >= index, 'missing step ' + step);
       for (let i = from; i > index; i--) await press(cards.nth(i).getByRole('button', { name: /^Move step \d+ up/ }));
     }
     assert.equal(await cards.count(), 2);
-    assert.deepEqual(await cards.locator('p strong').allTextContents(), ['Clench your fist', 'punching through your target']);
+    assert.deepEqual(await cards.locator('p strong').allTextContents(), strike === kick
+      ? ['Raise your right knee', 'aiming at the lead shin']
+      : ['Clench your fist', 'punching through your target']);
     // Pin just this draw and variance to reproduce an ordinary exchange with
     // Ryu under the normal scoring rules, leaving the step shuffle random.
     await page.evaluate(() => {
@@ -76,7 +79,7 @@ async function run(mobile) {
     await press(button('Submit sequence'));
     await outcome.waitFor();
     assert.match(await outcome.getAttribute('class'), /\bsuccess\b/, await outcome.innerText());
-    assert.equal(await outcome.getAttribute('data-fighter-move'), punch.id);
+    assert.equal(await outcome.getAttribute('data-fighter-move'), strike.id);
     assert.equal(await outcome.getAttribute('data-start-position'), 'standing');
     const down = hit === 3;
     const position = down ? 'open-guard-top' : 'standing';
@@ -85,9 +88,11 @@ async function run(mobile) {
     await verifyState(position, hit % 3);
     await prepare.waitFor();
 
-    const slug = down ? 'right-rib-knockdown' : 'right-rib-punch';
+    const slug = strike === kick
+      ? (down ? 'front-kick-knockdown' : 'front-kick')
+      : (down ? 'right-rib-knockdown' : 'right-rib-punch');
     assert.equal(await film.getAttribute('data-performer'), 'fighter');
-    assert.ok((await film.locator('video').getAttribute('src')).includes(slug), 'expected ' + slug);
+    assert.ok((await film.locator('video').getAttribute('src')).endsWith(slug + '-fighter.mp4'), 'expected ' + slug);
     const canvas = film.locator('canvas.study-cast-canvas[data-ready="true"][data-setting="indoor-dojo"]');
     await canvas.waitFor();
     assert.equal(await canvas.getAttribute('data-frame'), '0');
@@ -102,10 +107,11 @@ async function run(mobile) {
     if (down) {
       assert.equal(await standing.count(), 0);
       assert.equal(await page.locator('.combat-moves [data-move-id="basic-punch"]:enabled').count(), 0);
+      assert.equal(await page.locator('.combat-moves [data-move-id="basic-kick"]:enabled').count(), 0);
       assert.ok(await move('arena-pass').isEnabled(), 'the match continues with a guard pass available');
     } else {
       await standing.waitFor();
-      assert.ok(await move(punch.id).isEnabled(), 'another strike is available');
+      for (const next of [punch, kick]) assert.ok(await move(next.id).isEnabled(), next.name + ' is available');
     }
     console.log(device, hit, slug, position);
   }
@@ -117,18 +123,20 @@ async function run(mobile) {
   for (const tab of await belts.all()) {
     await press(tab);
     await page.locator('.move-row strong').first().waitFor();
-    assert.ok(!(await page.locator('.move-row strong').allTextContents()).includes(punch.name));
+    const lessons = await page.locator('.move-row strong').allTextContents();
+    for (const strike of [punch, kick]) assert.ok(!lessons.includes(strike.name));
   }
   await press(nav.getByRole('button', { name: 'Arena', exact: true }));
   await press(button('START'));
   await verifyState('standing', 0);
   // Restart with a nonzero count. A reset checked only after the knockdown
   // could pass even if the previous match's strikes leaked into a new one.
-  await land(1);
+  await land(1, kick);
   page.once('dialog', dialog => dialog.accept());
   await press(button('Restart match'));
   await verifyState('standing', 0);
-  for (const hit of [1, 2, 3]) await land(hit);
+  const combo = mobile ? [kick, punch, kick] : [punch, kick, punch];
+  for (const [index, strike] of combo.entries()) await land(index + 1, strike);
   assert.deepEqual(errors, []);
   await page.close();
 }

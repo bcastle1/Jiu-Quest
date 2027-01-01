@@ -24,8 +24,9 @@ const server = await createServer({
 });
 const choke = allMoves.find(move => move.id === 'rear-naked-choke').name;
 const punch = allMoves.find(move => move.id === 'basic-punch').name;
+const kick = allMoves.find(move => move.id === 'basic-kick').name;
 const playable = new Set(pairedStudies.map(study => study.slug));
-const arenaFilms = new Set([...playable, 'basic-punch']);
+const arenaFilms = new Set([...playable, 'basic-punch', 'basic-kick']);
 const errors = [];
 // Start with a snapshot from before the Arena timers were published.
 let published = { availability: {}, version: 0 };
@@ -59,7 +60,7 @@ async function checkAnimationBadges(page, moves = allMoves) {
     ordered.map(move => move.name + ' in Training'), 'animated moves first, in curriculum order within each group');
   const badges = page.locator('.availability-scroll tbody .move-animation:visible');
   assert.deepEqual(await badges.allTextContents(),
-    ordered.map(move => move.id === 'basic-punch' ? 'Arena film' : playable.has(move.id) ? 'Animated' : 'No animation'));
+    ordered.map(move => playable.has(move.id) ? 'Animated' : arenaFilms.has(move.id) ? 'Arena film' : 'No animation'));
   assert.equal(await page.locator('.availability-heading span').innerText(),
     `${arenaFilms.size} with animation · ${allMoves.length - arenaFilms.size} without`);
   const fits = await badges.evaluateAll(nodes => nodes.every(node =>
@@ -479,7 +480,8 @@ async function checkPlayerOrder(mobile) {
   }
   await go('Arena');
   await page.getByRole('button', { name: 'START', exact: true }).click();
-  const unlocked = visible.filter(move => move.type === 'basic' || learned.includes(move.id));
+  const unlocked = allMoves.filter(move => (arenaFilms.has(move.id) || extras.includes(move.id))
+    && (move.type === 'basic' || learned.includes(move.id)));
   const standing = move => move.starts.includes('standing');
   assert.deepEqual(await page.locator('.combat-moves > .combat-group:first-child button span').allTextContents(),
     names(unlocked.filter(standing)));
@@ -707,9 +709,10 @@ async function checkAvailability() {
     'the starter Insights catalog fits a laptop screen without scrolling');
   await starter.go('Arena');
   await starter.page.getByRole('button', { name: 'START', exact: true }).click();
-  assert.equal(await starter.page.locator('.combat-moves button').count(), 2, 'starter reps do not count as watching a film');
+  assert.equal(await starter.page.locator('.combat-moves button').count(), 3, 'starter reps do not count as watching a film');
   assert.equal(await starter.page.locator('.combat-moves button[data-move-id="hip-toss"]').count(), 0);
   assert.ok(await starter.page.locator('button[data-move-id="basic-punch"]').isEnabled());
+  assert.ok(await starter.page.locator('button[data-move-id="basic-kick"]').isEnabled());
   assert.ok(await starter.page.locator('button[data-move-id="arena-sit-guard"]').isEnabled());
   await starter.page.close();
   await checkPlayerOrder(false);
@@ -762,9 +765,11 @@ async function checkAvailability() {
   await animation.selectOption('animated');
   assert.equal(await page.locator('.availability-scroll tbody tr').count(), arenaFilms.size);
   assert.ok(await toggle(punch, 'Arena').isChecked());
+  assert.ok(await toggle(kick, 'Arena').isChecked());
   await animation.selectOption('none');
   assert.equal(await page.locator('.availability-scroll tbody tr').count(), allMoves.length - arenaFilms.size);
   assert.equal(await toggle(punch, 'Arena').count(), 0);
+  assert.equal(await toggle(kick, 'Arena').count(), 0);
   await animation.selectOption('');
   const belt = page.getByRole('combobox', { name: 'Filter moves by belt' });
   const search = page.getByRole('searchbox', { name: 'Search moves' });
@@ -830,14 +835,17 @@ async function checkAvailability() {
   assert.deepEqual(published.arenaSeconds, custom, 'publishing the default alone preserves timers');
   assert.deepEqual(published.availability, previousMoves, 'publishing the default alone preserves moves');
   for (const area of ['Training', 'Arena', 'Insights']) await toggle(choke, area).click();
-  assert.ok(await toggle(punch, 'Arena').isChecked());
-  await toggle(punch, 'Arena').click();
+  for (const strike of [punch, kick]) {
+    assert.ok(await toggle(strike, 'Arena').isChecked());
+    await toggle(strike, 'Arena').click();
+  }
   for (const area of ['Training', 'Insights']) {
     assert.equal(await toggle(punch, area).isChecked(), false);
     await toggle(punch, area).click();
   }
   await publish();
   assert.deepEqual(published.availability['basic-punch'], { arena: false, training: true, insights: true });
+  assert.deepEqual(published.availability['basic-kick'], { arena: false });
   assert.deepEqual(published.arenaSeconds, custom, 'publishing moves alone preserves timers');
   assert.equal(published.defaultArenaMode, 'legendary', 'publishing moves alone preserves the default');
   await go('Arena');
@@ -873,8 +881,10 @@ async function checkAvailability() {
   assert.equal(await defaultModeField(phone.page).inputValue(), 'legendary');
   await defaultModeField(phone.page).selectOption('traditional');
   assert.equal(await secondsField(phone.page, 'Legendary').inputValue(), '6');
-  assert.equal(await phone.toggle(punch, 'Arena').isChecked(), false);
-  await phone.toggle(punch, 'Arena').tap();
+  for (const strike of [punch, kick]) {
+    assert.equal(await phone.toggle(strike, 'Arena').isChecked(), false);
+    await phone.toggle(strike, 'Arena').tap();
+  }
   await secondsField(phone.page, 'Legendary').fill('4');
   await phone.page.getByRole('searchbox', { name: 'Search moves' }).fill('rear naked');
   const restore = phone.toggle(choke, 'Insights');
@@ -884,6 +894,7 @@ async function checkAvailability() {
   assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone console fits the viewport');
   await phone.publish();
   assert.deepEqual(published.availability['basic-punch'], { training: true, insights: true });
+  assert.equal(published.availability['basic-kick'], undefined);
   await page.reload();
   await go('Insights');
   await insight.getByText('7/50').waitFor();
@@ -932,7 +943,9 @@ async function checkAvailability() {
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Restart match', exact: true }).click();
   await checkMode(page, 'Legendary', 12);
-  await page.locator('.combat-moves button').filter({ hasText: punch }).click();
+  await page.locator('.combat-moves button').filter({ hasText: kick }).click();
+  assert.deepEqual((await page.locator('.order-stack .order-card p strong').allTextContents()).sort(),
+    ['Raise your right knee', 'aiming at the lead shin']);
   await checkTimer(page, 12);
   await page.clock.resume();
   await page.close();

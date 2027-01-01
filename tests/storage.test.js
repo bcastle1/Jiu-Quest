@@ -119,7 +119,7 @@ test("Gus keeps ten learned techniques and his record but needs to watch each fi
   const rank = getBeltStatus(gus);
   assert.deepEqual([rank.belt, rank.stripes, rank.paths.blue.learned, rank.paths.blue.total], ["white", 2, 10, 19]);
   const arena = allMoves.filter(move => isMoveVisible({}, move, "arena"));
-  assert.deepEqual(arena.filter(move => isMoveUnlocked(gus, move)).map(move => move.id), ["basic-punch"]);
+  assert.deepEqual(arena.filter(move => isMoveUnlocked(gus, move)).map(move => move.id), ["basic-punch", "basic-kick"]);
   const learned = arena.filter(move => move.type !== "basic" && gus.progress[move.id] >= 5);
   assert.equal(learned.length, 10);
   assert.ok(learned.some(move => move.starts.includes(gus.startPose)));
