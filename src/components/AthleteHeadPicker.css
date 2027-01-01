@@ -135,8 +135,6 @@
   align-items: end;
 }
 
-.app-shell .athlete-beards .athlete-head-label { grid-column: 1 / -1; }
-
 .app-shell .athlete-head-options.text-only {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-self: stretch;
@@ -195,7 +193,7 @@
 }
 
 @container (max-width: 46rem) {
-  .app-shell .athlete-hair-colors, .app-shell .athlete-beards { grid-column: 1 / -1; }
+  .app-shell .athlete-hair-colors, .app-shell .athlete-head-row > .athlete-head-section { grid-column: 1 / -1; }
   .app-shell .athlete-beards { grid-template-columns: minmax(0, 1fr) clamp(5.5rem, 32cqi, 9rem); }
 }
 
