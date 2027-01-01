@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import {
   arenaOpponents, clearedProgress, createFighter, getBeltStatus, getStorageStatus, getTrainingTotals, isMoveUnlocked,
-  loadState, MAX_FIGHTERS, moderatedRoster, pendingNameFilter, playerProgress, playerState, saveState, withMatchResult,
+  loadState, MAX_FIGHTERS, moderatedRoster, needsTechniqueVideo, pendingNameFilter, playerProgress, playerState, saveState, withMatchResult,
 } from "../src/storage.js";
 import { createNameFilter, defaultBlockedWords, normalizeBlockedWord } from "../src/nameModeration.js";
 import { starterCreditFor, starterCredits } from "../src/starterCredits.js";
@@ -108,7 +108,7 @@ test("older outcome weights gain submission speed without changing accuracy or l
   assert.equal(loadState().adminSettings.algorithm.submissionSpeed, 0);
 });
 
-test("Gus starts with ten learned techniques, both basic Arena strikes and a credited record", () => {
+test("Gus keeps ten learned techniques and his record but needs to watch each film before combat", () => {
   const { fighters, selectedFighterId, adminSettings: { algorithm } } = loadState();
   const gus = fighters.find(fighter => fighter.id === selectedFighterId);
   assert.equal(gus.name, "Gus");
@@ -118,12 +118,14 @@ test("Gus starts with ten learned techniques, both basic Arena strikes and a cre
   assert.deepEqual(getTrainingTotals(createFighter({ name: "Gus" })), { attempts: 0, learned: 0, mastered: 0 });
   const rank = getBeltStatus(gus);
   assert.deepEqual([rank.belt, rank.stripes, rank.paths.blue.learned, rank.paths.blue.total], ["white", 2, 10, 19]);
-  const playable = allMoves.filter(move => isMoveVisible({}, move, "arena") && isMoveUnlocked(gus, move));
-  assert.deepEqual(playable.filter(move => move.type === "basic").map(move => move.id), ["basic-punch", "basic-kick"]);
-  const learned = playable.filter(move => move.type !== "basic");
+  const arena = allMoves.filter(move => isMoveVisible({}, move, "arena"));
+  assert.deepEqual(arena.filter(move => isMoveUnlocked(gus, move)).map(move => move.id), ["basic-punch", "basic-kick"]);
+  const learned = arena.filter(move => move.type !== "basic" && gus.progress[move.id] >= 5);
   assert.equal(learned.length, 10);
   assert.ok(learned.some(move => move.starts.includes(gus.startPose)));
   for (const move of learned) {
+    assert.ok(needsTechniqueVideo(gus, move), move.id);
+    assert.ok(isMoveUnlocked({ ...gus, watchedTechniques: [move.id] }, move), move.id);
     assert.ok(moveSurfaces.every(surface => isMoveVisible({}, move, surface)), move.id);
     assert.ok(move.starts.some(position => trainingStartPositions.includes(position)), move.id);
   }
@@ -132,6 +134,53 @@ test("Gus starts with ten learned techniques, both basic Arena strikes and a cre
   assert.equal(matchPoints(gus.matches, algorithm), 1.2);
   assert.equal(trainingPoints(gus.progress["double-leg-takedown"], algorithm), 20);
   assert.equal(trainingPoints(gus.progress["double-ankle-sweep"], algorithm), 6);
+});
+
+test("the Training film and five reps can be completed in either order, independently for each move", () => {
+  const toss = allMoves.find(move => move.id === "hip-toss");
+  const shot = allMoves.find(move => move.id === "double-leg-takedown");
+  const punch = allMoves.find(move => move.id === "basic-punch");
+  const preview = allMoves.find(move => move.preview);
+  const fighter = createFighter({ watchedTechniques: [toss.id], progress: { [shot.id]: 50, [toss.id]: 4 } });
+  assert.equal(needsTechniqueVideo(fighter, toss), false);
+  assert.equal(isMoveUnlocked(fighter, toss), false);
+  fighter.progress[toss.id]++;
+  assert.equal(isMoveUnlocked(fighter, toss), true);
+  assert.equal(needsTechniqueVideo(fighter, shot), true);
+  assert.equal(isMoveUnlocked(fighter, shot), false);
+  fighter.watchedTechniques.push(shot.id);
+  assert.equal(isMoveUnlocked(fighter, shot), true);
+  assert.equal(needsTechniqueVideo(fighter, punch), false);
+  assert.equal(isMoveUnlocked(fighter, punch), true);
+  assert.equal(needsTechniqueVideo(fighter, preview), false);
+  assert.equal(isMoveUnlocked(fighter, preview), false);
+  fighter.progress[preview.id] = 5;
+  assert.equal(isMoveUnlocked(fighter, preview), true);
+});
+
+test("old rosters retain reps and rank, and only valid completed lessons survive a save or reset", () => {
+  const old = loadState();
+  const [gus, ryon] = old.fighters;
+  const toss = allMoves.find(move => move.id === "hip-toss");
+  delete gus.watchedTechniques;
+  ryon.watchedTechniques = "hip-toss";
+  values.set("jiuquest:v1", JSON.stringify(old));
+  const local = loadState();
+  for (const restored of [local, playerState(playerProgress(old), loadState())]) {
+    assert.deepEqual(restored.fighters.map(fighter => fighter.watchedTechniques), [[], []]);
+    assert.deepEqual(restored.fighters[0].progress, gus.progress);
+    assert.deepEqual(getBeltStatus(restored.fighters[0]), getBeltStatus(gus));
+    assert.equal(isMoveUnlocked(restored.fighters[0], toss), false);
+  }
+  local.fighters[0].watchedTechniques = [null, 7, "basic-punch", toss.id, "unknown", toss.id, { id: toss.id }];
+  local.fighters[1].watchedTechniques = ["double-leg-takedown"];
+  assert.ok(saveState(local).ok);
+  const reloaded = loadState();
+  assert.deepEqual(reloaded.fighters[0].watchedTechniques, [toss.id]);
+  assert.ok(isMoveUnlocked(reloaded.fighters[0], toss));
+  Object.assign(reloaded.fighters[0], clearedProgress());
+  assert.ok(saveState(reloaded).ok);
+  assert.deepEqual(loadState().fighters.map(fighter => fighter.watchedTechniques), [[], ["double-leg-takedown"]]);
 });
 
 const completed = (...paths) => Object.fromEntries(paths.flatMap(path => promotionPaths[path]).map(id => [id, 5]));

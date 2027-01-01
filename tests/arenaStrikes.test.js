@@ -62,12 +62,14 @@ for (const [move, draw] of [[punch, 0.05], [kick, 0.15]]) {
 }
 
 test('starter strikes keep Drag to Guard available to someone who has only learned ground techniques', () => {
-  const progress = { 'triangle-choke': 5 };
-  const options = () => playerOptions(start(), arena.filter(move => isMoveUnlocked({ progress }, move)), arena);
+  const novice = { progress: { 'triangle-choke': 5 }, watchedTechniques: ['triangle-choke'] };
+  const options = () => playerOptions(start(), arena.filter(move => isMoveUnlocked(novice, move)), arena);
   assert.ok(options().includes(punch));
   assert.ok(options().includes(kick));
   assert.ok(options().some(move => move.id === 'arena-clinch-entry'));
-  progress[shot.id] = 5;
+  novice.progress[shot.id] = 5;
+  assert.ok(options().some(move => move.id === 'arena-clinch-entry'));
+  novice.watchedTechniques.push(shot.id);
   assert.ok(!options().some(move => move.id === 'arena-clinch-entry'));
 });
 

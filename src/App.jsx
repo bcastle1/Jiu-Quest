@@ -78,6 +78,7 @@ import {
   getBeltStatus,
   getTrainingTotals,
   isMoveUnlocked,
+  needsTechniqueVideo,
   isOnlyGus,
   loadState,
   moderatedRoster,
@@ -440,6 +441,7 @@ function App({ account }) {
     if (activeFighterRef.current === store.selectedFighterId) return;
     activeFighterRef.current = store.selectedFighterId;
     setFighterRename(null);
+    setTrainingSession(current => current && { ...current, result: null });
     setCombat(createCombatState(selectedOpponent));
     notify('Active fighter changed. Your next match will use this fighter and appearance.', 'info');
   }, [store.selectedFighterId, selectedOpponent, notify]);
@@ -731,6 +733,14 @@ function App({ account }) {
     notify(`${target.name} removed from your roster.`);
   };
 
+  const completeTrainingVideo = () => {
+    if (!needsTechniqueVideo(fighter, selectedMove)) return;
+    updateFighter({ watchedTechniques: [...fighter.watchedTechniques, selectedMove.id] });
+    if (selectedInArena && fighter.progress[selectedMove.id] >= 5) {
+      notify(`${selectedMove.name} unlocked for the Arena.`, "success");
+    }
+  };
+
   const runTrainingTest = (event) => {
     if (!selectedMove || selectedMove.id !== trainingSession?.moveId) return;
     const ratio = correctRatio(trainingOrder, selectedMove.steps);
@@ -747,11 +757,12 @@ function App({ account }) {
       }
       setTrainingResult({
         tone: "success",
-        title: next === 5 && selectedInArena && selectedMove.type !== 'basic' ? "Technique unlocked for combat." : "Clean rep logged.",
+        title: next === 5 && selectedInArena && selectedMove.type !== 'basic' && !needsTechniqueVideo(fighter, selectedMove)
+          ? "Technique unlocked for combat." : "Clean rep logged.",
         message: `${selectedMove.name} is now ${next}/50.`,
       });
       setTrainingOrder(shuffle(selectedMove.steps));
-      return;
+      return next;
     }
     setTrainingResult({
       tone: "danger",
@@ -1052,6 +1063,9 @@ function App({ account }) {
         )}
         {view === "training" && (!trainingLink || linkedMove) && selectedMove && trainingSession?.moveId === selectedMove.id && (
           <Training
+            key={fighter.id}
+            celebrating={promotions.length > 0}
+            onTrainingComplete={completeTrainingVideo}
             fromDefinitions={trainingLink}
             fromInsights={fromInsights}
             trainingBelts={trainingBelts}
@@ -1642,6 +1656,8 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
 }
 
 function Training({
+  celebrating,
+  onTrainingComplete,
   fromDefinitions,
   fromInsights,
   trainingBelts,
@@ -1664,9 +1680,15 @@ function Training({
   const currentLesson = useRef(null);
   const [browsing, setBrowsing] = useState(false);
   const [testFocused, setTestFocused] = useState(false);
+  const [reminderFor, setReminderFor] = useState(null);
+  const [trainingReplay, setTrainingReplay] = useState(null);
+  const [retry, setRetry] = useState(0);
+  const stageRef = useRef(null);
   const stepsPanel = useRef(null);
   useEffect(() => {
     setTestFocused(false);
+    setReminderFor(null);
+    setTrainingReplay(null);
     if (stepsPanel.current) stepsPanel.current.scrollTop = 0;
     if (fromDefinitions || fromInsights) {
       const target = fromDefinitions ? backToDefinitions : lessonHeading;
@@ -1690,6 +1712,10 @@ function Training({
   }, [selectedMove.id, browsing]);
 
   const selectedProgress = fighter.progress?.[selectedMove.id] ?? 0;
+  const needsVideo = needsTechniqueVideo(fighter, selectedMove);
+  const watchToUnlock = arenaEnabled && selectedProgress >= 5 && needsVideo;
+  const reminderOpen = watchToUnlock && reminderFor === selectedMove.id && !celebrating;
+  const repsLeft = `${5 - selectedProgress} rep${selectedProgress === 4 ? '' : 's'}`;
   const lockedFullPath = selectedMove.belt !== "blue" && selectedMove.preview;
   const trainingPosition = createArenaState(selectedMove.starts[0]);
   const techniqueGroups = groupTechniques(beltMoves, blueBeltPositionGroups);
@@ -1702,6 +1728,34 @@ function Training({
   // another technique forgets it, so coming back tries the clip again.
   const [clipGaveWay, setClipGaveWay] = useState(null);
   useEffect(() => { setClipGaveWay(null); }, [clipMoveId]);
+  const progressLabel = !arenaEnabled ? "Training only · Hidden in Arena"
+    : isMoveUnlocked(fighter, selectedMove) ? "Arena unlocked"
+    : watchToUnlock ? (clipGaveWay === clipMoveId ? "Retry video" : "Watch to unlock")
+    : needsVideo ? `${repsLeft} + full video`
+    : hasRotoEdgeAnimation(selectedMove) ? `Video ✓ · ${repsLeft} left`
+    : `${repsLeft} to unlock`;
+  const watchNow = () => {
+    setReminderFor(null);
+    setTestFocused(false);
+    setBrowsing(false);
+    if (clipGaveWay === clipMoveId) {
+      setClipGaveWay(null);
+      setRetry(value => value + 1);
+    }
+    setTrainingReplay(previous => ({ id: selectedMove.id, count: (previous?.count ?? 0) + 1 }));
+    requestAnimationFrame(() => {
+      const player = stageRef.current?.querySelector('.training-animation-card');
+      player?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      player?.querySelector('.unreal-clip-play')?.focus({ preventScroll: true });
+    });
+  };
+  const perform = event => {
+    const next = runTrainingTest(event);
+    if (next === 5 && arenaEnabled && needsVideo) {
+      event.currentTarget.focus({ preventScroll: true });
+      setReminderFor(selectedMove.id);
+    }
+  };
   const movementPreview = illustrated
     ? clipGaveWay !== clipMoveId && gameplayClipViews(clipMoveId).length > 0
     : techniqueMoves({ engine: renderer, moveId: resolveUnityMove(selectedMove.id), clipMoveId: clipGaveWay === clipMoveId ? null : clipMoveId, trainingClip, search: window.location.search, views: gameplayClipViews });
@@ -1715,7 +1769,7 @@ function Training({
     <section className={fromDefinitions || fromInsights ? "training-grid linked-training" : "training-grid"} data-test-focused={testFocused}>
       <div className="panel training-sidebar" data-browsing={browsing}>
         <h1>Skill Development</h1>
-        <p>Five clean reps unlock eligible moves in the Arena. Efficiency increases up to 50 reps.</p>
+        <p>Earn five clean reps and watch the full video once to unlock a move in the Arena. Efficiency increases up to 50 reps.</p>
         <div className="belt-tabs" role="group" aria-label="Belt">
           {trainingBelts.map((belt) => (
             <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => selectedBelt !== belt && setSelectedBelt(belt)}>
@@ -1751,7 +1805,9 @@ function Training({
                   <small>{move.category} - {move.phase}</small>
                   <ProgressBar value={(count / 50) * 100} mini />
                 </span>
-                {move.preview
+                {learned && needsTechniqueVideo(fighter, move)
+                  ? <><Play size={16} aria-hidden="true" /><span className="sr-only">Watch full video</span></>
+                  : move.preview
                   ? <><Lock size={15} /><span className="sr-only">{learned ? "Learned" : "Locked"}</span></>
                   : learned
                     ? <><Check size={16} /><span className="sr-only">Learned</span></>
@@ -1764,7 +1820,7 @@ function Training({
         </div>
       </div>
 
-      <div className="panel technique-stage">
+      <div ref={stageRef} className="panel technique-stage">
         {fromDefinitions && (
           <a ref={backToDefinitions} className="training-definitions-link" href="#definitions">
             <ArrowLeft size={16} aria-hidden="true" />Back to Definitions
@@ -1800,6 +1856,9 @@ function Training({
           )}
         >
           <GrapplingStage onRendererChange={setRenderer} fallbackLabel="Position reference" moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact
+            key={retry} onTrainingComplete={needsVideo ? onTrainingComplete : undefined}
+            trainingReplay={trainingReplay?.id === selectedMove.id ? trainingReplay.count : 0}
+            trainingPaused={reminderOpen || celebrating}
             illustrated={illustrated}
             fallback={illustrated
               ? <IllustratedTechnique move={selectedMove} state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />
@@ -1846,7 +1905,7 @@ function Training({
             {testFocused ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
           </button>
         </div>
-        <ProgressBar value={(selectedProgress / 5) * 100} label={!arenaEnabled ? "Training only · Hidden in Arena" : isMoveUnlocked(fighter, selectedMove) ? "Arena unlocked" : `${Math.max(0, 5 - selectedProgress)} clean reps to unlock`} />
+        <ProgressBar value={(selectedProgress / 5) * 100} label={progressLabel} onLabelClick={watchToUnlock ? watchNow : undefined} />
         <div className="order-stack" key={selectedMove.id} role="list" aria-label={`${selectedMove.name} step order`}>
           {trainingOrder.map((step, index) => (
             <div key={`${step}-${index}`} className="order-card" role="listitem">
@@ -1863,7 +1922,7 @@ function Training({
             </div>
           ))}
         </div>
-        <button className="primary-button full" onClick={runTrainingTest} disabled={selectedProgress >= 50}>
+        <button className="primary-button full" onClick={perform} disabled={selectedProgress >= 50}>
           <Activity size={18} />
           Perform Technique
         </button>
@@ -1880,6 +1939,18 @@ function Training({
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
         </div>
       </div>
+      {reminderOpen && (
+        <Modal title="One more step for the Arena" className="training-reminder" onClose={() => setReminderFor(null)}>
+          <p>You earned five clean reps for <strong>{selectedMove.name}</strong>. Your reps are saved.</p>
+          <p>Watch the full video once in Training before you can use this technique in the Arena.</p>
+          <div className="training-reminder-actions">
+            <button type="button" className="primary-button" autoFocus onClick={watchNow}>
+              <Play size={16} aria-hidden="true" />Watch now
+            </button>
+            <button type="button" className="secondary-button" onClick={() => setReminderFor(null)}>Later</button>
+          </div>
+        </Modal>
+      )}
     </section>
   );
 }
@@ -2927,11 +2998,13 @@ function BottomNav({ view, setView }) {
   );
 }
 
-function ProgressBar({ value, label, mini = false }) {
+function ProgressBar({ value, label, mini = false, onLabelClick }) {
   const percent = Math.max(0, Math.min(100, value));
   return (
     <div className={`progress-bar ${mini ? "mini" : ""}`} aria-hidden={mini ? "true" : undefined}>
-      {label ? <span aria-hidden="true">{label}</span> : null}
+      {onLabelClick
+        ? <button type="button" className="watch-to-unlock" onClick={onLabelClick}><Play size={13} aria-hidden="true" />{label}</button>
+        : label ? <span aria-hidden="true">{label}</span> : null}
       <i
         role={mini ? undefined : "progressbar"}
         aria-valuemin={mini ? undefined : 0}

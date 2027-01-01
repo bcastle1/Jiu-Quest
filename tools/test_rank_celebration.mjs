@@ -118,7 +118,7 @@ async function run(mobile, stripes, { learnedOmoplata = false, futureBelts = fal
   await page.addInitScript(installTestVoice);
   await page.addInitScript(save => {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify(save));
-  }, { selectedFighterId: fighter.id, gusStarterApplied: true, fighters: [{ ...fighter, progress }],
+  }, { selectedFighterId: fighter.id, gusStarterApplied: true, fighters: [{ ...fighter, progress, watchedTechniques: [move.id] }],
     adminSettings: { music: { enabled: false } } });
   if (startMuted) await page.addInitScript(() => localStorage.setItem('jiuquest:announcer', 'off'));
   await page.goto(origin, { waitUntil: 'domcontentloaded' });

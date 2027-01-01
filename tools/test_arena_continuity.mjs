@@ -36,7 +36,8 @@ async function run(mobile) {
   await page.addInitScript(({ ids, difficulty, availability }) => {
     if (location.hostname === '127.0.0.1') window.__jqMoveAvailabilityForTests = availability;
     localStorage.setItem('jiuquest:v1', JSON.stringify({
-      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress: Object.fromEntries(ids.map(id => [id, id === 'hip-toss' ? 5 : 50])) }],
+      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', watchedTechniques: ids,
+        progress: Object.fromEntries(ids.map(id => [id, id === 'hip-toss' ? 5 : 50])) }],
       npcs: [{ id: 'rival', name: 'Rival', difficulty }], adminSettings: { algorithm: { npcVariance: 0 } },
     }));
   }, { ids, availability, difficulty: mobile ? 42 : 55 });
