@@ -330,6 +330,13 @@
   border-top: 1px solid #222e3a;
   background: #080c12;
 }
+.app-shell.jq-game .arena-opponent-label {
+  flex: 0 0 100%;
+  color: var(--gold-strong);
+  font: 600 0.95rem/1 var(--display);
+  letter-spacing: 0.08em;
+  text-align: left;
+}
 .app-shell.jq-game .combat-actions > select {
   min-width: 0;
 }
@@ -435,7 +442,7 @@
 }
 
 /* Sequence panel and history. */
-.app-shell.jq-game .combat-log { border-left-color: #222e3a; }
+.app-shell.jq-game .combat-log { border-color: #222e3a; }
 .app-shell.jq-game .combat-log p {
   padding: 0.35rem 0 0.35rem 0.8rem;
   border: 0;

@@ -93,6 +93,17 @@ async function run(mobile) {
   await button('START').waitFor();
   assert.equal(await page.locator('.combat-actions button').count(), 1);
   assert.equal(await page.locator('.combat-actions select').count(), 1);
+  const opponentLabel = page.locator('.combat-actions label');
+  assert.equal(await opponentLabel.innerText(), 'OPPONENT');
+  assert.ok(await opponentLabel.evaluate(label => {
+    const text = label.getBoundingClientRect();
+    const field = label.control.getBoundingClientRect();
+    return text.height > 0 && text.bottom <= field.top && Math.abs(text.left - field.left) < 1;
+  }), 'The opponent label sits above the dropdown');
+  const history = await page.getByRole('log', { name: 'Exchange history' }).boundingBox();
+  const nextMove = await page.locator('.sequence-panel .empty-state').boundingBox();
+  assert.ok(mobile ? history.y + history.height <= nextMove.y : history.x + history.width <= nextMove.x,
+    'Exchange history comes before Your next move on both layouts');
   const checkStanding = async () => assert.deepEqual(
     await page.locator('.arena-roles dd').allTextContents(), ['Standing', 'Standing']);
   const heading = page.locator('.arena-page-heading');
