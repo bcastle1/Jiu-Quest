@@ -312,6 +312,7 @@ async function inspectOpening(scope, side, inspect) {
   const model = dialog.locator(`.opening-orbit[data-performer="${side}"]`);
   await model.locator('canvas').waitFor();
   await page.waitForFunction(() => ['paused', 'playing', 'ended'].includes(document.querySelector('dialog .opening-orbit')?.dataset.playback), null, { timeout: 45000 });
+  await dialog.locator('.opening-download-progress').waitFor({ state: 'hidden' });
   assert.ok(modelRequests > 0, 'Browser requested the opening model');
   const video = stage.locator('video');
   const stoppedAt = await video.evaluate((el) => el.paused ? el.currentTime : -1);
@@ -406,19 +407,43 @@ async function checkOpeningRecovery() {
   expectedMissingPath = OPENING_MODEL;
   // Hold both the model and a separate texture so the test can confirm
   // that canceling also releases the personalized scene's sibling requests.
-  const pending = [];
-  for (const path of [OPENING_MODEL, OPENING_TEXTURE]) {
-    const match = url => url.pathname === path;
-    await page.route(match, () => {}, { times: 1 });
-    pending.push(page.waitForRequest(request => match(new URL(request.url()))));
-  }
+  // Keep interception enabled until Cancel. Expiring the last route too early
+  // lets Chromium resume the pending downloads during the progress checks.
+  const held = url => [OPENING_MODEL, OPENING_TEXTURE].includes(url.pathname);
+  await page.route(held, () => {});
+  const pending = [OPENING_MODEL, OPENING_TEXTURE].map(path =>
+    page.waitForRequest(request => new URL(request.url()).pathname === path));
+  // Release one real mesh between readings while the larger opening stays stalled.
+  const head = url => url.pathname === '/assets/unreal-athlete/animated-heads/dean.glb';
+  const release = Promise.withResolvers();
+  await page.route(head, route => release.promise.then(() => route.continue()), { times: 1 });
   await confirmOpening(opener);
   const requests = await Promise.all(pending);
+  const readProgress = async previous => (await page.waitForFunction(before => {
+    const panel = document.querySelector('.opening-orbit-dialog .opening-download-progress');
+    const fraction = panel?.querySelector('progress')?.position;
+    const loaded = Number(panel?.innerText.match(/([\d.]+)\s*MB downloaded/i)?.[1]);
+    const left = Number(panel?.innerText.match(/([\d.]+)\s*MB left/i)?.[1]);
+    return fraction > 0 && fraction < 1 && loaded > 0 && left > 0 &&
+      (!before || (fraction > before.fraction && loaded > before.loaded && left < before.left)) &&
+      { fraction, loaded, left };
+  }, previous)).jsonValue();
+  const bar = modal.locator('.opening-download-progress progress');
+  await bar.waitFor();
+  const initial = await readProgress(null);
+  const arrived = page.waitForResponse(response => head(new URL(response.url())));
+  release.resolve();
+  await arrived;
+  await readProgress(initial);
+  await capture('opening-download-progress');
+  assert.ok(await bar.isVisible(), 'The partially downloaded opening still shows progress');
   const stopped = Promise.all(requests.map(request => page.waitForEvent('requestfailed', item => item === request)));
   await modal.getByRole('button', { name: 'Cancel download' }).click();
   await modal.waitFor({ state: 'detached' });
   await stopped;
+  await page.unroute(held);
   for (const request of requests) assert.match(request.failure().errorText, /ABORTED/);
+  checks.push('The opening progress bar advances as downloaded MB rise and remaining MB fall. Cancel stops both pending requests.');
   assert.ok(await opener.evaluate(button => button === document.activeElement));
   await page.route('**' + OPENING_MODEL, (route) => route.fulfill({ status: 404, body: '' }), { times: 1 });
   await confirmOpening(opener);

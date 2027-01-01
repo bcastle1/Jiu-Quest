@@ -66,6 +66,40 @@ test('Full 3D can exit before scripts arrive, during downloads and during playba
   }
 });
 
+test('Full 3D counts compressed data, cache hits and graphics files once, including early messages', () => {
+  const scripts = read('index.html').toString().matchAll(/<script>([\s\S]*?)<\/script>/g);
+  const [, meter] = [...scripts].find(([, source]) => source.includes('jqDownloadFiles'));
+  const window = {};
+  const elements = {};
+  const document = { getElementById: id => elements[id] ??= { setAttribute() {} } };
+  let send;
+  const navigator = { serviceWorker: { addEventListener(type, listener) {
+    assert.equal(type, 'message');
+    send = (url, loaded, cached = false, type = 'progress') => listener({ data: { type, url, loaded, cached } });
+  } } };
+  runInNewContext(meter, { document, window, navigator });
+  const files = new Map([['module', { size: 15e6, br: 4e6 }], ['data', { size: 6e6 }]]);
+  send('module', 2e6, false, 'packed-progress');
+  send('module', 12e6);
+  send('other', 50e6);
+  window.jqDownloadFiles(files, false);
+  assert.equal(elements['download-meter'].value, 0.2);
+  assert.equal(elements['download-left'].textContent, '8.0 MB left');
+  send('module', 1e6, false, 'packed-progress');
+  send('data', 6e6, true);
+  send('data', 6e6, true);
+  assert.equal(elements['download-amount'].textContent, '2.0 MB downloaded');
+  assert.equal(elements['download-cache'].textContent, '6.0 MB from this browser’s cache');
+  files.set('shaders', { size: 2e6 });
+  window.jqDownloadFiles(files, true);
+  send('module', 4e6, false, 'packed-progress');
+  assert.equal(elements['download-left'].textContent, '2.0 MB left');
+  send('shaders', 2e6);
+  assert.equal(elements['download-meter'].value, 1);
+  assert.equal(elements['download-percent'].textContent, '100%');
+  assert.equal(elements['download-left'].textContent, '0.0 MB left');
+});
+
 test('Full 3D selects the lesson and matching fallback film for each winner', () => {
   const scripts = read('index.html').toString().matchAll(/<script>([\s\S]*?)<\/script>/g);
   const [, selectTake] = [...scripts].find(([, script]) => script.includes('study-film'));

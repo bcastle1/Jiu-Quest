@@ -16,7 +16,7 @@ export default function DownloadConfirmation({ title, href, viewerMB, onDecision
       <h2 id={id}>{href ? 'Download full 3D animation?' : 'Download 3D opening view?'}</h2>
       <p id={id + '-size'}>
         {href
-          ? <>The first download is about <strong>{viewerMB} MB</strong>. The animation opens in a new tab.</>
+          ? <>The first download can use up to <strong>{viewerMB} MB</strong>. The animation opens in a new tab.</>
           : <>The first download is up to <strong>{openingDownloadMB} MB</strong>, depending on the fighters.</>}
       </p>
       <div className="download-actions">
