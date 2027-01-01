@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeftRight, BookOpen, Check, ChevronRight, Compass, Info, Play, RotateCcw } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Info, Play, RotateCcw } from 'lucide-react';
 import Definitions from './Definitions.jsx';
 import GrapplingSnapshotStage from './GrapplingSnapshotStage.jsx';
 import ReferenceBeltPanels from './ReferenceBeltPanels.jsx';
@@ -22,35 +22,35 @@ import './GrapplingPositionLab.css';
 const POSITIONS = [
   {
     id: 'standing', image: standing, name: 'Standing', detail: 'Balanced grips', neutral: true,
-    tip: 'Both athletes are on their feet, sharing a balanced grip exchange. Neither athlete has secured top position.',
+    tip: 'Both athletes stand with balanced grips. Neither has secured top position.',
   },
   {
     id: 'kneeling', image: kneeling, name: 'Kneeling start', detail: 'Neutral ground start', neutral: true,
-    tip: 'Both athletes begin on their knees with grips established. This is a neutral starting position, before either athlete takes control.',
+    tip: 'Both athletes start on their knees with grips set. Neither has control yet.',
   },
   {
     id: 'guard-top', image: guard, name: 'Closed guard', detail: 'Legs around the waist',
-    tip: 'The bottom athlete closes both legs around the other athlete’s waist. Being on top here does not mean the guard has been passed.',
+    tip: 'The bottom athlete locks both legs around the waist. The top athlete is still in guard.',
   },
   {
     id: 'half-guard-top', image: halfGuard, name: 'Half guard', detail: 'One leg still trapped',
-    tip: 'The bottom athlete traps one of the top athlete’s legs between both legs. That trapped leg distinguishes half guard from side control.',
+    tip: 'The bottom athlete traps one leg. In side control, both legs would be free.',
   },
   {
     id: 'side-top', image: sideControl, name: 'Side control', detail: 'Chest across the torso',
-    tip: 'The top athlete is past the legs and controls the torso from the side. The bottom athlete’s legs no longer surround the top athlete.',
+    tip: 'The top athlete has passed the legs and controls the torso from the side.',
   },
   {
     id: 'mount-top', image: mount, name: 'Mount', detail: 'Knees beside the torso',
-    tip: 'The top athlete straddles the torso, with a knee on either side. This makes the top and bottom roles easy to distinguish.',
+    tip: 'The top athlete straddles the torso with a knee on each side.',
   },
   {
-    id: 'back-control', image: backControl, name: 'Back control', detail: 'Seatbelt and inside hooks',
-    tip: 'The controlling athlete sits behind the defender with chest-to-back contact, a seatbelt grip, and two inside hooks. Control is from behind rather than from above.',
+    id: 'back-control', image: backControl, name: 'Back control', detail: 'Seatbelt and hooks',
+    tip: 'The controller sits chest to back with a seatbelt grip and both hooks inside.',
   },
   {
-    id: 'turtle-top', image: turtle, name: 'Turtle control', detail: 'Control over a compact base',
-    tip: 'The defender is on knees and forearms in a compact turtle position. The other athlete controls from outside; back control has not yet been secured.',
+    id: 'turtle-top', image: turtle, name: 'Turtle control', detail: 'Control from outside',
+    tip: 'The defender is on knees and forearms. The other athlete controls from outside the turtle.',
   },
 ];
 
@@ -72,27 +72,6 @@ const GRIPS = [
     tip: 'Curl your four fingers around one side of your opponent’s wrist. Wrap your thumb around the other side, as you would when holding a bat.',
   },
 ];
-
-// On narrow screens the options are a sideways rail. Keyboard focus brings its
-// option fully into the rail. A pointer press does not move the rail, so the
-// option stays under the finger. A browser that does not know :focus-visible
-// leaves the rail where it is.
-function followKeyboardFocus(event) {
-  const option = event.currentTarget;
-  try {
-    if (option.matches(':focus-visible')) option.scrollIntoView({ block: 'nearest', inline: 'start' });
-  } catch {
-    // No :focus-visible in this browser.
-  }
-}
-
-function roleDescription(position, side) {
-  if (position.neutral) return 'Neutral position. You are the athlete on the left.';
-  const subject = side === 'fighter' ? 'You' : 'Your opponent';
-  if (position.id === 'back-control') return `${subject} ${side === 'fighter' ? 'control' : 'controls'} the back.`;
-  if (position.id === 'turtle-top') return `${subject} ${side === 'fighter' ? 'control' : 'controls'} from outside turtle.`;
-  return `${subject} ${side === 'fighter' ? 'are' : 'is'} on top.`;
-}
 
 // Keep the athletes and their grips on the original 1448 × 1086 grid. The
 // floor shadows share that grid so they stay under the same contact points.
@@ -145,10 +124,6 @@ function PositionImage({ position, state, fighter, opponent, fighterBelt, oppone
         </div>
       </div>
       <figcaption className="snapshot-caption">
-        <div className="snapshot-position">
-          <span>{getArenaPositionLabel(state)}</span>
-          <small>Your position</small>
-        </div>
         <div className="snapshot-identities">
           <div className="snapshot-athlete"><span>You<small>{playerLeads ? 'Blue' : 'White'} pants</small></span></div>
           <div className="snapshot-athlete"><span>{opponent.name}<small>{playerLeads ? 'White' : 'Blue'} pants</small></span></div>
@@ -159,14 +134,13 @@ function PositionImage({ position, state, fighter, opponent, fighterBelt, oppone
 }
 
 export default function GrapplingPositionLab({
-  fighter, opponent, beltStatus, opponentBelt, notify, showDefinitions, demoId, onBrowse, trainingMoves, glossaryVisit,
+  fighter, opponent, beltStatus, opponentBelt, showDefinitions, demoId, onBrowse, trainingMoves, glossaryVisit,
 }) {
   const linkedPosition = POSITIONS.find(item => item.id === demoId);
   const linkedGrip = GRIPS.find(item => item.id === demoId);
   const [positionId, setPositionId] = useState(linkedPosition?.id ?? 'standing');
   const [chosenGrip, setGrip] = useState(null);
   const [controller, setController] = useState('fighter');
-  const [feedback, setFeedback] = useState('Choose a position or grip to study.');
   const definitionsLink = useRef(null);
   const wasReading = useRef(false);
   useEffect(() => {
@@ -175,14 +149,12 @@ export default function GrapplingPositionLab({
   }, [showDefinitions, linkedGrip]);
 
   useEffect(() => {
-    const item = linkedPosition ?? linkedGrip;
-    if (!item) return;
+    if (!linkedPosition && !linkedGrip) return;
     setGrip(linkedGrip ?? null);
     if (linkedPosition) {
       setPositionId(linkedPosition.id);
       setController('fighter');
     }
-    setFeedback(`${item.name} selected. ${item.detail}.`);
   }, [linkedPosition, linkedGrip]);
 
   if (showDefinitions) return <Definitions trainingMoves={trainingMoves} visit={glossaryVisit} />;
@@ -200,30 +172,18 @@ export default function GrapplingPositionLab({
   const state = createArenaState(position.id, controller);
   const fighterBelt = studyRank(fighter, 'fighter', beltStatus);
   const isBackControl = position.id === 'back-control';
-  const role = roleDescription(position, controller);
-
-  const report = (message) => {
-    setFeedback(message);
-    notify?.(message, 'success');
-  };
+  const role = getArenaPositionLabel(state);
+  const roleLabel = role === position.name ? 'You have control' : role;
 
   const choosePosition = (nextPosition) => {
     if (demoId && nextPosition.id !== demoId) onBrowse();
     setGrip(null);
     setPositionId(nextPosition.id);
-    report(`${nextPosition.name} selected. ${roleDescription(nextPosition, controller)}`);
   };
 
   const chooseGrip = (item) => {
     if (demoId && item.id !== demoId) onBrowse();
     setGrip(item);
-    // Use the Lab's live region so a toast won't cover the close-up on phones.
-    setFeedback(`${item.name} selected. ${item.detail}.`);
-  };
-
-  const chooseController = (side) => {
-    setController(side);
-    report(`${position.name}. ${roleDescription(position, side)}`);
   };
 
   const reset = () => {
@@ -231,21 +191,16 @@ export default function GrapplingPositionLab({
     setGrip(null);
     setPositionId('standing');
     setController('fighter');
-    report('Neutral standing position selected. You are the athlete on the left.');
   };
 
   return (
     <section className="grappling-lab-grid grappling-position-lab" aria-label="Grappling position lab">
       <header className="panel position-lab-header">
-        <div>
-          <span className="position-lab-eyebrow"><Compass size={15} aria-hidden="true" />Arena study</span>
-          <div className="position-lab-title">
-            <h1>Position Lab</h1>
-            <a className="position-lab-definitions" href="#definitions" ref={definitionsLink}>
-              <BookOpen size={17} aria-hidden="true" />Definitions<ChevronRight size={15} aria-hidden="true" />
-            </a>
-          </div>
-          <p>Switch roles in {POSITIONS.length} grappling positions or watch {GRIPS.length} grips up close.</p>
+        <div className="position-lab-title">
+          <h1>Position Lab</h1>
+          <a className="position-lab-definitions" href="#definitions" ref={definitionsLink}>
+            <BookOpen size={17} aria-hidden="true" />Definitions<ChevronRight size={15} aria-hidden="true" />
+          </a>
         </div>
         <div className="position-lab-fighter">
           <span className="position-lab-level">{beltStatus?.belt ? `${beltStatus.belt} belt progression` : 'Your position library'}</span>
@@ -257,7 +212,10 @@ export default function GrapplingPositionLab({
 
       <div className="panel position-lab-viewer">
         <div className="position-lab-viewer-heading">
-          <div><h2>{selected.name}</h2><p>{grip ? grip.detail : role}</p></div>
+          <div aria-live="polite" aria-atomic="true">
+            <h2>{selected.name}</h2>
+            <p>{grip || position.neutral ? selected.detail : roleLabel}</p>
+          </div>
           <button className="position-lab-reset" onClick={reset} aria-label="Reset the position lab to neutral standing">
             <RotateCcw size={15} aria-hidden="true" /><span>Reset</span>
           </button>
@@ -279,11 +237,9 @@ export default function GrapplingPositionLab({
           {POSITIONS.map((item, index) => (
             <button key={item.id} type="button" aria-pressed={selected === item}
               className={`position-lab-option ${selected === item ? 'is-selected' : ''}`}
-              onFocus={followKeyboardFocus}
               onClick={() => choosePosition(item)}>
               <span className="position-lab-number">{String(index + 1).padStart(2, '0')}</span>
               <span className="position-lab-option-copy"><span>{item.name}</span><small>{item.detail}</small></span>
-              {selected === item && <Check size={15} aria-hidden="true" />}
             </button>
           ))}
         </div>
@@ -303,23 +259,19 @@ export default function GrapplingPositionLab({
           </div>
         </section>
 
-        {!grip && <fieldset className="position-lab-role" disabled={position.neutral}>
-          <legend><ArrowLeftRight size={14} aria-hidden="true" />{position.neutral ? 'Neutral start' : isBackControl ? 'Who controls the back?' : 'Who is on top?'}</legend>
+        {!grip && !position.neutral && <fieldset className="position-lab-role">
+          <legend className="sr-only">{isBackControl ? 'Who controls the back?' : 'Who is on top?'}</legend>
           <div>
-            <button type="button" aria-pressed={controller === 'fighter' && !position.neutral}
-              onClick={() => chooseController('fighter')}>
-              {position.neutral ? 'You · left' : isBackControl ? 'You control' : 'You on top'}
+            <button type="button" aria-pressed={controller === 'fighter'}
+              onClick={() => setController('fighter')}>
+              {isBackControl ? 'You control' : 'You on top'}
             </button>
-            <button type="button" aria-pressed={controller === 'opponent' && !position.neutral}
-              onClick={() => chooseController('opponent')}>
-              {position.neutral ? 'Opponent · right' : isBackControl ? 'Opponent controls' : 'Opponent on top'}
+            <button type="button" aria-pressed={controller === 'opponent'}
+              onClick={() => setController('opponent')}>
+              {isBackControl ? 'Opponent controls' : 'Opponent on top'}
             </button>
           </div>
-          {position.neutral && <p>Neutral view · you are on the left.</p>}
         </fieldset>}
-
-        <p className="position-lab-feedback" role="status" aria-live="polite" aria-atomic="true">{feedback}</p>
-        <p className="position-lab-note">Find technique steps and practice guidance in Training.</p>
       </aside>
     </section>
   );
