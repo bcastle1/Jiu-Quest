@@ -4,7 +4,7 @@
 import { emblemAssets, patchEdge } from './athlete.js';
 import { hasFeminineBody } from './athleteBody.js';
 import crowns from './profileCrowns.json' with { type: 'json' };
-import hairTones from './profileHairTones.json' with { type: 'json' };
+import { shadeProfileHair } from './profileHair.js';
 import groomTones from './profileGroomTones.json' with { type: 'json' };
 import { portraitSkin, portraitFeatures } from './portraitSkin.js';
 import { photographedSkinWeight } from './athleteSkin.js';
@@ -171,9 +171,9 @@ function fitHair(ctx, source, from, to, firstRow, pitch) {
   }
 }
 
-// Use the portrait's shadow, midtone and highlight ramp. Measure its
-// three anchors once in the front shot, keeping the same exposure on
-// every other camera so highlights move with the actual Unreal strands.
+// The three portrait lights follow the camera in the isolated groom passes.
+// Color the hair before fitting it. Skin, beards and baked heads keep their
+// own studio lighting.
 function paintHair(ctx, brush, set, look, shot) {
   const { source, knots } = groomTones[look.hair];
   const { width, height } = brush.canvas;
@@ -183,19 +183,8 @@ function paintHair(ctx, brush, set, look, shot) {
   const data = image.data;
   let first = 3;
   while (first < data.length && data[first] < 24) first += 4;
-  const shades = hairTones[look.color];
-  if (shades) {
-    for (let i = 0; i < data.length; i += 4) {
-      if (!data[i + 3]) continue;
-      const value = .2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2];
-      const lo = value <= knots[1] ? 0 : 1;
-      const t = (value - knots[lo]) / Math.max(1, knots[lo + 1] - knots[lo]);
-      for (let c = 0; c < 3; c++) {
-        data[i + c] = shades[lo][c] + t * (shades[lo + 1][c] - shades[lo][c]);
-      }
-    }
-    brush.putImageData(image, 0, 0);
-  }
+  shadeProfileHair(data, knots, look.color);
+  brush.putImageData(image, 0, 0);
   fitHair(ctx, brush.canvas, crowns[source][shot.name], crowns[look.id][shot.name],
     Math.floor(first / (width * 4)), shot.pitch);
 }
