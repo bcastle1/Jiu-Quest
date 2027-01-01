@@ -480,11 +480,12 @@ function App({ account }) {
     [store.fighters, store.selectedFighterId],
   );
   const displayCombat = useMemo(() => {
-    // A match keeps its opponent, but a newly moderated name takes effect now.
-    const name = combat.npc && nameFilter.safeFighterName(combat.npc.name);
-    const visible = name && name !== combat.npc.name ? { ...combat, npc: { ...combat.npc, name } } : combat;
-    return presentCombat(visible, fighter.name);
-  }, [combat, fighter.name, nameFilter]);
+    // A live edit follows the same rival even during a timed move or replay.
+    // Never substitute a different opponent for a removed rival or a local guest.
+    const rival = npcs.find(row => row.id === combat.npc.id) ?? combat.npc;
+    const name = nameFilter.safeFighterName(rival.name);
+    return presentCombat(combat, fighter.name, name === rival.name ? rival : { ...rival, name });
+  }, [combat, fighter.name, nameFilter, npcs]);
   const announcer = useMatchAnnouncer(view === "combat", displayCombat);
   // Derive the extra choice while typing a new name. Typing "Gus" back
   // before switching fighters must not leave two copies on the roster.
@@ -602,8 +603,8 @@ function App({ account }) {
   }, [view]);
 
   useEffect(() => {
-    // An opponent's difficulty, appearance and rank stay fixed from the
-    // opening greeting through the final result, even if Admin removes it.
+    // Only idle selection can replace the match snapshot. Its difficulty and
+    // promotion challenge are used to settle exchanges and award points.
     if (combat.active || combat.result?.finished || !shared.snapshot) return;
     const nextNpc = opponents.find(npc => npc.id === store.selectedOpponentId);
     if (!nextNpc) {
@@ -1187,7 +1188,7 @@ function App({ account }) {
             trainingMoves={trainingMoves}
             glossaryVisit={glossaryVisit}
             fighter={fighter}
-            opponent={combat.npc}
+            opponent={displayCombat.npc}
             beltStatus={beltStatus}
           />
         )}

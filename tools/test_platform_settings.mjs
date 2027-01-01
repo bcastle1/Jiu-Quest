@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 import { settingsHandler } from '../settings-service/handler.js';
 import { defaultNpcs } from '../src/storage.js';
 import { defaultArenaSeconds } from '../src/arenaModes.js';
-import { openOpponentList } from './arena_opponent.mjs';
+import { chooseOpponent, openOpponentList, selectedOpponentId } from './arena_opponent.mjs';
 
 const code = randomBytes(18).toString('hex');
 const salt = randomBytes(16).toString('hex');
@@ -121,6 +121,7 @@ async function device(isAdmin) {
   });
   await page.addInitScript(() => {
     window.__jqLiveSettingsForTests = true;
+    localStorage.setItem('jiuquest:announcer', 'off');
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
       selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress: { 'hip-toss': 10 } }],
       adminSettings: { music: { enabled: false, volume: 0.08 } },
@@ -363,8 +364,57 @@ try {
   assert.equal(published.rivalVersion, initialRevision + 3);
   assert.equal(published.arenaSeconds.easy, 51);
   assert.equal(await easy.inputValue(), '49', 'Saving a character preserves the unrelated timer draft');
+
+  // Keep the selected rival on screen. Check the rendered portrait as well
+  // as the name, first on the idle Arena and then during a timed exchange.
+  const openedAt = await player.evaluate(() => performance.timeOrigin);
+  const rivalId = published.rivals.at(-1).id;
+  await chooseOpponent(player, rivalId);
+  const card = player.locator('.arena-top .fighter-card.reverse');
+  const preview = player.locator('.arena-win-preview');
+  async function changeSelectedRival(nextName, color, difficulty) {
+    const swatch = button(editor, 'NPC gi jacket ' + color);
+    await swatch.click();
+    await slider(editor, 'NPC difficulty').fill(String(difficulty));
+    await name.fill(nextName);
+    await saveCharacter.click();
+    await saved.waitFor({ timeout: 4000 });
+    await waitForVersion(player);
+    await card.getByText(nextName, { exact: true }).waitFor({ timeout: 4000 });
+    const jacket = card.locator('.unreal-athlete.is-ready [data-layer="jacket"]');
+    assert.equal(await jacket.evaluate(node => node.style.backgroundColor),
+      await swatch.evaluate(node => node.style.backgroundColor), 'The opponent portrait reflects the saved gi');
+    assert.equal(published.rivals.at(-1).difficulty, difficulty);
+  }
+  await changeSelectedRival('Robin Frost', '#b61f2b', 62);
+  assert.equal(await selectedOpponentId(player), rivalId);
+  await preview.filter({ hasText: 'Difficulty 62' }).waitFor();
+  await button(player, 'START').click();
+  await player.locator('.combat-moves button[data-move-id="basic-punch"]').click();
+  const steps = player.locator('.order-stack .order-card');
+  await steps.nth(1).getByRole('button', { name: /^Move step 2 up/ }).click();
+  const order = await steps.locator('p').allTextContents();
+  const points = await preview.textContent();
+  assert.match(points, /Difficulty 62/);
+  const clock = player.locator('.sequence-actions [role="timer"]');
+  await clock.filter({ hasNotText: '51s remaining' }).waitFor({ timeout: 4000 });
+  const remaining = Number.parseInt(await clock.textContent(), 10);
+  await changeSelectedRival('Robin Lane', '#1d7d68', 92);
+  assert.deepEqual(await steps.locator('p').allTextContents(), order, 'The player keeps their current step order');
+  const after = Number.parseInt(await clock.textContent(), 10);
+  assert.ok(after <= remaining, 'The countdown did not reset');
+  await clock.filter({ hasNotText: after + 's remaining' }).waitFor({ timeout: 4000 });
+  assert.equal(await preview.textContent(), points, 'A running match keeps its difficulty and point values');
+  const notice = player.locator('.arena-page-heading').getByText(/Difficulty 92.*next match/i);
+  await notice.waitFor({ timeout: 4000 });
+  assert.equal(await player.evaluate(() => performance.timeOrigin), openedAt, 'No navigation needed');
+  player.once('dialog', dialog => dialog.accept());
+  await button(player, 'Restart match').click();
+  await button(player, 'Match setup').click();
+  await preview.filter({ hasText: 'Difficulty 92' }).waitFor({ timeout: 4000 });
+  assert.equal(await notice.count(), 0);
   assert.deepEqual(errors, []);
-  console.log('Live Arena weights, Insights, music, private edits, timers, rivals and character saves passed, including failed saves, retries, reconnect and overlapping updates.');
+  console.log('Live Arena weights, Insights, music, private edits, timers, character saves and mid-match appearance passed, including failed saves, retries, reconnect and overlapping updates.');
 } finally {
   holdPlayerRead?.release.resolve();
   await browser?.close();

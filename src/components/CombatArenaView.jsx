@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, BookOpen, Check, ChevronRight, Maximize2, Minimize2, Play, RotateCcw, Swords, Trophy, Volume2, VolumeX } from "lucide-react";
 import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { previewArenaPoints } from '../arena/leaderboardPoints.js';
+import { opponentSlot } from '../arena/matchText.js';
+import { studyPair } from '../unreal/studyCast.js';
 import { defaultLeaderboardWeights } from '../leaderboardWeights.js';
 import { beltLabels } from "../data/curriculum.js";
 import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
@@ -64,8 +66,8 @@ function AthleteScore({ athlete, belt, stripes = 0, strikes = 0, reverse = false
 
 const formatPoints = new Intl.NumberFormat('en-US', { signDisplay: 'always' }).format;
 
-function PointsPreview({ fighter, opponent, mode, weights, challenge, nextMatch, onInspect }) {
-  const { breakdowns, rank } = previewArenaPoints(weights, fighter, opponent, mode, challenge);
+function PointsPreview({ preview, mode, nextMatch, onInspect }) {
+  const { breakdowns, rank } = preview;
   const { difficulty } = breakdowns.win;
   return (
     <div className="arena-win-preview" id="arena-points" aria-live="polite" aria-atomic="true">
@@ -83,7 +85,7 @@ function PointsPreview({ fighter, opponent, mode, weights, challenge, nextMatch,
           return (
             <button type="button" key={outcome} aria-haspopup="dialog"
               aria-label={`${label} ${points} · Show points breakdown`}
-              onClick={() => onInspect({ breakdown: breakdowns[outcome] })}>
+              onClick={() => onInspect(outcome)}>
               {label}
               <strong className={`arena-${outcome}-points`}>{points}</strong>
               <ChevronRight size={15} aria-hidden="true" />
@@ -140,7 +142,10 @@ export default function CombatArenaView({
   const orderRef = useRef(null);
   const chooseRef = useRef(null);
   const matRef = useRef(null);
-  const heldFrame = useRef(null);
+  // Continuity stills contain both fighters' outfits. A new look invalidates
+  // the old pixels without restarting playback, the match or the timer.
+  const castKey = studyPair(fighter, combat.npc, beltStatus).join('|');
+  const heldFrame = useMemo(() => ({ current: null }), [castKey]);
   // The phase the focus effect below last saw. It begins empty, so a match
   // that is already waiting for a technique when this screen opens (the
   // Overview's Open Arena button starts one and opens the screen together)
@@ -323,9 +328,14 @@ export default function CombatArenaView({
     if (greeting && lost && (!focused || focused === document.body)) chooseRef.current?.focus({ preventScroll: true });
   }, [greeting]);
 
-  // The result still shows the original opponent. A new match uses the
-  // latest published version or the first available replacement.
+  // The scoreboard and mat show the published look. Scoring keeps the rival
+  // from the start of the match, including its original promotion challenge.
   const nextOpponent = npcs.find(npc => npc.id === opponent.id) ?? npcs[0];
+  const scoringOpponent = canStart ? nextOpponent : combat.matchOpponent;
+  const preview = previewArenaPoints(leaderboardWeights, fighter, scoringOpponent, arenaMode,
+    canStart ? undefined : combat.challenge ?? null);
+  const earned = pointsDialog === 'earned';
+  const breakdown = earned ? combat.earnedBreakdown : preview.breakdowns[pointsDialog];
   const begin = () => {
     startCombat(nextOpponent);
     announce(`Match started against ${nextOpponent.name} from Standing. Choose your first technique.`, "success");
@@ -353,7 +363,7 @@ export default function CombatArenaView({
       result: null,
       greeting: false,
       resultView: null,
-      log: [`${nextNpc.name} selected. Press START to begin.`],
+      log: [[opponentSlot, ' selected. Press START to begin.']],
     }));
     announce(`${nextNpc.name} selected. Ready for a new match.`);
   };
@@ -422,14 +432,18 @@ export default function CombatArenaView({
   return (
     <>
       {isFinished && (!watchFinish || combat.resultView?.signal === resultSignal) && promotion}
-      {pointsDialog && (
-        <ArenaPointsDialog {...pointsDialog} secondsLeft={isOrdering ? combat.secondsLeft : null}
+      {breakdown && (
+        <ArenaPointsDialog earned={earned}
+          breakdown={{ ...breakdown, opponent: canStart && !earned ? nextOpponent.name : opponent.name }}
+          secondsLeft={isOrdering ? combat.secondsLeft : null}
           onClose={() => setPointsDialog(null)} />
       )}
       <div className="arena-page-heading">
         <div>
           <h1>Grappling arena</h1>
           <p className={beltStatus.ready ? 'promotion-goal' : undefined}>{matchGoal}</p>
+          {!canStart && opponent.difficulty !== scoringOpponent.difficulty &&
+            <small role="status" className="arena-next-difficulty">Difficulty {opponent.difficulty} applies to the next match.</small>}
           {(canChoose || isFinished) && (
             <button type="button" className="ghost-button arena-settings" aria-expanded={setupOpen}
               onClick={() => { setSetupOpen(value => !value); setExpanded(false); }}>
@@ -565,7 +579,7 @@ export default function CombatArenaView({
               <small>Current position: {positionLabel.toLowerCase()}.</small>
               {isFinished && combat.earnedBreakdown && (
                 <button type="button" className="arena-earned-points" aria-haspopup="dialog"
-                  onClick={() => setPointsDialog({ breakdown: combat.earnedBreakdown, earned: true })}>
+                  onClick={() => setPointsDialog('earned')}>
                   {formatPoints(combat.earnedBreakdown.total)} leaderboard {combat.earnedBreakdown.total === 1 ? 'point' : 'points'} earned
                   <ChevronRight size={16} aria-hidden="true" />
                 </button>
@@ -573,9 +587,7 @@ export default function CombatArenaView({
             </div>
           )}
 
-          <PointsPreview fighter={fighter} opponent={canStart ? nextOpponent : opponent}
-            mode={arenaMode} weights={leaderboardWeights} nextMatch={isFinished} onInspect={setPointsDialog}
-            challenge={canStart ? undefined : combat.challenge ?? null} />
+          <PointsPreview preview={preview} mode={arenaMode} nextMatch={isFinished} onInspect={setPointsDialog} />
           <div className="combat-actions">
             {canStart ? (
               <>

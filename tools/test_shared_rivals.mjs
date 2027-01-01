@@ -210,13 +210,15 @@ try {
   await rivalCard(player).getByText('Kai Rivera', { exact: true }).waitFor({ state: 'attached' });
 
   const difficulty = card => card.getByRole('slider', { name: 'NPC difficulty' });
+  // This fixture has no EventSource. Even without the stream an open Arena
+  // must receive edits without a focus, visibility, or navigation event.
+  await player.bringToFront();
+  const openedAt = await player.evaluate(() => performance.timeOrigin);
   await edit(admin, () => difficulty(editor).fill('83'));
   assert.equal(published.rivals.find(npc => npc.id === added.id).difficulty, 83);
-  await refresh(player, 'visibilitychange');
-  await player.waitForFunction(id => {
-    const current = JSON.parse(localStorage.getItem('jiuquest:published-moves:v1'));
-    return current?.rivals?.find(npc => npc.id === id)?.difficulty === 83;
-  }, added.id);
+  await player.locator('.arena-win-preview').filter({ hasText: 'Difficulty 83' })
+    .waitFor({ state: 'attached', timeout: 4500 });
+  assert.equal(await player.evaluate(() => performance.timeOrigin), openedAt);
 
   const fresh = await device('Visitor', 1280, true);
   await arena(fresh);
