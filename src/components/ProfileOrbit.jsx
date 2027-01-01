@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Orbit, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
-import { studyLook } from '../unreal/studyCast.js';
-import { capturedCamera, matchesProfileTake } from '../unreal/profileTake.js';
+import { capturedCamera, matchesProfileTake, studioLook } from '../unreal/profileTake.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
 import { frontArtwork } from './FrontAppearance.jsx';
 import './ProfileOrbit.css';
@@ -10,10 +9,10 @@ const front = { yaw: 0, tilt: 0, zoom: 1 };
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export default function ProfileOrbit({ fighter, beltStatus }) {
-  const look = studyLook(fighter, 'fighter', beltStatus);
-  const native = matchesProfileTake(fighter, beltStatus);
-  const renderer = native ? 'unreal' : 'mesh';
-  const identity = renderer + ':' + look;
+  const look = studioLook(fighter, beltStatus);
+  const baked = matchesProfileTake(fighter, beltStatus);
+  const picture = athleteHeadPicture(fighter);
+  const identity = JSON.stringify([look, picture.key, baked]);
   const canvas = useRef(null);
   const draw = useRef(null);
   const pointers = useRef(new Map());
@@ -43,17 +42,13 @@ export default function ProfileOrbit({ fighter, beltStatus }) {
       view.current = front;
     }
     const timer = setTimeout(unavailable, 20000);
-    surface.addEventListener('webglcontextlost', unavailable, { signal });
     async function startScene() {
-      if (native) {
-        const { profileCapture } = await import('../unreal/profileCapture.js');
-        if (!signal.aborted) return profileCapture(surface, view.current, signal, unavailable);
-        return;
-      }
-      const { profileScene } = await import('../unreal/profileScene.js');
+      const { profileCapture } = await import('../unreal/profileCapture.js');
+      const studio = baked ? null : await import('../unreal/profileStudio.js');
       if (signal.aborted) return;
-      const artwork = frontArtwork(fighter, athleteHeadPicture(fighter));
-      return profileScene(surface, look, signal, artwork.load);
+      const layers = studio && await studio.profileStudio(fighter, look, frontArtwork(fighter, picture).load, signal);
+      if (signal.aborted) return;
+      return profileCapture(surface, view.current, signal, unavailable, layers);
     }
     startScene().then(render => {
       if (signal.aborted) return;
@@ -90,8 +85,8 @@ export default function ProfileOrbit({ fighter, beltStatus }) {
 
   function keyDown(event) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const step = native ? capturedCamera(view.current.tilt).step * Math.PI / 180 : Math.PI / 12;
-    const incline = native ? Math.PI / 18 : .09;
+    const step = capturedCamera(view.current.tilt).step * Math.PI / 180;
+    const incline = Math.PI / 18;
     switch (event.key) {
       case 'ArrowLeft': move(-step, 0); break;
       case 'ArrowRight': move(step, 0); break;
@@ -126,12 +121,12 @@ export default function ProfileOrbit({ fighter, beltStatus }) {
     }
     last.x = event.clientX;
     last.y = event.clientY;
-    move((native ? -dx : dx) / event.currentTarget.clientWidth * 2 * Math.PI, dy / event.currentTarget.clientHeight * 1.4);
+    move(-dx / event.currentTarget.clientWidth * 2 * Math.PI, dy / event.currentTarget.clientHeight * 1.4);
   }
 
   return (
-    <div className="profile-orbit" data-state={state} data-renderer={renderer} onKeyDown={keyDown}>
-      <canvas key={renderer + attempt} ref={canvas} className="profile-orbit-canvas" tabIndex={0} role="application"
+    <div className="profile-orbit" data-state={state} data-renderer="unreal" data-source={baked ? 'finished' : 'layers'} onKeyDown={keyDown}>
+      <canvas key={attempt} ref={canvas} className="profile-orbit-canvas" tabIndex={0} role="application"
         aria-label="Rotate fighter in 3D" aria-describedby={instructions}
         onPointerDown={start} onPointerMove={turn}
         onLostPointerCapture={event => pointers.current.delete(event.pointerId)} />

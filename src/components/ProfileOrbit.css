@@ -22,9 +22,22 @@
 
 /* Returning to eye level at zero yaw reveals the original layered portrait.
    Keep the pointer surface active so the same drag can continue past front. */
-.profile-orbit[data-renderer="unreal"][data-state="ready"]
-  .profile-orbit-canvas[data-angle="0"][data-pitch="0"][data-zoom="1"] {
+.profile-orbit[data-state="ready"] .profile-orbit-canvas[data-angle="0"][data-pitch="0"] {
   opacity: 0;
+}
+
+/* Resize the actual portrait layers at their source resolution. Zoom the
+   mat about the same point without scaling the controls or drag surface. */
+.profile-art.unreal-athlete-stage:has(.profile-orbit[data-state="ready"] canvas[data-angle="0"][data-pitch="0"]:not([data-zoom="1"])) {
+  .unreal-athlete-stage-figure {
+    top: 0;
+    bottom: auto;
+    height: calc(100% * var(--profile-zoom, 1));
+  }
+  .unreal-athlete-floor {
+    transform-origin: 50% 0;
+    transform: scale(var(--profile-zoom, 1));
+  }
 }
 
 .profile-orbit:has(canvas:focus-visible)::after {
