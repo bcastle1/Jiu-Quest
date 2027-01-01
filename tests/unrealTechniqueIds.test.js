@@ -46,12 +46,21 @@ const MULTI_START = Object.freeze({
   'protect-position': 'standing',
   'basic-punch': 'standing',
   'basic-tackle': 'standing',
+  'rear-naked-choke': 'back-control',
+  'headlock-escape-2': 'headlock',
   'guillotine-choke': 'standing',
   'kimura-guard': 'guard-bottom',
   'standing-headlock-defense': 'standing-headlock',
+  'rear-takedown': 'rear-clinch',
   'guillotine-defense': 'clinch',
   'purple-darce': 'side-top',
 });
+
+const setupStarts = {
+  'rear-naked-choke': 'mount-top', 'headlock-escape-2': 'side-bottom',
+  'standing-headlock-defense': 'standing', 'rear-takedown': 'standing',
+};
+const playsFrom = (move, start) => start === move.starts[0] || start === setupStarts[move.id];
 
 // What the Arena records when `winnerSide` wins with `move` from `state`: who
 // performs, and where the exchange started, seen from the winner's side. The
@@ -174,7 +183,7 @@ test('a technique\'s clip start is the first position it starts in', () => {
   assert.equal(unrealClipStart(), null);
 });
 
-test('a technique that starts in more than one position asks for its clip only after a win from its clip start, by either performer', () => {
+test('either performer can play a film from its original hold and approved Arena setups only', () => {
   const multi = allMoves.filter((move) => move.starts.length > 1);
   const original = multi.filter(move => CLIP_IDS.includes(unrealClipMoveId(move.id)));
   assert.deepEqual(Object.fromEntries(original.map((move) => [move.id, unrealClipStart(move)])), { ...MULTI_START });
@@ -185,13 +194,8 @@ test('a technique that starts in more than one position asks for its clip only a
     const clipMoveId = unrealClipMoveId(move.id);
     for (const performerSide of SIDES) {
       const won = (startedFrom) => resolveArenaClipPlayback({ move, actorIsPlayer: performerSide === 'fighter', animationSucceeded: true, startedFrom });
-      // Each of its own starts: the clip from the first, nothing from the others.
-      for (const [index, start] of move.starts.entries()) {
-        assert.deepEqual(won(start), index === 0 ? { clipMoveId, performerSide } : null, `${move.id} won by the ${performerSide} from ${start}`);
-      }
-      // Every position there is: only the clip start.
       for (const position of positions) {
-        assert.deepEqual(won(position), position === move.starts[0] ? { clipMoveId, performerSide } : null, `${move.id} won by the ${performerSide} from ${position}`);
+        assert.deepEqual(won(position), playsFrom(move, position) ? { clipMoveId, performerSide } : null, `${move.id} won by the ${performerSide} from ${position}`);
       }
     }
   }
@@ -249,14 +253,14 @@ test('the Arena records where each exchange started, seen from the winner, in th
   assert.match(routes, /resolveArenaOutcome\(current, move, side, \{ opposingMove: threat \}\)/);
 
   // Every start of every technique, won by either athlete: the winner stood
-  // in that start, the result says so, and only the clip start asks for the clip.
+  // in that start and the result retains it even when the film includes a setup.
   for (const move of allMoves) {
     const clipMoveId = unrealClipMoveId(move.id);
     for (const start of move.starts) {
       for (const winner of SIDES) {
         const state = createArenaState(start, winner);
         assert.equal(getPositionForSide(state, winner), start, `${move.id}: the ${winner} stands in ${start}`);
-        assert.deepEqual(resolveArenaClipPlayback(settle(state, move, winner)), start === move.starts[0] ? { clipMoveId, performerSide: winner } : null, `${move.id} won by the ${winner} from ${start}`);
+        assert.deepEqual(resolveArenaClipPlayback(settle(state, move, winner)), playsFrom(move, start) ? { clipMoveId, performerSide: winner } : null, `${move.id} won by the ${winner} from ${start}`);
       }
     }
   }

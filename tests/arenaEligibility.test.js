@@ -13,7 +13,7 @@ const roles = [
   ['standing', 'standing', [
     'basic-punch', 'basic-kick', 'basic-tackle', 'establish-clinch', 'double-leg-takedown',
     'guillotine-choke', 'standing-headlock-defense', 'haymaker-defense', 'guillotine-defense',
-    'standing-armlock', 'hip-toss',
+    'standing-armlock', 'hip-toss', 'rear-takedown',
   ]],
   ['kneeling', 'kneeling', ['basic-punch', 'basic-tackle']],
   ['clinch', 'clinch', [
@@ -38,10 +38,10 @@ const roles = [
   ['half-guard-top', 'half-guard-bottom', ['brown-knee-cut']],
   ['half-guard-bottom', 'half-guard-top', []],
   ['side-top', 'side-bottom', ['side-mount-to-full-mount', 'kimura-guard', 'purple-darce']],
-  ['side-bottom', 'side-top', ['elbow-escape-side']],
+  ['side-bottom', 'side-top', ['elbow-escape-side', 'headlock-escape-2']],
   ['mount-top', 'mount-bottom', [
     'americana-armlock', 'take-the-back-mount', 'straight-armlock-mount', 'twisting-arm-control',
-    'take-back-modified-mount', 'armbar-twisting-control',
+    'take-back-modified-mount', 'armbar-twisting-control', 'rear-naked-choke',
   ]],
   ['mount-bottom', 'mount-top', [
     'trap-roll-escape', 'trap-roll-punch-block', 'elbow-escape-mount',
@@ -58,13 +58,9 @@ const roles = [
 
 const byId = new Map(allMoves.map(move => [move.id, move]));
 const veteran = { matches: 1000, progress: Object.fromEntries(allMoves.map(move => [move.id, 50])) };
-const headlockEntry = {
-  id: 'headlock-entry', belt: 'blue', category: 'control', starts: ['standing'], endsIn: 'standing-headlock-top',
-};
-function threatFor(id, position) {
+function threatFor(id) {
   if (id === 'guillotine-defense') return byId.get('guillotine-choke');
   if (id === 'haymaker-defense') return byId.get('basic-punch');
-  if (id === 'standing-headlock-defense' && position !== 'standing-headlock') return headlockEntry;
   return null;
 }
 
@@ -87,7 +83,7 @@ for (const [position, opposite, techniques] of roles) {
       for (const move of allMoves) {
         const label = `${side} using ${move.id} from ${position}`;
         const valid = legal.has(move.id);
-        const threat = threatFor(move.id, position);
+        const threat = threatFor(move.id);
         assert.equal(canExecuteArenaMove(move, current, side, threat), valid, label);
         assert.equal(canExecuteArenaMove(move, current, side, null), valid && !threat, label);
         // Perfect execution and full experience cannot make an impossible move work.
@@ -98,8 +94,7 @@ for (const [position, opposite, techniques] of roles) {
         if (!valid) assert.equal(score.total, 0, label);
         if (side === 'fighter') {
           // A counter may be offered when a rival could choose the threat.
-          // The current curriculum has no standing headlock entry.
-          assert.equal(offered.includes(move), valid && threat !== headlockEntry, label);
+          assert.equal(offered.includes(move), valid, label);
         } else {
           assert.equal(replies.includes(move), valid && !threat && !move.preview, label);
           if (threat) assert.equal(npcResponses(current, threat, allMoves).includes(move), valid, label);
@@ -116,12 +111,12 @@ for (const [position, opposite, techniques] of roles) {
 test('a counter is selectable only if the rival has access to the matching threat', () => {
   for (const [id, position] of [
     ['guillotine-defense', 'standing'], ['guillotine-defense', 'clinch'],
-    ['haymaker-defense', 'standing'], ['standing-headlock-defense', 'standing'],
+    ['haymaker-defense', 'standing'],
   ]) {
     const current = { ...createArenaState(position), npc: { belt: 'white' }, active: true, round: 1 };
     const counter = byId.get(id);
     const unrelated = byId.get('protect-position');
-    const threat = threatFor(id, position);
+    const threat = threatFor(id);
     assert.deepEqual(playerOptions(current, [counter], [counter, unrelated]), []);
     assert.deepEqual(playerOptions(current, [counter], [counter, threat]).map(move => move.id),
       position === 'standing' ? [counter.id, 'arena-sit-guard'] : [counter.id]);

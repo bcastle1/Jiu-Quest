@@ -1174,7 +1174,7 @@ test('every submission celebrates the winner and only waits on a matching film',
         npcs: [RIVAL], unlockedMoves: [], canStartMatch: true });
       const opening = render();
       const film = findElement(opening, named('GrapplingStage'));
-      assert.equal(Boolean(film), hasRotoEdgeAnimation(move) && start === move.starts[0], signal);
+      assert.equal(Boolean(film), hasRotoEdgeAnimation(move) && (start === move.starts[0] || start === move.arenaSetupFrom), signal);
       if (film) {
         assert.equal(findElement(opening, named('ArenaVictory')), null);
         film.props.continuity.onFinish();

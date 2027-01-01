@@ -105,16 +105,14 @@ export function isArenaCounterApplicable(move, current, opposingMove, actorSide 
   if (!["haymaker-defense", "guillotine-defense", "standing-headlock-defense"].includes(counter)) return true;
   if (!SIDES.has(actorSide)) return false;
   if (!move.starts?.includes(getPositionForSide(current, actorSide))) return false;
-  // An established headlock is already a threat even if its holder now defends.
-  if (counter === "standing-headlock-defense" && getPositionForSide(current, actorSide) === "standing-headlock") return true;
+  // The standing headlock is part of this lesson's setup. It can also start
+  // in the hold itself without requiring a separate attack from the rival.
+  if (counter === "standing-headlock-defense") return true;
   if (!opposingMove) return false;
   const opposingPosition = getPositionForSide(current, otherArenaSide(actorSide));
   if (Array.isArray(opposingMove.starts) && !opposingMove.starts.includes(opposingPosition)) return false;
   if (counter === "haymaker-defense") return opposingMove.id === "basic-punch" && opposingMove.category === "strike";
-  if (counter === "guillotine-defense") return opposingMove.id === "guillotine-choke" && opposingMove.isSubmission === true;
-  // The current curriculum has no headlock-entry attack. This explicit endpoint
-  // supports a future entry without treating a headlock escape as an attack.
-  return opposingMove.endsIn === "standing-headlock-top" && ["control", "takedown", "submission"].includes(opposingMove.category);
+  return opposingMove.id === "guillotine-choke" && opposingMove.isSubmission === true;
 }
 
 /**

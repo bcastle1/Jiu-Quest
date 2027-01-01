@@ -30,7 +30,8 @@ test('each fitted lesson opens its own film and follows the winning gi in Arena'
       assert.equal(take.durationSeconds, frames / fps);
       assert.equal(resolveArenaClipPlayback({ ...result, animationSucceeded: false }), null);
       for (const startedFrom of move.starts.slice(1)) {
-        assert.equal(resolveArenaClipPlayback({ ...result, startedFrom }), null);
+        const alternate = resolveArenaClipPlayback({ ...result, startedFrom });
+        assert.deepEqual(alternate, startedFrom === move.arenaSetupFrom ? playback : null, slug);
       }
     }
   }

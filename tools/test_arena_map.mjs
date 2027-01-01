@@ -230,7 +230,11 @@ async function checkMap(browser, mobile) {
   await at('standing');
   await screenshot('counter');
   assert.match(await branch('guillotine-defense').innerText(), /Counters Guillotine Choke/i);
-  assert.equal(await branch('standing-headlock-defense').count(), 0);
+  assert.equal(await branch('standing-headlock-defense').getAttribute('data-end-position'), 'mount-top');
+  await follow('rear-takedown', 'mount-top');
+  assert.equal(await branch('rear-naked-choke').getAttribute('data-end-position'), 'finish');
+  await position.selectOption('side-bottom');
+  await follow('headlock-escape-2', 'mount-top');
   assert.ok(await publish.isDisabled(), 'exploring the map creates no unpublished changes');
 
   // A table shortcut opens the matching branch even when the chart is collapsed.

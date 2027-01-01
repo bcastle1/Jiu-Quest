@@ -9,7 +9,7 @@ import { createArenaState, getPositionForSide, isArenaCounterApplicable, resolve
 import { allMoves, BELTS, moves as trainingMoves, positionLabels, trainingStartPositions } from '../src/data/curriculum.js';
 import { resolveUnityMove } from '../src/unity/bridge.js';
 import { UNREAL_CLIP_CAMERAS, UNREAL_CLIPS, unrealClipViews } from '../src/unreal/techniqueClips.js';
-import { unrealClipMoveId, unrealClipStart } from '../src/unreal/techniqueIds.js';
+import { isArenaClipStart, unrealClipMoveId, unrealClipStart } from '../src/unreal/techniqueIds.js';
 import { chooseTechniquePicture, FIGHTER_ONLY_CLIP_IDS, TECHNIQUE_OPENING_CAMERA, techniqueClipPerformers, techniqueClipReady } from '../src/unreal/techniquePicture.js';
 import { CAMERAS, importClips, PERFORMERS, selectEntries, TECHNIQUE_IDS } from '../tools/import_unreal_clips.mjs';
 import { buildTechniqueSheet, CLIP_FILE_PATTERN, SHEET_JSON, SHEET_MARKDOWN } from '../tools/build_technique_sheet.mjs';
@@ -388,7 +388,7 @@ const saysGame = (section) => section.lines.filter((line) => line.startsWith('- 
 const GAME_RULES = { createArenaState, getPositionForSide, isArenaCounterApplicable, resolveArenaOutcome };
 // The clip files section's rule for how a clip ends, and its word on submissions.
 const END_RULE = 'Every clip ends on the finish its approved steps describe. For a technique that is not a submission, that finish is its "Ends in" position ("none": its "Render from" position), and the game continues from there. Where the game would continue from another position, the technique\'s section says so in a line "In the game the next exchange starts from".';
-const SUBMISSION_RULE = `A submission does not move the athletes in the game (${code('src/arena/outcome.js')}): when it does not end the match, the next exchange starts again from its "Render from" position. Its clip still ends on the approved finish, also where the steps leave the start position.`;
+const SUBMISSION_RULE = `If a submission attempt does not end the match, the next exchange starts where the attempt began (${code('src/arena/outcome.js')}). The clip still ends on the approved finish.`;
 // The reasons the sheet gives for a technique that needs the fighter's clips only.
 const PREVIEW = 'The rival never uses preview techniques';
 const neverIn = (place) => `The rival is never in ${place} in the game`;
@@ -412,17 +412,21 @@ test('every technique is rendered from the first position it starts in, and its 
     const technique = data.techniques[index];
     const section = sections[index].lines;
     assert.deepEqual(technique.renderFrom, { id: move.starts[0], label: label(move.starts[0]) }, move.id);
-    // The position the Arena plays the technique's clips after, by the site's own rule.
+    // The original render pose is independent of the additional Arena starts.
     assert.equal(technique.renderFrom.id, unrealClipStart(move), move.id);
     assert.deepEqual(technique.otherStarts, move.starts.slice(1).map((id) => ({ id, label: label(id) })), move.id);
     // Right after every position it starts in: the one it is rendered from, then the others, then where it ends.
-    const others = move.starts.length > 1
-      ? [`- The game also offers it from: ${move.starts.slice(1).map((id) => label(id) ?? code(id)).join(', ')}. After those starts the site shows its position picture, not this clip.`]
-      : [];
+    const others = [];
+    if (move.arenaSetupFrom) others.push(`- The Arena also plays this clip from ${label(move.arenaSetupFrom)}.`);
+    const pictures = move.starts.slice(1).filter(id => id !== move.arenaSetupFrom).map(id => label(id) ?? code(id));
+    if (pictures.length) {
+      const names = pictures.length === 1 ? pictures[0] : pictures.slice(0, -1).join(', ') + ' and ' + pictures.at(-1);
+      others.push(`- The Arena shows a position picture from ${names}.`);
+    }
     const at = section.findIndex((line) => line.startsWith('- Starts in: '));
     assert.deepEqual(section.slice(at + 1, at + 2 + others.length), [`- Render from: ${text(move.starts[0])}`, ...others], move.id);
     assert.ok(section[at + 2 + others.length].startsWith('- Ends in: '), move.id);
-    assert.equal(section.filter((line) => line.startsWith('- Render from: ') || line.startsWith('- The game also offers it from: ')).length, 1 + others.length, move.id);
+    assert.equal(section.filter((line) => line.startsWith('- Render from: ') || line.startsWith('- The Arena ')).length, 1 + others.length, move.id);
   }
   // Keep the original multi-start positions pinned. New lessons are checked against the catalog above.
   const pinned = [
@@ -433,15 +437,27 @@ test('every technique is rendered from the first position it starts in, and its 
   assert.deepEqual(original.map(t => [t.clipId, t.renderFrom.id, t.otherStarts.length]), pinned);
   const of = (clipId) => sections[data.techniques.findIndex((technique) => technique.clipId === clipId)].lines;
   assert.ok(of('basic_punch').includes(`- Render from: Standing Range (${code('standing')})`));
-  assert.ok(of('basic_punch').includes('- The game also offers it from: Combat Base. After those starts the site shows its position picture, not this clip.'));
+  assert.ok(of('basic_punch').includes('- The Arena shows a position picture from Combat Base.'));
   assert.ok(of('protect_position').includes(`- Render from: Standing Range (${code('standing')})`));
   assert.ok(of('rear_naked_choke').includes(`- Render from: Back Control (${code('back-control')})`));
-  assert.ok(!of('rear_naked_choke').some((line) => line.startsWith('- The game also offers it from: ')));
+  const setupClips = [
+    ['rear_naked_choke', 'back-control', 'mount-top'],
+    ['headlock_escape_2', 'headlock', 'side-bottom'],
+    ['standing_headlock_defense', 'standing-headlock', 'standing'],
+    ['rear_takedown', 'rear-clinch', 'standing'],
+  ];
+  for (const [clipId, original, setup] of setupClips) {
+    const technique = data.techniques.find(t => t.clipId === clipId);
+    assert.equal(technique.renderFrom.id, original);
+    assert.deepEqual(technique.otherStarts.map(start => start.id), [setup]);
+    assert.deepEqual(technique.clipsNeeded, ['fighter', 'opponent']);
+    assert.ok(of(clipId).includes(`- The Arena also plays this clip from ${label(setup)}.`), clipId);
+  }
   // The rule, in the clip files section, and in the index by starting position, which lists a technique under every start.
   const naming = lines.slice(lines.indexOf('## Clip files'), lines.indexOf('## Index'));
-  assert.ok(naming.includes(`Each technique is rendered from one position, its "Render from" position: the first position it starts in. Every clip of the technique starts there, for both performers and both cameras. Training shows the technique in that position, except the white-belt starters (${code('protect_position')}, ${code('basic_punch')}, ${code('basic_kick')} and ${code('basic_tackle')}): Training does not list them, so their clips play only in the Arena. The Arena plays a technique's clip only after an exchange that started in its "Render from" position. Where the game also offers a technique from other positions, the site shows the position picture after those, not the clip.`));
+  assert.ok(naming.includes(`Each technique has one "Render from" position, the first position listed. Both performers and both cameras use that opening pose. Training shows the technique in that position. Training does not list the white-belt starters (${code('protect_position')}, ${code('basic_punch')}, ${code('basic_kick')} and ${code('basic_tackle')}), so their clips play only in the Arena. The Arena plays the clip from the "Render from" position and any additional starts marked for playback in its section. Other starts use the position picture.`));
   const byPosition = lines.slice(lines.indexOf('## By starting position'), lines.indexOf('## Techniques'));
-  assert.ok(byPosition.includes('Techniques that start in the same position can share a starting pose. A technique is listed under every position the game offers it from, but its clips start only in its "Render from" position, the first of them. The game\'s positions are broad: before two techniques share a pose, compare their scenarios and, where they have one, their starting positions in Training.'));
+  assert.ok(byPosition.includes('Each technique appears under every position where the game offers it. Its clip always opens in the first listed position. Before sharing a pose between techniques, compare their scenarios and Training positions.'));
 
   // A made-up curriculum: starts with no label, and a technique with no start at all.
   const odd = made([fixture('turtle-move', { starts: ['turtle-top', 'standing', 'side-top'], endsIn: null }), fixture('nowhere-move', { starts: [], endsIn: null })]);
@@ -451,11 +467,11 @@ test('every technique is rendered from the first position it starts in, and its 
   assert.deepEqual(turtle.gameContinuesFrom, both('turtle-top', null));
   const [turtleSection, nowhereSection] = sectionsOf(odd.markdown);
   assert.ok(turtleSection.lines.includes(`- Render from: ${code('turtle-top')} (no label)`));
-  assert.ok(turtleSection.lines.includes(`- The game also offers it from: Standing Range, ${code('side-top')}. After those starts the site shows its position picture, not this clip.`));
+  assert.ok(turtleSection.lines.includes(`- The Arena shows a position picture from Standing Range and ${code('side-top')}.`));
   assert.deepEqual(saysGame(turtleSection), []);
   assert.deepEqual([nowhere.renderFrom, nowhere.otherStarts, nowhere.gameContinuesFrom], [null, [], { fighter: null, opponent: null }]);
   assert.ok(nowhereSection.lines.includes('- Render from: none'));
-  assert.ok(!nowhereSection.lines.some((line) => line.startsWith('- The game also offers it from: ') || line.startsWith('- In the game ')));
+  assert.ok(!nowhereSection.lines.some((line) => line.startsWith('- The Arena ') || line.startsWith('- In the game ')));
   assert.deepEqual(unusual(odd.markdown), []);
 });
 
@@ -570,7 +586,7 @@ test('each technique says whose clips it needs, by the site\'s own rule, and why
     assert.deepEqual(technique.clipsNeeded, [...techniqueClipPerformers(technique.clipId)], move.id);
     const fighterOnly = FIGHTER_ONLY_CLIP_IDS.includes(technique.clipId);
     assert.deepEqual(technique.clipsNeeded, fighterOnly ? ['fighter'] : ['fighter', 'opponent'], move.id);
-    // Why: the rival never uses a preview technique, and is never in any other one's Render from position.
+    // The rival must be able to use a technique and reach a start that plays its clip.
     const reason = fighterOnly ? (move.preview ? PREVIEW : neverIn(positionLabels[move.starts[0]])) : null;
     assert.equal(technique.fighterOnlyReason, reason, move.id);
     // One line, right after the clip files, and a cell of the index.
@@ -593,7 +609,7 @@ test('each technique says whose clips it needs, by the site\'s own rule, and why
   assert.equal(lines.filter((line) => line.startsWith('Techniques: ')).length, 1);
   assert.ok(lines.some((line) => line.includes(` "Clips needed" says whose clips the technique needs: "fighter and opponent" for ${allMoves.length - fighterOnly.length} of them and "fighter only" for ${fighterOnly.length}, as "Clip files" explains. `)));
   const naming = lines.slice(lines.indexOf('## Clip files'), lines.indexOf('## Index'));
-  assert.ok(naming.includes(`Training plays only the ${code('fighter')} clip of a technique. An ${code('opponent')} clip shows only in the Arena, after the rival wins with the technique in an exchange that started in its "Render from" position. The rival never does that with a preview technique, because it never uses preview techniques, nor with a technique whose "Render from" position it is never in. An ${code('opponent')} clip of such a technique would never be shown, so it needs ${code('fighter')} clips only, and its section says "Clips needed: fighter only." and why. Every other technique needs clips of both performers: "Clips needed: fighter and opponent."`));
+  assert.ok(naming.includes(`Training plays only the ${code('fighter')} clip. The Arena plays the ${code('opponent')} clip when the rival wins from a position that supports playback. A technique needs only the ${code('fighter')} clip if the rival never uses it or cannot reach any of its playback positions. Its section explains why. Every other technique needs clips of both performers.`));
   assert.ok(naming.includes(`The site switches a technique to its Unreal clips once every performer it needs has at least one published view: both performers, or the ${code('fighter')} alone for a technique that needs ${code('fighter')} clips only. Until then the site plays the technique's Unity animation where Unity has one ("Unity animation: yes"), and otherwise shows the position picture.`));
   assert.ok(naming.includes(OPENS_PICK));
   assert.ok(!sheet.markdown.includes('once both performers'));
@@ -654,15 +670,15 @@ test('the reasons the sheet gives for needing the fighter\'s clips only are true
   const rivalIsIn = new Set([...states.values()].map((state) => getPositionForSide(state, 'opponent')));
   for (const technique of data.techniques) {
     const move = allMoves[technique.number - 1];
+    const rivalCanPlay = move.starts.some(id => isArenaClipStart(move, id) && rivalIsIn.has(id));
     if (technique.fighterOnlyReason === PREVIEW) {
       // chooseNpcMove (src/App.jsx) never gives the rival a preview technique above white belt.
       assert.ok(move.preview && move.belt !== 'white', move.id);
     } else if (technique.fighterOnlyReason !== null) {
       assert.equal(technique.fighterOnlyReason, neverIn(technique.renderFrom.label), move.id);
-      assert.ok(!rivalIsIn.has(technique.renderFrom.id), `${move.id}: the rival can be in ${technique.renderFrom.id}, so the sheet's reason is wrong`);
+      assert.equal(rivalCanPlay, false, `${move.id}: the rival can reach a start that plays the clip`);
     } else {
-      // The search is not an empty one: it puts the rival where every other technique is rendered from.
-      assert.ok(rivalIsIn.has(technique.renderFrom.id), move.id);
+      assert.ok(rivalCanPlay, move.id);
     }
   }
   // "The rival never uses preview techniques" is true of every preview technique: the rival knows
@@ -760,10 +776,10 @@ test('the white-belt starters, which Training does not list, say that their clip
   // A made-up curriculum: only its white-belt techniques, and with none of them the clip files section names no starters.
   const some = made([fixture('first-move', { belt: 'blue' }), fixture('second-move'), fixture('third-move')]);
   assert.deepEqual(sectionsOf(some.markdown).map((section) => section.lines.includes(ARENA_ONLY)), [false, true, true]);
-  assert.ok(some.markdown.split('\n').some((line) => line.includes(` Training shows the technique in that position, except the white-belt starters (${code('second_move')} and ${code('third_move')}): Training does not list them, so their clips play only in the Arena. The Arena plays `)));
+  assert.ok(some.markdown.includes(`Training does not list the white-belt starters (${code('second_move')} and ${code('third_move')}), so their clips play only in the Arena.`));
   const none = made([fixture('first-move', { belt: 'blue' })]);
   assert.ok(!none.markdown.includes('Training does not list'));
-  assert.ok(none.markdown.split('\n').some((line) => line.includes(' Training shows the technique in that position. The Arena plays a technique\'s clip only after an exchange that started in its "Render from" position. ')));
+  assert.ok(none.markdown.includes('Training shows the technique in that position. The Arena plays the clip from the "Render from" position'));
 });
 
 test('every clip ends on the finish its approved steps describe, a submission\'s too, which does not move the athletes in the game', () => {
@@ -775,18 +791,17 @@ test('every clip ends on the finish its approved steps describe, a submission\'s
   assert.ok(naming[at + 4].startsWith('The sheet works out where the game continues with the game\'s own rules '));
   // No clip has to end anywhere but on its approved finish.
   assert.ok(!sheet.markdown.includes('must end'));
-  // True in the game: whatever the other athlete plays, a submission won from its Render from
-  // position leaves the athletes where they were, for either performer. The sheet says so too.
+  // Check every start, including the setup for Rear Naked Choke from mount.
   const submissions = allMoves.filter((move) => move.isSubmission || move.category === 'submission');
   assert.equal(submissions.length, 13);
   assert.deepEqual(submissions, allMoves.filter((move) => move.isSubmission === true));
   for (const move of submissions) {
     const technique = data.techniques[allMoves.indexOf(move)];
     assert.deepEqual(technique.gameContinuesFrom, both(move.starts[0], positionLabels[move.starts[0]]), move.id);
-    for (const performer of PERFORMERS) {
-      const before = createArenaState(move.starts[0], performer);
+    for (const start of move.starts) for (const performer of PERFORMERS) {
+      const before = createArenaState(start, performer);
       for (const opposingMove of [null, ...allMoves]) {
-        assert.equal(getPositionForSide(resolveArenaOutcome(before, move, performer, { opposingMove }), performer), move.starts[0], `${move.id} ${performer} ${opposingMove?.id}`);
+        assert.equal(getPositionForSide(resolveArenaOutcome(before, move, performer, { opposingMove }), performer), start, `${move.id} ${start} ${performer} ${opposingMove?.id}`);
       }
     }
     // Its section says it is a submission.

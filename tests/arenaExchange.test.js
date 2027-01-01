@@ -217,6 +217,31 @@ test('limited training still allows a continuous positional chain to submission 
   }
 });
 
+test('trained standing entries and bottom side escape lead to a mounted Lion Killer finish', () => {
+  const choke = byId('rear-naked-choke');
+  for (const [position, id] of [
+    ['standing', 'rear-takedown'], ['standing', 'standing-headlock-defense'], ['side-bottom', 'headlock-escape-2'],
+  ]) {
+    const entry = byId(id);
+    const current = start(position);
+    const options = { unlockedMoves: [entry, choke] };
+    assert.ok(!playerOptions(current, [choke], published).includes(entry));
+    assert.ok(!playerOptions(current, options.unlockedMoves, [choke]).includes(entry));
+    assert.ok(playerOptions(current, options.unlockedMoves, published).includes(entry));
+    const mounted = submit(current, entry, options);
+    assert.equal(mounted.result.startedFrom, position);
+    assert.equal(mounted.position, 'mount-top');
+    assert.equal(mounted.result.endPose.slug, id === 'headlock-escape-2' ? 'trap-roll-escape' : id);
+    assert.deepEqual(resolveArenaClipPlayback(mounted.result), { clipMoveId: id.replaceAll('-', '_'), performerSide: 'fighter' });
+    assert.ok(playerOptions(mounted, options.unlockedMoves, published).includes(choke));
+    const finish = submit(mounted, choke, options);
+    assert.equal(finish.result.startedFrom, 'mount-top');
+    assert.equal(finish.result.outcome, 'submission');
+    assert.equal(finish.result.winnerName, fighter.name);
+    assert.deepEqual(resolveArenaClipPlayback(finish.result), { clipMoveId: 'rear_naked_choke', performerSide: 'fighter' });
+  }
+});
+
 test('a ground-only unlock still requires a standing exchange to reach the ground', () => {
   const triangle = byId('triangle-choke');
   const options = { unlockedMoves: [triangle], arenaMoves: [triangle] };

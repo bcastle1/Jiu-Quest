@@ -23,7 +23,13 @@ import { resolveArenaClipPlayback } from "../unreal/techniqueIds.js";
 const counters = {
   'guillotine-defense': 'Guillotine Choke',
   'haymaker-defense': 'Straight Punch',
-  'standing-headlock-defense': 'a standing headlock',
+};
+
+const setupCues = {
+  'rear-takedown': 'Get behind your opponent and take them down.',
+  'standing-headlock-defense': 'Escape a standing headlock and move to mount.',
+  'headlock-escape-2': 'Escape the headlock from underneath side control.',
+  'rear-naked-choke': 'Take the back from mount and finish the choke.',
 };
 
 const kimuraLesson = { id: 'kimura-guard', name: 'Kimura Armlock' };
@@ -34,7 +40,6 @@ const guardLessons = {
 };
 
 function requiredPosition(move, position) {
-  if (move.id === 'standing-headlock-defense') return 'Requires a standing headlock.';
   if (move.starts.includes(position) && counters[move.id]) return `Requires ${counters[move.id]} from your opponent.`;
   const labels = [...new Set(move.starts.map(start => getArenaPositionLabel(start).toLowerCase()))];
   return `Requires ${labels.join(" or ")}.`;
@@ -377,7 +382,9 @@ export default function CombatArenaView({
       }}
     >
       <span>{move.name}</span>
-      {available && move.scenario && canChoose && <em className="arena-cue">{move.scenario}</em>}
+      {available && move.scenario && canChoose && (
+        <em className="arena-cue">{move.arenaSetupFrom === position ? setupCues[move.id] : move.scenario}</em>
+      )}
       <small>{available
         ? [moveHint(move), move.voluntary ? 'Immediate' : move.type === 'position' ? 'Arena basic' : move.steps.length + ' steps'].join(' · ')
         : requiredPosition(move, position)}</small>

@@ -56,5 +56,8 @@ test('turning off the required attack removes its counter from active routes', (
     assert.equal(counter.enabled, false);
     assert.equal(counter.status, 'Attack off');
   }
-  assert.ok(!graph.standing.some(edge => edge.move.id === 'standing-headlock-defense'));
+  const headlock = graph.standing.find(edge => edge.move.id === 'standing-headlock-defense');
+  assert.equal(headlock.enabled, true);
+  assert.equal(headlock.threat, null);
+  assert.equal(headlock.position, 'mount-top');
 });

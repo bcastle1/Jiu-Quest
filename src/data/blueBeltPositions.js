@@ -18,12 +18,14 @@ export const blueBeltPositionGroups = [
 
 // IDs are retained only for equivalent techniques. Split or materially changed
 // entries receive new IDs so saved reps never unlock a different technique.
+// The optional last field is an Arena position that includes the lesson's
+// setup in the same exchange. Training still starts in the specific hold.
 export const blueBeltMetadata = [
   ['trap-roll-escape', 'mount-bottom', 'escape', ['mount-bottom'], 'guard-top', 73],
   ['trap-roll-punch-block', 'mount-bottom', 'escape', ['mount-bottom'], 'guard-top', 73],
   ['americana-armlock', 'mount-top', 'submission', ['mount-top'], 'mount-top', 82],
   ['take-the-back-mount', 'modified-mount-top', 'transition', ['mount-top'], 'back-control', 76],
-  ['rear-naked-choke', 'back-control', 'submission', ['back-control'], 'back-control', 90],
+  ['rear-naked-choke', 'back-control', 'submission', ['back-control'], 'back-control', 90, 'mount-top'],
   ['leg-hook-takedown', 'front-clinch', 'takedown', ['clinch'], 'mount-top', 79],
   ['establish-clinch', 'standing', 'control', ['standing'], 'clinch', 69],
   ['straight-armlock-mount', 'mount-top', 'submission', ['mount-top'], 'mount-top', 84],
@@ -39,13 +41,13 @@ export const blueBeltMetadata = [
   ['straight-armlock-guard', 'guard-bottom', 'submission', ['guard-bottom'], 'guard-bottom', 83],
   ['double-ankle-sweep', 'open-guard-bottom', 'sweep', ['open-guard-bottom'], 'mount-top', 76],
   ['pull-guard', 'front-clinch', 'transition', ['clinch'], 'guard-bottom', 66],
-  ['headlock-escape-2', 'headlock', 'escape', ['headlock'], 'mount-top', 74],
+  ['headlock-escape-2', 'headlock', 'escape', ['headlock'], 'mount-top', 74, 'side-bottom'],
   ['guillotine-choke', 'standing', 'submission', ['standing', 'clinch'], null, 84],
   ['kimura-guard', 'guard-bottom', 'submission', ['guard-bottom', 'guard-top', 'side-top'], 'guard-bottom', 84],
-  ['standing-headlock-defense', 'standing-headlock', 'defense', ['standing-headlock', 'standing'], 'mount-top', 70],
+  ['standing-headlock-defense', 'standing-headlock', 'defense', ['standing-headlock'], 'mount-top', 70, 'standing'],
   ['blocking-standing-punch-from-ground', 'open-guard-bottom', 'defense', ['open-guard-bottom'], null, 69],
   ['hook-sweep', 'open-guard-bottom', 'sweep', ['open-guard-bottom'], 'open-guard-top', 77],
-  ['rear-takedown', 'rear-clinch', 'takedown', ['rear-clinch'], 'mount-top', 82],
+  ['rear-takedown', 'rear-clinch', 'takedown', ['rear-clinch'], 'mount-top', 82, 'standing'],
   ['haymaker-defense', 'standing', 'defense', ['standing'], 'rear-clinch', 70],
   ['take-back-guard-head-arm', 'guard-bottom', 'control', ['guard-bottom'], 'guard-side-bottom', 72],
   ['take-back-guard-final-getup', 'side-bottom', 'transition', ['guard-side-bottom'], 'back-control', 79],
