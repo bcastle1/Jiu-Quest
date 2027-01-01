@@ -949,6 +949,7 @@ function App({ account }) {
     saveMusicSettings(hasSoundtrack ? { keepSongAcrossPages: false, activeTrackId: SOUNDTRACK_ID } : { keepSongAcrossPages: false });
   };
 
+  const adminButton = <button className="corner-admin" onClick={openAdmin}>Admin</button>;
   return (
     <div className={`app-shell jq-game view-${view}`}>
       <div className="energy-field" aria-hidden="true" />
@@ -995,6 +996,7 @@ function App({ account }) {
             </button>
           )}
           <ActivityPrivacy Modal={Modal} />
+          {view === "combat" && adminButton}
           <span role="status">{saveStatus.message}</span>
           {saveStatus.ok === false && (
             <button className="save-retry" type="button" onClick={() => {
@@ -1161,9 +1163,7 @@ function App({ account }) {
         )}
       </main>
 
-      <button className="corner-admin" onClick={openAdmin}>
-        Admin
-      </button>
+      {view !== "combat" && adminButton}
 
       {promotions.length > 0 && (
         <RankCelebration fighter={fighter} rank={promotions[0]} announcer={announcer}
