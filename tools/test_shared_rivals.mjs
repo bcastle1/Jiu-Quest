@@ -113,6 +113,24 @@ async function openAdmin(page) {
   await page.getByRole('button', { name: 'Add Rival' }).waitFor();
 }
 
+async function rivalPreview(editor) {
+  const picker = editor.locator('.unreal-stances');
+  const trigger = picker.locator('.image-select-trigger');
+  await trigger.scrollIntoViewIfNeeded();
+  const layer = '.stance-card-portrait[style*="blob:"]';
+  await trigger.locator(layer).waitFor();
+  await trigger.click();
+  const options = picker.getByRole('option');
+  const pictures = options.locator(layer);
+  assert.equal(await pictures.count(), 5);
+  assert.equal(new Set(await pictures.evaluateAll(items => items.map(item => item.style.backgroundImage))).size, 5);
+  assert.equal(await options.and(picker.locator('[aria-selected="true"]')).locator(layer).getAttribute('style'),
+    await trigger.locator(layer).getAttribute('style'), 'The selected pose matches this rival’s preview');
+  const first = await pictures.first().screenshot();
+  await trigger.press('Escape');
+  return first;
+}
+
 // No explicit Publish action. Wait for the write caused by the edit itself.
 async function edit(admin, action) {
   const before = published.rivalVersion ?? 0;
@@ -145,6 +163,11 @@ try {
   await arena(player);
   assert.equal(await chooser(player).locator('option').count(), defaultNpcs.length);
   await openAdmin(admin);
+  await admin.bringToFront();
+  const rivals = admin.locator('.npc-editor');
+  const firstPose = await rivalPreview(rivals.nth(0));
+  const secondPose = await rivalPreview(rivals.nth(1));
+  assert.ok(!firstPose.equals(secondPose), 'The same stance shows different opponents in their respective menus');
   const timer = admin.getByRole('spinbutton', { name: 'Easy seconds' });
   await timer.fill('41');
   assert.equal(writes.length, 0);

@@ -61,7 +61,7 @@ test('stance card poses are the first frame of each standing track in card order
   });
 });
 
-test('Profile and Arena personalize the same five stance pictures with the active fighter', () => {
+test('Profile, Arena and Admin use the same five pictures with the correct fighter or rival', () => {
   const app = repoFile('src/App.jsx').toString('utf8');
   const picker = repoFile('src/components/StancePicker.jsx').toString('utf8');
   const hook = repoFile('src/components/useStancePortraits.js').toString('utf8');
@@ -71,9 +71,12 @@ test('Profile and Arena personalize the same five stance pictures with the activ
   assert.match(app, /className="unreal-stances"/);
   assert.match(app, /getImage=\{\(stance\) => unrealStanceArt\[stance\]\}/);
   assert.match(app, /<StancePicker value=\{fighter\.stance\} rank=\{beltStatus\} fighter=\{fighter\}/);
-  assert.match(hook, /const look = fighter && studyLook\(fighter, ['"]fighter['"], rank\)/);
-  for (const source of [app, picker]) assert.match(source, /const portraits = useStancePortraits\(fighter, rank\)/);
-  assert.match(app, /<StancePicker compact value=\{npc\.stance\} rank=\{npc\}/);
+  assert.match(hook, /useStancePortraits\(fighter, rank, side = 'fighter'\)/);
+  assert.match(hook, /const look = fighter && studyLook\(fighter, side, rank\)/);
+  assert.match(picker, /const portraits = useStancePortraits\(fighter, rank\)/);
+  assert.match(app, /const portraits = useStancePortraits\(fighter, rank, side\)/);
+  assert.match(app, /<RivalStanceField npc=\{npc\}/);
+  assert.match(app, /<StancePicker compact value=\{npc\.stance\} rank=\{npc\} fighter=\{nearby \? npc : null\} side="opponent"/);
   assert.match(app, /<StanceCard stance=\{stance\} src=\{src\} rank=\{rank\} portrait=\{portraits\?\.\[stance\]\}/);
   assert.match(repoFile('src/components/CombatArenaView.jsx').toString(), /<StancePicker\s+value=\{fighter\.stance\}\s+rank=\{beltStatus\}\s+fighter=\{fighter\}/);
   assert.match(picker, /<StanceCard stance=\{option\.stance\}[^>]*portrait=\{portraits\?\.\[option\.stance\]\}/);
