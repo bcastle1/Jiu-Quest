@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fighterNameError } from "./nameModeration.js";
 import {
   Activity,
@@ -340,6 +340,7 @@ function App({ account }) {
   const [section, demoId] = fromInsights ? ["training"] : page.split('/');
   const view = section === "definitions" || section === "lab" ? "grappling" : section;
   const glossaryVisit = useRef(null);
+  const insightsVisit = useRef(null);
   const [adminToken, setAdminToken] = useState(null);
   const [adminGateOpen, setAdminGateOpen] = useState(false);
   const [adminExpired, setAdminExpired] = useState(false);
@@ -548,8 +549,10 @@ function App({ account }) {
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     }
     if (!demoId && page !== 'definitions') glossaryVisit.current = null;
-    window.scrollTo(0, page === 'definitions' ? glossaryVisit.current?.scrollY ?? 0 : 0);
-  }, [page, demoId]);
+    if (!fromInsights) insightsVisit.current = null;
+    // Insights positions its own list once the saved filter has rendered.
+    if (page !== 'progress') window.scrollTo(0, page === 'definitions' ? glossaryVisit.current?.scrollY ?? 0 : 0);
+  }, [page, demoId, fromInsights]);
 
   // The greeting belongs to the moment a match starts. Leaving the Arena ends
   // it, so coming back to a running match never plays it again.
@@ -975,6 +978,11 @@ function App({ account }) {
 
       <main>
         <div className={`save-status ${saveStatus.ok === false ? "error" : ""}`}>
+          {fromInsights && (
+            <button type="button" className="training-insights-back" onClick={() => setView("progress")}>
+              <ArrowLeft size={16} aria-hidden="true" />Back to Insights
+            </button>
+          )}
           <ActivityPrivacy Modal={Modal} />
           <span role="status">{saveStatus.message}</span>
           {saveStatus.ok === false && (
@@ -1117,8 +1125,10 @@ function App({ account }) {
             insightsMoves={insightsMoves}
             trainingMoves={trainingMoves}
             algorithm={store.adminSettings.algorithm}
-            onTrain={id => {
-              setSelectedMoveId(id);
+            visit={insightsVisit}
+            onTrain={origin => {
+              insightsVisit.current = origin;
+              setSelectedMoveId(origin.moveId);
               setView("insights-training");
             }}
           />
@@ -1916,10 +1926,19 @@ function RankProgress({ status }) {
   );
 }
 
-function ProgressLab({ fighter, beltStatus, insightsMoves, trainingMoves, algorithm, onTrain }) {
-  const [selectedBelt, setSelectedBelt] = useState("all");
-  const [detailsOpen, setDetailsOpen] = useState(false);
+function ProgressLab({ fighter, beltStatus, insightsMoves, trainingMoves, algorithm, visit, onTrain }) {
+  const [saved] = useState(() => visit.current);
+  const [selectedBelt, setSelectedBelt] = useState(saved?.selectedBelt ?? "all");
+  const [detailsOpen, setDetailsOpen] = useState(saved?.detailsOpen ?? false);
   const catalog = useRef(null);
+  const returnButton = useRef(null);
+  useLayoutEffect(() => {
+    const button = returnButton.current;
+    // Keep the same technique in place even if new progress changed the rows above it.
+    const top = button ? window.scrollY + button.getBoundingClientRect().top - saved.top : saved?.scrollY ?? 0;
+    window.scrollTo({ top, behavior: "instant" });
+    button?.focus({ preventScroll: true });
+  }, [saved]);
   function selectBelt(belt) {
     setSelectedBelt(belt);
     // Scroll the new list, including when a single result becomes a full catalog.
@@ -2021,7 +2040,12 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, trainingMoves, algori
               <div key={move.id} className="progress-row" data-category={move.category} data-belt={move.belt}>
                 <span>
                   {canTrain ? (
-                    <button type="button" className="insights-train" onClick={() => onTrain(move.id)}
+                    <button type="button" className="insights-train"
+                      ref={saved?.moveId === move.id ? returnButton : null}
+                      onClick={event => onTrain({
+                        moveId: move.id, selectedBelt, detailsOpen, scrollY: window.scrollY,
+                        top: event.currentTarget.getBoundingClientRect().top,
+                      })}
                       aria-label={`Open ${move.name} in Training`}>
                       <strong>{move.name}</strong>
                       <ChevronRight size={15} aria-hidden="true" />

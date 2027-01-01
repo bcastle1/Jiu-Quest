@@ -385,7 +385,10 @@ async function checkPlayerOrder(mobile) {
   const { page, go } = await device(mobile, { availability, progress });
   const visible = allMoves.filter(move => playable.has(move.id) || extras.includes(move.id));
   const names = moves => expectedOrder(moves).map(move => move.name);
+  const back = page.getByRole('button', { name: 'Back to Insights', exact: true });
   await go('Training');
+  await page.locator('.training-grid').waitFor();
+  assert.equal(await back.count(), 0, 'ordinary Training visits have no Insights return button');
   for (const belt of ['blue', 'purple']) {
     await page.locator(`.belt-tabs [data-belt="${belt}"]`).click();
     const rows = await page.locator('.move-row strong').allTextContents();
@@ -411,7 +414,6 @@ async function checkPlayerOrder(mobile) {
     assert.ok(await page.locator('.combat-bonus').isHidden());
     await details.tap();
     assert.ok(await page.locator('.combat-bonus').isVisible());
-    await details.tap();
   }
   for (const belt of [...BELTS, 'all']) {
     const button = belt === 'all' ? roadmap.getByRole('button', { name: /All belts/i })
@@ -442,7 +444,12 @@ async function checkPlayerOrder(mobile) {
     if (belt === 'purple' || belt === 'all') {
       const move = matches.find(item => item.id === (belt === 'purple' ? 'purple-darce' : 'hip-toss'));
       const open = page.getByRole('button', { name: `Open ${move.name} in Training`, exact: true });
-      if (mobile) await open.evaluate(node => node.scrollIntoView({ block: 'center' }));
+      // Make the full list scroll even on a desktop with a compact layout.
+      const viewport = page.viewportSize();
+      if (!mobile && belt === 'all') await page.setViewportSize({ width: 1120, height: 600 });
+      await open.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      const scrollY = await page.evaluate(() => window.scrollY);
+      if (belt === 'all') assert.ok(scrollY > 0, 'the full list is scrolled before opening Training');
       if (belt === 'all') {
         // Hit the rep meter, outside the label, to exercise the full row.
         const meter = await page.locator('.progress-row').filter({ has: open }).locator('.progress-bar').boundingBox();
@@ -461,7 +468,13 @@ async function checkPlayerOrder(mobile) {
       const box = await head.boundingBox();
       const bottom = mobile ? (await page.locator('.bottom-nav').boundingBox()).y : page.viewportSize().height;
       assert.ok(box.y >= 0 && box.y + box.height <= bottom, 'the selected lesson opens on screen');
-      await go('Insights');
+      if (mobile) await back.tap();
+      else await back.click();
+      await open.and(page.locator(':focus')).waitFor();
+      assert.equal(await selected.getAttribute('data-belt'), belt);
+      assert.ok(Math.abs(await page.evaluate(() => window.scrollY) - scrollY) <= 1, 'restored Insights scroll position');
+      if (mobile) assert.ok(await page.locator('.combat-bonus').isVisible(), 'rank details stay open');
+      if (!mobile && belt === 'all') await page.setViewportSize(viewport);
     }
   }
   await go('Arena');
