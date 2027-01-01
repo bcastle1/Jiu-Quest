@@ -19,7 +19,7 @@ await mkdir(dir, { recursive:true });
 // Called inside makeStage, in the same WebGL context. Red and green label
 // the two *identities*. Blue carries the stripe number. Leave the black
 // rank panel in the original film untouched between pieces of tape.
-function registerBelts(THREE, geometry, blocks, mesh, camera, scene, renderer, gl, canvas) {
+function registerBelts(THREE, geometry, blocks, mesh, camera, scene, renderer, gl, canvas, _crown, fitMat) {
   const tags = new Float32Array(geometry.attributes.position.count * 3);
   let offset = 0;
   for (const { name, bytes, vertices, actor } of blocks) {
@@ -38,6 +38,7 @@ function registerBelts(THREE, geometry, blocks, mesh, camera, scene, renderer, g
   geometry.setAttribute('filmTag', new THREE.BufferAttribute(tags, 3));
   const material = new THREE.MeshBasicMaterial({ vertexColors:true, toneMapped:false });
   material.onBeforeCompile = shader => {
+    fitMat(shader);
     shader.vertexShader = 'attribute vec3 filmTag;\n' +
       shader.vertexShader.replace('#include <color_vertex>', 'vColor.xyz = filmTag;');
   };

@@ -236,7 +236,16 @@ export async function loadShavedHead(look, request) {
   return geometry.applyMatrix4(headSpace);
 }
 
-function shadeNecks(mesh, blocks, skeleton) {
+// Match FArmbarClip::Pose after skinning. Ease the last 2 mm of travel
+// into the mat instead of cutting off a fingertip or flattening a hem.
+function fitMat(shader) {
+  shader.vertexShader = shader.vertexShader.replace('#include <skinning_vertex>', `
+    #include <skinning_vertex>
+    if (transformed.z < -2.8) transformed.z = -3.0 + .2 / (1.0 + 5.0 * (-2.8 - transformed.z));
+  `);
+}
+
+function shadeNecks(mesh, blocks, skeleton, film) {
   const head = [0, 1].map(() => new THREE.Matrix4());
   const tone = [0, 1].map(actor => blocks.find(b => b.actor === actor && b.skin)?.skin ?? new THREE.Color());
   mesh.onBeforeRender = (_, __, camera) => {
@@ -246,6 +255,7 @@ function shadeNecks(mesh, blocks, skeleton) {
     }
   };
   mesh.material.onBeforeCompile = shader => {
+    if (film) fitMat(shader);
     shader.uniforms.headSpace = { value: head };
     shader.uniforms.skinTone = { value: tone };
     shader.vertexShader = 'attribute float neckRole; varying float vRole;\n' +
@@ -296,7 +306,11 @@ function makeStage(canvas, blocks, signal, format = 'film') {
   const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.86 }));
   const skeleton = new THREE.Skeleton(Array.from({length:136}, () => new THREE.Bone()));
   mesh.bind(skeleton, new THREE.Matrix4());
-  shadeNecks(mesh, blocks, skeleton);
+  shadeNecks(mesh, blocks, skeleton, format === 'film');
+  if (format === 'film') {
+    mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    mesh.customDepthMaterial.onBeforeCompile = fitMat;
+  }
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = true;
   scene.add(mesh, mat, sky, sun, sun.target, rim);
@@ -336,6 +350,7 @@ function makeStage(canvas, blocks, signal, format = 'film') {
   }
   signal.addEventListener('abort', () => {
     for (const obj of [mesh, mat]) { obj.geometry.dispose(); obj.material.dispose(); }
+    mesh.customDepthMaterial?.dispose();
     skeleton.dispose();
     sun.shadow.dispose();
     renderer.dispose();

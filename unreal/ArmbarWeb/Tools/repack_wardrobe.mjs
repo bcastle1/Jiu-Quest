@@ -48,6 +48,25 @@ export function shave(data) {
   return data;
 }
 
+// The Full 3D timeline occupies up to 66 px of a 490 px high display.
+// Give the lower player's hair room during the triangle finish. Start from
+// the shared film track each time so another stage cannot add zoom twice.
+export function viewerTake(slug) {
+  const file = assets['take-' + slug];
+  assert.ok(file, 'Unregistered technique ' + slug);
+  const take = gunzipSync(readFileSync(new URL('../../../public/assets/study-cast/' + file, import.meta.url)));
+  const frames = take.readUInt32LE(8);
+  assert.equal(take.readUInt32LE(4), 2);
+  assert.equal(take.length, 104 + frames * (16 + 134 * 48));
+  if (slug === 'triangle-choke') {
+    for (let f = 0; f < frames; f++) {
+      const radius = 104 + f * 16 + 12;
+      take.writeFloatLE(take.readFloatLE(radius) * 1.04, radius);
+    }
+  }
+  return take;
+}
+
 export function viewerWardrobe(output) {
   const folder = mkdtempSync(join(tmpdir(), 'JQWardrobe-'));
   const executable = join(process.env.UE_ROOT || join(homedir(), 'Epic Games/UE_5.9'), 'Engine/Binaries/Win64/UnrealPak.exe');
@@ -65,6 +84,13 @@ export function viewerWardrobe(output) {
   for (const key of files(base)) expected.set(key, join(base, key));
   const edits = new Map();
   for (const [key, path] of expected) {
+    const take = /^ArmbarWeb\/Content\/Playback\/([a-z0-9-]+)\.take$/.exec(key);
+    if (take) {
+      const data = viewerTake(take[1]);
+      assert.ok(readFileSync(path).subarray(0, 104).equals(data.subarray(0, 104)), key);
+      writeFileSync(path, data);
+      continue;
+    }
     if (!key.startsWith(wardrobe)) continue;
     const name = key.slice(wardrobe.length);
     if (/^(face|beard)-shaved-/.test(name)) continue;

@@ -8,19 +8,19 @@
     "take": "take-double-leg-takedown-b8500d0d9bac.gz.bin"
   },
   "americana-armlock-fighter": {
-    "digest": "6f07074239f7",
-    "take": "take-americana-armlock-2b45707f7868.gz.bin"
+    "digest": "e9a2e13be7fd",
+    "take": "take-americana-armlock-f385ae149361.gz.bin"
   },
   "americana-armlock-opponent": {
-    "digest": "bff1387bdcdf",
-    "take": "take-americana-armlock-2b45707f7868.gz.bin"
+    "digest": "2af8d6e24652",
+    "take": "take-americana-armlock-f385ae149361.gz.bin"
   },
   "double-ankle-sweep-fighter": {
-    "digest": "27d8c252f3f4",
+    "digest": "936fe40c4a2e",
     "take": "take-double-ankle-sweep-804ee62f53f9.gz.bin"
   },
   "double-ankle-sweep-opponent": {
-    "digest": "8510450263d1",
+    "digest": "d1194ca460a0",
     "take": "take-double-ankle-sweep-804ee62f53f9.gz.bin"
   },
   "elbow-escape-fish-hook-fighter": {
@@ -48,19 +48,19 @@
     "take": "take-guillotine-choke-0d47747858a8.gz.bin"
   },
   "guillotine-defense-fighter": {
-    "digest": "b75c5efaf54e",
+    "digest": "1fe328f3ac59",
     "take": "take-guillotine-defense-8fc3ddba77f9.gz.bin"
   },
   "guillotine-defense-opponent": {
-    "digest": "a03b4d434c21",
+    "digest": "77c1331e4285",
     "take": "take-guillotine-defense-8fc3ddba77f9.gz.bin"
   },
   "headlock-escape-2-fighter": {
-    "digest": "2a52c3e47fff",
+    "digest": "2f37fbd3012f",
     "take": "take-headlock-escape-2-ed2e2f6e74d1.gz.bin"
   },
   "headlock-escape-2-opponent": {
-    "digest": "b14597ab41df",
+    "digest": "2609871c60e3",
     "take": "take-headlock-escape-2-ed2e2f6e74d1.gz.bin"
   },
   "hip-toss-fighter": {
@@ -88,76 +88,76 @@
     "take": "take-kimura-guard-4889cd65b5fc.gz.bin"
   },
   "purple-omoplata-fighter": {
-    "digest": "5f7e33b604eb",
-    "take": "take-purple-omoplata-1312b3a2cc9d.gz.bin"
+    "digest": "35a9823de929",
+    "take": "take-purple-omoplata-6c84c4f9eb22.gz.bin"
   },
   "purple-omoplata-opponent": {
-    "digest": "d1afbbdc46ab",
-    "take": "take-purple-omoplata-1312b3a2cc9d.gz.bin"
+    "digest": "0aca68301be5",
+    "take": "take-purple-omoplata-6c84c4f9eb22.gz.bin"
   },
   "rear-naked-choke-fighter": {
-    "digest": "6d9de15f41e7",
-    "take": "take-rear-naked-choke-6058a79bf8ed.gz.bin"
+    "digest": "1ade0ea82a68",
+    "take": "take-rear-naked-choke-95eb69c09d80.gz.bin"
   },
   "rear-naked-choke-opponent": {
-    "digest": "d04284a9e281",
-    "take": "take-rear-naked-choke-6058a79bf8ed.gz.bin"
+    "digest": "462ec7059938",
+    "take": "take-rear-naked-choke-95eb69c09d80.gz.bin"
   },
   "rear-takedown-fighter": {
-    "digest": "51d65f5f1f3f",
-    "take": "take-rear-takedown-7ce3b7b66c95.gz.bin"
+    "digest": "84eb7356217f",
+    "take": "take-rear-takedown-dbd6769862c7.gz.bin"
   },
   "rear-takedown-opponent": {
-    "digest": "a2d128d7b438",
-    "take": "take-rear-takedown-7ce3b7b66c95.gz.bin"
+    "digest": "8349b292b478",
+    "take": "take-rear-takedown-dbd6769862c7.gz.bin"
   },
   "standing-headlock-defense-fighter": {
-    "digest": "c553c531ae35",
-    "take": "take-standing-headlock-defense-eac3ce820e48.gz.bin"
+    "digest": "8467815b275e",
+    "take": "take-standing-headlock-defense-8da53fb62d13.gz.bin"
   },
   "standing-headlock-defense-opponent": {
-    "digest": "576ab20d167c",
-    "take": "take-standing-headlock-defense-eac3ce820e48.gz.bin"
+    "digest": "9b1d04cf746c",
+    "take": "take-standing-headlock-defense-8da53fb62d13.gz.bin"
   },
   "straight-armlock-guard-fighter": {
-    "digest": "ccfd34573603",
+    "digest": "de82fdec8d63",
     "take": "take-straight-armlock-guard-19d093967d44.gz.bin"
   },
   "straight-armlock-guard-opponent": {
-    "digest": "83eefbabf210",
+    "digest": "5dfc3b905361",
     "take": "take-straight-armlock-guard-19d093967d44.gz.bin"
   },
   "trap-roll-escape-fighter": {
-    "digest": "0405afe4f2be",
-    "take": "take-trap-roll-escape-a7654998688b.gz.bin"
+    "digest": "0039256d425c",
+    "take": "take-trap-roll-escape-9719949f32e3.gz.bin"
   },
   "trap-roll-escape-opponent": {
-    "digest": "847e61fd8d41",
-    "take": "take-trap-roll-escape-a7654998688b.gz.bin"
+    "digest": "ae42140e9aef",
+    "take": "take-trap-roll-escape-9719949f32e3.gz.bin"
   },
   "trap-roll-punch-block-fighter": {
-    "digest": "a434684d10fc",
-    "take": "take-trap-roll-punch-block-dbfe08a5d3db.gz.bin"
+    "digest": "6f33d2609d40",
+    "take": "take-trap-roll-punch-block-8656c8734d4c.gz.bin"
   },
   "trap-roll-punch-block-opponent": {
-    "digest": "6e8314db4329",
-    "take": "take-trap-roll-punch-block-dbfe08a5d3db.gz.bin"
+    "digest": "d988496c29f6",
+    "take": "take-trap-roll-punch-block-8656c8734d4c.gz.bin"
   },
   "triangle-choke-fighter": {
-    "digest": "db7832b9ff42",
-    "take": "take-triangle-choke-c52fd6447b43.gz.bin"
+    "digest": "983fd2380183",
+    "take": "take-triangle-choke-cb87ba3add23.gz.bin"
   },
   "triangle-choke-opponent": {
-    "digest": "4e5e606c4ede",
-    "take": "take-triangle-choke-c52fd6447b43.gz.bin"
+    "digest": "84107ba64e3d",
+    "take": "take-triangle-choke-cb87ba3add23.gz.bin"
   },
   "straight-armlock-mount-fighter": {
-    "digest": "9d7d09b22799",
-    "take": "take-straight-armlock-mount-36294a327b72.gz.bin"
+    "digest": "7fae541c7a97",
+    "take": "take-straight-armlock-mount-7e5ed7e000ad.gz.bin"
   },
   "straight-armlock-mount-opponent": {
-    "digest": "b8971d4bddcd",
-    "take": "take-straight-armlock-mount-36294a327b72.gz.bin"
+    "digest": "502ec51159d7",
+    "take": "take-straight-armlock-mount-7e5ed7e000ad.gz.bin"
   },
   "film-fighter": {
     "digest": "b5d3819b195c",

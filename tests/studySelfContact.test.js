@@ -2,8 +2,37 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { wristContacts } from '../src/unreal/wristVolume.js';
-import { sleeveContacts } from '../src/unreal/sleeveBend.js';
-import { crosses, load, mesh } from './helpers/studySurface.js';
+import { sleeveContacts, sleevePanels } from '../src/unreal/sleeveBend.js';
+import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
+import { crosses, geometry, load, mesh } from './helpers/studySurface.js';
+
+test('both athletes keep their heels and sleeves outside their own trousers in every frame', () => {
+  const table = readFileSync(new URL('../unreal/ArmbarWeb/Source/ArmbarWeb/SleeveContacts.inl', import.meta.url), 'utf8');
+  const pants = mesh('pants');
+  // Stay below the 15 cm trouser rim to omit the skin inside the lining.
+  const feet = mesh('body', { select: (x, y, z) => z < 13.25 });
+  // Follow both sleeves to their shoulder seams. The jacket skirt is
+  // supposed to overlap the trousers and can be wider than the shoulders.
+  const { count: vertices, v, indices } = geometry('jacket');
+  const rest = new Float32Array(3*vertices);
+  for (let i = 0; i < vertices; i++) rest.set(v.subarray(13*i, 13*i+3), 3*i);
+  const panel = sleevePanels(rest, indices);
+  const sleeves = mesh('jacket', { drape: true, select: (x, y, z, i) => panel[indices[i]] });
+  for (const id of Object.keys(assets).filter(key => key.startsWith('take-'))) {
+    const data = load(id), count = data.readUInt32LE(8);
+    const poses = new Float32Array(data.buffer, data.byteOffset + 104 + count*16, count*134*12);
+    const pressure = sleeveContacts(table, id.slice(5));
+    for (let f = 0; f < count; f++) for (const actor of [0, 1]) {
+      const pose = poses.subarray((f*134 + actor*65)*12);
+      const label = `${id} frame ${f} actor ${actor}`;
+      pants.skin(pose);
+      feet.skin(pose);
+      sleeves.skin(pose, pressure[f]?.[actor]);
+      assert.ok(!crosses(feet, pants), label + ' foot crossed trousers');
+      assert.ok(!crosses(sleeves, pants), label + ' sleeve crossed trousers');
+    }
+  }
+});
 
 test('folded arms and fingers clear the wearer’s head, gi and limbs in close contact', () => {
   const table = readFileSync(new URL('../unreal/ArmbarWeb/Source/ArmbarWeb/SleeveContacts.inl', import.meta.url), 'utf8');
