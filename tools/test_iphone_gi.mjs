@@ -20,8 +20,18 @@ try {
   await page.getByRole('button', { name: 'Profile', exact: true }).tap();
   const picker = page.locator('.gi-colors');
   await picker.locator('.gi-colors-athlete.is-ready').waitFor();
-  for (const [width, height] of [[320, 568], [390, 844], [430, 932], [844, 390]]) {
+  // A 320px window with a 15px scrollbar leaves 305px for the page.
+  for (const [width, height] of [[305, 568], [320, 568], [390, 844], [430, 932], [844, 390]]) {
     await page.setViewportSize({ width, height });
+    const hair = await page.getByRole('group', { name: 'Hair color' }).evaluate(group => {
+      const label = group.querySelector('span').getBoundingClientRect();
+      return [...group.querySelectorAll(':scope > div > button')].map(dot => {
+        const rect = dot.getBoundingClientRect();
+        return rect.width >= 44 && rect.height >= 44 && rect.right <= innerWidth &&
+          Math.abs(rect.y + rect.height / 2 - label.y - label.height / 2) < 1;
+      });
+    });
+    assert.deepEqual(hair, [true, true, true, true], `Hair Color stays inline at ${width}px`);
     await picker.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     // The page itself can hide overflow even when the buttons are cut in half.
     const clipped = await picker.locator('button').evaluateAll(buttons => buttons.filter(button => {
