@@ -13,6 +13,7 @@ import numpy as np
 
 from library_motion import Athlete, Rig, mv, smooth, turn, unit
 from pack_armbar import Armbar, AXES, ROOT
+from render_storage import prepare_output
 
 
 REPORTS = {
@@ -389,7 +390,7 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT/"Local/stances")
     args = parser.parse_args()
     rig = Rig(Armbar(args.asset))
-    args.output.mkdir(parents=True, exist_ok=True)
+    prepare_output(args.output, dedicated=args.output == ROOT / "Local/stances")
     for name in COUNT:
         actor = Stance(rig, name, *pose_tracks(args.reference, name))
         result = actor.finish()

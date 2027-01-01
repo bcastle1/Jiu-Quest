@@ -84,6 +84,9 @@ def track_athletes(source: Path, output_dir: Path, checkpoint: Path, model_confi
     output_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="jq-sam-", dir=output_dir.parent) as temporary:
         temporary = Path(temporary)
+        if __package__:
+            from . import prepare_job_storage
+            prepare_job_storage(temporary)
         frames, masks = temporary / "frames", temporary / "masks"
         frames.mkdir()
         masks.mkdir()

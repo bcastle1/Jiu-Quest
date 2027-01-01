@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import assets from '../../../src/unreal/studyAssets.json' with { type: 'json' };
 import { pairedStudies } from '../../../src/data/rotoEdge.js';
+import { prepareOutputDirectory } from '../../../tools/output_storage.mjs';
 import { shave } from './repack_wardrobe.mjs';
 import { createShavedFrames, encodeShavedFilm } from './shaved_capture.mjs';
 
@@ -24,6 +25,7 @@ const project = join(output, 'ArmbarWeb');
 const content = join(project, 'Content/Playback');
 const videos = join(output, 'videos');
 mkdirSync(output);
+prepareOutputDirectory(output);
 mkdirSync(videos);
 const raw = createShavedFrames(project);
 mkdirSync(join(content, 'Wardrobe'), { recursive: true });

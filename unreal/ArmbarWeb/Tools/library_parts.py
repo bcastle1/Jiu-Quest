@@ -17,6 +17,7 @@ from jacket_back import smooth_jacket
 from library_heads import SKIN_MIDTONE, finish_skin, head_parts
 from library_style import _block, _head, _patch
 from pack_armbar import ROOT, VERTEX
+from render_storage import prepare_output
 
 DIR = ROOT / "Content/Playback/Wardrobe"
 PUBLIC = ROOT.parents[1] / "public/assets/study-cast"
@@ -116,7 +117,7 @@ def fit_rank_panel(v, tri):
 
 
 def build_wardrobe(rig, inventory, *, grip_surfaces=None):
-    DIR.mkdir(parents=True, exist_ok=True)
+    prepare_output(DIR, dedicated=True)
     PUBLIC.mkdir(parents=True, exist_ok=True)
     stage = []
     reserved = [slot for chain in ARMS + LEGS for slot in chain[1:-1]]

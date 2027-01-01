@@ -5,6 +5,7 @@ import os
 import subprocess
 import time
 from pathlib import Path
+from . import prepare_job_storage
 from .config import admitted, under
 
 
@@ -106,6 +107,8 @@ def run_step(store, cfg):
         return {'id': job['id'], 'state': 'outcome_unknown', 'action': 'operator_reconciliation_required_no_resubmission'}
     folder = store.root / 'outputs' / job['id']
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    # FFmpeg edits, lesson scratch folders and new exports inherit this job's storage.
+    prepare_job_storage(folder)
     output = folder / 'lesson.mp4'
     spec = job['spec']
     phase = 'start'

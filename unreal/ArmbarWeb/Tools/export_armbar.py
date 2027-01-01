@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 
 import numpy as np
+from render_storage import prepare_output
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -83,7 +84,7 @@ def main():
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             parser.error(f"Expected the corrected Maya scene and the verified athlete model. Check {path}")
     output = Path(__file__).resolve().parents[1] / "Local/armbar.glb"
-    output.parent.mkdir(exist_ok=True)
+    prepare_output(output.parent, dedicated=True)
     opening.FRAMES = FRAMES
     opening.standalone.initialize(name="python")
     try:

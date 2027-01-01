@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from render_storage import prepare_output
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -165,7 +166,7 @@ def main():
     vertices, indices = asset.geometry()
     palette = asset.palette()
     output = ROOT / "Content/Playback/armbar.bin"
-    output.parent.mkdir(parents=True, exist_ok=True)
+    prepare_output(output.parent, dedicated=True)
     with output.open("wb") as stream:
         stream.write(struct.pack("<4sIIfIII", b"JQAB", 1, FRAMES, FPS,
                                  len(vertices), len(indices), palette.shape[1]))

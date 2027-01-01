@@ -10,6 +10,7 @@ if ($jqListener.Count -ne 1 -or $jqListener[0].LocalAddress -ne '127.0.0.1') { t
 $jqProject=Join-Path $jqRoot 'unreal/JiuQuestCharacters/JiuQuestCharacters.uproject'
 $jqScript=Join-Path $jqRoot 'unreal/JiuQuestCharacters/Content/Python/local_app_preview.py'
 $jqOut=Join-Path $jqRoot 'tmp/unreal-local-app'
+& (Join-Path $PSScriptRoot 'prepare_output_storage.ps1') -Mode Characters
 New-Item -ItemType Directory -Path $jqOut -Force | Out-Null
 $jqLog=Join-Path $jqOut ('preview-'+[DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')+'.log')
 $jqArgs=@(('"'+$jqProject+'"'),('-ExecutePythonScript="'+$jqScript+'"'),'-unattended','-nop4','-nosplash',('-abslog="'+$jqLog+'"'),

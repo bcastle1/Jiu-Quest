@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -34,6 +35,57 @@ class RenderStorageTests(unittest.TestCase):
         self.stage.mkdir()
         self.dest = root / "public/assets/unreal-studies"
         self.dest.mkdir(parents=True)
+
+    def test_output_compression_is_limited_to_new_or_dedicated_folders(self):
+        shared = storage.ROOT / "scratch"
+        shared.mkdir()
+        prior = shared / "work-in-progress.take"
+        prior.write_bytes(b"ongoing")
+        playback = storage.PROJECT / "Content/Playback"
+        playback.mkdir(parents=True)
+        with patch.object(storage, "_compress") as compact:
+            storage.prepare_output(shared)
+            storage.prepare_output(self.dest, dedicated=True)
+            storage.prepare_output(storage.ROOT / "src/new", dedicated=True)
+            storage.prepare_output(storage.PROJECT, dedicated=True)
+            compact.assert_not_called()
+            for path, private in [(playback, True), (shared / "new-job", False)]:
+                storage.prepare_output(path, dedicated=private)
+                if not getattr(path.stat(), "st_file_attributes", 0) & 0x800:
+                    compact.assert_called_once_with(path)
+                compact.reset_mock()
+            with self.assertRaises(ValueError):
+                storage.prepare_output(shared / "../outside")
+        self.assertEqual(prior.read_bytes(), b"ongoing")
+
+    def test_linked_output_ancestor_is_rejected_before_creation(self):
+        link = storage.ROOT / "alias"
+        link.mkdir()
+        # Simulate a Windows junction even where creating actual links requires elevation.
+        lstat = Path.lstat
+        def inspect(path):
+            info = lstat(path)
+            if path == link:
+                return SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400)
+            return info
+
+        with patch.object(Path, "lstat", inspect), patch.object(storage, "_compress") as compact:
+            with self.assertRaises(ValueError):
+                storage.prepare_output(link / "new")
+            compact.assert_not_called()
+        self.assertFalse((link / "new").exists())
+
+    @unittest.skipUnless(os.name == "nt", "Windows NTFS compression")
+    def test_staging_and_private_playback_inherit_compression_without_rewriting_data(self):
+        if not self.job.stat().st_file_attributes & 0x800:
+            self.skipTest("Volume does not provide directory compression")
+        data = b"private frames" * 65536
+        playback = storage.PROJECT / "Content/Playback"
+        storage.prepare_output(playback, dedicated=True)
+        for path in [self.stage / "film.mp4", playback / "sample.take"]:
+            path.write_bytes(data)
+            self.assertTrue(path.stat().st_file_attributes & 0x800)
+            self.assertEqual(sha(path.read_bytes()), sha(data))
 
     def test_only_verified_copies_in_this_batch_can_be_retired(self):
         old_job = storage.create_job()

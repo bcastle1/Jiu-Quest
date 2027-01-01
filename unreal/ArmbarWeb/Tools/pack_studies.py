@@ -5,6 +5,7 @@ import struct
 import numpy as np
 from gi_bends import ARMS, LEGS, cloth_rotations, compress_on_mat, fit_posted_hands
 from pack_armbar import AXES, FPS, ROOT, Armbar
+from render_storage import prepare_output
 from rotoedge import MOUNT, study_index
 from technique_cuffs import fit_cuff_contacts, fit_limb_pivots, share_wrist_twist
 from technique_neck import fit_necks
@@ -115,6 +116,7 @@ def main():
         if not path.is_file():
             raise FileNotFoundError(path)
     rig = Armbar(ROOT / "Local/armbar.glb")
+    prepare_output(DATA, dedicated=True)
     inventory = {}
     grip_surfaces = {}
     samples, jacket, faces, pants = build_wardrobe(rig, inventory, grip_surfaces=grip_surfaces)

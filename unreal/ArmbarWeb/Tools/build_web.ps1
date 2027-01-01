@@ -34,6 +34,15 @@ function Invoke-ArmbarBuildStep([string]$FilePath, [string[]]$Arguments) {
 }
 Invoke-ArmbarBuildStep $uat @('Turnkey', '-command=VerifySdk', '-platform=Wasm', '-unattended')
 if ($VerifyOnly) { return }
+$storage = Join-Path (Split-Path -Parent (Split-Path -Parent $projectFolder)) 'tools\prepare_output_storage.ps1'
+if (Test-Path -LiteralPath $storage -PathType Leaf) {
+    & $storage -Mode Armbar
+    if (!$CompileOnly) {
+        # A caller may supply a shared parent. Only the generated Wasm subtree belongs to us.
+        $archive = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
+        & $storage -Mode Output -Directory (Join-Path $archive 'Wasm')
+    }
+}
 if (!$SkipEditorBuild) {
     Invoke-ArmbarBuildStep "$batch\Build.bat" @('ArmbarWebEditor', 'Win64', 'Development',
         "-Project=$project", '-NoHotReloadFromIDE', '-WaitMutex', '-MaxParallelActions=4')

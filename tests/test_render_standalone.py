@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import sys
 import tempfile
+from types import ModuleType
 import unittest
 from unittest.mock import patch
 
@@ -30,6 +31,44 @@ class StandaloneTests(unittest.TestCase):
         self.head = self.enterContext(patch.object(storage, "github_main", return_value="a"*40))
         self.proof = self.enterContext(patch.object(storage, "published_digest",
                                                    return_value=hashlib.sha256(b"saved").digest()))
+
+    def test_older_storage_module_does_not_shadow_the_maintained_guard(self):
+        legacy = ModuleType("render_storage")
+        legacy.__file__ = str(self.root / "old.py")
+        with patch.dict(sys.modules, {"render_storage": legacy}):
+            current = guard._load("standalone_guard")
+            self.assertEqual(Path(current.storage.__file__), guard.tools() / "render_storage.py")
+            current.write(self.raw, b"private")
+            self.assertEqual(self.raw.read_bytes(), b"private")
+
+    @unittest.skipUnless(os.name == "nt", "Windows NTFS compression")
+    def test_compress_new_private_file_only_and_leave_shared_folder_alone(self):
+        if not storage.create_job().stat().st_file_attributes & 0x800:
+            self.skipTest("Volume does not provide NTFS compression")
+        original = self.root.stat().st_file_attributes & 0x800
+        path = self.root / "test.part"
+        data = b"unpublished geometry" * 32768
+        guard.write(path, data)
+        self.assertTrue(path.stat().st_file_attributes & 0x800)
+        self.assertEqual(self.root.stat().st_file_attributes & 0x800, original)
+        self.assertEqual(path.read_bytes(), data)
+        with patch.object(storage, "compress_new") as compact:
+            guard.write(path, data)
+            with self.assertRaises(FileExistsError):
+                guard.write(path, b"replacement")
+            compact.assert_not_called()
+
+    @unittest.skipUnless(os.name == "nt", "Windows handle semantics")
+    def test_new_output_shared_before_first_write_is_skipped(self):
+        path = self.root / "work.take"
+        alias = self.root / "alias.take"
+        with path.open("x+b") as stream:
+            alias.hardlink_to(path)
+            with patch("ctypes.WinDLL") as kernel:
+                storage.compress_new(stream)
+                kernel.assert_not_called()
+            stream.write(b"private")
+        self.assertEqual(alias.read_bytes(), b"private")
 
     def test_never_truncate_existing_private_output_or_partial_frame(self):
         self.raw.write_bytes(b"work")

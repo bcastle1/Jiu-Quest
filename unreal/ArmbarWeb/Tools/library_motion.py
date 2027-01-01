@@ -14,6 +14,7 @@ import numpy as np
 
 from library_motion_fbx import extract, proper_rotation
 from pack_armbar import AXES, ROOT, Armbar
+from render_storage import prepare_output
 from rotoedge import archive_pairs, merge_takes
 
 DIGITS = ("thumb", "index", "middle", "ring", "pinky")
@@ -441,7 +442,7 @@ def main():
     pairs = sorted(archive_pairs(args.archives))
     if not pairs:
         parser.error("No registered pairs found. Check the delivery folders in rotoedge.json.")
-    args.output.mkdir(parents=True, exist_ok=True)
+    prepare_output(args.output, dedicated=args.output == ROOT / "Local/motions")
     # A revision ZIP may contain just one pair. Keep the other private bakes.
     path = args.output / "index.json"
     previous = json.loads(path.read_text(encoding="utf8")) if path.exists() else []
