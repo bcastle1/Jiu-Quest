@@ -773,6 +773,7 @@ test('a technique clip tells its parent once, after it has handed over to its fa
     '../unreal/techniqueClips.js': asModule(`export { UNREAL_CLIP_LOOK } from ${JSON.stringify(repoModule('src/unreal/techniqueClips.js'))};\nexport const unrealClipViews = (...args) => globalThis.__clipViews(...args);`),
     '../unreal/gameplayClips.js': asModule(`export { STRAIGHT_ARM_LOCK_CLIP_ID } from ${JSON.stringify(repoModule('src/unreal/gameplayClips.js'))}; export const gameplayClipViews = (...args) => globalThis.__clipViews(...args);`),
     './OpeningOrbitDialog.jsx': standInComponent('OpeningOrbitDialog'),
+    './DownloadConfirmation.jsx': standInComponent('DownloadConfirmation'),
     './StandingPair.jsx': standInComponent('PersonalizedStance'),
     './TechniqueFaceCanvas.jsx': standInComponent('TechniqueFaceCanvas'),
     '../unreal/athleteBody.js': repoModule('src/unreal/athleteBody.js'),
