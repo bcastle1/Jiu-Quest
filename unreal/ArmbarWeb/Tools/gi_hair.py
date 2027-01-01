@@ -14,6 +14,7 @@ import clarabel
 import numpy as np
 from gi_contact import ARMS, LEGS, directions, unit
 from pack_armbar import ROOT, VERTEX
+from render_storage import prepare_output
 from scipy import sparse
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d
@@ -196,7 +197,7 @@ def contact_library():
     # This helper is only needed by the offline study baker.
     source = (ROOT / "Tools" / "hair_planes.cpp").resolve()
     build = ROOT / "Local" / "hair"
-    build.mkdir(exist_ok=True, parents=True)
+    prepare_output(build, dedicated=True)
     windows = os.name == "nt"
     target = build / ("hair_planes.dll" if windows else "hair_planes.so")
     if not target.exists() or target.stat().st_mtime_ns < source.stat().st_mtime_ns:

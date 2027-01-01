@@ -166,7 +166,8 @@ def _write_overlays(captions, titles, path):
 
 
 def _publish_output(rendered: Path, output: Path):
-    with rendered.open("rb") as stream:
+    # Windows requires write access for fsync. Open the private render without truncation.
+    with rendered.open("r+b" if os.name == "nt" else "rb") as stream:
         os.fsync(stream.fileno())
     os.link(rendered, output)
     if os.name == "posix":

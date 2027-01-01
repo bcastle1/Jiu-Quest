@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { pairedStudies } from '../src/data/rotoEdge.js';
 import { dojoSlugs, withFilmStage } from './film_registration.mjs';
+import { prepareOutputDirectory } from './output_storage.mjs';
 
 assert.ok(process.argv[2], 'Supply a private capture folder');
 const output = resolve(process.argv[2]);
@@ -17,7 +18,8 @@ const cast = [
   'original.shaved.none.lion.08090d.0.d99b71.17151a.f8fbff.f8fbff.d99b71',
   'tuya.shaved.none.phoenix.8b3ffc.0.b47a52.3b251b.112a58.112a58.b47a52',
 ];
-await mkdir(output, {recursive:true});
+// A resumed capture can point to an existing shared folder. Only mark a new destination.
+if (await mkdir(output, { recursive:true })) prepareOutputDirectory(output);
 
 async function film(page, name, take) {
   const { width, height, frames, fps } = take;

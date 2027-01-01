@@ -3,6 +3,11 @@
     "EngineAssociation": "5.9",
     "Category": "JiuQuest",
     "Description": "Local armbar playback and browser performance study.",
+    "PreBuildSteps": {
+        "Win64": [
+            "if exist \"$(ProjectDir)\\..\\..\\tools\\prepare_output_storage.ps1\" \"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NonInteractive -NoProfile -ExecutionPolicy RemoteSigned -File \"$(ProjectDir)\\..\\..\\tools\\prepare_output_storage.ps1\" -Mode Armbar || echo JiuQuest compression unavailable"
+        ]
+    },
     "Modules": [
         { "Name": "ArmbarWeb", "Type": "Runtime", "LoadingPhase": "Default" }
     ],

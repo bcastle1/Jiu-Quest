@@ -24,7 +24,7 @@ def editor_copy(folder=None):
     dest = Path(folder).absolute() if folder is not None else storage.create_job() / "Studio"
     _directory(dest.parent)
     dest.mkdir()
-    storage._compress(dest)
+    storage.prepare_output(dest, dedicated=True)
     for part in ("Binaries/Win64", "Config", "Source"):
         shutil.copytree(source / part, dest / part, ignore=shutil.ignore_patterns("*.pdb"))
     shutil.copy2(source / "ArmbarWeb.uproject", dest)
@@ -38,6 +38,11 @@ def _load(name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+# A legacy launcher may already have imported its own older render_storage.
+if Path(storage.__file__).resolve() != tools() / "render_storage.py":
+    storage = _load("render_storage")
 
 
 def _directory(folder):
@@ -68,7 +73,8 @@ def write(path, data):
         if _bytes(path) != payload:
             raise FileExistsError(f"Kept existing {path}. Choose a new job directory.")
         return
-    with path.open("xb") as stream:
+    with path.open("x+b") as stream:
+        storage.compress_new(stream)
         stream.write(payload)
 
 
@@ -119,7 +125,8 @@ def _check_capture(name, spec, source):
 
 def encode(name, spec, source, output_dir):
     raw = _check_capture(name, spec, source)
-    folder = _directory(output_dir)
+    folder = Path(output_dir).absolute()
+    storage.prepare_output(folder)
     for extension in (".mp4", ".webp"):
         if os.path.lexists(folder / (name + extension)):
             raise FileExistsError(f"Kept previous {name + extension}")
@@ -130,7 +137,7 @@ def encode(name, spec, source, output_dir):
 def bake(source, spec, output):
     raw = _check_capture(Path(source).stem, spec, source)
     output = Path(output).absolute()
-    _directory(output.parent)
+    storage.prepare_output(output.parent)
     if os.path.lexists(output):
         raise FileExistsError(f"Kept existing {output}")
     _load("build_study_skin_masks").bake(raw, spec, output)

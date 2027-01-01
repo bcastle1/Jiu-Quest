@@ -66,7 +66,19 @@ The final command uses a private Unreal capture to identify each fighter's visib
 
 ### Automatic render cleanup on Windows
 
-Use Python 3.11 or newer and rebuild ArmbarWebEditor for the native overwrite guard. The study, skin-mask and shaved-film tools request lossless NTFS compression for new captures. When compression is unavailable the files stay intact. Budget space for the uncompressed frames on each run.
+Use Python 3.11 or newer and rebuild ArmbarWebEditor for the native overwrite guard. On Windows the render and build commands enable transparent NTFS compression before writing new files. New subfolders inherit it. The browser receives the same bytes. No background service, site visit or cleanup schedule is needed.
+
+Coverage includes ArmbarWeb editor and Wasm builds, playback packs, private captures and staging, the character pilot, the local media worker, Unity build caches and restored player, Vite dist and named preview builds under tmp. Native editor builds use the Windows prebuild step. Only dedicated outputs are prepared. A shared custom destination or a separate copy of a tool may need its own dedicated output folder.
+
+To prepare the standard output folders in a Windows checkout, run this from the repository root.
+
+~~~powershell
+.\tools\prepare_output_storage.ps1 -Mode Workspace -Report
+~~~
+
+For an older standalone project, pass its absolute dedicated render or build folder with -Mode Output -Directory and -Report. Add -ExistingOnly to avoid creating a missing folder. Use a private generated directory. Keep original project files and shared parent folders outside the target.
+
+The helper marks directories, including existing generated subdirectories. It skips junctions and leaves existing files unchanged. Moving a file on the same volume can preserve its original compression setting. Already encoded media may save little space. If NTFS compression is unavailable, allow room for uncompressed output. Compression does not publish files or prove that they are backed up.
 
 The two Python tools print the private `Local/Render-*` folder for each run. After all outputs succeed, they compare the previous films, posters or masks with the exact paths on the live GitHub `bcastle1/Jiu-Quest` main branch. They use the locally available Git objects for that commit. They remove only matching MP4, WebP and PNG copies from this run after rechecking SHA-256 under an exclusive Windows file handle. No upload, commit or push happens during rendering.
 

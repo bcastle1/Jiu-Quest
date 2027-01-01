@@ -1,4 +1,4 @@
-"""Private render storage. Compress raw frames and reclaim only GitHub-backed copies."""
+"""Private render storage. Compress new outputs and reclaim only GitHub-backed copies."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def create_job() -> Path:
     local = checked_dir(PROJECT) / "Local"
     local.mkdir(exist_ok=True)
     job = Path(tempfile.mkdtemp(dir=checked_dir(local), prefix="Render-"))
-    _compress(job)
+    prepare_output(job, dedicated=True)
     return job
 
 
@@ -62,12 +62,67 @@ def _compress(path: Path):
         print(f"Compression unavailable. Keeping {path} ({type(error).__name__}).", flush=True)
 
 
+def prepare_output(folder: Path, *, dedicated=False):
+    """Compress future writes in a dedicated output directory or a fresh staging folder."""
+    folder = folder.absolute()
+    if ".." in folder.parts:
+        raise ValueError("Unexpected parent traversal")
+    # Validate the existing ancestor before creating any missing output directories.
+    parent = folder
+    while not os.path.lexists(parent) and parent != parent.parent:
+        parent = parent.parent
+    checked_dir(parent)
+    if parent != folder:
+        try:
+            folder.mkdir(parents=True)
+            dedicated = True
+        except FileExistsError:
+            pass
+        checked_dir(folder)
+    if not dedicated:  # A custom --output may point to a shared directory.
+        return
+    if (folder == folder.parent or folder in (Path.home(), ROOT, PROJECT)
+            or any(part.lower() in {".git", "src", "public"} for part in folder.parts)
+            or (os.name == "nt" and not re.fullmatch(r"[a-z]:", folder.drive, re.I))):
+        return
+    if not getattr(folder.stat(), "st_file_attributes", 0) & 0x800:
+        _compress(folder)
+
+
+def compress_new(stream):
+    """Set NTFS compression on the exact new file before its first write."""
+    if os.name != "nt" or "x" not in stream.mode:
+        return
+    import ctypes
+    from ctypes import wintypes
+    import msvcrt
+
+    try:
+        path = Path(stream.name).absolute()
+        checked_dir(path.parent)
+        info = regular(path)
+        actual = os.fstat(stream.fileno())
+        if (not os.path.samestat(info, actual) or actual.st_nlink != 1 or actual.st_size
+                or info.st_file_attributes & 0x800):
+            return
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        control = kernel.DeviceIoControl
+        control.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
+                            wintypes.LPVOID, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID]
+        control.restype = wintypes.BOOL
+        enable, returned = wintypes.WORD(1), wintypes.DWORD()
+        # FSCTL_SET_COMPRESSION, COMPRESSION_FORMAT_DEFAULT. Never reopen by path.
+        if not control(msvcrt.get_osfhandle(stream.fileno()), 0x9C040, ctypes.byref(enable),
+                       ctypes.sizeof(enable), None, 0, ctypes.byref(returned), None):
+            raise ctypes.WinError(ctypes.get_last_error())
+    except (OSError, ValueError) as error:
+        print(f"Compression unavailable for new output ({type(error).__name__}).", flush=True)
+
+
 def prepare_frames(folder: Path):
     if folder.name != "Films" or folder.parent.name != "Local":
         raise ValueError("Expected a Local/Films capture folder")
-    checked_dir(folder)
-    if not getattr(folder.stat(), "st_file_attributes", 0) & 0x800:
-        _compress(folder)
+    prepare_output(checked_dir(folder), dedicated=True)
 
 
 def compact_capture(source: Path, size: int):

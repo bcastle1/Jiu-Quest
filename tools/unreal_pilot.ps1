@@ -81,6 +81,7 @@ if ($Action -in @('Capture', 'Preview')) {
     }
 }
 
+& (Join-Path $PSScriptRoot 'prepare_output_storage.ps1') -Mode Characters
 Push-Location $jqRoot
 try {
     if ($Action -eq 'Import') {

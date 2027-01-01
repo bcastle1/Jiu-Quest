@@ -27,6 +27,7 @@ if ($version -notlike '6000.3.28f1*') {
     throw "This preview is pinned to Unity 6000.3.28f1; selected editor reports $version."
 }
 
+& (Join-Path $PSScriptRoot 'prepare_output_storage.ps1') -Mode Unity
 $logPath = Join-Path $evidencePath $(if ($TestOnly) { 'editmode.log' } else { 'web-build.log' })
 $arguments = @('-batchmode', '-nographics', '-projectPath', $projectPath, '-logFile', $logPath)
 if ($TestOnly) {

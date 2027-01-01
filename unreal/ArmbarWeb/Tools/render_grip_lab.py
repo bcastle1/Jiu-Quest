@@ -22,6 +22,7 @@ from library_motion import smooth, turn, unit
 from pack_armbar import FPS, ROOT, VERTEX, Armbar
 from PIL import Image
 from rear_takedown_grip import clasp
+from render_storage import prepare_output
 from scipy.spatial.transform import Rotation
 from source_holds import _rest
 from wrist_grip_lab import wrist_poses
@@ -344,6 +345,7 @@ def encode(renderer, rest, mesh, name, output):
     tag = name + "-grip"
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
+        prepare_output(folder, dedicated=True)
         cache = {}
         for f in range(111):
             # Each wrist reach and curl already has its own easing.
@@ -397,7 +399,7 @@ def main():
     parser.add_argument("--output", type=Path, default=ASSETS / "grips")
     parser.add_argument("--grip", action="append", choices=GRIPS, help="Render only this grip (repeatable)")
     args = parser.parse_args()
-    args.output.mkdir(exist_ok=True, parents=True)
+    prepare_output(args.output)
     rest = _rest(Armbar(ASSETS / "orbit/straight-arm-lock-opening.glb"))
     mesh = hand_mesh()
     renderer = create_renderer()

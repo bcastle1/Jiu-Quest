@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { prepareOutputDirectory } from './output_storage.mjs';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UNITY = 'unity/JiuQuestCombat';
@@ -173,6 +174,7 @@ export function restore(root = REPO) {
     if (path.resolve(output) !== path.resolve(root, 'public', 'unity')) fail('Player output escaped the repository.');
     fs.rmSync(output, { recursive: true });
   }
+  prepareOutputDirectory(output);
   for (const [name, bytes] of byPath) {
     const file = path.join(output, name);
     fs.mkdirSync(path.dirname(file), { recursive: true });

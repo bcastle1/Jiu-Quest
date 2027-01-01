@@ -240,6 +240,8 @@ class MediaEditIntegrationTests(unittest.TestCase):
         # it does not schedule a second render.
         self.assertEqual(self.store.start(key, spec)["id"], first["id"])
         artifact = self.store.root / "outputs" / first["id"] / "lesson.mp4"
+        if getattr(artifact.parent.stat(), "st_file_attributes", 0) & 0x800:
+            self.assertTrue(artifact.stat().st_file_attributes & 0x800)
         self.assertTrue(artifact.is_file())
         receipt = result["result"]
         self.assertEqual(receipt["sha256"], sha256(artifact))
