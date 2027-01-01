@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { isMoveVisible, samePositions, updateArenaEnd, updateArenaStarts, updateAvailability } from '../moveAvailability.js';
+import {
+  isMoveVisible, sameEndings, samePositions, updateArenaEnd, updateArenaEndsByStart, updateArenaStarts, updateAvailability,
+} from '../moveAvailability.js';
 import { arenaModes, arenaModeLabels, maxArenaSeconds, validArenaSeconds } from '../arenaModes.js';
 import {
   leaderboardSize, maxLeaderboardWeight, storedFighterLimit, validFighterLimit, validLeaderboardWeights,
@@ -25,11 +27,13 @@ export default function PublishMoves({ shared }) {
   const maxFightersPerAccount = storedFighterLimit(snapshot);
   const arenaStarts = snapshot?.arenaStarts ?? {};
   const arenaEnds = snapshot?.arenaEnds ?? {};
+  const arenaEndsByStart = snapshot?.arenaEndsByStart ?? {};
   const [draft, setDraft] = useState(null);
   const [status, setStatus] = useState('');
   const busy = status === 'saving' || status === 'loading';
   // A word-list save advances the shared version without touching this draft.
-  const source = JSON.stringify([snapshot?.availability, arenaStarts, arenaEnds, arenaSeconds, defaultArenaMode, leaderboardWeights, maxFightersPerAccount]);
+  const source = JSON.stringify([snapshot?.availability, arenaStarts, arenaEnds, arenaEndsByStart,
+    arenaSeconds, defaultArenaMode, leaderboardWeights, maxFightersPerAccount]);
   const conflict = status === 'conflict' || (draft && draft.source !== source);
   const unavailable = error || status === 'unavailable';
   const disabled = busy || !snapshot || unavailable || conflict;
@@ -48,7 +52,7 @@ export default function PublishMoves({ shared }) {
       else changes.delete(key);
       if (!changes.size) return null;
       const base = current ?? {
-        source, availability: snapshot.availability, arenaStarts, arenaEnds,
+        source, availability: snapshot.availability, arenaStarts, arenaEnds, arenaEndsByStart,
         arenaSeconds, defaultArenaMode, leaderboardWeights, maxFightersPerAccount,
       };
       return { ...base, ...update(base), changes };
@@ -60,12 +64,14 @@ export default function PublishMoves({ shared }) {
       base => ({ availability: updateAvailability(base.availability, move, surface, enabled) }));
   }
 
-  function editPositions(move, selected, end) {
+  function editPositions(move, selected, end, endings) {
     const changed = !samePositions(selected, arenaStarts[move.id] ?? move.starts)
-      || end !== (arenaEnds[move.id] ?? '');
+      || end !== (arenaEnds[move.id] ?? '')
+      || !sameEndings(endings, arenaEndsByStart[move.id]);
     updateDraft('positions:' + move.id, changed, base => ({
       arenaStarts: updateArenaStarts(base.arenaStarts, move, selected),
       arenaEnds: updateArenaEnd(base.arenaEnds, move, end),
+      arenaEndsByStart: updateArenaEndsByStart(base.arenaEndsByStart, move, selected, endings),
     }));
   }
 
@@ -94,7 +100,7 @@ export default function PublishMoves({ shared }) {
     try {
       await publish({
         version: snapshot.version, availability: draft.availability,
-        arenaStarts: draft.arenaStarts, arenaEnds: draft.arenaEnds,
+        arenaStarts: draft.arenaStarts, arenaEnds: draft.arenaEnds, arenaEndsByStart: draft.arenaEndsByStart,
         arenaSeconds: times, defaultArenaMode: draft.defaultArenaMode, leaderboardWeights: weights,
         maxFightersPerAccount: limit,
       });
@@ -183,6 +189,7 @@ export default function PublishMoves({ shared }) {
       {controls}
       <MoveAvailability availability={draft?.availability ?? snapshot?.availability ?? {}}
         arenaStarts={draft?.arenaStarts ?? arenaStarts} arenaEnds={draft?.arenaEnds ?? arenaEnds}
+        arenaEndsByStart={draft?.arenaEndsByStart ?? arenaEndsByStart}
         onPositionsChange={editPositions}
         onChange={edit} disabled={disabled} draft={Boolean(draft)} />
     </section>

@@ -4,7 +4,7 @@ import { verifyAdminCode } from './adminCode.js';
 import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from './arenaModes.js';
 import { defaultLeaderboardWeights, storedLeaderboardWeights } from './leaderboardWeights.js';
 import { normalizeRivals } from './rivals.js';
-import { validArenaEnd } from './moveAvailability.js';
+import { validArenaEnd, validEndingsByStart } from './moveAvailability.js';
 
 const live = ['jiuquest.com', 'www.jiuquest.com'].includes(window.location.hostname);
 const endpoint = live ? 'https://jiuquest-settings.vercel.app/api/move-availability'
@@ -45,6 +45,9 @@ function checkedSettings(snapshot) {
   const ends = snapshot.arenaEnds;
   if (ends !== undefined && (!ends || typeof ends !== 'object' || Array.isArray(ends)
       || !Object.values(ends).every(validArenaEnd))) return null;
+  const byStart = snapshot.arenaEndsByStart;
+  if (byStart !== undefined && (!byStart || typeof byStart !== 'object' || Array.isArray(byStart)
+      || !Object.values(byStart).every(validEndingsByStart))) return null;
   if (snapshot.rivals === undefined && snapshot.rivalVersion === undefined) return snapshot;
   if (!Number.isSafeInteger(snapshot.rivalVersion) || snapshot.rivalVersion < 0) return null;
   const rivals = normalizeRivals(snapshot.rivals, createNameFilter(storedBlockedWords(snapshot)));

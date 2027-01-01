@@ -22,7 +22,8 @@ function AnimationBadge({ move }) {
   );
 }
 
-export default function MoveAvailability({ availability, arenaStarts = {}, arenaEnds = {}, onChange, onPositionsChange, disabled, draft }) {
+export default function MoveAvailability({ availability, arenaStarts = {}, arenaEnds = {}, arenaEndsByStart = {},
+  onChange, onPositionsChange, disabled, draft }) {
   const map = useRef(null);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
@@ -39,13 +40,14 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
 
   return (
     <>
-      <ArenaMap ref={map} availability={availability} arenaStarts={arenaStarts} arenaEnds={arenaEnds} draft={draft} />
+      <ArenaMap ref={map} availability={availability} arenaStarts={arenaStarts} arenaEnds={arenaEnds}
+        arenaEndsByStart={arenaEndsByStart} draft={draft} />
       <div>
         <div className="availability-heading">
           <h2 id="move-availability-title">Move availability</h2>
           <span><strong>{animatedMoves.length} with animation</strong> · {otherMoves.length} without</span>
         </div>
-        <p>Moves with Training films are on by default in all three areas. The standing punch is on by default only in Arena. Use Positions to choose where each Arena move starts and ends for both fighters.</p>
+        <p>Moves with Training films are on by default in all three areas. The standing punch is on by default only in Arena. Use Positions to choose where each move starts and set a different ending for each start. These rules apply to both fighters.</p>
       </div>
       <div className="availability-filters">
         <label>
@@ -97,7 +99,8 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
                         <span id={`position-count-${move.id}`}>
                           <b>{(arenaStarts[move.id] ?? move.starts).length}</b>
                           {arenaStarts[move.id] && <strong>Custom starts</strong>}
-                          {arenaEnds[move.id] && <strong>Ends · {endingLabel(arenaEnds[move.id])}</strong>}
+                          {arenaEnds[move.id] && <strong>Default · {endingLabel(arenaEnds[move.id])}</strong>}
+                          {arenaEndsByStart[move.id] && <strong>Endings by start</strong>}
                         </span>
                       </button>
                     </div>
@@ -126,7 +129,7 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
       </div>
       {editing && (
         <ArenaPositionEditor move={editing.move} starts={arenaStarts[editing.move.id] ?? editing.move.starts}
-          end={arenaEnds[editing.move.id]}
+          end={arenaEnds[editing.move.id]} endsByStart={arenaEndsByStart[editing.move.id]}
           enabled={isMoveVisible(availability, editing.move, 'arena')} disabled={disabled}
           onApply={onPositionsChange} onClose={() => { setEditing(null); editing.trigger.focus(); }} />
       )}

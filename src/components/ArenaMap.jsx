@@ -9,7 +9,7 @@ import '../game/arenaMap.css';
 const alphabetic = [...allMoves].sort((a, b) => a.name.localeCompare(b.name));
 const opening = position => [{ position }];
 
-export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, draft }) {
+export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, arenaEndsByStart, draft }) {
   const details = useRef(null);
   const origin = useRef(null);
   const controls = useRef(null);
@@ -17,8 +17,8 @@ export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, dr
   const [steps, setPath] = useState(() => opening('standing'));
   const [selected, setSelected] = useState(null);
   const [enabledOnly, setEnabledOnly] = useState(false);
-  const graph = useMemo(() => expanded ? techniqueMap(availability, arenaStarts, arenaEnds) : {},
-    [expanded, availability, arenaStarts, arenaEnds]);
+  const graph = useMemo(() => expanded ? techniqueMap(availability, arenaStarts, arenaEnds, arenaEndsByStart) : {},
+    [expanded, availability, arenaStarts, arenaEnds, arenaEndsByStart]);
   const path = expanded ? tracePath(graph, steps) : steps;
   const { position, finish } = path.at(-1);
   const other = getPositionForSide(position, 'opponent');
