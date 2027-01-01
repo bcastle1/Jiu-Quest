@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, BookOpen, Check, ChevronRight, Play, RotateCcw, Shield, Swords, Trophy, Volume2, VolumeX } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronRight, History, Maximize2, Minimize2, Play, RotateCcw, Swords, Trophy, Volume2, VolumeX, X } from "lucide-react";
 import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { previewArenaPoints } from '../arena/leaderboardPoints.js';
@@ -122,6 +122,9 @@ export default function CombatArenaView({
 }) {
   const [announcement, setAnnouncement] = useState("");
   const [pointsDialog, setPointsDialog] = useState(null);
+  const historyRef = useRef(null);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const nextActionRef = useRef(null);
   const orderRef = useRef(null);
   const chooseRef = useRef(null);
@@ -231,9 +234,6 @@ export default function CombatArenaView({
   // first shows here, so it does not change under the player afterwards.
   useEffect(() => {
     if (resultSignal === null || combat.resultView?.signal === resultSignal) return;
-    if (personalVictory) {
-      matRef.current?.scrollIntoView({ behavior: "instant", block: "center" });
-    }
     // Leave the first playback pending. An explicit choice or the end of
     // the film settles it, so reviewing the exchange never redirects again.
     if (!watchFinish) keepResultView(openingView, true);
@@ -277,10 +277,13 @@ export default function CombatArenaView({
   useEffect(() => {
     const previousPhase = lastPhaseRef.current;
     lastPhaseRef.current = combat.phase;
+    if (combat.phase !== 'selecting' && combat.phase !== 'ordering') setExpanded(false);
+    setSetupOpen(false);
     if (combat.phase === "result") nextActionRef.current?.focus({ preventScroll: true });
     if (combat.phase === "ordering") {
+      // Make space for the timed list on short phones. Show match restores the picture.
+      if (window.matchMedia('(max-width: 760px) and (max-height: 765px)').matches) setExpanded(true);
       orderRef.current?.focus({ preventScroll: true });
-      orderRef.current?.scrollIntoView({ behavior: "instant", block: "start" });
     }
     // Starting a match or preparing the next action takes away the button that
     // was pressed, and the browser then leaves focus on the page itself. Put it
@@ -373,7 +376,7 @@ export default function CombatArenaView({
       order.splice(target, 0, step);
       return { ...current, order };
     });
-    announce(`Step ${index + 1} moved to position ${target + 1}.`);
+    setAnnouncement(`Step ${index + 1} moved to position ${target + 1}.`);
   };
 
   const renderTechnique = (move, available) => (
@@ -388,7 +391,7 @@ export default function CombatArenaView({
       onClick={() => {
         chooseCombatMove(move);
         if (move.type === 'position') return;
-        announce(`${move.name} selected. You have ${arenaSeconds[arenaMode]} seconds to order ${move.steps.length} steps.`);
+        setAnnouncement(`${move.name} selected. You have ${arenaSeconds[arenaMode]} seconds to order ${move.steps.length} steps.`);
       }}
     >
       <span>{move.name}</span>
@@ -401,6 +404,16 @@ export default function CombatArenaView({
     </button>
   );
 
+  const showLog = combat.active || isFinished;
+  const expandLabel = expanded ? 'Show match' : isOrdering ? 'Expand sequence' : 'Expand techniques';
+  const history = (
+    <div className="combat-log" role="log" aria-label="Exchange history" aria-live="polite" aria-relevant="additions">
+      <h3>Exchange history</h3>
+      {(combat.log ?? []).map((line, index) => <p key={`${line}-${index}`}>{line}</p>)}
+      {!combat.log?.length && <p className="combat-log-empty">No exchanges yet.</p>}
+    </div>
+  );
+
   return (
     <>
       {isFinished && (!watchFinish || combat.resultView?.signal === resultSignal) && promotion}
@@ -408,12 +421,40 @@ export default function CombatArenaView({
         <ArenaPointsDialog {...pointsDialog} secondsLeft={isOrdering ? combat.secondsLeft : null}
           onClose={() => setPointsDialog(null)} />
       )}
+      {showLog && <div className="sr-only">{history}</div>}
+      {showLog && !isOrdering && (
+        <dialog className="arena-history panel" ref={historyRef} aria-label="Exchange history" onClick={event => {
+          if (event.target === event.currentTarget) historyRef.current.close();
+        }}>
+          <button type="button" className="ghost-button" aria-label="Close history" onClick={() => historyRef.current.close()}><X size={18} /></button>
+          <h3>Exchange history</h3>
+          <ol>{combat.log?.map((line, index) => <li key={`${line}-${index}`}>{line}</li>)}</ol>
+        </dialog>
+      )}
       <div className="arena-page-heading">
         <div>
           <h1>Grappling arena</h1>
-          <p>{matchGoal}</p>
+          <p className={beltStatus.ready ? 'promotion-goal' : undefined}>{matchGoal}</p>
+          {canChoose && (
+            <button type="button" className="ghost-button arena-settings" aria-expanded={setupOpen}
+              onClick={() => { setSetupOpen(value => !value); setExpanded(false); }}>
+              {setupOpen ? 'Show moves' : 'Match setup'}
+            </button>
+          )}
         </div>
         <span className="arena-match-tools">
+          {(canChoose || isOrdering) && (
+            <button type="button" className="ghost-button arena-expand" aria-label={expandLabel} title={expandLabel}
+              aria-pressed={expanded} onClick={() => { setExpanded(value => !value); setSetupOpen(false); }}>
+              {expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            </button>
+          )}
+          {showLog && !isOrdering && (
+            <button type="button" className="ghost-button" aria-label="Exchange history" title="Exchange history"
+              aria-haspopup="dialog" onClick={() => historyRef.current.showModal()}>
+              <History size={17} />History
+            </button>
+          )}
           {!showVictory && announcer && (
             <button type="button" className="ghost-button" aria-label="Match announcer"
               aria-pressed={announcer.enabled && !announcer.retry}
@@ -428,7 +469,7 @@ export default function CombatArenaView({
         </span>
       </div>
 
-      <section className="combat-grid" aria-label="Grappling match">
+      <section className="combat-grid" aria-label="Grappling match" data-phase={isFinished ? "finished" : combat.phase} data-expanded={expanded} data-setup={setupOpen}>
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
 
         <div className="panel arena-panel">
@@ -551,7 +592,7 @@ export default function CombatArenaView({
             ) : isOrdering ? (
               <>
                 <button type="button" className="primary-button" onClick={resolveCombatTurn} disabled={!selectedMove}><Check size={16} />Execute Technique</button>
-                <span className="clock-pill" role="timer" aria-live="off">{combat.secondsLeft}s remaining · the displayed order submits when time ends</span>
+                <span className="clock-pill" role="timer" aria-live="off">{combat.secondsLeft}s remaining</span>
               </>
             ) : combat.phase === "result" ? (
               <button type="button" ref={nextActionRef} className="primary-button" onClick={prepareNextAction}><Play size={16} />Prepare Next Action</button>
@@ -592,7 +633,7 @@ export default function CombatArenaView({
               <div><dt>{opponent.name}</dt><dd>{getArenaPositionLabel(combat, "opponent")}</dd></div>
             </dl>
           )}
-          <div className="combat-moves">
+          <div className="combat-moves" key={combat.round + position}>
             <div className="combat-group">
               <h3>Available from this position · {techniques.length}</h3>
               {position === 'standing' && techniques.some(move => move.category === 'strike') && (
@@ -632,11 +673,7 @@ export default function CombatArenaView({
         </aside>
 
         <div className="panel sequence-panel" aria-label="Exchange history and technique sequence">
-          <div className="combat-log" role="log" aria-label="Exchange history" aria-live="polite" aria-relevant="additions">
-            <h3>Exchange history</h3>
-            {(combat.log ?? []).map((line, index) => <p key={`${line}-${index}`}>{line}</p>)}
-            {!combat.log?.length && <p className="combat-log-empty">Your exchanges will appear here when the match begins.</p>}
-          </div>
+          {!showLog && history}
 
           {selectedMove && isOrdering ? (
             <>
@@ -644,7 +681,7 @@ export default function CombatArenaView({
                 <div>
                   <h2>{selectedMove.name}</h2>
                   <p className="arena-setup">{positionLabel} · {moveHint(selectedMove)}</p>
-                  <p>{arenaModeLabels[arenaMode]} mode · Use the arrows to order the steps. {speedEnabled && "Submit a perfect order early for a speed bonus. "}Your order submits when time runs out.</p>
+                  <p>Use the arrows to order the steps. {speedEnabled && "Perfect early submissions earn a speed bonus. "}Auto-submits at zero.</p>
                 </div>
               </div>
               <div className="order-stack" role="list" aria-label={`${selectedMove.name} step order`}>
@@ -672,9 +709,8 @@ export default function CombatArenaView({
             </div>
           ) : (
             <div className="empty-state">
-              <Shield size={28} aria-hidden="true" />
               <h2>Your next move</h2>
-              <p>{unlockedMoves.length ? `Choose a technique to start the ${arenaSeconds[arenaMode]}-second timer. Put the steps in order before time runs out.` : nextStep}</p>
+              <p>{unlockedMoves.length ? `Choose a move, then order its steps in ${arenaSeconds[arenaMode]} seconds.` : nextStep}</p>
             </div>
           )}
         </div>
