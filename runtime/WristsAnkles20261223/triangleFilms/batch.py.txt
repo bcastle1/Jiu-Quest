@@ -17,7 +17,16 @@ finally:
 import os,time
 import sys
 from pathlib import Path
-import runner as r
+import json
+# Select only a recognized candidate. Each runner validates its own pose and editor hashes.
+_index = Path(__file__).resolve().parents[1] / 'game/src/unreal/studyAssets.json'
+_take = json.loads(_index.read_bytes())['take-triangle-choke']
+if _take == 'take-triangle-choke-668178c031d3.gz.bin':
+    import runner2 as r
+elif _take == 'take-triangle-choke-9f6d348a9e8c.gz.bin':
+    import runner as r
+else:
+    raise ValueError('Unreviewed triangle take. Kept all existing renders.')
 import json, gzip, hashlib, shutil, subprocess, concurrent.futures
 import numpy as np
 from PIL import Image
