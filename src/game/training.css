@@ -101,7 +101,7 @@
   text-decoration: none;
 }
 .training-definitions-link:hover { color: var(--jq-gold-hi); text-decoration: underline; }
-/* A glossary link should open on the player, above the phone's lesson list. */
+/* Direct visits from Definitions and Insights put the player above the phone's lesson list. */
 @media (max-width: 760px) {
   .linked-training .technique-stage { order: -1; }
 }

@@ -238,6 +238,41 @@
 }
 .app-shell.jq-game .progress-row > span { display: grid; gap: 2px; min-width: 0; }
 .app-shell.jq-game .progress-row strong { color: var(--jq-text); font-size: 1.08rem; line-height: 1.15; }
+/* Extend the lesson button over the row while keeping the progress bar accessible. */
+.app-shell.jq-game .progress-row:has(.insights-train) {
+  position: relative;
+  padding-right: 1.15rem;
+}
+.app-shell.jq-game .insights-train {
+  display: grid;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  /* A brightness filter would anchor the expanded hit area to the title on press. */
+  filter: none;
+}
+.app-shell.jq-game .insights-train::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.app-shell.jq-game .insights-train svg {
+  position: absolute;
+  top: calc(50% - 7.5px);
+  right: 0;
+  color: var(--jq-gold);
+}
+.app-shell.jq-game .insights-train:focus-visible { outline: none; }
+.app-shell.jq-game .insights-train:focus-visible::after {
+  outline: 2px solid var(--jq-gold-hi);
+  outline-offset: -1px;
+}
+.app-shell.jq-game .progress-row:has(.insights-train:is(:active, :focus-visible)) { background: var(--jq-gold-wash); }
+@media (hover: hover) {
+  .app-shell.jq-game .progress-row:has(.insights-train:hover) { background: var(--jq-gold-wash); }
+}
 .app-shell.jq-game .progress-row small { color: var(--jq-text-2); font-size: .86rem; line-height: 1.25; }
 .app-shell.jq-game .progress-row .training-credit { color: #f6d999; white-space: nowrap; }
 .app-shell.jq-game .progress-row small::before {
@@ -368,9 +403,10 @@
   .app-shell.jq-game .efficiency-heading span { font-size: .87rem; }
   .app-shell.jq-game .progress-row {
     grid-template-columns: minmax(0, 1fr) 5.5rem;
-    min-height: 3.15rem;
+    min-height: var(--jq-tap);
     padding-block: .3rem;
   }
+  .app-shell.jq-game .insights-train { scroll-margin-top: 10.5rem; }
 }
 @media (max-width: 359px) {
   .app-shell.jq-game .rank-heading .belt-rank { display: none; }
