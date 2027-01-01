@@ -7,6 +7,7 @@ import { animationCastPath } from '../unreal/animationCast.js';
 import { loadShavedHead } from '../unreal/studyPlayer.js';
 import { dressOpeningBelt } from '../unreal/studyBelt.js';
 import { openingFacialHair } from '../unity/castAppearance.js';
+import { openingResources, openingTransfers } from './openingTransfers.js';
 import { fitOpeningHair } from './openingHair.js';
 import { wristContacts } from '../unreal/wristVolume.js';
 import grips from '../../unreal/ArmbarWeb/Source/ArmbarWeb/WristContacts.inl?raw';
@@ -68,7 +69,7 @@ function dressPlayers(model, performerSide, [player, rival], shaved) {
   blendOpeningSkin(model, reversed, player.tone, rival.tone, player.native, shaved);
 }
 
-export function createOpeningScene(canvas, performerSide, onPlayback, onFailure, pair) {
+export function createOpeningScene(canvas, performerSide, onPlayback, onFailure, pair, onProgress) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true;
@@ -169,6 +170,8 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
   }
   function fail() {
     if (disposed || state === 'error') return;
+    request.abort();
+    assets.abort();
     stopTick();
     setState('error');
     onFailure();
@@ -192,15 +195,29 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
     });
     const cast = animationCastPath(players[0].face, performerSide, players[1].face);
     const url = new URL(cast ? cast + '/Bjj/opening.glb' : openingUrl, window.location.href);
-    const response = await fetch(url, { signal: request.signal });
-    if (!response.ok) throw new Error('3D opening could not be loaded');
-    const [bytes, ...shaved] = await Promise.all([
-      openingFacialHair(await response.arrayBuffer(), players.map(player => player.facialHair)),
-      ...players.map(player => player.shaved ? loadShavedHead(player.look, { signal: request.signal }) : null),
+    const transfers = openingTransfers(request.signal, onProgress);
+    const response = await transfers.download(url);
+    const bytes = await openingFacialHair(await response.arrayBuffer(), players.map(player => player.facialHair));
+    if (request.signal.aborted) return;
+    const options = { signal: request.signal, download: transfers.download };
+    const pending = Promise.all([
+      openingResources(bytes, url, transfers.download),
+      ...players.map(player => player.shaved ? loadShavedHead(player.look, options) : null),
     ]);
-    if (disposed) return;
-    const gltf = await new GLTFLoader(assets).parseAsync(bytes, new URL('.', url).href);
-    if (disposed) {
+    transfers.discovered();
+    const [resources, ...shaved] = await pending;
+    if (request.signal.aborted) return;
+    transfers.complete();
+    // Feed the downloaded resources to Three.js without fetching them again.
+    const local = new Map(resources.map(([href, blob]) => [href, URL.createObjectURL(blob)]));
+    assets.setURLModifier(path => local.get(new URL(path, url).href) ?? path);
+    let gltf;
+    try {
+      gltf = await new GLTFLoader(assets).parseAsync(bytes, new URL('.', url).href);
+    } finally {
+      for (const objectUrl of local.values()) URL.revokeObjectURL(objectUrl);
+    }
+    if (request.signal.aborted) {
       releaseObjects(gltf.scene);
       return;
     }

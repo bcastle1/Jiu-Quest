@@ -17,11 +17,11 @@ const linear = Float32Array.from({ length: 256 }, (_, i) => {
   return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 });
 
-function load(name, library = files, signal) {
+function load(name, library = files, { signal, download } = {}) {
   if (!Object.hasOwn(library, name)) throw new Error('Unknown study part');
   const path = '/assets/study-cast/' + library[name];
   if (!cache.has(path)) {
-    const pending = fetch(path, { signal }).then(async response => {
+    const pending = (download ? download(path) : fetch(path, { signal })).then(async response => {
       if (!response.ok || !response.body) throw new Error('Unavailable technique asset');
       return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     });
@@ -38,7 +38,7 @@ const rgb = text => [0, 2, 4].map(i => parseInt(text.slice(i, i + 2), 16));
 const ratios = (color, base) => rgb(color).map((channel, i) =>
   channel / Math.max(1, typeof base === 'number' ? base : rgb(base)[i]));
 
-function parts(look, actor, headOnly = false, signal) {
+function parts(look, actor, headOnly = false, request) {
   const [face, hair, beard, patch, belt, stripes, skin, tint, jacket, pants, base] = look.split('.');
   const names = headOnly ? [] : [
     ['body', ratios(skin, 160)], ['jacket', ratios(jacket, 245)], ['pants', ratios(pants, 245)],
@@ -52,7 +52,7 @@ function parts(look, actor, headOnly = false, signal) {
     for (let i = 1; i <= Number(stripes); i++) names.push(['stripe-' + i]);
   }
   return names.map(async ([name, tint]) => {
-    const bytes = await load(name, files, signal);
+    const bytes = await load(name, files, request);
     const [vertices, indices] = new Uint32Array(bytes, 0, 2);
     if (8 + vertices * 52 + indices * 4 !== bytes.byteLength) throw new Error('Invalid wardrobe');
     const complexion = name === 'body' || name.startsWith('face-') ? midtone('#' + skin) : null;
@@ -215,8 +215,8 @@ export function fitShavedCrown(positions, normals, first, end) {
 
 // The opening orbit uses a head-local mesh and has no separate eye bones.
 // Share the study's fitted scalp, beard, colours and neck weights with it.
-export async function loadShavedHead(look, { signal } = {}) {
-  const { geometry } = pairedGeometry(await Promise.all(parts(look, 0, true, signal)));
+export async function loadShavedHead(look, request) {
+  const { geometry } = pairedGeometry(await Promise.all(parts(look, 0, true, request)));
   const joints = geometry.attributes.skinIndex.array;
   for (let i = 0; i < joints.length; i++) if (joints[i] >= 130) joints[i] = 54;
   return geometry.applyMatrix4(headSpace);

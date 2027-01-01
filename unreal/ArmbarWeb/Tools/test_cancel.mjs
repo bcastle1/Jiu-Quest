@@ -11,6 +11,7 @@ import inventory from '../pages.json' with { type: 'json' };
 const pending = new Set();
 const transfers = [];
 let hold = 'module';
+let resumeModule;
 const server = createServer((req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
   if (pathname === '/') {
@@ -34,8 +35,15 @@ const server = createServer((req, res) => {
   if (!hold || inventory[file].bytes < 1e7 || (hold === 'data' && file.endsWith('.gz.bin'))) return source.pipe(res);
   transfers.push({ file, range: Boolean(range) });
   pending.add(res);
-  source.once('data', chunk => { source.destroy(); res.write(chunk); });
-  res.on('close', () => pending.delete(res));
+  if (file.endsWith('.gz.bin')) {
+    // Stop twice to check that the bar follows compressed bytes, not time.
+    resumeModule = () => source.resume();
+    source.on('data', chunk => {
+      res.write(chunk);
+      if (source.bytesRead === 65536 || source.bytesRead >= 12 * 1024 * 1024) source.pause();
+    });
+  } else source.once('data', chunk => { source.destroy(); res.write(chunk); });
+  res.on('close', () => { source.destroy(); pending.delete(res); });
 });
 
 async function until(check, message) {
@@ -64,8 +72,29 @@ try {
     if (hold === 'module') await until(() => pending.size > 0, 'A large download should be in progress');
     else await until(() => transfers.some(t => t.range), 'A worker should be loading a range of the content file');
     const cancel = page.getByRole('button', { name: 'Cancel download' });
+    const meter = page.getByRole('progressbar', { name: '3D animation download' });
+    await meter.waitFor();
+    await page.waitForFunction(() => document.getElementById('download-meter').value > 0);
+    if (hold === 'module') {
+      const initial = await meter.evaluate(el => el.value);
+      assert.ok(initial < 0.01);
+      assert.ok(await cancel.isVisible());
+      resumeModule();
+      await page.waitForFunction(() => document.getElementById('download-meter').value > 0.11);
+      assert.ok(await meter.evaluate(el => el.value < 0.13), '12 MiB of compressed data');
+    }
+    const fraction = await meter.evaluate(el => el.value);
+    assert.ok(fraction > 0 && fraction < 1);
+    assert.equal(await page.locator('#download-percent').textContent(), Math.floor(fraction * 100) + '%');
+    assert.match(await page.locator('#download-amount').textContent(), /[\d.]+ MB downloaded/);
+    assert.ok(parseFloat(await page.locator('#download-left').textContent()) > 0);
+    const bar = await meter.boundingBox();
+    assert.ok(bar.height > 0 && bar.y >= 0 && bar.y + bar.height <= viewport.height);
     const box = await cancel.boundingBox();
     assert.ok(box.height >= 44 && box.y >= 0 && box.y + box.height <= viewport.height);
+    if (process.env.JIUQUEST_BROWSER_ARTIFACTS) {
+      await page.screenshot({ path: process.env.JIUQUEST_BROWSER_ARTIFACTS + '/full-' + hold + '.png' });
+    }
     const started = transfers.length;
     await cancel.tap();
     await until(() => page.isClosed(), 'Cancel should close the new tab');
@@ -83,6 +112,8 @@ try {
   const close = viewer.getByRole('button', { name: 'Close 3D' });
   await close.waitFor({ timeout: 60000 });
   assert.equal(await viewer.locator('body').getAttribute('data-cover'), 'lifted');
+  assert.equal(await viewer.locator('#download-meter').evaluate(el => el.value), 1);
+  assert.equal(await viewer.locator('#download-left').textContent(), '0.0 MB left');
   await close.tap();
   await until(() => viewer.isClosed(), 'Close 3D should dismiss the running viewer');
   assert.deepEqual(errors, []);
