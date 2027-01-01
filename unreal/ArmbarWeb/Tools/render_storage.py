@@ -186,32 +186,53 @@ def finish_render(job: Path, destination: Path, names: list[str]):
     if not names or len(set(names)) != len(names) or not all(pattern.fullmatch(n) for n in names):
         raise ValueError("Invalid render asset list")
     checked_dir(destination)
+    install_staged(job, ROOT, [(stage / name, destination / name) for name in names])
+
+
+def install_staged(job: Path, checkout: Path, pairs: list[tuple[Path, Path]]):
+    """Check every destination before installing. Only retire current-job film copies."""
+    if job.parent != PROJECT / "Local" or not re.fullmatch(r"Render-[a-z0-9_]+", job.name):
+        raise ValueError("Expected a private render job")
+    stage = checked_dir(job / "Staged")
+    checked_dir(checkout)
+    if not pairs or len(set(p for p, _ in pairs)) != len(pairs) or len(set(a for _, a in pairs)) != len(pairs):
+        raise ValueError("Missing or repeated render paths")
     commit = github_main()
     # Stop before the first install if even one local edit would be replaced.
     plan = []
-    for name in names:
-        candidate, asset = stage / name, destination / name
+    for candidate, asset in pairs:
+        checked_dir(candidate.parent)
+        checked_dir(asset.parent)
+        relative = asset.relative_to(checkout)
+        if not candidate.is_relative_to(stage) or candidate.name != asset.name:
+            raise ValueError("Unexpected staging path")
         if not regular(candidate).st_size:
-            raise ValueError(f"Empty output: {name}")
+            raise ValueError(f"Empty output: {asset.name}")
+        pattern = OUTPUTS.get(asset.parent.name)
+        media = (relative.parent.parent == Path("public/assets") and pattern
+                 and pattern.fullmatch(asset.name))
         if not os.path.lexists(asset):
-            plan.append((candidate, asset, None, False))
+            plan.append((candidate, asset, None, False, False))
             continue
         old = digest(asset)
         same = digest(candidate) == old
-        saved = commit and published_digest(commit, asset)
+        saved = commit and published_digest(commit, ROOT / relative)
         if not same and old != saved:
             raise FileExistsError(f"Kept existing {asset}. GitHub could not verify it. New render: {stage}")
-        plan.append((candidate, asset, old if old == saved else None, same))
+        plan.append((candidate, asset, old if old == saved else None, same, media))
 
     previous = job / "Previous"
     previous.mkdir()
     copies = []
-    for candidate, asset, saved, same in plan:
+    for candidate, asset, saved, same, media in plan:
         if same:
-            copies.append((candidate, saved))
+            if media:
+                copies.append((candidate, saved))
             continue
-        backup = previous / asset.name
+        backup = previous / candidate.relative_to(stage)
         if saved:
+            backup.parent.mkdir(parents=True, exist_ok=True)
+            checked_dir(backup.parent)
             if digest(asset) != saved:
                 raise FileExistsError(f"Local changes in {asset}")
             asset.rename(backup)
@@ -224,7 +245,7 @@ def finish_render(job: Path, destination: Path, names: list[str]):
             if saved and not os.path.lexists(asset):
                 backup.rename(asset)
             raise
-        if saved:
+        if saved and media:
             copies.append((backup, saved))
 
     reclaimed = 0

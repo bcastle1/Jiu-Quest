@@ -80,9 +80,9 @@ export function publishFilm({ sources, ffbin, out = ROOT }) {
   return rows;
 }
 
-function pinMountedStudy() {
+export function mountedStudyRows(root = ROOT) {
   const rows = PERFORMERS.map(performerSide => {
-    const base = path.join(ROOT, 'public/assets/unreal-studies/straight-armlock-mount-' + performerSide);
+    const base = path.join(root, 'public/assets/unreal-studies/straight-armlock-mount-' + performerSide);
     const video = base + '.mp4', poster = base + '.webp';
     checkFilm('', video);
     if (readFileSync(poster).toString('ascii', 8, 12) !== 'WEBP') fail(`${poster}: expected WebP`);
@@ -92,6 +92,11 @@ function pinMountedStudy() {
   for (const key of ['sha256', 'posterSha256']) {
     if (rows[0][key] === rows[1][key]) fail(`both performers have the same ${key}`);
   }
+  return rows;
+}
+
+function pinMountedStudy() {
+  const rows = mountedStudyRows();
   writeFileSync(path.join(ROOT, 'src/unreal/mountedStudy.json'), `${JSON.stringify(rows, null, 2)}\n`);
   return rows;
 }

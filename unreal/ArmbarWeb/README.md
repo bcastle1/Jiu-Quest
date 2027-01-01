@@ -74,6 +74,14 @@ If GitHub is unreachable, the commit is missing locally or an existing asset has
 
 Raw BGRA frames, private MKVs, geometry, logs and prior jobs stay local. A published movie does not preserve the original frames. The cleanup never scans old folders or expires files by age. Use `render_studies.py --resume` to reuse complete captures. Move incomplete or mismatched takes to separate private storage before retrying.
 
+### Standalone rendering jobs
+
+Older film, grip and mask launchers use `Tools/standalone_guard.py` in the maintained editor checkout. Keep that checkout and its editor build available. A missing guard stops the launcher. Older study projects that run independently carry the same `render_storage.py` beside their renderer. Existing project-specific motion, wardrobe and editor checks still apply.
+
+Use a new job folder for new work. The legacy raw cleanup switches now request lossless compression and retain the original captures. Retaining both passes can require substantially more disk space than the encoded movies. For a mixed publication, every changed destination must match the corresponding file on GitHub main before the first replacement. Old projects with divergent assets stop and print the private staging folder. Review those outputs before proceeding. Only verified movie, poster and mask copies are eligible for automatic removal.
+
+The [standalone script archive](https://github.com/bcastle1/Jiu-Quest/tree/archive/jq-standalone-20270101) stores portable source snapshots with SHA-256 inventories. Earlier revisions are for recovery only. Never run an older revision as a cleanup tool.
+
 ## Published viewer
 
 Training and Arena use the film clock for playback controls and render the selected pair over it using the Unreal pose data. Devices without dynamic rendering play the matching fitted film for each role. Classic profiles use the closest 3D head and haircut.
