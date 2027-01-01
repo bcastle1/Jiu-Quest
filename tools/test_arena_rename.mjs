@@ -71,7 +71,7 @@ async function run(mobile) {
     const lines = await history.allTextContents();
     if (finished) assert.equal(lines.length, 8, 'three exchanges fill the history and displace the intro');
     else assert.ok(lines.includes(intro(before)));
-    assert.match(lines[1], /\d+% vs\. Mount River · .+ \d+%\.$/);
+    assert.match(lines[1], /\d+% vs\. Mount River · .+ \d+%\.(?: Speed \+(?:1 percentage point|(?:[2-9]|\d{2}) percentage points)\.)?$/);
     const expected = lines.map(line => line.startsWith(before + ' ') ? after + line.slice(before.length) : line);
     await go('Profile');
     const name = page.locator('.athlete-form').getByRole('textbox', { name: 'Name', exact: true });
