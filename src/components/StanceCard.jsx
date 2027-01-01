@@ -7,7 +7,7 @@ import './StanceCard.css';
 
 // Composite at the camera's resolution. Scaling the two layers separately
 // blends the old black belt into the edges of the selected cloth and tape.
-export default function StanceCard({ stance, src, rank, loading }) {
+export default function StanceCard({ stance, src, rank, loading, portrait }) {
   const { id, width, height } = findStance(stance);
   const row = Math.max(0, BELTS.indexOf(rank?.belt));
   const stripes = clampStripes(rank?.stripes);
@@ -51,6 +51,7 @@ export default function StanceCard({ stance, src, rank, loading }) {
     <span className="stance-card-art" aria-hidden="true" data-belt={rank && BELTS[row]} data-stripes={rank && stripes}>
       <img ref={picture} src={src} alt="" width={width} height={height} loading={loading} decoding="async" />
       {ranked && <span className="stance-card-rank" ref={art} />}
+      {portrait && <span className="stance-card-portrait" style={{ backgroundImage: `url("${portrait}")` }} />}
     </span>
   );
 }
