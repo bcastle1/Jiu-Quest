@@ -23,6 +23,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { arenaPlaybackClip } from '../src/arena/playbackClip.js';
+import { positionPose } from '../src/arena/continuity.js';
 import { createArenaState, getArenaSnapshot, resolveArenaOutcome } from '../src/arena/outcome.js';
 import { techniqueReference } from '../src/arena/techniqueReference.js';
 import { resolveUnityMove } from '../src/unity/bridge.js';
@@ -136,19 +137,31 @@ async function seededFight(move, options = { viewport: { width: 1440, height: 90
 const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 async function illustratedTechnique(scope, move, winner = 'fighter') {
-  const stage = page.locator(`${scope} .grappling-snapshot-stage[data-picture="classic"][data-ready="ready"]`);
-  const canvas = stage.locator('canvas.snapshot-canvas.is-ready');
-  await canvas.waitFor({ timeout: 15000 });
   const start = createArenaState(move.starts[0], winner);
-  const expected = getArenaSnapshot(techniqueReference(move.id, winner, start));
+  const reference = techniqueReference(move.id, winner, start);
+  const expected = getArenaSnapshot(reference);
+  const seated = positionPose(reference)?.seated;
+  const picture = seated ? 'reference' : 'classic';
+  const stage = page.locator(`${scope} .grappling-snapshot-stage[data-picture="${picture}"][data-ready="ready"]`);
+  await stage.waitFor({ timeout: 15000 });
   const label = move.name + ' (' + winner + ')';
-  assert.equal(await stage.locator('.snapshot-position > span').textContent(), move.name, label);
-  assert.equal(await stage.locator('.snapshot-position small').textContent(), 'Position reference · ' + expected.label, label);
-  assert.ok((await canvas.getAttribute('aria-label')).startsWith('Position reference for ' + move.name + '.'), label);
+  const caption = stage.locator('.snapshot-position');
+  if (seated) {
+    const image = stage.getByRole('img', { name: 'A seated fighter faces a standing opponent in open guard.' });
+    assert.equal(await image.getAttribute('src'), '/assets/arena/seated-guard.webp', label);
+    assert.ok(await image.evaluate(el => el.complete && el.naturalWidth > 0 && el.naturalHeight > 0), label);
+    assert.equal(await caption.locator('span').textContent(), expected.label, label);
+    assert.equal(await caption.locator('small').textContent(), 'Seated guard · position reference', label);
+  } else {
+    const canvas = stage.locator('canvas.snapshot-canvas.is-ready');
+    assert.equal(await caption.locator('span').textContent(), move.name, label);
+    assert.equal(await caption.locator('small').textContent(), 'Position reference · ' + expected.label, label);
+    assert.ok((await canvas.getAttribute('aria-label')).startsWith('Position reference for ' + move.name + '.'), label);
+    assert.deepEqual(await canvas.evaluate(el => [el.width, el.height]), [1536, 1024], label);
+  }
   assert.equal(await stage.getAttribute('data-position'), expected.key, label);
   assert.equal(await stage.getAttribute('data-top-side'), expected.topSide ?? 'neutral', label);
   assert.equal(await stage.getAttribute('data-control-side'), expected.controlSide ?? 'neutral', label);
-  assert.deepEqual(await canvas.evaluate(el => [el.width, el.height]), [1536, 1024], label);
   assert.equal(await page.locator(scope).locator('.unreal-clip-stage, .unity-stage, video, [aria-label="Standing view"]').count(), 0, label);
   if (scope === CARD) {
     assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Position reference', label);

@@ -347,6 +347,7 @@
   }
 }
 @media (max-width: 359px) {
+  .app-shell.jq-game .topbar > .fighter-select { grid-template-columns: minmax(0, 1fr) auto; }
   .app-shell.jq-game .topbar > .fighter-select .mini-portrait { display: none; }
 }
 

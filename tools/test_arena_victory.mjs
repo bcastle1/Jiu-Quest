@@ -52,7 +52,10 @@ async function run(mobile, playerWins, reduced = false) {
   }, { availability, save: {
     selectedFighterId: fighter.id, gusStarterApplied: true,
     fighters: [{ ...fighter, progress: Object.fromEntries(ids.map(id => [id, 50])) }],
-    npcs: [{ ...opponent, difficulty: playerWins ? 42 : 90 }], adminSettings: { algorithm: { npcVariance: 0 } },
+    npcs: [{ ...opponent, difficulty: playerWins ? 42 : 90 }],
+    // A fast escape can tie the rival at 100% and win on defense. Keep the
+    // scripted winner independent of how quickly the browser orders the steps.
+    adminSettings: { algorithm: { npcVariance: 0, submissionSpeed: 0 } },
   } });
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' });

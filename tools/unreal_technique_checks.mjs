@@ -234,6 +234,11 @@ export async function checkTraining(page, { base, search = '', moveId, views, un
   await page.goto(`${base}/${search}`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   if (beforeMark) await beforeMark(page);
+  else if (new URLSearchParams(search).get('studies') === 'off') {
+    // The default lesson starts Unity asynchronously. Both clip fixtures return
+    // a 404 for its manifest. Finish that request before selecting the clip.
+    await page.locator(CARD + ' .unity-stage[data-unity-status="error"]').waitFor({ state: 'attached' });
+  }
   const mark = unity.count();
   await openTrainingTechnique(page, move);
   await page.locator(`${CARD} .unreal-clip-stage[data-kind="technique"][data-move="${moveId}"]`).waitFor();
