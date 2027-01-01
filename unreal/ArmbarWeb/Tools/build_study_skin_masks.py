@@ -12,6 +12,7 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageChops
 
+import render_copies
 from render_studies import capture_specs
 from render_storage import compact_capture, create_job, finish_render, prepare_frames, regular
 
@@ -26,6 +27,7 @@ def capture(engine, scratch):
     for folder in ("Binaries/Win64", "Config", "Content/Playback", "Source"):
         shutil.copytree(PROJECT / folder, scratch / folder, ignore=shutil.ignore_patterns("*.pdb"))
     shutil.copy2(PROJECT / "ArmbarWeb.uproject", scratch)
+    copies = render_copies.mask_snapshot(scratch)
     local = scratch / "Local"
     (local / "Films").mkdir(parents=True)
     prepare_frames(local / "Films")
@@ -44,6 +46,7 @@ def capture(engine, scratch):
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if result.returncode:
         raise RuntimeError((local / "capture.log").read_text(errors="replace")[-2000:])
+    return copies
 
 
 def peak(score):
@@ -119,5 +122,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     scratch = create_job()
     print(f"Private render folder: {scratch}", flush=True)
-    capture(args.engine.resolve(), scratch)
+    copies = capture(args.engine.resolve(), scratch)
     build(scratch)
+    render_copies.finish(copies)

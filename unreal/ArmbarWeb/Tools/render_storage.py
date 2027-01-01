@@ -164,7 +164,10 @@ def github_main() -> str | None:
     return None
 
 
-def published_digest(commit: str, asset: Path) -> bytes | None:
+def published_blob(commit: str, asset: Path) -> bytes | None:
+    """Read the exact regular Git blob for a path at a verified GitHub commit."""
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        return None
     try:
         relative = asset.relative_to(ROOT).as_posix()
         entry = _git("ls-tree", "-z", commit, "--", relative)
@@ -174,10 +177,15 @@ def published_digest(commit: str, asset: Path) -> bytes | None:
             return None
         blob = _git("cat-file", "blob", match[1].decode("ascii"))
         if blob and not blob.startswith(b"version https://git-lfs.github.com/spec/"):
-            return hashlib.sha256(blob).digest()
+            return blob
     except (OSError, ValueError, subprocess.SubprocessError):
         pass
     return None
+
+
+def published_digest(commit: str, asset: Path) -> bytes | None:
+    blob = published_blob(commit, asset)
+    return hashlib.sha256(blob).digest() if blob else None
 
 
 def digest(path: Path) -> bytes:
@@ -186,7 +194,7 @@ def digest(path: Path) -> bytes:
         return hashlib.file_digest(stream, "sha256").digest()
 
 
-def _retire_verified_copy(path: Path, expected: bytes) -> bool:
+def _retire_verified_copy(path: Path, expected: bytes, identity=None) -> bool:
     """On Windows, verify and dispose the same exclusively held file, never a replacement."""
     if os.name != "nt":
         return False
@@ -205,7 +213,17 @@ def _retire_verified_copy(path: Path, expected: bytes) -> bool:
     query = kernel.GetFileInformationByHandleEx
     query.argtypes = dispose.argtypes
     query.restype = wintypes.BOOL
+    checked_dir(path.parent)
     info = regular(path)
+    # Do not touch cloud placeholders, encrypted, sparse, hidden or read-only files.
+    if (info.st_file_attributes & 0x445607 or not re.fullmatch(r"[a-z]:", path.drive, re.I)
+            or ":" in path.name or (identity is not None and (
+                not os.path.samestat(info, identity) or info.st_size != identity.st_size
+                or info.st_mtime_ns != identity.st_mtime_ns))):
+        return False
+    final_name = kernel.GetFinalPathNameByHandleW
+    final_name.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
+    final_name.restype = wintypes.DWORD
     # GENERIC_READ | DELETE, no sharing, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT.
     handle = create(str(path), 0x80010000, 0, None, 3, 0x00200000, None)
     if handle == wintypes.HANDLE(-1).value:
@@ -217,14 +235,21 @@ def _retire_verified_copy(path: Path, expected: bytes) -> bool:
         return False
     with os.fdopen(fd, "rb") as stream:
         actual = os.fstat(fd)
+        name = ctypes.create_unicode_buffer(32768)
+        if (not final_name(handle, name, len(name), 0)
+                or name.value.casefold() != ("\\\\?\\" + str(path)).casefold()):
+            return False
         # FileStreamInfo. A Git blob cannot vouch for alternate NTFS data streams.
         streams = ctypes.create_string_buffer(128)
         if (not query(handle, 7, streams, len(streams)) or streams.raw[:4] != bytes(4)
                 or streams.raw[24:38] != "::$DATA".encode("utf-16-le")):
             return False
         if (not os.path.samestat(info, actual) or actual.st_nlink != 1
+                or actual.st_size != info.st_size or actual.st_mtime_ns != info.st_mtime_ns
                 or not stat.S_ISREG(actual.st_mode)
                 or hashlib.file_digest(stream, "sha256").digest() != expected):
+            return False
+        if os.fstat(fd).st_nlink != 1:
             return False
         remove = wintypes.BOOLEAN(1)
         return bool(dispose(handle, 4, ctypes.byref(remove), ctypes.sizeof(remove)))  # FileDispositionInfo
@@ -245,7 +270,7 @@ def finish_render(job: Path, destination: Path, names: list[str]):
 
 
 def install_staged(job: Path, checkout: Path, pairs: list[tuple[Path, Path]]):
-    """Check every destination before installing. Only retire current-job film copies."""
+    """Check every destination before installing. Only retire current-job publication copies."""
     if job.parent != PROJECT / "Local" or not re.fullmatch(r"Render-[a-z0-9_]+", job.name):
         raise ValueError("Expected a private render job")
     stage = checked_dir(job / "Staged")
@@ -264,8 +289,11 @@ def install_staged(job: Path, checkout: Path, pairs: list[tuple[Path, Path]]):
         if not regular(candidate).st_size:
             raise ValueError(f"Empty output: {asset.name}")
         pattern = OUTPUTS.get(asset.parent.name)
-        media = (relative.parent.parent == Path("public/assets") and pattern
-                 and pattern.fullmatch(asset.name))
+        media = ((relative.parent.parent == Path("public/assets") and pattern
+                  and pattern.fullmatch(asset.name))
+                 or relative.as_posix() == "src/unreal/mountedStudy.json"
+                 or (relative.parent.as_posix() == "public/assets/study-cast"
+                     and re.fullmatch(r"[a-z0-9-]+-[0-9a-f]{12}\.gz\.bin", asset.name)))
         if not os.path.lexists(asset):
             plan.append((candidate, asset, None, False, False))
             continue
@@ -282,7 +310,7 @@ def install_staged(job: Path, checkout: Path, pairs: list[tuple[Path, Path]]):
     for candidate, asset, saved, same, media in plan:
         if same:
             if media:
-                copies.append((candidate, saved))
+                copies.append((candidate, saved, regular(candidate)))
             continue
         backup = previous / candidate.relative_to(stage)
         if saved:
@@ -301,17 +329,16 @@ def install_staged(job: Path, checkout: Path, pairs: list[tuple[Path, Path]]):
                 backup.rename(asset)
             raise
         if saved and media:
-            copies.append((backup, saved))
+            copies.append((backup, saved, regular(backup)))
 
     reclaimed = 0
-    for path, saved in copies:
+    for path, saved, identity in copies:
         if not saved:
             continue
         try:
             checked_dir(path.parent)
-            size = regular(path).st_size
-            if _retire_verified_copy(path, saved):
-                reclaimed += size
+            if _retire_verified_copy(path, saved, identity):
+                reclaimed += identity.st_size
         except (OSError, ValueError):
             pass  # A locked or changed file stays in the job folder.
     print(f"Removed {reclaimed:,} bytes of GitHub-backed render copies. Private files: {job}",

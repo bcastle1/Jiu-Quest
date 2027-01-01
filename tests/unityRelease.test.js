@@ -100,6 +100,73 @@ test('release rejects a corrupted archive before writing output', (t) => {
   assert.deepEqual(fs.readFileSync(path.join(root, 'public/unity/build-manifest.json')), existing);
 });
 
+test('only an empty player folder yields new release cleanup candidates', t => {
+  const { root, payload } = fixture(t);
+  pack(root);
+  const output = path.join(root, 'public/unity');
+  fs.renameSync(output, path.join(root, 'native-player'));
+  fs.mkdirSync(path.join(output, 'StreamingAssets/Bjj'), { recursive: true });
+  const createdFiles = [];
+  restore(root, { createdFiles });
+  assert.equal(createdFiles.length, Object.keys(payload).length);
+  for (const item of createdFiles) {
+    const stat = fs.lstatSync(path.join(output, item.path), { bigint: true });
+    assert.deepEqual(item, {
+      path: item.path, sha256: hash(payload[item.path]), size: payload[item.path].length,
+      dev: String(stat.dev), ino: String(stat.ino), mtimeNs: String(stat.mtimeNs),
+    });
+  }
+  // Leave a partial player as if cleanup was interrupted.
+  const keep = path.join(output, 'Build/abc.loader.js');
+  const id = fs.lstatSync(keep, { bigint: true });
+  fs.unlinkSync(path.join(output, 'build-manifest.json'));
+  for (const attempt of [1, 2]) {
+    const receipt = [];
+    restore(root, { createdFiles: receipt });
+    assert.deepEqual(receipt, [], 'retained player was never ours to delete, attempt ' + attempt);
+    assert.equal(fs.lstatSync(keep, { bigint: true }).ino, id.ino);
+    assert.equal(fs.lstatSync(keep, { bigint: true }).mtimeNs, id.mtimeNs);
+    assert.deepEqual(fs.readFileSync(path.join(output, 'build-manifest.json')), payload['build-manifest.json']);
+  }
+});
+
+test('restore preserves unexpected files and unpublished edits before the first write', t => {
+  const { root, put } = fixture(t);
+  pack(root);
+  const output = path.join(root, 'public/unity');
+  fs.unlinkSync(path.join(output, 'build-sha256.txt'));
+  const missing = path.join(output, 'Build/abc.loader.js');
+  fs.unlinkSync(missing);
+  for (const name of ['private.txt', 'Build/def.data.unityweb']) {
+    put('public/unity/' + name, 'unpublished');
+    assert.throws(() => restore(root), /Preserved unpublished/);
+    assert.equal(fs.existsSync(missing), false);
+    assert.equal(fs.readFileSync(path.join(output, name), 'utf8'), 'unpublished');
+    fs.unlinkSync(path.join(output, name));
+  }
+});
+
+test('Unity restore refuses a linked parent, nested junction, or hardlink', t => {
+  const { root } = fixture(t);
+  pack(root);
+  const output = path.join(root, 'public/unity');
+  const build = path.join(output, 'Build');
+  const detached = path.join(root, 'private');
+  fs.renameSync(build, detached);
+  fs.symlinkSync(detached, build, 'junction');
+  assert.throws(() => restore(root), /Unsafe Unity/);
+  fs.unlinkSync(build);
+  fs.renameSync(detached, build);
+  const asset = path.join(build, 'abc.loader.js');
+  fs.linkSync(asset, path.join(root, 'shared'));
+  assert.throws(() => restore(root), /Unsafe Unity/);
+  assert.equal(fs.lstatSync(asset).nlink, 2);
+  fs.renameSync(output, detached);
+  fs.symlinkSync(detached, output, 'junction');
+  assert.throws(() => restore(root), /Unsafe Unity/);
+  assert.equal(fs.lstatSync(asset).nlink, 2);
+});
+
 test('release restoration tolerates Git checkout line endings in the clip manifest', (t) => {
   const { root, put } = fixture(t);
   pack(root);

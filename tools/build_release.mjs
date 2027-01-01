@@ -4,12 +4,15 @@ import { profileAsset } from '../src/unreal/profileMedia.js';
 import { readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { allMoves } from '../src/data/curriculum.js';
 import { REPO, restore, verifySite } from './unity_release.mjs';
+import { cleanWebCopies, preserveViteOutput } from './output_storage.mjs';
 
-restore();
+const files = [];
+restore(REPO, { createdFiles: files });
 // Use the actual checkout, including a scoped Pages-Source release.
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
 const pages = process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_REPOSITORY === 'bcastle1/Jiu-Quest'
   && process.env.GITHUB_REF === 'refs/heads/main';
+const previous = preserveViteOutput(REPO);
 const build = spawnSync(process.execPath, [path.join(REPO, 'node_modules/vite/bin/vite.js'), 'build'], {
   cwd: REPO, env: { ...process.env, VITE_COMBAT_ENGINE: 'unity', VITE_JQ_BUILD: revision, VITE_JQ_PROFILE_SOURCE: pages ? revision : '' }, stdio: 'inherit',
 });
@@ -30,3 +33,7 @@ if (pages) {
     }
   }
 }
+
+// No cleanup if Vite failed or the finished site did not match the verified release.
+if (previous) cleanWebCopies(['previous'], previous);
+if (files.length) cleanWebCopies([], { files });

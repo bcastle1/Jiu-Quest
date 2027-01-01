@@ -43,18 +43,46 @@ if (Test-Path -LiteralPath $storage -PathType Leaf) {
         & $storage -Mode Output -Directory (Join-Path $archive 'Wasm')
     }
 }
-if (!$SkipEditorBuild) {
-    Invoke-ArmbarBuildStep "$batch\Build.bat" @('ArmbarWebEditor', 'Win64', 'Development',
-        "-Project=$project", '-NoHotReloadFromIDE', '-WaitMutex', '-MaxParallelActions=4')
+# One in-memory baseline spans the whole package. EOF without success preserves every file.
+$oldBatch = $env:JQ_PACKAGE_IN_PROGRESS
+$env:JQ_PACKAGE_IN_PROGRESS = '1'
+$observer = $null
+$complete = $false
+try {
+    try {
+        $start = [Diagnostics.ProcessStartInfo]::new("$engine\Binaries\ThirdParty\Python3\3.13\Win64\python.exe")
+        $start.Arguments = "-I -B ""$PSScriptRoot\native_cleanup.py"" package"
+        $start.UseShellExecute = $false
+        $start.CreateNoWindow = $true
+        $start.RedirectStandardInput = $start.RedirectStandardOutput = $true
+        $observer = [Diagnostics.Process]::Start($start)
+        $ready = $observer.StandardOutput.ReadLine()
+        if ($ready) { Write-Host $ready }
+    } catch { Write-Warning 'Cleanup unavailable. Keeping compiler files.' }
+    if (!$SkipEditorBuild) {
+        Invoke-ArmbarBuildStep "$batch\Build.bat" @('ArmbarWebEditor', 'Win64', 'Development',
+            "-Project=$project", '-NoHotReloadFromIDE', '-WaitMutex', '-MaxParallelActions=4')
+    }
+    if ($CompileOnly) {
+        Invoke-ArmbarBuildStep "$batch\Build.bat" @('ArmbarWeb', 'Wasm', 'Shipping',
+            "-Project=$project", '-WaitMutex', '-MaxParallelActions=4')
+    } else {
+        Invoke-ArmbarBuildStep $uat @('BuildCookRun', "-project=$project", '-platform=Wasm',
+            '-clientconfig=Shipping', $(if ($UseCompiledGame) { '-skipbuild' } else { '-build' }), '-cook', '-stage', '-pak', '-iostore', '-package',
+            '-archive', "-archivedirectory=$Output", '-unattended', '-noP4', '-nocompileeditor',
+            '-WasmNoBrotli', '-UbtArgs=-MaxParallelActions=4')
+        if (!(Test-Path -LiteralPath "$Output\Wasm\index.html" -PathType Leaf)) { throw 'No shipping web page was produced.' }
+        Write-Host "Armbar Web ready at $Output\Wasm"
+    }
+    $complete = $true
+} finally {
+    $env:JQ_PACKAGE_IN_PROGRESS = $oldBatch
+    if ($observer) {
+        try {
+            if ($complete -and $ready -like 'Ready *' -and !$observer.HasExited) { $observer.StandardInput.WriteLine('success') }
+            $observer.StandardInput.Close()
+            $observer.WaitForExit()
+        } catch { Write-Warning 'Compiler cleanup skipped.' }
+        $observer.Dispose()
+    }
 }
-if ($CompileOnly) {
-    Invoke-ArmbarBuildStep "$batch\Build.bat" @('ArmbarWeb', 'Wasm', 'Shipping',
-        "-Project=$project", '-WaitMutex', '-MaxParallelActions=4')
-    return
-}
-Invoke-ArmbarBuildStep $uat @('BuildCookRun', "-project=$project", '-platform=Wasm',
-    '-clientconfig=Shipping', $(if ($UseCompiledGame) { '-skipbuild' } else { '-build' }), '-cook', '-stage', '-pak', '-iostore', '-package',
-    '-archive', "-archivedirectory=$Output", '-unattended', '-noP4', '-nocompileeditor',
-    '-WasmNoBrotli', '-UbtArgs=-MaxParallelActions=4')
-if (!(Test-Path -LiteralPath "$Output\Wasm\index.html")) { throw 'No shipping web page was produced.' }
-Write-Host "Armbar Web ready at $Output\Wasm"

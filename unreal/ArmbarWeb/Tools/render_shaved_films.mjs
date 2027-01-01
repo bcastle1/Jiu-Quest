@@ -6,12 +6,13 @@ import { spawn } from 'node:child_process';
 import { closeSync, cpSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import assets from '../../../src/unreal/studyAssets.json' with { type: 'json' };
 import { pairedStudies } from '../../../src/data/rotoEdge.js';
-import { prepareOutputDirectory } from '../../../tools/output_storage.mjs';
+import { prepareOutputDirectory, storagePython } from '../../../tools/output_storage.mjs';
 import { shave } from './repack_wardrobe.mjs';
 import { createShavedFrames, encodeShavedFilm } from './shaved_capture.mjs';
 
@@ -24,8 +25,29 @@ const editor = join(engine, 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe');
 const project = join(output, 'ArmbarWeb');
 const content = join(project, 'Content/Playback');
 const videos = join(output, 'videos');
+
+// Keep the ownership snapshot in one child for this run. No journal can be
+// replayed against a past job, and a failed render never sends "success".
+async function watchCopies() {
+  const python = storagePython();
+  if (!python) return;
+  const script = fileURLToPath(new URL('./render_copies.py', import.meta.url));
+  const child = spawn(python, ['-I', '-B', script], { cwd: output, windowsHide: true,
+    stdio: ['pipe', 'pipe', 'inherit'] });
+  child.on('error', () => child.stdout.destroy());
+  child.stdin.on('error', () => child.stdout.destroy());
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  if ((await lines.next()).value !== 'ready') return;
+  return async phase => {
+    child.stdin.write(phase + '\n');
+    const { value } = await lines.next();
+    if (phase === 'success' && value) console.log(value);
+  };
+}
+
 mkdirSync(output);
 prepareOutputDirectory(output);
+const copies = await watchCopies();
 mkdirSync(videos);
 const raw = createShavedFrames(project);
 mkdirSync(join(content, 'Wardrobe'), { recursive: true });
@@ -41,6 +63,7 @@ for (const [id, file] of Object.entries(assets)) {
     writeFileSync(join(content, 'Wardrobe', id + '.part'), data);
   }
 }
+await copies?.('snapshot');
 const queue = pairedStudies.flatMap(({ slug, takes }) => takes.map(take => {
   const { width, height, frames, fps, performerSide } = take;
   assert.deepEqual([width, height, fps], [1280, 720, 24]);
@@ -91,5 +114,6 @@ const capture = run(editor, [join(project, 'ArmbarWeb.uproject'), '-game', '-JQC
 for (const film of queue) await encode(film);
 await capture;
 if (failure) throw failure;
+await copies?.('success');
 console.log('Verified', queue.length, 'shaved films in', videos);
 console.log('Kept all raw captures in', raw);
