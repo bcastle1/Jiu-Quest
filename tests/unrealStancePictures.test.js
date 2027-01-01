@@ -61,19 +61,22 @@ test('stance card poses are the first frame of each standing track in card order
   });
 });
 
-test('Profile personalizes the shared Unreal stance pictures with the active fighter', () => {
+test('Profile and Arena personalize the same five stance pictures with the active fighter', () => {
   const app = repoFile('src/App.jsx').toString('utf8');
+  const picker = repoFile('src/components/StancePicker.jsx').toString('utf8');
+  const hook = repoFile('src/components/useStancePortraits.js').toString('utf8');
   assert.match(app, /import unrealStancePictures from '\.\/unreal\/stancePictures\.data\.js';/);
   assert.match(app, /const unrealStanceArt = Object\.fromEntries\(unrealStancePictures\.map\(\(picture\) => \[picture\.stance, standingMediaUrl\(picture\.src\)\]\)\);/);
   assert.equal(app.match(/<StancePicker\b/g)?.length, 2);
   assert.match(app, /className="unreal-stances"/);
   assert.match(app, /getImage=\{\(stance\) => unrealStanceArt\[stance\]\}/);
   assert.match(app, /<StancePicker value=\{fighter\.stance\} rank=\{beltStatus\} fighter=\{fighter\}/);
-  assert.match(app, /const look = fighter && studyLook\(fighter, ['"]fighter['"], rank\)/);
-  assert.match(app, /const portraits = useStancePortraits\(look\)/);
+  assert.match(hook, /const look = fighter && studyLook\(fighter, ['"]fighter['"], rank\)/);
+  for (const source of [app, picker]) assert.match(source, /const portraits = useStancePortraits\(fighter, rank\)/);
   assert.match(app, /<StancePicker compact value=\{npc\.stance\} rank=\{npc\}/);
   assert.match(app, /<StanceCard stance=\{stance\} src=\{src\} rank=\{rank\} portrait=\{portraits\?\.\[stance\]\}/);
-  assert.match(repoFile('src/components/CombatArenaView.jsx').toString(), /<StancePicker\s+value=\{fighter\.stance\}\s+rank=\{beltStatus\}/);
+  assert.match(repoFile('src/components/CombatArenaView.jsx').toString(), /<StancePicker\s+value=\{fighter\.stance\}\s+rank=\{beltStatus\}\s+fighter=\{fighter\}/);
+  assert.match(picker, /<StanceCard stance=\{option\.stance\}[^>]*portrait=\{portraits\?\.\[option\.stance\]\}/);
 });
 
 test('each stance has a transparent belt overlay for every rank in its own camera frame', () => {
