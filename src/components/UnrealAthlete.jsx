@@ -235,7 +235,7 @@ function LayeredAthlete({ fighter, belt, stripes, className, label, wanted, tran
 // athlete's outline that keeps it behind him. Both files stay in the page, and
 // the floor is painted only once both have loaded there: without the outline it
 // would lie over his legs. If either fails, the stage is the black studio.
-export function UnrealAthleteStage({ fighter, beltStatus, className = '', auraColor = '#8a5cff', handsOnHips = false }) {
+export function UnrealAthleteStage({ fighter, beltStatus, className = '', auraColor = '#8a5cff', handsOnHips = false, children }) {
   const [inPage, setInPage] = useState({ picture: false, silhouette: false });
   const settle = (part) => async (event) => {
     const loaded = event.type === 'load';
@@ -247,6 +247,7 @@ export function UnrealAthleteStage({ fighter, beltStatus, className = '', auraCo
     return (
       <div className={`profile-art unreal-athlete-stage preset-stage ${className}`.trim()}>
         <UnrealAthlete fighter={fighter} className="unreal-athlete-stage-figure" />
+        {children}
       </div>
     );
   }
@@ -260,6 +261,7 @@ export function UnrealAthleteStage({ fighter, beltStatus, className = '', auraCo
       {onMat && (
         <span className="unreal-athlete-floor" data-floor={UNREAL_ATHLETE_FLOOR.surface.id} style={inPage.silhouette} aria-hidden="true" />
       )}
+      {children}
     </div>
   );
 }
