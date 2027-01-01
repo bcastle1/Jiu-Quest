@@ -124,7 +124,6 @@ import { athleteFace } from './unreal/athleteHeadOptions.js';
 import unrealStancePictures from './unreal/stancePictures.data.js';
 import StanceCard from './components/StanceCard.jsx';
 import { useStancePortraits } from './components/useStancePortraits.js';
-import { studyLook } from './unreal/studyCast.js';
 import { standingMediaUrl } from './unreal/standingMedia.js';
 import { stanceCopy } from './unreal/stances.js';
 import { TechniqueStep, RichText } from './components/TechniqueText.js';
@@ -3091,8 +3090,7 @@ function Field({ label, children }) {
 }
 
 function StancePicker({ value, rank, fighter, onChange, compact }) {
-  const look = fighter && studyLook(fighter, 'fighter', rank);
-  const portraits = useStancePortraits(look);
+  const portraits = useStancePortraits(fighter, rank);
   return (
     <ImageSelect
       className="unreal-stances"

@@ -1041,7 +1041,7 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
   '../arena/leaderboardPoints.js': repoModule('src/arena/leaderboardPoints.js'),
   '../leaderboardWeights.js': repoModule('src/leaderboardWeights.js'),
   '../data/rotoEdge.js': repoModule('src/data/rotoEdge.js'),
-  'lucide-react': asModule('export const ArrowDown = () => null, ArrowUp = () => null, BookOpen = () => null, Check = () => null, ChevronRight = () => null, Play = () => null, RotateCcw = () => null, Shield = () => null, Swords = () => null, Trophy = () => null, Volume2 = () => null, VolumeX = () => null;'),
+  'lucide-react': asModule('export const ArrowDown = () => null, ArrowUp = () => null, BookOpen = () => null, Check = () => null, ChevronRight = () => null, Maximize2 = () => null, Minimize2 = () => null, Play = () => null, RotateCcw = () => null, Swords = () => null, Trophy = () => null, Volume2 = () => null, VolumeX = () => null;'),
   './TechniqueText.js': asModule('export const TechniqueStep = () => null;'),
   '../data/curriculum.js': repoModule('src/data/curriculum.js'),
   '../arena/outcome.js': repoModule('src/arena/outcome.js'),
@@ -1060,9 +1060,10 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
 const RIVAL = Object.freeze({ id: 'npc-ryu', name: 'Ryu Tanaka', belt: 'white', stripes: 0, giTop: '#112a58', giPants: '#f8fbff', stance: 'karate stance' });
 
 test('the Arena brings back the stance picker with the standing loop after Stand Back Up', async t => {
-  useGlobals(t, { window: undefined, document: { activeElement: null, body: null }, __hookRunner: undefined, __published: [] });
+  useGlobals(t, { window: motionWindow(false).window, document: { activeElement: null, body: null }, __hookRunner: undefined, __published: [] });
   const { default: Arena } = await loadArena();
   const fighter = { name: 'Clipper', belt: 'blue', stance: 'boxer shell' };
+  const beltStatus = { belt: 'blue', stripes: 2 };
   const runner = globalThis.__hookRunner = createHookRunner();
   for (const [position, phase, moveId, visible] of [
     ['standing', 'selecting', null, true],
@@ -1076,7 +1077,7 @@ test('the Arena brings back the stance picker with the standing loop after Stand
   ]) {
     const result = moveId ? { move: { id: moveId }, animationSignal: moveId, finished: false } : null;
     const combat = { ...createArenaState(position), npc: RIVAL, active: true, phase, round: 2, result, order: [], log: [] };
-    const tree = runner.render(Arena, { fighter, beltStatus: fighter, combat, npcs: [RIVAL], unlockedMoves: [],
+    const tree = runner.render(Arena, { fighter, beltStatus, combat, npcs: [RIVAL], unlockedMoves: [],
       canStartMatch: true, onStanceChange() {} });
     const stage = findElement(tree, named('GrapplingStage')).props;
     const picker = findElement(tree, named('StancePicker'));
@@ -1084,12 +1085,16 @@ test('the Arena brings back the stance picker with the standing loop after Stand
     assert.equal(stage.idleStanding, visible, label);
     assert.equal(stage.fallback.props.standingCast, visible, label);
     assert.equal(Boolean(picker), visible, label);
-    if (visible) assert.equal(picker.props.value, fighter.stance, label);
+    if (visible) {
+      assert.equal(picker.props.value, fighter.stance, label);
+      assert.equal(picker.props.fighter, fighter, label);
+      assert.equal(picker.props.rank, beltStatus, label);
+    }
   }
 });
 
 test('the next selection and order keep the winning position for either performer', async t => {
-  useGlobals(t, { window: undefined, document: { activeElement: null, body: null }, __hookRunner: undefined, __published: [] });
+  useGlobals(t, { window: motionWindow(false).window, document: { activeElement: null, body: null }, __hookRunner: undefined, __published: [] });
   const { default: Arena } = await loadArena();
   const fighter = { name: 'Clipper', belt: 'blue' };
   for (const side of ['fighter', 'opponent']) {
