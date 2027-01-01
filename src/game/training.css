@@ -455,6 +455,25 @@ body:has(.training-animation-card[data-size="fullscreen"]) { overflow: hidden; }
 .app-shell.jq-game .training-grid .move-list { min-height: 0; max-height: none; }
 .app-shell.jq-game .training-grid .move-row { padding: .35rem .4rem; gap: .5rem; }
 .app-shell.jq-game .training-grid .move-row small { margin-bottom: .1rem; }
+.training-row-status {
+  display: grid;
+  justify-items: center;
+  flex: none;
+  gap: 3px;
+  color: #99aabc;
+  line-height: 1;
+}
+.training-row-status [role="img"] {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+.training-watch-mark {
+  color: #0c231c;
+  background: #6fdcae;
+  border-radius: 50%;
+}
 .app-shell.jq-game .training-grid .technique-stage {
   display: flex;
   flex-direction: column;
