@@ -1,5 +1,6 @@
 // Check the personalized standing greeting on the release build and the regular match-result movies in a fixture build.
 import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
+import { chooseOpponent } from './arena_opponent.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
@@ -497,7 +498,7 @@ async function delayedMiddlePose() {
 
 // Starts a match on the feet and plays it to its end. Returns who won.
 async function playToTheEnd({ techniqueName, rival = null, expectToggle }) {
-  if (rival) await page.getByLabel('Choose opponent', { exact: true }).selectOption(rival.id);
+  if (rival) await chooseOpponent(page, rival.id);
   await page.evaluate((expect) => { window.__expectToggle = expect; }, expectToggle);
   await press(button('START'));
   const outcome = page.locator('.arena-outcome');

@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadSharp } from './build_unreal_athlete_heads.mjs';
 import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
+import { chooseOpponent } from './arena_opponent.mjs';
 import { canvasFrame, greetingFrames, stanceStage, verifyGreetingFloor } from './standing_animation_browser.mjs';
 import { UNREAL_STANCES } from '../src/unreal/stances.js';
 import { unrealClipViews } from '../src/unreal/techniqueClips.js';
@@ -98,7 +99,7 @@ async function namedFrames(page, sharp, pair, migrated, receipts) {
       if (!views.length) continue;
       if (actor==='opponent') {
         await select('Wrestling Stance');
-        await page.getByLabel('Choose opponent',{exact:true}).selectOption('rival-'+stance.id);
+        await chooseOpponent(page, 'rival-' + stance.id);
       } else { await select(stance.label); }
       for (const {moveId,camera} of views) {
         const shot = findStandingMotion(moveId,actor,camera);

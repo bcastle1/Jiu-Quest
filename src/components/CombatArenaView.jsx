@@ -13,6 +13,7 @@ import ArenaPointsDialog from './ArenaPointsDialog.jsx';
 import GrapplingSnapshotStage from "./GrapplingSnapshotStage.jsx";
 import GrapplingStage from "./GrapplingStage.jsx";
 import StancePicker from "./StancePicker.jsx";
+import OpponentPicker from "./OpponentPicker.jsx";
 import UnrealAthlete from "./UnrealAthlete.jsx";
 import { resolveArenaUnityPlayback } from "../unity/bridge.js";
 
@@ -330,8 +331,8 @@ export default function CombatArenaView({
     announce(`Match started against ${nextOpponent.name} from Standing. Choose your first technique.`, "success");
   };
 
-  const changeOpponent = (event) => {
-    const nextNpc = npcs.find((npc) => npc.id === event.target.value);
+  const changeOpponent = (id) => {
+    const nextNpc = npcs.find((npc) => npc.id === id);
     if (!nextNpc) return;
     onOpponentChange?.(nextNpc.id);
     setCombat((current) => ({
@@ -579,9 +580,7 @@ export default function CombatArenaView({
             {canStart ? (
               <>
                 <label className="arena-opponent-label" htmlFor="arena-opponent">OPPONENT</label>
-                <select id="arena-opponent" aria-label="Choose opponent" aria-describedby="arena-points" value={nextOpponent.id} onChange={changeOpponent}>
-                  {npcs.map((npc) => <option key={npc.id} value={npc.id}>{npc.name} · {beltLabels[npc.belt] ?? npc.belt}</option>)}
-                </select>
+                <OpponentPicker opponents={npcs} selected={nextOpponent} onChange={changeOpponent} />
                 <button type="button" className="primary-button" disabled={!canStartMatch} onClick={begin}><Play size={15} />START</button>
               </>
             ) : isOrdering ? (

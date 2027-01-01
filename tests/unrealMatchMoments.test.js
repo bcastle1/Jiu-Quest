@@ -283,7 +283,7 @@ test('the Arena asks the stage for the greeting only at the idle standing start,
   assert.match(stanceChange, /\bonStanceChange\(stance\);[\s\S]*?\bendGreeting\(\);/);
   assert.equal(arena.match(/\bendGreeting\(\)/g).length, 2, 'when the greeting is over, and when the stance changes');
   // A new opponent resets the match without it.
-  const reset = /const changeOpponent = \(event\) => \{(?<body>[\s\S]*?)\n {2}\};/.exec(arena)?.groups.body;
+  const reset = /const changeOpponent = \(id\) => \{(?<body>[\s\S]*?)\n {2}\};/.exec(arena)?.groups.body;
   assert.ok(reset?.split(/\r?\n/).some((line) => line.trim() === 'greeting: false,'));
   // And without a picture chosen for a finished match.
   assert.ok(reset?.split(/\r?\n/).some((line) => line.trim() === 'resultView: null,'));
@@ -1051,6 +1051,7 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
   './GrapplingSnapshotStage.jsx': standInComponent('GrapplingSnapshotStage'),
   './GrapplingStage.jsx': standInComponent('GrapplingStage'),
   './StancePicker.jsx': standInComponent('StancePicker'),
+  './OpponentPicker.jsx': standInComponent('OpponentPicker'),
   './UnrealAthlete.jsx': standInComponent('UnrealAthlete'),
   '../unity/bridge.js': repoModule('src/unity/bridge.js'),
   '../unreal/matchMoments.js': momentsInThatList,
@@ -1315,7 +1316,7 @@ test('the picture chosen for a finished match is kept with the match: it still s
 
   // A new opponent resets the match, and the chosen picture with it.
   press(draw(), 'Final exchange');
-  findElement(draw(), (node) => node.type === 'select' && node.props['aria-label'] === 'Choose opponent').props.onChange({ target: { value: RIVAL.id } });
+  findElement(draw(), named('OpponentPicker')).props.onChange(RIVAL.id);
   assert.deepEqual([match.combat.result, match.combat.resultView, match.combat.phase], [null, null, 'idle']);
   tree = draw();
   assert.equal(header(tree), null, 'switching opponents returns to the stance without a view toggle');

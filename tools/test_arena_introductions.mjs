@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { allMoves } from '../src/data/curriculum.js';
 import { loadState } from '../src/storage.js';
+import { chooseOpponent, opponentChooser, selectedOpponentId } from './arena_opponent.mjs';
 
 const address = process.env.JIUQUEST_PREVIEW_URL;
 const server = address ? null : await createServer({
@@ -119,8 +120,8 @@ async function run(mobile) {
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await go('Arena');
   await button('START').waitFor();
-  assert.equal(await page.locator('.combat-actions button').count(), 1);
-  assert.equal(await page.locator('.combat-actions select').count(), 1);
+  assert.equal(await page.locator('.combat-actions').getByRole('button').count(), 1);
+  assert.equal(await page.locator('.combat-actions').getByRole('combobox').count(), 1);
   const opponentLabel = page.locator('.combat-actions label');
   assert.equal(await opponentLabel.innerText(), 'OPPONENT');
   assert.ok(await opponentLabel.evaluate(label => {
@@ -143,7 +144,8 @@ async function run(mobile) {
     await heading.screenshot({ path: 'tmp/intro-heading-' + (mobile ? 'phone' : 'desktop') + '.png' });
   }
   await inView(['.arena-top', '.mat-window', '.arena-mode-options', '#arena-opponent', '.combat-actions .primary-button']);
-  assert.equal(await page.getByLabel('Choose opponent').inputValue(), 'npc-ryu');
+  assert.equal(await opponentChooser(page).getAttribute('id'), 'arena-opponent');
+  assert.equal(await selectedOpponentId(page), 'npc-ryu');
   assert.deepEqual(await plays(), [], 'Visiting the Arena does not start a match');
   if (mobile) {
     await go('Overview');
@@ -191,7 +193,7 @@ async function run(mobile) {
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await go('Arena');
-    await page.getByLabel('Choose opponent').selectOption('npc-luana');
+    await chooseOpponent(page, 'npc-luana');
     assert.deepEqual(await plays(), [], 'Selecting the next opponent is not a match start');
     await press('START');
     await checkIntro(luana);

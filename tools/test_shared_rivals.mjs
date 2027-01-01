@@ -9,6 +9,7 @@ import { defaultArenaSeconds } from '../src/arenaModes.js';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { defaultBlockedWords } from '../src/nameModeration.js';
 import { settingsHandler } from '../settings-service/handler.js';
+import { chooseOpponent, openOpponentList, opponentChooser, selectedOpponentId } from './arena_opponent.mjs';
 
 const code = randomBytes(18).toString('hex');
 const salt = randomBytes(16).toString('hex');
@@ -100,17 +101,31 @@ async function device(label, width, fresh = false) {
   return page;
 }
 
-const chooser = page => page.getByRole('combobox', { name: 'Choose opponent' });
 const rivalCard = page => page.locator('.arena-top .fighter-card.reverse');
 async function arena(page) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena', exact: true }).click();
-  await chooser(page).waitFor();
+  await opponentChooser(page).waitFor();
 }
 async function openAdmin(page) {
   await page.locator('.corner-admin').click();
   await page.getByLabel('Access code').fill(code);
   await page.getByRole('button', { name: 'Open Admin' }).click();
   await page.getByRole('button', { name: 'Add Rival' }).waitFor();
+}
+
+async function stancePixels(card) {
+  const layer = card.locator('.stance-card-portrait');
+  await layer.waitFor();
+  return layer.evaluate(async node => {
+    const image = new Image();
+    image.src = node.style.backgroundImage.slice(4, -1).replace(/^["']|["']$/g, '');
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 48;
+    canvas.height = 60;
+    canvas.getContext('2d').drawImage(image, 0, 0, 48, 60);
+    return canvas.toDataURL();
+  });
 }
 
 async function rivalPreview(editor) {
@@ -126,9 +141,10 @@ async function rivalPreview(editor) {
   assert.equal(new Set(await pictures.evaluateAll(items => items.map(item => item.style.backgroundImage))).size, 5);
   assert.equal(await options.and(picker.locator('[aria-selected="true"]')).locator(layer).getAttribute('style'),
     await trigger.locator(layer).getAttribute('style'), 'The selected pose matches this rival’s preview');
-  const first = await pictures.first().screenshot();
+  const first = await stancePixels(options.first());
+  const selected = await stancePixels(trigger);
   await trigger.press('Escape');
-  return first;
+  return { first, selected };
 }
 
 // No explicit Publish action. Wait for the write caused by the edit itself.
@@ -161,13 +177,19 @@ try {
   const admin = await device('Admin', 1440);
   const player = await device('Player', 390);
   await arena(player);
-  assert.equal(await chooser(player).locator('option').count(), defaultNpcs.length);
+  const playerOptions = await openOpponentList(player);
+  assert.equal(await playerOptions.count(), defaultNpcs.length);
+  const playerPictures = await Promise.all([0, 1].map(i => stancePixels(playerOptions.nth(i))));
+  assert.ok(await stancePixels(opponentChooser(player)) === playerPictures[0], 'Closed picker shows the chosen rival');
+  await player.keyboard.press('Escape');
   await openAdmin(admin);
   await admin.bringToFront();
   const rivals = admin.locator('.npc-editor');
   const firstPose = await rivalPreview(rivals.nth(0));
   const secondPose = await rivalPreview(rivals.nth(1));
-  assert.ok(!firstPose.equals(secondPose), 'The same stance shows different opponents in their respective menus');
+  assert.ok(firstPose.first !== secondPose.first, 'The same stance shows different opponents in their respective menus');
+  assert.ok(firstPose.selected === playerPictures[0] && secondPose.selected === playerPictures[1],
+    'Arena pictures match the two opponents’ selected poses in Admin');
   const timer = admin.getByRole('spinbutton', { name: 'Easy seconds' });
   await timer.fill('41');
   assert.equal(writes.length, 0);
@@ -180,10 +202,11 @@ try {
   await name.fill('Kai Rivera');
   await edit(admin, () => name.press('Enter'));
   assert.equal(published.rivals.at(-1).id, added.id);
-  const option = page => chooser(page).locator('option').filter({ hasText: 'Kai Rivera' });
+  const kai = options => options.filter({ hasText: 'Kai Rivera' });
   await refresh(player, 'online');
-  await option(player).waitFor({ state: 'attached' });
-  await chooser(player).selectOption(added.id);
+  await openOpponentList(player);
+  await kai(playerOptions).waitFor();
+  await chooseOpponent(player, added.id);
   await rivalCard(player).getByText('Kai Rivera', { exact: true }).waitFor({ state: 'attached' });
 
   const difficulty = card => card.getByRole('slider', { name: 'NPC difficulty' });
@@ -197,9 +220,11 @@ try {
 
   const fresh = await device('Visitor', 1280, true);
   await arena(fresh);
-  await option(fresh).waitFor({ state: 'attached' });
-  assert.equal(await option(fresh).count(), 1);
-  assert.notEqual(await chooser(fresh).inputValue(), added.id, 'Opponent selection stays local');
+  const freshOptions = await openOpponentList(fresh);
+  await kai(freshOptions).waitFor();
+  assert.equal(await kai(freshOptions).count(), 1);
+  await fresh.keyboard.press('Escape');
+  assert.notEqual(await selectedOpponentId(fresh), added.id, 'Opponent selection stays local');
   await openAdmin(fresh);
   const saved = fresh.locator('.npc-editor').filter({ has: fresh.getByRole('button', { name: 'Delete Kai Rivera' }) });
   assert.equal(await difficulty(saved).inputValue(), '83', 'A new Admin session sees the published difficulty');
@@ -207,15 +232,19 @@ try {
   await edit(admin, () => editor.getByRole('combobox', { name: 'Belt' }).selectOption('blue'));
   assert.equal(published.rivals.find(npc => npc.id === added.id).difficulty, 83);
   await refresh(player, 'visibilitychange');
-  await option(player).filter({ hasText: 'Blue Belt' }).waitFor({ state: 'attached' });
-  assert.equal(await chooser(player).inputValue(), added.id);
+  await openOpponentList(player);
+  await kai(playerOptions).filter({ hasText: 'Blue Belt' }).waitFor();
+  await player.keyboard.press('Escape');
+  assert.equal(await selectedOpponentId(player), added.id);
   await rivalCard(player).getByText(/Blue Belt/).waitFor({ state: 'attached' });
   await edit(admin, () => editor.getByRole('button', { name: 'Delete Kai Rivera' }).click());
   for (const page of [player, fresh]) {
     await refresh(page, 'online');
-    await option(page).waitFor({ state: 'detached' });
-    assert.equal(await chooser(page).locator('option').count(), defaultNpcs.length);
-    assert.notEqual(await chooser(page).inputValue(), added.id);
+    const options = await openOpponentList(page);
+    await kai(options).waitFor({ state: 'detached' });
+    assert.equal(await options.count(), defaultNpcs.length);
+    await page.keyboard.press('Escape');
+    assert.notEqual(await selectedOpponentId(page), added.id);
   }
   await rivalCard(player).getByText(defaultNpcs[0].name, { exact: true }).waitFor({ state: 'attached' });
   assert.equal(await timer.inputValue(), '41', 'An unrelated Admin draft survives automatic rival updates');

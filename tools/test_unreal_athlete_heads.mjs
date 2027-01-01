@@ -8,6 +8,7 @@
 // leaves a head painted in part, and is tried again. The browser draws these
 // scenes without running Unreal or a stream.
 import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
+import { chooseOpponent, selectedOpponentId } from './arena_opponent.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -873,10 +874,9 @@ try {
   const trainingWithRyu = await open({ viewport: { width: 390, height: 844 } }, { ...edited, selectedOpponentId: 'removed-rival', npcs: orderedRivals });
   await page.goto(`${base}/?studies=off&stancePlayer=legacy`);
   await nav('Arena');
-  const opponentChoice = page.getByLabel('Choose opponent', { exact: true });
-  assert.equal(await opponentChoice.inputValue(), 'first-rival', 'a retired opponent falls back to the first available rival');
+  assert.equal(await selectedOpponentId(page), 'first-rival', 'a retired opponent falls back to the first available rival');
   const firstPair = await canvasFrame(page,'.mat-window','side',0);
-  await opponentChoice.selectOption(savedRyu.id);
+  await chooseOpponent(page, savedRyu.id);
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('jiuquest:v1')).selectedOpponentId === 'npc-ryu');
   const selectedPair = await canvasFrame(page,'.mat-window','side',0);
   assert.notDeepEqual(firstPair, selectedPair, 'selecting the second rival changes the painted standing scene');

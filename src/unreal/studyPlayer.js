@@ -439,9 +439,9 @@ export async function renderStanceCard(canvas, cast, id, signal) {
   drawStanceCard(makeStage(canvas, blocks, signal, 'card'), track);
 }
 
-// Profile uses just the first frame of each guard. Share a single wardrobe,
-// canvas and WebGL context across all five stills, then release the stage.
-export async function renderStancePortraits(look, signal) {
+// Share one wardrobe and canvas across the stance picker. The opponent
+// list only needs the selected guard from each rival's first-frame pack.
+export async function renderStancePortraits(look, signal, onlyId) {
   const ids = Object.keys(stanceAssets.cards);
   const stride = 67 * 12;
   const poses = fetch(new URL('../assets/stance-card-poses.bin', import.meta.url), { signal, cache: 'force-cache' })
@@ -457,6 +457,7 @@ export async function renderStancePortraits(look, signal) {
   const gl = canvas.getContext('webgl2');
   const portraits = {};
   for (const [index, id] of ids.entries()) {
+    if (onlyId && id !== onlyId) continue;
     signal.throwIfAborted();
     const palette = new Float32Array(data, index * stride * 4, stride);
     drawStanceCard(stage, { id, palette });

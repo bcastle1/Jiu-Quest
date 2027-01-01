@@ -71,7 +71,7 @@ test('Profile, Arena and Admin use the same five pictures with the correct fight
   assert.match(app, /className="unreal-stances"/);
   assert.match(app, /getImage=\{\(stance\) => unrealStanceArt\[stance\]\}/);
   assert.match(app, /<StancePicker value=\{fighter\.stance\} rank=\{beltStatus\} fighter=\{fighter\}/);
-  assert.match(hook, /useStancePortraits\(fighter, rank, side = 'fighter'\)/);
+  assert.match(hook, /useStancePortraits\(fighter, rank, side = 'fighter', onlyId\)/);
   assert.match(hook, /const look = fighter && studyLook\(fighter, side, rank\)/);
   assert.match(picker, /const portraits = useStancePortraits\(fighter, rank\)/);
   assert.match(app, /const portraits = useStancePortraits\(fighter, rank, side\)/);
