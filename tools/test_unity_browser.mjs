@@ -455,6 +455,13 @@ try {
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Restart match', exact: true }).click();
   assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(), ['Standing', 'Standing']);
+  // The next ordering check uses the starter's Hip Toss reps and a completed Training film.
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('jiuquest:v1'));
+    const fighter = save.fighters.find(item => item.id === save.selectedFighterId);
+    fighter.watchedTechniques = ['hip-toss'];
+    localStorage.setItem('jiuquest:v1', JSON.stringify(save));
+  });
   await page.goto(`${base}/?engine=snapshot`);
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
   const arenaModes = page.getByRole('group', { name: 'Arena mode', exact: true });

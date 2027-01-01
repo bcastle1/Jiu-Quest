@@ -2,7 +2,7 @@ import { canExecuteArenaMove, createArenaState, getArenaPositionLabel, getPositi
 import { exchangePoses } from './continuity.js';
 import { arenaRoutes } from './positionActions.js';
 import { matchPoints, submissionSpeedLimits, trainingPoints } from './bonuses.js';
-import { fighterSlot, matchNames, namedResult, opponentSlot } from './matchText.js';
+import { describeSubmission, fighterSlot, matchNames, namedResult, opponentSlot } from './matchText.js';
 import { npcBaseDifficulty } from '../rivalDifficulty.js';
 
 const beltOrderBonus = { white: 0, blue: 6, purple: 10, brown: 14, black: 18 };
@@ -80,13 +80,17 @@ function exchangeRate(total, current, move, opposingMove, opposingSide) {
 
 // Use the original window and the click time, even if a settings refresh or
 // a delayed timer tick changed what the player last saw on the clock.
-function applySubmissionSpeed(rate, { orderDeadline, orderDurationMs }, submittedAt, weight, perfect) {
+function submissionTiming({ orderDeadline, orderDurationMs }, submittedAt) {
+  if (!Number.isFinite(submittedAt) || !Number.isFinite(orderDeadline)
+    || !Number.isFinite(orderDurationMs) || orderDurationMs <= 0) return null;
+  const remainingMs = Math.max(0, Math.min(orderDurationMs, orderDeadline - submittedAt));
+  return { durationMs: orderDurationMs, remainingMs };
+}
+
+function applySubmissionSpeed(rate, timing, weight, perfect) {
   const { maxBonus, baseCap } = submissionSpeedLimits(weight);
-  if (!maxBonus || !Number.isFinite(submittedAt)
-    || !Number.isFinite(orderDeadline) || !Number.isFinite(orderDurationMs) || orderDurationMs <= 0) {
-    return { total: rate, speedBonus: 0 };
-  }
-  const remaining = Math.max(0, Math.min(1, (orderDeadline - submittedAt) / orderDurationMs));
+  if (!maxBonus || !timing) return { total: rate, speedBonus: 0 };
+  const remaining = timing.remainingMs / timing.durationMs;
   // An imperfect order must not be able to bypass the cap by skipping the bonus.
   const base = Math.min(rate, baseCap);
   const total = clamp(base + (perfect ? remaining * maxBonus : 0));
@@ -94,7 +98,9 @@ function applySubmissionSpeed(rate, { orderDeadline, orderDurationMs }, submitte
 }
 
 export function scoreMove({ move, current, opposingMove, fighter, settings, belt, submittedAt }) {
-  if (!canExecuteArenaMove(move, current, 'fighter', opposingMove)) return { total: 0, eligible: false };
+  const timed = move && move.type !== 'position';
+  const timing = timed && current ? submissionTiming(current, submittedAt) : null;
+  if (!canExecuteArenaMove(move, current, 'fighter', opposingMove)) return { total: 0, eligible: false, timing, speedBonus: 0 };
   if (move.successChance != null) {
     return { total: move.successChance * 100, eligible: true, ratio: 0, trainingBonus: 0, matchBonus: 0, rankBonus: 0, scenario: 0 };
   }
@@ -111,11 +117,10 @@ export function scoreMove({ move, current, opposingMove, fighter, settings, belt
     scenario * algorithm.scenarioBonus
   ) / 1.55;
   const rate = exchangeRate(total, current, move, opposingMove, 'opponent');
-  const timed = move.type !== 'position';
   const perfect = timed && ratio === 1 && current.order.length === move.steps.length;
   return {
-    ...rate,
-    ...(timed && applySubmissionSpeed(rate.total, current, submittedAt, algorithm.submissionSpeed, perfect)),
+    ...rate, timing,
+    ...(timed && applySubmissionSpeed(rate.total, timing, algorithm.submissionSpeed, perfect)),
     eligible: true, ratio, trainingBonus, matchBonus, rankBonus, scenario,
   };
 }
@@ -172,9 +177,10 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     : [feedback, fighterSlot, ` · ${move.name} ${playerRate}% vs. `, opponentSlot, ` · ${reply} ${npcRate}%.`];
   if (tied && playerWins !== null) lineParts.push(' Defense wins the tie.');
   if (playerScore.takedownBonus || npcScore.takedownBonus) lineParts.push(' Takedown vs. strike +50% (max 100%).');
-  if (playerScore.speedBonus) {
-    lineParts.push(` Speed +${playerScore.speedBonus} percentage point${playerScore.speedBonus === 1 ? '' : 's'}.`);
-  }
+  const submission = describeSubmission(playerScore);
+  const historyLine = submission
+    ? [...lineParts, ` ${submission.timeLabel} ${submission.time} · Speed bonus ${submission.bonus}.`]
+    : lineParts;
   const positionLabel = getArenaPositionLabel(next);
   const result = namedResult({
     round: current.round, playerWins, actorIsPlayer: playerWins,
@@ -186,7 +192,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     fighterMoveId: move.id, opponentMoveId: npcMove?.id ?? null,
     animationSignal: `${winnerMove?.id ?? 'resisted'}-${current.round}-${timestamp}`,
     animationSucceeded: Boolean(winnerMove && winnerMove.type !== 'position'),
-    playerScore, npcScore, positionLabel,
+    playerScore, npcScore, positionLabel, submission,
   }, matchNames(fighter.name, current.npc.name));
   Object.assign(result, exchangePoses(current.result, result));
   const logEntry = finished
@@ -199,7 +205,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     round: finished ? current.round : current.round + 1,
     playerExchanges: (current.playerExchanges ?? 0) + (playerWins === true ? 1 : 0),
     npcExchanges: (current.npcExchanges ?? 0) + (playerWins === false ? 1 : 0),
-    log: [logEntry, lineParts, ...current.log].slice(0, 8),
+    log: [logEntry, historyLine, ...current.log].slice(0, 8),
   };
 }
 

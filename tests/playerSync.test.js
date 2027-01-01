@@ -50,6 +50,32 @@ test('guest imports personalize the active default starter and preserve training
   assert.deepEqual(playerState(null, device, undefined, options).fighters, device.fighters);
 });
 
+test('watched techniques follow their own fighter through guest import, private account sync and reload', async () => {
+  const guest = loadState();
+  const user = { username: 'Sky River', visibility: 'hidden' };
+  guest.fighters[0].watchedTechniques = ['hip-toss'];
+  const imported = playerState(null, guest, undefined, { ...user, importGuest: true });
+  const save = cloudRoster(playerProgress(imported), user);
+  const scores = leaderboardStats(save);
+  let uploaded;
+  const queue = playerSync({
+    version: 1, saved: save, report() {},
+    write: async ({ progress, version }) => {
+      uploaded = structuredClone(progress);
+      return { version: version + 1 };
+    },
+  });
+  const edited = editFighter(imported.fighters[1], { watchedTechniques: ['triangle-choke'] }, 10);
+  imported.fighters[1] = edited;
+  queue.update(cloudRoster(playerProgress(imported), user));
+  await queue.flush();
+  assert.equal(queue.version, 2);
+  assert.deepEqual(leaderboardStats(uploaded), scores);
+  const restored = playerState(restoreRoster(uploaded), loadState(), undefined, user);
+  assert.deepEqual(restored.fighters.map(fighter => fighter.watchedTechniques), [['hip-toss'], ['triangle-choke'], []]);
+  assert.deepEqual(guest.fighters[1].watchedTechniques, []);
+});
+
 test('private starters and existing saves keep their own names and IDs', () => {
   const device = loadState();
   const user = { username: 'Private Player', visibility: 'hidden' };
