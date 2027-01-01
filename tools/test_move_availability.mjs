@@ -372,6 +372,13 @@ async function checkPlayerOrder(mobile) {
   assert.equal(await selected.getAttribute('data-belt'), 'all');
   assert.deepEqual(await rows.allTextContents(), names(visible));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Insights fits the screen width');
+  if (mobile) {
+    const details = page.getByRole('button', { name: 'Rank & match details' });
+    assert.ok(await page.locator('.combat-bonus').isHidden());
+    await details.tap();
+    assert.ok(await page.locator('.combat-bonus').isVisible());
+    await details.tap();
+  }
   for (const belt of [...BELTS, 'all']) {
     const button = belt === 'all' ? roadmap.getByRole('button', { name: /All belts/i })
       : roadmap.locator(`button[data-belt="${belt}"]`);
@@ -382,6 +389,18 @@ async function checkPlayerOrder(mobile) {
     assert.equal(await selected.getAttribute('data-belt'), belt);
     assert.equal(await roadmap.locator('[aria-current="step"]').getAttribute('data-belt'), 'white');
     if (!matches.length) assert.match(await page.locator('.progress-table').innerText(), /no .*techniques/i);
+    if (mobile) {
+      assert.ok((await button.boundingBox()).height >= 44, belt + ' filter has a full touch target');
+      const filters = await roadmap.boundingBox();
+      const first = await page.locator(matches.length ? '.progress-row' : '.progress-table > p').first().boundingBox();
+      const nav = await page.locator('.bottom-nav').boundingBox();
+      assert.ok(first.y >= filters.y + filters.height && first.y + first.height <= nav.y,
+        belt + ' shows the first result or empty message between filters and phone navigation');
+      if (belt === 'blue') {
+        await page.evaluate(() => window.scrollBy(0, 300));
+        assert.ok((await roadmap.boundingBox()).y >= 0, 'belt filters stay visible while browsing');
+      }
+    }
   }
   await go('Arena');
   await page.getByRole('button', { name: 'START', exact: true }).click();
