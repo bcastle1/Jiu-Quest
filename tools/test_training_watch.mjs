@@ -1,5 +1,6 @@
 // Run locally or set JIUQUEST_PREVIEW_URL to test a published build with an isolated guest.
 import assert from 'node:assert/strict';
+import { chooseFighter } from './active_fighter.mjs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { allMoves } from '../src/data/curriculum.js';
@@ -190,8 +191,7 @@ async function run(mobile) {
   await page.locator('.technique-head').getByText(shot.name, { exact: true }).waitFor();
   assert.equal(await dialog.count(), 0);
   await page.getByText('Arena unlocked', { exact: true }).waitFor();
-  const roster = page.getByLabel('Active fighter', { exact: true });
-  await roster.selectOption('other');
+  await chooseFighter(page, 'other');
   await row(hip).waitFor();
   assert.equal(await page.locator('.move-row .training-watch-mark').count(), 0);
   // This fighter has two unwatched techniques at or above five reps.
@@ -204,7 +204,7 @@ async function run(mobile) {
   assert.equal(await rows.count(), unwatched - 2);
   for (const move of [hip, shot, unfilmed]) assert.equal(await row(move).count(), 0);
   await screenshot('combined');
-  await roster.selectOption('complete');
+  await chooseFighter(page, 'complete');
   if (mobile) await press(button('Browse all techniques'));
   await mark(hip).waitFor();
   await press(filter);
@@ -219,7 +219,7 @@ async function run(mobile) {
   assert.equal(await belowFive.getAttribute('aria-pressed'), 'false');
   assert.equal(await rows.count(), total);
   await mark(hip).waitFor();
-  await roster.selectOption('test');
+  await chooseFighter(page, 'test');
   await mark(hip).waitFor();
   await mark(shot).waitFor();
   await checkArena([hip, shot]);

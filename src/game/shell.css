@@ -45,7 +45,16 @@
   letter-spacing: 0.01em !important;
 }
 .app-shell.jq-game .fighter-select small { color: #8797a5; font-size: 0.86rem; }
-.app-shell.jq-game .fighter-select .mini-portrait { box-shadow: 0 0 0 1px #a57f38, 0 0 0 3px #080c12; }
+.app-shell.jq-game .fighter-select {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  cursor: pointer;
+  text-align: left;
+  text-transform: none;
+}
+.app-shell.jq-game .fighter-select[aria-expanded="true"] { border-color: var(--gold-strong); }
+.app-shell.jq-game .fighter-select[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.app-shell.jq-game .topbar > .roster-list { width: min(19rem, 100vw - 16px); }
+.app-shell.jq-game .topbar:has(> .roster-list) { z-index: 1001; }
 .app-shell.jq-game .music-toggle svg,
 .app-shell.jq-game .player-track-trigger svg { color: #8797a5; }
 .app-shell.jq-game .music-toggle.active,
@@ -266,7 +275,7 @@
     padding: 3px 8px;
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
-  .app-shell.jq-game .topbar > .fighter-select .mini-portrait { display: block; width: 30px; height: 30px; }
+  .app-shell.jq-game .topbar > .fighter-select .roster-picture { width: 28px; }
   .app-shell.jq-game .topbar > .music-toggle {
     position: relative;
     grid-column: 3;
@@ -347,8 +356,7 @@
   }
 }
 @media (max-width: 359px) {
-  .app-shell.jq-game .topbar > .fighter-select { grid-template-columns: minmax(0, 1fr) auto; }
-  .app-shell.jq-game .topbar > .fighter-select .mini-portrait { display: none; }
+  .app-shell.jq-game .topbar > .fighter-select { gap: 3px; padding-inline: 4px; }
 }
 
 /* Not in the spec's 5.5 block (reported in the hand-off). With the inherited
@@ -407,7 +415,7 @@
   .rank-belt-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @container active-rank (5.7em <= width < 9.4em) {
-  .rank-belt-mark {
+  .rank-belt-name + .rank-belt-mark {
     display: inline-block;
     width: 1.2em;
     height: .55em;
@@ -417,6 +425,23 @@
     background: linear-gradient(to left, #14161a .32em, var(--belt-color) .32em);
     box-shadow: 0 0 0 1px #5b6f84;
   }
+}
+/* On the narrowest headers, show the belt and stripe tape in the space
+   available. The menu and accessible description keep the full rank. */
+@container active-rank (width < 4.8em) {
+  .rank-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rank-belt-mark {
+    display: inline-flex;
+    justify-content: flex-end;
+    gap: 2px;
+    width: min(95%, 3.5em);
+    height: .65em;
+    padding-right: 3px;
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px #8797a5;
+    background: linear-gradient(to right, var(--belt-color) 48%, #080c12 48%);
+  }
+  .rank-belt-mark i { width: 2px; background: white; }
 }
 .app-shell.jq-game .fighter-select strong,
 .app-shell.jq-game .fighter-select small {

@@ -198,9 +198,6 @@
   letter-spacing: 0.02em !important;
 }
 
-.app-shell .fighter-select .mini-portrait {
-  box-shadow: 0 0 0 1px var(--gold-deep), 0 0 0 3px #0b1015;
-}
 
 .app-shell .fighter-select:hover,
 .app-shell .player-track-trigger:hover,

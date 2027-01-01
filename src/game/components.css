@@ -448,7 +448,6 @@
 .app-shell.jq-game select:disabled,
 .app-shell.jq-game textarea:disabled { opacity: 1; border-color: #2f3d4b; color: #8797a5; }
 .app-shell.jq-game ::placeholder { color: #8797a5; opacity: 1; }
-.app-shell.jq-game .fighter-select select { border: 0; }
 @media (max-width: 980px) {
   .app-shell.jq-game input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
   .app-shell.jq-game select,
@@ -933,14 +932,18 @@
   .app-shell.jq-game .app-feedback { right: 12px; bottom: calc(var(--jq-tab-h) + env(safe-area-inset-bottom, 0px) + 12px); }
   .app-shell.jq-game .app-feedback button { min-width: 44px; min-height: 44px; }
 }
-/* Phones: the toast goes to the top, clear of the thumb zone. */
+/* Keep the 52px phone header available while a notice is on screen. */
 @media (max-width: 760px) {
   .app-shell.jq-game .app-feedback {
-    top: calc(8px + env(safe-area-inset-top, 0px));
+    top: calc(60px + env(safe-area-inset-top, 0px));
     right: 12px;
     bottom: auto;
     left: 12px;
     max-width: none;
+  }
+  .app-shell.jq-game:has(.topbar > .roster-list) .app-feedback {
+    top: auto;
+    bottom: calc(var(--jq-tab-h) + env(safe-area-inset-bottom, 0px) + 12px);
   }
 }
 
@@ -975,4 +978,70 @@
      small labels around it. Found in review. */
   .app-shell.jq-game .round-core > span,
   .app-shell.jq-game .round-core small { position: relative; z-index: 1; }
+}
+
+/* Fighter and opponent rosters share the same stance frames and list. */
+.arena-opponent-picker #arena-opponent,
+.roster-list [role="option"] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 1.1rem;
+  gap: .55rem;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 3px .55rem 3px 4px;
+  border-radius: 9px 3px;
+  text-align: left;
+  color: var(--text, #f1f5f8);
+  background: #080d13;
+  cursor: pointer;
+}
+.roster-picture {
+  display: block;
+  width: 30px;
+  aspect-ratio: 4 / 5;
+  border-radius: 5px 2px;
+  background: #1a2734;
+  overflow: hidden;
+}
+.roster-name {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  font: 600 1rem/1.1 var(--display);
+  text-transform: none;
+}
+.roster-name small {
+  color: #bbc6d0;
+  font: 400 .81rem/1.1 var(--body, system-ui);
+}
+.roster-list {
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  top: calc(100% + 5px);
+  width: max(100%, min(19rem, 80vw));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: #0c131d;
+  padding: 4px;
+  border: 1px solid #536477;
+  border-radius: 12px 4px;
+  box-shadow: 0 10px 30px #0009;
+}
+.roster-list.above { top: auto; bottom: calc(100% + 5px); }
+.roster-list [role="option"] {
+  padding: 5px .75rem 5px 5px;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.roster-list .roster-picture { width: 42px; }
+.roster-list [aria-selected="true"] {
+  color: var(--gold-strong);
+  box-shadow: inset 3px 0 var(--gold-strong);
+}
+.roster-list .highlighted { background: #29261f; }
+@media (hover: hover) {
+  .roster-list [role="option"]:hover { background: #243142; }
 }

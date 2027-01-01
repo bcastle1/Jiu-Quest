@@ -1051,7 +1051,7 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
   './GrapplingSnapshotStage.jsx': standInComponent('GrapplingSnapshotStage'),
   './GrapplingStage.jsx': standInComponent('GrapplingStage'),
   './StancePicker.jsx': standInComponent('StancePicker'),
-  './OpponentPicker.jsx': standInComponent('OpponentPicker'),
+  './RosterPicker.jsx': standInComponent('RosterPicker'),
   './UnrealAthlete.jsx': standInComponent('UnrealAthlete'),
   '../unity/bridge.js': repoModule('src/unity/bridge.js'),
   '../unreal/matchMoments.js': momentsInThatList,
@@ -1316,7 +1316,7 @@ test('the picture chosen for a finished match is kept with the match: it still s
 
   // A new opponent resets the match, and the chosen picture with it.
   press(draw(), 'Final exchange');
-  findElement(draw(), named('OpponentPicker')).props.onChange(RIVAL.id);
+  findElement(draw(), named('RosterPicker')).props.onChange(RIVAL.id);
   assert.deepEqual([match.combat.result, match.combat.resultView, match.combat.phase], [null, null, 'idle']);
   tree = draw();
   assert.equal(header(tree), null, 'switching opponents returns to the stance without a view toggle');

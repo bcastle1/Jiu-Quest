@@ -1,6 +1,7 @@
 // Exercise the shipped Unity WebGL player with real character assets through both Training
 // and Arena. The rival's win comes from a normal exchange resolved by the game.
 import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
+import { chooseFighter } from './active_fighter.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -86,7 +87,7 @@ try {
   const savedFrames = [];
   for (const { id } of fighters) {
     await page.getByRole('button', { name: 'Overview', exact: true }).click();
-    await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption(id);
+    await chooseFighter(page, id);
     const mark = paths.length;
     await page.getByRole('button', { name: 'Training', exact: true }).click();
     const stage = page.locator('.training-animation-card .unity-stage');
@@ -117,7 +118,7 @@ try {
   assertLoaded(paths.slice(migratedMark), 'original', 'lead', 'rear_naked_choke', true);
 
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption('tuya');
+  await chooseFighter(page, 'tuya');
   const mark = paths.length;
   await playArena(page, {
     base, search: '?engine=unity', moveId: 'double_leg', unity: watchUnity(page), want: seen => seen.opponent >= 1, playerTries: () => false,
