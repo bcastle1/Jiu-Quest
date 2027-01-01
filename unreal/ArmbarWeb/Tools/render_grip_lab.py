@@ -255,8 +255,22 @@ void main(){
     return ctx, prog, bg
 
 
-def draw(renderer, points, triangles, view, width, partner=0, wrist_turn=0):
+def draw(renderer, points, triangles, view, width, partner=0, wrist_turn=0, focus=None):
     ctx, prog, bg = renderer
+    camera = (
+        np.eye(3)[[0, 2, 1]]
+        @ Rotation.from_euler("zxy", view, degrees=True).as_matrix()
+    )
+    if wrist_turn:
+        camera = camera @ Rotation.from_euler("y", -wrist_turn, degrees=True).as_matrix()
+    if focus is not None:
+        # Track both hands in screen space even as the wrist turns. The long
+        # forearms extend out of shot and must not pull the focus off the fingers.
+        xy = points[focus] @ camera[:2].T
+        center = (xy.min(axis=0) + xy.max(axis=0)) / 2
+        if np.any(np.abs(xy - center) > width * np.array([0.47, 0.35])):
+            raise ValueError("Grip close-up cuts into the hand or wrist margin")
+        points = points - center @ camera[:2]
     p, t = subdiv(points, triangles)
     normal = norm(p, t)
     occlusion = ao(p, normal, t, samples=92)
@@ -265,12 +279,6 @@ def draw(renderer, points, triangles, view, width, partner=0, wrist_turn=0):
         # Subdivision stores four blocks of child faces in source order.
         color[t.reshape(4, -1, 3)[:, :partner]] = [0.35, 0.155, 0.092]
     data = np.c_[p, normal, occlusion, color].astype("f")
-    camera = (
-        np.eye(3)[[0, 2, 1]]
-        @ Rotation.from_euler("zxy", view, degrees=True).as_matrix()
-    )
-    if wrist_turn:
-        camera = camera @ Rotation.from_euler("y", -wrist_turn, degrees=True).as_matrix()
     prog["camera"].write(np.ascontiguousarray(camera.T, dtype="f"))
     prog["width"].value = width
     target = ctx.simple_framebuffer((1600, 1200))
@@ -306,23 +314,23 @@ def wrist_frame(renderer, rest, mesh, opposed, t, orbit):
         faces.append((triangles[:, ::-1] if i == 0 else triangles) + i * len(vertices))
         points.append(skin(pose, vertices, long_sleeve=True))
 
-    # Start both lessons from the same angle and follow the same wrist.
-    zoom = smooth(0.16, 0.98, t)
-    width = 40 - 12 * zoom
-    center = [-4 + 2.5 * zoom, 0, 8 - 7 * zoom]
-    view = np.array([39.0, -50.0, 4.0])
+    # Lay the captured arm across the long axis of the 4:3 frame. Include
+    # the fingers, palms and 3.5 cm of forearm behind each wrist joint.
+    focus = np.tile(vertices["position"][:, 0] >= rest[8, 0] - 3.5, 2)
+    view = np.array([39.0, -50.0, 44.0])
     wrist_turn = 0
     if opposed:
         # The captured forearm runs along Y. Orbit that axis to reveal the
         # thumb closing opposite the fingers without tilting the wrist.
         wrap = smooth(0.22, 0.9, t)
         wrist_turn = 140 * wrap + 18 * orbit
-        center = np.array(center) * (1 - wrap)
+        width = 51 - 24 * smooth(0.21, 0.78, t) + 4 * orbit
     else:
         view += np.array([25, 16, -10]) * orbit
+        width = 51 - 15 * smooth(0, 0.72, t) - 4 * orbit
     return draw(
-        renderer, np.vstack(points) - center, np.vstack(faces).astype("i"),
-        view, width, partner=len(triangles), wrist_turn=wrist_turn,
+        renderer, np.vstack(points), np.vstack(faces).astype("i"),
+        view, width, partner=len(triangles), wrist_turn=wrist_turn, focus=focus,
     )
 
 

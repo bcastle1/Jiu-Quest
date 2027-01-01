@@ -147,6 +147,29 @@ async function checkLabLayout() {
   assert.ok(await fits(), 'All choices fit the page width');
 }
 
+// At the hold, only the two forearms should reach the frame edges. The
+// hands are warm-toned against a blue background, even in the shaded areas.
+async function checkGripEdges(media, slug, label) {
+  const edges = await media.evaluate(el => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 120;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
+    const hasSkin = (x, y, width, height) => {
+      const { data } = ctx.getImageData(x, y, width, height);
+      return data.some((red, i) => i % 4 === 0 && red > data[i + 2] + 12);
+    };
+    return {
+      left: hasSkin(0, 0, 3, 120), right: hasSkin(157, 0, 3, 120),
+      top: hasSkin(0, 0, 160, 3), bottom: hasSkin(0, 117, 160, 3),
+    };
+  });
+  const top = slug === 'monkey-grip';
+  const bottom = slug === 'thumb-grip';
+  assert.deepEqual(edges, { left: !top && !bottom, right: true, top, bottom }, slug + ' ' + label + ' framing');
+}
+
 // Points on either side of the ankle and heel outlines in the 1448 × 1086 artwork.
 const LAB_FOOT_SAMPLES = {
   standing: { foot: [[929, 896], [976, 896], [986, 942], [921, 951]], mat: [[993, 942], [921, 959]] },
@@ -245,6 +268,7 @@ async function labStudioPictures() {
     const option = grips.getByRole('button', { name, exact: true });
     await option.locator('img').evaluate(image => image.decode());
     assert.equal(await option.locator('img').getAttribute('src'), `/assets/grips/${slug}.webp`);
+    await checkGripEdges(option.locator('img'), slug, 'thumbnail');
     await option.click();
     await viewer.getByRole('heading', { name, exact: true }).waitFor();
     assert.equal(await option.getAttribute('aria-pressed'), 'true');
@@ -267,6 +291,7 @@ async function labStudioPictures() {
       const v = document.querySelector('.position-lab-viewer video');
       return v.paused && !v.seeking && Math.abs(v.currentTime - v.duration / 2) < 0.02;
     });
+    await checkGripEdges(video, slug, 'midpoint');
     await capture(`lab-${slug}`);
     await viewer.getByRole('button', { name: 'Half speed' }).click();
     assert.equal(await video.evaluate(v => v.playbackRate), 0.5);
