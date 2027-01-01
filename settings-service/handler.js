@@ -4,6 +4,7 @@ import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSecond
 import { positionLabels } from '../src/data/curriculum.js';
 import { completeLeaderboardWeights, storedFighterLimit, storedLeaderboardWeights, validFighterLimit, validLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { createNameFilter, storedBlockedWords, validBlockedWords } from '../src/nameModeration.js';
+import { publicMusic, validMusic, validOutcome } from '../src/platformSettings.js';
 import { normalizeRivals } from '../src/rivals.js';
 
 const derive = promisify(pbkdf2);
@@ -52,7 +53,7 @@ function storedDefaultArenaMode(snapshot) {
   return validArenaMode(snapshot.defaultArenaMode) ? snapshot.defaultArenaMode : defaultArenaMode;
 }
 
-function currentSettings(snapshot) {
+function currentSettings(snapshot, admin = false) {
   const settings = {
     ...snapshot,
     arenaSeconds: storedArenaSeconds(snapshot),
@@ -60,6 +61,7 @@ function currentSettings(snapshot) {
     leaderboardWeights: storedLeaderboardWeights(snapshot),
     maxFightersPerAccount: storedFighterLimit(snapshot),
   };
+  if (!admin && snapshot.music) settings.music = publicMusic(snapshot.music);
   // A new name rule takes effect immediately. Publishing unrelated settings
   // must not permanently overwrite the rival's original name.
   if (snapshot.rivals) {
@@ -115,8 +117,8 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
   return async function handler(req, res) {
     const reply = (status, body = {}) => res.status(status).json(body);
     const origin = req.headers.origin;
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Vary', 'Origin');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Origin, Authorization');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     if (origins.has(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
@@ -127,9 +129,13 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
     if (req.method === 'OPTIONS') return res.status(204).end();
 
     try {
+      const secret = env.ADMIN_SESSION_KEY;
+      const configured = /^[a-f0-9]{64}$/.test(secret);
       if (req.method === 'GET') {
+        const admin = req.headers.authorization !== undefined;
+        if (admin && (!configured || !signedIn(req.headers.authorization, secret))) return reply(401);
         const { snapshot } = await read();
-        return reply(200, currentSettings(snapshot));
+        return reply(200, currentSettings(snapshot, admin));
       }
       if (!['POST', 'PUT'].includes(req.method)) return reply(405);
       if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'])) return reply(415);
@@ -140,13 +146,13 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
       // All 50 techniques with 26 starts and individual endings can exceed 64 KiB.
       const positionWrite = req.method === 'PUT' && (isObject(req.body?.arenaStarts) || isObject(req.body?.arenaEnds));
       const perStartWrite = req.method === 'PUT' && isObject(req.body?.arenaEndsByStart);
-      const maxBytes = rosterWrite || perStartWrite ? 128 * 1024 : positionWrite ? 64 * 1024 : 16 * 1024;
+      const musicWrite = req.method === 'PUT' && isObject(req.body?.music);
+      const maxBytes = rosterWrite || perStartWrite || musicWrite ? 128 * 1024 : positionWrite ? 64 * 1024 : 16 * 1024;
       if (Number(req.headers['content-length']) > maxBytes || Buffer.byteLength(JSON.stringify(req.body ?? {})) > maxBytes) {
         return reply(413);
       }
-      const secret = env.ADMIN_SESSION_KEY;
       const verifier = env.ADMIN_CODE_VERIFIER;
-      if (!/^[a-f0-9]{64}$/.test(secret) || !/^[a-f0-9]{32}:[a-f0-9]{64}$/.test(verifier)) return reply(503);
+      if (!configured || !/^[a-f0-9]{32}:[a-f0-9]{64}$/.test(verifier)) return reply(503);
       if (req.method === 'POST') {
         const ip = req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress;
         const result = await login(req.body?.code, ip, verifier, secret);
@@ -167,17 +173,21 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
       }
       const {
         availability, arenaStarts, arenaEnds, arenaEndsByStart, arenaSeconds, defaultArenaMode: mode,
-        leaderboardWeights, maxFightersPerAccount, blockedWords, version,
+        leaderboardWeights, maxFightersPerAccount, version,
       } = req.body ?? {};
-      if (!Number.isSafeInteger(version) || version < 0) return reply(400);
-      // Blocked words and Arena settings share the original settings version.
-      if (blockedWords !== undefined) {
-        if (Object.keys(req.body).length !== 2 || !validBlockedWords(blockedWords)) return reply(400);
+      if (!Number.isSafeInteger(version) || version < 0 || version === Number.MAX_SAFE_INTEGER) return reply(400);
+      // Each editor publishes only its own draft. In particular a public,
+      // redacted copy of the music library must never replace the full one.
+      for (const [field, validate] of Object.entries({ blockedWords: validBlockedWords, outcome: validOutcome, music: validMusic })) {
+        if (!Object.hasOwn(req.body, field)) continue;
+        if (Object.keys(req.body).length !== 2 || !validate(req.body[field])) return reply(400);
         const current = await read();
         if (current.snapshot.version !== version) return reply(409);
-        const updated = { ...current.snapshot, blockedWords, version: version + 1 };
+        const updated = { ...current.snapshot, [field]: req.body[field], version: version + 1 };
         if (!(await write(updated, current.etag))) return reply(409);
-        return reply(200, currentSettings(updated));
+        // Older clients cache each save response. Only the music editor
+        // understands the private fields and can exclude them from storage.
+        return reply(200, currentSettings(updated, field === 'music'));
       }
       const positionSettings = [arenaStarts, arenaEnds, arenaEndsByStart].filter(field => field !== undefined);
       if (!isObject(availability) || !positionSettings.every(isObject)) return reply(400);

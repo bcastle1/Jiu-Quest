@@ -4,6 +4,7 @@ import { verifyAdminCode } from './adminCode.js';
 import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from './arenaModes.js';
 import { defaultLeaderboardWeights, storedLeaderboardWeights } from './leaderboardWeights.js';
 import { normalizeRivals } from './rivals.js';
+import { publicMusic, validMusic, validOutcome, validPublicMusic } from './platformSettings.js';
 import { validArenaEnd, validEndingsByStart } from './moveAvailability.js';
 
 const live = ['jiuquest.com', 'www.jiuquest.com'].includes(window.location.hostname);
@@ -39,6 +40,8 @@ export async function adminSession(code) {
 function checkedSettings(snapshot) {
   if (!Number.isSafeInteger(snapshot?.version) || snapshot.version < 0 || !snapshot.availability
       || typeof snapshot.availability !== 'object' || Array.isArray(snapshot.availability)) return null;
+  if (snapshot.outcome !== undefined && !validOutcome(snapshot.outcome)) return null;
+  if (snapshot.music !== undefined && !validPublicMusic(snapshot.music)) return null;
   const starts = snapshot.arenaStarts;
   if (starts !== undefined && (!starts || typeof starts !== 'object' || Array.isArray(starts)
       || !Object.values(starts).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string')))) return null;
@@ -66,8 +69,12 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
   const [error, setError] = useState(false);
   const pending = useRef(null);
   const latest = useRef(null);
-  const accept = useCallback(response => {
-    const next = checkedSettings(response);
+  const accept = useCallback((response, authenticated = false) => {
+    // Only the editor gets hidden tracks and editorial notes. Even on an
+    // admin's device the persistent cache contains just the player view.
+    if (authenticated && response.music !== undefined && !validMusic(response.music)) throw new Error('Invalid library');
+    const next = checkedSettings(authenticated && response.music
+      ? { ...response, music: publicMusic(response.music) } : response);
     if (!next) throw new Error('Invalid game settings');
     // A GET started before a save can arrive after it. Both revisions are
     // monotonic, even when only a rival's difficulty changed.
@@ -95,15 +102,18 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
   useEffect(() => {
     if (!endpoint) return;
     const check = () => { if (!document.hidden) refresh(); };
+    const otherTab = event => { if (event.key === cacheKey) check(); };
     refresh();
     const interval = setInterval(check, inArena ? 10000 : 30000);
     window.addEventListener('online', check);
     window.addEventListener('focus', check);
+    window.addEventListener('storage', otherTab);
     document.addEventListener('visibilitychange', check);
     return () => {
       clearInterval(interval);
       window.removeEventListener('online', check);
       window.removeEventListener('focus', check);
+      window.removeEventListener('storage', otherTab);
       document.removeEventListener('visibilitychange', check);
     };
   }, [refresh, inArena]);
@@ -112,7 +122,8 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
     if (!endpoint || !token) throw new Error('Sign in to publish');
     try {
       const saved = await request('PUT', draft, token);
-      accept(saved);
+      if (draft.version !== undefined && saved.version !== draft.version + 1) throw new Error('Unconfirmed settings');
+      accept(saved, draft.music !== undefined);
       return saved;
     } catch (err) {
       if (err.status === 401) onExpired();
@@ -121,11 +132,23 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
     }
   }, [accept, onExpired, refresh, token]);
 
+  const loadMusic = useCallback(async () => {
+    if (!endpoint || !token) throw new Error('Sign in to edit the library');
+    try {
+      const response = await request('GET', null, token);
+      accept(response, true);
+      return { version: response.version, music: response.music };
+    } catch (err) {
+      if (err.status === 401) onExpired();
+      throw err;
+    }
+  }, [accept, onExpired, token]);
+
   // Cached snapshots may predate shared Arena settings or leaderboard scoring.
   const arenaSeconds = validArenaSeconds(snapshot?.arenaSeconds) ? snapshot.arenaSeconds : defaultArenaSeconds;
   const mode = validArenaMode(snapshot?.defaultArenaMode) ? snapshot.defaultArenaMode : defaultArenaMode;
   const blockedWords = useMemo(() => storedBlockedWords(snapshot ?? cachedSettings()), [snapshot]);
   const nameFilter = useMemo(() => createNameFilter(blockedWords), [blockedWords]);
   return { snapshot, arenaSeconds, defaultArenaMode: mode, leaderboardWeights: storedLeaderboardWeights(snapshot), blockedWords, nameFilter,
-    error, refresh, publish };
+    connected: Boolean(endpoint), error, refresh, publish, loadMusic };
 }

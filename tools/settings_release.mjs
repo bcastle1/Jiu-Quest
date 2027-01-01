@@ -9,7 +9,7 @@ const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'pl
   'handler.js', 'leaderboard.js', 'settingsStore.js', 'playActivity.js'].map(file => ({
   file, data: source('settings-service/' + file).replaceAll('../src/', './'),
 }));
-for (const file of ['arenaModes.js', 'beltProgress.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
+for (const file of ['arenaModes.js', 'platformSettings.js', 'beltProgress.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
   'accountFighter.js', 'nameModeration.js', 'playerPassword.js', 'customizationOptions.js', 'rivals.js', 'rivalDifficulty.js',
   'unreal/athlete.js', 'unreal/athleteHeadOptions.js', 'unreal/athleteBody.js', 'unreal/athleteSkin.js', 'unreal/facialHair.js',
   'unreal/athletePresetFronts.json', 'unreal/athletePresetStanding.json', 'unreal/feminineBodyFaces.json',
