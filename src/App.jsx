@@ -10,6 +10,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CirclePlay,
   Crosshair,
   Crown,
   Dumbbell,
@@ -948,6 +949,7 @@ function App({ account }) {
     saveMusicSettings(hasSoundtrack ? { keepSongAcrossPages: false, activeTrackId: SOUNDTRACK_ID } : { keepSongAcrossPages: false });
   };
 
+  const adminButton = <button className="corner-admin" onClick={openAdmin}>Admin</button>;
   return (
     <div className={`app-shell jq-game view-${view}`}>
       <div className="energy-field" aria-hidden="true" />
@@ -994,6 +996,7 @@ function App({ account }) {
             </button>
           )}
           <ActivityPrivacy Modal={Modal} />
+          {view === "combat" && adminButton}
           <span role="status">{saveStatus.message}</span>
           {saveStatus.ok === false && (
             <button className="save-retry" type="button" onClick={() => {
@@ -1160,9 +1163,7 @@ function App({ account }) {
         )}
       </main>
 
-      <button className="corner-admin" onClick={openAdmin}>
-        Admin
-      </button>
+      {view !== "combat" && adminButton}
 
       {promotions.length > 0 && (
         <RankCelebration fighter={fighter} rank={promotions[0]} announcer={announcer}
@@ -1780,6 +1781,7 @@ function Training({
               {group.moves.map((move) => {
             const count = fighter.progress?.[move.id] ?? 0;
             const learned = count >= 5;
+            const watched = fighter.watchedTechniques.includes(move.id);
             return (
               <button
                 key={move.id}
@@ -1796,13 +1798,20 @@ function Training({
                   <small>{move.category} - {move.phase}</small>
                   <ProgressBar value={(count / 50) * 100} mini />
                 </span>
-                {learned && needsTechniqueVideo(fighter, move)
-                  ? <><Play size={16} aria-hidden="true" /><span className="sr-only">Watch full video</span></>
-                  : move.preview
-                  ? <><Lock size={15} /><span className="sr-only">{learned ? "Learned" : "Locked"}</span></>
-                  : learned
-                    ? <><Check size={16} /><span className="sr-only">Learned</span></>
-                    : <span className="rep-count">{count}/5</span>}
+                <span className="training-row-status">
+                  {watched ? (
+                    <span className="training-watch-mark" role="img" aria-label="Animation watched" title="Animation watched">
+                      <Check size={14} strokeWidth={3.5} aria-hidden="true" />
+                    </span>
+                  ) : needsTechniqueVideo(fighter, move) && (
+                    <span role="img" aria-label="Animation not watched" title="Watch the full animation">
+                      <CirclePlay size={18} aria-hidden="true" />
+                    </span>
+                  )}
+                  {move.preview
+                    ? <><Lock size={15} aria-hidden="true" /><span className="sr-only">{learned ? "Learned" : "Locked"}</span></>
+                    : <span className="rep-count">{Math.min(count, 5)}/5</span>}
+                </span>
               </button>
             );
               })}

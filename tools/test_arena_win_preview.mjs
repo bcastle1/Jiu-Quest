@@ -171,6 +171,7 @@ async function checkArena(width) {
 
   await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.locator('.arena-roles').waitFor();
+  if (width <= 760) await page.getByRole('button', { name: 'Match setup' }).click();
   await publish({ rivalVersion: 2, rivals: [rivals[0], { ...rivals[1], difficulty: 98 }] });
   await check(83, 'Easy', 88, 26, true);
   await mode('Traditional');

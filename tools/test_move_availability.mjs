@@ -574,12 +574,11 @@ async function checkSubmissionSpeed() {
     const time = seconds < 30 ? '10.0s of 30s' : '30.0s';
     const increase = bonus ? '+8 percentage points' : '+0 percentage points';
     assert.ok(line.endsWith(`${label} ${time} · Speed bonus ${increase}.`), line);
-    for (const selector of ['.arena-outcome', '.sequence-panel .result-card']) {
-      const details = page.locator(selector + ' .arena-submission');
-      assert.deepEqual(await details.locator('dt').allTextContents(), [label, 'Speed bonus', 'Your success rate']);
-      assert.deepEqual(await details.locator('dd').allTextContents(),
-        [time, increase, bonus ? `${rate - 8}% → ${rate}%` : `${rate}%`]);
-    }
+    const details = page.locator('.arena-outcome .arena-submission');
+    assert.equal(await page.locator('.combat-grid .arena-submission').count(), 1);
+    assert.deepEqual(await details.locator('dt').allTextContents(), [label, 'Speed bonus', 'Your success rate']);
+    assert.deepEqual(await details.locator('dd').allTextContents(),
+      [time, increase, bonus ? `${rate - 8}% → ${rate}%` : `${rate}%`]);
     return rate;
   }
 
