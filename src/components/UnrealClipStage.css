@@ -112,8 +112,7 @@
   padding: 0.75rem 1rem 0;
 }
 
-.unreal-clip-controls button,
-.unreal-clip-full-view {
+.unreal-clip-controls button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -130,19 +129,17 @@
   cursor: pointer;
 }
 
-.unreal-clip-full-view {
+.unreal-clip-controls button.unreal-clip-full-view {
   color: var(--gold-strong, #f6d999);
   text-decoration: none;
   text-align: center;
 }
 
-.unreal-clip-controls button:hover,
-.unreal-clip-full-view:hover {
+.unreal-clip-controls button:hover {
   border-color: var(--gold-deep, #a57f38);
 }
 
-.unreal-clip-controls button:focus-visible,
-.unreal-clip-full-view:focus-visible {
+.unreal-clip-controls button:focus-visible {
   outline: 2px solid var(--gold, #e8c27a);
   outline-offset: 3px;
 }
@@ -241,8 +238,7 @@
     pointer-events: none;
   }
 
-  .unreal-clip-controls button,
-  .unreal-clip-full-view {
+  .unreal-clip-controls button {
     background: rgba(10, 16, 22, 0.82);
     pointer-events: auto;
   }
@@ -302,6 +298,7 @@
   position: relative;
 }
 
+.download-confirmation,
 .opening-orbit-dialog {
   width: min(60rem, calc(100vw - 1.5rem));
   max-width: 100%;
@@ -316,7 +313,35 @@
   color: var(--text, #f1f5f8);
 }
 
+.download-confirmation::backdrop,
 .opening-orbit-dialog::backdrop { background: rgba(2, 5, 9, 0.82); }
+body:has(.download-confirmation[open]) { overflow: hidden; }
+.download-confirmation {
+  width: min(25rem, calc(100vw - 2rem));
+  padding: clamp(1rem, 5vw, 1.5rem);
+  box-shadow: 0 18px 60px #0009;
+  text-align: left;
+}
+.download-technique {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--gold-strong, #f6d999);
+  font-size: 0.9rem;
+}
+.download-technique svg { flex: none; }
+.download-confirmation h2 { margin: 0.65rem 0; font: 700 1.65rem/1.1 var(--display, sans-serif); }
+.download-confirmation p { margin: 0; font-size: 1rem; line-height: 1.5; }
+.download-confirmation strong { color: var(--gold-strong, #f6d999); white-space: nowrap; }
+.download-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1.25rem; }
+.app-shell.jq-game .download-actions > :is(a, button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.5rem;
+  min-height: 46px;
+  text-decoration: none;
+}
 .opening-orbit-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.5rem 0.9rem; }
 .opening-orbit-heading h3 { margin: 0; font: 700 1.15rem var(--display, sans-serif); }
 .opening-orbit-heading button {
@@ -436,7 +461,6 @@
 /* Narrow: each group gets the room it needs; nothing shrinks under 44px. */
 @container unreal-clip (max-width: 619.98px) {
   .unreal-clip-stage.is-study .unreal-clip-controls button[aria-haspopup="dialog"],
-  .unreal-clip-full-view,
   .unreal-clip-stage.is-study .unreal-clip-speeds,
   .unreal-clip-stage.is-study .unreal-clip-cameras {
     flex: 1 1 auto;

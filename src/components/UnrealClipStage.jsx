@@ -5,6 +5,7 @@ import { arenaPlaybackClip } from '../arena/playbackClip.js';
 import { UNREAL_CLIP_LOOK, unrealClipViews } from '../unreal/techniqueClips.js';
 import { gameplayClipViews, STRAIGHT_ARM_LOCK_CLIP_ID } from '../unreal/gameplayClips.js';
 import OpeningOrbitDialog from './OpeningOrbitDialog.jsx';
+import DownloadConfirmation from './DownloadConfirmation.jsx';
 import StandingPair from './StandingPair.jsx';
 import TechniqueFaceCanvas from './TechniqueFaceCanvas.jsx';
 import { hasFeminineBody } from '../unreal/athleteBody.js';
@@ -54,8 +55,8 @@ function frameStill(video, clip) {
 function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLabel, settledPosition, continuity, fighter, opponent, fighterBelt, opponentBelt, study = false, fallback = null, camera: chosenCamera, onCameraChange, rate: chosenRate, onRateChange, onUnavailable }) {
   const id = useId();
   const { openingPose, endPose, pinCorrection, heldFrame } = continuity ?? {};
-  const [orbitOpen, setOrbitOpen] = useState(false);
-  const orbitTrigger = useRef(null);
+  const [viewer, setViewer] = useState(null);
+  const viewerTrigger = useRef(null);
   const viewportRef = useRef(null);
   const videoRef = useRef(null);
   // Where to put the new file after a camera change: a frame, or null.
@@ -133,7 +134,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     shaved, player.belt, player.stripes, rival.belt, rival.stripes].join('|') : null;
   const [settledFace, setSettledFace] = useState(null);
   const waitingForFace = Boolean(castKey && settledFace !== castKey);
-  const playing = shouldPlay(state) && status !== 'loading' && !orbitOpen && !waitingForFace;
+  const playing = shouldPlay(state) && status !== 'loading' && !viewer && !waitingForFace;
 
   useEffect(() => {
     const query = reducedMotionQuery();
@@ -216,10 +217,10 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   // can yield immediately. Pausing or restarting cancels the handoff.
   const onFinish = continuity?.onFinish;
   useEffect(() => {
-    if (!onFinish || (hasClip && !state.ended)) return;
+    if (viewer || !onFinish || (hasClip && !state.ended)) return;
     const timer = setTimeout(onFinish, hasClip ? 400 : 0);
     return () => clearTimeout(timer);
-  }, [onFinish, hasClip, state.ended]);
+  }, [onFinish, hasClip, state.ended, viewer]);
 
   if (!clip) return fallback;
 
@@ -233,6 +234,11 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   const face = transportFace(state);
   const lastFrame = clip.frames - 1;
   const noteId = `${id}-note`;
+
+  const confirmDownload = (event, mode) => {
+    viewerTrigger.current = event.currentTarget;
+    setViewer(mode);
+  };
 
   const press = () => {
     const video = videoRef.current;
@@ -343,21 +349,17 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             </div>
           )}
           {film && clip.moveId === STRAIGHT_ARM_LOCK_CLIP_ID && (
-            <button ref={orbitTrigger} type="button" aria-haspopup="dialog" onClick={() => setOrbitOpen(true)}>
+            <button type="button" aria-haspopup="dialog" onClick={event => confirmDownload(event, 'confirm-opening')}>
               <Box size={16} aria-hidden="true" />3D opening view
             </button>
           )}
           {film && clip.viewer && (
-            <a
-              className="unreal-clip-full-view"
-              href={(study && clip.moveId === STRAIGHT_ARM_LOCK_CLIP_ID ? '/armbar/' : clip.viewer) + (cast?.fragment ?? '')}
-              target="_blank"
-              rel="noopener"
-              title={`Open ${title} in a new tab. The first download is about ${clip.viewerMB} MB.`}
+            <button type="button" className="unreal-clip-full-view" aria-haspopup="dialog"
+              onClick={event => confirmDownload(event, 'confirm-full')}
+              title={`The first download is about ${clip.viewerMB} MB. Confirm to open ${title} in a new tab.`}
             >
               Full 3D · Unreal 5.9 <span aria-hidden="true">~{clip.viewerMB} MB ↗</span>
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
+            </button>
           )}
           {views.length > 1 && (
             <div className="unreal-clip-cameras" role="group" aria-label="Camera view">
@@ -389,9 +391,18 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
         </div>
       </div>
       {!settledPosition && <p className="unreal-clip-note" id={noteId}>{clip.draft === true && clip.draftNotice ? `${clip.draftNotice} ` : ''}{techniqueNote({ choreographyReviewed: clip.choreographyReviewed, reducedMotion: state.reducedMotion, film })}</p>}
-      {orbitOpen && <OpeningOrbitDialog
+      {(viewer === 'confirm-full' || viewer === 'confirm-opening') && <DownloadConfirmation
+        title={title} viewerMB={clip.viewerMB}
+        href={viewer === 'confirm-full' ? (study && clip.moveId === STRAIGHT_ARM_LOCK_CLIP_ID ? '/armbar/' : clip.viewer) + (cast?.fragment ?? '') : null}
+        onDecision={open => {
+          // Mobile Safari doesn't always restore focus to a tapped button.
+          if (!open) viewerTrigger.current?.focus({ preventScroll: true });
+          setViewer(open ? 'opening' : null);
+        }}
+      />}
+      {viewer === 'opening' && <OpeningOrbitDialog
         fighter={fighter} opponent={opponent}
-        performerSide={performerSide} triggerRef={orbitTrigger} onDismiss={() => setOrbitOpen(false)}
+        performerSide={performerSide} triggerRef={viewerTrigger} onDismiss={() => setViewer(null)}
       />}
     </section>
   );

@@ -51,9 +51,9 @@ export function openingView(moveId, views) {
 
 export const techniqueStage = (page, scope) => page.locator(`${scope} .unreal-clip-stage[data-kind="technique"]`);
 
-// The full viewer always receives the saved pair in roster order. Only the
-// motion role changes when the rival wins an exchange.
-export async function checkStudyViewer(page, scope, path) {
+// Personalized films pass the saved pair in roster order. Only the motion
+// role changes when the rival wins an exchange.
+export async function checkStudyViewer(page, scope, path, { sizeMB, personalized = true } = {}) {
   const [fighter, opponent] = await page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('jiuquest:v1'));
     return [
@@ -61,9 +61,20 @@ export async function checkStudyViewer(page, scope, path) {
       saved.npcs.find(item => item.id === saved.selectedOpponentId) ?? saved.npcs[0],
     ];
   });
-  const pair = studyPair(fighter, opponent);
-  const link = techniqueStage(page, scope).locator('.unreal-clip-full-view');
-  assert.equal(await link.getAttribute('href'), path + '#cast=' + pair.join('~'));
+  const pair = personalized ? studyPair(fighter, opponent) : null;
+  const trigger = techniqueStage(page, scope).locator('button.unreal-clip-full-view');
+  await trigger.click();
+  const dialog = page.locator('dialog.download-confirmation');
+  const link = dialog.getByRole('link', { name: 'Continue', exact: true });
+  assert.equal(await link.getAttribute('href'), pair ? path + '#cast=' + pair.join('~') : path);
+  assert.equal(await link.getAttribute('target'), '_blank');
+  assert.match(await link.getAttribute('rel'), /\bnoopener\b/);
+  if (sizeMB !== undefined) assert.ok((await dialog.innerText()).includes(`${sizeMB} MB`));
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  // Wait for React to handle the native close event and resume the Arena film
+  // before the frame checks pause and seek it.
+  await dialog.waitFor({ state: 'detached' });
+  if (scope === MAT) await untilPlaying(page, scope);
   return pair;
 }
 

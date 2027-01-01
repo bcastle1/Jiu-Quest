@@ -12,6 +12,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { allMoves } from '../src/data/curriculum.js';
+import { openingDownloadMB } from '../src/animation/openingDownload.js';
 import { playToMount } from './arena_mount.mjs';
 import { defaultNpcs } from '../src/storage.js';
 import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
@@ -149,7 +150,7 @@ async function open(options = {}, arena = false, fallback = false) {
   page = await context.newPage();
   modelRequests = 0;
   fullViewRequests = 0;
-  page.on('request', (request) => {
+  context.on('request', (request) => {
     const { pathname } = new URL(request.url());
     if (pathname === OPENING_MODEL) modelRequests++;
     if (pathname.startsWith('/armbar/')) fullViewRequests++;
@@ -231,19 +232,17 @@ async function studyControls(label, touch = false) {
   const [clip] = views.fighter;
   await verifyDecoded(CARD, clip);
   assert.equal(await stage.getByRole('group', { name: 'Camera view', exact: true }).count(), 0, 'The film is one directed shot: no camera buttons');
-  const fullView = stage.getByRole('link', { name: 'Full 3D · Unreal 5.9 (opens in a new tab)', exact: true });
-  const pair = await checkStudyViewer(page, CARD, '/armbar/');
-  assert.equal(await fullView.getAttribute('target'), '_blank');
-  assert.match(await fullView.getAttribute('rel'), /\bnoopener\b/);
+  const fullView = stage.getByRole('button', { name: 'Full 3D · Unreal 5.9', exact: true });
   const sizeMB = Math.ceil(Object.values(viewerFiles).reduce((sum, file) => sum + file.bytes, 0) / 1_000_000);
+  const pair = await checkStudyViewer(page, CARD, '/armbar/', { sizeMB });
   assert.ok((await fullView.getAttribute('title')).includes(`${sizeMB} MB`));
   assert.ok((await fullView.innerText()).includes(`${sizeMB} MB`), 'Show the download size without hover on touchscreens');
-  const linkBox = await fullView.boundingBox();
+  const buttonBox = await fullView.boundingBox();
   const stageBox = await stage.boundingBox();
-  assert.ok(linkBox && linkBox.height >= 44 && linkBox.x >= stageBox.x && linkBox.x + linkBox.width <= stageBox.x + stageBox.width + 1,
-    `${label}: the full 3D link fits the study bar with a 44px tap target`);
-  assert.equal(fullViewRequests, 0, 'Playing the film does not download the separate Unreal viewer');
-  checks.push(`${label}: Training offers the full Unreal 5.9 move in a separate tab without preloading it.`);
+  assert.ok(buttonBox && buttonBox.height >= 44 && buttonBox.x >= stageBox.x && buttonBox.x + buttonBox.width <= stageBox.x + stageBox.width + 1,
+    `${label}: the full 3D button fits the study bar with a 44px tap target`);
+  assert.equal(fullViewRequests, 0, 'Playing the film and canceling confirmation leave the separate viewer unloaded');
+  checks.push(`${label}: Training confirms the full Unreal 5.9 download size and cancels without loading the viewer.`);
   const slider = stage.getByRole('slider', { name: 'Review movement', exact: true });
   for (const [name, rate] of [['0.5×', 0.5], ['1×', 1]]) {
     await stage.getByRole('group', { name: 'Playback speed', exact: true }).getByRole('button', { name, exact: true }).click();
@@ -285,18 +284,30 @@ async function phoneLayout(viewport) {
   const box = await stage.boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= viewport.width + 1);
   const buttons = await stage.getByRole('button').all();
-  // Play, three speeds and the separate opening view.
-  assert.equal(buttons.length, 5);
+  // Play, three speeds, opening view and full 3D.
+  assert.equal(buttons.length, 6);
   const heights = await Promise.all(buttons.map(async (button) => (await button.boundingBox()).height));
   assert.ok(heights.every((height) => height >= 44), 'Every study button has a 44px tap target');
   const legend = checkLegend(await legendLines(page, CARD), `${viewport.width}px Straight Arm Lock legend`);
   layouts.push({ viewport, stage: box, heights, legend });
 }
 
+async function confirmOpening(opener, action = 'Continue') {
+  const before = modelRequests;
+  await opener.click();
+  const confirmation = page.locator('dialog.download-confirmation');
+  await confirmation.waitFor();
+  assert.ok((await confirmation.innerText()).includes(`${openingDownloadMB} MB`));
+  assert.equal(modelRequests, before, 'The opening model waits for confirmation');
+  await confirmation.getByRole('button', { name: action, exact: true }).click();
+  await confirmation.waitFor({ state: 'detached' });
+  if (action === 'Cancel') assert.equal(modelRequests, before, 'Cancel skips the download');
+}
+
 async function inspectOpening(scope, side, inspect) {
   const stage = techniqueStage(page, scope);
   const opener = stage.getByRole('button', { name: '3D opening view' });
-  await opener.click();
+  await confirmOpening(opener);
   const dialog = page.getByRole('dialog', { name: '3D opening view' });
   const model = dialog.locator(`.opening-orbit[data-performer="${side}"]`);
   await model.locator('canvas').waitFor();
@@ -390,6 +401,8 @@ async function checkOpeningRecovery() {
   const stage = techniqueStage(page, CARD);
   const opener = stage.getByRole('button', { name: '3D opening view' });
   const modal = page.getByRole('dialog', { name: '3D opening view' });
+  await confirmOpening(opener, 'Cancel');
+  assert.equal(await modal.isVisible(), false, 'Cancel returns to the film before loading');
   expectedMissingPath = OPENING_MODEL;
   // Hold both the model and a separate texture so the test can confirm
   // that canceling also releases the personalized scene's sibling requests.
@@ -399,7 +412,7 @@ async function checkOpeningRecovery() {
     await page.route(match, () => {}, { times: 1 });
     pending.push(page.waitForRequest(request => match(new URL(request.url()))));
   }
-  await opener.click();
+  await confirmOpening(opener);
   const requests = await Promise.all(pending);
   const stopped = Promise.all(requests.map(request => page.waitForEvent('requestfailed', item => item === request)));
   await modal.getByRole('button', { name: 'Cancel download' }).click();
@@ -408,7 +421,7 @@ async function checkOpeningRecovery() {
   for (const request of requests) assert.match(request.failure().errorText, /ABORTED/);
   assert.ok(await opener.evaluate(button => button === document.activeElement));
   await page.route('**' + OPENING_MODEL, (route) => route.fulfill({ status: 404, body: '' }), { times: 1 });
-  await stage.getByRole('button', { name: '3D opening view' }).click();
+  await confirmOpening(opener);
   const dialog = page.getByRole('dialog', { name: '3D opening view' });
   await dialog.getByText(/3D view couldn.t load/).waitFor();
   await dialog.getByRole('button', { name: 'Back to film' }).click();
@@ -508,15 +521,14 @@ async function opponentArena(base, unity, layout, fallback = false) {
 
 async function checkWinner(side, name, headline, fallback = false) {
   const stage = techniqueStage(page, MAT);
-  assert.equal(await stage.locator('a[href="/armbar/"]').count(), 0, 'The fixed-athlete viewer stays out of Arena replays');
   assert.ok(headline.includes(name), 'The result names the winning athlete');
   assert.ok((await stage.locator(`.unreal-clip-legend [data-side="${side}"]`).innerText()).includes(name), 'The film legend identifies the same athlete in the winning role');
   assert.ok((await stage.locator('video').getAttribute('aria-label')).includes(name), 'The video identifies the winning athlete to screen readers');
+  const pair = await checkStudyViewer(page, MAT, `/armbar/?technique=straight-armlock-mount&performer=${side}`, { personalized: !fallback });
   if (fallback) {
     assert.equal(await stage.locator('.study-cast-canvas[data-ready="true"]').count(), 0);
     return;
   }
-  const pair = await checkStudyViewer(page, MAT, `/armbar/?technique=straight-armlock-mount&performer=${side}`);
   assert.deepEqual(pair.map(look => look.split('.')[0]), ['aera', 'tuya']);
   assert.deepEqual(pair.map(look => look.split('.')[8]), ['b61f2b', '7d52ff']);
   await checkStudyFrame(page, MAT, pair, side);
