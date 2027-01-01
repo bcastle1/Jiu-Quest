@@ -35,7 +35,7 @@ async function run(mobile) {
       selectedFighterId: 'test', gusStarterApplied: true,
       fighters: [
         { id: 'test', name: 'Tester', progress: { 'hip-toss': 4, 'double-leg-takedown': 4 } },
-        { id: 'other', name: 'Other', progress: { 'hip-toss': 5 } },
+        { id: 'other', name: 'Other', progress: { 'hip-toss': 5, 'double-leg-takedown': 7 } },
         { id: 'complete', name: 'Complete', watchedTechniques },
       ],
       adminSettings: { music: { enabled: false } },
@@ -44,7 +44,8 @@ async function run(mobile) {
   const press = target => mobile ? target.tap() : target.click();
   const button = name => page.getByRole('button', { name, exact: true });
   const filter = button('Unwatched only');
-  const count = async () => Number.parseInt(await filter.locator('.training-filter-count').textContent(), 10);
+  const belowFive = button('Below 5 reps');
+  const count = async (control = filter) => Number.parseInt(await control.locator('.training-filter-count').textContent(), 10);
   const rows = page.locator('.move-row');
   const go = name => press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }));
   const dialog = page.getByRole('dialog', { name: 'One more step for the Arena' });
@@ -167,13 +168,42 @@ async function run(mobile) {
   assert.equal(await row(shot).locator('.rep-count').innerText(), '4/5');
   await checkArena([hip]);
   await go('Training');
+  // Four reps still qualify after watching. A drill without a film also counts.
+  if (mobile) await press(button('Browse all techniques'));
+  await mark(shot).waitFor();
+  const total = await rows.count();
+  assert.equal(await belowFive.getAttribute('aria-pressed'), 'false');
+  await press(belowFive);
+  assert.equal(await belowFive.getAttribute('aria-pressed'), 'true');
+  assert.equal(await count(belowFive), total - 1);
+  assert.equal(await rows.count(), total - 1);
+  assert.equal(await row(hip).count(), 0);
+  assert.equal(await row(unfilmed).locator('.rep-count').innerText(), '0/5');
+  await mark(shot).waitFor();
+  await row(shot).scrollIntoViewIfNeeded();
+  await screenshot('below-five');
+  if (mobile) await press(button('Close technique list'));
   await fifthRep(shot);
+  await row(shot).waitFor({ state: 'detached' });
+  assert.equal(await count(belowFive), total - 2);
+  assert.equal(await rows.count(), total - 2);
+  await page.locator('.technique-head').getByText(shot.name, { exact: true }).waitFor();
   assert.equal(await dialog.count(), 0);
   await page.getByText('Arena unlocked', { exact: true }).waitFor();
   const roster = page.getByLabel('Active fighter', { exact: true });
   await roster.selectOption('other');
   await row(hip).waitFor();
   assert.equal(await page.locator('.move-row .training-watch-mark').count(), 0);
+  // This fighter has two unwatched techniques at or above five reps.
+  if (mobile) await press(button('Browse all techniques'));
+  await press(filter);
+  const unwatched = await rows.count();
+  await press(belowFive);
+  assert.equal(await count(), unwatched);
+  assert.equal(await count(belowFive), total - 2);
+  assert.equal(await rows.count(), unwatched - 2);
+  for (const move of [hip, shot, unfilmed]) assert.equal(await row(move).count(), 0);
+  await screenshot('combined');
   await roster.selectOption('complete');
   if (mobile) await press(button('Browse all techniques'));
   await mark(hip).waitFor();
@@ -182,15 +212,19 @@ async function run(mobile) {
   assert.equal(await rows.count(), 0);
   assert.equal(await page.locator('.technique-group').count(), 0);
   await screenshot('empty');
+  await press(belowFive);
+  assert.equal(await rows.count(), 0);
   await press(button('Show all techniques'));
   assert.equal(await filter.getAttribute('aria-pressed'), 'false');
+  assert.equal(await belowFive.getAttribute('aria-pressed'), 'false');
+  assert.equal(await rows.count(), total);
   await mark(hip).waitFor();
   await roster.selectOption('test');
   await mark(hip).waitFor();
   await mark(shot).waitFor();
   await checkArena([hip, shot]);
   assert.deepEqual(errors, []);
-  console.log(mobile ? 'phone' : 'desktop', 'Training playback, seek, reminder, unlocks, watch marks, unwatched filter, reload and fighter switch passed');
+  console.log(mobile ? 'phone' : 'desktop', 'Training playback, seek, reminder, unlocks, watch marks, rep and video filters, reload and fighter switch passed');
   await page.close();
 }
 
