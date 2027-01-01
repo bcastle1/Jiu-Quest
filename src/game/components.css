@@ -499,7 +499,7 @@
   border-radius: 50%;
 }
 .app-shell.jq-game .swatch-row button { width: 2.3rem; height: 2.3rem; }
-.app-shell.jq-game .swatch-row .original-skin-tone {
+.app-shell.jq-game .swatch-row :is(.original-skin-tone, .groom-color-choice) {
   width: fit-content;
   height: auto;
   min-height: 44px;
@@ -537,6 +537,19 @@
   .app-shell.jq-game .swatch-row div { gap: 8px; }
 }
 @media (max-width: 760px) {
+  /* Line up the hair and skin colors with the gi colors beside the small
+     fighter. Reserve 200px for four 44px targets and three 8px gaps. */
+  .app-shell.jq-game .builder-panel {
+    --color-label-width: clamp(63px, 100% - 207px, 5.875rem);
+  }
+  .app-shell.jq-game .builder-panel .swatch-row,
+  .app-shell.jq-game .builder-panel .gi-colors.with-athlete {
+    grid-template-columns: var(--color-label-width) minmax(0, 1fr);
+    column-gap: 6px;
+  }
+  .app-shell.jq-game .builder-panel .gi-colors.with-athlete .gi-colors-athlete { width: 100%; }
+  .app-shell.jq-game .builder-panel .gi-colors.with-athlete .swatch-row { grid-template-columns: minmax(0, 1fr); }
+  .app-shell.jq-game .builder-panel .swatch-row :is(.original-skin-tone, .groom-color-choice) { grid-column: 2; }
   /* Test-pinned (tools/test_unreal_athlete.mjs:392-396). The athlete copy beside
      the gi swatches is top-aligned so the first swatch row always overlaps it. */
   .app-shell.jq-game .gi-colors.with-athlete { align-items: start; }

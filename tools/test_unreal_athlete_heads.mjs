@@ -113,6 +113,20 @@ const colorChoice = (label) => group('Hair color').getByRole('button', { name: `
 const swatch = (label, color) => page.getByRole('button', { name: `${label}: ${color}`, exact: true });
 const savedState = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORAGE_KEY);
 const pressed = async (name) => group(name).locator('button[aria-pressed="true"]').evaluateAll((buttons) => buttons.map((button) => button.dataset.option));
+async function checkColorRows() {
+  const rows = await page.locator('.builder-panel .swatch-row').evaluateAll(groups => groups.map(group => {
+    const label = group.querySelector('span').getBoundingClientRect();
+    const dots = [...group.querySelectorAll(':scope > div > button')].map(button => button.getBoundingClientRect());
+    return {
+      label: group.getAttribute('aria-label'),
+      start: dots[0].left,
+      aligned: dots.every(dot => Math.abs(dot.top + dot.height / 2 - label.top - label.height / 2) < 1),
+    };
+  }));
+  assert.deepEqual(rows.map(row => row.label), ['Hair color', 'Skin Tone', 'Gi Jacket', 'Gi Pants']);
+  assert.ok(rows[0].aligned, 'all four hair colors sit beside the Hair Color label');
+  assert.ok(rows.every(row => Math.abs(row.start - rows[0].start) < 1), 'hair, skin and gi colors start in the same column');
+}
 async function facialHairPreview() {
   const preview = page.locator('.athlete-beards .athlete-head-preview');
   await preview.waitFor();
@@ -424,6 +438,7 @@ try {
   await nav('Profile');
   await page.getByRole('heading', { level: 1, name: 'Fighter Creator', exact: true }).waitFor();
   await athleteShows(stageFigure(), PUBLISHED_KEY);
+  await checkColorRows();
   const note = await page.locator('.fighter-look-note').innerText();
   assert.match(note, /face, hair and beard/);
   assert.match(note, /standing animations in Training and the Arena use this look and your gi colors/i);
@@ -1038,7 +1053,7 @@ try {
     await athleteShows(stageFigure(), 'dean/skin-fade/brown/none');
     const picker = page.locator('.athlete-head-picker');
     await picker.scrollIntoViewIfNeeded();
-    const buttons = await picker.getByRole('button').evaluateAll((all) => all.map((button) => { const box = button.getBoundingClientRect(); return { option: button.dataset.option, width: box.width, height: box.height, right: box.right, left: box.left }; }));
+    const buttons = await picker.locator('button[data-option]').evaluateAll((all) => all.map((button) => { const box = button.getBoundingClientRect(); return { option: button.dataset.option, width: box.width, height: box.height, right: box.right, left: box.left }; }));
     assert.equal(buttons.length, ATHLETE_FACES.length + sharedHair.length + ATHLETE_HAIR_COLORS.length + FACIAL_HAIR_STYLES.length);
     for (const button of buttons) {
       assert.ok(button.height >= 44 && button.width >= 44, `${button.option} is easy to tap (${Math.round(button.width)} by ${Math.round(button.height)})`);
@@ -1079,9 +1094,7 @@ try {
     await athleteShows(preview.locator('.unreal-athlete'), 'dean/coil-buzz/blond/stubble');
     const previewBox = await preview.boundingBox();
     assert.ok(previewBox.width >= 70 && Math.abs(previewBox.width - previewBox.height) < 1 && previewBox.x >= 0 && previewBox.x + previewBox.width <= viewport.width, `the head preview is a square on screen (${JSON.stringify(previewBox)})`);
-    // the four hair colors keep one line
-    const colorTops = await group('Hair color').getByRole('button').evaluateAll((all) => all.map((button) => Math.round(button.getBoundingClientRect().top)));
-    assert.equal(new Set(colorTops).size, 1, `the hair colors are on one line (${colorTops})`);
+    await checkColorRows();
     // the small copy beside the gi swatches shows the same head
     const copy = page.locator('.gi-colors-athlete');
     await copy.scrollIntoViewIfNeeded();
@@ -1120,8 +1133,7 @@ try {
     await page.goto(`${base}/?engine=snapshot`);
     await nav('Profile');
     await athleteShows(stageFigure(), 'dean/skin-fade/brown/stubble');
-    const tops = await group('Hair color').getByRole('button').evaluateAll((all) => all.map((button) => Math.round(button.getBoundingClientRect().top)));
-    assert.equal(new Set(tops).size, 1, `at ${width} pixels the hair colors are on one line (${tops})`);
+    await checkColorRows();
     const beardLines = await group('Facial hair').locator('button strong').evaluateAll((all) => all.map((label) => Math.round(label.getBoundingClientRect().height / parseFloat(getComputedStyle(label).lineHeight))));
     assert.deepEqual(beardLines, FACIAL_HAIR_STYLES.map(() => 1), 'each beard name is on one line');
     await nav('Arena');
