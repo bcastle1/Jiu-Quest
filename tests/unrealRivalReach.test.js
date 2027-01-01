@@ -255,7 +255,8 @@ test('every technique\'s fighter clip can be seen: Training lists it, or the pla
   assert.match(app, /const trainingBelts = BELTS\.filter\(belt => trainingMoves\.some\(move => move\.belt === belt\)\);/);
   assert.match(app, /\{trainingBelts\.map\(\(belt\) => \(/);
   assert.match(app, /const \[unwatchedOnly, setUnwatchedOnly\] = useState\(false\);/);
-  assert.match(app, /const listedMoves = unwatchedOnly \? unwatched : beltMoves;/);
+  assert.match(app, /const \[belowFiveOnly, setBelowFiveOnly\] = useState\(false\);/);
+  assert.match(app, /const listedMoves = beltMoves\.filter\(matchesFilters\);/);
   assert.match(app, /groupTechniques\(listedMoves, blueBeltPositionGroups\)/);
   assert.match(app, /\{group\.moves\.map\(\(move\) => \{/);
   const moveClick = app.match(/\bmove-row\b[^>]*onClick=\{\(\)\s*=>\s*\{([^}]*)\}/)?.[1];

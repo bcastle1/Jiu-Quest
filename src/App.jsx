@@ -398,10 +398,9 @@ function App({ account }) {
     selectMove(move);
   };
   const setSelectedMoveId = id => chooseLesson(trainingMoves.find(move => move.id === id));
-  const setSelectedBelt = (belt, unwatchedOnly) => {
+  const setSelectedBelt = (belt, matchesFilters) => {
     const lessons = trainingMoves.filter(move => move.belt === belt);
-    const firstUnwatched = unwatchedOnly && lessons.find(move => needsTechniqueVideo(fighter, move));
-    chooseLesson(firstUnwatched || lessons[0]);
+    chooseLesson(lessons.find(matchesFilters) ?? lessons[0]);
   };
   useEffect(() => {
     if (!selectedMove) setTrainingSession(null);
@@ -1653,6 +1652,21 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
   );
 }
 
+function TrainingFilter({ icon: Icon, label, count, description, active, onToggle }) {
+  const countId = useId();
+  return (
+    <button type="button" className="training-filter" aria-pressed={active} aria-controls="training-lessons"
+      aria-label={label} aria-describedby={countId} title={label} onClick={onToggle}>
+      <Icon size={16} aria-hidden="true" />
+      <span className="training-filter-label">{label}</span>
+      <span id={countId} aria-live="polite" aria-atomic="true">
+        <span className="training-filter-count">{count}</span>
+        <span className="sr-only"> {description}</span>
+      </span>
+    </button>
+  );
+}
+
 function Training({
   celebrating,
   onTrainingComplete,
@@ -1678,15 +1692,21 @@ function Training({
   const currentLesson = useRef(null);
   const [browsing, setBrowsing] = useState(false);
   const [unwatchedOnly, setUnwatchedOnly] = useState(false);
-  // Finishing the video removes the row without interrupting the open lesson or its test.
-  const unwatched = beltMoves.filter(move => needsTechniqueVideo(fighter, move));
-  const listedMoves = unwatchedOnly ? unwatched : beltMoves;
+  const [belowFiveOnly, setBelowFiveOnly] = useState(false);
   const [testFocused, setTestFocused] = useState(false);
   const [reminderFor, setReminderFor] = useState(null);
   const [trainingReplay, setTrainingReplay] = useState(null);
   const [retry, setRetry] = useState(0);
   const stageRef = useRef(null);
   const stepsPanel = useRef(null);
+
+  // Filter the list without interrupting the open lesson when a player finishes a video or rep.
+  const isUnwatched = move => needsTechniqueVideo(fighter, move);
+  const belowFive = move => (fighter.progress?.[move.id] ?? 0) < 5;
+  const matchesFilters = move => (!unwatchedOnly || isUnwatched(move)) && (!belowFiveOnly || belowFive(move));
+  const listedMoves = beltMoves.filter(matchesFilters);
+  const unwatchedCount = beltMoves.filter(isUnwatched).length;
+  const belowFiveCount = beltMoves.filter(belowFive).length;
   useEffect(() => {
     setTestFocused(false);
     setReminderFor(null);
@@ -1711,7 +1731,7 @@ function Training({
     });
     observer.observe(list);
     return () => observer.disconnect();
-  }, [selectedMove.id, browsing, unwatchedOnly, listedMoves.length]);
+  }, [selectedMove.id, browsing, unwatchedOnly, belowFiveOnly, listedMoves.length]);
 
   const selectedProgress = fighter.progress?.[selectedMove.id] ?? 0;
   const needsVideo = needsTechniqueVideo(fighter, selectedMove);
@@ -1774,31 +1794,34 @@ function Training({
         <p>Earn five clean reps and watch the full video once to unlock a move in the Arena. Efficiency increases up to 50 reps.</p>
         <div className="belt-tabs" role="group" aria-label="Belt">
           {trainingBelts.map((belt) => (
-            <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => selectedBelt !== belt && setSelectedBelt(belt, unwatchedOnly)}>
+            <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => selectedBelt !== belt && setSelectedBelt(belt, matchesFilters)}>
               <span style={{ background: beltColors[belt] }} />
               {beltLabels[belt]}
             </button>
           ))}
         </div>
-        <button type="button" className="training-filter" aria-pressed={unwatchedOnly} aria-controls="training-lessons"
-          aria-label="Unwatched only" aria-describedby="training-unwatched-count" title="Unwatched only"
-          onClick={() => setUnwatchedOnly(active => !active)}>
-          <Funnel size={16} aria-hidden="true" />
-          <span className="training-filter-label">Unwatched only</span>
-          <span id="training-unwatched-count" aria-live="polite" aria-atomic="true">
-            <span className="training-filter-count">{unwatched.length}</span>
-            <span className="sr-only"> unwatched {unwatched.length === 1 ? 'video' : 'videos'} for {beltLabels[selectedBelt]}</span>
-          </span>
-        </button>
+        <div className="training-filters" role="group" aria-label="Technique filters">
+          <TrainingFilter icon={Funnel} label="Unwatched only" count={unwatchedCount}
+            description={`unwatched ${unwatchedCount === 1 ? 'video' : 'videos'} for ${beltLabels[selectedBelt]}`}
+            active={unwatchedOnly} onToggle={() => setUnwatchedOnly(active => !active)} />
+          <TrainingFilter icon={Dumbbell} label="Below 5 reps" count={belowFiveCount}
+            description={`${belowFiveCount === 1 ? 'technique' : 'techniques'} below five clean reps for ${beltLabels[selectedBelt]}`}
+            active={belowFiveOnly} onToggle={() => setBelowFiveOnly(active => !active)} />
+        </div>
         <button type="button" className="training-picker" aria-expanded={browsing} aria-controls="training-lessons"
           aria-label={browsing ? 'Close technique list' : 'Browse all techniques'} onClick={() => setBrowsing(open => !open)}>
+          <span>{beltLabels[selectedBelt]}</span>
           <ChevronDown size={18} aria-hidden="true" />
         </button>
         <div className="move-list" id="training-lessons">
           {!listedMoves.length && (
             <div className="training-filter-empty">
-              <span role="status">No unwatched videos for {beltLabels[selectedBelt]}.</span>
-              <button type="button" aria-label="Show all techniques" onClick={() => setUnwatchedOnly(false)}>Show all</button>
+              <span role="status">{unwatchedOnly && belowFiveOnly
+                ? `No ${beltLabels[selectedBelt]} techniques match both filters.`
+                : belowFiveOnly ? `Every ${beltLabels[selectedBelt]} technique has at least 5 clean reps.`
+                : `No unwatched videos for ${beltLabels[selectedBelt]}.`}</span>
+              <button type="button" aria-label="Show all techniques"
+                onClick={() => { setUnwatchedOnly(false); setBelowFiveOnly(false); }}>Show all</button>
             </div>
           )}
           {techniqueGroups.map((group) => (
