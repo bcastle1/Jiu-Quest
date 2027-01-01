@@ -115,7 +115,7 @@ try {
         const current = roster.find(row => row.active);
         const self = current && { ...current };
         if (self) { delete self.fighterId; delete self.active; }
-        return respond({ leaders: rows.slice(0, rankedCount), self: self ?? null, roster, weights });
+        return respond({ leaders: rows.slice(0, rankedCount), self: self ?? null, roster, weights, maxFightersPerAccount: 4 });
       }
       if (body.action === 'profile' && signedIn &&
           (body.username === session.user.username || body.currentPassword === password) &&
@@ -342,6 +342,7 @@ try {
     await checkBreakdown(top.locator('tr[data-place="2"]'), countsByFighter[1], '1,800');
     const guide = board.getByText('How points work');
     await guide.click();
+    assert.ok(await board.getByText(/Up to 4 fighters per account/).isVisible());
     const rules = (await board.locator('.leaderboard-guide').innerText()).replace(/\s+/g, ' ');
     assert.match(rules, /A win adds 5 on Easy, 10 on Traditional or 15 on Legendary/);
     assert.match(rules, /A loss adds 2 points on Traditional or 4 points on Legendary/);
@@ -355,6 +356,7 @@ try {
       continue;
     }
     await openRankings();
+    assert.ok(await rankings.getByText(/Up to 4 fighters per account/).isVisible());
     await checkMatchRecord(rankings, 12, 0, 65, 65);
     assert.deepEqual(await allRows.locator('.leaderboard-name').allTextContents(), places(25).map(n => 'challenger' + n));
     if (process.env.JQ_LEADERBOARD_SHOTS) {

@@ -679,6 +679,7 @@ test('the leaderboard accepts 25 ranked fighters and rejects oversized results',
   const { send } = fixture({ leaderboard: { leaders } });
   const response = await send('leaderboard');
   assert.equal(response.status, 200);
+  assert.equal(response.body.maxFightersPerAccount, 2);
   assert.deepEqual(response.body.leaders.map(row => row.place), leaders.map(row => row.place));
   leaders.push({ place: 26, score: 1 });
   assert.equal((await send('leaderboard')).status, 503);
@@ -702,18 +703,19 @@ test('public standings use published weights and only the session can identify t
     leaders: [{ ...roster[0], userId: user.id, counts: extra, profile: raw }],
     self: { ...self, profile: undefined }, roster: [{ ...roster[0], profile: raw }, roster[1]], user,
   } };
-  const { send, calls } = fixture(responses, {}, { leaderboardWeights: weights });
+  const maxFightersPerAccount = 3;
+  const { send, calls } = fixture(responses, {}, { leaderboardWeights: weights, maxFightersPerAccount });
   const token = random();
-  const request = { hash: random(), weights: { win: 999 }, id: user.id };
+  const request = { hash: random(), weights: { win: 999, maxFightersPerAccount: 25 }, maxFightersPerAccount: 25, id: user.id };
   const portrait = savedAthleteAppearance(gusAppearance);
   assert.deepEqual((await send('leaderboard', request)).body, {
-    leaders: [{ ...leader, portrait }], self: null, roster: [], weights,
+    leaders: [{ ...leader, portrait }], self: null, roster: [], weights, maxFightersPerAccount,
   });
-  assert.deepEqual(calls.at(-1).input, { weights });
+  assert.deepEqual(calls.at(-1).input, { weights: { ...weights, maxFightersPerAccount } });
   assert.deepEqual((await send('leaderboard', request, token)).body, {
-    leaders: [{ ...leader, portrait }], self: { ...self, portrait }, roster: roster.map(row => ({ ...row, portrait })), weights,
+    leaders: [{ ...leader, portrait }], self: { ...self, portrait }, roster: roster.map(row => ({ ...row, portrait })), weights, maxFightersPerAccount,
   });
-  assert.deepEqual(calls.at(-1).input, { weights, hash: digest(token) });
+  assert.deepEqual(calls.at(-1).input, { weights: { ...weights, maxFightersPerAccount }, hash: digest(token) });
   assert.ok(!JSON.stringify(calls).includes(token));
   const { send: save, calls: writes } = fixture({ save: { version: 1 } });
   await save('save', { version: 0, progress, stats: { match: 9999, win: 9999, profile: raw } }, token);

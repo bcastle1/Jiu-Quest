@@ -192,10 +192,12 @@ test('FIGHTER_ONLY_CLIP_IDS is exactly the techniques the rival never performs f
     `Remove: ${listed.filter((id) => !never.includes(id)).join(', ') || 'none'}.`,
     `It should be, in curriculum order: ${never.join(', ')}.`,
   ].join(' '));
-  // The same list in the words of the rule: the rival "performs a technique from
-  // its clip start" when some state the game reaches puts the rival at the
-  // technique's clip start with the technique offered to it.
-  const performedByRival = ALL_CLIP_IDS.filter((id, index) => rivalOffers.get(id)?.has(unrealClipStart(allMoves[index])));
+  // A rival can play a film from the exact hold or its broader Arena setup.
+  const performedByRival = ALL_CLIP_IDS.filter((id, index) => {
+    const move = allMoves[index];
+    const starts = rivalOffers.get(id);
+    return starts?.has(unrealClipStart(move)) || starts?.has(move.arenaSetupFrom);
+  });
   assert.deepEqual(performedByRival, ALL_CLIP_IDS.filter((id) => asked.opponent.has(id)));
   assert.deepEqual(ALL_CLIP_IDS.filter((id) => !performedByRival.includes(id)), listed);
   // Nothing outside the curriculum is asked for.

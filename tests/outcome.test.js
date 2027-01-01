@@ -206,7 +206,7 @@ test("the universal defensive fallback is legal for every normalized role withou
 
 test("counter-specific defenses cannot teleport either grappler when the opponent only protects", () => {
   for (const actorSide of ["fighter", "opponent"]) {
-    for (const id of ["guillotine-defense", "haymaker-defense", "standing-headlock-defense"]) {
+    for (const id of ["guillotine-defense", "haymaker-defense"]) {
       const before = createArenaState("standing", actorSide);
       assert.equal(isArenaCounterApplicable(move(id), before, move("protect-position"), actorSide), false);
       assert.deepEqual(resolveArenaOutcome(before, move(id), actorSide, { opposingMove: move("protect-position") }), before);
@@ -244,14 +244,16 @@ test("punch defense reacts to a legal punch, not a kick, takedown, or ground-onl
   }
 });
 
-test("an existing headlock is sufficient context, while another headlock defense is not an attack", () => {
+test("standing headlock defense includes the setup on the feet and keeps its existing hold start", () => {
   const counter = move("standing-headlock-defense");
   for (const actorSide of ["fighter", "opponent"]) {
-    const trapped = createArenaState("standing-headlock", actorSide);
-    assert.equal(isArenaCounterApplicable(counter, trapped, move("protect-position"), actorSide), true);
-    assert.equal(getPositionForSide(resolveArenaOutcome(trapped, counter, actorSide, { opposingMove: move("protect-position") }), actorSide), "mount-top");
-    assert.equal(isArenaCounterApplicable(counter, "standing", counter, actorSide), false);
-    assert.equal(isArenaCounterApplicable(counter, "standing", { category: "control", endsIn: "standing-headlock-top", starts: ["standing"] }, actorSide), true);
+    for (const start of ["standing", "standing-headlock"]) {
+      const state = createArenaState(start, actorSide);
+      for (const opposingMove of [null, move("protect-position")]) {
+        assert.equal(isArenaCounterApplicable(counter, state, opposingMove, actorSide), true);
+        assert.deepEqual(resolveArenaOutcome(state, counter, actorSide, { opposingMove }), createArenaState("mount-top", actorSide));
+      }
+    }
   }
 });
 

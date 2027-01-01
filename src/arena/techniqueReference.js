@@ -27,6 +27,7 @@ export function techniqueReference(slug, performerSide = 'fighter', fallbackStat
   const position = getPositionForSide(current, performerSide);
   // A punch or tackle can also start on the knees. A scramble has no stable
   // top/bottom roles, so use the lesson's controlling posture for the reference.
-  const start = position !== 'scramble' && move.starts.includes(position) ? position : move.starts[0];
+  const start = position !== 'scramble' && position !== move.arenaSetupFrom && move.starts.includes(position)
+    ? position : move.starts[0];
   return createArenaState(relatedPositions.get(slug) ?? start, performerSide);
 }

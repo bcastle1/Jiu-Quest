@@ -130,10 +130,10 @@ test('shared settings enforce authentication, field validation and concurrent pu
   assert.equal(fixture.writes, 0);
   const simultaneous = await Promise.all([send('PUT', draft, token), send('PUT', draft, token)]);
   assert.deepEqual(simultaneous.map(r => r.status).sort(), [200, 409]);
-  assert.deepEqual((await send('GET')).body, { ...draft, version: 1, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights });
+  assert.deepEqual((await send('GET')).body, { ...draft, version: 1, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
   assert.equal((await send('PUT', draft, token)).status, 409);
   assert.equal((await send('PUT', { version: 1, availability: {} }, token)).status, 200);
-  assert.deepEqual((await send('GET')).body, { version: 2, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights });
+  assert.deepEqual((await send('GET')).body, { version: 2, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
   assert.equal(fixture.writes, 2);
 });
 
@@ -144,7 +144,7 @@ test('only Admin can save a validated blocked list, independently of other share
   const settings = {
     version: 0, availability: { 'hip-toss': { training: false } }, defaultArenaMode: 'legendary',
     arenaSeconds: { easy: 60, traditional: 40, legendary: 20 },
-    leaderboardWeights: { ...defaultLeaderboardWeights, match: 7 },
+    leaderboardWeights: { ...defaultLeaderboardWeights, match: 7 }, maxFightersPerAccount: 3,
   };
   assert.equal((await send('PUT', settings, token)).status, 200);
   const draft = { version: 1, blockedWords: ['spark', 'guard7'] };
@@ -210,7 +210,7 @@ test('roster saves and settings drafts preserve each other across stale copies a
   const settings = {
     version: 0, availability: { 'hip-toss': { arena: false } }, defaultArenaMode: 'legendary',
     arenaSeconds: { easy: 46, traditional: 31, legendary: 9 },
-    leaderboardWeights: { ...defaultLeaderboardWeights, win: 42 },
+    leaderboardWeights: { ...defaultLeaderboardWeights, win: 42 }, maxFightersPerAccount: 1,
   };
   const saved = await send('PUT', { ...settings, rivals: defaultNpcs, rivalVersion: 23 }, token);
   assert.deepEqual(saved.body, { ...settings, version: 1 });
@@ -300,7 +300,7 @@ test('Arena timers default on legacy saves and publish only complete, valid mode
   const fixture = settingsFixture();
   const { code, send } = fixture;
   const initial = (await send('GET')).body;
-  assert.deepEqual(initial, { version: 0, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights });
+  assert.deepEqual(initial, { version: 0, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
   const { token } = (await send('POST', { code })).body;
   const draft = { ...initial, arenaSeconds: { easy: 120, traditional: 27, legendary: 1 } };
   assert.equal((await send('PUT', draft)).status, 401);
@@ -321,7 +321,7 @@ test('Arena timers default on legacy saves and publish only complete, valid mode
   const legacyEdit = { version: 1, availability: { 'basic-punch': { arena: true } } };
   const response = await send('PUT', legacyEdit, token);
   assert.equal(response.status, 200);
-  assert.deepEqual(response.body, { ...legacyEdit, version: 2, arenaSeconds: draft.arenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights });
+  assert.deepEqual(response.body, { ...legacyEdit, version: 2, arenaSeconds: draft.arenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
   assert.deepEqual((await send('GET')).body, response.body);
   assert.equal(fixture.writes, 2);
 });
@@ -348,11 +348,34 @@ test('Arena starts on Easy until an admin publishes a mode, which older clients 
   const legacyEdit = { version: 1, availability: {}, arenaSeconds: { easy: 45, traditional: 25, legendary: 15 } };
   const preserved = await send('PUT', legacyEdit, token);
   assert.equal(preserved.status, 200);
-  assert.deepEqual(preserved.body, { ...legacyEdit, version: 2, defaultArenaMode: 'legendary', leaderboardWeights: defaultLeaderboardWeights });
+  assert.deepEqual(preserved.body, { ...legacyEdit, version: 2, defaultArenaMode: 'legendary', leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
   const changed = await send('PUT', { version: 2, availability: {}, defaultArenaMode: 'traditional' }, token);
   assert.equal(changed.status, 200);
-  assert.deepEqual(changed.body, { ...legacyEdit, version: 3, defaultArenaMode: 'traditional', leaderboardWeights: defaultLeaderboardWeights });
+  assert.deepEqual(changed.body, { ...legacyEdit, version: 3, defaultArenaMode: 'traditional', leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
   assert.deepEqual((await send('GET')).body, changed.body);
+});
+
+test('only Admin can publish a whole fighter limit and legacy drafts preserve it', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const initial = (await send('GET')).body;
+  assert.equal(initial.maxFightersPerAccount, 2);
+  const { token } = (await send('POST', { code })).body;
+  assert.equal((await send('PUT', { ...initial, maxFightersPerAccount: 1 })).status, 401);
+  for (const maxFightersPerAccount of [null, false, [], {}, '2', 0, -1, 1.5, 26]) {
+    assert.equal((await send('PUT', { ...initial, maxFightersPerAccount }, token)).status, 400);
+  }
+  assert.equal(fixture.writes, 0);
+  let version = 0;
+  for (const maxFightersPerAccount of [1, 25, 3]) {
+    const saved = await send('PUT', { ...initial, version, maxFightersPerAccount }, token);
+    assert.equal(saved.status, 200);
+    assert.deepEqual((await send('GET')).body, { ...initial, version: ++version, maxFightersPerAccount });
+  }
+  assert.equal((await send('PUT', initial, token)).status, 409);
+  const legacy = await send('PUT', { version, availability: {} }, token);
+  assert.equal(legacy.body.maxFightersPerAccount, 3);
+  assert.deepEqual(legacy.body.leaderboardWeights, initial.leaderboardWeights);
 });
 
 test('leaderboard scoring defaults on legacy saves and requires complete, ordered admin weights', async () => {

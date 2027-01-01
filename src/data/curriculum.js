@@ -144,11 +144,13 @@ const phases = {
   control: 'Control', defense: 'Defend', pass: 'Pass', strike: 'Strike',
 };
 
-function scoredTechnique(technique, [id, startingPositionId, category, starts, endsIn, weight], belt = 'blue') {
+function scoredTechnique(technique, [id, startingPositionId, category, positions, endsIn, weight, arenaSetupFrom], belt = 'blue') {
+  const starts = arenaSetupFrom ? [...positions, arenaSetupFrom] : positions;
   const startingPosition = blueBeltPositionGroups.find(group => group.id === startingPositionId)?.label ?? positionLabels[startingPositionId];
   return {
     ...technique, id, belt, type: belt === 'blue' ? 'technical' : 'advanced', category,
     startingPositionId, startingPosition, starts, good: [...starts], poor: [],
+    ...(arenaSetupFrom && { arenaSetupFrom }),
     endsIn, weight, isSubmission: category === 'submission',
     phase: phases[category],
     description: technique.description ?? '',

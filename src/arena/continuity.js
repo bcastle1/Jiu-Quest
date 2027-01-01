@@ -1,4 +1,5 @@
 import { hasRotoEdgeAnimation, needsControlPose } from '../data/rotoEdge.js';
+import { isArenaClipStart } from '../unreal/techniqueIds.js';
 import { getPositionForSide } from './outcome.js';
 
 // Reuse actual paired Unreal frames when a position decision has no film.
@@ -42,7 +43,7 @@ export function exchangePoses(previous, { start, end, move, startedFrom, actorIs
   }
   // Hip Toss stops before side control. Headlock Escape 2 demonstrates a
   // different finish. Settle into the actual pin recorded by the chart.
-  const useLast = hasRotoEdgeAnimation(move) && startedFrom === move.starts[0]
+  const useLast = hasRotoEdgeAnimation(move) && isArenaClipStart(move, startedFrom)
     && !needsControlPose(move);
   const endPose = useLast
     ? { slug: move.id, end: true, opponentWins: !actorIsPlayer }

@@ -1,4 +1,4 @@
--- Run after the rival loss bonus migration in an empty, isolated database.
+-- Run after the leaderboard roster limit migration in an empty, isolated database.
 begin;
 set local plpgsql.check_asserts = on;
 
@@ -12,8 +12,10 @@ declare
   champion_session jsonb := jsonb_build_object('hash', repeat(md5(champion::text), 2));
   weights jsonb := '{"match":20,"win":5,"traditional":5,"legendary":10,"rivalDifficulty":2,
                      "lossTraditional":2,"lossLegendary":4,"lossRival":1,
-                     "rep":1,"learned":15,"mastered":30,"stripe":100,"belt":500}';
+                     "rep":1,"learned":15,"mastered":30,"stripe":100,"belt":500,"maxFightersPerAccount":6}';
   board jsonb := jsonb_build_object('weights', weights);
+  default_board jsonb := board #- '{weights,maxFightersPerAccount}';
+  one_per_account jsonb := jsonb_set(board, '{weights,maxFightersPerAccount}', '1');
   boosted jsonb := jsonb_set(board, '{weights,legendary}', '2000');
   zeroes jsonb := '{"belt":0,"stripe":0,"match":0,"win":0,"traditional":0,"legendary":0,"rivalDifficulty":0,
                     "lossTraditional":0,"lossLegendary":0,"lossRival":0,
@@ -76,9 +78,32 @@ begin
   assert public.jq_game('save', rookie_session || champion_save) = '{"conflict":true}'::jsonb;
   assert public.jq_game('session', rookie_session)->'progress' = saved->'progress';
 
-  -- Five fighters from one account occupy five places, including two tied
-  -- fighters with the same name. The unscored fighter stays private.
+  -- The default takes two individual fighters per account even if two share
+  -- a character name or different accounts use the same fighter ID.
+  result := public.jq_account('leaderboard', default_board || champion_session);
+  assert result = public.jq_account('leaderboard', jsonb_set(board, '{weights,maxFightersPerAccount}', '2') || champion_session);
+  assert jsonb_array_length(result->'leaders') = 3 and jsonb_array_length(result->'roster') = 6;
+  assert result#>>'{leaders,0,score}' = '1090' and result#>>'{leaders,1,score}' = '403';
+  assert result#>>'{leaders,2,name}' = 'Rookie' and result#>>'{leaders,2,place}' = '3';
+  assert result#>>'{roster,2,character}' = 'Mira' and result#>>'{roster,2,score}' = '273';
+  assert result#>'{roster,2,place}' = 'null'::jsonb and result#>'{roster,2,name}' = 'null'::jsonb;
+  assert (select count(f->>'place') from jsonb_array_elements(result->'roster') f) = 2;
+  for entry in select value from jsonb_array_elements('[null, 0, -1, 1.5, 26, 1000000000000, "3", true, [], {}]') loop
+    assert result = public.jq_account('leaderboard',
+      jsonb_set(board, '{weights,maxFightersPerAccount}', entry) || champion_session);
+  end loop;
+
+  -- The same tiebreaks decide the last available slot and the public order.
+  -- For equal scores, wins and matches, "fifth" precedes "fourth" by ID.
+  result := public.jq_account('leaderboard', jsonb_set(board, '{weights,maxFightersPerAccount}', '4') || champion_session);
+  assert result#>>'{roster,3,fighterId}' = 'fifth' and result#>>'{roster,3,place}' = '4';
+  assert result#>>'{roster,4,fighterId}' = 'fourth' and result#>'{roster,4,place}' = 'null'::jsonb;
+  assert result#>'{leaders,3,profile}' = champion_save#>'{stats,fighters,4,profile}';
+  assert result#>>'{leaders,4,name}' = 'Rookie';
+
+  -- At a cap of six, five positive scores qualify. The unscored fighter stays private.
   result := public.jq_account('leaderboard', board || champion_session);
+  assert result = public.jq_account('leaderboard', jsonb_set(board, '{weights,maxFightersPerAccount}', '25') || champion_session);
   assert jsonb_array_length(result->'leaders') = 6;
   assert result->'self' = result#>'{leaders,0}';
   assert result#>'{leaders,0}' = '{"place":1,"character":"Ace","name":null,"score":1090,
@@ -209,6 +234,19 @@ begin
     f - array['place','character','name','score','portrait','profile','belt','stripes','matches','wins','counts'] <> '{}'::jsonb);
   assert position(champion::text in result::text) = 0 and position('shared-id' in result::text) = 0;
 
+  -- Apply the cap before the top 25 cutoff. The next eligible opponents
+  -- fill the vacated places, including when the requester is a guest.
+  result := public.jq_account('leaderboard', default_board || rookie_session);
+  assert jsonb_array_length(result->'leaders') = 25 and result#>>'{self,place}' = '28';
+  assert result->'leaders' = public.jq_account('leaderboard', default_board)->'leaders';
+  assert (select count(*) from jsonb_array_elements(result->'leaders') f where f->>'character' = 'Opponent') = 23;
+  assert not exists (select from jsonb_array_elements(result->'leaders') with ordinality f(entry, n)
+    where (f.entry->>'place')::integer is distinct from n);
+  assert position('Mira' in (result->'leaders')::text) = 0 and position('shared-id' in (result->'leaders')::text) = 0;
+  result := public.jq_account('leaderboard', one_per_account || rookie_session);
+  assert jsonb_array_length(result->'leaders') = 25 and result#>>'{self,place}' = '27';
+  assert result#>>'{leaders,1,score}' = '220' and result#>>'{leaders,24,place}' = '25';
+
   -- No hidden names or opted-in email addresses below the top 10.
   -- Switching those same opponents to username sharing fills every place
   -- through #25, without exposing the lower-ranked rookie.
@@ -236,6 +274,16 @@ begin
   assert result#>>'{self,counts,lossRival}' = '13';
   assert exists (select from jsonb_array_elements(result->'roster') f
     where f->>'fighterId' = 'second' and f->'active' = 'true'::jsonb);
+
+  -- A selected fighter outside the cap still has a private score, profile
+  -- and breakdown. A weight change can put that fighter first immediately.
+  result := public.jq_account('leaderboard', one_per_account || champion_session);
+  assert result->'leaders' = public.jq_account('leaderboard', one_per_account)->'leaders';
+  assert result#>'{self,place}' = 'null'::jsonb and result#>>'{self,score}' = '403';
+  assert result#>'{self,profile}' = leaders#>'{1,profile}' and result#>'{self,counts}' = leaders#>'{1,counts}';
+  result := public.jq_account('leaderboard', jsonb_set(one_per_account, '{weights,lossRival}', '100') || champion_session);
+  assert result->'self' = result#>'{leaders,0}' and result#>>'{self,score}' = '1690';
+  assert result#>'{roster,1,place}' = 'null'::jsonb and result#>>'{roster,1,score}' = '1090';
 
   -- Clearing the selected record leaves its personal row unranked. Deleting
   -- a different fighter removes only that entry and closes the gap in places.

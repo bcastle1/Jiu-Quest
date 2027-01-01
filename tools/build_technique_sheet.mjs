@@ -19,8 +19,8 @@
 // wins with it from there, and says so wherever that is not its "Ends in".
 //
 // Each technique also says whose clips it needs: both performers, or the
-// fighter alone for a technique the rival never performs from its Render from
-// position (techniqueClipPerformers in src/unreal/techniquePicture.js), and why,
+// fighter alone when a rival can never play the clip
+// (techniqueClipPerformers in src/unreal/techniquePicture.js), and why,
 // and which view the site opens it on (TECHNIQUE_OPENING_CAMERA there). The
 // "Clip files" section says how a clip ends, what the importer
 // (tools/import_unreal_clips.mjs) requires of every delivered clip, and that a
@@ -43,7 +43,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createArenaState, getPositionForSide, isArenaCounterApplicable, resolveArenaOutcome } from '../src/arena/outcome.js';
 import { resolveUnityMove } from '../src/unity/bridge.js';
-import { unrealClipMoveId, unrealClipStart } from '../src/unreal/techniqueIds.js';
+import { isArenaClipStart, unrealClipMoveId, unrealClipStart } from '../src/unreal/techniqueIds.js';
 import { TECHNIQUE_OPENING_CAMERA, techniqueClipPerformers, techniqueClipReady } from '../src/unreal/techniquePicture.js';
 import { CAMERAS, PERFORMERS } from './import_unreal_clips.mjs';
 
@@ -73,11 +73,8 @@ const EXAMPLE = 'rear_naked_choke';
 // so their clips play only in the Arena. The rival knows every technique of
 // this belt, preview or not (chooseNpcMove in src/App.jsx).
 const STARTER_BELT = 'white';
-// Why a technique needs the fighter's clips only. The rival never uses a preview
-// technique above the starters' belt (chooseNpcMove in src/App.jsx, which
-// tests/unrealRivalReach.test.js runs as written). Any other technique the rival
-// never performs from its Render from position starts where the rival never is
-// (tests/techniqueSheet.test.js checks that in the game).
+// A rival cannot use a preview above white belt or play a clip from a
+// position it never reaches. The tests check both against the game rules.
 const PREVIEW_REASON = 'The rival never uses preview techniques';
 // Where the site takes delivered clips in, and the list it takes them by.
 const IMPORTER = 'tools/import_unreal_clips.mjs';
@@ -156,8 +153,7 @@ function describe(move, index, positionLabels, clips, game) {
   if (clipId === null) fail(`${where} has no clip id`);
   if (!Array.isArray(move.starts) || !Array.isArray(move.steps)) fail(`${where} needs starts and steps`);
   const position = (id) => ({ id, label: Object.hasOwn(positionLabels, id) ? positionLabels[id] : null });
-  // Where its clips start: the first position it starts in, by the rule the
-  // Arena plays clips by.
+  // The render pose stays the same when an Arena setup reuses this clip.
   const start = unrealClipStart(move);
   const renderFrom = start === null ? null : position(start);
   // Whose clips the site waits for, by its own rule.
@@ -185,7 +181,7 @@ function describe(move, index, positionLabels, clips, game) {
     unrealClipsToday: Object.fromEntries(PERFORMERS.map((performer) => [performer, publishedViews(clips, clipId, performer)])),
     // Every name the importer takes a clip of the technique under.
     clipFileNames: fileNames(clipId, PERFORMERS),
-    // After any other start the site shows the position picture instead.
+    // Keep all alternate starts in the JSON regardless of playback.
     renderFrom,
     otherStarts: move.starts.slice(1).map(position),
     gameContinuesFrom: Object.fromEntries(PERFORMERS.map((performer) => {
@@ -233,6 +229,20 @@ const unityLine = (technique) => `- Unity animation: ${technique.unityAnimationT
   ? `yes. The site plays it until this technique's Unreal clips switch on${hasDraft(technique) ? ', except where the owner-published draft below is shown instead' : ''}.`
   : 'no'}`;
 const positionText = ({ id, label }) => (label === null ? `${code(id)} (no label)` : `${label} (${code(id)})`);
+
+function otherStartLines(move, starts) {
+  const clips = [];
+  const pictures = [];
+  for (const { id, label } of starts) {
+    const group = isArenaClipStart(move, id) ? clips : pictures;
+    group.push(label ?? code(id));
+  }
+  const lines = [];
+  if (clips.length) lines.push(`- The Arena also plays this clip from ${andList(clips)}.`);
+  if (pictures.length) lines.push(`- The Arena shows a position picture from ${andList(pictures)}.`);
+  return lines;
+}
+
 // What the markdown shows where the curriculum has no text. In brackets, so it
 // never reads as the curriculum's own wording.
 const orNone = (text) => (text === null || text === '' ? '(the curriculum gives none)' : text);
@@ -323,17 +333,17 @@ export function buildTechniqueSheet({ moves, positionLabels, clips, commit, unco
     '',
     `The steps and scenarios speak to the performer: "you" is the athlete who performs the technique and "the opponent" is the other athlete. So in an ${code('opponent')} clip, "you" is the rival.`,
     '',
-    `Each technique is rendered from one position, its "Render from" position: the first position it starts in. Every clip of the technique starts there, for both performers and both cameras. Training shows the technique in that position${starters.length
-      ? `, except the ${STARTER_BELT}-belt starters (${andList(starters.map((technique) => code(technique.clipId)))}): Training does not list them, so their clips play only in the Arena`
-      : ''}. The Arena plays a technique's clip only after an exchange that started in its "Render from" position. Where the game also offers a technique from other positions, the site shows the position picture after those, not the clip.`,
+    `Each technique has one "Render from" position, the first position listed. Both performers and both cameras use that opening pose. Training shows the technique in that position.${starters.length
+      ? ` Training does not list the ${STARTER_BELT}-belt starters (${andList(starters.map((technique) => code(technique.clipId)))}), so their clips play only in the Arena.`
+      : ''} The Arena plays the clip from the "Render from" position and any additional starts marked for playback in its section. Other starts use the position picture.`,
     '',
     'Every clip ends on the finish its approved steps describe. For a technique that is not a submission, that finish is its "Ends in" position ("none": its "Render from" position), and the game continues from there. Where the game would continue from another position, the technique\'s section says so in a line "In the game the next exchange starts from".',
     '',
-    `A submission does not move the athletes in the game (${code('src/arena/outcome.js')}): when it does not end the match, the next exchange starts again from its "Render from" position. Its clip still ends on the approved finish, also where the steps leave the start position.`,
+    `If a submission attempt does not end the match, the next exchange starts where the attempt began (${code('src/arena/outcome.js')}). The clip still ends on the approved finish.`,
     '',
     `The sheet works out where the game continues with the game's own rules (${code('src/arena/outcome.js')}): each performer wins with the technique from its "Render from" position${neutral ? ` while the other athlete plays ${neutral.name} (${code(unrealClipMoveId(neutral.id))})` : ''}. The other athlete's technique matters only to a counter, which the game lets win only against the attack it answers, so a counter is worked out against that attack.`,
     '',
-    `Training plays only the ${code('fighter')} clip of a technique. An ${code('opponent')} clip shows only in the Arena, after the rival wins with the technique in an exchange that started in its "Render from" position. The rival never does that with a preview technique, because it never uses preview techniques, nor with a technique whose "Render from" position it is never in. An ${code('opponent')} clip of such a technique would never be shown, so it needs ${code('fighter')} clips only, and its section says "Clips needed: fighter only." and why. Every other technique needs clips of both performers: "Clips needed: fighter and opponent."`,
+    `Training plays only the ${code('fighter')} clip. The Arena plays the ${code('opponent')} clip when the rival wins from a position that supports playback. A technique needs only the ${code('fighter')} clip if the rival never uses it or cannot reach any of its playback positions. Its section explains why. Every other technique needs clips of both performers.`,
     '',
     `The site switches a technique to its Unreal clips once every performer it needs has at least one published view: both performers, or the ${code('fighter')} alone for a technique that needs ${code('fighter')} clips only. Until then the site plays the technique's Unity animation where Unity has one ("Unity animation: yes"), and otherwise shows the position picture.`,
     '',
@@ -367,7 +377,7 @@ export function buildTechniqueSheet({ moves, positionLabels, clips, commit, unco
     '',
     '## By starting position',
     '',
-    `Techniques that start in the same position can share a starting pose. A technique is listed under every position the game offers it from, but its clips start only in its "Render from" position, the first of them. The game's positions are broad: before two techniques share a pose, compare their scenarios and, where they have one, their starting positions in Training.`,
+    `Each technique appears under every position where the game offers it. Its clip always opens in the first listed position. Before sharing a pose between techniques, compare their scenarios and Training positions.`,
     '',
   ];
 
@@ -398,9 +408,7 @@ export function buildTechniqueSheet({ moves, positionLabels, clips, commit, unco
     lines.push(
       `- Starts in: ${anywhere(technique) ? `every position (${technique.starts.length}): ` : ''}${technique.starts.map(positionText).join(', ') || 'none'}`,
       `- Render from: ${technique.renderFrom ? positionText(technique.renderFrom) : 'none'}`,
-      ...(technique.otherStarts.length
-        ? [`- The game also offers it from: ${technique.otherStarts.map((start) => start.label ?? code(start.id)).join(', ')}. After those starts the site shows its position picture, not this clip.`]
-        : []),
+      ...otherStartLines(moves[index], technique.otherStarts),
       `- Ends in: ${technique.endsIn ? positionText(technique.endsIn) : 'none (the position stays as it was)'}`,
       ...(continuesElsewhere(technique) ? [continuesLine(technique)] : []),
       unityLine(technique),

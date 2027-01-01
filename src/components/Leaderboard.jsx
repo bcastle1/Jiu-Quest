@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, ListOrdered, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
 import { beltColors, beltLabels } from '../data/curriculum.js';
-import { leaderboardSize } from '../leaderboardWeights.js';
+import { leaderboardSize, storedFighterLimit } from '../leaderboardWeights.js';
 import { minRivalDifficulty, rivalLossStep, rivalWinCredit } from '../rivalDifficulty.js';
 import { accountRequest } from '../playerApi.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
@@ -204,7 +204,13 @@ function StandingsTable({ title, rows, owned, busy, onSelect, onProfile }) {
   );
 }
 
-function LeaderboardDialog({ rows, onClose, ...tableProps }) {
+function rankingRule(limit) {
+  return limit === 1
+    ? 'Only the highest-ranked fighter from each account can appear in the Top 25.'
+    : `Up to ${limit} fighters per account can appear in the Top 25, starting with the highest scores.`;
+}
+
+function LeaderboardDialog({ rows, limit, onClose, ...tableProps }) {
   const dialog = useRef(null);
   useEffect(() => {
     if (!dialog.current.open) dialog.current.showModal();
@@ -221,17 +227,17 @@ function LeaderboardDialog({ rows, onClose, ...tableProps }) {
       </div>
       <div className="leaderboard-scroll">
         <StandingsTable title="full-leaderboard-title" rows={rows} {...tableProps} />
-        {rows.length < leaderboardSize && <p>Fighters join the leaderboard when they earn their first point.</p>}
+        <p>{rankingRule(limit)}</p>
       </div>
     </dialog>
   );
 }
 
-function ScoringGuide({ weights: w }) {
+function ScoringGuide({ weights: w, limit }) {
   return (
     <details>
       <summary>How points work</summary>
-      <p>Each fighter earns points independently. Multiple fighters from your roster can rank at once.
+      <p>Each fighter earns points independently. {rankingRule(limit)}
         Fighters need at least one point to rank.</p>
       <div className="leaderboard-guide">
         <div>
@@ -302,6 +308,7 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
   }, [token, syncStatus, version, request]);
 
   const { weights } = board ?? {};
+  const limit = storedFighterLimit(board);
   // Keep the fighter and rates from the same response if standings refresh
   // or another fighter takes this place while the breakdown is open.
   const inspect = row => setSelection({ row, weights });
@@ -347,10 +354,10 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
             <ListOrdered size={18} aria-hidden="true" /> Show top {leaderboardSize}
           </button>
         )}
-        {weights && <ScoringGuide weights={weights} />}
+        {weights && <ScoringGuide weights={weights} limit={limit} />}
         {token && <p>Choose what to share in Account → Username &amp; leaderboard.</p>}
       </div>
-      {expanded && <LeaderboardDialog rows={leaders.slice(0, leaderboardSize)} {...tableProps} onClose={() => setExpanded(false)} />}
+      {expanded && <LeaderboardDialog rows={leaders.slice(0, leaderboardSize)} limit={limit} {...tableProps} onClose={() => setExpanded(false)} />}
       {profile && <FighterProfileDialog row={profile.row} onClose={() => setProfile(null)}
         rank={<CurrentRank belt={profile.row.belt} stripes={profile.row.stripes} />}
         score={<ScoreButton row={profile.row} inline onSelect={() => setSelection(profile)} />} />}

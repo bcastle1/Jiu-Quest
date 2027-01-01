@@ -649,23 +649,22 @@ test('coverage: which curriculum techniques have Unreal clips for each performer
   }
 });
 
-test('in the Arena a technique that starts in more than one position plays its clip only after a win from its clip start; after another start it shows what it shows today', () => {
+test('in the Arena multi-start techniques play their clip from the filmed hold or a matching setup', () => {
   const multi = allMoves.filter((move) => move.starts.length > 1);
   assert.deepEqual(allMoves.find(move => move.id === 'brown-crucifix').starts, ['turtle-top']);
   assert.ok(multi.length >= 7, 'the remaining multi-start techniques are covered');
   for (const move of multi) {
     const clipMoveId = unrealClipMoveId(move.id);
-    assert.equal(resolveUnityMove(move.id), null, `${move.id} is not one Unity animates`);
+    const camera = move.id === 'rear-naked-choke' ? 'front' : 'side';
     const views = fullViews(clipMoveId);
     for (const [index, startedFrom] of move.starts.entries()) {
       for (const actorIsPlayer of [true, false]) {
         const result = { move, actorIsPlayer, animationSucceeded: true, startedFrom };
         const props = arenaProps(result);
         for (const engine of ['unity', 'snapshot']) {
-          // What GrapplingStage asked the rule on origin/main: the engine move id alone.
-          const today = chooseTechniquePicture({ moveId: props.moveId, performerSide: props.performerSide, engine, search: '', views });
-          assert.deepEqual(today, { kind: 'engine' });
-          const expected = index === 0 ? { kind: 'clip', moveId: clipMoveId, performerSide: actorIsPlayer ? 'fighter' : 'opponent', camera: 'side' } : today;
+          const expected = index === 0 || startedFrom === move.arenaSetupFrom
+            ? { kind: 'clip', moveId: clipMoveId, performerSide: actorIsPlayer ? 'fighter' : 'opponent', camera }
+            : { kind: 'engine' };
           assert.deepEqual(stagePicture(props, engine, '', views), expected, `${move.id} from ${startedFrom}, ${engine}`);
         }
       }
