@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 """Capture only in a new isolated workspace. Never install files in the game."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -28,6 +44,16 @@ record=lambda b:dict(bytes=len(b),sha256=digest(b))
 specs={r['slug']:r for r in render.capture_specs()}
 takes={slug+'-'+side:s for slug,s in specs.items() for side in ['fighter','opponent']}
 assert len(specs)==20 and len(takes)==40 and sum(s['frames'] for s in takes.values())==6874
+
+def remember_job(pointer, job):
+    # Each new job gets its own immutable pointer. Keep all older paths usable.
+    record = pointer.with_name(pointer.name + '.run-' + str(time.time_ns()) + '-' + job.name)
+    guard.write(record, str(job).encode('utf-8'))
+
+def current_job(pointer):
+    latest = max(pointer.parent.glob(pointer.name + '.run-*'), key=lambda p: p.name, default=pointer)
+    return Path(latest.read_text(encoding='utf-8')).resolve()
+
 def names(folder):
     return {f.relative_to(folder).as_posix() for f in folder.rglob('*') if f.is_file()}
 def save(f,b):
@@ -90,10 +116,24 @@ finished={}
 outputs={}
 def process(scratch,kind,name,spec,source):
     if kind=='Color':
-        render.encode(name,spec,source)
+        destination=scratch/films
+        expected=[destination/(name+ext) for ext in ('.mp4','.webp')]
+        if any(os.path.lexists(p) for p in expected):
+            fresh=Path(mkdtemp(prefix='Recheck-',dir=scratch))
+            guard.encode(name,spec,source,fresh)
+            for p in sorted(expected,key=lambda p:not p.exists()):
+                guard.write(p,(fresh/p.name).read_bytes())
+        else:
+            guard.encode(name,spec,source,destination)
     else:
-        skin.bake(source,spec,scratch/sheets/('skin-study-'+name+'.png'))
-    # When both passes close, validate this pair and release its temporary BGRA frames.
+        sheet=scratch/sheets/('skin-study-'+name+'.png')
+        if os.path.lexists(sheet):
+            candidate=Path(mkdtemp(prefix='Recheck-',dir=scratch))/sheet.name
+            guard.bake(source,spec,candidate)
+            guard.write(sheet,candidate.read_bytes())
+        else:
+            guard.bake(source,spec,sheet)
+    # When both passes close, validate this pair and keep its private BGRA frames.
     with lock:
         pair=finished.setdefault(name,{})
         assert source.name==name+'.bgra' and kind not in pair
@@ -111,22 +151,24 @@ def process(scratch,kind,name,spec,source):
         expected=scratch/tag/'Local/Films'/(name+'.bgra')
         assert expected==f.resolve() and expected.is_file() and not expected.is_symlink()
         assert f.stat().st_size==spec['frames']*spec['width']*spec['height']*4
-        f.unlink()
+        guard.retain(f)
     print('Verified',complete,'of 40',name,flush=True)
 def capture(scratch,kind):
     root=scratch/kind
     local=root/'Local'
     raw=local/'Films'
     raw.mkdir(parents=True,exist_ok=True)
+    guard.prepare_frames(raw)
+    logs = Path(mkdtemp(prefix='Logs-',dir=local))
     command=[str(editor),str(root/'ArmbarWeb.uproject'),'-game','-JQCapture','-JQTake='+sorted(specs)[0],
              '-RenderOffscreen','-Multiprocess','-unattended','-NoSplash','-NoSound','-NoScreenMessages',
              '-NoVsync','-windowed','-ResX=1280','-ResY=720','-ForceRes','-NoLiveCoding','-NoLoadingScreen',
-             '-stdout','-FullStdOutLogOutput','-abslog='+str(local/'Studio.log'),
+             '-stdout','-FullStdOutLogOutput','-abslog='+str(logs/'Studio.log'),
              '-ExecCmds=DisableAllScreenMessages,r.ScreenPercentage 100,r.AntiAliasingMethod 1']
     if kind=='Markers':command+=marker
     tasks=[]
     pending=takes.copy()
-    with (local/'capture.log').open('wb') as log,ThreadPoolExecutor(2) as workers:
+    with (logs/'capture.log').open('xb') as log,ThreadPoolExecutor(2) as workers:
         p=subprocess.Popen(command,cwd=root,stdout=log,stderr=subprocess.STDOUT,creationflags=silent)
         print(kind,'PID',p.pid,root,flush=True)
         while True:
@@ -142,7 +184,7 @@ def capture(scratch,kind):
             if result is not None:break
             time.sleep(.65)
         for task in tasks:task.result()
-        assert result==0 and not pending,(kind,result,list(pending))
+        if result or pending: raise RuntimeError((kind,result,list(pending)))
 def inspect(scratch,name):
     s=takes[name]; n=s['frames']
     video=scratch/films/(name+'.mp4')
@@ -192,7 +234,9 @@ def main():
     if mode=='check':return
     if mode=='run':
         assert {k for k in changed if k.startswith('face-')}=={k for k in json.loads((repo/'src/unreal/studyAssets.json').read_bytes()) if k.startswith('face-')}
-        assert shutil.disk_usage(runtime).free>16_000_000_000
+        required = 2 * sum(s['frames'] * s['width'] * s['height'] * 4 for s in takes.values())
+        if shutil.disk_usage(runtime).free <= required + 2_000_000_000:
+            raise OSError('Insufficient space to retain the color and marker captures')
         root=Path(mkdtemp(prefix='JQJaw-',dir=runtime))
         save(root/'base.txt',subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo))
         print('Scratch',root,flush=True)
@@ -201,9 +245,9 @@ def main():
         verify_projects(root,staged)
         (root/films).mkdir(parents=True)
         (root/sheets).mkdir(parents=True)
-        (here/'scratch.txt').write_text(str(root))
+        remember_job(here/'scratch.txt',root)
     else:
-        root=Path((here/'scratch.txt').read_text()).resolve()
+        root=current_job(here/'scratch.txt')
         assert root.parent==runtime.resolve() and re.fullmatch('JQJaw-[a-z_0-9]{8}',root.name)
         verify_projects(root,staged)
     render.dest=root/films

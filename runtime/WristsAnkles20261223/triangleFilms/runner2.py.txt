@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 import concurrent.futures
 from pathlib import Path
 import gzip, hashlib, json, shutil, struct, subprocess, sys
@@ -21,7 +37,9 @@ def unpack(key):
     f=(media/'study-cast'/filename).read_bytes()
     assert hashlib.sha256(f).hexdigest()[:12] in filename
     return gzip.decompress(f)
-def prepare():
+def prepare(folder=None):
+    global project
+    project=guard.editor_copy(folder)
     playback=project/'Content/Playback'
     wardrobe=playback/'Wardrobe'
     wardrobe.mkdir(exist_ok=True,parents=True)
@@ -36,6 +54,7 @@ def capture(staging,mark=False):
     flags=['-JQPlayer=original.fringe.none.lion.08090d.0.ff0000.17151a.f8fbff.f8fbff.d99b71','-JQRival=tuya.curly-bob.none.phoenix.8b3ffc.0.00ff00.3b251b.112a58.112a58.b47a52'] if mark else []
     work=project/'Local/Films'
     work.mkdir(exist_ok=True,parents=True)
+    guard.prepare_frames(work)
     assert not any(work.glob('*.bgra')), 'output directory not clean'
     staging.mkdir(exist_ok=False,parents=True)
     args=[str(engine),str(project/'ArmbarWeb.uproject'),'-game','-JQCapture',f'-JQTake={slug}',*flags,'-RenderOffscreen','-unattended','-NoSplash','-NoSound','-NoScreenMessages','-NoVsync','-windowed','-ResX=1280','-ResY=720','-ForceRes','-NoLiveCoding','-NoLoadingScreen','-stdout','-FullStdOutLogOutput',f'-abslog={staging/"Studio.log"}','-ExecCmds=DisableAllScreenMessages,r.ScreenPercentage 100,r.AntiAliasingMethod 1']
@@ -60,10 +79,12 @@ def verify(out):
             assert counts.min()>0
             print(name,meta[0],'min owner pixels',counts.min(1),flush=True)
         for f in (0,70,85,99,110,119):
-            subprocess.run(['ffmpeg','-v','error','-nostdin','-y','-ss',str(f/24),'-i',str(video),'-frames:v','1',str(out/f'{name}-{f}.png')],check=True)
+            subprocess.run(['ffmpeg','-v','error','-nostdin','-n','-ss',str(f/24),'-i',str(video),'-frames:v','1',str(out/f'{name}-{f}.png')],check=True)
 def run(out):
-    prepare()
-    out.mkdir(exist_ok=False,parents=True)
+    if out.resolve().parent!=scratch or out.exists():
+        raise ValueError('Choose a new output folder directly under the job root')
+    out.mkdir()
+    prepare(out/'Studio')
     (out/'take.txt').write_text(db['take-'+slug])
     film.dest=out
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
@@ -73,8 +94,8 @@ def run(out):
             capture(raw,mark)
             for name in names:
                 src=raw/f'{name}.bgra'
-                if mark: jobs.append(pool.submit(masks.bake,src,spec,out/f'skin-study-{name}.png'))
-                else: jobs.append(pool.submit(film.encode,name,spec,src))
+                if mark: jobs.append(pool.submit(guard.bake,src,spec,out/f'skin-study-{name}.png'))
+                else: jobs.append(pool.submit(guard.encode,name,spec,src,out))
         for j in jobs:j.result()
     verify(out)
     for name in names:

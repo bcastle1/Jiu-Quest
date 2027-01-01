@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 import sys,struct
 import numpy as np
 from pathlib import Path
@@ -31,10 +47,11 @@ for slug,(frames,choices) in options.items():
   inputs.slugs.append(name)
   inputs.specs[name]=dict(frames=len(frames))
 def strip(name,spec,src):
+ guard.retain(src)
  if name.endswith('fighter'):
-  h.subprocess.run(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','bgra','-s','1280x720','-i',str(src),'-vf','scale=352:198,tile=1x7','-frames:v','1','-q:v','2',str(D/(name+'.jpg'))],check=True)
+  h.subprocess.run(['ffmpeg','-loglevel','error','-n','-f','rawvideo','-pix_fmt','bgra','-s','1280x720','-i',str(src),'-vf','scale=352:198,tile=1x7','-frames:v','1','-q:v','2',str(D/(name+'.jpg'))],check=True)
 job=Path(h.tempfile.mkdtemp(prefix='Angles-',dir=h.SCRATCH))
 h.capture(job,inputs,False,strip)
 for slug,(frames,choices) in options.items():
  paths=sum([['-i',str(D/(slug+'-'+str(yaw)+'-fighter.jpg'))] for yaw,pitch in choices],[])
- h.subprocess.run(['ffmpeg','-loglevel','error','-y',*paths,'-filter_complex','hstack=inputs='+str(len(choices)),'-frames:v','1','-q:v','2',str(D/(slug+'-angles.jpg'))],check=True)
+ h.subprocess.run(['ffmpeg','-loglevel','error','-n',*paths,'-filter_complex','hstack=inputs='+str(len(choices)),'-frames:v','1','-q:v','2',str(D/(slug+'-angles.jpg'))],check=True)

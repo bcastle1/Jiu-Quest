@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 """Refresh selected pairs of JiuQuest forearm films and Full 3D after a full checkpoint."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -58,8 +74,7 @@ def inventory(folder):
 
 
 def write(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    guard.write(path, data)
 
 
 def json_bytes(value):
@@ -206,14 +221,14 @@ def install(job, outputs, inputs, apply):
     if not apply:
         print(f"Verified {len(outputs)} files staged under {stage}. No change to the app.", flush=True)
         return
+    changes = []
     for path, data in outputs.items():
         require((path.read_bytes() if path.exists() else None) == prior[path], f"Output changed: {path}")
-        if prior[path] == data:
-            continue
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
-            tmp.write(data)
-        os.replace(tmp.name, path)
+        if prior[path] != data:
+            changes.append((data, path))
+    if changes:
+        guard.install(changes)
+    for path, data in outputs.items():
         require(path.read_bytes() == data, f"Failed to install {path}")
     print(f"Installed and read back {len(outputs)} verified files. Receipt {job / 'receipt.json'}", flush=True)
 
@@ -283,7 +298,7 @@ def package(inputs, apply):
     print(f"Packaging in {job}", flush=True)
     original, verified = job / "Base", job / "Verified"
     source, output = job / "Prior.pak", job / "ArmbarWeb-Wasm.pak"
-    source.write_bytes(prior[PAK])
+    guard.write(source, prior[PAK])
 
     def run(*args, log):
         subprocess.run([str(UNREALPAK), *map(str, args), "-abslog=" + str(job / log)], check=True,
@@ -314,7 +329,7 @@ def package(inputs, apply):
             location = (job / "Replacements" if key in changed else original) / key
             instructions.append(f'"{location}" "../../../{key}"{mode}')
         listing = job / TEMPLATE.name
-        listing.write_text("\n".join(instructions) + "\n", encoding="utf8", newline="\n")
+        guard.write(listing, ("\n".join(instructions) + "\n").encode("utf8"))
         run(output, "-create=" + str(listing), "-unattended", "-compressionformats=Oodle",
             "-compresslevel=4", "-compressmethod=Kraken", "-platform=Wasm", log="pack.log")
         run(output, "-Extract", verified, log="verify.log")
@@ -364,6 +379,7 @@ def capture(job, inputs, markers, process):
     local = project / "Local"
     films = local / "Films"
     films.mkdir(parents=True)
+    guard.prepare_frames(films)
     command = [str(EDITOR), str(project / "ArmbarWeb.uproject"), "-game", "-JQCapture",
                "-JQTake=" + inputs.slugs[0], "-RenderOffscreen", "-unattended", "-NoSplash", "-NoSound",
                "-NoScreenMessages", "-NoVsync", "-windowed", "-ResX=1280", "-ResY=720", "-ForceRes",
@@ -377,7 +393,7 @@ def capture(job, inputs, markers, process):
     tasks = []
     started = time.monotonic()
     print(f"Starting {project.name} pass at {local}", flush=True)
-    with (local / "capture.log").open("wb") as log, ThreadPoolExecutor(max_workers=2) as pool:
+    with (local / "capture.log").open("xb") as log, ThreadPoolExecutor(max_workers=2) as pool:
         editor = subprocess.Popen(command, cwd=project, stdout=log, stderr=subprocess.STDOUT,
                                   creationflags=NO_WINDOW)
         try:
@@ -409,29 +425,30 @@ def capture(job, inputs, markers, process):
 
 
 def films(inputs, apply):
-    import render_studies as render
-    import build_study_skin_masks as skin
     from PIL import Image
     preflight(inputs)
     job = Path(tempfile.mkdtemp(prefix="Film-", dir=SCRATCH))
     print(f"Rendering in {job}", flush=True)
-    render.dest = job / "Movies"
-    render.dest.mkdir()
+    movies = job / "Movies"
+    movies.mkdir()
     sheets = job / "Sheets"
     sheets.mkdir()
 
-    def bake(name, spec, source):
-        skin.bake(source, spec, sheets / f"skin-study-{name}.png")
+    def encode(name, spec, source):
+        guard.encode(name, spec, source, movies)
 
-    capture(job, inputs, False, render.encode)
+    def bake(name, spec, source):
+        guard.bake(source, spec, sheets / f"skin-study-{name}.png")
+
+    capture(job, inputs, False, encode)
     capture(job, inputs, True, bake)
     outputs = {}
     for slug in inputs.slugs:
         count = inputs.specs[slug]["frames"]
         for role in ("fighter", "opponent"):
             name = slug + "-" + role
-            video = render.dest / (name + ".mp4")
-            poster = render.dest / (name + ".webp")
+            video = movies / (name + ".mp4")
+            poster = movies / (name + ".webp")
             sheet = sheets / f"skin-study-{name}.png"
             streams = json.loads(subprocess.check_output(
                 ["ffprobe", "-loglevel", "error", "-select_streams", "v:0", "-show_entries",
@@ -478,7 +495,7 @@ if __name__ == "__main__":
     elif args.action == "films":
         films(request, args.apply)
         if args.apply and MOUNT in request.slugs:
-            subprocess.run(["node", "tools/publish_straight_arm_lock_film.mjs", "--pin-study"], cwd=REPO, check=True)
+            guard.pin(REPO)
     else:
         request.requested = request.changed_takes
         require(request.requested <= request.data.keys(),"Unknown rebuilt parts")

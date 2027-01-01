@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 import os,time
 import sys
 from pathlib import Path
@@ -20,14 +36,15 @@ items=[(f'{key}-{role}',spec) for key,spec in specs.items() for role in ('fighte
 def prepare():
     assert not base.exists()
     print(f"Total raw GB before streaming compression: {sum(s['frames'] for s in specs.values())*1280*720*16/1e9:.2f}",flush=True)
-    assert shutil.disk_usage(r.scratch).free > 5e9
-    for folder in ['Binaries','Config','Source']:
-        shutil.copytree(r.project/folder, project/folder)
-    shutil.copyfile(r.project/'ArmbarWeb.uproject',project/'ArmbarWeb.uproject')
+    need=sum(item['frames'] for item in specs.values())*1280*720*16
+    if shutil.disk_usage(r.scratch).free<need+2_000_000_000:
+        raise OSError('Insufficient space to preserve both raw passes')
+    base.mkdir(exist_ok=False)
+    guard.editor_copy(project)
     raw.mkdir(parents=True)
     wardrobe.mkdir(parents=True)
     for part in r.parts:
-        (wardrobe/f'{part}.part').write_bytes(r.unpack(part))
+        guard.write(wardrobe/f'{part}.part',r.unpack(part))
     for slug,spec in specs.items():
         assert spec['fps']==24 and spec['width']==1280 and spec['height']==720
         override=os.environ.get('TAKE_'+slug.replace('-','_').upper())
@@ -40,6 +57,7 @@ def capture(pool,mark=False):
     flags=['-JQPlayer=original.fringe.none.lion.08090d.0.ff0000.17151a.f8fbff.f8fbff.d99b71','-JQRival=tuya.curly-bob.none.phoenix.8b3ffc.0.00ff00.3b251b.112a58.112a58.b47a52'] if mark else []
     staging=base/('masks' if mark else 'films')
     assert not any(raw.glob('*.bgra'))
+    guard.prepare_frames(raw)
     staging.mkdir(exist_ok=False)
     args=[str(r.engine),str(project/'ArmbarWeb.uproject'),'-game','-JQCapture',f'-JQTake={slugs[0]}',*flags,'-RenderOffscreen','-unattended','-NoSplash','-NoSound','-NoScreenMessages','-NoVsync','-windowed','-ResX=1280','-ResY=720','-ForceRes','-NoLiveCoding','-NoLoadingScreen','-stdout','-FullStdOutLogOutput',f'-abslog={staging/"Studio.log"}','-ExecCmds=DisableAllScreenMessages,r.ScreenPercentage 100,r.AntiAliasingMethod 1']
     with (staging/'capture.log').open('wb') as log:
@@ -71,11 +89,11 @@ def capture(pool,mark=False):
     print('Captured',staging,flush=True)
     return jobs
 def finish_one(name,spec,src,mark):
-    if mark:r.masks.bake(src,spec,base/f'skin-study-{name}.png')
-    else:r.film.encode(name,spec,src)
+    if mark:guard.bake(src,spec,base/f'skin-study-{name}.png')
+    else:guard.encode(name,spec,src,base)
     assert src.resolve().parent in ((base/'films').resolve(),(base/'masks').resolve())
     assert src.name==name+'.bgra' and name in dict(items)
-    src.unlink()
+    guard.retain(src)
 def outputs(name):
     return [f'{name}.mp4',f'{name}.webp',f'skin-study-{name}.png']
 def verify():
@@ -92,8 +110,9 @@ def verify():
             assert counts.max(1).min()>0
             print(name,meta[0],'min owner pixels',counts.min(1),flush=True)
         for f in (0,70,85,99,110,119) if N==120 else (0,N//4,N//2,3*N//4,9*N//10,N-1):
-            subprocess.run(['ffmpeg','-v','error','-nostdin','-y','-ss',str(f/24),'-i',str(video),'-frames:v','1',str(base/f'{name}-{f}.png')],check=True)
-    (base/'verified.json').write_text(json.dumps({f:hashlib.sha256((base/f).read_bytes()).hexdigest() for name,_ in items for f in outputs(name)}))
+            if (base/f'{name}-{f}.png').exists(): continue
+            subprocess.run(['ffmpeg','-v','error','-nostdin','-n','-ss',str(f/24),'-i',str(video),'-frames:v','1',str(base/f'{name}-{f}.png')],check=True)
+    guard.write(base/'verified.json',json.dumps({f:hashlib.sha256((base/f).read_bytes()).hexdigest() for name,_ in items for f in outputs(name)}))
 def publish():
     assert set(json.loads((base/'receipt.json').read_text()))==set(slugs)
     for slug in slugs:
@@ -115,8 +134,8 @@ def publish():
                 until = 104+16*spec['frames']+134*48
                 if (play/f'{slug}.take').read_bytes()[:until]==Path('tmp/update14/'+slug+'.take').read_bytes()[:until]:continue
             if target.read_bytes()!=(base/f).read_bytes():plan.append((base/f,target))
+    guard.install(plan)
     for new,target in plan:
-        shutil.copyfile(new,target)
         assert new.read_bytes()==target.read_bytes()
         print('wrote',target.name)
 if __name__=='__main__':

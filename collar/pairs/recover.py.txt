@@ -1,8 +1,24 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(sys.argv[1])/'unreal/ArmbarWeb/Tools'))
 import render_studies as films
-import json,subprocess
+import json,subprocess,tempfile
 for spec in films.capture_specs():
  for role in ['fighter','opponent']:
   name=spec['slug']+'-'+role
@@ -12,4 +28,12 @@ for spec in films.capture_specs():
   img=films.dest/(name+'.webp')
   if not video.is_file() or not img.is_file() or video.stat().st_size<5000 or img.stat().st_size<1000:
    print('Re-encoding',name,flush=True)
-   films.encode(name,spec,src)
+   if video.exists() or img.exists() or video.is_symlink() or img.is_symlink():
+    fresh=Path(tempfile.mkdtemp(prefix='Recovery-',dir=films.frames.parent))
+    guard.encode(name,spec,src,fresh)
+    for p in sorted([video,img],key=lambda p:not p.exists()):
+     guard.write(p,(fresh/p.name).read_bytes())
+   else:
+    guard.encode(name,spec,src,films.dest)
+  else:
+   guard.retain(src)

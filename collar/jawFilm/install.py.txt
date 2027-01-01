@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 """Verify a staged capture against the checkout. Install only on explicit --install."""
 from pathlib import Path
 import argparse,subprocess,tempfile,re,os,sys,json
@@ -7,19 +23,13 @@ import capture as c
 def git(*args):
     return subprocess.check_output(['git',*args],cwd=c.repo).decode().strip()
 
-def replace(p,data):
-    with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as temp:
-        temp.write(data)
-    os.replace(temp.name,p)
-    if p.read_bytes()!=data:raise RuntimeError(f'Failed to verify {p}')
-
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('--install',action='store_true')
     ap.add_argument('--scratch',type=Path)
     ap.add_argument('--base')
     args=ap.parse_args()
-    root=(args.scratch or Path((c.here/'scratch.txt').read_text())).resolve()
+    root=(args.scratch or c.current_job(c.here/'scratch.txt')).resolve()
     if root.parent!=c.runtime.resolve() or not re.fullmatch('JQJaw-[a-z_0-9]{8}',root.name):raise ValueError(root)
     receipt=json.loads((root/'receipt.json').read_bytes())
     args.base=args.base or receipt['base']
@@ -63,14 +73,16 @@ def main():
     different=[k for k in manifest if old[k]!=manifest[k]]
     print(f'Validated 120 staged files, {len(different)} differ from this checkout. Receipt {root}')
     if not args.install:return
+    pairs=[]
     for key in different:
         target=c.repo/key
         if c.record(target.read_bytes())!=old[key]:raise RuntimeError('Concurrent edits to '+key)
         data=(root/key).read_bytes()
         if c.record(data)!=manifest[key]:raise RuntimeError('Capture output changed: '+key)
-        replace(target,data)
+        pairs.append((data,target))
     if c.record((c.repo/pin).read_bytes())!=old[pin]:raise RuntimeError('Concurrent mounted pin edits')
-    subprocess.run(['node','tools/publish_straight_arm_lock_film.mjs','--pin-study'],cwd=c.repo,check=True)
+    pairs.append((guard.pins(c.repo,pairs),c.repo/pin))
+    guard.install(pairs)
     for key,meta in manifest.items():
         if c.record((c.repo/key).read_bytes())!=meta:raise RuntimeError('Media verification failed: '+key)
     records=json.loads((c.repo/pin).read_bytes())

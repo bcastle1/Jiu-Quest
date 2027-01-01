@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 """Render paired groups using only native binaries proven to match the working tree."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -87,7 +103,7 @@ if __name__=="__main__":
         req.requested={slug+".take" for slug in req.slugs}
         p.capture=grouped
         p.films(req,True)
-        subprocess.run(["node","tools/publish_straight_arm_lock_film.mjs","--pin-study"],cwd=p.REPO,check=True)
+        guard.pin(p.REPO)
     elif op=="pack":
         req=inputs()
         req.requested={"Wardrobe/"+k+".part" for k in ["jacket","pants","belt",*sys.argv[2:]]}

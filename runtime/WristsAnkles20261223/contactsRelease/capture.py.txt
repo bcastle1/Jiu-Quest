@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 """Rebuild JiuQuest paired contact films and Full 3D from the game study inventory."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -56,8 +72,7 @@ def inventory(folder):
 
 
 def write(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    guard.write(path, data)
 
 
 def json_bytes(value):
@@ -135,7 +150,7 @@ def package(inputs, apply):
     print(f"Packaging in {job}", flush=True)
     original, verified = job / "Base", job / "Verified"
     source, output = job / "Prior.pak", job / "ArmbarWeb-Wasm.pak"
-    source.write_bytes(prior[PAK])
+    guard.write(source, prior[PAK])
 
     def run(*args, log):
         subprocess.run([str(UNREALPAK), *map(str, args), "-abslog=" + str(job / log)], check=True,
@@ -166,7 +181,7 @@ def package(inputs, apply):
             location = (job / "Replacements" if key in changed else original) / key
             instructions.append(f'"{location}" "../../../{key}"{mode}')
         listing = job / TEMPLATE.name
-        listing.write_text("\n".join(instructions) + "\n", encoding="utf8", newline="\n")
+        guard.write(listing, ("\n".join(instructions) + "\n").encode("utf8"))
         run(output, "-create=" + str(listing), "-unattended", "-compressionformats=Oodle",
             "-compresslevel=4", "-compressmethod=Kraken", "-platform=Wasm", log="pack.log")
         run(output, "-Extract", verified, log="verify.log")
@@ -216,6 +231,7 @@ def run_capture(job, inputs, markers, process):
     local = project / "Local"
     films = local / "Films"
     films.mkdir(parents=True)
+    guard.prepare_frames(films)
     command = [str(EDITOR), str(project / "ArmbarWeb.uproject"), "-game", "-JQCapture",
                "-JQTake=" + inputs.slugs[0], "-RenderOffscreen", "-unattended", "-NoSplash", "-NoSound",
                "-NoScreenMessages", "-NoVsync", "-windowed", "-ResX=1280", "-ResY=720", "-ForceRes",
@@ -229,7 +245,7 @@ def run_capture(job, inputs, markers, process):
     tasks = []
     started = time.monotonic()
     print(f"Starting {project.name} pass at {local}", flush=True)
-    with (local / "capture.log").open("wb") as log, ThreadPoolExecutor(max_workers=1) as pool:
+    with (local / "capture.log").open("xb") as log, ThreadPoolExecutor(max_workers=1) as pool:
         editor = subprocess.Popen(command, cwd=project, stdout=log, stderr=subprocess.STDOUT,
                                   creationflags=NO_WINDOW)
         try:
@@ -261,23 +277,24 @@ def run_capture(job, inputs, markers, process):
 
 
 def films(inputs, apply):
-    import render_studies as render
-    import build_study_skin_masks as skin
     from PIL import Image
     preflight(inputs)
     job = inputs.job / "Film"
     job.mkdir(exist_ok=True)
     print(f"Rendering in {job}", flush=True)
-    render.dest = job / "Movies"
-    render.dest.mkdir()
+    movies = job / "Movies"
+    movies.mkdir()
     sheets = job / "Sheets"
     sheets.mkdir()
 
+    def encode(name, spec, source):
+        guard.encode(name, spec, source, movies)
+
     def bake(name, spec, source):
-        skin.bake(source, spec, sheets / f"skin-study-{name}.png")
+        guard.bake(source, spec, sheets / f"skin-study-{name}.png")
 
     with ThreadPoolExecutor(2) as pool:
-        color = pool.submit(capture, job, inputs, False, render.encode)
+        color = pool.submit(capture, job, inputs, False, encode)
         masks = pool.submit(capture, job, inputs, True, bake)
         color.result()
         masks.result()
@@ -286,8 +303,8 @@ def films(inputs, apply):
         count = inputs.specs[slug]["frames"]
         for role in ("fighter", "opponent"):
             name = slug + "-" + role
-            video = render.dest / (name + ".mp4")
-            poster = render.dest / (name + ".webp")
+            video = movies / (name + ".mp4")
+            poster = movies / (name + ".webp")
             sheet = sheets / f"skin-study-{name}.png"
             streams = json.loads(subprocess.check_output(
                 ["ffprobe", "-loglevel", "error", "-count_frames", "-show_entries",

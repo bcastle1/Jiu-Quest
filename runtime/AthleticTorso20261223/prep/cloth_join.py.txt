@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 import json,tempfile,shutil
 from concurrent.futures import ThreadPoolExecutor
 from cloth_group import *
@@ -51,7 +67,7 @@ def decode_one(folder,free=False):
     print("Verified",entry,flush=True)
     if free:
         p.require(folder.parent.resolve()==scratch.resolve() and film.resolve().parent==folder.resolve() and film.name.startswith("Film-"),"Outside capture directory")
-        to_delete=[]
+        captures=[]
         for stage in ("Color","Markers"):
             location=film/stage/"Local"/"Films"
             p.require(location.resolve()==location and location.is_relative_to(folder.resolve()),"Untrusted capture directory")
@@ -60,10 +76,10 @@ def decode_one(folder,free=False):
             for name,count in expected.items():
                 path=location/name
                 p.require(path.resolve()==path and path.stat().st_size==count, name)
-                to_delete.append(path)
-        p.require(len(to_delete)==len(stats)*2,"Unexpected raw inventory")
-        for path in to_delete:path.unlink()
-        print("Removed only",len(to_delete),"decoded private raw BGRA intermediates",flush=True)
+                captures.append(path)
+        p.require(len(captures)==len(stats)*2,"Unexpected raw inventory")
+        for path in captures:guard.retain(path)
+        print("Retained",len(captures),"decoded private raw BGRA intermediates with lossless compression requested",flush=True)
 def join(first,second,out):
     results=[verified(f) for f in (first,second)]
     req,proof,_,_,_=results[-1]

@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 import re,time,shutil,subprocess,json
 from pathlib import Path
 from render_studies import capture_specs
@@ -6,7 +22,7 @@ import sys
 job=Path(sys.argv[1]).resolve()
 assert job.parent==(Path(__file__).parent/'prep').resolve() and job.name.startswith('Film-')
 pending={ (layer, row['slug']+'-'+side): row['frames'] for row in capture_specs() for side in ('fighter','opponent') for layer in ('Color','Markers')}
-deleted=0
+retained=0
 for check in range(160):
     log=Path(sys.argv[2]).read_text(encoding='utf8',errors='replace')
     for (layer,key),n in list(pending.items()):
@@ -27,10 +43,10 @@ for check in range(160):
                 im.load()
                 assert im.size==(2560,((n+7)//8)*180) and set(im.tobytes())=={0,1,2}
         size=raw.stat().st_size
-        try:raw.unlink()
+        try:guard.retain(raw)
         except PermissionError:continue
-        deleted+=size
+        retained+=size
         del pending[layer,key]
-    if check%6==0 or not pending:print(len(pending),'left',deleted//1000000,'MB released',shutil.disk_usage(job).free//1000000,'MB free',flush=True)
+    if check%6==0 or not pending:print(len(pending),'left',retained//1000000,'MB preserved',shutil.disk_usage(job).free//1000000,'MB free',flush=True)
     if not pending or 'Traceback' in log:break
     time.sleep(15)

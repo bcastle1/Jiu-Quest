@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 """Resume held jaw-merge editor stage or replace selected changed captures."""
 from concurrent.futures import ThreadPoolExecutor
 import argparse,copy,re,tempfile,time
@@ -72,10 +88,14 @@ def revise(req,selected,install):
     r.verify_capture(small)
     await_original()
     reworked=collected(job/'Film')
-    write(job/'revision.json',json_bytes(dict(previous=old.name,captured=changed,files=read(job/'Film/receipt.json')['outputs'])))
+    guard.write(job/'revision.json',json_bytes(dict(previous=old.name,captured=changed,files=read(job/'Film/receipt.json')['outputs'])))
     all_films=collected(old/'Film')
     require(len(reworked)==len(changed)*6 and reworked.keys()<=all_films.keys(),'Capture coverage')
     all_films.update(reworked)
+    partial=job/'Film/receipt.json'
+    archive=job/'partial-film-receipt.json'
+    require(not archive.exists(), 'Kept existing partial receipt')
+    partial.rename(archive)
     p.install(job/'Film',all_films,req,False)
     first=collected(old/'Studies')
     p.install(job/'Studies',{**req.replacements,r.ORBIT:first[r.ORBIT]},req,False)

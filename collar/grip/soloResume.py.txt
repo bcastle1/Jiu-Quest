@@ -1,12 +1,47 @@
-import sys
-sys.path.insert(0,'__USER_HOME_FORWARD__/JQRuntime/JQGripFilm20261223G/unreal/ArmbarWeb/Tools')
-import render_studies as render
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
+from pathlib import Path
+import importlib.util,subprocess,sys
+root=Path.home()/'JQRuntime/JQGripFilm20261223G'
+project=root/'unreal/ArmbarWeb'
+tools=guard.tools()
+sys.path.insert(0,str(tools))
+import render_storage
+module=importlib.util.spec_from_file_location('guarded_grip',tools/'render_studies.py')
+render=importlib.util.module_from_spec(module)
+module.loader.exec_module(render)
+render_storage.ROOT=render.root=root
+render_storage.PROJECT=render.project=project
+render.local=project/'Local'
+render.frames=render.local/'Films'
+render.dest=root/'public/assets/unreal-studies'
+render.manifest=root/'src/unreal/techniqueStudies.json'
 specs=[s for s in render.capture_specs() if s['slug']=='guillotine-defense']
-assert len(specs)==1
-render.capture_specs=lambda: specs
-old=render.subprocess.Popen
-def pick(cmd,*a,**kw):
-    if '-JQCapture' in cmd:cmd.append('-JQTake=guillotine-defense')
-    return old(cmd,*a,**kw)
-render.subprocess.Popen=pick
+if len(specs)!=1 or sorted(p.stem for p in (project/'Content/Playback').glob('*.take'))!=['guillotine-defense']:
+    raise ValueError('Unexpected shots in the selected project')
+render.capture_specs=lambda:specs
+if render.frames.exists():
+    guard.prepare_frames(render.frames)
+class SelectedTake:
+    def __getattr__(self,key):
+        return getattr(subprocess,key)
+    def Popen(self,cmd,*args,**kwargs):
+        if '-JQCapture' in cmd:
+            cmd=[*cmd,'-JQTake=guillotine-defense']
+        return subprocess.Popen(cmd,*args,**kwargs)
+render.subprocess=SelectedTake()
 render.main()

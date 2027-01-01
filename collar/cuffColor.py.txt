@@ -1,20 +1,54 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 from pathlib import Path
 import shutil,gzip,hashlib,json
 source=Path('__USER_HOME_FORWARD__/JQRuntime/JQSkinFilm20261222')
-dest=Path('__USER_HOME_FORWARD__/JQRuntime/JQCuffFilm20261222')
+dest=Path(globals().get('render_dest',Path.home()/'JQRuntime/JQCuffFilm20261222'))
 dest.mkdir()
 project=Path('unreal/ArmbarWeb')
-for d in ['Binaries/Win64','Config','Source','Content/Playback']:
- shutil.copytree((source if d.startswith('Binaries') else Path('.'))/project/d,dest/project/d)
-for d in ['ArmbarWeb.uproject','Tools/render_studies.py']:
- (dest/project/d).parent.mkdir(exist_ok=True,parents=True)
- shutil.copy2(project/d,dest/project/d)
+engine_project = guard.tools().parent
+for folder in ('Binaries/Win64','Config','Source'):
+    shutil.copytree(engine_project/folder,dest/project/folder)
+shutil.copy2(engine_project/'ArmbarWeb.uproject',dest/project/'ArmbarWeb.uproject')
+tool_dir = dest/project/'Tools'
+tool_dir.mkdir()
+for filename in ('render_studies.py','render_storage.py'):
+    data=(guard.tools()/filename).read_bytes()
+    selected=globals().get('render_slugs')
+    if filename=='render_studies.py' and selected:
+        script=data.decode('utf-8')
+        if script.count('    return specs')!=1 or script.count('"-JQCapture",')!=1:
+            raise RuntimeError('Renderer no longer supports the selected-take preparation')
+        script=script.replace('    return specs', '    return [s for s in specs if s["slug"] in '+repr(selected)+']')
+        script=script.replace('"-JQCapture",', '"-JQCapture", '+repr('-JQTake='+selected[0])+',')
+        compile(script,filename,'exec')
+        data=script.encode()
+    guard.write(tool_dir/filename,data)
+chosen = globals().get('render_slugs')
+def skip_others(directory, names):
+    return [f for f in names if chosen and f.endswith('.take') and Path(f).stem not in chosen]
+shutil.copytree(project/'Content/Playback',dest/project/'Content/Playback',ignore=skip_others)
 (dest/project/'Local').mkdir()
 (dest/'src/unreal').mkdir(parents=True)
 for x in ['techniqueStudies.json','straightArmLockFilm.json']:
  shutil.copy2(Path('src/unreal')/x,dest/'src/unreal'/x)
 catalog=json.load(open("src/unreal/studyAssets.json"))
 for k,name in catalog.items():
+ if chosen and k.startswith('take-') and k[5:] not in chosen: continue
  path=dest/project/'Content/Playback'/((k[5:]+'.take') if k.startswith('take-') else ('Wardrobe/'+k+'.part'))
  assert gzip.decompress((Path('public/assets/study-cast')/name).read_bytes())==path.read_bytes(),k
 (dest/'assets.json').write_text(json.dumps(catalog))

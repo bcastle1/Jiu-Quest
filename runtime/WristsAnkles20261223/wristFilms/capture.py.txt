@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 """Render all 20 paired techniques using the verified isolated editor and installed study cast."""
 import argparse, concurrent.futures, json, os, shutil, struct, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -31,7 +47,7 @@ def inputs():
     require(prior.EDITOR.is_file(),'Missing Unreal Editor')
     count=sum(s['frames'] for s in specs)*2
     print(f'Capturing {count} frames per pass; current free disk {shutil.disk_usage(THIS).free/1e9:.1f} GB')
-    require(shutil.disk_usage(THIS).free > 12_000_000_000, 'Insufficient scratch space')
+    require(shutil.disk_usage(THIS).free > count * 1280 * 720 * 8 + 2_000_000_000, 'Insufficient scratch space')
     return data
 
 def verify_editor():
@@ -70,13 +86,13 @@ def run_pass(job,data,markers):
     def process(name,spec,source):
         require(source.resolve().parent==(stage/'Local/Films').resolve() and source.name==name+'.bgra',str(source))
         if markers:
-            skin.bake(source,spec,job/'Sheets'/('skin-study-'+name+'.png'))
+            guard.bake(source,spec,job/'Sheets'/('skin-study-'+name+'.png'))
         else:
-            render.encode(name,spec,source)
-        source.unlink()
+            guard.encode(name,spec,source,job/'Movies')
+        guard.retain(source)
         print(f'{label} {name}: {time.monotonic()-started:.1f}s, {shutil.disk_usage(THIS).free/1e9:.1f} GB free')
     prior.capture(job,data,markers,process)
-    require(not list((stage/'Local/Films').glob('*.bgra')),'Raw frames still in use')
+    guard.prepare_frames(stage/'Local/Films')
     print(f'Finished {label} in {time.monotonic()-started:.1f}s')
 
 def audit(job,data):
@@ -154,7 +170,7 @@ def main():
     if args.apply:
         pin=REPO/'src/unreal/mountedStudy.json'
         write(job/'Before'/'src/unreal/mountedStudy.json',pin.read_bytes())
-        subprocess.run(['node','tools/publish_straight_arm_lock_film.mjs','--pin-study'],cwd=REPO,check=True,creationflags=prior.NO_WINDOW)
+        guard.pin(REPO)
         write(job/'After'/'src/unreal/mountedStudy.json',pin.read_bytes())
         write(job/'installed.json',json_bytes(status(data)))
         print('Mounted study pins updated.')

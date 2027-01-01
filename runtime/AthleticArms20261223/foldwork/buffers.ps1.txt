@@ -26,6 +26,19 @@ foreach($stage in 'Color','Markers'){
   }
  }
 }
-$released = [math]::Round(($raw | Measure-Object -Property Length -Sum).Sum/1GB,1)
-foreach($tmp in $raw){Remove-Item -LiteralPath $tmp.FullName}
-Write-Output "Verified $verified encoded assets and freed $released GiB of temporary capture buffers"
+$retained = [math]::Round(($raw | Measure-Object -Property Length -Sum).Sum/1GB,1)
+foreach ($captureItem in $raw) {
+    $verifiedFile = Get-Item -LiteralPath $captureItem.FullName -Force -ErrorAction Stop
+    if ($verifiedFile.PSIsContainer -or $verifiedFile.Name -notmatch '^[a-z0-9-]+-(fighter|opponent)\.bgra$' -or
+        ($verifiedFile.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $verifiedFile.Length -ne $captureItem.Length) {
+        throw 'Capture changed during validation. Keeping all files.'
+    }
+    for ($parent = $verifiedFile.Directory; $null -ne $parent; $parent = $parent.Parent) {
+        if ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unsafe capture folder' }
+    }
+    if (-not ($verifiedFile.Attributes -band [IO.FileAttributes]::Compressed)) {
+        & (Join-Path ([Environment]::SystemDirectory) 'compact.exe') /C /Q $verifiedFile.FullName
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'Compression unavailable. Kept original.' }
+    }
+}
+Write-Output "Kept private frames and requested lossless compression."

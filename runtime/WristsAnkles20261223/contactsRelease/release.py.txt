@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 """Stage and verify paired contact media. Only install writes to the application."""
 import argparse, gzip, json, os, re, struct, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -213,6 +229,7 @@ def verify_capture(req):
     for key,data in req.data.items():require((pak/p.PLAY/key).read_bytes()==data,'Staged pak mismatch: '+key)
     app=job/'Film'/'After'
     (app/rel(PINS)).parent.mkdir(parents=True,exist_ok=True)
+    require(not os.path.lexists(app/rel(PINS)), 'Kept earlier staged pins')
     runnode(app/rel(PINNER),'--pin-study')
     p.install(job/'Pins',{PINS:(app/rel(PINS)).read_bytes()},req,False)
     print('Both color and marker sets verified against mounted 3D and all paired animation inputs.',flush=True)
@@ -278,14 +295,16 @@ def verify(job,installed=False):
 
 def install(job):
     out=verify(job)
+    changes=[]
     for key,r in sorted(out.items(),key=lambda pair:pair[0].endswith('.json')):
         if r['before']==r['after']:continue
         path=REPO/key
         require((record(path.read_bytes()) if path.exists() else None)==r['before'],'Unexpected change '+key)
         data=(job/r['group']/'After'/key).read_bytes()
         require(record(data)==r['after'],'Source changed: '+key)
-        with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as tmp:tmp.write(data)
-        os.replace(tmp.name,path)
+        changes.append((data,path))
+    if changes:
+        guard.install(changes)
     verify(job,True)
     # Only files referenced by the known study inventory have been installed.
     print('Installed verified study assets. See release.json superseded for old motion filenames.',flush=True)

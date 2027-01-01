@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 """Recapture pressure-table correction on just the affected take with the final verified DLL."""
 from capture import *
 import copy
@@ -47,7 +63,7 @@ def install(data,proof):
     require((fix/'color-ok').exists() and (marker_final or (fix/'markers-ok').exists()),'Awaiting correction')
     require((mainjob/'Markers/Local/capture.log').read_text(errors='ignore').count('JQ complete ')==40,'Markers incomplete')
     require((mainjob/'Color/Local/capture.log').read_text(errors='ignore').count('JQ complete ')==40,'Color incomplete')
-    require(not list((mainjob/'Markers/Local/Films').glob('*.bgra')),'Markers still processing')
+    guard.prepare_frames(mainjob/'Markers/Local/Films')
     final=THIS/'Verified'
     for item in ['Movies','Sheets']:
         dest=final/item
@@ -57,7 +73,7 @@ def install(data,proof):
             replace=affected in f.name and (item=='Movies' or not marker_final)
             src=fix/item/f.name if replace else f
             if replace:replacements+=1
-            shutil.copy2(src,dest/f.name)
+            guard.write(dest/f.name,src.read_bytes())
         require(replacements==(4 if item=='Movies' else 0 if marker_final else 2),'Correction files count')
     out=audit(final,data)
     verify_diff(data,proof)
@@ -65,7 +81,7 @@ def install(data,proof):
     prior.install(final,out,data,True)
     pin=REPO/'src/unreal/mountedStudy.json'
     write(final/'Before'/'src/unreal/mountedStudy.json',pin.read_bytes())
-    subprocess.run(['node','tools/publish_straight_arm_lock_film.mjs','--pin-study'],cwd=REPO,check=True,creationflags=prior.NO_WINDOW)
+    guard.pin(REPO)
     write(final/'After'/'src/unreal/mountedStudy.json',pin.read_bytes())
     write(final/'installed.json',json_bytes(status(data)))
     print('All 120 assets installed with final mounted study pins.')

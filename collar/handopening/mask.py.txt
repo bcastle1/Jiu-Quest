@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 """Rehearse, stage, capture, verify and install marker sheets from current manifest."""
 from pathlib import Path
 import json, gzip, hashlib, shutil, sys, time, tempfile, struct, subprocess, concurrent.futures
@@ -17,6 +33,16 @@ sides=['fighter','opponent']
 specs={s['slug']+'-'+side:s for s in studies for side in sides}
 rawsize=lambda spec:spec['frames']*spec['height']*spec['width']*4
 outputs={name:'skin-study-'+name+'.png' for name in specs}
+
+def remember_job(pointer, job):
+    # Each new job gets its own immutable pointer. Keep all older paths usable.
+    record = pointer.with_name(pointer.name + '.run-' + str(time.time_ns()) + '-' + job.name)
+    guard.write(record, str(job).encode('utf-8'))
+
+def current_job(pointer):
+    latest = max(pointer.parent.glob(pointer.name + '.run-*'), key=lambda p: p.name, default=pointer)
+    return Path(latest.read_text(encoding='utf-8')).resolve()
+
 def sources():
     cfg=json.loads((root/'src/unreal/studyAssets.json').read_text(encoding='utf8'))
     assert len([k for k in cfg if k.startswith('take-')])==len(studies)
@@ -55,15 +81,15 @@ def new():
         file=scratch/'Content/Playback'/filename
         assert file.resolve().is_relative_to(scratch) and not file.exists()
         file.parent.mkdir(exist_ok=True,parents=True)
-        file.write_bytes(b)
+        guard.write(file,b)
     assert all((scratch/'Content/Playback'/key).read_bytes()==value for key,value in files.items())
     (scratch/'Local/Films').mkdir(parents=True)
     (scratch/'Sheets').mkdir()
     (scratch/'inventory.json').write_text(json.dumps({k:sha(b)for k,b in files.items()},sort_keys=True))
-    (work/'job.txt').write_text(str(scratch))
+    remember_job(work/'job.txt',scratch)
     return scratch
 def ready():
-    path=Path((work/'job.txt').read_text()).resolve()
+    path=current_job(work/'job.txt')
     assert path.parent==(Path.home()/'JQRuntime').resolve() and path.name.startswith('JQGripMasks-')
     return path
 def verify(s):
@@ -71,21 +97,31 @@ def verify(s):
     assert all((s/'Content/Playback'/key).read_bytes()==value for key,value in files.items())
     assert json.loads((s/'inventory.json').read_text())=={k:sha(b)for k,b in files.items()}
     print('Readback matched all',len(files),'inputs')
+def bake_checked(raw,spec,sheet):
+    if sheet.exists() or sheet.is_symlink():
+        candidate=Path(tempfile.mkdtemp(prefix='Recheck-',dir=sheet.parent.parent))/sheet.name
+        guard.bake(raw,spec,candidate)
+        guard.write(sheet,candidate.read_bytes())
+    else:
+        guard.bake(raw,spec,sheet)
+
 def capture(s):
     verify(s)
     local=s/'Local'
+    guard.prepare_frames(local/'Films')
+    logs = Path(tempfile.mkdtemp(prefix='Logs-',dir=local))
     command=[str(editor), str(s/'ArmbarWeb.uproject'),'-game','-JQCapture',
                '-JQPlayer=original.fringe.none.lion.08090d.0.ff0000.17151a.f8fbff.f8fbff.d99b71',
                '-JQRival=tuya.curly-bob.none.phoenix.8b3ffc.0.00ff00.3b251b.112a58.112a58.b47a52',
                '-RenderOffscreen','-unattended','-NoSplash','-NoSound','-NoScreenMessages',
                '-NoVsync','-windowed','-ResX=1280','-ResY=720','-ForceRes','-NoLiveCoding',
-               '-NoLoadingScreen','-stdout','-FullStdOutLogOutput',f"-abslog={local/'Studio.log'}",
+               '-NoLoadingScreen','-stdout','-FullStdOutLogOutput',f"-abslog={logs/'Studio.log'}",
                '-ExecCmds=DisableAllScreenMessages,r.ScreenPercentage 100,r.AntiAliasingMethod 1']
     todo=specs.copy()
     print('Starting',local,flush=True)
     start=time.monotonic()
     jobs=[]
-    with (local/'capture.log').open('wb') as log, concurrent.futures.ThreadPoolExecutor(3) as pool:
+    with (logs/'capture.log').open('xb') as log, concurrent.futures.ThreadPoolExecutor(3) as pool:
         editor_proc=subprocess.Popen(command,cwd=s,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
         while True:
             status=editor_proc.poll()
@@ -96,11 +132,11 @@ def capture(s):
                     try:
                         with raw.open('rb'):pass
                     except PermissionError:continue
-                    jobs.append(pool.submit(mask.bake,raw,spec,sheet))
+                    jobs.append(pool.submit(bake_checked,raw,spec,sheet))
                     del todo[name]
             if status is not None:
                 if status or todo:
-                    print((local/'capture.log').read_text(errors='ignore')[-1500:])
+                    print((logs/'capture.log').read_text(errors='ignore')[-1500:])
                     raise RuntimeError((status,list(todo)))
                 break
             if time.monotonic()-start>2400:
@@ -146,7 +182,7 @@ def audit(s):
     print('Raw strong marker probe',stats,'rates',rate,'hidden role frames',sum(r[2]for r in results),'unresolved',sum(r[3]for r in results))
     assert np.all(rate>.96) and sum(r[3]for r in results)==0
     hist={outputs[n]:r[0] for n,r in zip(sorted(specs),results)}
-    (s/'masks.json').write_text(json.dumps(hist,sort_keys=True))
+    guard.write(s/'masks.json',json.dumps(hist,sort_keys=True).encode())
     print('Verified',len(hist),'masks',sum(x['frames']for x in specs.values()),'frames, manifest',sha((s/'masks.json').read_bytes()))
 def publish(s):
     verify(s)
@@ -157,8 +193,8 @@ def publish(s):
     for file,h in hist.items():
         assert sha((s/'Sheets'/file).read_bytes())==h and (dest/file).is_file()
         if sha((dest/file).read_bytes())!=h:changed.append(file)
-    for name in changed:
-        shutil.copyfile(s/'Sheets'/name,dest/name)
+    if changed:
+        guard.install([(s/'Sheets'/name,dest/name) for name in changed])
     assert all(sha((dest/file).read_bytes())==h for file,h in hist.items())
     print('Installed',len(changed),'changed masks;',len(hist),'verified,',sum((dest/f).stat().st_size for f in hist),'bytes')
 if __name__=='__main__':

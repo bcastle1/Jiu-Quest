@@ -1,3 +1,19 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 """Capture two disjoint batches, then publish a single verified set locally."""
 from pathlib import Path
 import tempfile, sys, time, re, argparse, copy
@@ -16,20 +32,20 @@ def first(req,count):
     require(len(req.slugs)==count,'Incorrect batch count')
     req.job=Path(tempfile.mkdtemp(prefix='Self-',dir=SCRATCH))
     print('First batch',req.job.name,req.slugs,flush=True)
-    import render_studies as render
-    import build_study_skin_masks as skin
     p.preflight(req)
     job=req.job/'Film'
-    render.dest=job/'Movies'
+    movies=job/'Movies'
     sheets=job/'Sheets'
-    for path in [render.dest,sheets]:path.mkdir(parents=True)
+    for path in [movies,sheets]:path.mkdir(parents=True)
     note={'base':r.BASE,'slugs':req.slugs,'hashes':{name:sha(data) for name,data in select(req,req.slugs).data.items()}}
     write(req.job/'first.json',json_bytes(note))
+    def encode(name,spec,source):
+        guard.encode(name,spec,source,movies)
     def bake(name,spec,source):
-        skin.bake(source,spec,sheets/('skin-study-'+name+'.png'))
+        guard.bake(source,spec,sheets/('skin-study-'+name+'.png'))
     try:
         with ThreadPoolExecutor(2) as pool:
-            color=pool.submit(p.capture,job,req,False,render.encode)
+            color=pool.submit(p.capture,job,req,False,encode)
             markers=pool.submit(p.capture,job,req,True,bake)
             color.result()
             markers.result()

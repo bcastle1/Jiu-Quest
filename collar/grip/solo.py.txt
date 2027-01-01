@@ -1,10 +1,27 @@
+# Use the maintained JiuQuest guard without replacing historical study inputs.
+import sys as _jq_sys
+from pathlib import Path as _jq_path
+if not __debug__:
+    raise RuntimeError("This legacy renderer requires Python assertions")
+_jq_tools = _jq_path.home() / ".codex/worktrees/jq-render-cleanup/Jiu-Quest/unreal/ArmbarWeb/Tools"
+if not (_jq_tools / 'standalone_guard.py').is_file():
+    raise RuntimeError("Missing JiuQuest render safeguards. Kept all existing files.")
+_jq_sys.path.insert(0, str(_jq_tools))
+try:
+    import standalone_guard as guard
+    if guard.tools() != _jq_tools.resolve():
+        raise RuntimeError("Unexpected render guard location")
+finally:
+    _jq_sys.path.pop(0)
+
 from pathlib import Path
-exec(open('tmp/cuffColor.py',encoding='utf-8-sig').read().replace('__USER_HOME_FORWARD__/JQRuntime/JQCuffFilm20261222','__USER_HOME_FORWARD__/JQRuntime/JQGripFilm20261223G').replace("shutil.copytree((source if d.startswith('Binaries') else Path('.'))/project/d,dest/project/d)",'''shutil.copytree((source if d.startswith('Binaries') else Path('.'))/project/d,dest/project/d,ignore=lambda directory,files:[file for file in files if file.endswith(".take") and file!="guillotine-defense.take"])''').replace("for k,name in catalog.items():","for k,name in catalog.items():\n if k.startswith('take-') and k!='take-guillotine-defense':continue"))
-assert len(list((dest/project/'Content/Playback').glob("*.take")))==1
-import sys
-sys.path.insert(0,str(dest/project/'Tools'))
-import render_studies as render
-specs=[s for s in render.capture_specs() if s['slug']=='guillotine-defense']
-assert len(specs)==1
-render.capture_specs=lambda:specs
-render.main()
+import runpy,sys
+job=runpy.run_path('tmp/cuffColor.py',init_globals={
+    'render_dest':Path.home()/'JQRuntime/JQGripFilm20261223G',
+    'render_slugs':('guillotine-defense',)
+})
+project=job['dest']/job['project']
+if sorted(p.stem for p in (project/'Content/Playback').glob('*.take'))!=['guillotine-defense']:
+    raise ValueError('Unexpected shots in the selected project')
+import subprocess
+subprocess.run([sys.executable,'-B',str(project/'Tools/render_studies.py'),*sys.argv[1:]],check=True)
