@@ -91,7 +91,8 @@
   pointer-events: none;
 }
 
-.training-definitions-link {
+.training-definitions-link,
+.training-insights-back {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -101,6 +102,18 @@
   text-decoration: none;
 }
 .training-definitions-link:hover { color: var(--jq-gold-hi); text-decoration: underline; }
+.app-shell.jq-game .training-insights-back {
+  justify-self: start;
+  padding: 0 .75rem;
+  border: 1px solid var(--jq-gold);
+  border-radius: 8px 2px;
+  background: var(--jq-gold-wash);
+  font: 600 1rem var(--display);
+}
+.app-shell.jq-game .training-insights-back:hover { color: var(--jq-gold-hi); }
+@media (min-width: 981px) {
+  .app-shell.jq-game .training-insights-back { min-height: 2.15rem; }
+}
 /* Direct visits from Definitions and Insights put the player above the phone's lesson list. */
 @media (max-width: 760px) {
   .linked-training .technique-stage { order: -1; }
