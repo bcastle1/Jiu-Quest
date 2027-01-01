@@ -60,7 +60,7 @@ async function run(mobile, opponent) {
       },
       cancel() {},
     }});
-  }, {selectedFighterId:player.id, gusStarterApplied:true, fighters:[{...player,progress}], npcs,
+  }, {selectedFighterId:player.id, gusStarterApplied:true, fighters:[{...player,progress,watchedTechniques:[hip.id,finish.id]}], npcs,
     adminSettings:{algorithm:{npcVariance:0},music:{enabled:false}}});
   const press = el => mobile ? el.tap() : el.click();
   const button = name => page.getByRole('button',{name,exact:true});

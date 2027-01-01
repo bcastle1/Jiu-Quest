@@ -61,7 +61,7 @@ export function playbackReducer(state, event) {
     case 'seek': return next(state, { wantsPlay: false, ended: false, frame: event.frame });
     case 'rate': return CLIP_SPEEDS.includes(event.rate) && event.rate !== state.rate ? next(state, { rate: event.rate }) : state;
     // Half the picture is on screen. Once seen, it stays seen.
-    case 'visible': return event.visible && !state.seen ? next(state, { seen: true }) : state;
+    case 'visible': return state.seen === event.visible ? state : next(state, { seen: event.visible });
     // The tab was hidden or shown. What was asked for is kept, so playback resumes.
     case 'hidden': return state.hidden === Boolean(event.hidden) ? state : next(state, { hidden: Boolean(event.hidden) });
     case 'reduced-motion': return next(state, { reducedMotion: Boolean(event.on), wantsPlay: event.on ? false : state.wantsPlay });
@@ -75,6 +75,15 @@ export function playbackReducer(state, event) {
     case 'restart': return next(state, { wantsPlay: !state.reducedMotion, explicit: false, ended: false, frame: 0, run: state.run + 1 });
     default: return state;
   }
+}
+
+// The media clock records played ranges, not just the scrubber position.
+// Frame zero on the scrubber starts at the midpoint of the first frame.
+export function watchedTrainingFilm(video, fps) {
+  if (!video?.ended || video.error || video.seeking || !Number.isFinite(video.duration) || video.duration <= 0) return false;
+  const { played, duration } = video;
+  const tolerance = 0.5 / fps + 0.001;
+  return played?.length === 1 && played.start(0) <= tolerance && played.end(0) >= duration - tolerance;
 }
 
 // The frame a moment of a clip falls in. The end of the file is its last frame.

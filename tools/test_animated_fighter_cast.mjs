@@ -23,7 +23,7 @@ try {
   await enableFullCurriculum(context);
   const progress = { 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50, 'trap-roll-escape': 50 };
   const fighters = ['tuya', 'omari', 'original'].map(id => ({
-    id, name: 'Cast ' + id, matches: 1000, progress,
+    id, name: 'Cast ' + id, matches: 1000, progress, watchedTechniques: Object.keys(progress),
     ...(id === 'original' ? { look: 'classic', gender: 'boy' } : { look: 'unreal', athleteFace: id }),
   }));
   await context.addInitScript(saved => {

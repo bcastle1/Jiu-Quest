@@ -172,6 +172,8 @@ export default function CombatArenaView({
   const lesson = guardLessons[position];
   const offerLesson = canChoose && lesson && arenaTrainingMoves.some(move =>
     move.id === lesson.id && move.starts.includes(position) && !unlockedMoves.includes(move));
+  const pendingVideo = arenaTrainingMoves.find(move => move.starts.includes(position)
+    && fighter.progress?.[move.id] >= 5 && !unlockedMoves.includes(move));
   const isFinished = combat.phase === "finished" || combat.result?.finished === true;
   const canStart = !combat.active || isFinished;
   // On a no-tap result the defender can have the lower score.
@@ -179,7 +181,7 @@ export default function CombatArenaView({
   const tied = combat.result?.outcome === 'tie';
   const canSetMode = canStart || (canChoose && combat.round === 1);
   const nextStep = !unlockedMoves.length && !combat.active
-    ? (arenaTrainingMoves.length ? "Complete 5 clean reps of an Arena technique in Training to unlock it." : "No unlocked techniques are available. Check Arena availability in Admin.")
+    ? (arenaTrainingMoves.length ? "Complete 5 clean reps and watch the full video in Training to unlock a technique." : "No unlocked techniques are available. Check Arena availability in Admin.")
     : canStart ? "Start your match, then choose a move for the current position."
     : isOrdering ? "Arrange the selected technique below, then execute."
     : combat.phase === "result" ? "Prepare your next action to continue from the settled position."
@@ -631,14 +633,15 @@ export default function CombatArenaView({
             </details>}
           </div>
           {onTrain && <div className="arena-help">
-            <span>{isOrdering ? "Finish this sequence before opening training." : offerLesson
-              ? `Reach 5 clean reps to unlock ${lesson.name}, then return to this match.`
+            <span>{isOrdering ? "Finish this sequence before opening training." : pendingVideo
+              ? `Your reps are saved. Watch the full ${pendingVideo.name} video in Training to unlock it.`
+              : offerLesson ? `Complete 5 clean reps and watch the full ${lesson.name} video, then return to this match.`
               : "Learn more techniques to build your options."}</span>
             <button type="button" className="secondary-button full" disabled={isOrdering} onClick={() => {
               announce("Opening training. Your current match stays available.");
-              onTrain(offerLesson ? lesson.id : undefined);
+              onTrain(pendingVideo?.id ?? (offerLesson ? lesson.id : undefined));
             }}>
-              <BookOpen size={16} />{offerLesson ? `Train ${lesson.name}` : 'Open training'}
+              <BookOpen size={16} />{offerLesson && !pendingVideo ? `Train ${lesson.name}` : 'Open training'}
             </button>
           </div>}
         </aside>

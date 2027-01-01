@@ -1,4 +1,5 @@
 import { allMoves, moves } from "./data/curriculum.js";
+import { hasRotoEdgeAnimation } from "./data/rotoEdge.js";
 import { createNameFilter, defaultNameFilter } from "./nameModeration.js";
 import { matchFighterToUsername } from "./accountFighter.js";
 import { clampStripes, getBeltStatus, migrateEarnedBelt, qualifiesForBelt } from "./beltProgress.js";
@@ -144,6 +145,12 @@ const defaultProgress = () =>
     return progress;
   }, {});
 
+// Reps and starter credits predate watch tracking and cannot prove a viewing.
+function savedWatches(ids) {
+  if (!Array.isArray(ids)) return [];
+  return [...new Set(ids.filter(id => hasRotoEdgeAnimation({ id })))];
+}
+
 // Palette defaults for illustrated positions and the Unity bridge.
 const stockAppearance = Object.freeze({
   gender: "boy",
@@ -206,7 +213,7 @@ export function withMatchResult(fighter, result, mode, timestamp, challenge, opp
 
 export function clearedProgress() {
   return {
-    progress: defaultProgress(), earnedBelt: "white", matches: 0, wins: 0, losses: 0,
+    progress: defaultProgress(), watchedTechniques: [], earnedBelt: "white", matches: 0, wins: 0, losses: 0,
     ...savedMatchBonuses(), starterCredit: "cleared",
   };
 }
@@ -231,6 +238,7 @@ export function createFighter(overrides = {}, filter = defaultNameFilter) {
     // Normalize the retired start preference in local and synced rosters.
     startPose: "standing",
     progress: { ...defaultProgress(), ...(overrides.progress ?? {}) },
+    watchedTechniques: savedWatches(overrides.watchedTechniques),
     earnedBelt: overrides.earnedBelt ?? "white",
     matches: overrides.matches ?? 0,
     wins: overrides.wins ?? 0,
@@ -526,8 +534,13 @@ export function getTrainingTotals(fighter) {
   return { learned, mastered, attempts };
 }
 
+export function needsTechniqueVideo(fighter, move) {
+  return move.type !== "basic" && hasRotoEdgeAnimation(move)
+    && !(Array.isArray(fighter.watchedTechniques) && fighter.watchedTechniques.includes(move.id));
+}
+
 export function isMoveUnlocked(fighter, move) {
-  return move.type === "basic" || (fighter.progress?.[move.id] ?? 0) >= 5;
+  return move.type === "basic" || ((fighter.progress?.[move.id] ?? 0) >= 5 && !needsTechniqueVideo(fighter, move));
 }
 
 export function clampProgress(value) {

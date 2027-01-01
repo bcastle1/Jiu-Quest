@@ -44,7 +44,8 @@ async function run(mobile) {
     localStorage.setItem('jiuquest:v1', JSON.stringify(save));
   }, { availability, save: {
     selectedFighterId: 'test', gusStarterApplied: true,
-    fighters: [{ id: 'test', name: initial, progress: { [toss.id]: 50, [mount.id]: 50, [finish.id]: 50 } }],
+    fighters: [{ id: 'test', name: initial, watchedTechniques: [toss.id, finish.id],
+      progress: { [toss.id]: 50, [mount.id]: 50, [finish.id]: 50 } }],
     npcs: [{ id: 'rival', name: rival, belt: 'white', stripes: 0, difficulty: 30 }],
     adminSettings: { algorithm: { npcVariance: 0 }, music: { enabled: false } },
   } });

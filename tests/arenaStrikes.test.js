@@ -59,11 +59,13 @@ test('a new white belt can land a correct standing punch against Ryu, who can co
 });
 
 test('the starter punch keeps Drag to Guard available to someone who has only learned ground techniques', () => {
-  const progress = { 'triangle-choke': 5 };
-  const options = () => playerOptions(start(), arena.filter(move => isMoveUnlocked({ progress }, move)), arena);
+  const novice = { progress: { 'triangle-choke': 5 }, watchedTechniques: ['triangle-choke'] };
+  const options = () => playerOptions(start(), arena.filter(move => isMoveUnlocked(novice, move)), arena);
   assert.ok(options().includes(punch));
   assert.ok(options().some(move => move.id === 'arena-clinch-entry'));
-  progress[shot.id] = 5;
+  novice.progress[shot.id] = 5;
+  assert.ok(options().some(move => move.id === 'arena-clinch-entry'));
+  novice.watchedTechniques.push(shot.id);
   assert.ok(!options().some(move => move.id === 'arena-clinch-entry'));
 });
 

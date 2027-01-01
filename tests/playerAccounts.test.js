@@ -659,7 +659,7 @@ test('saves preserve the earned belt and recompute each four-stripe rank indepen
   const base = { ...fighter, name: 'Mira', progress: techniques, wins: 0, matches: 0, losses: 0 };
   const complete = { ...techniques, 'purple-omoplata': 5 };
   const roster = { ...progress, fighters: [
-    { ...base, earnedBelt: 'white', rank: 10, belt: 'purple', stripes: 4 },
+    { ...base, earnedBelt: 'white', rank: 10, belt: 'purple', stripes: 4, watchedTechniques: ['hip-toss'] },
     { ...base, id: 'one-win', earnedBelt: 'blue', wins: 1, matches: 1 },
     { ...base, id: 'ready-again', earnedBelt: 'blue', wins: 1, matches: 1, progress: complete },
     { ...base, id: 'two-wins', earnedBelt: 'purple', wins: 2, matches: 2, progress: complete },
@@ -669,6 +669,7 @@ test('saves preserve the earned belt and recompute each four-stripe rank indepen
   assert.equal(saved.status, 200);
   const payload = calls.at(-1).input;
   assert.deepEqual(payload.progress, roster);
+  assert.equal(Object.hasOwn(payload.stats.fighters[0], 'watchedTechniques'), false);
   assert.deepEqual(payload.stats.fighters.map(row => [row.rank, row.belt, row.stripe]), [
     [4, 0, 4], [5, 1, 4], [9, 1, 8], [10, 2, 8], [3, 0, 3],
   ]);

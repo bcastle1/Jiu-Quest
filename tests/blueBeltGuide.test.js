@@ -54,7 +54,7 @@ test('Hip Toss uses five ordered cards, normal unlock and mastery thresholds, an
     'Control one arm', 'Step across and pivot', 'Bend your knees', 'Turn your shoulders', 'Keep control of the arm',
   ]);
   for (const reps of [0, 4, 5, 49, 50]) {
-    const fighter = createFighter({ progress: { 'hip-toss': reps } });
+    const fighter = createFighter({ progress: { 'hip-toss': reps }, watchedTechniques: ['hip-toss'] });
     assert.equal(isMoveUnlocked(fighter, toss), reps >= 5);
     assert.equal(isMoveUnlocked(fighter, move('double-leg-takedown')), false);
     assert.deepEqual(getTrainingTotals(fighter), { learned: Number(reps >= 5), mastered: Number(reps === 50), attempts: reps });

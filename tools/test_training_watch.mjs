@@ -1,0 +1,134 @@
+// Run locally or set JIUQUEST_PREVIEW_URL to test a published build with an isolated guest.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+import { allMoves } from '../src/data/curriculum.js';
+
+const target = process.env.JIUQUEST_PREVIEW_URL;
+const server = target ? null : await createServer({
+  configFile: false, cacheDir: 'node_modules/.vite-training-watch', esbuild: { jsx: 'automatic' },
+  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
+});
+let browser;
+
+async function run(mobile) {
+  const address = new URL(target || server.resolvedUrls.local[0]);
+  const page = await browser.newPage({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    reducedMotion: 'reduce', isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block',
+  });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', route => {
+    const request = route.request(), url = new URL(request.url());
+    if (request.method() !== 'GET' || /\.(mp3|m4a|wav|ogg|aac|jqm)$/i.test(url.pathname)) return route.abort();
+    if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 0, availability: {} } });
+    return url.origin === address.origin ? route.continue() : route.abort();
+  });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
+      selectedFighterId: 'test', gusStarterApplied: true,
+      fighters: [{ id: 'test', name: 'Tester', progress: { 'hip-toss': 4, 'double-leg-takedown': 4 } }],
+      adminSettings: { music: { enabled: false } },
+    }));
+  });
+  const press = target => mobile ? target.tap() : target.click();
+  const button = name => page.getByRole('button', { name, exact: true });
+  const go = name => press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }));
+  const dialog = page.getByRole('dialog', { name: 'One more step for the Arena' });
+  const film = page.locator('.training-animation-card .is-study');
+  const hip = allMoves.find(move => move.id === 'hip-toss');
+  const shot = allMoves.find(move => move.id === 'double-leg-takedown');
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f => f.id === 'test'));
+  const screenshot = name => process.env.JIUQUEST_MAP_SCREENSHOTS && page.screenshot({
+    path: 'tmp/watch-' + (mobile ? 'phone-' : 'desktop-') + name + '.png',
+  });
+
+  async function select(move) {
+    if (mobile) await press(button('Browse all techniques'));
+    await press(page.locator('.move-row').filter({ has: page.getByText(move.name, { exact: true }) }));
+    await page.locator('.technique-head').getByText(move.name, { exact: true }).waitFor({ state: 'attached' });
+    await film.locator('video').waitFor({ state: 'attached' });
+    await page.waitForFunction(() => document.querySelector('.is-study video')?.readyState >= 2
+      && !document.querySelector('.is-study .technique-face-loading'));
+  }
+  async function fifthRep(move) {
+    const cards = page.getByRole('list', { name: move.name + ' step order' }).getByRole('listitem');
+    for (const [to, step] of move.steps.entries()) {
+      const from = (await cards.locator('> p').allTextContents()).indexOf(step);
+      assert.ok(from >= to, step);
+      for (let i = from; i > to; i--) await press(cards.nth(i).getByRole('button', { name: /^Move step \d+ up:/ }));
+    }
+    await press(button('Perform Technique'));
+    await page.locator('.technique-head').getByText('5/50', { exact: true }).waitFor({ state: 'attached' });
+  }
+  async function checkArena(available) {
+    await go('Arena');
+    await page.locator('.combat-moves').waitFor();
+    const moves = await page.locator('.combat-moves [data-move-id]').evaluateAll(nodes => nodes.map(n => n.dataset.moveId));
+    for (const move of [hip, shot]) assert.equal(moves.includes(move.id), available.includes(move), move.name);
+  }
+
+  await page.goto(address.href, { waitUntil: 'domcontentloaded' });
+  await go('Training');
+  await select(hip);
+  // Leave a second of playback. Some browsers restart from zero on the last frame.
+  const slider = film.getByRole('slider');
+  await slider.fill(String(Math.floor(Number(await slider.getAttribute('max')) * 0.8)));
+  await page.waitForFunction(() => {
+    const video = document.querySelector('.is-study video');
+    return !video.seeking && video.currentTime > 0.75 * video.duration;
+  });
+  await press(film.getByRole('button', { name: 'Play', exact: true }));
+  await film.getByRole('button', { name: 'Replay', exact: true }).waitFor();
+  assert.deepEqual((await saved()).watchedTechniques, []);
+  if (mobile) await press(button('Expand test'));
+  await fifthRep(hip);
+  await dialog.waitFor();
+  assert.match(await dialog.innerText(), /Hip Toss/);
+  assert.match(await dialog.innerText(), /watch the full video once in Training/i);
+  await screenshot('reminder');
+  if (mobile) {
+    await press(button('Watch now'));
+    await film.waitFor();
+  } else {
+    await press(dialog.getByRole('button', { name: 'Close' }));
+    await checkArena([]);
+    await go('Training');
+    await press(button('Watch to unlock'));
+  }
+  await dialog.waitFor({ state: 'detached' });
+  await page.getByText('Arena unlocked', { exact: true }).waitFor();
+  assert.deepEqual((await saved()).watchedTechniques, [hip.id]);
+  await screenshot('unlocked');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await checkArena([hip]);
+
+  // A complete viewing before five reps counts without a second viewing.
+  await go('Training');
+  await select(shot);
+  await press(film.getByRole('button', { name: 'Play', exact: true }));
+  await page.waitForFunction(id => JSON.parse(localStorage.getItem('jiuquest:v1')).fighters
+    .find(f => f.id === 'test').watchedTechniques.includes(id), shot.id);
+  await checkArena([hip]);
+  await go('Training');
+  await fifthRep(shot);
+  assert.equal(await dialog.count(), 0);
+  await page.getByText('Arena unlocked', { exact: true }).waitFor();
+  await checkArena([hip, shot]);
+  assert.deepEqual(errors, []);
+  console.log(mobile ? 'phone' : 'desktop', 'Training playback, seek, reminder, both unlock orders and reload passed');
+  await page.close();
+}
+
+try {
+  await server?.listen();
+  browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--mute-audio'],
+    channel: process.env.JIUQUEST_BROWSER_CHANNEL, executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE });
+  await run(false);
+  await run(true);
+} finally {
+  await browser?.close();
+  await server?.close();
+}

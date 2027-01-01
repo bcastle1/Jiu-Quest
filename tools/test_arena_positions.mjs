@@ -50,6 +50,7 @@ async function checkPositions(browser, mobile) {
   await page.addInitScript(() => {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
       selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test',
+        watchedTechniques: ['hip-toss', 'headlock-escape-2', 'rear-takedown'],
         progress: { 'hip-toss': 5, 'headlock-escape-2': 5, 'rear-takedown': 5, 'rear-naked-choke': 4 } }],
       npcs: [{ id: 'rival', name: 'Rival', difficulty: 1 }],
       adminSettings: { algorithm: { npcVariance: 0 } },

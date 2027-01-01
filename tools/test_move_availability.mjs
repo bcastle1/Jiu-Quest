@@ -511,13 +511,15 @@ async function device(mobile = false, fixture) {
     }
     return route.fulfill({ json: published });
   });
-  if (!fixture?.fresh) await page.addInitScript(({ progress, difficulty }) => {
+  const progress = fixture?.progress ?? (mobile ? {} : { 'rear-naked-choke': 7, 'hip-toss': 5 });
+  const watchedTechniques = fixture?.watchedTechniques ?? Object.keys(progress).filter(id => playable.has(id));
+  if (!fixture?.fresh) await page.addInitScript(({ progress, watchedTechniques, difficulty }) => {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
-      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress }],
+      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress, watchedTechniques }],
       npcs: difficulty ? [{ id: 'rival', name: 'Rival', difficulty }] : undefined,
       adminSettings: difficulty ? { algorithm: { npcVariance: 0 } } : undefined,
     }));
-  }, { progress: fixture?.progress ?? (mobile ? {} : { 'rear-naked-choke': 7, 'hip-toss': 5 }), difficulty: fixture?.difficulty });
+  }, { progress, watchedTechniques, difficulty: fixture?.difficulty });
   if (!mobile) await page.clock.install();
   await page.goto(origin + (fixture?.search ?? ''), { waitUntil: 'domcontentloaded' });
   const press = target => mobile ? target.tap() : target.click();
@@ -705,14 +707,17 @@ async function checkAvailability() {
     'the starter Insights catalog fits a laptop screen without scrolling');
   await starter.go('Arena');
   await starter.page.getByRole('button', { name: 'START', exact: true }).click();
-  assert.equal(await starter.page.locator('.combat-moves button').count(), 12);
-  assert.equal(await starter.page.locator('.combat-moves button:enabled').count(), 5);
+  assert.equal(await starter.page.locator('.combat-moves button').count(), 2, 'starter reps do not count as watching a film');
+  assert.equal(await starter.page.locator('.combat-moves button[data-move-id="hip-toss"]').count(), 0);
   assert.ok(await starter.page.locator('button[data-move-id="basic-punch"]').isEnabled());
   assert.ok(await starter.page.locator('button[data-move-id="arena-sit-guard"]').isEnabled());
   await starter.page.close();
   await checkPlayerOrder(false);
   await checkPlayerOrder(true);
-  await checkTrainingUnlocks(await device(false, { availability: {}, progress: {}, difficulty: 1 }));
+  // This scenario tests the fifth clean rep after both films have been watched.
+  await checkTrainingUnlocks(await device(false, {
+    availability: {}, progress: {}, watchedTechniques: ['hip-toss', 'purple-omoplata'], difficulty: 1,
+  }));
   const { page, go, toggle, admin, publish } = await device();
   const pipeline = page.locator('.quest-row').filter({ hasText: choke });
   const insight = page.locator('.progress-row').filter({ hasText: choke });

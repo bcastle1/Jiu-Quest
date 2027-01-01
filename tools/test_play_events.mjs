@@ -20,7 +20,8 @@ const server = live ? null : await createServer({
 });
 const hip = allMoves.find(move => move.id === 'hip-toss');
 const finish = allMoves.find(move => move.id === 'guillotine-choke');
-const fighter = { id: 'activity-fixture', name: 'Casey', look: 'unreal', athleteFace: 'dean', progress: { [finish.id]: 50 } };
+const fighter = { id: 'activity-fixture', name: 'Casey', look: 'unreal', athleteFace: 'dean',
+  watchedTechniques: [finish.id], progress: { [finish.id]: 50 } };
 const save = { selectedFighterId: fighter.id, fighters: [fighter], gusStarterApplied: true,
   adminSettings: { music: { enabled: false }, algorithm: { npcVariance: 0 } } };
 let browser;

@@ -38,6 +38,7 @@ async function run(mobile) {
     return route.continue();
   });
   const save = loadState();
+  save.fighters.find(f => f.id === save.selectedFighterId).watchedTechniques = moves;
   for (const fighter of save.fighters) fighter.startPose = 'kneeling';
   await page.addInitScript(({ save, availability }) => {
     if (location.hostname === '127.0.0.1') window.__jqMoveAvailabilityForTests = availability;
