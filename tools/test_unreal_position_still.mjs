@@ -170,6 +170,19 @@ const LAB_HAND_SAMPLES = {
   'turtle-top': { hand: [[481, 823], [524, 889], [616, 877]], gap: [[482, 846], [527, 895]] },
 };
 
+// Hit the outer contours of both athletes and the openings between them.
+// A point on either side catches both clipped artwork and remnants of the original mat.
+const LAB_OUTLINE_SAMPLES = {
+  standing: { body: [[607, 178], [591, 203], [500, 394], [454, 433]], background: [[573, 423], [439, 511], [883, 760], [1145, 735]] },
+  kneeling: { body: [[623, 260], [857, 289], [613, 181]], background: [[522, 155], [534, 152]] },
+  'guard-top': { body: [[739, 48], [1148, 692], [512, 932]], background: [[780, 195], [548, 914]] },
+  'half-guard-top': { body: [[1117, 156], [985, 502], [917, 549]], background: [[900, 547], [1071, 132]] },
+  'side-top': { body: [[1084, 223], [1088, 388], [867, 142]], background: [[1115, 210], [571, 517], [538, 524]] },
+  'mount-top': { body: [[940, 70], [986, 290], [1175, 700]], background: [[240, 511], [214, 560], [1028, 226]] },
+  'back-control': { body: [[427, 27], [501, 126], [700, 216]], background: [[980, 554], [321, 85]] },
+  'turtle-top': { body: [[1034, 206], [1180, 449], [1208, 886]], background: [[1006, 296], [1179, 459]] },
+};
+
 // Each Lab pose keeps its own athletes, framed against the same studio as the player.
 async function labStudioPictures() {
   await nav('Lab');
@@ -195,20 +208,19 @@ async function labStudioPictures() {
     assert.match(await pair.evaluate(image => getComputedStyle(image).clipPath), /^url\(/);
     assert.ok(await scene.locator('clipPath[clipPathUnits="objectBoundingBox"] path').evaluate(path => path.getTotalLength() > 0));
     const view = await scene.getAttribute('data-view');
-    const missed = await scene.locator('clipPath path').evaluate((path, { hand, gap = [], foot = [], mat = [] }) => {
+    const missed = await scene.locator('clipPath path').evaluate((path, samples) => {
       // isPointInFill uses fill-rule, which can fill the cutouts between the arms.
       const ctx = document.createElement('canvas').getContext('2d');
       const outline = new Path2D(path.getAttribute('d'));
       const rule = getComputedStyle(path).clipRule;
       const inside = ([x, y]) => ctx.isPointInPath(outline, x, y, rule);
+      const { body, hand, foot = [], background, gap = [], mat = [] } = samples;
       return {
-        clippedHand: hand.filter(point => !inside(point)),
-        filledGap: gap.filter(inside),
-        clippedFoot: foot.filter(point => !inside(point)),
-        visibleFloor: mat.filter(inside),
+        clipped: [...body, ...hand, ...foot].filter(point => !inside(point)),
+        excess: [...background, ...gap, ...mat].filter(inside),
       };
-    }, { ...LAB_FOOT_SAMPLES[view], ...LAB_HAND_SAMPLES[view] });
-    assert.deepEqual(missed, { clippedHand: [], filledGap: [], clippedFoot: [], visibleFloor: [] }, view + ' hand and foot outlines');
+    }, { ...LAB_OUTLINE_SAMPLES[view], ...LAB_HAND_SAMPLES[view], ...LAB_FOOT_SAMPLES[view] });
+    assert.deepEqual(missed, { clipped: [], excess: [] }, view + ' athlete outlines');
     const neutral = ['standing', 'kneeling'].includes(view);
     assert.equal(await page.locator('.position-lab-role').count(), neutral ? 0 : 1);
     await checkLabLayout();
