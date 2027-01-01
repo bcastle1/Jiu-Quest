@@ -1878,6 +1878,15 @@ function RankProgress({ status }) {
 
 function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
   const [selectedBelt, setSelectedBelt] = useState("all");
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const catalog = useRef(null);
+  function selectBelt(belt) {
+    setSelectedBelt(belt);
+    // Scroll the new list, including when a single result becomes a full catalog.
+    if (window.matchMedia("(max-width: 980px)").matches) {
+      requestAnimationFrame(() => catalog.current?.scrollIntoView({ block: "start", behavior: "instant" }));
+    }
+  }
   const techniques = selectedBelt === "all" ? insightsMoves : insightsMoves.filter(move => move.belt === selectedBelt);
   const filterLabel = selectedBelt === "all" ? "All belts" : beltLabels[selectedBelt];
   const currentBeltIndex = BELTS.indexOf(beltStatus.belt);
@@ -1893,7 +1902,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
     return belt === beltStatus.target ? `${learned}/${total} learned` : `${learned}/${total} · Earn ${beltLabels[BELTS[index - 1]]} first`;
   };
   return (
-    <section className="progress-grid">
+    <section className="progress-grid" data-details-open={detailsOpen}>
       <div className="panel progress-hero">
         <RankPortrait fighter={fighter} beltStatus={beltStatus} />
         <div className="rank-details">
@@ -1906,10 +1915,19 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
             <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           </div>
           <RankProgress status={beltStatus} />
-          <p>Learn each move with five clean reps. Earn stripes at 25%, 50%, 75% and 100%. After stripe four, beat the next belt or higher in a new Arena match to advance.</p>
+          <button
+            className="insights-details-toggle"
+            type="button"
+            aria-expanded={detailsOpen}
+            aria-controls="insights-promotion insights-record"
+            onClick={() => setDetailsOpen(open => !open)}
+          >
+            Rank &amp; match details <ChevronDown size={17} aria-hidden="true" />
+          </button>
+          <p id="insights-promotion">Learn each move with five clean reps. Earn stripes at 25%, 50%, 75% and 100%. After stripe four, beat the next belt or higher in a new Arena match to advance.</p>
         </div>
       </div>
-      <div className="panel combat-bonus">
+      <div className="panel combat-bonus" id="insights-record">
         <div className="combat-heading">
           <h2>Combat Instinct</h2>
           {fighter.matches > 0 && <strong>{(fighter.wins / fighter.matches * 100).toFixed(1)}% win rate</strong>}
@@ -1925,50 +1943,52 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
         />
         <p>Your first 1,000 matches and every five clean reps add points before the Arena scales your score to 100.</p>
       </div>
-      <div className="panel belt-roadmap" role="group" aria-label="Filter techniques by belt">
-        <button type="button" data-belt="all" aria-pressed={selectedBelt === "all"} onClick={() => setSelectedBelt("all")}>
-          <Layers size={20} aria-hidden="true" />
-          <strong>All belts</strong>
-        </button>
-        {BELTS.map((belt, index) => (
-          <button
-            key={belt}
-            type="button"
-            data-belt={belt}
-            aria-pressed={selectedBelt === belt}
-            aria-current={belt === beltStatus.belt ? "step" : undefined}
-            onClick={() => setSelectedBelt(belt)}
-          >
-            <span style={{ background: beltColors[belt] }} />
-            <strong>{beltLabels[belt]}{belt === beltStatus.belt && <em>Your rank</em>}</strong>
-            <small>{progressLabel(belt, index)}</small>
+      <div className="insights-catalog" ref={catalog}>
+        <div className="panel belt-roadmap" role="group" aria-label="Filter techniques by belt">
+          <button type="button" data-belt="all" aria-pressed={selectedBelt === "all"} onClick={() => selectBelt("all")}>
+            <Layers size={20} aria-hidden="true" />
+            <strong>All belts</strong>
           </button>
-        ))}
-      </div>
-      <div className="panel progress-table">
-        <div className="efficiency-heading">
-          <h2>Technique Efficiency</h2>
-          <span role="status">{filterLabel} · {techniques.length} {techniques.length === 1 ? "technique" : "techniques"}</span>
+          {BELTS.map((belt, index) => (
+            <button
+              key={belt}
+              type="button"
+              data-belt={belt}
+              aria-pressed={selectedBelt === belt}
+              aria-current={belt === beltStatus.belt ? "step" : undefined}
+              onClick={() => selectBelt(belt)}
+            >
+              <span style={{ background: beltColors[belt] }} />
+              <strong>{beltLabels[belt]}{belt === beltStatus.belt && <em>Your rank</em>}</strong>
+              <small>{progressLabel(belt, index)}</small>
+            </button>
+          ))}
         </div>
-        {!techniques.length && <p>{selectedBelt === "all"
-          ? "No techniques are currently shown in Insights."
-          : `No ${filterLabel} techniques are currently shown in Insights.`}</p>}
-        {techniques.map((move) => {
-          const count = fighter.progress?.[move.id] ?? 0;
-          const bonus = trainingPoints(count, algorithm);
-          return (
-            <div key={move.id} className="progress-row" data-category={move.category} data-belt={move.belt}>
-              <span>
-                <strong>{move.name}</strong>{" "}
-                <small>
-                  {beltLabels[move.belt]} · {move.category}
-                  {bonus > 0 && <span className="training-credit"> · +{Number(bonus.toFixed(2))} training pts</span>}
-                </small>
-              </span>
-              <ProgressBar value={(count / 50) * 100} label={`${count}/50`} />
-            </div>
-          );
-        })}
+        <div className="panel progress-table">
+          <div className="efficiency-heading">
+            <h2>Technique Efficiency</h2>
+            <span role="status">{filterLabel} · {techniques.length} {techniques.length === 1 ? "technique" : "techniques"}</span>
+          </div>
+          {!techniques.length && <p>{selectedBelt === "all"
+            ? "No techniques are currently shown in Insights."
+            : `No ${filterLabel} techniques are currently shown in Insights.`}</p>}
+          {techniques.map((move) => {
+            const count = fighter.progress?.[move.id] ?? 0;
+            const bonus = trainingPoints(count, algorithm);
+            return (
+              <div key={move.id} className="progress-row" data-category={move.category} data-belt={move.belt}>
+                <span>
+                  <strong>{move.name}</strong>{" "}
+                  <small>
+                    {beltLabels[move.belt]} · {move.category}
+                    {bonus > 0 && <span className="training-credit"> · +{Number(bonus.toFixed(2))} training pts</span>}
+                  </small>
+                </span>
+                <ProgressBar value={(count / 50) * 100} label={`${count}/50`} />
+              </div>
+            );
+          })}
+        </div>
       </div>
     </section>
   );
