@@ -97,6 +97,33 @@
 /* "New Slot" stays on one line. */
 .app-shell.jq-game .builder-panel .section-heading > button { white-space: nowrap; }
 
+.gi-and-stance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+/* Allow four swatches per line beside the stance card, or all seven in a wide editor. */
+@media (min-width: 761px) {
+  .gi-and-stance {
+    container-type: inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .gi-and-stance > .gi-colors {
+    flex: 1 1 20rem;
+    min-width: 0;
+  }
+  .gi-and-stance > .field {
+    flex: 2 1 15.25rem;
+    min-width: 0;
+  }
+  @container (min-width: 44.5rem) {
+    .gi-and-stance > .gi-colors { flex-basis: 28.25rem; }
+  }
+}
+
 /* Keep two lines of stance copy within the height of its thumbnail. */
 .app-shell.jq-game .builder-panel .image-select:not(.compact) :is(strong, small) {
   line-height: 1.2;
