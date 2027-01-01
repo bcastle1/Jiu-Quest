@@ -97,6 +97,7 @@ import { useMatchAnnouncer } from './audio/useMatchAnnouncer.js';
 import { matchPoints, trainingPoints } from "./arena/bonuses.js";
 import { arenaLeaderboardPoints } from "./arena/leaderboardPoints.js";
 import GrapplingStage from "./components/GrapplingStage.jsx";
+import TrainingPlayer from "./components/TrainingPlayer.jsx";
 import UnityCombatPreview from "./components/UnityCombatPreview.jsx";
 import UnrealCharacterPreview from "./components/UnrealCharacterPreview.jsx";
 import UnrealAthlete, { UnrealAthleteStage } from "./components/UnrealAthlete.jsx";
@@ -1735,43 +1736,51 @@ function Training({
             <small>clean reps</small>
           </div>
         </div>
-        <div className="training-animation-card">
-          <div className="training-animation-head">
-            {showingFilm ? (
-              <span>
-                <h3>Full technique</h3>
-                <p>The whole technique from start to finish, from the mount to the arm lock. Follow the steps below as it plays.</p>
-              </span>
-            ) : showingStudy ? (
-              <span>
-                <h3>Full technique</h3>
-                <p>Follow {fighter.name || 'your fighter'}. Slow down or drag the timeline to study each step.</p>
-              </span>
-            ) : (
-              <span>
-                <h3>{movementPreview ? 'Movement preview' : 'Position reference'}</h3>
-                <p>{movementPreview ? 'Review the draft movement where a matching animation is available. Follow the technique steps for the required setup.' : 'Use the picture as a position guide. Follow the steps below for the exact setup and full sequence.'}</p>
-              </span>
-            )}
-          </div>
+        <TrainingPlayer
+          title={selectedMove.name}
+          heading={showingFilm ? (
+            <span>
+              <h3>Full technique</h3>
+              <p>The whole technique from start to finish, from the mount to the arm lock. Follow the steps below as it plays.</p>
+            </span>
+          ) : showingStudy ? (
+            <span>
+              <h3>Full technique</h3>
+              <p>Follow {fighter.name || 'your fighter'}. Slow down or drag the timeline to study each step.</p>
+            </span>
+          ) : (
+            <span>
+              <h3>{movementPreview ? 'Movement preview' : 'Position reference'}</h3>
+              <p>{movementPreview ? 'Review the draft movement where a matching animation is available. Follow the technique steps for the required setup.' : 'Use the picture as a position guide. Follow the steps below for the exact setup and full sequence.'}</p>
+            </span>
+          )}
+        >
           <GrapplingStage onRendererChange={setRenderer} fallbackLabel="Position reference" moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact
             illustrated={illustrated}
             fallback={illustrated
               ? <IllustratedTechnique move={selectedMove} state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />
               : <TrainingPositionReference state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />} />
-        </div>
-        {selectedMove.scenario && <div className="scenario-box">
-          <h3>Starting scenario</h3>
-          <p>{selectedMove.scenario}</p>
-        </div>}
-        <div className="step-scroll">
-          {selectedMove.steps.map((step, index) => (
-            <div key={`${selectedMove.id}-${index}`} className="step-line">
-              <span>{selectedMove.stepDetails?.[index] ? <RichText runs={selectedMove.stepDetails[index].labelRuns} /> : index + 1}</span>
-              <p><TechniqueStep move={selectedMove} step={step} /></p>
-            </div>
-          ))}
-        </div>
+        </TrainingPlayer>
+        <details className="technique-steps">
+          <summary>
+            <BookOpen size={18} aria-hidden="true" />
+            <span className="show-steps">Show steps</span>
+            <span className="hide-steps">Hide steps</span>
+            <ChevronDown size={20} aria-hidden="true" />
+          </summary>
+          {selectedMove.scenario && <div className="scenario-box">
+            <h3>Starting scenario</h3>
+            <p>{selectedMove.scenario}</p>
+          </div>}
+          <div className="step-scroll">
+            {selectedMove.steps.map((step, index) => (
+              <div key={`${selectedMove.id}-${index}`} className="step-line">
+                <span>{selectedMove.stepDetails?.[index] ? <RichText runs={selectedMove.stepDetails[index].labelRuns} /> : index + 1}</span>
+                <p><TechniqueStep move={selectedMove} step={step} /></p>
+              </div>
+            ))}
+          </div>
+        </details>
         {lockedFullPath && (
           <div className="soon-banner">
             Purple, brown, and black belt full programs are coming soon. You can practice the preview moves here.

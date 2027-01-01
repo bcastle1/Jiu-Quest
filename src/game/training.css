@@ -144,6 +144,7 @@
 .app-shell.jq-game .progress-orb small::before { content: none; }
 
 /* Picture. */
+.app-shell.jq-game .technique-stage { min-height: 0; }
 .app-shell.jq-game .training-animation-card {
   gap: 0.6rem;
   margin: 1rem 0;
@@ -156,7 +157,131 @@
   border-radius: 10px 3px 10px 3px;
 }
 
+/* The other renderers have their own controls or show a still picture. */
+.training-animation-head > span { flex: 1 1 18rem; }
+.training-player-actions { display: flex; gap: 0.45rem; }
+.training-animation-card:not([data-size="fullscreen"]):not(:has(.is-study)) .training-player-actions { display: none; }
+.training-player-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: var(--jq-tap);
+  padding: 0.5rem 0.8rem;
+  color: var(--jq-text);
+  background: var(--jq-control-fill);
+  border: 1px solid var(--jq-edge);
+  border-radius: var(--jq-r-chip);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.training-player-actions button:hover { border-color: var(--jq-gold); color: var(--jq-gold-hi); }
+
+/* The lesson title is already above the compact player. Leave the mat clear. */
+.training-animation-card[data-size="compact"] .is-study .unreal-clip-heading:not(:has(.unreal-clip-draft)) { display: none; }
+.training-animation-card[data-size="compact"] .is-study .unreal-clip-heading { position: static; max-width: none; }
+.training-animation-card[data-size="compact"] .is-study .unreal-clip-viewport {
+  width: clamp(50%, 15rem, 78%);
+  margin-inline: auto;
+  aspect-ratio: var(--clip-ratio);
+}
+@container unreal-clip (max-width: 310px) {
+  .training-animation-card .is-study .unreal-clip-controls button { padding-inline: 0.4rem; }
+  .training-animation-card .is-study .unreal-clip-speeds { flex-basis: 10rem; }
+}
+@container unreal-clip (min-width: 680px) {
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-frame {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    background: var(--jq-rise);
+  }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-heading { grid-column: 1 / -1; }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-viewport {
+    grid-column: 1;
+    grid-row: span 2;
+    width: 100%;
+    align-self: center;
+  }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-controls { align-self: end; }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-legend {
+    align-self: start;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+}
+
+/* Full screen keeps the scrubber available, including in landscape on phones. */
+body:has(.training-animation-card[data-size="fullscreen"]) { overflow: hidden; }
+.app-shell.jq-game .training-animation-card[data-size="fullscreen"] {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: #000;
+  border-radius: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  overflow: auto;
+}
+.training-animation-card[data-size="fullscreen"] .training-animation-head {
+  flex-wrap: nowrap;
+  padding: 0.3rem 0.75rem;
+  background: var(--jq-rise);
+}
+.training-animation-card[data-size="fullscreen"] .training-animation-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.training-animation-card[data-size="fullscreen"] :is(.unreal-clip-heading, .unreal-clip-legend, .unreal-clip-note, .unreal-renderer-choice) {
+  display: none;
+}
+.training-animation-card[data-size="fullscreen"] .is-study { min-height: 0; }
+.training-animation-card[data-size="fullscreen"] .unreal-clip-frame {
+  display: grid;
+  height: 100%;
+  grid-template-rows: minmax(6rem, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.training-animation-card[data-size="fullscreen"] .is-study .unreal-clip-viewport {
+  aspect-ratio: auto;
+  min-height: 0;
+}
+.training-animation-card[data-size="fullscreen"] .unreal-clip-viewport :is(video, canvas) {
+  object-fit: contain;
+  object-position: center;
+}
+.training-animation-card[data-size="fullscreen"] .study-cast-canvas { background: #000; }
+.training-animation-card[data-size="fullscreen"] .is-study .unreal-clip-controls { padding: 0.4rem 0.75rem; }
+.training-animation-card[data-size="fullscreen"] .unreal-clip-scrubber { flex: 1 1 12rem; }
+
 /* Scenario and steps. */
+.technique-steps > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: var(--jq-tap);
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--jq-line-plate);
+  border-radius: var(--jq-r-row);
+  background: var(--jq-control-fill);
+  color: var(--jq-gold);
+  font: 600 1.2rem/1.25 var(--display);
+  list-style: none;
+  cursor: pointer;
+}
+.technique-steps > summary::-webkit-details-marker { display: none; }
+.technique-steps > summary:hover { color: var(--jq-gold-hi); border-color: var(--jq-gold-deep); }
+.technique-steps > summary svg:last-child { margin-left: auto; }
+.technique-steps[open] > summary svg:last-child { transform: rotate(180deg); }
+.technique-steps[open] .show-steps,
+.technique-steps:not([open]) .hide-steps { display: none; }
+
 .app-shell.jq-game .scenario-box,
 .app-shell.jq-game .soon-banner {
   margin: 1rem 0;
@@ -238,19 +363,20 @@
 .app-shell.jq-game .test-panel > .primary-button.full { margin-top: 0.9rem; }
 .app-shell.jq-game .test-panel > .result-live > .result-card { margin-top: 0.9rem; }
 
-/* Desktop: on first load the list ends at the window edge. No pinned
-   positioning (it cannot engage: note in 3.1). The test panel stays a
-   full-width row under both columns, as today (styles.css:6930-6933). */
+/* The lesson list scrolls within the height of the lesson or the window,
+   whichever is shorter, so the test can follow the compact player. */
 @media (min-width: 981px) {
   .app-shell.jq-game .training-grid {
     grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
   }
-  .app-shell.jq-game .technique-stage { min-height: 0; }
 }
 @media (min-width: 981px) and (min-height: 620px) {
   .app-shell.jq-game .training-sidebar {
     display: flex;
     flex-direction: column;
+    align-self: stretch;
+    contain: size;
+    min-height: 30rem;
     max-height: calc(100vh - 9.3rem);
   }
   .app-shell.jq-game .training-grid .move-list {

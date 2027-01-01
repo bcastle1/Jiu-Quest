@@ -115,11 +115,10 @@ export function nextViewAfterFailure(views, failed) {
 export const PASSING_MOMENT_PATIENCE = Object.freeze({ start: 2000, stall: 1000 });
 
 // The words under a technique clip. A reviewed clip does not say it is a prototype.
-// `film` is the film of a whole technique (./gameplayClips.js): the note says how
-// it was made, and says nothing either way about a coach's review.
+// Full technique films omit the draft and review notices.
 export function techniqueNote({ choreographyReviewed = false, reducedMotion = false, film = false } = {}) {
   return [
-    film ? 'Original animation by Rotoedge.' : 'Pre-rendered video. Animated visual reference.',
+    film ? null : 'Pre-rendered video. Animated visual reference.',
     film || choreographyReviewed === true ? null : 'Choreography is a prototype and has not been coach-reviewed.',
     'Playback does not award points or training repetitions.',
     reducedMotion ? 'Reduced motion is on; press Play when ready.' : null,

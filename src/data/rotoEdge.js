@@ -15,11 +15,11 @@ export const pairedStudies = [
 const ids = new Set();
 for (const { slug, takes } of pairedStudies) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || ids.has(slug) || Object.hasOwn(Object.prototype, slug)) {
-    throw new Error('Invalid or duplicate RotoEdge technique ID: ' + slug);
+    throw new Error('Invalid or duplicate technique ID: ' + slug);
   }
   if (takes.length !== 2 || !['fighter', 'opponent'].every(side => takes.some(take => take.performerSide === side))
       || !takes.every(take => [take.frames, take.fps, take.width, take.height].every(n => Number.isFinite(n) && n > 0))) {
-    throw new Error('Incomplete RotoEdge performance: ' + slug);
+    throw new Error('Incomplete technique animation: ' + slug);
   }
   ids.add(slug);
 }

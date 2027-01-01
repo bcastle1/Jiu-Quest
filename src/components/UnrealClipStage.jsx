@@ -76,8 +76,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   // A skipped, paused or newly remounted film would show an earlier pose.
   // In that case display the settled position supplied by the Arena instead.
   const clip = settledPosition && !state.ended ? null : views.find((view) => view.camera === wanted) ?? views[0] ?? null;
-  // The film of a whole technique (src/unreal/gameplayClips.js): one directed
-  // shot, so it names no camera, and its note says how it was made.
+  // A whole technique uses one directed shot and names no camera.
   const film = clip?.kind === 'film';
   const player = studyRank(fighter, 'fighter', fighterBelt);
   const rival = studyRank(opponent, 'opponent', opponentBelt);
