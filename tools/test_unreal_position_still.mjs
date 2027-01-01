@@ -172,6 +172,18 @@ async function labStudioPictures() {
     assert.match(await pair.evaluate(image => getComputedStyle(image).clipPath), /^url\(/);
     assert.ok(await scene.locator('clipPath[clipPathUnits="objectBoundingBox"] path').evaluate(path => path.getTotalLength() > 0));
     const view = await scene.getAttribute('data-view');
+    if (view === 'standing') {
+      // Sample the white-pants fighter's forward foot in the 1448 × 1086 artwork.
+      const foot = await scene.locator('clipPath path').evaluate(path => {
+        const inside = (x, y) => path.isPointInFill(new DOMPoint(x, y));
+        return {
+          ankle: inside(929, 896) && inside(976, 896),
+          heel: inside(986, 942) && !inside(993, 942),
+          arch: inside(921, 951) && !inside(921, 959),
+        };
+      });
+      assert.deepEqual(foot, { ankle: true, heel: true, arch: true });
+    }
     const neutral = ['standing', 'kneeling'].includes(view);
     assert.equal(await page.locator('.position-lab-role').count(), neutral ? 0 : 1);
     await checkLabLayout();
