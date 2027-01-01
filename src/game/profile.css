@@ -54,15 +54,6 @@
   line-height: 1;
   text-transform: uppercase;
 }
-.app-shell.jq-game .fighter-look-note {
-  padding: 0.1rem 0 0.1rem 0.85rem;
-  border: 0;
-  border-left: 2px solid #7fb2e6;
-  border-radius: 0;
-  background: none;
-  color: #aab6c2;
-  font-size: 0.93rem;
-}
 .app-shell.jq-game .builder-panel .form-grid.compact,
 .app-shell.jq-game .builder-panel .button-row {
   padding-top: 1rem;

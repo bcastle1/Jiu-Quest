@@ -414,8 +414,8 @@ try {
   await patchField.getByRole('option').filter({ hasText: 'No Patch' }).click();
   await fittedPatch(stageFigure(), 'none');
   // The full head editor is exercised in tools/test_unreal_athlete_heads.mjs.
-  assert.match(await page.locator('.fighter-look-note').innerText(), /face, hair and beard/);
-  assert.equal(await page.locator('.athlete-head-picker').count(), 1);
+  assert.equal(await page.locator('.builder-panel > .section-heading + .athlete-form + .athlete-head-picker').count(), 1,
+    'Name and Country sit directly between the Fighter Creator heading and the appearance controls');
   const desktopLayout = await insideStage();
   assert.ok(desktopLayout.figure.height >= 480, 'the athlete is shown large beside the Fighter Creator');
   layouts.push({ viewport: page.viewportSize(), ...desktopLayout });

@@ -361,24 +361,9 @@
   border-radius: 8px;
 }
 
-.fighter-look-note {
-  margin: 0;
-  padding: 0.7rem 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: rgba(8, 13, 18, 0.72);
-  color: var(--muted);
-  font-size: 0.86rem;
-  line-height: 1.5;
-}
-
-/* Keep Name and Country aligned and give the stance picker its own row. */
+/* Keep Country aligned with Name when a hint appears below the name. */
 .app-shell .builder-panel .form-grid.athlete-form {
   align-items: start;
-}
-
-.app-shell .builder-panel .athlete-form > :last-child {
-  grid-column: 1 / -1;
 }
 
 /* ---------- Gi colors, with a live figure when the page is one column ---------- */

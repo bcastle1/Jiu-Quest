@@ -111,6 +111,8 @@ async function openProfileChoices() {
   await nav('Profile');
   const sections = page.locator('.athlete-head-section');
   await sections.first().waitFor();
+  assert.deepEqual(await page.locator('.builder-panel .athlete-form .field > span').allTextContents(), ['Name', 'Country']);
+  assert.equal(await page.locator('.fighter-look-note').count(), 0);
   assert.deepEqual(await sections.evaluateAll(items => items.map(item => [item.dataset.part, item.open])),
     [['face', false], ['hair', false]], 'Face and Hair start collapsed on each visit to Profile');
   for (const part of ['face', 'hair']) {
@@ -449,9 +451,6 @@ try {
   await page.getByRole('heading', { level: 1, name: 'Fighter Creator', exact: true }).waitFor();
   await athleteShows(stageFigure(), PUBLISHED_KEY);
   await checkColorRows();
-  const note = await page.locator('.fighter-look-note').innerText();
-  assert.match(note, /face, hair and beard/);
-  assert.match(note, /standing animations in Training and the Arena use this look and your gi colors/i);
   const faces = group('Face').getByRole('button');
   assert.deepEqual(await faces.allTextContents(), ATHLETE_FACES.map(() => ''), 'face cards have no captions');
   assert.deepEqual(await faces.evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))),
@@ -553,7 +552,6 @@ try {
   await openProfileChoices();
   assert.deepEqual(await pressed('Face'), [PRESET_FACES.at(-1).id]);
   const chosenPreset = PRESET_FACES.at(-1);
-  assert.match(await page.locator('.fighter-look-note').innerText(), chosenPreset.standing ? /standing animations in Training and the Arena/i : /demonstration athletes/i);
   const presetSrc = athleteBaseUrl(chosenPreset.id) ?? chosenPreset.portrait;
   await page.locator(`.fighter-select .mini-portrait img[src^="${presetSrc}"]`).evaluate((image) => image.decode());
   await nav('Training');
@@ -628,7 +626,7 @@ try {
   await faceChoice('dean').click();
   await stageFigure().and(page.locator('[data-head="dean/360-waves/grey/none"]')).locator('.unreal-athlete-hair').evaluate(image => image.decode());
   await faceChoice('jelena').click();
-  assert.doesNotMatch(await page.locator('.fighter-look-note').innerText(), sourceNames);
+  assert.doesNotMatch(await page.locator('.athlete-head-picker').innerText(), sourceNames);
   await page.getByRole('button', { name: 'Restore original hairstyle', exact: true }).click();
   await athleteShows(stageFigure(), 'jelena');
   await faceChoice('original').click();
