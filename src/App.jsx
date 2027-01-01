@@ -2440,10 +2440,7 @@ function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken,
                   aria-label="NPC stripes"
                 />
               </label>
-              <div className="npc-field npc-field-wide">
-                <span>Fighting Stance</span>
-                <StancePicker compact value={npc.stance} rank={npc} onChange={(stance) => updateNpc(npc.id, { stance })} />
-              </div>
+              <RivalStanceField npc={npc} onChange={(stance) => updateNpc(npc.id, { stance })} />
               <label className="npc-field">
                 <span>Aura</span>
                 <select value={npc.aura ?? "void violet"} onChange={(event) => updateNpc(npc.id, { aura: event.target.value })}>
@@ -3086,8 +3083,26 @@ function Field({ label, children }) {
   );
 }
 
-function StancePicker({ value, rank, fighter, onChange, compact }) {
-  const portraits = useStancePortraits(fighter, rank);
+function RivalStanceField({ npc, onChange }) {
+  const field = useRef(null);
+  const [nearby, setNearby] = useState(() => typeof IntersectionObserver === 'undefined');
+  // The roster can contain 100 rivals. Keep only nearby rows' portraits in memory.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setNearby(entry.isIntersecting), { rootMargin: '600px 0px' });
+    observer.observe(field.current);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className="npc-field npc-field-wide" ref={field}>
+      <span>Fighting Stance</span>
+      <StancePicker compact value={npc.stance} rank={npc} fighter={nearby ? npc : null} side="opponent" onChange={onChange} />
+    </div>
+  );
+}
+
+function StancePicker({ value, rank, fighter, side, onChange, compact }) {
+  const portraits = useStancePortraits(fighter, rank, side);
   return (
     <ImageSelect
       className="unreal-stances"
