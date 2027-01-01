@@ -30,6 +30,7 @@ const MOVE = 'straight_armlock_mount';
 const HEADING = 'Full technique';
 const FILM = { fps: 24, frames: 321, durationSeconds: 321 / 24 };
 const OPENING_MODEL = '/assets/orbit/straight-arm-lock-opening.glb';
+const OPENING_TEXTURE = '/assets/unreal-athlete/facial-hair-geometry/dean/stubble.png';
 const move = curriculumMove(MOVE);
 const filmViews = (search) => Object.fromEntries(['fighter', 'opponent'].map((side) => [side, gameplayClipViews(MOVE, side, search)]));
 const views = filmViews('');
@@ -160,7 +161,10 @@ async function open(options = {}, arena = false, fallback = false) {
     if (expectedMissingPath && entry.location?.url && new URL(entry.location.url).pathname === expectedMissingPath) return;
     // The personalized opening reads the original body's embedded textures from
     // this same file. Three reports each interrupted texture on cancel or 404.
-    if (expectedMissingPath === OPENING_MODEL && entry.text === "THREE.GLTFLoader: Couldn't load texture Promise") return;
+    if (expectedMissingPath === OPENING_MODEL && entry.text.startsWith("THREE.GLTFLoader: Couldn't load texture ")) {
+      const texture = entry.text.split(' ').at(-1);
+      if (texture === 'Promise' || texture.split('?')[0].endsWith(OPENING_TEXTURE.slice('/assets'.length))) return;
+    }
     if (!runner.take(entry)) consoleErrors.push(entry);
   });
   page.on('response', (response) => {
@@ -387,16 +391,21 @@ async function checkOpeningRecovery() {
   const opener = stage.getByRole('button', { name: '3D opening view' });
   const modal = page.getByRole('dialog', { name: '3D opening view' });
   expectedMissingPath = OPENING_MODEL;
-  // Hold the model until the viewer itself aborts the request.
-  await page.route('**' + OPENING_MODEL, () => {}, { times: 1 });
-  const pending = page.waitForRequest('**' + OPENING_MODEL);
+  // Hold both the model and a separate texture so the test can confirm
+  // that canceling also releases the personalized scene's sibling requests.
+  const pending = [];
+  for (const path of [OPENING_MODEL, OPENING_TEXTURE]) {
+    const match = url => url.pathname === path;
+    await page.route(match, () => {}, { times: 1 });
+    pending.push(page.waitForRequest(request => match(new URL(request.url()))));
+  }
   await opener.click();
-  const request = await pending;
-  const stopped = page.waitForEvent('requestfailed', item => item === request);
+  const requests = await Promise.all(pending);
+  const stopped = Promise.all(requests.map(request => page.waitForEvent('requestfailed', item => item === request)));
   await modal.getByRole('button', { name: 'Cancel download' }).click();
   await modal.waitFor({ state: 'detached' });
   await stopped;
-  assert.match(request.failure().errorText, /ABORTED/);
+  for (const request of requests) assert.match(request.failure().errorText, /ABORTED/);
   assert.ok(await opener.evaluate(button => button === document.activeElement));
   await page.route('**' + OPENING_MODEL, (route) => route.fulfill({ status: 404, body: '' }), { times: 1 });
   await stage.getByRole('button', { name: '3D opening view' }).click();
