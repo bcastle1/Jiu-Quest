@@ -640,6 +640,18 @@
 .app-shell.jq-game .combat-grid .arena-outcome { margin: .35rem; padding: .4rem .6rem; line-height: 1.25; gap: .2rem; }
 .app-shell.jq-game .combat-grid .arena-outcome small { font-size: .9rem; line-height: 1.3; }
 .app-shell.jq-game .combat-grid .arena-outcome .arena-earned-points { margin: 0; }
+.combat-grid .arena-outcome .arena-submission {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  grid-column: 1 / -1;
+  gap: .3rem;
+  padding: .25rem 0;
+  margin: 0;
+  font-size: .86rem;
+  line-height: 1.25;
+}
+.combat-grid .arena-submission > div { display: block; overflow-wrap: anywhere; }
+.combat-grid .arena-submission dd { margin-top: .15rem; }
 .app-shell.jq-game .combat-grid .move-command {
   grid-area: 1 / 2;
   align-self: stretch;
@@ -730,7 +742,7 @@
   .app-shell.jq-game .combat-grid .mat-window {
     --picture: max(10rem, var(--room) - 19.5rem);
   }
-  .app-shell.jq-game .combat-grid[data-phase="result"] .mat-window { --picture: max(9rem, var(--room) - 25rem); }
+  .app-shell.jq-game .combat-grid[data-phase="result"] .mat-window { --picture: max(9rem, var(--room) - 26rem); }
   .app-shell.jq-game .combat-grid[data-phase="finished"] .mat-window { --picture: max(10rem, var(--room) - 34rem); }
   .app-shell.jq-game .combat-grid[data-phase="ordering"] .combat-actions { flex-wrap: nowrap; align-items: center; }
   .app-shell.jq-game .combat-grid[data-phase="ordering"] .combat-actions .clock-pill { width: auto; }
@@ -873,13 +885,13 @@
 /* The winner, the replay and the score share one result view. */
 .combat-grid .mat-window .arena-victory { container-name: arena-winner; }
 .app-shell.jq-game .combat-grid .victory-scene {
-  min-height: clamp(10.5rem, var(--room) - 29rem, 53cqw);
+  min-height: clamp(10.5rem, var(--room) - 32rem, 53cqw);
   background: radial-gradient(ellipse at 74% 41%, #a79573, #26374b 43%, #0a1423);
 }
 .combat-grid .victory-scene::before { width: 36cqw; left: 56%; top: 46%; }
 .combat-grid .victory-cast {
   inset: auto 2% 0 auto;
-  width: min(46cqw, clamp(8.4rem, (var(--room) - 29rem) * .8, 42cqw));
+  width: min(46cqw, clamp(8.4rem, (var(--room) - 32rem) * .8, 42cqw));
   height: auto;
   margin: 0;
 }
@@ -896,14 +908,28 @@
 @container arena-mat (max-width: 619.99px) {
   .combat-grid .mat-window .unreal-clip-controls .unreal-clip-full-view span { display: none; }
   .combat-grid .mat-window .unreal-clip-frame:not(:has(.unreal-clip-controls)) { grid-template-columns: minmax(0, 1fr); }
-  .app-shell.jq-game .combat-grid .victory-scene { min-height: clamp(10rem, 23dvh, 20rem); }
-  .combat-grid .victory-cast { width: min(44cqw, clamp(8rem, 18.4dvh, 16rem)); }
+  .app-shell.jq-game .combat-grid .victory-scene { min-height: clamp(9.5rem, 21dvh, 20rem); }
+  .combat-grid .victory-cast { width: min(44cqw, clamp(7.6rem, 16.8dvh, 16rem)); }
   .combat-grid .victory-controls button:not([aria-pressed]) { font-size: 0; gap: 0; width: 44px; }
   .combat-grid .victory-controls button svg { width: 18px; height: 18px; }
 }
 @media (max-width: 760px) {
   .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-outcome > small:last-of-type { display: none; }
-  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-outcome { margin: .2rem; }
+  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-outcome {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin: .2rem;
+    padding: .3rem .4rem;
+  }
+  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-earned-points {
+    grid-area: 1 / 2 / 3;
+    max-width: 7rem;
+    align-self: center;
+    font-size: .84rem;
+    line-height: 1.2;
+    padding: .25rem;
+  }
+  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-outcome > span svg { display: none; }
   .app-shell.jq-game .combat-grid .mat-window-header { padding: .2rem .35rem; }
   .app-shell.jq-game .combat-grid .arena-outcome > span { font-size: 1.15rem; }
   .app-shell.jq-game .combat-grid .arena-outcome > small { font-size: .85rem; }
@@ -916,6 +942,6 @@
   .app-shell.jq-game .combat-grid[data-phase="selecting"][data-setup="true"] .move-command > :not(.arena-mode) { display: none; }
   .app-shell.jq-game .combat-grid[data-phase="selecting"][data-setup="true"] .move-command { align-self: start; }
   .app-shell.jq-game .combat-grid[data-phase="selecting"][data-setup="false"] .move-command .arena-mode:has(.arena-mode-options) { display: none; }
-  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-outcome { grid-template-columns: minmax(0,1fr) auto; }
-  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-earned-points { grid-column: 2; grid-row: 1 / 3; max-width: 9rem; align-self: center; }
+  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-panel { display: flex; flex-direction: column; }
+  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-win-preview { order: 1; }
 }
