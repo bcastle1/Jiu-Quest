@@ -147,11 +147,11 @@ async function checkColorRows() {
 }
 async function facialHairPreview() {
   await expandFacialHair();
-  const preview = page.locator('.athlete-beards .athlete-head-preview');
+  const preview = beardSection().locator('.athlete-head-preview');
   await preview.waitFor();
   const placement = await preview.evaluate(element => {
     const box = element.getBoundingClientRect();
-    const section = element.closest('.athlete-beards').getBoundingClientRect();
+    const section = element.closest('details').querySelector('.athlete-beards').getBoundingClientRect();
     return { right: section.right - box.right, bottom: section.bottom - box.bottom, width: box.width, height: box.height };
   });
   assert.ok(placement.width >= 70 && Math.abs(placement.width - placement.height) < 1 &&
@@ -520,6 +520,10 @@ try {
     await choice('Facial hair', style.label).click();
     const jaw = await jawPixels();
     assert.equal(await jawPixels(beardPreview), jaw, `the face preview matches the fighter's jaw for ${style.label}`);
+    await beardSection().locator('summary').click();
+    assert.equal((await beardPreview.boundingBox()).width, 34);
+    assert.equal(await jawPixels(beardPreview), jaw, `the minimized portrait retains ${style.label}`);
+    await expandFacialHair();
     jaws.add(jaw);
   }
   assert.equal(jaws.size, FACIAL_HAIR_STYLES.length, 'every style changes the photographed jaw');
@@ -1108,11 +1112,18 @@ try {
     await athleteShows(preview.locator('.unreal-athlete'), 'dean/coil-buzz/brown/stubble');
     const beardSummary = beardSection().locator('summary');
     await beardSummary.tap();
-    assert.equal(await preview.isVisible(), false);
+    assert.equal(await preview.isVisible(), true);
+    const thumbnail = await preview.boundingBox();
+    const header = await beardSummary.boundingBox();
+    assert.ok(thumbnail.width === 34 && thumbnail.height === 34 &&
+      thumbnail.x >= header.x && thumbnail.x + thumbnail.width <= header.x + header.width &&
+      thumbnail.y >= header.y && thumbnail.y + thumbnail.height <= header.y + header.height,
+      'minimized Facial hair shows the 34px portrait within the summary');
+    await athleteShows(preview.locator('.unreal-athlete'), 'dean/coil-buzz/brown/stubble');
     assert.equal(await group('Facial hair').isVisible(), false);
     assert.match(await beardSummary.innerText(), /stubble/i);
     assert.deepEqual(await grids(), [true, true], 'closing Facial hair leaves the other grids open');
-    await beardSummary.tap();
+    await preview.tap();
     assert.deepEqual(await pressed('Facial hair'), ['stubble'], 'reopening Facial hair keeps the selection');
     assert.equal(await preview.isVisible(), true);
     await colorChoice('Blond').tap();

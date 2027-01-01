@@ -145,7 +145,7 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange, s
           {!colorUsed && <small id={noteId}>{face.nativeHair ? 'Shows once you add hair.' : 'Shows once you add hair or a beard.'}</small>}
         </div>
         {hasFeminineBody(face.id) ? preview : (
-          <HeadSection label="Facial hair" part="beard" startCollapsed={startCollapsed}
+          <HeadSection label="Facial hair" part="beard" startCollapsed={startCollapsed} thumbnail={preview}
             selection={beardChoices.find(option => option.id === facialHair)?.label}>
             <div className="athlete-head-group athlete-beards" role="group" aria-label="Facial hair">
               <div className="athlete-head-options text-only">
@@ -162,7 +162,6 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange, s
                   </button>
                 ))}
               </div>
-              {preview}
             </div>
           </HeadSection>
         )}
