@@ -55,12 +55,12 @@ async function checkAnimationBadges(page, moves = allMoves) {
   const ordered = expectedOrder(moves);
   const training = page.locator('.availability-scroll tbody [role="switch"][aria-label$=" in Training"]');
   assert.deepEqual(await training.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))),
-    ordered.map(move => move.name + ' in Training'), 'RotoEdge moves first, in curriculum order within each group');
+    ordered.map(move => move.name + ' in Training'), 'animated moves first, in curriculum order within each group');
   const badges = page.locator('.availability-scroll tbody .move-animation:visible');
   assert.deepEqual(await badges.allTextContents(),
-    ordered.map(move => playable.has(move.id) ? 'RotoEdge' : 'No RotoEdge'));
+    ordered.map(move => playable.has(move.id) ? 'Animated' : 'No animation'));
   assert.equal(await page.locator('.availability-heading span').innerText(),
-    `${playable.size} with RotoEdge · ${allMoves.length - playable.size} without`);
+    `${playable.size} with animation · ${allMoves.length - playable.size} without`);
   const fits = await badges.evaluateAll(nodes => nodes.every(node =>
     node.getBoundingClientRect().right <= node.closest('th').getBoundingClientRect().right));
   assert.ok(fits, 'badges fit beside the availability switches');
@@ -292,6 +292,59 @@ async function checkChartParity() {
   ] });
 }
 
+async function checkTrainingLayout(page, mobile, lesson) {
+  await page.locator('.move-row').filter({ hasText: lesson.name }).click();
+  const summary = page.locator('.technique-steps > summary');
+  const scenario = page.locator('.scenario-box p');
+  const steps = page.locator('.step-line > p');
+  const order = page.locator('.order-card > p');
+  const before = await order.allTextContents();
+  assert.equal(await summary.innerText(), 'Show steps');
+  assert.ok(await scenario.isHidden() && await steps.first().isHidden());
+  if (mobile) await summary.tap();
+  else await summary.press('Enter');
+  assert.equal(await summary.innerText(), 'Hide steps');
+  assert.ok(await scenario.isVisible() && await steps.first().isVisible());
+  assert.equal(await scenario.innerText(), lesson.scenario);
+  assert.deepEqual(await steps.allTextContents(), lesson.steps);
+  if (mobile) await summary.tap();
+  else await summary.press('Space');
+  assert.ok(await scenario.isHidden() && await steps.first().isHidden());
+  assert.ok(await order.first().isVisible());
+  assert.deepEqual(await order.allTextContents(), before);
+
+  const player = page.locator('.training-animation-card');
+  const picture = player.locator('.unreal-clip-viewport');
+  const button = name => player.getByRole('button', { name, exact: true });
+  const press = name => mobile ? button(name).tap() : button(name).click();
+  const timeline = player.getByRole('slider', { name: 'Review movement' });
+  await press('0.5×');
+  await timeline.press('ArrowRight');
+  const frame = await timeline.inputValue();
+  const compact = await picture.boundingBox();
+  await press('Expand');
+  const expanded = await picture.boundingBox();
+  assert.ok(Math.abs(expanded.width - (await player.boundingBox()).width) < 2);
+  assert.ok(compact.width <= expanded.width * (mobile ? 0.8 : 0.51));
+  // Exercise the in-page fallback on phones alongside native desktop full screen.
+  if (mobile) await page.evaluate(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
+  await press('Full screen');
+  await button('Exit full screen').waitFor();
+  const full = await player.boundingBox();
+  const viewport = page.viewportSize();
+  assert.ok(Math.abs(full.width - viewport.width) < 2 && Math.abs(full.height - viewport.height) < 2);
+  const slider = await timeline.boundingBox();
+  assert.ok(slider.y >= 0 && slider.y + slider.height <= viewport.height + 1);
+  await press('Exit full screen');
+  await button('Compact').waitFor();
+  assert.equal((await picture.boundingBox()).width, expanded.width);
+  await press('Compact');
+  assert.equal((await picture.boundingBox()).width, compact.width);
+  assert.equal(await timeline.inputValue(), frame);
+  assert.equal(await button('0.5×').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await order.allTextContents(), before);
+}
+
 async function checkPlayerOrder(mobile) {
   const extras = ['basic-punch', 'elbow-escape-mount', 'establish-clinch', 'purple-darce'];
   const availability = Object.fromEntries(extras.map(id => [id, { training: true, insights: true, arena: true }]));
@@ -308,6 +361,8 @@ async function checkPlayerOrder(mobile) {
     assert.deepEqual([...rows].sort(), moves.map(move => move.name).sort());
     const films = new Set(moves.filter(move => playable.has(move.id)).map(move => move.name));
     assert.deepEqual(rows.slice(0, films.size).sort(), [...films].sort(), 'films precede every other position');
+    assert.doesNotMatch(await page.locator('.training-grid').innerText(), /rotoedge/i);
+    if (belt === 'blue') await checkTrainingLayout(page, mobile, moves.find(move => move.id === 'rear-naked-choke'));
   }
   await go('Insights');
   assert.deepEqual(await page.locator('.progress-row strong').allTextContents(), names(visible));
@@ -524,7 +579,7 @@ async function checkAvailability() {
   assert.deepEqual(await page.locator('.availability-scroll thead th:not(:first-child) small').allTextContents(),
     Array(3).fill(playable.size + ' on'));
   const animation = page.getByRole('combobox', { name: 'Filter moves by animation' });
-  await animation.selectOption('rotoedge');
+  await animation.selectOption('animated');
   assert.equal(await page.locator('.availability-scroll tbody tr').count(), playable.size);
   await animation.selectOption('none');
   assert.equal(await page.locator('.availability-scroll tbody tr').count(), allMoves.length - playable.size);

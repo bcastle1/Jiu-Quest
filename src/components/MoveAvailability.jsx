@@ -17,7 +17,7 @@ function AnimationBadge({ move }) {
   return (
     <span className="move-animation" data-animated={animated}>
       <Icon size={15} aria-hidden="true" />
-      {animated ? 'RotoEdge' : 'No RotoEdge'}
+      {animated ? 'Animated' : 'No animation'}
     </span>
   );
 }
@@ -31,7 +31,7 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
   const query = search.trim().toLowerCase().replace(/\s+/g, ' ');
   const matches = adminMoves.filter((move) => {
     if (group && group !== move.belt) return false;
-    if (animation && hasRotoEdgeAnimation(move) !== (animation === 'rotoedge')) return false;
+    if (animation && hasRotoEdgeAnimation(move) !== (animation === 'animated')) return false;
     return [move.name, move.id, move.category].some((field) =>
       field?.toLowerCase().replace(/\s+/g, ' ').includes(query),
     );
@@ -43,9 +43,9 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
       <div>
         <div className="availability-heading">
           <h2 id="move-availability-title">Move availability</h2>
-          <span><strong>{animatedMoves.length} with RotoEdge</strong> · {otherMoves.length} without</span>
+          <span><strong>{animatedMoves.length} with animation</strong> · {otherMoves.length} without</span>
         </div>
-        <p>Only moves with RotoEdge animations are on by default. Use Positions to choose where each Arena move can start and where it ends on success. Changes apply to both fighters. Training and unlock rules stay the same.</p>
+        <p>Only animated moves are on by default. Use Positions to choose where each Arena move can start and where it ends on success. Changes apply to both fighters. Training and unlock rules stay the same.</p>
       </div>
       <div className="availability-filters">
         <label>
@@ -59,8 +59,8 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
         </select>
         <select aria-label="Filter moves by animation" value={animation} onChange={(event) => setAnimation(event.target.value)}>
           <option value="">All animation statuses</option>
-          <option value="rotoedge">RotoEdge</option>
-          <option value="none">No RotoEdge animation</option>
+          <option value="animated">Animated</option>
+          <option value="none">No animation</option>
         </select>
       </div>
       <div className="availability-scroll" key={group + ':' + animation + ':' + query}>
