@@ -27,7 +27,9 @@ async function run(mobile, playerWins, reduced = false) {
   // needed to reproduce this exact path to the victory screen.
   const { algorithm, categoryWeights } = defaultAdminSettings;
   const outcomeSettings = { algorithm: { ...algorithm, npcVariance: 0 }, categoryWeights };
-  let roster = {};
+  const raiseDifficulty = reduced && !playerWins;
+  const rival = { ...defaultNpcs[0], ...opponent, difficulty: playerWins || raiseDifficulty ? 42 : 90 };
+  let roster = { rivalVersion: 1, rivals: [rival] };
   const side = playerWins ? 'fighter' : 'opponent';
   const winner = playerWins ? fighter : opponent;
   const announcement = gusExample ? 'Gus wins by submission with a straight arm lock.'
@@ -63,7 +65,7 @@ async function run(mobile, playerWins, reduced = false) {
   }, { availability, save: {
     selectedFighterId: fighter.id, gusStarterApplied: true,
     fighters: [{ ...fighter, watchedTechniques: ids, progress: Object.fromEntries(ids.map(id => [id, 50])) }],
-    npcs: [{ ...opponent, difficulty: playerWins ? 42 : 90 }],
+    npcs: [rival],
   } });
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
@@ -103,10 +105,20 @@ async function run(mobile, playerWins, reduced = false) {
   await click(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena' }));
   if (mode !== 'easy') await click(page.getByRole('group', { name: 'Arena mode' })
     .getByRole('button', { name: new RegExp('^' + mode + ' ', 'i') }));
-  const projected = await page.locator(playerWins ? '.arena-win-points' : '.arena-loss-points').textContent();
-  assert.equal(projected, playerWins ? '+47' : { easy: '+27', traditional: '+29', legendary: '+31' }[mode]);
+  const points = page.locator(playerWins ? '.arena-win-points' : '.arena-loss-points');
+  const projected = playerWins ? '+47' : { easy: '+27', traditional: '+29', legendary: '+31' }[mode];
+  assert.equal(await points.textContent(), raiseDifficulty ? '+24' : projected);
   await press('START');
+  if (raiseDifficulty) {
+    // Only the rating changes. At 42 the rival loses even against a reversed
+    // Hip Toss sequence. At 90 the same rival wins and advances to mount.
+    roster = { rivalVersion: 2, rivals: [{ ...rival, difficulty: 90 }] };
+    await page.locator('.arena-page-heading').getByText('Difficulty 90', { exact: true }).waitFor({ timeout: 6000 });
+    assert.equal(await points.textContent(), projected);
+  }
   await playToMount(page, playerWins);
+  if (raiseDifficulty) assert.match(await page.getByRole('log', { name: 'Exchange history' }).textContent(),
+    /Ryu Tanaka · Hip Toss 100%/);
   assert.deepEqual(await record(), [0, 0, 0, lossesByMode, 0], 'Starting a match earns no loss credits');
   const move = playerWins ? finish : escape;
   await click(page.locator('.combat-moves button:enabled').filter({ has: page.getByText(move.name, { exact: true }) }));
@@ -215,11 +227,11 @@ async function run(mobile, playerWins, reduced = false) {
   assert.equal(await breakdown.locator('[data-factor="rival"] .score-value').textContent(), playerWins ? '+22' : '+7');
   assert.equal(await breakdown.locator('.score-total strong').textContent(), projected + ' points');
   assert.match(await breakdown.locator('.score-total').innerText(), /Points earned/);
-  if (reduced && !playerWins) {
+  if (raiseDifficulty) {
     // Keep the earned-points dialog open across a rival edit. The winner's
     // name follows the roster, while the earned amount keeps the old rating.
-    const renamed = { ...defaultNpcs[0], ...opponent, name: 'Kai Rivera', difficulty: 25 };
-    roster = { rivalVersion: 1, rivals: [renamed] };
+    const renamed = { ...rival, name: 'Kai Rivera', difficulty: 25 };
+    roster = { rivalVersion: 3, rivals: [renamed] };
     await breakdown.getByText(renamed.name, { exact: true }).waitFor({ timeout: 6000 });
     assert.equal(await victory.locator('.victory-name').textContent(), renamed.name);
     assert.match(await breakdown.locator('.arena-points-rival').innerText(), /Difficulty 90/);
