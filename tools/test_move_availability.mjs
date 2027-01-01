@@ -7,6 +7,7 @@ import { allMoves } from '../src/data/curriculum.js';
 import { pairedStudies } from '../src/data/rotoEdge.js';
 import { getArenaPositionLabel, getArenaSnapshot, getPositionForSide } from '../src/arena/outcome.js';
 import { techniqueMap } from '../src/arena/techniqueMap.js';
+import { playToMount } from './arena_mount.mjs';
 import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
 
 const code = randomBytes(18).toString('hex');
@@ -115,11 +116,6 @@ async function checkTrainingUnlocks({ page, go }) {
     await page.locator('.progress-row').filter({ hasText: move.name }).getByText('5/50').waitFor();
   }
   await go('Arena');
-  await page.getByLabel('Your starting position').selectOption('guard-bottom');
-  await page.getByRole('button', { name: 'Position Start', exact: true }).click();
-  assert.ok(await arena(chain).isEnabled(), 'Omoplata Chain unlocks from bottom guard');
-  await page.reload();
-  await go('Arena');
   await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await arena(toss).click();
@@ -138,10 +134,14 @@ async function checkTrainingUnlocks({ page, go }) {
   await go('Overview');
   await page.getByRole('button', { name: 'Open Arena', exact: true }).click();
   assert.equal(await stage.getAttribute('data-position'), 'side-control', 'Overview resumes the existing match');
-  await advance.click();
-  await page.locator('.arena-outcome').filter({ hasText: 'Advance to Mount' }).waitFor();
+  assert.ok(await advance.isEnabled());
+  await page.locator('button[data-move-id="arena-pull-guard"]').click();
+  await page.getByRole('button', { name: 'Prepare Next Action' }).click();
+  assert.ok(await arena(chain).isEnabled(), 'Omoplata Chain unlocks from bottom guard');
+  await page.locator('button[data-move-id="arena-half-bottom"]').click();
+  await page.locator('.arena-outcome').filter({ hasText: 'Switch to Half Guard' }).waitFor();
   assert.equal(await page.locator('.order-stack').count(), 0, 'position decisions add no step sequence');
-  assert.ok(['mount', 'guard'].includes(await stage.getAttribute('data-position')));
+  assert.ok(['half-guard', 'guard'].includes(await stage.getAttribute('data-position')));
   await page.close();
 }
 
@@ -149,8 +149,10 @@ async function checkTrainingUnlocks({ page, go }) {
 // checked against the Admin chart independently of the weighted random draw.
 async function checkArenaChain({ start = 'standing', difficulty, reps = 50, locked = [], turns }) {
   const ids = new Set(turns.flatMap(turn => [turn.fighter, turn.opponent]));
+  if (start === 'mount-bottom') ids.add('hip-toss');
   const availability = Object.fromEntries(allMoves.map(({ id }) => [id, { arena: ids.has(id) || locked.includes(id) }]));
   const progress = Object.fromEntries(allMoves.filter(move => ids.has(move.id)).map(move => [move.id, reps]));
+  if (start === 'mount-bottom') progress['hip-toss'] = 5;
   const graph = techniqueMap(availability);
   const choices = (role, untrained = []) => {
     const routes = graph[role].filter(edge => edge.enabled && !untrained.includes(edge.move.id));
@@ -165,11 +167,8 @@ async function checkArenaChain({ start = 'standing', difficulty, reps = 50, lock
     return [matches, wins, losses];
   });
   await go('Arena');
-  if (start === 'standing') await press('Standing Start');
-  else {
-    await page.getByLabel('Your starting position').selectOption(start);
-    await press('Position Start');
-  }
+  await press('Standing Start');
+  if (start === 'mount-bottom') await playToMount(page, false);
 
   let role = start;
   for (const { fighter, opponent, winner, next, timeout } of turns) {
@@ -339,7 +338,7 @@ async function device(mobile = false, fixture) {
       npcs: difficulty ? [{ id: 'rival', name: 'Rival', difficulty }] : undefined,
       adminSettings: difficulty ? { algorithm: { npcVariance: 0 } } : undefined,
     }));
-  }, { progress: fixture?.progress ?? (mobile ? {} : { 'rear-naked-choke': 7 }), difficulty: fixture?.difficulty });
+  }, { progress: fixture?.progress ?? (mobile ? {} : { 'rear-naked-choke': 7, 'hip-toss': 5 }), difficulty: fixture?.difficulty });
   if (!mobile) await page.clock.install();
   await page.goto(origin + (fixture?.search ?? ''), { waitUntil: 'domcontentloaded' });
   const press = target => mobile ? target.tap() : target.click();
@@ -440,7 +439,7 @@ async function checkAvailability() {
   await starter.page.close();
   await checkPlayerOrder(false);
   await checkPlayerOrder(true);
-  await checkTrainingUnlocks(await device());
+  await checkTrainingUnlocks(await device(false, { availability: {}, progress: {}, difficulty: 1 }));
   const { page, go, toggle, admin, publish } = await device();
   const pipeline = page.locator('.quest-row').filter({ hasText: choke });
   const insight = page.locator('.progress-row').filter({ hasText: choke });
@@ -509,11 +508,10 @@ async function checkAvailability() {
   await page.getByRole('list', { name: fallback + ' step order' }).waitFor();
   await go('Arena');
   await checkMode(page, 'Easy', 30);
-  await page.getByLabel('Your starting position').selectOption('back-control');
-  await page.getByRole('button', { name: 'Position Start', exact: true }).click();
-  await arena.waitFor();
-  assert.ok(await arena.isEnabled());
-  assert.equal(await page.locator('.combat-moves button').count(), 1);
+  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  assert.ok(await arena.isDisabled(), 'a learned ground move is unavailable on the feet');
+  const standingMove = page.locator('.combat-moves button[data-move-id="hip-toss"]');
+  assert.ok(await standingMove.isEnabled());
   // Freeze time so even a slow frame shows the exact initial limit on both clocks.
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   for (const [mode, seconds] of [['Easy', 30], ['Traditional', 20], ['Legendary', 10]]) {
@@ -523,7 +521,7 @@ async function checkAvailability() {
       await modeButton(page, mode, seconds).click();
     }
     await checkMode(page, mode, seconds);
-    await arena.click();
+    await standingMove.click();
     await checkTimer(page, seconds);
     assert.equal(await modeGroup(page).getByRole('button', { disabled: false }).count(), 0, 'mode locked while ordering');
   }
@@ -531,7 +529,7 @@ async function checkAvailability() {
   await page.clock.resume();
   await page.locator('.arena-outcome').waitFor();
   const outcome = await page.locator('.arena-outcome').innerText();
-  assert.match(outcome, /resistance/i);
+  assert.match(outcome, /Hip Toss/i);
   assert.doesNotMatch(outcome, /Protect Your Position|undefined|null/);
   await go('Insights');
   await insight.getByText('7/50').waitFor();

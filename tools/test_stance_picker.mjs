@@ -340,14 +340,13 @@ try {
   await page.getByRole('button', { name: 'Submit sequence', exact: true }).click();
   await page.locator('.arena-outcome').waitFor();
   assert.equal(await picker().count(), 0, 'a settled exchange is no longer a stance');
-  // A start that is not on the feet never offers it.
+  // A new match returns to the standing stance.
   await page.reload();
   await nav('Arena');
   await picker().waitFor();
-  await page.getByLabel('Your starting position', { exact: true }).selectOption('mount-bottom');
-  await page.getByRole('button', { name: 'Position Start', exact: true }).click();
-  assert.equal(await picker().count(), 0);
-  checks.push('The picker stays while the athletes are on their feet, also beside the match greeting, which a new stance ends; it leaves once an exchange settles or a start is off the feet.');
+  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  assert.equal(await picker().count(), 1);
+  checks.push('The stance picker stays beside the greeting and ends it when a new stance is chosen. It leaves once an exchange settles and returns for a new standing match.');
   await match.close();
 
   const edited = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, 'muay thai guard');

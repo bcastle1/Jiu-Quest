@@ -77,7 +77,10 @@ Run `pnpm test` and `pnpm release:build` at the repository root. With `pnpm prev
 ~~~powershell
 node Tools/test_unreal.mjs http://127.0.0.1:8963/armbar/
 node Tools/test_pages.mjs http://127.0.0.1:8963/armbar/
+node Tools/test_cancel.mjs
 ~~~
+
+The Full 3D link shows the approximate first download size. **Cancel download** stops the active viewer's file and range requests. **Close 3D** exits after playback starts. The cancel test uses its own local server to stall the module and data transfers, checks that the connections close, then reopens the animation and exits during playback.
 
 ## Open the previews
 

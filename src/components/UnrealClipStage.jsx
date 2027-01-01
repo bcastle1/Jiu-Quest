@@ -355,7 +355,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
               rel="noopener"
               title={`Open ${title} in a new tab. The first download is about ${clip.viewerMB} MB.`}
             >
-              Full 3D · Unreal 5.9 <span aria-hidden="true">↗</span>
+              Full 3D · Unreal 5.9 <span aria-hidden="true">~{clip.viewerMB} MB ↗</span>
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           )}

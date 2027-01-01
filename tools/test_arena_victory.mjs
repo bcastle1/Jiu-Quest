@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { allMoves } from '../src/data/curriculum.js';
+import { playToMount } from './arena_mount.mjs';
 
 const address = process.env.JIUQUEST_PREVIEW_URL;
 const server = address ? null : await createServer({
@@ -18,7 +19,7 @@ const opponent = { id: 'npc-ryu', name: 'Ryu Tanaka', look: 'unreal', athleteFac
 async function run(mobile, playerWins, reduced = false) {
   const gusExample = !mobile && playerWins;
   const finish = allMoves.find(move => move.id === (gusExample ? 'straight-armlock-mount' : 'americana-armlock'));
-  const ids = [finish.id, escape.id];
+  const ids = ['hip-toss', finish.id, escape.id];
   const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: ids.includes(move.id) }]));
   const side = playerWins ? 'fighter' : 'opponent';
   const winner = playerWins ? fighter : opponent;
@@ -89,12 +90,12 @@ async function run(mobile, playerWins, reduced = false) {
     return [matches, wins, losses, lossesByMode, rivalDifficultyLost];
   }, fighter.id);
   await click(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena' }));
-  await page.getByLabel('Your starting position').selectOption(playerWins ? 'mount-top' : 'mount-bottom');
   if (mode !== 'easy') await click(page.getByRole('group', { name: 'Arena mode' })
     .getByRole('button', { name: new RegExp('^' + mode + ' ', 'i') }));
   const projected = await page.locator(playerWins ? '.arena-win-points' : '.arena-loss-points').textContent();
   assert.equal(projected, playerWins ? '+47' : { easy: '+27', traditional: '+29', legendary: '+31' }[mode]);
-  await press('Position Start');
+  await press('Standing Start');
+  await playToMount(page, playerWins);
   assert.deepEqual(await record(), [0, 0, 0, lossesByMode, 0], 'Starting a match earns no loss credits');
   const move = playerWins ? finish : escape;
   await click(page.locator('.combat-moves button:enabled').filter({ has: page.getByText(move.name, { exact: true }) }));

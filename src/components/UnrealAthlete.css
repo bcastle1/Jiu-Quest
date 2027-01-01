@@ -372,10 +372,13 @@
   line-height: 1.5;
 }
 
-/* With fewer fields, Start Position shares a row with the taller Fighting
-   Stance. Keep each control at its own height instead of stretching to match. */
+/* Keep Name and Country aligned and give the stance picker its own row. */
 .app-shell .builder-panel .form-grid.athlete-form {
   align-items: start;
+}
+
+.app-shell .builder-panel .athlete-form > :last-child {
+  grid-column: 1 / -1;
 }
 
 /* ---------- Gi colors, with a live figure when the page is one column ---------- */
@@ -401,7 +404,9 @@
   .gi-colors.with-athlete .gi-colors-athlete {
     display: block;
     grid-row: 1 / span 2;
-    height: 11.5rem;
+    /* Size the preview by width. With only a height, WebKit uses the full
+       image width for the auto track and leaves no room for the swatches. */
+    width: 5.875rem;
     border: 1px solid var(--line);
     border-radius: 8px;
   }

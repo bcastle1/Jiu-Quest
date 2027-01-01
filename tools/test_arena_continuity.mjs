@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { allMoves } from '../src/data/curriculum.js';
+import { playToMount } from './arena_mount.mjs';
 
 const address = process.env.JIUQUEST_PREVIEW_URL;
 const server = address ? null : await createServer({
@@ -22,7 +23,7 @@ async function run(mobile) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(45000);
-  const ids = mobile ? ['hip-toss', 'americana-armlock'] : ['trap-roll-escape', 'elevator-sweep', 'americana-armlock'];
+  const ids = mobile ? ['hip-toss', 'americana-armlock'] : ['hip-toss', 'trap-roll-escape', 'elevator-sweep', 'americana-armlock'];
   const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: ids.includes(move.id) }]));
   await page.route('**/*', route => {
     const request = route.request();
@@ -35,7 +36,7 @@ async function run(mobile) {
   await page.addInitScript(({ ids, difficulty, availability }) => {
     if (location.hostname === '127.0.0.1') window.__jqMoveAvailabilityForTests = availability;
     localStorage.setItem('jiuquest:v1', JSON.stringify({
-      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress: Object.fromEntries(ids.map(id => [id, 50])) }],
+      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress: Object.fromEntries(ids.map(id => [id, id === 'hip-toss' ? 5 : 50])) }],
       npcs: [{ id: 'rival', name: 'Rival', difficulty }], adminSettings: { algorithm: { npcVariance: 0 } },
     }));
   }, { ids, availability, difficulty: mobile ? 42 : 55 });
@@ -104,8 +105,8 @@ async function run(mobile) {
     await openFilm('mount-finish', 'fighter', 'trap-roll-escape');
     assert.match(await outcome.innerText(), /Test wins by submission/);
   } else {
-    await page.getByLabel('Your starting position').selectOption('mount-bottom');
-    await press('Position Start');
+    await press('Standing Start');
+    await playToMount(page, false);
     await sample(pose, 'under-mount', false);
     await execute('trap-roll-escape');
     await openFilm('reversal', 'fighter', 'trap-roll-escape');

@@ -227,7 +227,8 @@ export function createFighter(overrides = {}, filter = defaultNameFilter) {
     stance: normalizeStance(overrides.stance),
     aura: overrides.aura ?? "void violet",
     emblem: overrides.emblem ?? stockAppearance.emblem,
-    startPose: overrides.startPose ?? "standing",
+    // Normalize the retired start preference in local and synced rosters.
+    startPose: "standing",
     progress: { ...defaultProgress(), ...(overrides.progress ?? {}) },
     earnedBelt: overrides.earnedBelt ?? "white",
     matches: overrides.matches ?? 0,

@@ -66,8 +66,25 @@ for (const script of ['compat', 'debug', 'gate', 'harness', 'loader', 'memory', 
   const name = 'wasm-' + script + '.js';
   emit(name, await minify(read(name)));
 }
-const worker = replace(read('sw.js'), 'bodies.push(response.body);',
+let worker = replace(read('sw.js'), 'bodies.push(response.body);',
   "bodies.push(part.url.endsWith('.gz.bin') ? response.body.pipeThrough(new DecompressionStream('gzip')) : response.body);");
+// Engine workers request byte ranges during startup. The stock cache tracks
+// these as anonymous readers, which keeps a canceled tab's whole-file fetch
+// alive. Reuse its manifest-to-tab association and abort range reads as well.
+worker = replace(worker, 'const page = pageOf(event.clientId);',
+  "const page = pageOf(event.clientId) || workerPage.get(event.clientId) || '';");
+worker = replace(worker, 'const toNetwork = (url, range) => fetch(url, range ? { headers: { Range: range } } : {});', `
+const toNetwork = (url, range, page) => {
+  if (stoppedPages.has(page)) return Promise.resolve(Response.error());
+  if (page && !pageAborts.has(page)) pageAborts.set(page, new AbortController());
+  return fetch(url, { signal: pageAborts.get(page)?.signal, headers: range ? { Range: range } : {} });
+};`);
+worker = replace(worker, 'async function rangeNetwork(cache, key, url, range, entry, store = () => true)',
+  'async function rangeNetwork(cache, key, url, range, entry, store, page)');
+worker = replace(worker, 'async function slice(key, response, range, url, client) {',
+  'async function slice(key, response, range, url, client) { const page = pageOf(client) || workerPage.get(client);');
+worker = worker.replaceAll('rangeNetwork(cache, key, url, range, entry, storing)', 'rangeNetwork(cache, key, url, range, entry, storing, page)')
+  .replaceAll('toNetwork(key, range)', 'toNetwork(key, range, page)');
 emit('sw.js', await minify(worker));
 
 const studies = JSON.parse(readFileSync(join(repo, 'src/unreal/techniqueStudies.json')));
@@ -110,8 +127,30 @@ const selectTake = `
   }
 })();
 `;
+// Wire up the controls before the first external script. A slow connection
+// can leave even the loader itself pending. The loader owns both the page
+// fetch and the service worker's per-tab prefetch, including partially read files.
+const exitViewer = `
+(() => {
+  function exit() {
+    window.stopLoads?.('cancel');
+    window.stopGame?.();
+    window.stop();
+    // Full 3D opens in a new tab. Direct visits may not allow window.close().
+    window.close();
+    if (!window.closed) location.replace('/');
+  }
+  document.getElementById('cancel-3d').addEventListener('click', exit);
+  document.getElementById('close-3d').addEventListener('click', exit);
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.repeat) exit();
+  });
+})();
+`;
 let html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
 for (const [from, to] of [
+  // Keep the portrait rotation prompt off the controls while scripts load.
+  ['<html><head>', '<html class="any-orientation"><head>'],
   ['<title>ArmbarWeb</title>', '<title>JiuQuest · Straight Arm Lock</title><meta name="ue-orientation" content="any">'],
   ['name="ue-sw-isolation" content="0"', 'name="ue-sw-isolation" content="1"'],
   ['name="ue-query-args" content="safe"', 'name="ue-query-args" content="off"'],
@@ -122,13 +161,20 @@ for (const [from, to] of [
   ['<h1 id="cover-title">ArmbarWeb</h1>', '<h1 id="cover-title">Straight Arm Lock</h1>'],
   ['<div class="title"><h1', '<div class="title"><p class="brand">JIUQUEST &nbsp; / &nbsp; UNREAL 5.9</p><h1'],
   ['<pre id="error-text"></pre>', '<pre id="error-text"></pre><div class="row"><a id="study-film" class="button primary" href="' + film + '">Watch the film</a><a class="button" href="/">JiuQuest home</a></div>'],
-  ['<script src="wasm-strings.js"></script>', '<script>' + selectTake + '</script><script src="wasm-strings.js"></script>'],
+  ['<div id="shell"></div>', '<div id="shell"></div><button id="cancel-3d" class="exit-3d" type="button">Cancel download</button>'],
+  ['<script src="wasm-strings.js"></script>', '<button id="close-3d" class="exit-3d" type="button">Close 3D</button>\n<script>' + exitViewer + '</script><script>' + selectTake + '</script><script src="wasm-strings.js"></script>'],
   ['</head>', `<style>
     :root{--cover-top:#192733;--cover-bottom:#090d12;--title:#fff8e9;--accent:#f6d999;--paint:#e8c27a}
     #art h1{font-size:min(8cqh,6.6cqw);line-height:1.08;text-wrap:balance}
     .brand{font-size:clamp(11px,1.25vw,16px);font-weight:700;letter-spacing:.18em;color:var(--accent)}
     #cover:not(.unsupported) #art{background:radial-gradient(ellipse at 50% 30%,#1b3041,transparent 72%),var(--cover-bottom)}
     #cover.unsupported .brand,#cover.unsupported #steps{display:none}
+    .exit-3d{position:fixed;z-index:6;min-height:44px;border:1px solid var(--paint);border-radius:10px;
+      color:var(--accent);background:#101c27;font-weight:700;touch-action:manipulation}
+    #cancel-3d{bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap}
+    #cover.unsupported #cancel-3d,body[data-cover="failed"] #cancel-3d,body[data-cover="ended"] #cancel-3d,
+    #cover:not([hidden]) ~ #close-3d{display:none}
+    #close-3d{top:calc(56px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));padding:8px 12px}
     @container (max-height:540px){#steps li:not(.active){display:none}}
   </style></head>`],
 ]) html = replace(html, from, to);

@@ -277,15 +277,14 @@ try {
   assert.equal(await stage().count(), 0, 'a settled exchange shows the settled position, not the stance clip');
   assert.equal(await page.locator('.mat-window .unreal-clip-stage[data-kind="technique"]').count(), 0, '?engine=snapshot turns technique clips off');
   assert.equal(await page.locator('.mat-window .grappling-snapshot-stage').count(), 1);
-  // A start that is not on the feet never shows the stance.
+  // Every fresh match begins with the standing sequence.
   await page.reload();
   await nav('Arena');
   await stage().waitFor();
-  await page.getByLabel('Your starting position', { exact: true }).selectOption('mount-bottom');
-  await page.getByRole('button', { name: 'Position Start', exact: true }).click();
-  assert.equal(await stage().count(), 0);
-  assert.equal(await page.locator('.mat-window .grappling-snapshot-stage').count(), 1);
-  checks.push('A standing start opens with the match greeting, after which the stance clip plays again; the stance stays through the first sequence, then gives way to the settled position; a start off the feet never shows it.');
+  assert.equal(await page.locator('.combat-actions button').count(), 1);
+  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await greeting.waitFor();
+  checks.push('A fresh match opens with a standing greeting. The stance stays through the first sequence, then gives way to the settled position.');
   await match.close();
 
   // ---- Reduced motion: paused until asked ----

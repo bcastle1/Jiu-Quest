@@ -330,25 +330,8 @@
   border-top: 1px solid #222e3a;
   background: #080c12;
 }
-.app-shell.jq-game .combat-actions:has(> .position-start-choice) {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: 0.6rem 0.7rem;
-}
-.app-shell.jq-game .combat-actions:has(> .position-start-choice) > select {
-  grid-column: 1 / -1;
-  width: 100%;
+.app-shell.jq-game .combat-actions > select {
   min-width: 0;
-}
-.app-shell.jq-game .combat-actions:has(> .position-start-choice) > .position-start-choice select { min-width: 0; }
-.app-shell.jq-game .position-start-choice { color: #8797a5; font-size: 0.86rem; }
-@media (min-width: 1121px) {
-  .app-shell.jq-game .combat-actions:has(> .position-start-choice) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .app-shell.jq-game .combat-actions:has(> .position-start-choice) > select { grid-column: 1; }
-  .app-shell.jq-game .combat-actions:has(> .position-start-choice) > .secondary-button:last-child { grid-column: 2 / -1; }
 }
 
 /* Keep each role visible while choosing a move. */
@@ -486,10 +469,6 @@
   .app-shell.jq-game .fighter-card strong { font-size: 1.15rem; }
   .app-shell.jq-game .round-core { min-width: 5.4rem; padding: 0.25rem 0.9rem; }
   .app-shell.jq-game .round-core strong { font-size: 2.3rem; }
-}
-/* Narrowest phones: each start button gets its own row, so "STANDING START" stays on one line. */
-@media (max-width: 359px) {
-  .app-shell.jq-game .combat-actions:has(> .position-start-choice) { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---- Lead fix after the build (not in the design spec) ---- */

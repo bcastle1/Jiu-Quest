@@ -399,17 +399,17 @@ async function arenaByKeyboard() {
 async function arenaByPointer() {
   const context = await open(size.options);
   await openArena();
-  const kneeling = startButton('Kneeling Start');
+  const standing = startButton('Standing Start');
   // The browser driver may scroll the button into reach before it presses, so
   // the page notes where it is scrolled to at the moment the press lands.
   await page.evaluate(() => document.addEventListener('pointerdown', () => { window.__scrollAtPress = Math.round(window.scrollY); }, { capture: true, once: true }));
-  await press(kneeling);
-  await hint('Select your response from');
+  await press(standing);
+  await hint('Select your response from standing.');
   assert.notEqual(await focused(), 'the page body', 'a start by pointer must not leave focus on the page');
   assert.equal(await focused(), HEADING);
   const atStart = { scrollY: await page.evaluate(() => window.__scrollAtPress) };
   const started = await arenaView();
-  assert.equal(started.scrollY, atStart.scrollY, 'Kneeling Start does not scroll the page');
+  assert.equal(started.scrollY, atStart.scrollY, 'Standing Start does not scroll the page');
 
   // Restart match stays on screen, so focus stays on it. The page asks before
   // it restarts a running match; the answer is yes.
@@ -555,7 +555,7 @@ try {
 
   for (size of SIZES) { await arenaByKeyboard(); await arenaByPointer(); await arenaReturn(); await arenaFromOverview(); }
   checks.push('Standing Start and Prepare Next Action by keyboard leave focus on the Choose a technique heading without scrolling to it, and one Tab reaches the first technique (after Standing Start, past the match greeting playing in the stance clip\'s place).');
-  checks.push('Kneeling Start by mouse or touch leaves focus on the heading, not the page; Restart match keeps focus; coming back to the Arena during a match does not move focus.');
+  checks.push('Standing Start by mouse or touch focuses the technique heading. Restart match and returning to an active match preserve focus.');
   checks.push('The Overview\'s Open Arena button, which starts a match and opens the Arena together, leaves focus on the heading.');
 
   const fonts = await fontLinks();

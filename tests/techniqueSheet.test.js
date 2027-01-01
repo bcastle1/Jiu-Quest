@@ -629,11 +629,9 @@ test('each technique says whose clips it needs, by the site\'s own rule, and why
 });
 
 test('the reasons the sheet gives for needing the fighter\'s clips only are true in the game', () => {
-  // Where the rival can ever be, worked out generously: from every match start (Standing Start,
-  // Kneeling Start, each Position Start option and the profile's start poses, which
-  // tests/unrealRivalReach.test.js pins), either athlete may win with any technique that starts where
-  // it is (a counter against any technique at all), by the game's own outcome rules. A position the
-  // rival never reaches here, it never reaches in the game.
+  // Consider every Training position and every possible exchange, even
+  // outside the states reachable from a standing match. A rival cannot
+  // perform a technique from a position it never reaches in this superset.
   const key = (state) => `${state.position}|${state.topSide}|${state.controlSide}`;
   const states = new Map();
   const queue = [];

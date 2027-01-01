@@ -14,7 +14,7 @@ const server = target ? null : await createServer({
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
 });
 const hip = allMoves.find(move => move.id === 'hip-toss');
-const finish = allMoves.find(move => move.id === 'straight-armlock-mount');
+const finish = allMoves.find(move => move.id === 'guillotine-choke');
 const challenge = /beat a blue belt or higher to earn your blue belt/i;
 const player = { id: 'promotion-proof', name: 'Casey', look: 'unreal', athleteFace: 'dean', giTop: '#b61f2b', giPants: '#b61f2b' };
 const ordinaryBlue = defaultNpcs.find(npc => npc.belt === 'blue');
@@ -152,8 +152,7 @@ async function run(mobile, opponent) {
     const preview = page.locator('.arena-win-points');
     assert.equal(await preview.textContent(), projected);
     await breakdown(preview, npc, lines, projected);
-    await page.getByLabel('Your starting position').selectOption('mount-top');
-    await press(button('Position Start'));
+    await press(button('Standing Start'));
     await press(page.locator('.combat-moves button:enabled[data-move-id="'+finish.id+'"]'));
     await order(finish);
     await press(button('Submit sequence'));
@@ -161,7 +160,7 @@ async function run(mobile, opponent) {
     await result.waitFor();
     const earned = result.locator('.arena-earned-points');
     assert.equal(await earned.textContent(),projected+' leaderboard points earned');
-    assert.match(await text(result.locator('> span')),/^Casey wins by submission with Straight Arm Lock/i);
+    assert.match(await text(result.locator('> span')),/^Casey wins by submission with Guillotine choke/i);
     if (promotes) await celebration('Blue',0);
     await modal.waitFor({state:'detached'});
     await breakdown(earned, npc, lines, projected, true);

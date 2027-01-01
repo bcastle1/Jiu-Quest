@@ -7281,8 +7281,6 @@ main {
 .step-line p strong, .order-card p strong, .step-line > span strong { font-weight: 700 !important; color: inherit; }
 .step-line > span { display: flex; align-items: center; justify-content: center; font-weight: 400; }
 .technique-head h1 { white-space: pre-wrap; overflow-wrap: anywhere; }
-.position-start-choice { display: grid; gap: .3rem; min-width: 0; color: var(--muted); font-size: .85rem; }
-.position-start-choice select { width: 100%; max-width: 100%; }
 .step-line { grid-template-columns: auto minmax(0, 1fr); }
 @media (max-width: 520px) {
   .order-card { grid-template-columns: 2rem minmax(0, 1fr); }

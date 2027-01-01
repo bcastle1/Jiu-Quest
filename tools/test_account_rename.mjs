@@ -15,8 +15,8 @@ const server = target ? null : await createServer({
   optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
 });
-const mount = allMoves.find(move => move.id === 'side-mount-to-full-mount');
-const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: move === mount }]));
+const toss = allMoves.find(move => move.id === 'hip-toss');
+const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: move === toss }]));
 const token = randomUUID();
 const password = randomUUID();
 const custom = 'Custom Ace';
@@ -25,7 +25,7 @@ const profileName = 'Profile Ace';
 const initial = playerProgress({
   selectedFighterId: 'active',
   fighters: [
-    createFighter({ id: 'active', name: custom, progress: { [mount.id]: 50 }, matches: 12, wins: 8, losses: 4 }),
+    createFighter({ id: 'active', name: custom, progress: { [toss.id]: 50 }, matches: 12, wins: 8, losses: 4 }),
     createFighter({ id: 'other', name: 'Other Star', progress: { 'hip-toss': 17 } }),
   ],
 });
@@ -131,22 +131,21 @@ async function run(page, address) {
   await checkRoster(custom);
 
   await go('Arena');
-  await page.getByLabel('Your starting position').selectOption('side-top');
-  await button('Position Start').click();
-  await page.locator('.combat-moves button:enabled[data-move-id="' + mount.id + '"]').click();
-  const cards = page.getByRole('list', { name: mount.name + ' step order' }).getByRole('listitem');
+  await button('Standing Start').click();
+  await page.locator('.combat-moves button:enabled[data-move-id="' + toss.id + '"]').click();
+  const cards = page.getByRole('list', { name: toss.name + ' step order' }).getByRole('listitem');
   await cards.first().waitFor();
-  for (const [to, step] of mount.steps.entries()) {
+  for (const [to, step] of toss.steps.entries()) {
     const from = (await cards.locator('> p').allTextContents()).indexOf(step);
     assert.ok(from >= to, step);
     for (let i = from; i > to; i--) await cards.nth(i).getByRole('button', { name: /^Move step \d+ up:/ }).click();
   }
   await button('Submit sequence').click();
-  await page.locator('.arena-outcome[data-fighter-move="' + mount.id + '"]').waitFor();
+  await page.locator('.arena-outcome[data-fighter-move="' + toss.id + '"]').waitFor();
   const history = page.getByRole('log', { name: 'Exchange history' }).locator('p');
   const before = await history.allTextContents();
   assert.ok(before.includes(custom + ' versus Rival. Fight!'));
-  assert.ok(before[1].startsWith(custom + ' · ' + mount.name));
+  assert.ok(before[1].startsWith(custom + ' · ' + toss.name));
 
   async function checkRename(name) {
     await checkRoster(name);

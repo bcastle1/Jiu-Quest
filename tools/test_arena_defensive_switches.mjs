@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { getArenaPositionLabel, getArenaSnapshot } from '../src/arena/outcome.js';
 import { beltColors, promotionPaths } from '../src/data/curriculum.js';
+import { playToMount } from './arena_mount.mjs';
 
 const server = await createServer({
   configFile: false, cacheDir: 'node_modules/.vite-arena-switches', esbuild: { jsx: 'automatic' },
@@ -163,10 +164,10 @@ async function checkLabBelts(mobile) {
 
 async function checkGroundSwitches(mobile) {
   const { page, press, button, move, record, capture, verifyPosition, play, errors } = await openArena(mobile, {
-    'americana-armlock': 5, 'triangle-choke': 5, 'kimura-guard': 5,
+    'americana-armlock': 5, 'triangle-choke': 5, 'kimura-guard': 5, 'hip-toss': 5,
   });
-  await page.getByLabel('Your starting position').selectOption('mount-top');
-  await press(button('Position Start'));
+  await press(button('Standing Start'));
+  await playToMount(page, true);
   await verifyPosition('mount-top');
   const before = await record();
   await capture('mount');
@@ -185,6 +186,8 @@ async function checkGroundSwitches(mobile) {
 
   page.once('dialog', dialog => dialog.accept());
   await press(button('Restart match'));
+  await verifyPosition('standing');
+  await playToMount(page, true);
   await verifyPosition('mount-top');
   await play('arena-slide-side', 'mount-top', 'side-top');
   assert.ok(await move('kimura-guard').isEnabled());
@@ -207,8 +210,15 @@ async function checkStandingOverGuard(mobile) {
   const { page, press, button, move, record, capture, verifyPosition, play, errors } = await openArena(mobile, {
     'hip-toss': 5,
   });
-  await page.getByLabel('Your starting position').selectOption({ label: 'Standing over guard' });
-  await press(button('Position Start'));
+  await press(button('Standing Start'));
+  await play('arena-sit-guard', 'standing', 'open-guard-bottom');
+  await play('arena-sweep', 'open-guard-bottom', 'guard-top');
+  await page.evaluate(() => { window.savedRandom = Math.random; Math.random = () => 0.25; });
+  try {
+    await play('arena-break-guard', 'guard-top', 'open-guard-top');
+  } finally {
+    await page.evaluate(() => { Math.random = window.savedRandom; delete window.savedRandom; });
+  }
   await verifyPosition('open-guard-top');
   assert.ok(await page.locator('.mat-window img[src$="/seated-guard.webp"]').evaluate(img => img.naturalWidth > 0));
   const panels = page.locator('.mat-window .reference-belt-panels');
@@ -244,8 +254,6 @@ async function checkStandingOverGuard(mobile) {
   assert.equal(await guardBreak.count(), 0);
   assert.ok(await move('arena-yield-guard').isEnabled());
   assert.ok(await move('arena-pass').isEnabled());
-  page.once('dialog', dialog => dialog.accept());
-  await press(button('Restart match'));
   await verifyPosition('open-guard-top');
   await play('arena-pass', 'open-guard-top', 'side-top');
   assert.ok(await move('arena-mount').isEnabled());

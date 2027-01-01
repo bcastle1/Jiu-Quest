@@ -19,7 +19,7 @@ const server = live ? null : await createServer({
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
 });
 const hip = allMoves.find(move => move.id === 'hip-toss');
-const finish = allMoves.find(move => move.id === 'straight-armlock-mount');
+const finish = allMoves.find(move => move.id === 'guillotine-choke');
 const fighter = { id: 'activity-fixture', name: 'Casey', look: 'unreal', athleteFace: 'dean', progress: { [finish.id]: 50 } };
 const save = { selectedFighterId: fighter.id, fighters: [fighter], gusStarterApplied: true,
   adminSettings: { music: { enabled: false }, algorithm: { npcVariance: 0 } } };
@@ -118,11 +118,10 @@ try {
     assert.equal(events.at(-1).result, 'pass');
     assert.equal(events.at(-1).technique, hip.id);
     await go('Arena');
-    await page.getByLabel('Your starting position').selectOption('mount-top');
     const start = waitForEvent('match_start');
-    await button('Position Start').click();
+    await button('Standing Start').click();
     await start;
-    await page.locator('.combat-moves button:enabled[data-move-id="straight-armlock-mount"]').click();
+    await page.locator('.combat-moves button:enabled[data-move-id="guillotine-choke"]').click();
     await order(finish);
     const completed = waitForEvent('match_complete');
     await button('Submit sequence').click();

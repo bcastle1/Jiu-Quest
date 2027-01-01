@@ -11,7 +11,8 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
-import { trainingStartPositions } from '../src/data/curriculum.js';
+import { allMoves } from '../src/data/curriculum.js';
+import { playToMount } from './arena_mount.mjs';
 import { defaultNpcs } from '../src/storage.js';
 import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
@@ -112,18 +113,24 @@ async function verifyMedia(base) {
 
 async function open(options = {}, arena = false, fallback = false) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
-  await enableFullCurriculum(context);
+  const matchMoves = ['hip-toss', 'trap-roll-escape', move.id];
+  await enableFullCurriculum(context, arena ? { arena: matchMoves } : {});
   if (arena) {
+    const availability = Object.fromEntries(allMoves.map(item => [item.id, { arena: matchMoves.includes(item.id) }]));
+    await context.route('**/api/move-availability', route => route.fulfill({ json: { version: 0, availability } }));
     // A returning test player, with deterministic randomness. Outcomes still
     // come from the real game's rules and are exercised through its controls.
-    const player = { id: 'armbar-review', name: 'Armbar Review', look: 'unreal', athleteFace: 'aera', matches: 1000, progress: { [move.id]: 50 } };
-    const saved = { selectedFighterId: player.id, fighters: [player] };
+    const player = { id: 'armbar-review', name: 'Armbar Review', look: 'unreal', athleteFace: 'aera', matches: 1000,
+      progress: { [move.id]: 50, 'hip-toss': 5, 'trap-roll-escape': 5 } };
+    const saved = { selectedFighterId: player.id, fighters: [player], npcs: [{ ...defaultNpcs[0] }],
+      adminSettings: { algorithm: { npcVariance: 0 } } };
     if (!fallback) {
       // Use distinct saved faces and non-default jackets to expose role reversals.
       Object.assign(player, { giTop: '#b61f2b', giPants: '#1d7d68', emblem: 'none' });
       saved.npcs = [{ ...defaultNpcs[0], look: 'unreal', athleteFace: 'tuya', giTop: '#7d52ff', giPants: '#151922', emblem: 'phoenix' }];
       saved.selectedOpponentId = saved.npcs[0].id;
     }
+    saved.npcs[0].difficulty = arena === 'opponent' ? 95 : 42;
     await context.addInitScript(({ saved }) => {
       if (!sessionStorage.getItem('armbar-seeded')) {
         sessionStorage.setItem('armbar-seeded', '1');
@@ -152,7 +159,7 @@ async function open(options = {}, arena = false, fallback = false) {
     const entry = { text: message.text(), location: message.location() };
     if (expectedMissingPath && entry.location?.url && new URL(entry.location.url).pathname === expectedMissingPath) return;
     // The personalized opening reads the original body's embedded textures from
-    // this same file. Three reports each unavailable texture during our injected 404.
+    // this same file. Three reports each interrupted texture on cancel or 404.
     if (expectedMissingPath === OPENING_MODEL && entry.text === "THREE.GLTFLoader: Couldn't load texture Promise") return;
     if (!runner.take(entry)) consoleErrors.push(entry);
   });
@@ -226,6 +233,7 @@ async function studyControls(label, touch = false) {
   assert.match(await fullView.getAttribute('rel'), /\bnoopener\b/);
   const sizeMB = Math.ceil(Object.values(viewerFiles).reduce((sum, file) => sum + file.bytes, 0) / 1_000_000);
   assert.ok((await fullView.getAttribute('title')).includes(`${sizeMB} MB`));
+  assert.ok((await fullView.innerText()).includes(`${sizeMB} MB`), 'Show the download size without hover on touchscreens');
   const linkBox = await fullView.boundingBox();
   const stageBox = await stage.boundingBox();
   assert.ok(linkBox && linkBox.height >= 44 && linkBox.x >= stageBox.x && linkBox.x + linkBox.width <= stageBox.x + stageBox.width + 1,
@@ -376,7 +384,20 @@ async function checkOrbitCamera(label, touch = false) {
 
 async function checkOpeningRecovery() {
   const stage = techniqueStage(page, CARD);
+  const opener = stage.getByRole('button', { name: '3D opening view' });
+  const modal = page.getByRole('dialog', { name: '3D opening view' });
   expectedMissingPath = OPENING_MODEL;
+  // Hold the model until the viewer itself aborts the request.
+  await page.route('**' + OPENING_MODEL, () => {}, { times: 1 });
+  const pending = page.waitForRequest('**' + OPENING_MODEL);
+  await opener.click();
+  const request = await pending;
+  const stopped = page.waitForEvent('requestfailed', item => item === request);
+  await modal.getByRole('button', { name: 'Cancel download' }).click();
+  await modal.waitFor({ state: 'detached' });
+  await stopped;
+  assert.match(request.failure().errorText, /ABORTED/);
+  assert.ok(await opener.evaluate(button => button === document.activeElement));
   await page.route('**' + OPENING_MODEL, (route) => route.fulfill({ status: 404, body: '' }), { times: 1 });
   await stage.getByRole('button', { name: '3D opening view' }).click();
   const dialog = page.getByRole('dialog', { name: '3D opening view' });
@@ -436,17 +457,17 @@ async function checkArenaOpening(side) {
 async function opponentArena(base, unity, layout, fallback = false) {
   const expectedViews = fallback ? registeredViews : views;
   const start = getPositionForSide(createArenaState(move.starts[0]), 'opponent');
-  assert.ok(trainingStartPositions.includes(start), 'The Arena offers the player position that puts the opponent in top mount');
+  assert.equal(start, 'mount-bottom');
   await page.goto(`${base}/${fallback ? '?studies=off' : ''}`);
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
   page.on('dialog', (dialog) => dialog.accept());
   const headlines = [];
   for (let attempt = 1; attempt <= 150; attempt += 1) {
-    const startButton = page.getByRole('button', { name: 'Position Start', exact: true });
+    const startButton = page.getByRole('button', { name: 'Standing Start', exact: true });
     if (await startButton.isVisible()) {
-      await page.getByLabel('Your starting position', { exact: true }).selectOption(start);
       await startButton.click();
     } else await page.locator('.arena-page-heading').getByRole('button', { name: 'Restart match' }).click();
+    await playToMount(page, false);
     const choices = page.locator('.combat-moves .combat-group').first().locator('button:not([disabled])');
     await choices.first().waitFor();
     // From bottom mount the player cannot select a top-mount arm lock. Let the
@@ -629,10 +650,10 @@ try {
   // Arena: the winner's own film, from its first frame, for the player and for the rival.
   report.arena = {};
   for (const [layout, options] of [['desktop', {}], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
-    context = await open(options, true);
+    context = await open(options, 'fighter');
     const unity = watchUnity(page);
     const fighter = await playArena(page, {
-      base, moveId: MOVE, unity, want: (seen) => seen.fighter >= 2,
+      base, moveId: MOVE, unity, setup: page => playToMount(page, true), want: (seen) => seen.fighter >= 2,
       onWin: async (win) => {
         await checkArenaWin(page, { win, moveId: MOVE, views, unity, title: move.name });
         await verifyDecoded(MAT, views[win.performer][0]);
@@ -644,15 +665,15 @@ try {
       },
     });
     await context.close();
-    context = await open(options, true);
+    context = await open(options, 'opponent');
     const opponent = await opponentArena(base, watchUnity(page), layout);
     await context.close();
     // Preserve the exact registered-face pixel comparisons on both original
     // takes. Reuse the original roster, fixtures and real scoring rules.
-    context = await open(options, true, true);
+    context = await open(options, 'fighter', true);
     const fallbackUnity = watchUnity(page);
     const fallbackFighter = await playArena(page, {
-      base, search: '?studies=off', moveId: MOVE, unity: fallbackUnity, want: seen => seen.fighter >= 1,
+      base, search: '?studies=off', moveId: MOVE, unity: fallbackUnity, setup: page => playToMount(page, true), want: seen => seen.fighter >= 1,
       onWin: async win => {
         if (win.performer !== 'fighter') return;
         await checkArenaWin(page, { win, moveId: MOVE, views: registeredViews, unity: fallbackUnity, title: move.name });
@@ -662,7 +683,7 @@ try {
       },
     });
     await context.close();
-    context = await open(options, true, true);
+    context = await open(options, 'opponent', true);
     const fallbackOpponent = await opponentArena(base, watchUnity(page), layout, true);
     await context.close();
     report.arena[layout] = { fighter, opponent, fallbackFighter, fallbackOpponent };

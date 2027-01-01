@@ -85,6 +85,19 @@ test("blocked words are literal, and broad rules cannot duplicate the required s
   assert.equal(playerProgress(saved).fighters.length, 2);
 });
 
+test("local and synced profiles ignore retired match starts without changing stance or progress", () => {
+  const legacy = loadState();
+  const fighter = legacy.fighters[0];
+  fighter.stance = "karate stance";
+  for (const position of ["kneeling", "mount-top", "guard-bottom"]) {
+    fighter.startPose = position;
+    values.set("jiuquest:v1", JSON.stringify(legacy));
+    for (const restored of [loadState(), playerState(legacy, legacy)]) {
+      assert.deepEqual(restored.fighters[0], { ...fighter, startPose: "standing" });
+    }
+  }
+});
+
 test("Gus is selected on first visit with ten playable techniques and a credited record", () => {
   const { fighters, selectedFighterId, adminSettings: { algorithm } } = loadState();
   const gus = fighters.find(fighter => fighter.id === selectedFighterId);
