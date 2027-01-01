@@ -42,6 +42,7 @@ const server = await createServer({
 let browser;
 let published = { availability: {}, version: 0 };
 let failNextWrite = false;
+let loseNextReply = false;
 let holdPlayerRead;
 let notifications = 0;
 const etag = () => published.version + '-' + (published.rivalVersion ?? 0);
@@ -62,6 +63,8 @@ const handler = settingsHandler({
     if (Object.keys(revision).length !== 2 || revision.version !== published.version
         || revision.rivalVersion !== (published.rivalVersion ?? 0)) errors.push('Invalid published revision');
     notifications++;
+    // In a network interruption the editor may miss both the live event and the PUT reply.
+    if (loseNextReply) return;
     for (const stream of streams) stream.write('event: settings\ndata: ' + JSON.stringify(revision) + '\n\n');
   },
 });
@@ -104,6 +107,10 @@ async function device(isAdmin) {
       const auth = request.headers().authorization;
       if (!isAdmin && (auth || request.method() !== 'GET')) errors.push('Unexpected privileged player request');
       const result = await invoke(request.method(), request.postDataJSON(), session && auth === 'Bearer local' ? 'Bearer ' + session : auth);
+      if (isAdmin && request.method() === 'PUT' && loseNextReply && result.status === 200) {
+        loseNextReply = false;
+        return route.abort('connectionreset');
+      }
       if (!isAdmin && holdPlayerRead?.version === result.json.version && !result.json.rivalVersion) {
         events.emit('held');
         await holdPlayerRead.release.promise;
@@ -338,9 +345,22 @@ try {
   await saveCharacter.click();
   await saved.waitFor({ timeout: 4000 });
   await opponents.filter({ hasText: 'Robin Fox' }).waitFor({ timeout: 4000 });
+
+  // A committed change with no acknowledgement must be confirmed against the
+  // server, not reported as a conflict or submitted a second time.
+  loseNextReply = true;
+  await name.fill('Robin Reed');
+  const [readback] = await Promise.all([
+    admin.waitForResponse(res => !loseNextReply && res.request().method() === 'GET' &&
+      new URL(res.url()).pathname === '/move-availability', { timeout: 4000 }),
+    saveCharacter.click(),
+  ]);
+  assert.equal((await readback.json()).rivals.at(-1).name, 'Robin Reed');
+  await saved.waitFor({ timeout: 4000 });
+  assert.equal((await cache(admin)).rivals.at(-1).name, 'Robin Reed');
   await new Promise(resolve => setTimeout(resolve, 500)); // Outlast the 300ms autosave debounce.
-  assert.deepEqual(writes.map(body => body.rivals.at(-1).name), ['Robin Stone', 'Robin Fox', 'Robin Fox']);
-  assert.equal(published.rivalVersion, initialRevision + 2);
+  assert.deepEqual(writes.map(body => body.rivals.at(-1).name), ['Robin Stone', 'Robin Fox', 'Robin Fox', 'Robin Reed']);
+  assert.equal(published.rivalVersion, initialRevision + 3);
   assert.equal(published.arenaSeconds.easy, 51);
   assert.equal(await easy.inputValue(), '49', 'Saving a character preserves the unrelated timer draft');
   assert.deepEqual(errors, []);

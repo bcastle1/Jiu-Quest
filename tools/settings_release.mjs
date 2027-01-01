@@ -70,6 +70,10 @@ if (standings || claimUsername || queryOnly || process.argv.includes('--username
   const buildCommand = directory && process.argv.includes('--check-signup') ? 'node upgrade.mjs --check-signup' : 'node upgrade.mjs';
   Object.assign(config, { buildCommand, outputDirectory: 'public' });
   files.push({ file: 'public/index.html', data: '<title>JiuQuest Settings</title>' });
+} else if (process.argv.includes('--check-storage')) {
+  files.push({ file: 'verify-storage.mjs', data: source('tools/verify_settings_storage.mjs') });
+  Object.assign(config, { buildCommand: 'node verify-storage.mjs', outputDirectory: 'public' });
+  files.push({ file: 'public/index.html', data: '<title>JiuQuest Settings</title>' });
 } else if (process.argv.includes('--check-realtime')) {
   files.push({ file: 'verify-live.mjs', data: source('tools/verify_settings_broadcast.mjs') });
   Object.assign(config, { buildCommand: 'node verify-live.mjs', outputDirectory: 'public' });

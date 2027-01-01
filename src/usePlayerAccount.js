@@ -171,6 +171,7 @@ export function usePlayerAccount() {
 
   return {
     enabled, token: session?.token, user: session?.user, initial: session?.initial, queue: session?.queue, generation: session?.generation,
+    canResume: () => !session || remembered() === session.token,
     profileRevision: session?.profileRevision ?? 0, profileTime: session?.profileTime,
     recovery: Boolean(recovery), invitation: Boolean(invitation && recovery), signup: Boolean(signup && recovery),
     signupUsername, emailPaused, emailDelivery, notice, ...sync, retry,

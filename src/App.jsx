@@ -68,6 +68,7 @@ import { configuredArenaMoves, isMoveVisible, preferredTechnique } from './moveA
 import { clampStripes, MAX_STRIPES, promotionAwards, promotionChallenge } from './beltProgress.js';
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
 import { useSharedRivals } from './useSharedRivals.js';
+import { canResumeGame, readRelease, watchReleases } from './releaseUpdate.js';
 import { maxRivalNameLength, maxRivals } from './rivals.js';
 import { minRivalDifficulty, maxRivalDifficulty } from './rivalDifficulty.js';
 import {
@@ -328,6 +329,8 @@ function chooseArenaKey(belt = "white") {
   return scenes[Math.floor(Math.random() * scenes.length)] ?? "studio";
 }
 
+const release = readRelease(window);
+
 function App({ account }) {
   const [savedStore, setStore] = useState(() => {
     const initial = account.initial ?? loadState(pendingNameFilter);
@@ -350,7 +353,7 @@ function App({ account }) {
     if (tone !== "error") noticeTimer.current = window.setTimeout(() => setNotice(null), 4500);
   }, []);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
-  const [page, setView] = useState(() => linkedPage(window.location.hash) ?? "dashboard");
+  const [page, setView] = useState(() => linkedPage(window.location.hash) ?? release?.view ?? "dashboard");
   const fromInsights = page === "insights-training";
   const [section, demoId] = fromInsights ? ["training"] : page.split('/');
   const view = section === "definitions" || section === "lab" ? "grappling" : section;
@@ -988,6 +991,23 @@ function App({ account }) {
   };
 
   const adminButton = <button className="corner-admin" onClick={openAdmin}>Admin</button>;
+  const [updatePending, setUpdatePending] = useState(false);
+  const safeView = useRef(null);
+  useLayoutEffect(() => {
+    // A form can open or a match can begin while a release check is in flight.
+    safeView.current = () => canResumeGame({
+      view, combat, account,
+      ready: settingsReady && saveStatus.ok && lastSavedStore.current?.store === savedStore,
+      saving: rivalSync.dirty || shared.isPublishing(),
+      adminOpen: adminGateOpen || Boolean(adminCheckRef.current),
+    }) && !promotions.length && !fighterRename ? view : null;
+  });
+  useEffect(() => watchReleases(window, release, () => safeView.current(), setUpdatePending), []);
+  const updateMessage = view === 'admin' ? 'Update ready. It will load automatically when you leave Admin.'
+    : combat.active ? 'Update ready. Your current match will continue uninterrupted.'
+    : view === 'training' ? 'Update ready. It will load automatically when you leave Training.'
+    : view === 'combat' && combat.result?.finished ? 'Update ready. It will load automatically when you leave Arena.'
+    : null;
   return (
     <div className={`app-shell jq-game view-${view}`}>
       <div className="energy-field" aria-hidden="true" />
@@ -1034,6 +1054,7 @@ function App({ account }) {
           )}
           <ActivityPrivacy Modal={Modal} />
           {view === "combat" && adminButton}
+          {updatePending && updateMessage && <span role="status">{updateMessage}</span>}
           {(view !== "admin" || !saveStatus.ok) && <span role="status">{saveStatus.message}</span>}
           {saveStatus.ok === false && (
             <button className="save-retry" type="button" onClick={() => {

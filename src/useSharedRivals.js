@@ -80,7 +80,7 @@ export function useSharedRivals({ snapshot, nameFilter, publish, refresh, error 
     (draft ? 'saving' : error ? 'offline' : !snapshot ? 'loading' : snapshot.rivals ? 'shared' : 'local');
   const confirmation = !manual ? null : manual.checking ? 'checking' : manual.failed ? 'failed'
     : state === 'shared' && manual.revision !== revision ? 'changed' : state;
-  return { published, rows: draft?.rivals ?? published, state, disabled, change, saveCharacter,
+  return { published, rows: draft?.rivals ?? published, dirty: Boolean(draft), state, disabled, change, saveCharacter,
     confirmation, characterId: manual?.id, clearConfirmation: () => setManual(null),
     retry: () => setStatus(''), reload, share: () => change(rows => rows) };
 }
