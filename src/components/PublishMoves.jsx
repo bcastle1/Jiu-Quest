@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { isMoveVisible, updateAvailability } from '../moveAvailability.js';
 import { arenaModes, arenaModeLabels, maxArenaSeconds, validArenaSeconds } from '../arenaModes.js';
-import { maxLeaderboardWeight, validLeaderboardWeights } from '../leaderboardWeights.js';
+import {
+  leaderboardSize, maxLeaderboardWeight, storedFighterLimit, validFighterLimit, validLeaderboardWeights,
+} from '../leaderboardWeights.js';
 import LeaderboardSettings from './LeaderboardSettings.jsx';
 import MoveAvailability from './MoveAvailability.jsx';
 
@@ -14,22 +16,26 @@ const messages = {
   expired: 'Your session expired. Reopen Admin to sign in. Reloading this page discards unpublished changes.',
   failed: 'Couldn’t confirm publication. Your draft is still here. Try publishing again.',
   invalidTime: `Enter a whole number from 1 to ${maxArenaSeconds} seconds for each mode.`,
+  invalidLimit: `Enter a whole number from 1 to ${leaderboardSize} for fighters per account.`,
   invalidWeights: `Use whole points from 0 to ${maxLeaderboardWeight}. For wins, Traditional needs at least 1 extra point and Legendary needs more. For losses, Legendary must be at least as high as Traditional.`,
 };
 
 export default function PublishMoves({ shared }) {
   const { snapshot, arenaSeconds, defaultArenaMode, leaderboardWeights, error, refresh, publish } = shared;
+  const maxFightersPerAccount = storedFighterLimit(snapshot);
   const [draft, setDraft] = useState(null);
   const [status, setStatus] = useState('');
   const busy = status === 'saving' || status === 'loading';
   // A word-list save advances the shared version without touching this draft.
-  const source = JSON.stringify([snapshot?.availability, arenaSeconds, defaultArenaMode, leaderboardWeights]);
+  const source = JSON.stringify([snapshot?.availability, arenaSeconds, defaultArenaMode, leaderboardWeights, maxFightersPerAccount]);
   const conflict = status === 'conflict' || (draft && draft.source !== source);
   const unavailable = error || status === 'unavailable';
   const disabled = busy || !snapshot || unavailable || conflict;
   const times = draft?.arenaSeconds ?? arenaSeconds;
   const weights = draft?.leaderboardWeights ?? leaderboardWeights;
+  const limit = draft?.maxFightersPerAccount ?? maxFightersPerAccount;
   const invalid = !validArenaSeconds(times) ? messages.invalidTime
+    : !validFighterLimit(limit) ? messages.invalidLimit
     : !validLeaderboardWeights(weights) ? messages.invalidWeights : '';
 
   function updateDraft(key, changed, update) {
@@ -39,7 +45,9 @@ export default function PublishMoves({ shared }) {
       if (changed) changes.add(key);
       else changes.delete(key);
       if (!changes.size) return null;
-      const base = current ?? { source, availability: snapshot.availability, arenaSeconds, defaultArenaMode, leaderboardWeights };
+      const base = current ?? {
+        source, availability: snapshot.availability, arenaSeconds, defaultArenaMode, leaderboardWeights, maxFightersPerAccount,
+      };
       return { ...base, ...update(base), changes };
     });
   }
@@ -64,6 +72,10 @@ export default function PublishMoves({ shared }) {
       base => ({ leaderboardWeights: { ...base.leaderboardWeights, [key]: value } }));
   }
 
+  function editLimit(value) {
+    updateDraft('maxFightersPerAccount', value !== maxFightersPerAccount, () => ({ maxFightersPerAccount: value }));
+  }
+
   async function save() {
     if (!draft || disabled || invalid) return;
     setStatus('saving');
@@ -71,6 +83,7 @@ export default function PublishMoves({ shared }) {
       await publish({
         version: snapshot.version, availability: draft.availability,
         arenaSeconds: times, defaultArenaMode: draft.defaultArenaMode, leaderboardWeights: weights,
+        maxFightersPerAccount: limit,
       });
       setDraft(null);
       setStatus('published');
@@ -152,7 +165,8 @@ export default function PublishMoves({ shared }) {
           </label>
         ))}
       </div>
-      <LeaderboardSettings weights={weights} disabled={disabled} onChange={editWeight} />
+      <LeaderboardSettings weights={weights} disabled={disabled} onChange={editWeight}
+        maxFightersPerAccount={limit} onLimitChange={editLimit} />
       {controls}
       <MoveAvailability availability={draft?.availability ?? snapshot?.availability ?? {}}
         onChange={edit} disabled={disabled} draft={Boolean(draft)} />

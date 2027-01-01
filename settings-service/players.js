@@ -3,7 +3,7 @@ import { origins, signedIn } from './handler.js';
 import { activityActions, playActivity } from './playActivity.js';
 import { hasPlayerMailer, sendAddressCode, sendPlayerMail } from './playerMail.js';
 import { leaderboardStats, validRecord, publicStanding } from './leaderboard.js';
-import { leaderboardSize, storedLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { leaderboardSize, storedFighterLimit, storedLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { usernameHint, usernamePattern } from '../src/playerUsername.js';
 import { passwordError } from '../src/playerPassword.js';
 import { cloudRoster, matchFighterToUsername } from '../src/accountFighter.js';
@@ -236,12 +236,16 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         await limited(action, ip, 120, 60);
         const { snapshot } = await readSettings();
         const weights = storedLeaderboardWeights(snapshot);
-        const { leaders, self, roster = [] } = await rpc(action, { weights, ...(token && { hash: digest(token) }) });
+        const maxFightersPerAccount = storedFighterLimit(snapshot);
+        // Only the standings query needs the cap. Keep score breakdowns limited to point factors.
+        const { leaders, self, roster = [] } = await rpc(action, {
+          weights: { ...weights, maxFightersPerAccount }, ...(token && { hash: digest(token) }),
+        });
         if (!Array.isArray(leaders) || leaders.length > leaderboardSize || !Array.isArray(roster) || roster.length > 7) return reply(503);
         const filter = createNameFilter(storedBlockedWords(snapshot));
         const standing = row => publicStanding(row, weights, filter);
         return reply(200, {
-          leaders: leaders.map(standing), weights,
+          leaders: leaders.map(standing), weights, maxFightersPerAccount,
           self: token && self ? standing(self) : null,
           roster: token ? roster.map(row => ({
             ...standing(row), fighterId: row.fighterId, active: row.active === true,

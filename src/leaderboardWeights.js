@@ -1,6 +1,17 @@
 import { minRivalDifficulty, rivalLossStep } from './rivalDifficulty.js';
 
 export const leaderboardSize = 25;
+export const defaultFighterLimit = 2;
+
+// This controls eligibility for the board, separate from point values.
+export function validFighterLimit(value) {
+  return Number.isInteger(value) && value >= 1 && value <= leaderboardSize;
+}
+
+export function storedFighterLimit(snapshot) {
+  const limit = snapshot?.maxFightersPerAccount;
+  return validFighterLimit(limit) ? limit : defaultFighterLimit;
+}
 
 export const defaultLeaderboardWeights = Object.freeze({
   belt: 500, stripe: 100, match: 20, win: 5, traditional: 5, legendary: 10, rivalDifficulty: 1,

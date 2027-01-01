@@ -1,7 +1,7 @@
 import { createHmac, pbkdf2, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from '../src/arenaModes.js';
-import { completeLeaderboardWeights, storedLeaderboardWeights, validLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { completeLeaderboardWeights, storedFighterLimit, storedLeaderboardWeights, validFighterLimit, validLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { createNameFilter, storedBlockedWords, validBlockedWords } from '../src/nameModeration.js';
 import { normalizeRivals } from '../src/rivals.js';
 
@@ -32,6 +32,7 @@ function currentSettings(snapshot) {
     arenaSeconds: storedArenaSeconds(snapshot),
     defaultArenaMode: storedDefaultArenaMode(snapshot),
     leaderboardWeights: storedLeaderboardWeights(snapshot),
+    maxFightersPerAccount: storedFighterLimit(snapshot),
   };
   // A new name rule takes effect immediately. Publishing unrelated settings
   // must not permanently overwrite the rival's original name.
@@ -135,7 +136,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
         if (!(await write(updated, current.etag))) return reply(409);
         return reply(200, currentSettings(updated));
       }
-      const { availability, arenaSeconds, defaultArenaMode: mode, leaderboardWeights, blockedWords, version } = req.body ?? {};
+      const { availability, arenaSeconds, defaultArenaMode: mode, leaderboardWeights, maxFightersPerAccount, blockedWords, version } = req.body ?? {};
       if (!Number.isSafeInteger(version) || version < 0) return reply(400);
       // Blocked words and Arena settings share the original settings version.
       if (blockedWords !== undefined) {
@@ -157,6 +158,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
       if (arenaSeconds !== undefined && !validArenaSeconds(arenaSeconds)) return reply(400);
       if (mode !== undefined && !validArenaMode(mode)) return reply(400);
       if (leaderboardWeights !== undefined && !validLeaderboardWeights(completeLeaderboardWeights(leaderboardWeights))) return reply(400);
+      if (maxFightersPerAccount !== undefined && !validFighterLimit(maxFightersPerAccount)) return reply(400);
       const current = await read();
       if (current.snapshot.version !== version) return reply(409);
       const priorWeights = storedLeaderboardWeights(current.snapshot);
@@ -166,6 +168,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
         arenaSeconds: arenaSeconds ?? storedArenaSeconds(current.snapshot),
         defaultArenaMode: mode ?? storedDefaultArenaMode(current.snapshot),
         leaderboardWeights: completeLeaderboardWeights(leaderboardWeights, priorWeights) ?? priorWeights,
+        maxFightersPerAccount: maxFightersPerAccount ?? storedFighterLimit(current.snapshot),
         version: version + 1,
       };
       if (!(await write(updated, current.etag))) return reply(409);

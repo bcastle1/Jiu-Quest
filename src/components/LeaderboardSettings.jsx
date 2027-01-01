@@ -20,7 +20,7 @@ function lossPaysMore(weights) {
   return false;
 }
 
-export default function LeaderboardSettings({ weights, disabled, onChange }) {
+export default function LeaderboardSettings({ weights, disabled, onChange, maxFightersPerAccount, onLimitChange }) {
   const preview = arenaModes.map(mode => ({
     mode, ...arenaLeaderboardPoints(weights, exampleRival, mode),
   }));
@@ -42,11 +42,20 @@ export default function LeaderboardSettings({ weights, disabled, onChange }) {
       <div className="leaderboard-settings-heading">
         <div>
           <h2 id="leaderboard-scoring">Leaderboard scoring</h2>
-          <p>Publishing recalculates each fighter’s score separately. Multiple fighters from one roster can make the top {leaderboardSize}. Arena match outcomes stay the same.</p>
+          <p>Publishing recalculates each fighter’s score separately. Arena match outcomes stay the same.</p>
         </div>
         <button type="button" className="secondary-button" disabled={disabled} onClick={restore}>
           Restore scoring defaults
         </button>
+      </div>
+      <div className="leaderboard-settings-groups">
+        <label>
+          Maximum fighters per account in the top {leaderboardSize}
+          <input type="number" inputMode="numeric" min="1" max={leaderboardSize} step="1" required
+            aria-describedby="leaderboard-limit-help" disabled={disabled} value={maxFightersPerAccount}
+            onChange={event => onLimitChange(event.target.value === '' ? '' : event.target.valueAsNumber)} />
+        </label>
+        <p id="leaderboard-limit-help">The top {leaderboardSize} shows each account’s highest-ranked fighters up to this limit. All fighters keep their points.</p>
       </div>
       <div className="leaderboard-settings-groups">
         <div role="group" aria-label="Match points">

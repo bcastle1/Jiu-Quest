@@ -32,6 +32,7 @@ let browser;
 
 const secondsField = (page, mode) => page.getByRole('spinbutton', { name: mode + ' seconds', exact: true });
 const defaultModeField = page => page.getByRole('combobox', { name: 'Default Arena mode', exact: true });
+const fighterLimitField = page => page.getByRole('spinbutton', { name: 'Maximum fighters per account in the top 25', exact: true });
 const modeGroup = page => page.getByRole('group', { name: 'Arena mode', exact: true });
 const modeButton = (page, mode, seconds) => modeGroup(page).getByRole('button', { name: mode + ' ' + seconds + 's', exact: true });
 
@@ -244,6 +245,18 @@ async function checkArenaChain({ start = 'standing', difficulty, reps = 50, lock
 
 async function checkChartParity() {
   const toss = { fighter: 'hip-toss', opponent: 'hip-toss' };
+  const chokeFromMount = { fighter: 'rear-naked-choke', opponent: 'trap-roll-escape', winner: 'fighter' };
+  for (const move of ['rear-takedown', 'standing-headlock-defense']) {
+    await checkArenaChain({ difficulty: 42, reps: 5, turns: [
+      { fighter: move, opponent: move, winner: 'fighter', next: 'mount-top' },
+      chokeFromMount,
+    ] });
+  }
+  await checkArenaChain({ difficulty: 55, reps: 5, turns: [
+    { ...toss, winner: 'opponent', next: 'side-bottom', timeout: true },
+    { fighter: 'headlock-escape-2', opponent: 'side-mount-to-full-mount', winner: 'fighter', next: 'mount-top' },
+    chokeFromMount,
+  ] });
   await checkArenaChain({ difficulty: 42, turns: [
     { ...toss, winner: 'fighter', next: 'side-top' },
     { fighter: 'side-mount-to-full-mount', opponent: 'elbow-escape-side', winner: 'fighter', next: 'mount-top' },
@@ -326,9 +339,9 @@ async function device(mobile = false, fixture) {
     if (fixture) return route.fulfill({ json: { version: 0, availability: fixture.availability } });
     if (request.method() === 'PUT') {
       const { availability, arenaSeconds = published.arenaSeconds, defaultArenaMode = published.defaultArenaMode,
-        leaderboardWeights = published.leaderboardWeights, version } = request.postDataJSON();
+        leaderboardWeights = published.leaderboardWeights, maxFightersPerAccount, version } = request.postDataJSON();
       if (version !== published.version) return route.fulfill({ status: 409 });
-      published = { availability, arenaSeconds, defaultArenaMode, leaderboardWeights, version: version + 1 };
+      published = { availability, arenaSeconds, defaultArenaMode, leaderboardWeights, maxFightersPerAccount, version: version + 1 };
     }
     return route.fulfill({ json: published });
   });
@@ -380,6 +393,19 @@ async function checkRivalBonus() {
     }
   }
   const rates = () => Promise.all([bonus, traditional, legendary, lossRival].map(field => field.inputValue()));
+  const limit = fighterLimitField(page);
+  assert.equal(await limit.inputValue(), '2', 'older snapshots use the default fighter limit');
+  for (const invalid of ['', '0', '-1', '1.5', '26']) {
+    await limit.fill(invalid);
+    assert.ok(await publishButton.isDisabled(), 'reject fighter limit ' + invalid);
+    assert.match(await page.locator('.availability-publish [data-state="invalid"]').innerText(), /1 to 25 for fighters per account/);
+  }
+  await limit.fill('25');
+  assert.ok(await publishButton.isEnabled());
+  await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  assert.equal(await limit.inputValue(), '2');
+  await limit.fill('1');
+  assert.ok(await publishButton.isEnabled(), 'a limit-only change enables publishing');
   assert.deepEqual(await rates(), ['1', '2', '4', '1']);
   await checkPreview(63, [26, 28, 30]);
   for (const invalid of ['', '-1', '1.5', '10001']) {
@@ -409,17 +435,34 @@ async function checkRivalBonus() {
   await checkPreview(189, [32, 35, 39]);
   assert.equal(published.version, 0);
   await publish();
+  assert.equal(published.maxFightersPerAccount, 1);
   assert.deepEqual(published.leaderboardWeights,
     { ...legacy, rivalDifficulty: 3, lossTraditional: 3, lossLegendary: 7, lossRival: 2 });
   await page.reload();
   await admin();
+  assert.equal(await limit.inputValue(), '1');
   assert.deepEqual(await rates(), ['3', '3', '7', '2']);
   await checkPreview(189, [32, 35, 39]);
   await page.getByRole('button', { name: 'Restore scoring defaults' }).click();
+  assert.equal(await limit.inputValue(), '1', 'restoring points leaves the roster limit intact');
   assert.deepEqual(await rates(), ['1', '2', '4', '1']);
   await checkPreview(63, [26, 28, 30]);
   await publish();
   assert.deepEqual(published.leaderboardWeights, defaultLeaderboardWeights);
+  assert.equal(published.maxFightersPerAccount, 1);
+  await limit.fill('25');
+  await publish();
+  assert.equal(published.maxFightersPerAccount, 25);
+  assert.deepEqual(published.leaderboardWeights, defaultLeaderboardWeights);
+  await bonus.fill('4');
+  published = { ...published, maxFightersPerAccount: 3, version: published.version + 1 };
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.locator('.availability-publish [data-state="conflict"]').waitFor();
+  assert.ok(await publishButton.isDisabled(), 'a newer limit must not be overwritten by a stale draft');
+  await page.getByRole('button', { name: 'Discard and reload' }).click();
+  await page.locator('.availability-publish [data-state="ready"]').waitFor();
+  assert.equal(await limit.inputValue(), '3');
+  assert.equal(await bonus.inputValue(), '1');
   await page.close();
 }
 
@@ -584,6 +627,8 @@ async function checkAvailability() {
   await phone.admin();
   // The admin enabled a move without an animation and hid an animated move.
   await checkAnimationBadges(phone.page);
+  assert.equal(await fighterLimitField(phone.page).inputValue(), '2');
+  await fighterLimitField(phone.page).fill('4');
   assert.equal(await defaultModeField(phone.page).inputValue(), 'legendary');
   await defaultModeField(phone.page).selectOption('traditional');
   assert.equal(await secondsField(phone.page, 'Legendary').inputValue(), '6');
@@ -600,6 +645,7 @@ async function checkAvailability() {
   await go('Insights');
   await insight.getByText('7/50').waitFor();
   assert.equal(published.version, 5);
+  assert.equal(published.maxFightersPerAccount, 4);
   assert.equal(published.defaultArenaMode, 'traditional');
   assert.deepEqual(published.arenaSeconds, { ...custom, legendary: 4 });
 
@@ -662,7 +708,7 @@ try {
   if (!process.argv.includes('--rival-bonus-only')) await checkAvailability();
   await checkRivalBonus();
   assert.deepEqual(errors, []);
-  console.log('Rival bonus validation, publishing, reload and restore passed using a local publisher.');
+  console.log('Rival bonuses, fighter limits, validation, publishing, conflict detection and restore passed using a local publisher.');
 } finally {
   await browser?.close();
   await server.close();
