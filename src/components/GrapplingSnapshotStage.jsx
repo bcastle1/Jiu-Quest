@@ -41,7 +41,7 @@ export default function GrapplingSnapshotStage({ arenaPair = false, ...input }) 
   const { state, fighter, opponent } = input;
   const result = state.result;
   const pose = arenaPair && (result
-    ? result.finished ? result.openingPose : result.endPose
+    ? result.finished && !result.move?.arenaEnd ? result.openingPose : result.endPose
     : positionPose(state));
   const props = {
     ...input,

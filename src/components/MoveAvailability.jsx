@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import ArenaMap from './ArenaMap.jsx';
-import ArenaPositionEditor from './ArenaPositionEditor.jsx';
+import ArenaPositionEditor, { endingLabel } from './ArenaPositionEditor.jsx';
 import { Search, Video, VideoOff } from 'lucide-react';
 import { allMoves, BELTS, beltColors, beltLabels } from '../data/curriculum.js';
 import { splitByAnimation } from '../data/rotoEdge.js';
@@ -22,7 +22,7 @@ function AnimationBadge({ move }) {
   );
 }
 
-export default function MoveAvailability({ availability, arenaStarts = {}, onChange, onPositionsChange, disabled, draft }) {
+export default function MoveAvailability({ availability, arenaStarts = {}, arenaEnds = {}, onChange, onPositionsChange, disabled, draft }) {
   const map = useRef(null);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
@@ -39,13 +39,13 @@ export default function MoveAvailability({ availability, arenaStarts = {}, onCha
 
   return (
     <>
-      <ArenaMap ref={map} availability={availability} arenaStarts={arenaStarts} draft={draft} />
+      <ArenaMap ref={map} availability={availability} arenaStarts={arenaStarts} arenaEnds={arenaEnds} draft={draft} />
       <div>
         <div className="availability-heading">
           <h2 id="move-availability-title">Move availability</h2>
           <span><strong>{animatedMoves.length} with RotoEdge</strong> · {otherMoves.length} without</span>
         </div>
-        <p>Only moves with RotoEdge animations are on by default. Use Positions to choose where each move can start in the Arena. Published changes apply to all visitors. Player progress and Arena unlock rules stay the same.</p>
+        <p>Only moves with RotoEdge animations are on by default. Use Positions to choose where each Arena move can start and where it ends on success. Changes apply to both fighters. Training and unlock rules stay the same.</p>
       </div>
       <div className="availability-filters">
         <label>
@@ -96,7 +96,8 @@ export default function MoveAvailability({ availability, arenaStarts = {}, onCha
                         Positions
                         <span id={`position-count-${move.id}`}>
                           <b>{(arenaStarts[move.id] ?? move.starts).length}</b>
-                          {arenaStarts[move.id] && <strong>Custom</strong>}
+                          {arenaStarts[move.id] && <strong>Custom starts</strong>}
+                          {arenaEnds[move.id] && <strong>Ends · {endingLabel(arenaEnds[move.id])}</strong>}
                         </span>
                       </button>
                     </div>
@@ -125,6 +126,7 @@ export default function MoveAvailability({ availability, arenaStarts = {}, onCha
       </div>
       {editing && (
         <ArenaPositionEditor move={editing.move} starts={arenaStarts[editing.move.id] ?? editing.move.starts}
+          end={arenaEnds[editing.move.id]}
           enabled={isMoveVisible(availability, editing.move, 'arena')} disabled={disabled}
           onApply={onPositionsChange} onClose={() => { setEditing(null); editing.trigger.focus(); }} />
       )}

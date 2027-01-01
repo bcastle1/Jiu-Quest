@@ -28,10 +28,10 @@ export function hasRotoEdgeAnimation(move) {
   return ids.has(move.id);
 }
 
-// The throw stops before side control and this headlock film shows a
-// different finish. Use the chart's settled pin for both fighters.
+// These films can end somewhere other than the settled position. Custom
+// endings also use the selected role instead of the lesson's last frame.
 export function needsControlPose(move) {
-  return move?.id === 'hip-toss' || move?.id === 'headlock-escape-2';
+  return Boolean(move?.arenaEnd) || move?.id === 'hip-toss' || move?.id === 'headlock-escape-2';
 }
 
 // Keep the source order and move objects intact for scoring and opponent selection.

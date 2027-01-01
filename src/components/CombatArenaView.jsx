@@ -141,8 +141,8 @@ export default function CombatArenaView({
   const defensiveSwitches = fittingMoves.filter(move => move.voluntary && move.category === 'defense');
   const techniques = fittingMoves.filter(move => !defensiveSwitches.includes(move));
   function moveHint(move) {
-    if (move.isSubmission) return 'Submission · Win by tap';
     const edge = fittingRoutes.find(route => route.move === move);
+    if (move.isSubmission) return 'Submission · Win by tap' + (move.arenaEnd ? ' · ' + getArenaPositionLabel(edge.position) : '');
     const action = edge.threat ? 'Against ' + edge.threat.name : move.category;
     const destination = edge.position === position ? 'Hold position' : getArenaPositionLabel(edge.position);
     return action + ' → ' + destination;
@@ -173,7 +173,8 @@ export default function CombatArenaView({
   const settledPosition = combat.result && (canChoose || isOrdering) ? positionLabel : null;
   const pinCorrection = needsControlPose(combat.result?.move);
   const needsPinSnapshot = settledPosition && pinCorrection;
-  const idleStanding = combat.position === 'standing' && (!combat.result || tied || combat.result.move?.id === 'arena-stand-up');
+  const idleStanding = combat.position === 'standing' && (!combat.result || tied
+    || combat.result.move?.id === 'arena-stand-up' || Boolean(settledPosition && combat.result.move?.arenaEnd));
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
   const greeting = combat.greeting === true && idleStanding;
@@ -382,7 +383,7 @@ export default function CombatArenaView({
       }}
     >
       <span>{move.name}</span>
-      {available && move.scenario && canChoose && (!move.lessonStarts || move.lessonStarts.includes(position)) && (
+      {available && move.scenario && canChoose && !move.arenaEnd && (!move.lessonStarts || move.lessonStarts.includes(position)) && (
         <em className="arena-cue">{move.arenaSetupFrom === position ? setupCues[move.id] : move.scenario}</em>
       )}
       <small>{available

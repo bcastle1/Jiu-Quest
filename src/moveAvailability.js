@@ -18,14 +18,29 @@ export function updateArenaStarts(current, move, selected) {
   return next;
 }
 
+export function validArenaEnd(value) {
+  return typeof value === 'string' && (value === 'hold' || Object.hasOwn(positionLabels, value));
+}
+
+// A blank selection follows the lesson's outcome rules. Holding position is
+// an explicit choice even for lessons which would otherwise advance.
+export function updateArenaEnd(current, move, end) {
+  const next = { ...current };
+  if (end === '') delete next[move.id];
+  else if (validArenaEnd(end)) next[move.id] = end;
+  return next;
+}
+
 // The lesson's original starts still determine its film, including when a
 // match offers it from an entirely different role. Keep Training unchanged.
-export function configuredArenaMoves(moves, arenaStarts) {
-  if (!arenaStarts) return moves;
+export function configuredArenaMoves(moves, arenaStarts, arenaEnds) {
+  if (!arenaStarts && !arenaEnds) return moves;
   return moves.flatMap(move => {
-    const starts = arenaStarts[move.id];
-    if (!starts) return [move];
-    return starts.length ? [{ ...move, starts, lessonStarts: move.starts }] : [];
+    const starts = arenaStarts?.[move.id];
+    if (starts?.length === 0) return [];
+    const end = arenaEnds?.[move.id];
+    const configured = starts ? { ...move, starts, lessonStarts: move.starts } : move;
+    return [validArenaEnd(end) ? { ...configured, arenaEnd: end } : configured];
   });
 }
 
