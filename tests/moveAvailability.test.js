@@ -229,6 +229,47 @@ test('Arena endings allow one exact role or hold and preserve independent edits 
   assert.deepEqual((await send('GET')).body, reset.body);
 });
 
+test('Arena endings by start validate both roles and survive concurrent and legacy edits', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const initial = (await send('GET')).body;
+  assert.ok(!Object.hasOwn(initial, 'arenaEndsByStart'));
+  const arenaEndsByStart = {
+    'hip-toss': { standing: 'mount-top', clinch: 'hold' },
+    'rear-naked-choke': { 'mount-top': 'back-control' },
+  };
+  const draft = {
+    ...initial, arenaEndsByStart, arenaStarts: { 'hip-toss': ['standing', 'clinch'] },
+    arenaEnds: { 'hip-toss': 'side-top' }, maxFightersPerAccount: 3,
+  };
+  assert.equal((await send('PUT', draft)).status, 401);
+  const { token } = (await send('POST', { code })).body;
+  assert.equal((await send('PUT', draft, token, 'https://unrelated.invalid')).status, 403);
+  for (const invalid of [
+    null, false, 1, 'standing', [], { unknown: { standing: 'hold' } }, { constructor: {} }, { ['__proto__']: {} },
+    ...[null, false, 1, 'hold', [], ['standing']].map(value => ({ 'hip-toss': value })),
+    ...['', 'hold', 'Standing', 'standing ', 'mount', 'constructor', '__proto__'].map(from => ({ 'hip-toss': { [from]: 'hold' } })),
+    ...[null, false, 1, {}, ['standing'], '', 'Standing', 'Hold', 'default', 'mount', 'constructor', '__proto__']
+      .map(to => ({ 'hip-toss': { standing: 'side-top', clinch: to } })),
+  ]) {
+    assert.equal((await send('PUT', { ...draft, arenaEndsByStart: invalid }, token)).status, 400);
+  }
+  assert.equal(fixture.writes, 0);
+  const simultaneous = await Promise.all([send('PUT', draft, token), send('PUT', draft, token)]);
+  assert.deepEqual(simultaneous.map(res => res.status).sort(), [200, 409]);
+  assert.deepEqual((await send('GET')).body, { ...draft, version: 1 });
+  assert.equal((await send('PUT', { ...draft, arenaEndsByStart: {} }, token)).status, 409);
+  const legacy = await send('PUT', { version: 1, availability: {}, arenaStarts: {}, arenaEnds: {} }, token);
+  assert.deepEqual(legacy.body, { ...draft, arenaStarts: {}, arenaEnds: {}, version: 2 });
+  const words = await send('PUT', { version: 2, blockedWords: ['spark'] }, token);
+  assert.deepEqual(words.body.arenaEndsByStart, arenaEndsByStart);
+  const roster = await send('PUT', { rivalVersion: 0, rivals: defaultNpcs }, token);
+  assert.deepEqual(roster.body.arenaEndsByStart, arenaEndsByStart);
+  const reset = await send('PUT', { version: 3, availability: {}, arenaEndsByStart: {} }, token);
+  assert.deepEqual(reset.body, { ...roster.body, version: 4, arenaEndsByStart: {} });
+  assert.deepEqual((await send('GET')).body, reset.body);
+});
+
 test('a full set of Arena position selections fits the bounded settings request', async () => {
   const { code, send } = settingsFixture();
   const { token } = (await send('POST', { code })).body;
@@ -245,6 +286,17 @@ test('a full set of Arena position selections fits the bounded settings request'
   assert.equal((await send('PUT', draft, token)).status, 200);
   assert.deepEqual((await send('GET')).body.arenaStarts, draft.arenaStarts);
   assert.deepEqual((await send('GET')).body.arenaEnds, draft.arenaEnds);
+
+  const longest = roles.reduce((a, b) => a.length > b.length ? a : b);
+  const arenaEndsByStart = Object.fromEntries(allMoves.map(({ id }, index) => [id,
+    Object.fromEntries(roles.map(role => [role, index === 0 ? role : longest])),
+  ]));
+  const complete = { ...draft, version: 1, arenaEndsByStart };
+  assert.ok(Buffer.byteLength(JSON.stringify(complete)) > 64 * 1024);
+  assert.equal((await send('PUT', complete, token, undefined, { 'content-length': 128 * 1024 + 1 })).status, 413);
+  assert.equal((await send('PUT', { ...complete, extra: 'á'.repeat(65536) }, token)).status, 413);
+  assert.equal((await send('PUT', complete, token)).status, 200);
+  assert.deepEqual((await send('GET')).body.arenaEndsByStart, arenaEndsByStart);
 });
 
 test('position-only overrides use the published catalog for new techniques after authentication', async () => {
@@ -266,6 +318,15 @@ test('position-only overrides use the published catalog for new techniques after
   assert.equal(reads, before + 1);
   assert.deepEqual((await send('GET')).body.arenaEnds, endsOnly.arenaEnds);
   assert.equal((await send('PUT', { ...endsOnly, version: 2, arenaEnds: { unknown: 'hold' } }, token)).status, 400);
+  const perStart = { version: 2, availability: {}, arenaEndsByStart: { 'new-guard-pass': { 'guard-top': 'side-top' } } };
+  const beforePerStart = reads;
+  assert.equal((await send('PUT', perStart)).status, 401);
+  assert.equal(reads, beforePerStart);
+  assert.equal((await send('PUT', perStart, token)).status, 200);
+  assert.equal(reads, beforePerStart + 1);
+  assert.deepEqual((await send('GET')).body.arenaEndsByStart, perStart.arenaEndsByStart);
+  const unknown = { ...perStart, version: 3, arenaEndsByStart: { unknown: { standing: 'hold' } } };
+  assert.equal((await send('PUT', unknown, token)).status, 400);
 });
 
 test('only Admin can save a validated blocked list, independently of other shared settings', async () => {

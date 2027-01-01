@@ -349,6 +349,7 @@ function App({ account }) {
   const availability = shared.snapshot?.availability;
   const arenaStarts = shared.snapshot?.arenaStarts;
   const arenaEnds = shared.snapshot?.arenaEnds;
+  const arenaEndsByStart = shared.snapshot?.arenaEndsByStart;
   const { nameFilter } = shared;
   const store = useMemo(() => moderatedRoster(savedStore, nameFilter), [savedStore, nameFilter]);
   const rivalSync = useSharedRivals(shared, store.npcs);
@@ -368,10 +369,10 @@ function App({ account }) {
     const forPage = surface => availability ? allMoves.filter(move => isMoveVisible(availability, move, surface)) : [];
     return {
       training: rotoEdgeFirst(forPage('training')),
-      arena: configuredArenaMoves(forPage('arena'), arenaStarts, arenaEnds),
+      arena: configuredArenaMoves(forPage('arena'), arenaStarts, arenaEnds, arenaEndsByStart),
       insights: rotoEdgeFirst(forPage('insights')),
     };
-  }, [availability, arenaStarts, arenaEnds]);
+  }, [availability, arenaStarts, arenaEnds, arenaEndsByStart]);
   const { training: trainingMoves, arena: arenaMoves, insights: insightsMoves } = visibleMoves;
   const [trainingSession, setTrainingSession] = useState(null);
   const [promotions, setPromotions] = useState([]);

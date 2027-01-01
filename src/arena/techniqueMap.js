@@ -1,6 +1,6 @@
 import { allMoves, positionLabels } from '../data/curriculum.js';
 import { configuredArenaMoves, isMoveVisible } from '../moveAvailability.js';
-import { createArenaState, getArenaPositionLabel, getPositionForSide } from './outcome.js';
+import { createArenaState, getArenaPositionLabel, getPositionForSide, moveAtStart } from './outcome.js';
 import { arenaRoutes } from './positionActions.js';
 
 export const mapPositions = Object.keys(positionLabels);
@@ -31,8 +31,8 @@ export function tracePath(graph, steps) {
 
 // Both views trace the same successful exchange, including the required
 // opposing attack for counters and the Arena's fallback position actions.
-export function techniqueMap(availability, arenaStarts, arenaEnds) {
-  const moves = configuredArenaMoves(allMoves, arenaStarts, arenaEnds);
+export function techniqueMap(availability, arenaStarts, arenaEnds, arenaEndsByStart) {
+  const moves = configuredArenaMoves(allMoves, arenaStarts, arenaEnds, arenaEndsByStart);
   const available = moves.filter(move => isMoveVisible(availability, move, 'arena'));
   return Object.fromEntries(mapPositions.map(from => {
     const state = stateAt(from);
@@ -45,7 +45,7 @@ export function techniqueMap(availability, arenaStarts, arenaEnds) {
       const on = enabled.includes(edge);
       const status = conditional && !edge.threat ? 'If needed' : move.voluntary ? 'Player choice' : move.type === 'position' ? 'Arena basic'
         : on ? 'Arena on' : available.includes(move) ? 'Attack off' : 'Arena off';
-      return { ...edge, enabled: on, status };
+      return { ...edge, move: moveAtStart(move, from), enabled: on, status };
     })];
   }));
 }

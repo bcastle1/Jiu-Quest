@@ -19,6 +19,7 @@ export function validChanges(availability, catalog) {
 }
 
 const validPosition = position => typeof position === 'string' && Object.hasOwn(positionLabels, position);
+const validEnd = position => position === 'hold' || validPosition(position);
 
 // A missing move inherits its lesson starts. An empty list explicitly
 // disables every start for that move without changing other game settings.
@@ -32,7 +33,14 @@ function validArenaStarts(starts, catalog) {
 // 'hold' keeps the current role. Omitting a move restores its normal outcome.
 function validArenaEnds(ends, catalog) {
   return Object.entries(ends).every(([id, position]) =>
-    Object.hasOwn(catalog, id) && (position === 'hold' || validPosition(position)));
+    Object.hasOwn(catalog, id) && validEnd(position));
+}
+
+// A rule for a start never enables it. The Arena checks availability first.
+function validArenaEndsByStart(ends, catalog) {
+  return Object.entries(ends).every(([id, rules]) =>
+    Object.hasOwn(catalog, id) && isObject(rules)
+    && Object.entries(rules).every(([from, to]) => validPosition(from) && validEnd(to)));
 }
 
 // Existing saves and older clients may lack one or both Arena settings.
@@ -126,12 +134,13 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
       if (!['POST', 'PUT'].includes(req.method)) return reply(405);
       if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'])) return reply(415);
       // A settings draft may include a stale copy of the roster. Only a
-      // dedicated roster request can change it or use the larger body limit.
+      // dedicated roster request can change it.
       const rosterWrite = req.method === 'PUT' && isObject(req.body) && Object.hasOwn(req.body, 'rivals')
         && !Object.hasOwn(req.body, 'version') && !Object.hasOwn(req.body, 'availability');
-      // A full matrix of 50 techniques and 26 positions exceeds 16 KiB.
+      // All 50 techniques with 26 starts and individual endings can exceed 64 KiB.
       const positionWrite = req.method === 'PUT' && (isObject(req.body?.arenaStarts) || isObject(req.body?.arenaEnds));
-      const maxBytes = rosterWrite ? 128 * 1024 : positionWrite ? 64 * 1024 : 16 * 1024;
+      const perStartWrite = req.method === 'PUT' && isObject(req.body?.arenaEndsByStart);
+      const maxBytes = rosterWrite || perStartWrite ? 128 * 1024 : positionWrite ? 64 * 1024 : 16 * 1024;
       if (Number(req.headers['content-length']) > maxBytes || Buffer.byteLength(JSON.stringify(req.body ?? {})) > maxBytes) {
         return reply(413);
       }
@@ -157,7 +166,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
         return reply(200, currentSettings(updated));
       }
       const {
-        availability, arenaStarts, arenaEnds, arenaSeconds, defaultArenaMode: mode,
+        availability, arenaStarts, arenaEnds, arenaEndsByStart, arenaSeconds, defaultArenaMode: mode,
         leaderboardWeights, maxFightersPerAccount, blockedWords, version,
       } = req.body ?? {};
       if (!Number.isSafeInteger(version) || version < 0) return reply(400);
@@ -170,17 +179,17 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
         if (!(await write(updated, current.etag))) return reply(409);
         return reply(200, currentSettings(updated));
       }
-      if (!isObject(availability) || (arenaStarts !== undefined && !isObject(arenaStarts))
-        || (arenaEnds !== undefined && !isObject(arenaEnds))) return reply(400);
+      const positionSettings = [arenaStarts, arenaEnds, arenaEndsByStart].filter(field => field !== undefined);
+      if (!isObject(availability) || !positionSettings.every(isObject)) return reply(400);
       let allowed = catalog;
-      const requestedIds = [...Object.keys(availability), ...Object.keys(arenaStarts ?? {}), ...Object.keys(arenaEnds ?? {})];
+      const requestedIds = [availability, ...positionSettings].flatMap(Object.keys);
       if (loadMoveIds && requestedIds.some(id => !Object.hasOwn(catalog, id))) {
         const ids = await loadMoveIds();
         const published = Object.fromEntries(ids.map(id => [id, ['training', 'arena', 'insights']]));
         allowed = { ...published, ...catalog };
       }
       if (!validChanges(availability, allowed) || !validArenaStarts(arenaStarts ?? {}, allowed)
-        || !validArenaEnds(arenaEnds ?? {}, allowed)) return reply(400);
+        || !validArenaEnds(arenaEnds ?? {}, allowed) || !validArenaEndsByStart(arenaEndsByStart ?? {}, allowed)) return reply(400);
       if (arenaSeconds !== undefined && !validArenaSeconds(arenaSeconds)) return reply(400);
       if (mode !== undefined && !validArenaMode(mode)) return reply(400);
       if (leaderboardWeights !== undefined && !validLeaderboardWeights(completeLeaderboardWeights(leaderboardWeights))) return reply(400);
@@ -193,6 +202,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
         availability,
         ...(arenaStarts !== undefined && { arenaStarts }),
         ...(arenaEnds !== undefined && { arenaEnds }),
+        ...(arenaEndsByStart !== undefined && { arenaEndsByStart }),
         arenaSeconds: arenaSeconds ?? storedArenaSeconds(current.snapshot),
         defaultArenaMode: mode ?? storedDefaultArenaMode(current.snapshot),
         leaderboardWeights: completeLeaderboardWeights(leaderboardWeights, priorWeights) ?? priorWeights,
