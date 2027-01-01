@@ -300,7 +300,7 @@ async function confirmOpening(opener, action = 'Continue') {
   assert.ok((await confirmation.innerText()).includes(`${openingDownloadMB} MB`));
   assert.equal(modelRequests, before, 'The opening model waits for confirmation');
   await confirmation.getByRole('button', { name: action, exact: true }).click();
-  await confirmation.waitFor({ state: 'hidden' });
+  await confirmation.waitFor({ state: 'detached' });
   if (action === 'Cancel') assert.equal(modelRequests, before, 'Cancel skips the download');
 }
 

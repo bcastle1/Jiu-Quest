@@ -71,7 +71,10 @@ export async function checkStudyViewer(page, scope, path, { sizeMB, personalized
   assert.match(await link.getAttribute('rel'), /\bnoopener\b/);
   if (sizeMB !== undefined) assert.ok((await dialog.innerText()).includes(`${sizeMB} MB`));
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await dialog.waitFor({ state: 'hidden' });
+  // Wait for React to handle the native close event and resume the Arena film
+  // before the frame checks pause and seek it.
+  await dialog.waitFor({ state: 'detached' });
+  if (scope === MAT) await untilPlaying(page, scope);
   return pair;
 }
 
