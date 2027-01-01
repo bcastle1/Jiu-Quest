@@ -10,6 +10,8 @@ on:
       - "tests/unrealBridge.test.js"
       - "tests/unrealLocalTransport.test.js"
       - "tests/unrealLocalSession.test.js"
+      - "tests/test_render*.py"
+      - "tests/renderShavedCleanup.test.js"
       - "src/components/UnrealGrapplingStage*"
       - "src/components/GrapplingStage.jsx"
       - "vite.config.js"
@@ -63,6 +65,11 @@ jobs:
       # No SDK, GPU runtime, network service or deployment is started.
       - name: Verify adapter and source staging
         run: node --test tests/unrealBridge.test.js tests/unrealLocalTransport.test.js tests/unrealLocalSession.test.js tools/prepare_unreal_pilot.test.mjs tools/pixel_streaming_local.test.cjs
+
+      - name: Verify safe handling of render files offline
+        run: |
+          python -B -m unittest discover -s tests -p 'test_render*.py' -v
+          node --test tests/renderShavedCleanup.test.js
 
       - name: Verify native control bridge offline
         run: |

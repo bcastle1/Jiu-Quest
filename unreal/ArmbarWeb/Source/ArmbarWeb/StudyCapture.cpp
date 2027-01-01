@@ -4,8 +4,9 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "HAL/PlatformFileManager.h"
+#include "HAL/FileManager.h"
 #include "Misc/Paths.h"
+#include "Serialization/Archive.h"
 #include "ShaderCompiler.h"
 #include "UnrealClient.h"
 
@@ -23,7 +24,7 @@ void AArmbarStage::CaptureStudies()
     static int32 Take = 0;
     static int32 Sample = -30;
     static bool Pending = false;
-    static TUniquePtr<IFileHandle> Stream;
+    static TUniquePtr<FArchive> Stream;
     static FString Output;
     static FDelegateHandle Callback;
 
@@ -39,11 +40,12 @@ void AArmbarStage::CaptureStudies()
             if (Sample >= 0)
             {
                 TArray<FColor> Colors;
-                if (!View->Viewport->ReadPixels(Colors) || Colors.Num() != 1280 * 720 ||
-                    !Stream->Write(reinterpret_cast<const uint8*>(Colors.GetData()), Colors.Num() * 4))
+                if (!View->Viewport->ReadPixels(Colors) || Colors.Num() != 1280 * 720)
                 {
                     UE_LOG(LogTemp, Fatal, TEXT("Could not read 1280x720 frame for %s"), *Output);
                 }
+                Stream->Serialize(Colors.GetData(), Colors.Num() * 4);
+                if (Stream->IsError()) UE_LOG(LogTemp, Fatal, TEXT("Cannot write frame for %s"), *Output);
             }
             ++Sample;
         });
@@ -51,6 +53,7 @@ void AArmbarStage::CaptureStudies()
     if (Pending || (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())) return;
     if (Stream && Sample == Clip.NumFrames)
     {
+        if (!Stream->Close()) UE_LOG(LogTemp, Fatal, TEXT("Cannot finish %s"), *Output);
         Stream.Reset();
         UE_LOG(LogTemp, Display, TEXT("JQ complete %s: %d"), *Output, Sample);
         ++Take;
@@ -72,12 +75,20 @@ void AArmbarStage::CaptureStudies()
         {
             UE_LOG(LogTemp, Fatal, TEXT("Invalid study %s"), *Name);
         }
-        if (IFileManager::Get().FileSize(*Output) == int64(1280) * 720 * 4 * Clip.NumFrames)
+        const int64 ExistingSize = IFileManager::Get().FileSize(*Output);
+        if (ExistingSize == int64(1280) * 720 * 4 * Clip.NumFrames)
         {
             ++Take;
             continue;
         }
-        Stream.Reset(FPlatformFileManager::Get().GetPlatformFile().OpenWrite(*Output));
+        if (ExistingSize >= 0)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Preserving incomplete capture %s. Move it before retrying."), *Output);
+            View->OnEndDraw().Remove(Callback);
+            FPlatformMisc::RequestExitWithStatus(false, 1);
+            return;
+        }
+        Stream.Reset(IFileManager::Get().CreateFileWriter(*Output, FILEWRITE_NoReplaceExisting));
         if (!Stream) UE_LOG(LogTemp, Fatal, TEXT("Cannot record %s"), *Output);
         ViewYaw = Clip.Yaw;
         ViewPitch = Clip.Pitch;

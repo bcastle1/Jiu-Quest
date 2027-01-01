@@ -62,7 +62,17 @@ node tools/publish_straight_arm_lock_film.mjs --pin-study
 python unreal/ArmbarWeb/Tools/build_study_skin_masks.py
 ~~~
 
-The final command uses a temporary Unreal capture to identify each fighter's visible skin in every frame. Keep the resulting 40 small PNG sheets with their matching films, one for each performer assignment. The in-game video fallback uses them to tint the face, neck, hands and feet as the fighters move. Rerun this command whenever the motion, camera or skin coverage changes. The 3D players share the portrait and body colors baked by the wardrobe packer.
+The final command uses a private Unreal capture to identify each fighter's visible skin in every frame. Keep the resulting 40 small PNG sheets with their matching films, one for each performer assignment. The in-game video fallback uses them to tint the face, neck, hands and feet as the fighters move. Rerun this command whenever the motion, camera or skin coverage changes. The 3D players share the portrait and body colors baked by the wardrobe packer.
+
+### Automatic render cleanup on Windows
+
+Use Python 3.11 or newer and rebuild ArmbarWebEditor for the native overwrite guard. The study, skin-mask and shaved-film tools request lossless NTFS compression for new captures. When compression is unavailable the files stay intact. Budget space for the uncompressed frames on each run.
+
+The two Python tools print the private `Local/Render-*` folder for each run. After all outputs succeed, they compare the previous films, posters or masks with the exact paths on the live GitHub `bcastle1/Jiu-Quest` main branch. They use the locally available Git objects for that commit. They remove only matching MP4, WebP and PNG copies from this run after rechecking SHA-256 under an exclusive Windows file handle. No upload, commit or push happens during rendering.
+
+If GitHub is unreachable, the commit is missing locally or an existing asset has unpublished changes, the tools keep the copies. When a replacement would overwrite an unverified file, the batch stops with the new outputs in `Staged`. Review them there. A failed install can also leave backups in `Previous`.
+
+Raw BGRA frames, private MKVs, geometry, logs and prior jobs stay local. A published movie does not preserve the original frames. The cleanup never scans old folders or expires files by age. Use `render_studies.py --resume` to reuse complete captures. Move incomplete or mismatched takes to separate private storage before retrying.
 
 ## Published viewer
 

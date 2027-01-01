@@ -3,7 +3,7 @@
 // The compressed source movies are intermediates for the fallback compositor.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { closeSync, cpSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, cpSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -12,6 +12,7 @@ import { gunzipSync } from 'node:zlib';
 import assets from '../../../src/unreal/studyAssets.json' with { type: 'json' };
 import { pairedStudies } from '../../../src/data/rotoEdge.js';
 import { shave } from './repack_wardrobe.mjs';
+import { createShavedFrames, encodeShavedFilm } from './shaved_capture.mjs';
 
 assert.ok(process.argv[2], 'Supply a new private capture folder');
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -21,11 +22,10 @@ const engine = process.env.UE_ROOT || join(homedir(), 'Epic Games/UE_5.9');
 const editor = join(engine, 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe');
 const project = join(output, 'ArmbarWeb');
 const content = join(project, 'Content/Playback');
-const raw = join(project, 'Local/Films');
 const videos = join(output, 'videos');
 mkdirSync(output);
 mkdirSync(videos);
-mkdirSync(raw, { recursive: true });
+const raw = createShavedFrames(project);
 mkdirSync(join(content, 'Wardrobe'), { recursive: true });
 for (const name of ['Binaries/Win64', 'Source', 'Config', 'ArmbarWeb.uproject']) {
   cpSync(join(source, name), join(project, name), { recursive: true, filter: file => !file.endsWith('.pdb') });
@@ -58,7 +58,6 @@ function run(command, args, log) {
 
 async function encode({ name, frames }) {
   const src = join(raw, name + '.bgra');
-  const temp = join(videos, name + '.partial.mkv');
   const expected = frames * 1280 * 720 * 4;
   for (;;) {
     if (failure) throw failure;
@@ -73,14 +72,7 @@ async function encode({ name, frames }) {
     if (done) throw Error('Missing capture ' + name);
     await sleep(250);
   }
-  await run('ffmpeg', ['-nostdin', '-loglevel', 'error', '-n', '-f', 'rawvideo', '-pix_fmt', 'bgra',
-    '-video_size', '1280x720', '-framerate', '24', '-i', src, '-an', '-frames:v', String(frames),
-    '-c:v', 'libx264rgb', '-threads', '4', '-pix_fmt', 'bgr0', '-preset', 'ultrafast', '-crf', '0', temp]);
-  const info = JSON.parse(await run('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0',
-    '-show_entries', 'stream=width,height,r_frame_rate,nb_read_frames', '-of', 'json', temp])).streams[0];
-  assert.deepEqual([info.width, info.height, info.r_frame_rate, +info.nb_read_frames], [1280, 720, '24/1', frames]);
-  renameSync(temp, join(videos, name + '.mkv'));
-  unlinkSync(src);
+  await encodeShavedFilm(run, src, videos, frames);
   console.log(new Date().toISOString(), name, frames);
 }
 
@@ -98,3 +90,4 @@ for (const film of queue) await encode(film);
 await capture;
 if (failure) throw failure;
 console.log('Verified', queue.length, 'shaved films in', videos);
+console.log('Kept all raw captures in', raw);
