@@ -113,7 +113,17 @@ export async function publishedMoveIds(request = fetch) {
   return ids;
 }
 
-export function settingsHandler({ read, write, catalog, loadMoveIds, env = process.env }) {
+export function settingsHandler({ read, write, notify, catalog, loadMoveIds, env = process.env }) {
+  async function commit(updated, etag) {
+    if (!(await write(updated, etag))) return false;
+    // Storage is authoritative. A notification outage must not turn a
+    // successful save into a retry that could overwrite another edit.
+    try {
+      await notify?.({ version: updated.version, rivalVersion: updated.rivalVersion ?? 0 });
+    } catch { /* Reconnecting clients fetch the latest snapshot. */ }
+    return true;
+  }
+
   return async function handler(req, res) {
     const reply = (status, body = {}) => res.status(status).json(body);
     const origin = req.headers.origin;
@@ -168,7 +178,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
         const rivals = normalizeRivals(req.body.rivals, createNameFilter(storedBlockedWords(current.snapshot)));
         if (!rivals) return reply(400);
         const updated = { ...current.snapshot, rivals, rivalVersion: rivalVersion + 1 };
-        if (!(await write(updated, current.etag))) return reply(409);
+        if (!(await commit(updated, current.etag))) return reply(409);
         return reply(200, currentSettings(updated));
       }
       const {
@@ -184,7 +194,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
         const current = await read();
         if (current.snapshot.version !== version) return reply(409);
         const updated = { ...current.snapshot, [field]: req.body[field], version: version + 1 };
-        if (!(await write(updated, current.etag))) return reply(409);
+        if (!(await commit(updated, current.etag))) return reply(409);
         // Older clients cache each save response. Only the music editor
         // understands the private fields and can exclude them from storage.
         return reply(200, currentSettings(updated, field === 'music'));
@@ -219,7 +229,7 @@ export function settingsHandler({ read, write, catalog, loadMoveIds, env = proce
         maxFightersPerAccount: maxFightersPerAccount ?? storedFighterLimit(current.snapshot),
         version: version + 1,
       };
-      if (!(await write(updated, current.etag))) return reply(409);
+      if (!(await commit(updated, current.etag))) return reply(409);
       return reply(200, currentSettings(updated));
     } catch {
       return reply(503);

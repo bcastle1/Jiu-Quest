@@ -6,7 +6,8 @@ import { moveSurfaces } from '../src/moveAvailability.js';
 const catalog = Object.fromEntries(allMoves.map(move => [move.id, moveSurfaces]));
 const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'players.js', 'playerMail.js',
-  'handler.js', 'leaderboard.js', 'settingsStore.js', 'playActivity.js'].map(file => ({
+  'handler.js', 'leaderboard.js', 'settingsStore.js', 'playActivity.js',
+  'api/settings-events.js', 'settingsEvents.js', 'settingsBroadcast.js'].map(file => ({
   file, data: source('settings-service/' + file).replaceAll('../src/', './'),
 }));
 for (const file of ['arenaModes.js', 'platformSettings.js', 'beltProgress.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
@@ -29,6 +30,7 @@ const usernameSchema = (standings && !rebuild) || process.argv.includes('--usern
 const claimUsername = usernameSchema || process.argv.includes('--claim-username');
 const playActivity = process.argv.includes('--play-activity');
 const directory = process.argv.includes('--player-directory');
+const config = { functions: { 'api/settings-events.js': { maxDuration: 300, supportsCancellation: true } } };
 if (standings || claimUsername || queryOnly || process.argv.includes('--username-default') || playActivity || directory) {
   const pkg = JSON.parse(files[0].data);
   pkg.devDependencies = { postgres: '3.4.8' };
@@ -66,7 +68,12 @@ if (standings || claimUsername || queryOnly || process.argv.includes('--username
   }
   files.push({ file: 'upgrade.mjs', data: source('tools/player_lifecycle_release.mjs') });
   const buildCommand = directory && process.argv.includes('--check-signup') ? 'node upgrade.mjs --check-signup' : 'node upgrade.mjs';
-  files.push({ file: 'vercel.json', data: JSON.stringify({ buildCommand, outputDirectory: 'public' }) });
+  Object.assign(config, { buildCommand, outputDirectory: 'public' });
+  files.push({ file: 'public/index.html', data: '<title>JiuQuest Settings</title>' });
+} else if (process.argv.includes('--check-realtime')) {
+  files.push({ file: 'verify-live.mjs', data: source('tools/verify_settings_broadcast.mjs') });
+  Object.assign(config, { buildCommand: 'node verify-live.mjs', outputDirectory: 'public' });
   files.push({ file: 'public/index.html', data: '<title>JiuQuest Settings</title>' });
 }
+files.push({ file: 'vercel.json', data: JSON.stringify(config) });
 console.log(JSON.stringify(files));
