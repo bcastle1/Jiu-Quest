@@ -211,8 +211,9 @@ async function painted(figure, label, points = POINTS) {
     canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
     const context = canvas.getContext('2d');
     context.drawImage(image, 0, 0);
-    return Object.fromEntries(Object.entries(points).map(([name, [x, y]]) => {
-      const pixels = context.getImageData(Math.round(x * canvas.width) - 4, Math.round(y * canvas.height) - 4, 9, 9).data;
+    return Object.fromEntries(Object.entries(points).map(([name, [x, y, radius = 4]]) => {
+      const size = 2 * radius + 1;
+      const pixels = context.getImageData(Math.round(x * canvas.width) - radius, Math.round(y * canvas.height) - radius, size, size).data;
       const sum = [0, 0, 0];
       for (let index = 0; index < pixels.length; index += 4) for (let channel = 0; channel < 3; channel += 1) sum[channel] += pixels[index + channel];
       return [name, sum.map((value) => Math.round(value / (pixels.length / 4)))];
@@ -236,8 +237,10 @@ async function rankStudio() {
   // A shifted silhouette can leave the outer corner clear but cover the mat
   // beside the leg and inside the bent elbows. Sample the lower openings
   // just above the hands so the warm wooden wall stays out on desktop.
+  // On phones the gaps can be just four pixels wide. A 3×3 sample avoids the sleeves.
   const matSamples = await painted(figure, 'Rank Path studio', {
-    floor: [.08, .79], besideLeg: [.16, .73], leftElbow: [.29, .383], rightElbow: [.695, .383],
+    floor: [.08, .79], besideLeg: [.16, .73],
+    leftElbow: [.29, .383, 1], rightElbow: [.695, .383, 1],
   });
   for (const [point, rgb] of Object.entries(matSamples)) {
     assert.ok(rgb[0] > 40 && rgb[2] > rgb[0], `studio visible at ${point}: ${rgb}`);
