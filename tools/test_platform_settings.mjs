@@ -1,16 +1,38 @@
-// Run with node tools/test_platform_settings.mjs. The two browsers share only
-// the real settings handler and its in-memory store. No production requests.
+// Run with node tools/test_platform_settings.mjs. Independent browser profiles
+// share the real settings handler, an in-memory store and a loopback SSE feed.
 import assert from 'node:assert/strict';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
+import { EventEmitter, once } from 'node:events';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { settingsHandler } from '../settings-service/handler.js';
+import { defaultNpcs } from '../src/storage.js';
+import { defaultArenaSeconds } from '../src/arenaModes.js';
+import { openOpponentList } from './arena_opponent.mjs';
 
 const code = randomBytes(18).toString('hex');
 const salt = randomBytes(16).toString('hex');
 const verifier = salt + ':' + pbkdf2Sync(code, salt, 600000, 32, 'sha256').toString('hex');
+const streams = new Set();
+const errors = [];
+const events = new EventEmitter();
+const within = name => once(events, name, { signal: AbortSignal.timeout(4000) });
 const server = await createServer({
   configFile: false,
+  cacheDir: 'node_modules/.vite-platform-settings',
+  plugins: [{
+    name: 'loopback-settings-events',
+    configureServer(vite) {
+      vite.middlewares.use('/settings-events', (req, res) => {
+        if (req.method !== 'GET' || req.headers.authorization || req.url !== '/') errors.push('Unexpected feed request');
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+        streams.add(res);
+        const pulse = setInterval(() => res.write('event: pulse\ndata: {}\n\n'), 15000);
+        res.on('close', () => { clearInterval(pulse); streams.delete(res); });
+        res.write('event: ready\ndata: {}\n\n');
+      });
+    },
+  }],
   esbuild: { jsx: 'automatic' },
   optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
   define: { 'import.meta.env.VITE_ADMIN_CODE_VERIFIER': JSON.stringify(verifier) },
@@ -18,20 +40,29 @@ const server = await createServer({
   logLevel: 'error',
 });
 let browser;
-const errors = [];
 let published = { availability: {}, version: 0 };
 let failNextWrite = false;
+let holdPlayerRead;
+let notifications = 0;
+const etag = () => published.version + '-' + (published.rivalVersion ?? 0);
 const handler = settingsHandler({
   env: { ADMIN_CODE_VERIFIER: verifier, ADMIN_SESSION_KEY: randomBytes(32).toString('hex') },
-  read: async () => ({ snapshot: published, etag: String(published.version) }),
-  write: async (next, etag) => {
+  read: async () => ({ snapshot: published, etag: etag() }),
+  write: async (next, expected) => {
     if (failNextWrite) {
       failNextWrite = false;
       throw new Error('Simulated storage outage');
     }
-    if (etag !== String(published.version)) return false;
+    if (expected !== etag()) return false;
     published = next;
     return true;
+  },
+  notify: async revision => {
+    // The handler tolerates broker failures, so collect any mismatch for the final assertion.
+    if (Object.keys(revision).length !== 2 || revision.version !== published.version
+        || revision.rivalVersion !== (published.rivalVersion ?? 0)) errors.push('Invalid published revision');
+    notifications++;
+    for (const stream of streams) stream.write('event: settings\ndata: ' + JSON.stringify(revision) + '\n\n');
   },
 });
 
@@ -54,6 +85,17 @@ async function device(isAdmin) {
   });
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
+  if (!isAdmin) {
+    // Observe actual EventSource delivery without replacing the browser API.
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    cdp.on('Network.eventSourceMessageReceived', ({ eventName, data }) => {
+      if (eventName === 'settings') {
+        const { version, rivalVersion } = JSON.parse(data);
+        events.emit('received-' + version + '-' + rivalVersion);
+      }
+    });
+  }
   await context.route('**/*', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -62,11 +104,16 @@ async function device(isAdmin) {
       const auth = request.headers().authorization;
       if (!isAdmin && (auth || request.method() !== 'GET')) errors.push('Unexpected privileged player request');
       const result = await invoke(request.method(), request.postDataJSON(), session && auth === 'Bearer local' ? 'Bearer ' + session : auth);
+      if (!isAdmin && holdPlayerRead?.version === result.json.version && !result.json.rivalVersion) {
+        events.emit('held');
+        await holdPlayerRead.release.promise;
+      }
       return route.fulfill(result);
     }
     return request.method() === 'GET' ? route.continue() : route.abort();
   });
   await page.addInitScript(() => {
+    window.__jqLiveSettingsForTests = true;
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
       selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress: { 'hip-toss': 10 } }],
       adminSettings: { music: { enabled: false, volume: 0.08 } },
@@ -90,6 +137,7 @@ async function openAdmin(page) {
 
 async function save(page, name, field, status = 200) {
   const before = published.version;
+  const sent = notifications;
   const [response] = await Promise.all([
     page.waitForResponse(res => res.url().endsWith('/move-availability') && res.request().method() === 'PUT'),
     button(page, name).click(),
@@ -97,19 +145,18 @@ async function save(page, name, field, status = 200) {
   assert.equal(response.status(), status);
   assert.deepEqual(Object.keys(response.request().postDataJSON()).sort(), [field, 'version']);
   assert.equal(published.version, status === 200 ? before + 1 : before);
+  assert.equal(notifications, status === 200 ? sent + 1 : sent, 'Only committed saves should notify other devices');
   const panel = page.locator('.platform-save').filter({ has: button(page, name) });
   await panel.getByRole('status').filter({ hasText: status === 200 ? /saved for all players/ : /couldn’t confirm/i }).waitFor();
   if (status === 200) await waitForVersion(page);
 }
 
 async function waitForVersion(page) {
-  await page.waitForFunction(version => JSON.parse(localStorage.getItem('jiuquest:published-moves:v1'))?.version === version, published.version);
-}
-
-async function refresh(page) {
-  await page.bringToFront();
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await waitForVersion(page);
+  // No reload, focus, online or visibility events. Allow less than even the Arena polling interval.
+  await page.waitForFunction(({ version, rivalVersion }) => {
+    const saved = JSON.parse(localStorage.getItem('jiuquest:published-moves:v1'));
+    return saved?.version === version && saved.rivalVersion === rivalVersion;
+  }, { version: published.version, rivalVersion: published.rivalVersion }, { timeout: 4000 });
 }
 
 try {
@@ -124,6 +171,7 @@ try {
   const credit = player.locator('.progress-row').filter({ hasText: 'Hip Toss' }).locator('.training-credit');
   await credit.filter({ hasText: '+4 training pts' }).waitFor();
   await openAdmin(admin);
+  assert.equal(streams.size, 2, 'Both browser profiles are listening for live settings');
   await slider(admin, 'trainingBonus').fill('1.5');
   await slider(admin, 'submissionSpeed').fill('0');
   await slider(admin, 'pass').fill('1.17');
@@ -134,7 +182,7 @@ try {
   await save(admin, 'Save Arena weights', 'outcome');
   assert.equal(published.outcome.algorithm.submissionSpeed, 0);
   assert.equal(published.outcome.categoryWeights.pass, 1.17);
-  await refresh(player);
+  await waitForVersion(player);
   await credit.filter({ hasText: '+6 training pts' }).waitFor();
   assert.deepEqual((await cache(player)).outcome, published.outcome);
 
@@ -151,7 +199,7 @@ try {
   await button(admin, 'Add Track').click();
   await title(cards.last()).fill('Hidden title');
   await save(admin, 'Save music settings', 'music');
-  await refresh(player);
+  await waitForVersion(player);
   const track = player.locator('.player-track-trigger');
   await track.filter({ hasText: 'Public title' }).waitFor();
   const snapshot = await cache(player);
@@ -166,6 +214,7 @@ try {
   await button(admin, 'Admin Console').click();
   assert.equal(await easy.inputValue(), '47', 'An unrelated draft survives the library visit');
 
+  // Reopen only the editor to check persisted private fields. The player stays on the same document.
   await admin.reload({ waitUntil: 'domcontentloaded' });
   await openAdmin(admin);
   assert.equal(await slider(admin, 'trainingBonus').inputValue(), '1.5');
@@ -183,17 +232,17 @@ try {
   await cards.nth(1).getByLabel('Show to players').check();
   await admin.getByLabel('Default Track').selectOption({ label: 'New default' });
   await save(admin, 'Save music settings', 'music');
-  await refresh(player);
+  await waitForVersion(player);
   await track.filter({ hasText: 'New default' }).click();
   await player.locator('.player-track-menu button').filter({ hasText: 'Public title' }).click();
   await track.filter({ hasText: 'Public title' }).waitFor();
   await title(cards.first()).fill('Updated choice');
   await save(admin, 'Save music settings', 'music');
-  await refresh(player);
+  await waitForVersion(player);
   await track.filter({ hasText: 'Updated choice' }).waitFor();
   await cards.first().getByLabel('Show to players').uncheck();
   await save(admin, 'Save music settings', 'music');
-  await refresh(player);
+  await waitForVersion(player);
   await track.filter({ hasText: 'New default' }).waitFor();
   assert.equal(await player.locator('.music-toggle').getAttribute('aria-pressed'), 'false');
 
@@ -204,16 +253,101 @@ try {
   const music = structuredClone(published.music);
   music.tracks[0].notes = 'Updated privately';
   assert.equal((await invoke('PUT', { version: published.version, music }, 'Bearer ' + other)).status, 200);
-  await refresh(admin);
+  await waitForVersion(admin);
   await admin.getByRole('status').filter({ hasText: 'Another admin changed' }).waitFor();
   assert.ok(await button(admin, 'Save music settings').isDisabled());
   await button(admin, 'Discard music settings').click();
   assert.equal(await cards.first().getByLabel('Notes').inputValue(), 'Updated privately');
   assert.equal(await volume.inputValue(), '0.56');
   assert.doesNotMatch(JSON.stringify(await cache(admin)), /Updated privately/);
+  await waitForVersion(player);
+  assert.doesNotMatch(JSON.stringify(await cache(player)), /Updated privately/);
+
+  // Hold the timer read until the browser receives a roster-only update.
+  // The older response must not strand the player on the old opponent.
+  await button(player.getByRole('navigation', { name: 'Main' }), 'Arena').click();
+  const modes = player.getByRole('group', { name: 'Arena mode' });
+  await button(modes, 'Easy 30s').waitFor();
+  holdPlayerRead = { version: published.version + 1, release: Promise.withResolvers() };
+  const held = within('held');
+  const timer = { version: published.version, availability: {}, arenaSeconds: { ...defaultArenaSeconds, easy: 43 } };
+  assert.equal((await invoke('PUT', timer, 'Bearer ' + other)).status, 200);
+  await held;
+  const received = within('received-' + published.version + '-1');
+  const roster = { rivalVersion: 0, rivals: [{ ...defaultNpcs[0], name: 'Kai Rivera', difficulty: 83 }] };
+  assert.equal((await invoke('PUT', roster, 'Bearer ' + other)).status, 200);
+  await received;
+  holdPlayerRead.release.resolve();
+  await waitForVersion(player);
+  await button(modes, 'Easy 43s').waitFor({ timeout: 4000 });
+  await player.locator('.arena-win-preview').filter({ hasText: 'Difficulty 83' }).waitFor({ timeout: 4000 });
+  assert.equal((await cache(player)).rivals[0].name, 'Kai Rivera');
+  // No listener can see this save. A reconnect must cover the gap without
+  // relying on navigation or the Arena's periodic background refresh.
+  for (const stream of streams) stream.end();
+  streams.clear();
+  const missed = { ...timer, version: published.version, arenaSeconds: { ...defaultArenaSeconds, easy: 51 } };
+  assert.equal((await invoke('PUT', missed, 'Bearer ' + other)).status, 200);
+  await waitForVersion(player);
+  await button(modes, 'Easy 51s').waitFor({ timeout: 4000 });
+
+  // Keep the player's opponent list open throughout creation and explicit saves.
+  await waitForVersion(admin);
+  const opponents = await openOpponentList(player);
+  await button(admin, 'Admin Console').click();
+  await easy.fill('49');
+  await button(admin, 'Add Rival').click();
+  await opponents.filter({ hasText: 'New Rival' }).waitFor({ timeout: 4000 });
+  const editor = admin.locator('.npc-editor').last();
+  const name = editor.getByRole('textbox', { name: 'Name', exact: true });
+  const saveCharacter = button(editor, 'Save character');
+  const saved = editor.getByText('Saved for all players.', { exact: true });
+  const writes = [];
+  admin.on('request', request => {
+    if (request.url().endsWith('/move-availability') && request.method() === 'PUT') writes.push(request.postDataJSON());
+  });
+  const initialRevision = published.rivalVersion;
+  await name.fill('Robin Stone');
+  await saveCharacter.click(); // No Enter or separate blur before saving.
+  await saved.waitFor({ timeout: 4000 });
+  await opponents.filter({ hasText: 'Robin Stone' }).waitFor({ timeout: 4000 });
+  assert.equal(published.rivals.at(-1).name, 'Robin Stone');
+  assert.equal(published.rivalVersion, initialRevision + 1);
+
+  await admin.setViewportSize({ width: 390, height: 844 });
+  await saveCharacter.scrollIntoViewIfNeeded();
+  assert.ok(await saveCharacter.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
+  }), 'Save character fits on a phone screen');
+  // A second click verifies the existing record without publishing a duplicate.
+  await Promise.all([
+    admin.waitForResponse(res => res.url().endsWith('/move-availability') && res.request().method() === 'GET', { timeout: 4000 }),
+    saveCharacter.click(),
+  ]);
+  await saved.waitFor({ timeout: 4000 });
+
+  failNextWrite = true;
+  await name.fill('Robin Fox');
+  await saveCharacter.click();
+  await editor.getByText(/couldn’t|could not|retry|try again|failed/i).waitFor({ timeout: 4000 });
+  assert.equal(await saved.count(), 0);
+  assert.equal(await name.inputValue(), 'Robin Fox');
+  assert.equal(published.rivals.at(-1).name, 'Robin Stone');
+  assert.equal(await opponents.filter({ hasText: 'Robin Fox' }).count(), 0);
+  await saveCharacter.click();
+  await saved.waitFor({ timeout: 4000 });
+  await opponents.filter({ hasText: 'Robin Fox' }).waitFor({ timeout: 4000 });
+  await new Promise(resolve => setTimeout(resolve, 500)); // Outlast the 300ms autosave debounce.
+  assert.deepEqual(writes.map(body => body.rivals.at(-1).name), ['Robin Stone', 'Robin Fox', 'Robin Fox']);
+  assert.equal(published.rivalVersion, initialRevision + 2);
+  assert.equal(published.arenaSeconds.easy, 51);
+  assert.equal(await easy.inputValue(), '49', 'Saving a character preserves the unrelated timer draft');
   assert.deepEqual(errors, []);
-  console.log('Admin retry, shared Arena weights, mobile Insights, music visibility, mute, private fields, conflicts and reload passed.');
+  console.log('Live Arena weights, Insights, music, private edits, timers, rivals and character saves passed, including failed saves, retries, reconnect and overlapping updates.');
 } finally {
+  holdPlayerRead?.release.resolve();
   await browser?.close();
+  for (const stream of streams) stream.end();
   await server.close();
 }

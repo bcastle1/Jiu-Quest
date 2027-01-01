@@ -87,6 +87,21 @@
 }
 .rival-sync span { flex: 1 1 16rem; }
 .rival-sync[data-error="true"] { color: var(--gold-strong); }
+.npc-save {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.npc-save [role="status"] { color: var(--gold-strong); font-size: .92rem; }
+.npc-save [data-state="shared"] { color: var(--green); }
+.npc-save [role="status"]:empty { display: none; }
+@media (max-width: 680px) {
+  .npc-save button { width: 100%; }
+  .npc-save { justify-content: center; }
+}
 
 /* Rival picture: a passive well, without the violet wash. */
 .app-shell.jq-game .admin-grid .npc-preview-card {

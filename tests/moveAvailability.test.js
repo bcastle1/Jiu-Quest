@@ -105,7 +105,7 @@ test('hidden selections fall back inside their belt, then outside it, including 
   assert.deepEqual(getBeltStatus(fighter), rank);
 });
 
-function settingsFixture(loadMoveIds) {
+function settingsFixture(loadMoveIds, notify) {
   const salt = randomBytes(16).toString('hex');
   const code = randomBytes(20).toString('hex');
   const env = {
@@ -115,7 +115,7 @@ function settingsFixture(loadMoveIds) {
   let state = { snapshot: { availability: {}, version: 0 } };
   let writes = 0;
   const handler = settingsHandler({
-    env, catalog, loadMoveIds, read: async () => state,
+    env, catalog, loadMoveIds, notify, read: async () => state,
     write: async (snapshot, etag) => {
       if (state.etag !== etag) return false;
       state = { snapshot, etag: String(++writes) };
@@ -135,6 +135,34 @@ function settingsFixture(loadMoveIds) {
   };
   return { code, send, get writes() { return writes; } };
 }
+
+test('only committed changes announce their revisions, even when delivery is interrupted', async () => {
+  const notices = [];
+  const fixture = settingsFixture(undefined, hint => {
+    notices.push({ ...hint, writes: fixture.writes });
+    if (hint.version === 2) throw new Error('temporary outage');
+  });
+  const { send, code } = fixture;
+  const { token } = (await send('POST', { code })).body;
+  const { algorithm, categoryWeights } = defaultAdminSettings;
+  const draft = { availability: {}, version: 0 };
+  assert.equal((await send('PUT', draft)).status, 401);
+  assert.equal((await send('PUT', { version: 0, music: {} }, token)).status, 400);
+  assert.equal((await send('PUT', draft, token)).status, 200);
+  assert.equal((await send('PUT', draft, token)).status, 409);
+  assert.equal((await send('PUT', { version: 1, blockedWords: ['sample'] }, token)).status, 200);
+  assert.equal((await send('PUT', { version: 2, outcome: { algorithm, categoryWeights } }, token)).status, 200);
+  const music = { activeTrackId: 'soundtrack', volume: 0.5, tracks: defaultMusicTracks };
+  assert.equal((await send('PUT', { version: 3, music }, token)).status, 200);
+  assert.equal((await send('PUT', { rivalVersion: 0, rivals: defaultNpcs }, token)).status, 200);
+  assert.deepEqual(notices, [
+    { version: 1, rivalVersion: 0, writes: 1 },
+    { version: 2, rivalVersion: 0, writes: 2 },
+    { version: 3, rivalVersion: 0, writes: 3 },
+    { version: 4, rivalVersion: 0, writes: 4 },
+    { version: 4, rivalVersion: 1, writes: 5 },
+  ]);
+});
 
 test('shared settings enforce authentication, field validation and concurrent publishing', async () => {
   const fixture = settingsFixture();

@@ -476,7 +476,12 @@ function App({ account }) {
     () => store.fighters.find((item) => item.id === store.selectedFighterId) ?? store.fighters[0],
     [store.fighters, store.selectedFighterId],
   );
-  const displayCombat = useMemo(() => presentCombat(combat, fighter.name), [combat, fighter.name]);
+  const displayCombat = useMemo(() => {
+    // A match keeps its opponent, but a newly moderated name takes effect now.
+    const name = combat.npc && nameFilter.safeFighterName(combat.npc.name);
+    const visible = name && name !== combat.npc.name ? { ...combat, npc: { ...combat.npc, name } } : combat;
+    return presentCombat(visible, fighter.name);
+  }, [combat, fighter.name, nameFilter]);
   const announcer = useMatchAnnouncer(view === "combat", displayCombat);
   // Derive the extra choice while typing a new name. Typing "Gus" back
   // before switching fighters must not leave two copies on the roster.
@@ -1543,11 +1548,12 @@ function Dashboard({
 }
 
 // Keep unfinished text out of the roster, cloud sync and Arena announcements.
-function FighterNameInput({ name, onSave, readOnly, maxLength, nameFilter, signedIn = false }) {
+function FighterNameInput({ name, onSave, readOnly, maxLength, nameFilter, signedIn = false, rival = false }) {
   const errorId = useId();
   const [draft, setDraft] = useState(null);
   const value = signedIn && draft !== null ? draft.trim() : draft;
-  const error = value === null ? null : nameFilter.containsProfanity(value) ? fighterNameError
+  const error = value === null ? (rival && nameFilter.containsProfanity(name) ? fighterNameError : null)
+    : nameFilter.containsProfanity(value) ? fighterNameError
     : signedIn && !usernamePattern.test(value) ? usernameHint : null;
   return <>
     <input aria-label="Name" value={draft ?? name} readOnly={readOnly} maxLength={maxLength}
@@ -1563,7 +1569,9 @@ function FighterNameInput({ name, onSave, readOnly, maxLength, nameFilter, signe
         }
       }}
       onBlur={() => {
-        if (value !== null && !error && value !== name) onSave(value);
+        // Invalid rival names stay in the unsaved editor for correction.
+        // Roster validation blocks publishing them to the Arena.
+        if (value !== null && (!error || rival) && value !== name) onSave(value);
         setDraft(null);
       }} />
     {error && <small className="form-error" role="alert" id={errorId}>{error}</small>}
@@ -2231,6 +2239,29 @@ function RivalSyncStatus({ sync }) {
   );
 }
 
+function SaveCharacter({ id, sync }) {
+  const state = sync.characterId === id ? sync.confirmation : null;
+  const message = {
+    saving: 'Saving character…', checking: 'Checking saved character…',
+    shared: 'Saved for all players.',
+    failed: 'Couldn’t confirm the save. Try again.',
+    invalid: 'Check the rival names and settings before saving.',
+    conflict: 'Another admin saved changes. Reload the roster to review them.',
+    changed: 'The roster changed. Review the latest character.',
+    offline: 'Reconnect and try again.',
+    expired: 'Sign in to Admin again, then retry.',
+  }[state];
+  return (
+    <div className="npc-save">
+      <span role="status" data-state={state}>{message}</span>
+      <button type="button" className="primary-button" onClick={() => sync.saveCharacter(id)}
+        disabled={state === 'checking' || state === 'saving'}>
+        <Save size={17} aria-hidden="true" /> Save character
+      </button>
+    </div>
+  );
+}
+
 function AdminPanel({ setView, shared, rivalSync, accountToken, onExpired, expired, reopen }) {
   const [adminMode, setAdminMode] = useState("console");
   const weights = usePlatformDraft(shared, 'outcome', shared.snapshot?.outcome ?? defaultOutcome);
@@ -2336,7 +2367,7 @@ function AdminPanel({ setView, shared, rivalSync, accountToken, onExpired, expir
         <div className="section-heading">
           <span>
             <h2>Non-Player Characters</h2>
-            <p>Adding, editing or removing a rival automatically updates the Arena for everyone. Difficulty changes apply to new matches.</p>
+            <p>Rivals save automatically. Select Save character to save now or confirm your changes. Active matches keep their original opponent.</p>
           </span>
           <button className="primary-button" onClick={addNpc} disabled={rivalSync.disabled || rivalSync.rows.length >= maxRivals}>
             <Plus size={18} />
@@ -2351,9 +2382,9 @@ function AdminPanel({ setView, shared, rivalSync, accountToken, onExpired, expir
               <UnrealAthlete fighter={npc} belt={npc.belt} />
             </div>
             <div className="npc-admin-fields">
-              <label className="npc-field">
+              <label className="npc-field" onFocus={rivalSync.clearConfirmation}>
                 <span>Name</span>
-                <FighterNameInput name={npc.name} nameFilter={shared.nameFilter} maxLength={maxRivalNameLength}
+                <FighterNameInput rival name={npc.name} nameFilter={shared.nameFilter} maxLength={maxRivalNameLength}
                   onSave={name => updateNpc(npc.id, { name: name.trim() })} />
               </label>
               <label className="npc-field">
@@ -2431,6 +2462,7 @@ function AdminPanel({ setView, shared, rivalSync, accountToken, onExpired, expir
                   aria-label="NPC difficulty"
                 />
               </label>
+              <SaveCharacter id={npc.id} sync={rivalSync} />
             </div>
             <button
               className="icon-button npc-delete"
