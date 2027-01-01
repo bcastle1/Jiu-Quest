@@ -64,6 +64,7 @@ try {
     const stage = techniqueStage(page, CARD);
     async function choose(face, rivalFace) {
       await nav('Profile');
+      await page.locator('.athlete-head-section[data-part="face"] > summary').click();
       await page.getByRole('group', { name: 'Face', exact: true }).locator(`button[data-option="${face}"]`).click();
       await page.waitForFunction(value => JSON.parse(localStorage.getItem('jiuquest:v1'))?.fighters?.[0]?.athleteFace === value, face);
       if (rivalFace) {

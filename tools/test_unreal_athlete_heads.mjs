@@ -107,6 +107,16 @@ const group = (name) => page.locator('.athlete-head-picker').getByRole('group', 
 const choice = (name, label) => group(name).getByRole('button', { name: label, exact: true });
 const faceName = (id) => `Face ${ATHLETE_FACES.findIndex(face => face.id === id) + 1}`;
 const faceChoice = (id) => choice('Face', faceName(id));
+async function openProfileChoices() {
+  await nav('Profile');
+  const sections = page.locator('.athlete-head-section');
+  await sections.first().waitFor();
+  assert.deepEqual(await sections.evaluateAll(items => items.map(item => [item.dataset.part, item.open])),
+    [['face', false], ['hair', false]], 'Face and Hair start collapsed on each visit to Profile');
+  for (const part of ['face', 'hair']) {
+    await page.locator(`.athlete-head-section[data-part="${part}"] > summary`).click();
+  }
+}
 const hairOptions = () => group('Hair').getByRole('button').evaluateAll(buttons => buttons.map(button => button.dataset.option));
 const sourceNames = new RegExp(`\\b(?:${ATHLETE_FACES.map(face => face.label).join('|')})\\b`, 'i');
 const colorChoice = (label) => group('Hair color').getByRole('button', { name: `Hair color: ${label}`, exact: true });
@@ -435,7 +445,7 @@ try {
   const stockRoster = { ...savedFighter({}), gusStarterApplied: true };
   const desktop = await open({ viewport: { width: 1440, height: 1000 } }, stockRoster);
   await page.goto(`${base}/?engine=snapshot&stancePlayer=legacy`);
-  await nav('Profile');
+  await openProfileChoices();
   await page.getByRole('heading', { level: 1, name: 'Fighter Creator', exact: true }).waitFor();
   await athleteShows(stageFigure(), PUBLISHED_KEY);
   await checkColorRows();
@@ -508,7 +518,7 @@ try {
   }
   assert.equal(jaws.size, FACIAL_HAIR_STYLES.length, 'every style changes the photographed jaw');
   await page.reload();
-  await nav('Profile');
+  await openProfileChoices();
   assert.deepEqual(await pressed('Facial hair'), ['short-beard']);
   assert.equal(await swatch('Skin Tone', 'Deep').getAttribute('aria-pressed'), 'true');
   await swatch('Skin Tone', 'Light').click();
@@ -540,7 +550,7 @@ try {
   checks.push('Both jacket cuts show hands resting on the hips, open space inside the elbows, and sleeves that follow the jacket color.');
   await faceChoice(PRESET_FACES.at(-1).id).click();
   await page.reload();
-  await nav('Profile');
+  await openProfileChoices();
   assert.deepEqual(await pressed('Face'), [PRESET_FACES.at(-1).id]);
   const chosenPreset = PRESET_FACES.at(-1);
   assert.match(await page.locator('.fighter-look-note').innerText(), chosenPreset.standing ? /standing animations in Training and the Arena/i : /demonstration athletes/i);
@@ -554,7 +564,7 @@ try {
     chosenPreset.standing ? /your face, hair, gi and belt colors/i : /demonstration athletes/i);
   await nav('Arena');
   await page.locator(`.arena-top .fighter-card.has-portrait .mini-portrait img[src^="${presetSrc}"]`).evaluate((image) => image.decode());
-  await nav('Profile');
+  await openProfileChoices();
   await faceChoice('original').click();
   await athleteShows(stageFigure(), PUBLISHED_KEY);
   const start = await painted(stageFigure(), 'published athlete');
@@ -584,7 +594,7 @@ try {
     assert.equal((await savedState()).fighters[0].athleteHair, 'fringe');
   }
   await page.reload();
-  await nav('Profile');
+  await openProfileChoices();
   await athleteShows(stageFigure(), 'dean/fringe/black/none');
   assert.deepEqual(await pressed('Hair'), ['fringe']);
   checks.push('Female profiles offer all 18 hairstyles. Male profiles offer 13, and switching faces replaces all five restricted styles with a saved fringe.');
@@ -611,7 +621,7 @@ try {
   const styledJelena = { ...fields('jelena', '360-waves', 'grey', 'none'), athleteHairStyled: true };
   await checkStandingHair('main', 'lead', styledJelena);
   await capture('desktop-standing-jelena-waves', { element: page.locator('main .unreal-position-still') });
-  await nav('Profile');
+  await openProfileChoices();
   await colorChoice('Original').click();
   await stageFigure().and(page.locator('[data-head="jelena/360-waves/groom"]')).locator('.unreal-athlete-hair').evaluate(image => image.decode());
   await colorChoice('Grey').click();
@@ -699,7 +709,7 @@ try {
   const first = (await savedState()).fighters[0];
   assert.deepEqual([first.look, first.athleteFace, first.athleteHair, first.athleteHairColor, first.athleteBeard, first.giTop, first.giPants], ['unreal', 'dean', 'coily-fade', 'grey', 'stubble', NAVY, BLACK]);
   await page.reload();
-  await nav('Profile');
+  await openProfileChoices();
   await athleteShows(stageFigure(), chosen);
   assert.deepEqual([await pressed('Face'), await pressed('Hair'), await pressed('Hair color'), await pressed('Facial hair')], [['dean'], ['coily-fade'], ['grey'], ['stubble']]);
   assert.equal(await swatch('Gi Pants', BLACK).getAttribute('aria-pressed'), 'true');
@@ -813,7 +823,7 @@ try {
   await checkStandingHair('main', 'other', mobileFighter, mobileRival);
   assert.ok(await fits());
   await capture('phone-standing-celeste-updo', { element: page.locator('main .unreal-position-still') });
-  await nav('Profile');
+  await openProfileChoices();
   await choice('Hair', 'Shaved').click();
   await stageFigure().and(page.locator('.is-ready[data-head="celeste/shaved"]')).waitFor();
   await page.goto(`${base}/?studies=off&stancePlayer=legacy`);
@@ -945,7 +955,7 @@ try {
   blocked = headFile('dean/skin-fade/brown/none');
   const broken = await open({ viewport: { width: 1440, height: 1000 } }, savedFighter(fields('dean', 'skin-fade', 'brown', 'none')));
   await page.goto(`${base}/?engine=snapshot`);
-  await nav('Profile');
+  await openProfileChoices();
   await athleteShows(stageFigure(), deanBase);
   assert.equal(await stageFigure().locator('img.unreal-athlete-head').count(), 0, 'no part of the missing head is painted');
   assert.deepEqual([await pressed('Face'), await pressed('Hair'), await pressed('Hair color')], [['dean'], ['skin-fade'], ['brown']], 'the choice itself is kept');
@@ -962,7 +972,7 @@ try {
   blocked = athleteBaseUrl('dean');
   const noBase = await open({ viewport: { width: 1440, height: 1000 } }, savedFighter(fields('dean', 'skin-fade', 'brown', 'none')));
   await page.goto(`${base}/?engine=snapshot`);
-  await nav('Profile');
+  await openProfileChoices();
   await stageFigure().and(page.locator('.is-ready[data-head="published"]')).waitFor({ timeout: 30000 });
   const standIn = await stageFigure().evaluate((element) => ({
     base: new URL(element.querySelector(':scope > img:not(.unreal-athlete-head)').currentSrc).pathname,
@@ -1016,7 +1026,7 @@ try {
   // ---- A fighter saved before the choices existed is the published athlete ----
   const older = await open({ viewport: { width: 1440, height: 1000 } }, savedFighter({}, { giTop: '#b61f2b' }));
   await page.goto(`${base}/?engine=snapshot`);
-  await nav('Profile');
+  await openProfileChoices();
   await athleteShows(stageFigure(), PUBLISHED_KEY);
   assert.deepEqual([await pressed('Face'), await pressed('Hair'), await pressed('Hair color'), await pressed('Facial hair')], [['original'], ['fringe'], ['black'], ['none']]);
   const red = await painted(stageFigure(), 'older save, red jacket');
@@ -1028,7 +1038,7 @@ try {
   if (fitted) {
     const phone = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, stockRoster);
     await page.goto(`${base}/?engine=snapshot`);
-    await nav('Profile');
+    await openProfileChoices();
     for (const face of fittedFaces) {
       await faceChoice(face.id).tap();
       await athleteShows(stageFigure(), defaultPresetKey(face));
@@ -1049,7 +1059,7 @@ try {
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 700 }]) {
     const phone = await open({ viewport, isMobile: true, hasTouch: true }, savedFighter(fields('dean', 'skin-fade', 'brown', 'none')));
     await page.goto(`${base}/?engine=snapshot`);
-    await nav('Profile');
+    await openProfileChoices();
     await athleteShows(stageFigure(), 'dean/skin-fade/brown/none');
     const picker = page.locator('.athlete-head-picker');
     await picker.scrollIntoViewIfNeeded();
@@ -1072,7 +1082,7 @@ try {
     const hairSummary = picker.locator('.athlete-head-section[data-part="hair"] > summary');
     const grids = async () => Promise.all(['face', 'hair'].map(part =>
       picker.locator(`.athlete-head-section[data-part="${part}"] .athlete-head-options`).isVisible()));
-    assert.deepEqual(await grids(), [true, true], 'both picture grids start open');
+    assert.deepEqual(await grids(), [true, true], 'choosing a haircut keeps the expanded grids open');
     await faceSummary.tap();
     assert.deepEqual(await grids(), [false, true], 'closing Face leaves Hair open');
     await hairSummary.tap();
@@ -1122,7 +1132,7 @@ try {
     await capture(`phone-${viewport.width}-arena`, { fullPage: false });
     await phone.close();
   }
-  checks.push('At 390 and 320 pixels the Face and Hair sections open and close independently and retain the selected pictures.');
+  checks.push('Face and Hair start collapsed on every Profile visit. At 390 and 320 pixels they open independently and retain the selected pictures.');
   checks.push('At 390 and 320 pixels every head button is at least 44 pixels each way and on screen, a tap changes the athlete and the head preview beside hair color and beard, the hair colors keep one line, the Arena scoreboard shows the portrait above the name, and nothing scrolls sideways.');
 
   // ---- Windows between a phone and a desktop ----

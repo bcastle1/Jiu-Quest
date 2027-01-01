@@ -1554,7 +1554,7 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
         </div>
 
         <p className="fighter-look-note">{athleteLookNote(face, fighter)}</p>
-        <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} />
+        <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} startCollapsed />
         <AthleteSkinPicker fighter={fighter} onChange={updateFighter} />
 
         <div className="form-grid athlete-form">
