@@ -61,6 +61,8 @@ async function run(mobile) {
   const press = name => click(button(name));
   const go = name => click(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }));
   const inView = async selectors => {
+    assert.ok(await page.evaluate(() => !window.scrollY && document.documentElement.scrollHeight <= innerHeight + 1),
+      'the Arena stays on one screen');
     const outside = await page.evaluate(({ selectors, mobile }) => {
       const bottom = mobile ? document.querySelector('.bottom-nav').getBoundingClientRect().top : innerHeight;
       return selectors.filter(selector => {
@@ -160,6 +162,9 @@ async function run(mobile) {
     await page.locator('.combat-moves button:enabled').first().waitFor();
     assert.deepEqual(await plays(), [], 'Mute persists after reload');
     await inView(['.arena-top', '.combat-group button:enabled']);
+    await press('Match setup');
+    await inView(['.arena-top', '.arena-mode-options', '.arena-win-preview']);
+    await press('Show moves');
     assert.equal(await button('Exchange history').count(), 0);
     assert.equal(await page.locator('.sequence-panel').count(), 0);
     await click(page.locator('.combat-moves button[data-move-id="hip-toss"]'));
