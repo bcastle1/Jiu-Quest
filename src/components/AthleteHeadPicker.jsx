@@ -12,13 +12,13 @@ import { FACIAL_HAIR_STYLES, selectedFacialHair } from '../unreal/facialHair.js'
 import './AthleteHeadPicker.css';
 
 // A row of buttons with a small picture each: the faces, or the hairstyles.
-function PictureChoice({ label, part, options, value, thumb, onChoose, face, children }) {
+function PictureChoice({ label, part, options, value, thumb, onChoose, face, startCollapsed, children }) {
   const filterId = useId();
   const crown = face && shavedCrownFace(`${face}/shaved`);
   const selected = options.find(option => option.id === value);
   const preview = selected && thumb(selected.id);
   return (
-    <details className="athlete-head-section" data-part={part} open>
+    <details className="athlete-head-section" data-part={part} open={!startCollapsed}>
       <summary>
         <span className="athlete-head-label">{label}</span>
         {preview && <img className="head-choice-preview" src={preview} width="34" height="34" alt=""
@@ -65,7 +65,7 @@ function PictureChoice({ label, part, options, value, thumb, onChoose, face, chi
 // Hair row previews each cut on the selected face.
 //
 // Use the same portrait as the main stage to preview facial hair and color.
-export default function AthleteHeadPicker({ fighter, belt = 'white', onChange }) {
+export default function AthleteHeadPicker({ fighter, belt = 'white', onChange, startCollapsed = false }) {
   const head = athleteHeadOf(fighter);
   const face = athleteFace(head.face);
   const noteId = useId();
@@ -87,7 +87,7 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
       onChange(athleteHeadFields({ ...fighter, athleteFace: id }));
     }
   };
-  const facePicker = <PictureChoice label="Face" part="face" options={ATHLETE_FACES} value={head.face} onChoose={choose} thumb={athleteHeadThumb} />;
+  const facePicker = <PictureChoice label="Face" part="face" startCollapsed={startCollapsed} options={ATHLETE_FACES} value={head.face} onChoose={choose} thumb={athleteHeadThumb} />;
   if (face.portrait && !face.front) return <div className="athlete-head-picker">{facePicker}</div>;
   // A shaved head without a beard has no hair to color. The color can still be
   // chosen: it is kept and shows as soon as there is hair or a beard.
@@ -100,7 +100,7 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
   return (
     <div className="athlete-head-picker">
       {facePicker}
-      <PictureChoice label="Hair" part="hair" face={head.face} options={athleteHairsForFace(face.id)} value={hair} onChoose={choose} thumb={(id) => athleteHairThumb(head.face, id)}>
+      <PictureChoice label="Hair" part="hair" startCollapsed={startCollapsed} face={head.face} options={athleteHairsForFace(face.id)} value={hair} onChoose={choose} thumb={(id) => athleteHairThumb(head.face, id)}>
         {canUsePresetHair(face) && !authored && (
           <button type="button" className="secondary-button native-hair-reset" onClick={() => onChange({ athleteHairStyled: false })}>
             Restore original hairstyle
