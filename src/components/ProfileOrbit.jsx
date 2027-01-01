@@ -46,7 +46,7 @@ export default function ProfileOrbit({ fighter, beltStatus }) {
       const { profileCapture } = await import('../unreal/profileCapture.js');
       const studio = baked ? null : await import('../unreal/profileStudio.js');
       if (signal.aborted) return;
-      const layers = studio && await studio.profileStudio(fighter, look, frontArtwork(fighter, picture).load, signal);
+      const layers = studio && await studio.profileStudio(fighter, look, frontArtwork(fighter, picture).load, signal, picture.hair?.url);
       if (signal.aborted) return;
       return profileCapture(surface, view.current, signal, unavailable, layers);
     }

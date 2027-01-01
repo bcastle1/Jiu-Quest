@@ -11,6 +11,7 @@ import crowns from '../src/unreal/profileCrowns.json' with { type: 'json' };
 import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import groomTones from '../src/unreal/profileGroomTones.json' with { type: 'json' };
 import nativeTakes from '../src/unreal/profileNative.json' with { type: 'json' };
+import { measurePortraitShine, matchPortraitShine } from '../src/unreal/profileHighlights.js';
 import { shadeProfileHair } from '../src/unreal/profileHair.js';
 import hairTones from '../src/unreal/profileHairTones.json' with { type: 'json' };
 import { profileAsset } from '../src/unreal/profileMedia.js';
@@ -229,4 +230,51 @@ test('each transferable cut uses the original portrait palette, including detail
   const dim = new Uint8ClampedArray([8, 8, 8, 255, 11, 11, 11, 255]);
   shadeProfileHair(dim, groomTones['360-waves'].knots, 'blond');
   assert.ok(dim[0] < dim[4], 'subpixel shadow levels survive transfer to light hair');
+});
+
+function hairPatch(reverse = false) {
+  const pixels = new Uint8ClampedArray(32 * 24 * 4);
+  for (let i = 0; i < pixels.length; i += 4) {
+    const x = (i / 4) % 32, y = Math.floor(i / 128);
+    const position = reverse ? 31 - x : x;
+    const v = 18 + position * 4 + (position * 19 + y * 13) % 55;
+    pixels.set([v + 14, v, v - 12, y === 0 ? 0 : y === 23 ? x * 8 : 255], i);
+  }
+  return pixels;
+}
+
+test('the chosen portrait guides shine while the camera keeps the strand edges and color', () => {
+  const reference = hairPatch();
+  const target = measurePortraitShine(reference, 32, true);
+  const view = hairPatch(true);
+  const before = measurePortraitShine(view, 32);
+  const scores = new Uint16Array(32 * 24);
+  matchPortraitShine(view, 32, target, scores);
+  const after = measurePortraitShine(view, 32);
+  assert.ok(Math.abs(after.x - target.x) < Math.abs(before.x - target.x) / 2);
+  assert.ok(Math.abs(after.mid + after.span - target.mid - target.span) <= 2);
+  const original = hairPatch(true);
+  for (let i = 0; i < view.length; i += 4) {
+    assert.equal(view[i + 3], original[i + 3]);
+    if (!view[i + 3]) assert.deepEqual(view.slice(i, i + 3), original.slice(i, i + 3));
+    else assert.ok(view[i] > view[i + 1] && view[i + 1] > view[i + 2]);
+  }
+  // Crossing the seam must not depend on the previous frame's scores.
+  matchPortraitShine(hairPatch(), 32, target, scores);
+  matchPortraitShine(original, 32, target, scores);
+  assert.deepEqual(original, view);
+  assert.deepEqual(reference, hairPatch());
+});
+
+test('a missing, sparse or flat swatch leaves the original Unreal shading intact', () => {
+  const target = measurePortraitShine(hairPatch(), 32);
+  const view = hairPatch(true);
+  matchPortraitShine(view, 32, null);
+  assert.deepEqual(view, hairPatch(true));
+  for (const blank of [new Uint8ClampedArray(256), new Uint8ClampedArray(256).fill(255), hairPatch().slice(128, 256)]) {
+    const before = blank.slice();
+    assert.equal(measurePortraitShine(blank, 32), null);
+    matchPortraitShine(blank, 32, target, new Uint16Array(blank.length / 4));
+    assert.deepEqual(blank, before);
+  }
 });

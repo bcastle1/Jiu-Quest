@@ -4,6 +4,7 @@
 import { emblemAssets, patchEdge } from './athlete.js';
 import { hasFeminineBody } from './athleteBody.js';
 import crowns from './profileCrowns.json' with { type: 'json' };
+import { matchPortraitShine, measurePortraitShine } from './profileHighlights.js';
 import { shadeProfileHair } from './profileHair.js';
 import groomTones from './profileGroomTones.json' with { type: 'json' };
 import { portraitSkin, portraitFeatures } from './portraitSkin.js';
@@ -184,6 +185,7 @@ function paintHair(ctx, brush, set, look, shot) {
   let first = 3;
   while (first < data.length && data[first] < 24) first += 4;
   shadeProfileHair(data, knots, look.color);
+  matchPortraitShine(data, width, look.shine, look.scores);
   brush.putImageData(image, 0, 0);
   fitHair(ctx, brush.canvas, crowns[source][shot.name], crowns[look.id][shot.name],
     Math.floor(first / (width * 4)), shot.pitch);
@@ -350,20 +352,31 @@ function fittedGi(ctx, source, crop, angle) {
   return ctx;
 }
 
-export async function profileStudio(fighter, look, artwork, signal) {
+async function portraitShine(url, dyed, signal) {
+  const source = await image(url, signal);
+  const ctx = buffer(source.naturalWidth, source.naturalHeight);
+  ctx.drawImage(source, 0, 0);
+  const pixels = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+  return measurePortraitShine(pixels.data, pixels.width, dyed);
+}
+
+export async function profileStudio(fighter, look, artwork, signal, hairUrl) {
   const { id, face, hair, beard, jacket, pants, belt, stripes, emblem, capturedHead } = look;
-  const [photo, badge] = await Promise.all([
+  const [photo, badge, shine] = await Promise.all([
     artwork(), emblem !== 'none' && image(emblemAssets[emblem], signal),
+    hairUrl && !look.nativeTake && !look.baseTake && !capturedHead
+      ? portraitShine(hairUrl, Boolean(look.color), signal).catch(() => null) : null,
   ]);
   signal.throwIfAborted();
   const colors = {
     jacket: rgb(jacket), pants: rgb(pants), belt: rgb(belt), stripes,
     skin: wrist(photo), badge: badgePixels(badge, jacket),
   };
-  const options = { ...look, transform: portraitSkin(fighter) };
   const plate = buffer(1, 1440);
   const portrait = look.nativeTake || look.baseTake ? buffer(260, 280) : buffer(416, 448);
   const brush = buffer(416, 448);
+  const scores = shine && new Uint16Array(brush.canvas.width * brush.canvas.height);
+  const options = { ...look, shine, scores, transform: portraitSkin(fighter) };
   const fitted = hasFeminineBody(id) ? buffer(1, 1440) : null;
   const cache = new Map();
   function sheet(key, group, style) {
