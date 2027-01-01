@@ -429,10 +429,10 @@ export default function CombatArenaView({
         <div>
           <h1>Grappling arena</h1>
           <p className={beltStatus.ready ? 'promotion-goal' : undefined}>{matchGoal}</p>
-          {canChoose && (
+          {(canChoose || isFinished) && (
             <button type="button" className="ghost-button arena-settings" aria-expanded={setupOpen}
               onClick={() => { setSetupOpen(value => !value); setExpanded(false); }}>
-              {setupOpen ? 'Show moves' : 'Match setup'}
+              {setupOpen ? (isFinished ? 'Show result' : 'Show moves') : 'Match setup'}
             </button>
           )}
         </div>

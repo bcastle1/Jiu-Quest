@@ -903,37 +903,39 @@
   .combat-grid .victory-controls button:not([aria-pressed]) { font-size: 0; gap: 0; width: 44px; }
   .combat-grid .victory-controls button svg { width: 18px; height: 18px; }
 }
+.app-shell.jq-game .combat-grid[data-phase="finished"] .arena-outcome > small:last-of-type { display: none; }
+.app-shell.jq-game .combat-grid[data-phase="finished"] .arena-outcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin: .2rem;
+  padding: .3rem .4rem;
+}
+.app-shell.jq-game .combat-grid[data-phase="finished"] .arena-earned-points {
+  grid-area: 1 / 2 / 3;
+  max-width: 7rem;
+  align-self: center;
+  font-size: .84rem;
+  line-height: 1.2;
+  padding: .25rem;
+}
+@media (min-width: 761px) {
+  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-outcome > span { font-size: 1.4rem; }
+}
 @media (max-width: 760px) {
-  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-outcome > small:last-of-type { display: none; }
-  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-outcome {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    margin: .2rem;
-    padding: .3rem .4rem;
-  }
-  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-earned-points {
-    grid-area: 1 / 2 / 3;
-    max-width: 7rem;
-    align-self: center;
-    font-size: .84rem;
-    line-height: 1.2;
-    padding: .25rem;
-  }
   .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-outcome > span svg { display: none; }
   .app-shell.jq-game .combat-grid .mat-window-header { padding: .2rem .35rem; }
   .app-shell.jq-game .combat-grid .arena-outcome > span { font-size: 1.15rem; }
   .app-shell.jq-game .combat-grid .arena-outcome > small { font-size: .85rem; }
-}
-/* Once the match starts, give the space used by setup to the available moves. */
-@media (max-width: 760px) {
+  /* On phones, let moves and rematch options share the space below the score. */
   .app-shell.jq-game .arena-page-heading:has(.arena-settings) > div :is(h1,p) { display: none; }
   .app-shell.jq-game .arena-page-heading .arena-settings { display: inline-flex; padding: .4rem; min-height: 44px; }
   .app-shell.jq-game .combat-grid[data-phase="selecting"][data-setup="false"] :is(.stance-picker,.arena-win-preview) { display: none; }
   .app-shell.jq-game .combat-grid[data-phase="selecting"][data-setup="true"] .move-command > :not(.arena-mode) { display: none; }
   .app-shell.jq-game .combat-grid[data-phase="selecting"][data-setup="true"] .move-command { align-self: start; }
   .app-shell.jq-game .combat-grid[data-phase="selecting"][data-setup="false"] .move-command .arena-mode:has(.arena-mode-options) { display: none; }
+  .app-shell.jq-game .combat-grid[data-phase="finished"][data-setup="false"] .move-command { display: none; }
+  .app-shell.jq-game .combat-grid[data-phase="finished"][data-setup="true"] .mat-window { display: none; }
 }
 @media (max-width: 760px) and (max-height: 805px) {
-  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-panel { display: flex; flex-direction: column; }
-  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-win-preview { order: 1; }
+  .app-shell.jq-game .combat-grid[data-phase="finished"][data-setup="false"] .arena-win-preview { display: none; }
 }

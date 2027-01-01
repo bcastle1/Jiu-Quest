@@ -102,6 +102,16 @@ async function run(mobile) {
     assert.deepEqual(await outcome.locator('.arena-submission dd').allTextContents(), details);
     assert.equal(await page.locator('.sequence-panel').count(), 0, 'the result is shown once on the mat');
     if (finished) {
+      assert.ok(await page.evaluate(phone => {
+        const bottom = phone ? document.querySelector('.bottom-nav').getBoundingClientRect().top : innerHeight;
+        const start = document.querySelector('.combat-actions .primary-button').getBoundingClientRect();
+        return scrollY === 0 && document.documentElement.scrollHeight <= innerHeight + 1 && start.bottom <= bottom;
+      }, mobile), 'the winner and rematch fit without scrolling');
+      if (mobile) {
+        await press(button('Match setup'));
+        await page.locator('.arena-mode-options').waitFor();
+        await press(button('Show result'));
+      }
       assert.equal(await page.locator('.victory-name').textContent(), after);
       assert.equal(await page.locator('.arena-victory').getAttribute('data-announcement'),
         after + ' wins by submission with a straight arm lock.');
