@@ -254,7 +254,9 @@ test('every technique\'s fighter clip can be seen: Training lists it, or the pla
   assert.match(app, /const beltMoves = trainingMoves\.filter\(move => move\.belt === selectedBelt\);/);
   assert.match(app, /const trainingBelts = BELTS\.filter\(belt => trainingMoves\.some\(move => move\.belt === belt\)\);/);
   assert.match(app, /\{trainingBelts\.map\(\(belt\) => \(/);
-  assert.match(app, /const techniqueGroups = groupTechniques\(beltMoves, blueBeltPositionGroups\);/);
+  assert.match(app, /const \[unwatchedOnly, setUnwatchedOnly\] = useState\(false\);/);
+  assert.match(app, /const listedMoves = unwatchedOnly \? unwatched : beltMoves;/);
+  assert.match(app, /groupTechniques\(listedMoves, blueBeltPositionGroups\)/);
   assert.match(app, /\{group\.moves\.map\(\(move\) => \{/);
   const moveClick = app.match(/\bmove-row\b[^>]*onClick=\{\(\)\s*=>\s*\{([^}]*)\}/)?.[1];
   assert.ok(moveClick, 'Training technique rows have a click handler');
