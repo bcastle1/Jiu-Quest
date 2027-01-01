@@ -353,11 +353,11 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             </button>
           )}
           {film && clip.viewer && (
-            <button type="button" className="unreal-clip-full-view" aria-haspopup="dialog"
+            <button type="button" className="unreal-clip-full-view" aria-label="Full 3D · Unreal 5.9" aria-haspopup="dialog"
               onClick={event => confirmDownload(event, 'confirm-full')}
               title={`The first download is about ${clip.viewerMB} MB. Confirm to open ${title} in a new tab.`}
             >
-              Full 3D · Unreal 5.9 <span aria-hidden="true">~{clip.viewerMB} MB ↗</span>
+              Full 3D<span className="clip-viewer-engine"> · Unreal 5.9</span> <span aria-hidden="true">~{clip.viewerMB} MB ↗</span>
             </button>
           )}
           {views.length > 1 && (
