@@ -1,5 +1,6 @@
 // Run locally or set JIUQUEST_PREVIEW_URL. No account requests leave the browser.
 import assert from 'node:assert/strict';
+import { activeFighterId } from './active_fighter.mjs';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -122,7 +123,7 @@ async function run(address, width) {
     await page.locator('.dashboard-kicker bdi').filter({ hasText: username }).waitFor();
     assert.equal(await token(), account.token);
     assert.equal(await form.count(), 0);
-    assert.equal(await page.locator('.fighter-select select').inputValue(), active.id);
+    assert.equal(await activeFighterId(page), active.id);
     assert.equal(await page.locator('.fighter-select strong').textContent(), username);
     assert.equal(await page.locator('.fighter-slot.selected strong').textContent(), username);
     assert.deepEqual(await page.locator('.fighter-slot:not(.create) strong').allTextContents(),

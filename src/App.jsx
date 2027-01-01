@@ -123,6 +123,7 @@ import { classicFacialHair } from './unreal/facialHair.js';
 import { athleteFace } from './unreal/athleteHeadOptions.js';
 import unrealStancePictures from './unreal/stancePictures.data.js';
 import StanceCard from './components/StanceCard.jsx';
+import RosterPicker from './components/RosterPicker.jsx';
 import { useStancePortraits } from './components/useStancePortraits.js';
 import { standingMediaUrl } from './unreal/standingMedia.js';
 import { stanceCopy } from './unreal/stances.js';
@@ -968,7 +969,6 @@ function App({ account }) {
         clearRename={() => setFighterRename(null)}
         fighter={fighter}
         fighters={roster}
-        selectedId={store.selectedFighterId}
         selectFighter={selectFighter}
         beltStatus={beltStatus}
         musicOn={musicOn}
@@ -1211,7 +1211,6 @@ function Header({
   clearRename,
   fighter,
   fighters,
-  selectedId,
   selectFighter,
   beltStatus,
   musicOn,
@@ -1267,31 +1266,20 @@ function Header({
         <span className="brand-sigil" aria-hidden="true" />
         <span>Jiu<span className="brand-accent">Quest</span></span>
       </button>
-      <label className="fighter-select">
-        <MiniPortrait fighter={fighter} beltStatus={beltStatus} />
-        <span>
+      <RosterPicker fighters={fighters} selected={fighter} onChange={selectFighter}>
+        <span id="active-fighter-summary">
           <strong>{fighter.name}</strong>
           <small className="active-rank" title={rankLabel(beltStatus)}>
-            {beltStatus.stripes > 0 ? <>
-              <span className="rank-belt-name">{beltLabels[beltStatus.belt]} · </span>
-              <span className="rank-belt-mark" aria-hidden="true" style={{ "--belt-color": beltColors[beltStatus.belt] }} />
-              {stripeLabel(beltStatus.stripes)}
-            </> : beltLabels[beltStatus.belt]}
+            <span className={beltStatus.stripes ? 'rank-belt-name' : 'rank-text'}>
+              {beltLabels[beltStatus.belt]}{beltStatus.stripes > 0 && ' · '}
+            </span>
+            <span className="rank-belt-mark" aria-hidden="true" style={{ "--belt-color": beltColors[beltStatus.belt] }}>
+              {Array.from({ length: beltStatus.stripes }, (_, index) => <i key={index} />)}
+            </span>
+            <span className="rank-text">{stripeLabel(beltStatus.stripes)}</span>
           </small>
         </span>
-        <select
-          aria-label="Active fighter"
-          value={selectedId}
-          onChange={(event) => selectFighter(event.target.value)}
-        >
-          {fighters.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <ChevronDown size={18} />
-      </label>
+      </RosterPicker>
       {account.enabled && <PlayerAccount account={account} Modal={Modal}
         fighterRename={fighterRename} clearRename={clearRename} />}
       <button className={`music-toggle ${musicOn ? "active" : ""}`} aria-label={musicWaiting ? "Play music" : musicOn ? "Turn music off" : "Turn music on"} aria-pressed={musicOn} onClick={toggleMusic}>

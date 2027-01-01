@@ -56,11 +56,10 @@
 
 @media (max-width: 420px) {
   .app-shell.jq-game .topbar:has(> .player-account-actions) > .fighter-select {
-    grid-template-columns: minmax(0, 1fr) auto;
     gap: 3px;
     padding-inline: 5px;
   }
-  .app-shell.jq-game .topbar:has(> .player-account-actions) > .fighter-select .mini-portrait { display: none; }
+  .app-shell.jq-game .topbar:has(> .player-account-actions) > .fighter-select .roster-picture { width: 25px; }
 }
 
 @media (max-width: 359px) {
@@ -68,6 +67,7 @@
   .app-shell.jq-game .player-account-actions { gap: 3px; }
   .app-shell.jq-game .topbar:has(> .player-account-actions) > .fighter-select { gap: 1px; padding-inline: 3px; }
   .app-shell.jq-game .topbar:has(> .player-account-actions) > .fighter-select > svg { width: 14px; }
+  .app-shell.jq-game .topbar:has(.player-account-actions button + button) > .fighter-select > svg { display: none; }
   .app-shell.jq-game .topbar:has(> .player-account-actions) > .fighter-select small { font-size: 11px; }
 }
 

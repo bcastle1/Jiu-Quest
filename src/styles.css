@@ -187,11 +187,6 @@ code {
   white-space: nowrap;
 }
 
-.fighter-select select {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-}
 
 .music-toggle,
 .ghost-button,
@@ -5649,11 +5644,6 @@ textarea:focus {
   gap: 0.65rem;
 }
 
-.fighter-select .mini-portrait {
-  width: 2.4rem;
-  height: 2.4rem;
-  border-radius: 50%;
-}
 
 .fighter-select small {
   font-size: 0.72rem;
@@ -6782,13 +6772,6 @@ main {
     grid-column: 2;
   }
 
-  .fighter-select .mini-portrait {
-    display: none;
-  }
-
-  .fighter-select {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
 
   .music-toggle {
     grid-column: 1;

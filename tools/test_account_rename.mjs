@@ -1,6 +1,7 @@
 // Run node tools/test_account_rename.mjs locally, or set JIUQUEST_PREVIEW_URL to a release.
 // Both runs use a fresh session and a versioned in-memory account. No writes reach a server.
 import assert from 'node:assert/strict';
+import { activeFighterId, chooseFighter, fighterNames } from './active_fighter.mjs';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -108,9 +109,8 @@ async function run(page, address) {
   }
   async function checkRoster(name) {
     assert.equal(await page.locator('.fighter-select strong').textContent(), name);
-    const roster = page.getByLabel('Active fighter', { exact: true });
-    assert.equal(await roster.inputValue(), 'active');
-    assert.deepEqual(await roster.locator('option').allTextContents(), [name, 'Other Star', 'Gus']);
+    assert.equal(await activeFighterId(page), 'active');
+    assert.deepEqual(await fighterNames(page), [name, 'Other Star', 'Gus']);
   }
   const nameInput = page.locator('.athlete-form').getByRole('textbox', { name: 'Name', exact: true });
   async function checkProfile(name) {
@@ -257,8 +257,7 @@ async function run(page, address) {
 
   // Matching an existing login on another fighter needs only a roster save.
   const beforeMatch = profileRequests;
-  const roster = page.getByLabel('Active fighter', { exact: true });
-  await roster.selectOption('other');
+  await chooseFighter(page, 'other');
   assert.equal(await nameInput.inputValue(), 'Other Star');
   await nameInput.fill(renamed);
   await nameInput.blur();
@@ -270,8 +269,8 @@ async function run(page, address) {
   assert.equal(account.progress.fighters[1].name, renamed);
   await page.reload({ waitUntil: 'domcontentloaded' });
   assert.equal(await page.locator('.dashboard-kicker bdi').textContent(), renamed);
-  assert.equal(await roster.inputValue(), 'other');
-  assert.deepEqual(await roster.locator('option').allTextContents(), [renamed, renamed, 'Gus']);
+  assert.equal(await activeFighterId(page), 'other');
+  assert.deepEqual(await fighterNames(page), [renamed, renamed, 'Gus']);
   assert.equal(account.progress.fighters[1].progress['hip-toss'], 17);
   assert.deepEqual(errors, []);
   console.log(page.viewportSize().width, 'Account and Profile rename passed, including cancel, rejection, active match, privacy and reload.');

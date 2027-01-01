@@ -1,5 +1,6 @@
 // Run with Node locally or set JIUQUEST_PREVIEW_URL. Player traffic stays in memory.
 import assert from 'node:assert/strict';
+import { activeFighterId } from './active_fighter.mjs';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -75,7 +76,7 @@ async function run(page, address, importGuest = false) {
   }, { ...(importGuest && guest), adminSettings: { music: { enabled: false } } });
   async function checkActive(name, id) {
     await page.locator('.dashboard-kicker bdi').filter({ hasText: account.user.username }).waitFor();
-    assert.equal(await page.getByLabel('Active fighter', { exact: true }).inputValue(), id);
+    assert.equal(await activeFighterId(page), id);
     assert.equal(await page.locator('.fighter-select strong').textContent(), name);
     assert.equal(await page.locator('.fighter-slot.selected strong').textContent(), name);
     assert.equal(await page.getByRole('dialog').count(), 0);

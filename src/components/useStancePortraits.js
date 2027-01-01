@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { UNREAL_STANCES } from '../unreal/stances.js';
 import { studyLook } from '../unreal/studyCast.js';
 
-// Keep a small number of finished rival pictures for reopening the menu.
+// Keep a small number of finished portraits for reopening the menu.
 // Each mounted card owns and revokes its own URL.
-const recentRivals = new Map();
-let rivalQueue = Promise.resolve();
+const recentPortraits = new Map();
+let portraitQueue = Promise.resolve();
 
 // Profile, Arena and Admin use the same appearance key. Changing stance reuses
 // the five stills, while changing the wardrobe cancels the previous render.
@@ -28,14 +28,14 @@ export function useStancePortraits(fighter, rank, side = 'fighter', onlyId) {
     async function render() {
       try {
         if (signal.aborted) return;
-        if (onlyId && recentRivals.has(key)) return show(recentRivals.get(key));
+        if (onlyId && recentPortraits.has(key)) return show(recentPortraits.get(key));
         const { renderStancePortraits } = await import('../unreal/studyPlayer.js');
         if (signal.aborted) return;
         const frames = await renderStancePortraits(look, signal, onlyId);
         if (signal.aborted) return;
         if (onlyId) {
-          recentRivals.set(key, frames);
-          if (recentRivals.size > 16) recentRivals.delete(recentRivals.keys().next().value);
+          recentPortraits.set(key, frames);
+          if (recentPortraits.size > 16) recentPortraits.delete(recentPortraits.keys().next().value);
         }
         show(frames);
       } catch {
@@ -45,10 +45,10 @@ export function useStancePortraits(fighter, rank, side = 'fighter', onlyId) {
       }
     }
     let timer;
-    if (onlyId && recentRivals.has(key)) show(recentRivals.get(key));
+    if (onlyId && recentPortraits.has(key)) show(recentPortraits.get(key));
     else timer = setTimeout(() => {
       // Leave GPU contexts available for the active match on phones.
-      if (onlyId) rivalQueue = rivalQueue.then(render);
+      if (onlyId) portraitQueue = portraitQueue.then(render);
       else render();
     }, 120);
     return () => {

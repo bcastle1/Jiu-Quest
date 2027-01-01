@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
+import { getBeltStatus } from '../beltProgress.js';
 import { beltLabels } from '../data/curriculum.js';
 import { findStance } from '../unreal/stances.js';
 import { standingMediaUrl } from '../unreal/standingMedia.js';
 import StanceCard from './StanceCard.jsx';
 import { useStancePortraits } from './useStancePortraits.js';
 
-function OpponentPicture({ npc, lazy }) {
+function RosterEntry({ fighter, side, lazy, summaryId, children }) {
   const frame = useRef(null);
   const [visible, setVisible] = useState(!lazy || typeof IntersectionObserver === 'undefined');
   useEffect(() => {
@@ -17,33 +18,41 @@ function OpponentPicture({ npc, lazy }) {
     observer.observe(frame.current);
     return () => observer.disconnect();
   }, [lazy]);
-  const stance = findStance(npc.stance);
-  const pictures = useStancePortraits(visible ? npc : null, npc, 'opponent', stance.id);
+  const stance = findStance(fighter.stance);
+  const rank = side === 'opponent' ? fighter : getBeltStatus(fighter);
+  const pictures = useStancePortraits(visible ? fighter : null, rank, side, stance.id);
   return (
-    <span className="opponent-picture" ref={frame} data-stance={stance.id} aria-hidden="true">
-      {visible && <StanceCard stance={stance.stance} src={standingMediaUrl(stance.picture)}
-        rank={npc} portrait={pictures?.[stance.stance]} />}
-    </span>
+    <>
+      <span className="roster-picture" ref={frame} data-stance={stance.id} aria-hidden="true">
+        {visible && <StanceCard stance={stance.stance} src={standingMediaUrl(stance.picture)}
+          rank={rank} portrait={pictures?.[stance.stance]} />}
+      </span>
+      {children ?? (
+        <span className="roster-name" id={summaryId}>
+          <bdi>{fighter.name}</bdi>
+          <small>{beltLabels[rank.belt] ?? rank.belt}
+            {side === 'fighter' && rank.stripes > 0 && ` · ${rank.stripes} ${rank.stripes === 1 ? 'stripe' : 'stripes'}`}
+          </small>
+        </span>
+      )}
+    </>
   );
 }
 
-function OpponentName({ npc, id }) {
-  return (
-    <span className="opponent-name" id={id}>
-      <bdi>{npc.name}</bdi>
-      <small>{beltLabels[npc.belt] ?? npc.belt}</small>
-    </span>
-  );
-}
-
-export default function OpponentPicker({ opponents, selected, onChange }) {
+export default function RosterPicker({ fighters, selected, onChange, side = 'fighter', children }) {
+  const opponent = side === 'opponent';
+  const id = opponent ? 'arena-opponent' : 'active-fighter';
+  const listId = opponent ? 'arena-opponents' : 'active-fighters';
+  const summaryId = id + '-summary';
+  const dataId = opponent ? 'data-opponent-id' : 'data-fighter-id';
   const trigger = useRef(null);
   const menu = useRef(null);
   const search = useRef({ text: '', time: 0 });
   const [highlight, setHighlight] = useState(null);
   const open = highlight !== null;
-  const active = opponents.find(npc => npc.id === highlight) ?? selected;
-  const optionId = npc => 'arena-rival-' + npc.id;
+  const active = fighters.find(fighter => fighter.id === highlight) ?? selected;
+  const optionId = index => listId + '-' + index;
+  const activeIndex = fighters.indexOf(active);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -51,6 +60,12 @@ export default function OpponentPicker({ opponents, selected, onChange }) {
     const position = event => {
       if (event?.target === list) return;
       const rect = trigger.current.getBoundingClientRect();
+      // The header menu is wider than the fighter control on small phones.
+      if (!opponent) {
+        const width = list.offsetWidth;
+        const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+        list.style.left = (left - list.offsetParent.getBoundingClientRect().left) + 'px';
+      }
       const below = window.innerHeight - rect.bottom;
       const above = rect.top > below && below < Math.min(list.scrollHeight + 16, 340);
       list.classList.toggle('above', above);
@@ -59,7 +74,7 @@ export default function OpponentPicker({ opponents, selected, onChange }) {
     const dismiss = event => {
       const button = trigger.current;
       if (button && !button.contains(event.target) && !list.contains(event.target)
-        && !event.target.closest('label[for="arena-opponent"]')) setHighlight(null);
+        && !event.target.closest('label[for="' + id + '"]')) setHighlight(null);
     };
     position();
     window.addEventListener('resize', position);
@@ -72,22 +87,22 @@ export default function OpponentPicker({ opponents, selected, onChange }) {
       document.removeEventListener('pointerdown', dismiss);
       document.removeEventListener('focusin', dismiss);
     };
-  }, [open]);
+  }, [open, id, opponent]);
 
   useLayoutEffect(() => {
     if (!open) return;
     const list = menu.current;
-    const row = document.getElementById(optionId(active));
+    const row = document.getElementById(optionId(activeIndex));
     if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
     else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) {
       list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
     }
-  }, [open, active.id]);
+  }, [open, activeIndex]);
 
-  function choose(npc) {
+  function choose(fighter) {
     setHighlight(null);
     trigger.current.focus({ preventScroll: true });
-    if (npc.id !== selected.id) onChange(npc.id);
+    if (fighter.id !== selected.id) onChange(fighter.id);
   }
 
   function handleKey(event) {
@@ -101,48 +116,47 @@ export default function OpponentPicker({ opponents, selected, onChange }) {
       if (open) choose(active);
       else setHighlight(selected.id);
     } else if (key === 'Home' || key === 'End') {
-      setHighlight((key === 'Home' ? opponents[0] : opponents.at(-1)).id);
+      setHighlight((key === 'Home' ? fighters[0] : fighters.at(-1)).id);
     } else if (key === 'ArrowDown' || key === 'ArrowUp') {
-      const index = opponents.indexOf(active) + (key === 'ArrowDown' ? 1 : -1);
-      setHighlight(opponents[Math.max(0, Math.min(index, opponents.length - 1))].id);
+      const index = activeIndex + (key === 'ArrowDown' ? 1 : -1);
+      setHighlight(fighters[Math.max(0, Math.min(index, fighters.length - 1))].id);
     } else if (key.length === 1 && !event.altKey) {
       const now = Date.now();
       const text = (now - search.current.time < 700 ? search.current.text : '') + key.toLowerCase();
       search.current = { text, time: now };
-      const match = opponents.find(npc => npc.name.toLowerCase().startsWith(text));
+      const match = fighters.find(fighter => fighter.name.toLowerCase().startsWith(text));
       if (match) setHighlight(match.id);
     } else return;
     event.preventDefault();
   }
 
   return (
-    <div className="arena-opponent-picker">
-      <button type="button" id="arena-opponent" role="combobox" aria-label="Choose opponent"
-        aria-describedby="arena-opponent-summary arena-points" aria-expanded={open} aria-haspopup="listbox"
-        aria-controls={open ? 'arena-opponents' : undefined} aria-activedescendant={open ? optionId(active) : undefined}
-        data-opponent-id={selected.id} ref={trigger} onKeyDown={handleKey}
+    <>
+      <button type="button" id={id} className={opponent ? undefined : 'fighter-select'}
+        role="combobox" aria-label={opponent ? 'Choose opponent' : 'Active fighter'}
+        aria-describedby={opponent ? summaryId + ' arena-points' : summaryId} aria-expanded={open} aria-haspopup="listbox"
+        aria-controls={open ? listId : undefined} aria-activedescendant={open ? optionId(activeIndex) : undefined}
+        {...{ [dataId]: selected.id }} ref={trigger} onKeyDown={handleKey}
         onClick={event => {
           event.currentTarget.focus({ preventScroll: true });
           setHighlight(open ? null : selected.id);
         }}>
-        <OpponentPicture npc={selected} />
-        <OpponentName npc={selected} id="arena-opponent-summary" />
+        <RosterEntry fighter={selected} side={side} summaryId={summaryId}>{children}</RosterEntry>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       {open && (
-        <div className="arena-opponent-list" role="listbox" aria-label="Opponents" id="arena-opponents"
+        <div className="roster-list" role="listbox" aria-label={opponent ? 'Opponents' : 'Fighters'} id={listId}
           ref={menu} onMouseDown={event => event.preventDefault()}>
-          {opponents.map(npc => (
-            <div key={npc.id} id={optionId(npc)} data-opponent-id={npc.id} role="option"
-              aria-selected={npc.id === selected.id} className={npc.id === active.id ? 'highlighted' : undefined}
-              onClick={() => choose(npc)}>
-              <OpponentPicture npc={npc} lazy />
-              <OpponentName npc={npc} />
-              {npc.id === selected.id && <Check size={17} aria-hidden="true" />}
+          {fighters.map((fighter, index) => (
+            <div key={fighter.id} id={optionId(index)} {...{ [dataId]: fighter.id }} role="option"
+              aria-selected={fighter.id === selected.id} className={fighter.id === active.id ? 'highlighted' : undefined}
+              onClick={() => choose(fighter)}>
+              <RosterEntry fighter={fighter} side={side} lazy />
+              {fighter.id === selected.id && <Check size={17} aria-hidden="true" />}
             </div>
           ))}
         </div>
       )}
-    </div>
+    </>
   );
 }

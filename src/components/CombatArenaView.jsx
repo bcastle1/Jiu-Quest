@@ -13,7 +13,7 @@ import ArenaPointsDialog from './ArenaPointsDialog.jsx';
 import GrapplingSnapshotStage from "./GrapplingSnapshotStage.jsx";
 import GrapplingStage from "./GrapplingStage.jsx";
 import StancePicker from "./StancePicker.jsx";
-import OpponentPicker from "./OpponentPicker.jsx";
+import RosterPicker from "./RosterPicker.jsx";
 import UnrealAthlete from "./UnrealAthlete.jsx";
 import { resolveArenaUnityPlayback } from "../unity/bridge.js";
 
@@ -580,7 +580,9 @@ export default function CombatArenaView({
             {canStart ? (
               <>
                 <label className="arena-opponent-label" htmlFor="arena-opponent">OPPONENT</label>
-                <OpponentPicker opponents={npcs} selected={nextOpponent} onChange={changeOpponent} />
+                <div className="arena-opponent-picker">
+                  <RosterPicker side="opponent" fighters={npcs} selected={nextOpponent} onChange={changeOpponent} />
+                </div>
                 <button type="button" className="primary-button" disabled={!canStartMatch} onClick={begin}><Play size={15} />START</button>
               </>
             ) : isOrdering ? (

@@ -8,6 +8,7 @@
 // leaves a head painted in part, and is tried again. The browser draws these
 // scenes without running Unreal or a stream.
 import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
+import { chooseFighter, checkActiveStance } from './active_fighter.mjs';
 import { chooseOpponent, selectedOpponentId } from './arena_opponent.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -591,7 +592,7 @@ try {
   assert.deepEqual(await pressed('Face'), [PRESET_FACES.at(-1).id]);
   const chosenPreset = PRESET_FACES.at(-1);
   const presetSrc = athleteBaseUrl(chosenPreset.id) ?? chosenPreset.portrait;
-  await page.locator(`.fighter-select .mini-portrait img[src^="${presetSrc}"]`).evaluate((image) => image.decode());
+  await checkActiveStance(page);
   await nav('Training');
   await page.locator(`.belt-mini .mini-fighter img[src^="${presetSrc}"]`).evaluate((image) => image.decode());
   await technique('Guillotine choke');
@@ -754,7 +755,7 @@ try {
   checks.push('Face, hair, hair color, beard and gi colors are saved on the device and return after a reload.');
 
   // The same athlete everywhere the player's athlete is drawn.
-  await athleteShows(page.locator('.fighter-select .mini-portrait .unreal-athlete'), chosen);
+  await checkActiveStance(page);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await nav('Overview');
   await athleteShows(page.locator('.hero-stage.has-athlete .hero-athlete .unreal-athlete'), chosen);
@@ -832,12 +833,12 @@ try {
     return canvasFrame(page, '.mat-window', 'side', 0);
   }
   const updo = await mobileOpening();
-  await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption('original-athlete');
+  await chooseFighter(page, 'original-athlete');
   const original = await mobileOpening();
   assert.notDeepEqual(original, updo, 'switching fighters changes the same frame of the stance');
   await athleteShows(page.locator('.arena-top .fighter-card.reverse .mini-portrait .unreal-athlete'), 'isaiah/twisted-braids/blond');
   checks.push('The NPC editor saves Isaiah’s blond twists and blue belt. A player using the default Unreal face sees the edited opponent in the standing opener.');
-  await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption('second-athlete');
+  await chooseFighter(page, 'second-athlete');
   const waves = await mobileOpening();
   assert.notDeepEqual(waves, original);
   assert.notDeepEqual(waves, updo);
@@ -853,7 +854,7 @@ try {
     assert.equal(await page.getByRole('group', { name: 'Standing view', exact: true }).count(), 0, action);
   }
 
-  await page.getByRole('combobox', { name: 'Active fighter', exact: true }).selectOption(roster.selectedFighterId);
+  await chooseFighter(page, roster.selectedFighterId);
   await page.goto(`${base}/?engine=snapshot`);
   await nav('Training');
   await technique('Standing headlock defense');
@@ -1000,7 +1001,7 @@ try {
   // The file is tried again by itself: once it can load, the chosen head shows without another press.
   await page.unroute(isBlockedAsset);
   await athleteShows(stageFigure(), 'dean/skin-fade/brown/none');
-  await athleteShows(page.locator('.fighter-select .mini-portrait .unreal-athlete'), 'dean/skin-fade/brown/none');
+  await checkActiveStance(page);
   await page.waitForFunction(() => !document.querySelector('.profile-stage .unreal-athlete-stage-figure').classList.contains('is-changing'));
   checks.push('If only the picture over a chosen head cannot load, the chosen face shows as its base picture has it and the choice is kept; the picture is tried again and shows once it loads.');
   await broken.close();

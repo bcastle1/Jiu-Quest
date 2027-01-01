@@ -372,21 +372,6 @@
   flex: 2 1 0;
   min-width: 0;
 }
-.arena-opponent-picker #arena-opponent,
-.arena-opponent-list [role="option"] {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 1.1rem;
-  gap: .55rem;
-  align-items: center;
-  width: 100%;
-  min-height: 44px;
-  padding: 3px .55rem 3px 4px;
-  border-radius: 9px 3px;
-  text-align: left;
-  color: var(--text, #f1f5f8);
-  background: #080d13;
-  cursor: pointer;
-}
 .arena-opponent-picker #arena-opponent {
   border: 1px solid #536477;
 }
@@ -395,59 +380,10 @@
   outline: 1px solid var(--gold-strong);
 }
 .arena-opponent-picker #arena-opponent[aria-expanded="true"] svg { transform: rotate(180deg); }
-.arena-opponent-picker .opponent-picture {
-  display: block;
-  width: 30px;
-  aspect-ratio: 4 / 5;
-  border-radius: 5px 2px;
-  background: #1a2734;
-  overflow: hidden;
-}
-.arena-opponent-picker .opponent-name {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-  font: 600 1rem/1.1 var(--display);
-  text-transform: none;
-}
-.arena-opponent-picker .opponent-name small {
-  color: #bbc6d0;
-  font: 400 .81rem/1.1 var(--body, system-ui);
-}
 .arena-opponent-picker #arena-opponent :is(bdi, small) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.arena-opponent-list {
-  position: absolute;
-  z-index: 30;
-  left: 0;
-  top: calc(100% + 5px);
-  width: max(100%, min(19rem, 80vw));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  background: #0c131d;
-  padding: 4px;
-  border: 1px solid #536477;
-  border-radius: 12px 4px;
-  box-shadow: 0 10px 30px #0009;
-}
-.arena-opponent-list.above { top: auto; bottom: calc(100% + 5px); }
-.arena-opponent-list [role="option"] {
-  padding: 5px .75rem 5px 5px;
-  background: transparent;
-  overflow-wrap: anywhere;
-}
-.arena-opponent-list .opponent-picture { width: 42px; }
-.arena-opponent-list [aria-selected="true"] {
-  color: var(--gold-strong);
-  box-shadow: inset 3px 0 var(--gold-strong);
-}
-.arena-opponent-list .highlighted { background: #29261f; }
-@media (hover: hover) {
-  .arena-opponent-list [role="option"]:hover { background: #243142; }
 }
 
 /* Keep each role visible while choosing a move. */
@@ -751,7 +687,9 @@
 .app-shell.jq-game .combat-grid .move-command > .arena-help { display: flex; align-items: center; gap: .45rem; padding: 0; }
 .app-shell.jq-game .combat-grid .arena-help button { flex: none; margin: 0 0 0 auto; width: auto; min-height: 44px; }
 /* The active match has its own status and controls. Keep brief notices clear of them. */
-.app-shell.jq-game:has(.combat-grid) .app-feedback { top: calc(8px + env(safe-area-inset-top, 0px)); bottom: auto; }
+@media (min-width: 761px) {
+  .app-shell.jq-game:has(.combat-grid) .app-feedback { top: calc(8px + env(safe-area-inset-top, 0px)); bottom: auto; }
+}
 .app-shell.jq-game .combat-grid[data-phase="selecting"] .arena-outcome { display: none; }
 .app-shell.jq-game .combat-grid .mat-window .snapshot-image-wrap {
   width: min(100%, var(--picture) * 1.77);

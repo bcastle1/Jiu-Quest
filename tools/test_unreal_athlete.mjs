@@ -4,6 +4,7 @@
 // fighters load with the right look, and the page fits phones. It checks still
 // images composited by the browser. It does not run Unreal or any stream.
 import assert from 'node:assert/strict';
+import { chooseFighter, stancePortrait, checkActiveStance, openFighters } from './active_fighter.mjs';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -97,26 +98,6 @@ async function checkStancePlacement(sideBySide) {
   }
 }
 const stancePicture = (stance) => unrealStancePictures.find((picture) => picture.stance === stance);
-async function stancePortrait(card) {
-  const layer = card.locator('.stance-card-portrait[style*="blob:"]');
-  await layer.waitFor({ state: 'visible' });
-  const portrait = await layer.evaluate(async (element) => {
-    const image = new Image();
-    image.src = getComputedStyle(element).backgroundImage.slice(4, -1).replace(/^["']|["']$/g, '');
-    await image.decode();
-    // Compare thumbnail pixels, since different blob URLs could hold identical renders.
-    const canvas = document.createElement('canvas');
-    canvas.width = 48;
-    canvas.height = 60;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    const red = pixels.reduce((sum, value, i) => sum + (i % 4 === 0 ? value : 0), 0) / (pixels.length / 4);
-    return { src: image.src, size: [image.naturalWidth, image.naturalHeight], pixels: canvas.toDataURL(), red };
-  });
-  assert.deepEqual(portrait.size, [480, 600]);
-  return portrait;
-}
 async function stanceRanks(belt, stripes, count) {
   const cards = stanceField().locator('.stance-card-art');
   assert.equal(await cards.count(), count);
@@ -516,20 +497,13 @@ try {
   await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) ?? '{}').fighters?.[0]?.stance === 'karate stance', STORAGE_KEY);
   checks.push('The stance picker shows the Unreal athlete in each of the five stances, and the chosen stance is saved.');
 
-  // The round portrait in the top bar shows the head-and-collar square.
-  const portrait = page.locator('.fighter-select .mini-portrait');
-  await athleteReady(portrait.locator('.unreal-athlete'));
-  // Measured inside the portrait's border, which is where the figure is placed.
-  const circle = await portrait.evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    return { x: box.x + element.clientLeft, y: box.y + element.clientTop, width: element.clientWidth, height: element.clientHeight };
-  });
-  const figure = await portrait.locator('.unreal-athlete').boundingBox();
-  const { left, top, size } = UNREAL_ATHLETE.portrait;
-  assert.ok(Math.abs(figure.width / circle.width - UNREAL_ATHLETE.width / size) < 0.08, 'the portrait is scaled to the head-and-collar square');
-  assert.ok(Math.abs((circle.x - figure.x) / figure.width - left / UNREAL_ATHLETE.width) < 0.02, 'the portrait is centered on the face');
-  assert.ok(Math.abs((circle.y - figure.y) / figure.height - top / UNREAL_ATHLETE.height) < 0.02, 'the portrait starts above the hair');
-  checks.push('The round portrait in the top bar is the same athlete, cropped to the head and collar.');
+  const header = await checkActiveStance(page);
+  const choices = await openFighters(page);
+  const selectedPicture = await stancePortrait(choices.and(page.locator('[aria-selected="true"]')));
+  assert.ok(header.pixels === selectedPicture.pixels, 'The selected fighter matches the closed header');
+  assert.ok(header.pixels === portraitFor('karate stance').pixels, 'The header follows the chosen guard and gi');
+  await page.keyboard.press('Escape');
+  checks.push('The header and fighter list show the active athlete in the chosen Profile stance.');
 
   // Saved on the device, and still there after a reload.
   await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) ?? '{}').fighters?.[0]?.look === 'unreal', STORAGE_KEY);
@@ -620,7 +594,7 @@ try {
   assert.deepEqual([restored.look, restored.giTop, restored.giPants, restored.emblem, restored.wins, restored.progress['hip-toss']],
     ['unreal', '#1d7d68', '#f8fbff', 'lion', 17, 12]);
 
-  await page.getByLabel('Active fighter').selectOption('stock-blue');
+  await chooseFighter(page, 'stock-blue');
   await athleteReady(stageFigure().and(page.locator('[data-head="original/fringe/black/none"]')));
   await unrealOnly();
   assert.match(await page.locator('.profile-stage .profile-art-tags').innerText(), /BLUE BELT/i);
@@ -630,7 +604,7 @@ try {
   assert.ok(bright(blue.chest, 180) && bright(blue.thigh, 150), 'the belt color leaves the gi alone');
   await capture('returning-blue-belt');
   await stanceRanks('blue', 0, 1);
-  await page.getByLabel('Active fighter').selectOption('stock-three');
+  await chooseFighter(page, 'stock-three');
   await stanceField().locator('.image-select-trigger').click();
   await stanceRanks('white', 3, unrealStancePictures.length + 1);
   checks.push('The chosen stance and all five options follow the active fighter’s belt and earned stripes.');
