@@ -44,7 +44,7 @@ async function run(mobile) {
   const film = page.locator('.mat-window [data-kind="technique"]');
   const cards = page.locator('.order-stack .order-card');
   const prepare = button('Prepare Next Action');
-  const standing = page.getByRole('radiogroup', { name: 'Starting stance' });
+  const standing = page.locator('.stance-picker-options[role="radiogroup"]');
 
   async function verifyState(position, count) {
     assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(),
