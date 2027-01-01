@@ -1486,14 +1486,6 @@ function Dashboard({
   );
 }
 
-function athleteLookNote(face, fighter) {
-  if (face.standing) return 'Your fighter wears your selected face, hairstyle, hair color and gi in standing animations in Training and the Arena.';
-  if (face.front && fighter.athleteHairStyled) return 'Your profile and fighter portraits show your selected hairstyle. Grappling scenes use demonstration athletes.';
-  if (face.front) return 'Your fighter wears your selected gi colors and rank belt. Grappling scenes use demonstration athletes.';
-  if (face.portrait) return 'Your chosen face appears in your profile and fighter portraits. Grappling scenes use demonstration athletes. You can set your gi colors below.';
-  return 'Choose your fighter’s face, hair and beard. Your portraits and standing animations in Training and the Arena use this look and your gi colors.';
-}
-
 // Keep unfinished text out of the roster, cloud sync and Arena announcements.
 function FighterNameInput({ name, onSave, readOnly, maxLength, nameFilter, signedIn = false }) {
   const errorId = useId();
@@ -1553,10 +1545,6 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
           </button>
         </div>
 
-        <p className="fighter-look-note">{athleteLookNote(face, fighter)}</p>
-        <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} startCollapsed />
-        <AthleteSkinPicker fighter={fighter} onChange={updateFighter} />
-
         <div className="form-grid athlete-form">
           <Field label="Name">
             <FighterNameInput key={fighter.id} nameFilter={nameFilter} name={fighter.name} readOnly={reservedName}
@@ -1571,11 +1559,15 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
               ))}
             </select>
           </Field>
-          <Field label="Fighting Stance">
-            <StancePicker value={fighter.stance} rank={beltStatus} onChange={(stance) => updateFighter({ stance })} />
-            <small>{stanceCopy[fighter.stance] ?? stanceCopy["wrestling stance"]}</small>
-          </Field>
         </div>
+
+        <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} startCollapsed />
+        <AthleteSkinPicker fighter={fighter} onChange={updateFighter} />
+
+        <Field label="Fighting Stance">
+          <StancePicker value={fighter.stance} rank={beltStatus} onChange={(stance) => updateFighter({ stance })} />
+          <small>{stanceCopy[fighter.stance] ?? stanceCopy["wrestling stance"]}</small>
+        </Field>
 
         <div className={giPreview ? "gi-colors with-athlete" : "gi-colors"}>
           {giPreview && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} className="gi-colors-athlete" label="Gi color preview" handsOnHips />}
