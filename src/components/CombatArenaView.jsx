@@ -95,6 +95,17 @@ function PointsPreview({ fighter, opponent, mode, weights, challenge, nextMatch,
   );
 }
 
+function SubmissionDetails({ submission }) {
+  if (!submission) return null;
+  return (
+    <dl className="arena-submission">
+      <div><dt>{submission.timeLabel}</dt><dd>{submission.time}</dd></div>
+      <div><dt>Speed bonus</dt><dd>{submission.bonus}</dd></div>
+      <div><dt>Your success rate</dt><dd>{submission.rate}</dd></div>
+    </dl>
+  );
+}
+
 export default function CombatArenaView({
   fighter,
   beltStatus,
@@ -525,6 +536,7 @@ export default function CombatArenaView({
             >
               <span>{isFinished && <Trophy size={16} aria-hidden="true" />} {combat.result.headline}</span>
               <small>{combat.result.line}</small>
+              <SubmissionDetails submission={combat.result.submission} />
               <small>Current position: {positionLabel.toLowerCase()}.</small>
               {isFinished && combat.earnedBreakdown && (
                 <button type="button" className="arena-earned-points" aria-haspopup="dialog"
@@ -668,6 +680,7 @@ export default function CombatArenaView({
             <div className={`result-card ${tied ? "is-tie" : playerSucceeded ? "success" : "danger"}`} data-finished={isFinished ? "true" : undefined}>
               <h2>{isFinished ? "Match complete" : "Exchange settled"}</h2>
               <p>{combat.result.headline}</p>
+              <SubmissionDetails submission={combat.result.submission} />
               <p>{isFinished ? "Start a new match when you are ready." : "The next exchange begins from the position shown above."}</p>
             </div>
           ) : (
