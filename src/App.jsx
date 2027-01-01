@@ -14,10 +14,11 @@ import {
   Crown,
   Dumbbell,
   Footprints,
-  Gauge,
   HandFist,
   HandGrab,
   Headphones,
+  Maximize2,
+  Minimize2,
   Home,
   Layers,
   Lock,
@@ -755,7 +756,7 @@ function App({ account }) {
     setTrainingResult({
       tone: "danger",
       title: "Sequence broke under pressure.",
-      message: `${formatPercent(ratio * 100)} of the steps were in the right slot. Study the scroll and try the test again.`,
+      message: `${formatPercent(ratio * 100)} of steps in the right place. Review the steps and retry.`,
     });
   };
 
@@ -977,6 +978,11 @@ function App({ account }) {
 
       <main>
         <div className={`save-status ${saveStatus.ok === false ? "error" : ""}`}>
+          {fromInsights && (
+            <button type="button" className="training-insights-back" onClick={() => setView("progress")}>
+              <ArrowLeft size={16} aria-hidden="true" />Back to Insights
+            </button>
+          )}
           <ActivityPrivacy Modal={Modal} />
           <span role="status">{saveStatus.message}</span>
           {saveStatus.ok === false && (
@@ -1047,7 +1053,7 @@ function App({ account }) {
         {view === "training" && (!trainingLink || linkedMove) && selectedMove && trainingSession?.moveId === selectedMove.id && (
           <Training
             fromDefinitions={trainingLink}
-            onBackToInsights={fromInsights ? () => setView("progress") : undefined}
+            fromInsights={fromInsights}
             trainingBelts={trainingBelts}
             arenaEnabled={selectedInArena}
             fighter={fighter}
@@ -1637,7 +1643,7 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
 
 function Training({
   fromDefinitions,
-  onBackToInsights,
+  fromInsights,
   trainingBelts,
   arenaEnabled,
   fighter,
@@ -1653,20 +1659,35 @@ function Training({
   runTrainingTest,
   trainingResult,
 }) {
-  const fromInsights = Boolean(onBackToInsights);
   const backToDefinitions = useRef(null);
   const lessonHeading = useRef(null);
   const currentLesson = useRef(null);
+  const [browsing, setBrowsing] = useState(false);
+  const [testFocused, setTestFocused] = useState(false);
+  const stepsPanel = useRef(null);
   useEffect(() => {
-    if (!fromDefinitions && !fromInsights) return;
-    const target = fromDefinitions ? backToDefinitions : lessonHeading;
-    target.current?.focus({ preventScroll: true });
-    // Move only the sidebar's scroll position, leaving the player on screen.
+    setTestFocused(false);
+    if (stepsPanel.current) stepsPanel.current.scrollTop = 0;
+    if (fromDefinitions || fromInsights) {
+      const target = fromDefinitions ? backToDefinitions : lessonHeading;
+      target.current?.focus({ preventScroll: true });
+    }
+  }, [fromDefinitions, fromInsights, selectedMove.id]);
+
+  useEffect(() => {
+    // Center the active lesson inside its list without moving the page.
     const row = currentLesson.current;
     const list = row?.closest('.move-list');
-    if (list) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top
-      - (list.clientHeight - row.offsetHeight) / 2;
-  }, [fromDefinitions, fromInsights, selectedMove.id]);
+    if (!list) return;
+    const observer = new ResizeObserver(() => {
+      const item = row.getBoundingClientRect();
+      const bounds = list.getBoundingClientRect();
+      list.scrollLeft += item.left - bounds.left - (list.clientWidth - item.width) / 2;
+      list.scrollTop += item.top - bounds.top - (list.clientHeight - item.height) / 2;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [selectedMove.id, browsing]);
 
   const selectedProgress = fighter.progress?.[selectedMove.id] ?? 0;
   const lockedFullPath = selectedMove.belt !== "blue" && selectedMove.preview;
@@ -1691,10 +1712,10 @@ function Training({
 
 
   return (
-    <section className={fromDefinitions || fromInsights ? "training-grid linked-training" : "training-grid"}>
-      <div className="panel training-sidebar">
+    <section className={fromDefinitions || fromInsights ? "training-grid linked-training" : "training-grid"} data-test-focused={testFocused}>
+      <div className="panel training-sidebar" data-browsing={browsing}>
         <h1>Skill Development</h1>
-        <p>Practice the steps in order. Five clean reps unlock eligible techniques in the Arena. The efficiency bonus stops at 50 reps.</p>
+        <p>Five clean reps unlock eligible moves in the Arena. Efficiency increases up to 50 reps.</p>
         <div className="belt-tabs" role="group" aria-label="Belt">
           {trainingBelts.map((belt) => (
             <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => selectedBelt !== belt && setSelectedBelt(belt)}>
@@ -1703,7 +1724,11 @@ function Training({
             </button>
           ))}
         </div>
-        <div className="move-list">
+        <button type="button" className="training-picker" aria-expanded={browsing} aria-controls="training-lessons"
+          aria-label={browsing ? 'Close technique list' : 'Browse all techniques'} onClick={() => setBrowsing(open => !open)}>
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
+        <div className="move-list" id="training-lessons">
           {techniqueGroups.map((group) => (
             <section className="technique-group" key={group.id} aria-label={group.label || 'Techniques'}>
               {group.label && <h2>{group.label}{" "}<small>{group.moves.length}</small></h2>}
@@ -1718,7 +1743,7 @@ function Training({
                 className={`move-row ${selectedMove.id === move.id ? "selected" : ""}`}
                 aria-pressed={selectedMove.id === move.id}
                 data-category={move.category}
-                onClick={() => setSelectedMoveId(move.id)}
+                onClick={() => { setBrowsing(false); setSelectedMoveId(move.id); }}
               >
                 <TechniqueThumbnail move={move} fighter={fighter} />
                 <span>
@@ -1740,11 +1765,6 @@ function Training({
       </div>
 
       <div className="panel technique-stage">
-        {fromInsights && (
-          <button type="button" className="training-insights-back" onClick={onBackToInsights}>
-            <ArrowLeft size={16} aria-hidden="true" />Back to Insights
-          </button>
-        )}
         {fromDefinitions && (
           <a ref={backToDefinitions} className="training-definitions-link" href="#definitions">
             <ArrowLeft size={16} aria-hidden="true" />Back to Definitions
@@ -1754,7 +1774,6 @@ function Training({
           <span>
             <small>{selectedMove.startingPosition ?? selectedMove.lesson}</small>
             <h1 ref={lessonHeading} tabIndex={fromInsights ? -1 : undefined}>{selectedMove.name}</h1>
-            {selectedMove.description && <p>{selectedMove.description}</p>}
           </span>
           <div className="progress-orb">
             <strong key={selectedProgress}>{selectedProgress}/50</strong>
@@ -1786,24 +1805,27 @@ function Training({
               ? <IllustratedTechnique move={selectedMove} state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />
               : <TrainingPositionReference state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />} />
         </TrainingPlayer>
-        <details className="technique-steps">
+        <details ref={stepsPanel} className="technique-steps">
           <summary>
             <BookOpen size={18} aria-hidden="true" />
             <span className="show-steps">Show steps</span>
             <span className="hide-steps">Hide steps</span>
             <ChevronDown size={20} aria-hidden="true" />
           </summary>
-          {selectedMove.scenario && <div className="scenario-box">
-            <h3>Starting scenario</h3>
-            <p>{selectedMove.scenario}</p>
-          </div>}
-          <div className="step-scroll">
-            {selectedMove.steps.map((step, index) => (
-              <div key={`${selectedMove.id}-${index}`} className="step-line">
-                <span>{selectedMove.stepDetails?.[index]?.labelRuns ? <RichText runs={selectedMove.stepDetails[index].labelRuns} /> : index + 1}</span>
-                <p><TechniqueStep move={selectedMove} step={step} /></p>
-              </div>
-            ))}
+          <div className="training-guide" tabIndex={0} role="region" aria-label="Technique steps">
+            {selectedMove.description && <p className="training-description">{selectedMove.description}</p>}
+            {selectedMove.scenario && <div className="scenario-box">
+              <h3>Starting scenario</h3>
+              <p>{selectedMove.scenario}</p>
+            </div>}
+            <div className="step-scroll">
+              {selectedMove.steps.map((step, index) => (
+                <div key={`${selectedMove.id}-${index}`} className="step-line">
+                  <span>{selectedMove.stepDetails?.[index]?.labelRuns ? <RichText runs={selectedMove.stepDetails[index].labelRuns} /> : index + 1}</span>
+                  <p><TechniqueStep move={selectedMove} step={step} /></p>
+                </div>
+              ))}
+            </div>
           </div>
         </details>
         {lockedFullPath && (
@@ -1817,12 +1839,15 @@ function Training({
         <div className="section-heading">
           <span>
             <h2>Proficiency Test</h2>
-            <p>Put the randomized sequence back in order and perform the move.</p>
+            <p>Arrange the steps in order.</p>
           </span>
-          <Gauge size={28} />
+          <button type="button" className="training-focus" onClick={() => setTestFocused(value => !value)}
+            aria-label={testFocused ? 'Show player' : 'Expand test'} title={testFocused ? 'Show player' : 'Expand test'}>
+            {testFocused ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+          </button>
         </div>
         <ProgressBar value={(selectedProgress / 5) * 100} label={!arenaEnabled ? "Training only · Hidden in Arena" : isMoveUnlocked(fighter, selectedMove) ? "Arena unlocked" : `${Math.max(0, 5 - selectedProgress)} clean reps to unlock`} />
-        <div className="order-stack" role="list" aria-label={`${selectedMove.name} step order`}>
+        <div className="order-stack" key={selectedMove.id} role="list" aria-label={`${selectedMove.name} step order`}>
           {trainingOrder.map((step, index) => (
             <div key={`${step}-${index}`} className="order-card" role="listitem">
               <span>{index + 1}</span>
