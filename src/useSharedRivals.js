@@ -6,6 +6,7 @@ import { normalizeRivals } from './rivals.js';
 export function useSharedRivals({ snapshot, nameFilter, publish, refresh, error }, local) {
   const [draft, setDraft] = useState(null);
   const [status, setStatus] = useState('');
+  const [manual, setManual] = useState(null);
   const published = snapshot?.rivals ?? local;
   const revision = snapshot?.rivalVersion ?? 0;
   const conflict = draft && status !== 'saving' && draft.rivalVersion !== revision;
@@ -13,11 +14,30 @@ export function useSharedRivals({ snapshot, nameFilter, publish, refresh, error 
 
   function change(update) {
     if (disabled) return;
+    setManual(null);
     setDraft(current => ({
       rivals: update(current?.rivals ?? published),
       rivalVersion: current?.rivalVersion ?? revision,
     }));
     setStatus(current => current === 'saving' ? current : '');
+  }
+
+  async function saveCharacter(id) {
+    if (disabled) return;
+    // Flush the pending edit through the normal conditional writer. If a
+    // write is underway, its acknowledgement also confirms the button press.
+    if (draft || !snapshot.rivals) {
+      setManual({ id });
+      setDraft(current => current ?? { rivals: published, rivalVersion: revision });
+      setStatus(current => current === 'saving' ? current : '');
+      return;
+    }
+    // Autosave already finished. Check the server without rewriting a
+    // potentially newer roster or triggering a second live update.
+    const check = { id, checking: true };
+    setManual(check);
+    const result = await refresh();
+    setManual(current => current === check ? { id, revision, failed: !result } : current);
   }
 
   useEffect(() => {
@@ -30,15 +50,16 @@ export function useSharedRivals({ snapshot, nameFilter, publish, refresh, error 
       try {
         const saved = await publish({ rivals, rivalVersion: draft.rivalVersion });
         if (saved.rivalVersion !== draft.rivalVersion + 1 || !saved.rivals) throw new Error('Unconfirmed roster');
+        setManual(current => current && { ...current, revision: saved.rivalVersion });
         // An edit made during this request starts at the acknowledged revision.
         setDraft(current => current === draft ? null : { ...current, rivalVersion: saved.rivalVersion });
         setStatus('');
       } catch (reason) {
         setStatus(reason.status === 401 ? 'expired' : reason.status === 400 ? 'invalid' : 'failed');
       }
-    }, 300);
+    }, manual ? 0 : 300);
     return () => clearTimeout(timer);
-  }, [draft, disabled, status, publish, nameFilter]);
+  }, [draft, disabled, status, publish, nameFilter, manual]);
 
   useEffect(() => {
     if (!draft) return;
@@ -48,6 +69,7 @@ export function useSharedRivals({ snapshot, nameFilter, publish, refresh, error 
   }, [draft]);
 
   async function reload() {
+    setManual(null);
     setStatus('reloading');
     const result = await refresh();
     if (result) setDraft(null);
@@ -56,6 +78,9 @@ export function useSharedRivals({ snapshot, nameFilter, publish, refresh, error 
 
   const state = status === 'reloading' ? status : conflict ? 'conflict' : status ||
     (draft ? 'saving' : error ? 'offline' : !snapshot ? 'loading' : snapshot.rivals ? 'shared' : 'local');
-  return { published, rows: draft?.rivals ?? published, state, disabled, change,
+  const confirmation = !manual ? null : manual.checking ? 'checking' : manual.failed ? 'failed'
+    : state === 'shared' && manual.revision !== revision ? 'changed' : state;
+  return { published, rows: draft?.rivals ?? published, state, disabled, change, saveCharacter,
+    confirmation, characterId: manual?.id, clearConfirmation: () => setManual(null),
     retry: () => setStatus(''), reload, share: () => change(rows => rows) };
 }

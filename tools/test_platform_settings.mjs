@@ -8,6 +8,7 @@ import { createServer } from 'vite';
 import { settingsHandler } from '../settings-service/handler.js';
 import { defaultNpcs } from '../src/storage.js';
 import { defaultArenaSeconds } from '../src/arenaModes.js';
+import { openOpponentList } from './arena_opponent.mjs';
 
 const code = randomBytes(18).toString('hex');
 const salt = randomBytes(16).toString('hex');
@@ -18,6 +19,7 @@ const events = new EventEmitter();
 const within = name => once(events, name, { signal: AbortSignal.timeout(4000) });
 const server = await createServer({
   configFile: false,
+  cacheDir: 'node_modules/.vite-platform-settings',
   plugins: [{
     name: 'loopback-settings-events',
     configureServer(vite) {
@@ -288,8 +290,61 @@ try {
   assert.equal((await invoke('PUT', missed, 'Bearer ' + other)).status, 200);
   await waitForVersion(player);
   await button(modes, 'Easy 51s').waitFor({ timeout: 4000 });
+
+  // Keep the player's opponent list open throughout creation and explicit saves.
+  await waitForVersion(admin);
+  const opponents = await openOpponentList(player);
+  await button(admin, 'Admin Console').click();
+  await easy.fill('49');
+  await button(admin, 'Add Rival').click();
+  await opponents.filter({ hasText: 'New Rival' }).waitFor({ timeout: 4000 });
+  const editor = admin.locator('.npc-editor').last();
+  const name = editor.getByRole('textbox', { name: 'Name', exact: true });
+  const saveCharacter = button(editor, 'Save character');
+  const saved = editor.getByText('Saved for all players.', { exact: true });
+  const writes = [];
+  admin.on('request', request => {
+    if (request.url().endsWith('/move-availability') && request.method() === 'PUT') writes.push(request.postDataJSON());
+  });
+  const initialRevision = published.rivalVersion;
+  await name.fill('Robin Stone');
+  await saveCharacter.click(); // No Enter or separate blur before saving.
+  await saved.waitFor({ timeout: 4000 });
+  await opponents.filter({ hasText: 'Robin Stone' }).waitFor({ timeout: 4000 });
+  assert.equal(published.rivals.at(-1).name, 'Robin Stone');
+  assert.equal(published.rivalVersion, initialRevision + 1);
+
+  await admin.setViewportSize({ width: 390, height: 844 });
+  await saveCharacter.scrollIntoViewIfNeeded();
+  assert.ok(await saveCharacter.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight;
+  }), 'Save character fits on a phone screen');
+  // A second click verifies the existing record without publishing a duplicate.
+  await Promise.all([
+    admin.waitForResponse(res => res.url().endsWith('/move-availability') && res.request().method() === 'GET', { timeout: 4000 }),
+    saveCharacter.click(),
+  ]);
+  await saved.waitFor({ timeout: 4000 });
+
+  failNextWrite = true;
+  await name.fill('Robin Fox');
+  await saveCharacter.click();
+  await editor.getByText(/couldn’t|could not|retry|try again|failed/i).waitFor({ timeout: 4000 });
+  assert.equal(await saved.count(), 0);
+  assert.equal(await name.inputValue(), 'Robin Fox');
+  assert.equal(published.rivals.at(-1).name, 'Robin Stone');
+  assert.equal(await opponents.filter({ hasText: 'Robin Fox' }).count(), 0);
+  await saveCharacter.click();
+  await saved.waitFor({ timeout: 4000 });
+  await opponents.filter({ hasText: 'Robin Fox' }).waitFor({ timeout: 4000 });
+  await new Promise(resolve => setTimeout(resolve, 500)); // Outlast the 300ms autosave debounce.
+  assert.deepEqual(writes.map(body => body.rivals.at(-1).name), ['Robin Stone', 'Robin Fox', 'Robin Fox']);
+  assert.equal(published.rivalVersion, initialRevision + 2);
+  assert.equal(published.arenaSeconds.easy, 51);
+  assert.equal(await easy.inputValue(), '49', 'Saving a character preserves the unrelated timer draft');
   assert.deepEqual(errors, []);
-  console.log('Live updates without player refresh passed for Arena weights, Insights, music, private edits, timers and rivals, including a failed save and overlapping updates.');
+  console.log('Live Arena weights, Insights, music, private edits, timers, rivals and character saves passed, including failed saves, retries, reconnect and overlapping updates.');
 } finally {
   holdPlayerRead?.release.resolve();
   await browser?.close();
