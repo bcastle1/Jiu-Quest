@@ -8,8 +8,46 @@
 }
 
 .app-shell .native-hair-reset {
-  justify-self: start;
+  margin-top: 1rem;
 }
+
+.app-shell .athlete-head-section {
+  min-width: 0;
+}
+
+.app-shell .athlete-head-section > summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  gap: 0.6rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid #2d4050;
+  border-radius: 10px 3px;
+  background: #101923;
+  list-style: none;
+  cursor: pointer;
+}
+
+.app-shell .athlete-head-section > summary::-webkit-details-marker { display: none; }
+.app-shell .athlete-head-section > summary:hover { border-color: #a57f38; }
+.app-shell .athlete-head-section > summary:focus-visible { outline: 2px solid #f6d999; outline-offset: 2px; }
+.app-shell .athlete-head-section .athlete-head-label { color: #f2f5f8; font-size: 1rem; }
+.app-shell .athlete-head-section[open] > summary { margin-bottom: 0.6rem; }
+.app-shell .head-choice-preview { flex: none; border-radius: 6px; background: #000; }
+.app-shell .head-choice-name { color: #c4cfdb; font-size: 0.85rem; }
+.app-shell .head-choice-action {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 0.3rem;
+  margin-left: auto;
+  color: #f6d999;
+  font-size: 0.9rem;
+}
+.app-shell .athlete-head-section[open] .head-choice-action svg { transform: rotate(180deg); }
+.app-shell .athlete-head-section[open] :is(.head-choice-preview, .head-choice-name),
+.app-shell .athlete-head-section[open] .head-choice-action span:last-of-type,
+.app-shell .athlete-head-section:not([open]) .head-choice-action span:first-of-type { display: none; }
 
 .app-shell.jq-game .athlete-head-picker .groom-color-choice {
   justify-self: start;

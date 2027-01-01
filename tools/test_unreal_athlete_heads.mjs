@@ -1037,6 +1037,21 @@ try {
     await colorChoice('Brown').tap();
     await choice('Hair', 'Coil buzz cut').tap();
     await athleteShows(stageFigure(), 'dean/coil-buzz/brown/none');
+    const faceSummary = picker.locator('.athlete-head-section[data-part="face"] > summary');
+    const hairSummary = picker.locator('.athlete-head-section[data-part="hair"] > summary');
+    const grids = async () => Promise.all(['face', 'hair'].map(part =>
+      picker.locator(`.athlete-head-section[data-part="${part}"] .athlete-head-options`).isVisible()));
+    assert.deepEqual(await grids(), [true, true], 'both picture grids start open');
+    await faceSummary.tap();
+    assert.deepEqual(await grids(), [false, true], 'closing Face leaves Hair open');
+    await hairSummary.tap();
+    assert.deepEqual(await grids(), [false, false], 'both grids can be minimized together');
+    await faceSummary.tap();
+    assert.deepEqual(await grids(), [true, false], 'opening Face leaves Hair closed');
+    await hairSummary.tap();
+    assert.deepEqual(await grids(), [true, true]);
+    assert.deepEqual([await pressed('Face'), await pressed('Hair')], [['dean'], ['coil-buzz']],
+      'opening and closing the picture grids keeps the chosen face and haircut');
     // The stage is out of sight by here: a copy of the head sits with hair color and beard, and follows a tap.
     const preview = page.locator('.athlete-head-preview');
     await preview.scrollIntoViewIfNeeded();
@@ -1078,6 +1093,7 @@ try {
     await capture(`phone-${viewport.width}-arena`, { fullPage: false });
     await phone.close();
   }
+  checks.push('At 390 and 320 pixels the Face and Hair sections open and close independently and retain the selected pictures.');
   checks.push('At 390 and 320 pixels every head button is at least 44 pixels each way and on screen, a tap changes the athlete and the head preview beside hair color and beard, the hair colors keep one line, the Arena scoreboard shows the portrait above the name, and nothing scrolls sideways.');
 
   // ---- Windows between a phone and a desktop ----
