@@ -1097,7 +1097,6 @@ function App({ account }) {
             glossaryVisit={glossaryVisit}
             fighter={fighter}
             opponent={combat.npc}
-            notify={notify}
             beltStatus={beltStatus}
           />
         )}
