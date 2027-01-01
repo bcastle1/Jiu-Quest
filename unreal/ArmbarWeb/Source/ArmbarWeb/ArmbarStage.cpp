@@ -159,7 +159,17 @@ void AArmbarStage::UpdateCamera(int32 Width, int32 Height)
         const auto& A = Clip.Framing[I];
         const auto& B = Clip.Framing[FMath::Min(I + 1, Clip.NumFrames - 1)];
         const FVector4f Key = A + (B - A) * (Frame - I);
+#if WITH_EDITOR
+        // The film capture has no HUD. Keep its registered camera and masks.
         Radius = Key.W * FMath::Clamp(1.f + (.78f - Aspect) * .44f, 1.f, 1.22f);
+#else
+        // The 37 degree field of view follows the shorter screen dimension.
+        // At Fit view the widest takedown needs 1.22 radii on either side.
+        // Leave room for both feet and for the timeline below the lower gi.
+        const float Across = 1.35f / FMath::Max(Aspect, 1.f);
+        const float Vertical = 1.10f * FMath::Min(Aspect, 1.f);
+        Radius = Key.W * FMath::Max(Across, Vertical);
+#endif
         Aim = FVector(Key.X, Key.Y, Key.Z);
     }
     else

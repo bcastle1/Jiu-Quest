@@ -23,9 +23,9 @@ export async function withFilmStage(browser, slug, { performerSide:side, width, 
       if (path.endsWith('.inl')) body = 'export default ' + JSON.stringify(body.toString());
       if (register && path.endsWith('/studyPlayer.js')) {
         const source = body.toString();
-        const hook = 'shadeNecks(mesh, blocks, skeleton);';
+        const hook = 'mesh.frustumCulled = false;';
         assert.ok(source.includes(hook));
-        body = source.replace(hook, hook + '\n(' + register.toString() + ')(THREE,geometry,blocks,mesh,camera,scene,renderer,gl,canvas,fitShavedCrown);');
+        body = source.replace(hook, hook + '\n(' + register.toString() + ')(THREE,geometry,blocks,mesh,camera,scene,renderer,gl,canvas,fitShavedCrown,fitMat);');
       }
       return route.fulfill({ body, contentType });
     });

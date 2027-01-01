@@ -88,6 +88,25 @@ def camera(asset, vertices, motion, slug):
     return yaw, pitch, np.column_stack([centre @ axes.T, radius]).astype("<f4")
 
 
+def frame_finish(slug, track, yaw, pitch):
+    """Follow the lead's crown on mount and the high ankles in the triangle."""
+    if slug not in (MOUNT, "triangle-choke"):
+        return
+    frame = np.arange(len(track))
+
+    def ease(start, end):
+        t = np.clip((frame - start) / (end - start), 0, 1)
+        return t * t * (3 - 2 * t)
+
+    # Pan along the camera's up axis, measured in framing radii. Keep the
+    # recorded distance and angle through the roll and the final hold.
+    if slug == MOUNT:
+        lift = .183 * (1 - ease(116, 158))
+    else:
+        lift = .085 * (1 - ease(81, 112)) + .145 * ease(150, 220)
+    track[:, :3] += (lift * track[:, 3])[:, None] * basis(yaw, pitch)[:, 1]
+
+
 def main():
     from gi_contact import PairedSleeves
     from gi_grips import Grips
@@ -210,6 +229,7 @@ def main():
         # transfers and leave the lead wrist trapped against the gi.
         palette = fit_hand_transitions(palette, slug)
         clear_self_contacts(slug, palette)
+        frame_finish(slug, track, yaw, pitch)
         # Geometry mode 2 assembles the selected parts at runtime. Fixed
         # topology counts are unused in this mode.
         header = struct.pack("<4sIIfIII64sffI", b"JQAB", 2, len(palette), FPS,

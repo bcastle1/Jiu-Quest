@@ -1,6 +1,6 @@
 import {
   AnimationMixer, Box3, Color, DirectionalLight, Fog, GridHelper, HemisphereLight,
-  LoadingManager, LoopOnce, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera,
+  LoadingManager, LoopOnce, Mesh, MeshDepthMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, RGBADepthPacking,
   PlaneGeometry, Scene, Vector3, WebGLRenderer,
 } from 'three';
 import { animationCastPath } from '../unreal/animationCast.js';
@@ -21,10 +21,20 @@ const openingUrl = '/assets/orbit/straight-arm-lock-opening.glb';
 // A three-quarter view across the mat keeps the lower player's face in sight.
 const startingDirection = new Vector3(0.77, 0.53, 0.36).normalize();
 
+// The opening uses metres, with the mat 3 cm below the rig origin. Only
+// the back of the lower jacket reaches that plane after skinning.
+function fitJacketToMat(shader) {
+  shader.vertexShader = shader.vertexShader.replace('#include <skinning_vertex>', `
+    #include <skinning_vertex>
+    if (transformed.y < -.028) transformed.y = -.03 + .002 / (1. + 500. * (-.028 - transformed.y));
+  `);
+}
+
 function releaseObjects(root) {
   const resources = new Set();
   root.traverse((node) => {
     if (node.geometry) resources.add(node.geometry);
+    if (node.customDepthMaterial) resources.add(node.customDepthMaterial);
     if (node.skeleton) resources.add(node.skeleton);
     for (const material of [node.material].flat()) {
       if (!material) continue;
@@ -67,6 +77,10 @@ function dressPlayers(model, performerSide, [player, rival], shaved) {
   dressOpeningBelt(model, reversed ? 'Lower' : 'Upper', player.look);
   dressOpeningBelt(model, reversed ? 'Upper' : 'Lower', rival.look);
   blendOpeningSkin(model, reversed, player.tone, rival.tone, player.native, shaved);
+  const back = model.getObjectByName('LowerGiJacket');
+  back.material.onBeforeCompile = fitJacketToMat;
+  back.customDepthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+  back.customDepthMaterial.onBeforeCompile = fitJacketToMat;
 }
 
 export function createOpeningScene(canvas, performerSide, onPlayback, onFailure, pair, onProgress) {
@@ -155,7 +169,8 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
   function resetView() {
     if (!isReady()) return;
     const vertical = Math.tan(camera.fov * Math.PI / 360);
-    const distance = 0.82 * radius / (vertical * Math.min(1, camera.aspect));
+    // Include the highest hair cards as the upper player sits up at frame 19.
+    const distance = 0.90 * radius / (vertical * Math.min(1, camera.aspect));
     camera.position.copy(controls.target).addScaledVector(startingDirection, distance);
     controls.update();
     render();
@@ -244,9 +259,8 @@ export function createOpeningScene(canvas, performerSide, onPlayback, onFailure,
     radius = bounds.getSize(new Vector3()).length() * 0.5;
     controls.minDistance = radius * 0.85;
     controls.maxDistance = radius * 5;
-    // Y = 0 is the captured mat, and the cloth compresses below that plane.
-    mat.position.y = -0.003;
-    seams.position.y = mat.position.y + 0.002;
+    mat.position.y = -0.03;
+    seams.position.y = mat.position.y + 0.0001;
     mixer.addEventListener('finished', () => setState('ended'));
     resize();
     resetView();

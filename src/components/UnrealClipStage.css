@@ -79,12 +79,13 @@
 
 .unreal-clip-viewport .technique-face-canvas[hidden] { display: none; }
 
-/* Keep the complete frame visible, including on the wide Arena layout. */
-.unreal-clip-stage[data-camera="film"] .unreal-clip-viewport {
+/* Keep Training side views and films at their recorded aspect ratio. The
+   wider Arena crop leaves almost no headroom during the Leg Hook entry. */
+.unreal-clip-stage:is(.is-study, [data-camera="film"]) .unreal-clip-viewport {
   aspect-ratio: var(--clip-ratio);
 }
 
-.unreal-clip-stage[data-camera="film"] .unreal-clip-viewport :is(video, .stance-animation-canvas, .technique-face-canvas) {
+.unreal-clip-stage:is(.is-study, [data-camera="film"]) .unreal-clip-viewport :is(video, .stance-animation-canvas, .technique-face-canvas) {
   object-fit: contain;
   object-position: center;
 }

@@ -7,11 +7,48 @@ import { gunzipSync } from 'node:zlib';
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 import { unrealClipMoveId } from '../src/unreal/techniqueIds.js';
 import { pairedStudies } from '../src/data/rotoEdge.js';
+import { readStudy, studyFrame } from '../src/unreal/studyHandoff.js';
+import { viewerTake } from '../unreal/ArmbarWeb/Tools/repack_wardrobe.mjs';
+import { load, mesh } from './helpers/studySurface.js';
 
 const root = new URL('../public/armbar/', import.meta.url);
 const read = path => readFileSync(new URL(path, root));
 const hash = (bytes, algo = 'sha1') => createHash(algo).update(bytes).digest('hex');
 const inventory = JSON.parse(readFileSync(new URL('../unreal/ArmbarWeb/pages.json', import.meta.url)));
+
+test('Full 3D keeps the widest throws and lowest finishes clear of the screen and timeline', () => {
+  const stage = readFileSync(new URL('../unreal/ArmbarWeb/Source/ArmbarWeb/ArmbarStage.cpp', import.meta.url), 'utf8');
+  const across = Number(stage.match(/const float Across = ([\d.]+)f /)?.[1]);
+  const vertical = Number(stage.match(/const float Vertical = ([\d.]+)f /)?.[1]);
+  // At 490 px the short-screen camera boost ends, while the HUD still
+  // uses its minimum scale of .8. Square screens have the least side room.
+  const top = 1 - 2 * 46 * .8 / 490, bottom = 1 - 2 * 83 * .8 / 490;
+  const tangent = Math.tan(18.5 * Math.PI / 180);
+  for (const [slug, frame, role, part] of [
+    ['rear-takedown', 102, 1, 'body'],
+    ['americana-armlock', 119, 1, 'hair-braided-updo'],
+    ['elbow-escape-fish-hook', 320, 0, 'body'],
+    ['straight-armlock-mount', 124, 0, 'pants'],
+    ['triangle-choke', 241, 0, 'hair-straight-bangs'],
+  ]) {
+    const bytes = viewerTake(slug);
+    const take = readStudy(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+    const start = 104 + take.count * 16;
+    assert.ok(bytes.subarray(start).equals(load('take-' + slug).subarray(start)), 'Preserve both poses');
+    const { pose, camera: [x, y, z, r, yaw, pitch] } = studyFrame(take, frame);
+    const surface = mesh(part);
+    surface.skin(pose.subarray(role * 65 * 12));
+    const p = surface.points;
+    for (let i = 0; i < p.length; i += 3) {
+      const dx = p[i] - x, dy = p[i+1] - y, dz = p[i+2] - z;
+      const forward = dx * Math.cos(yaw) + dy * Math.sin(yaw);
+      const depth = tangent * (forward * Math.cos(pitch) + dz * Math.sin(pitch));
+      const side = dx * Math.sin(yaw) - dy * Math.cos(yaw);
+      const height = (dz * Math.cos(pitch) - forward * Math.sin(pitch)) / (vertical * r - depth);
+      assert.ok(Math.abs(side) < across * r - depth && height < top && height > -bottom, slug);
+    }
+  }
+});
 
 test('the armbar route contains the reviewed player files and no authoring assets', () => {
   const files = readdirSync(root, { recursive: true, withFileTypes: true });

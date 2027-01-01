@@ -272,6 +272,11 @@ void FArmbarClip::Pose(UProceduralMeshComponent& Mesh, int32 Frame)
     Drape(Frame);
     for (int32 I = 0; I < Rest.Num(); ++I)
     {
+        // Match the inline player. Compress only the final 2 mm above the
+        // mat, after the wrist and cloth fits. Keep the surface monotonic
+        // so folded cuffs and belt layers retain their depth order.
+        double& Height = Points[I].Z;
+        if (Height < -2.8) Height = -3. + .2 / (1. + 5. * (-2.8 - Height));
         const FVector& Z = Normals[I];
         const FVector& Axis = FMath::Abs(Z.Z) < .98 ? FVector::UpVector : FVector::ForwardVector;
         Tangents[I].TangentX = FVector::CrossProduct(Axis, Z).GetSafeNormal();

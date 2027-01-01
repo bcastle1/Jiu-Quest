@@ -132,7 +132,7 @@ export function mesh(name, { drape = false, select } = {}) {
   function triangle(start, out) {
     for (let k = 0; k < 3; k++) out[k].fromArray(points, 3*order[start+k]);
   }
-  return { name, root, skin, triangle, refit };
+  return { name, root, skin, triangle, refit, points };
 }
 
 const ray = new Ray(), hit = new Vector3();
