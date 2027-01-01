@@ -19,7 +19,7 @@ async function run(address, width) {
   const proposal = 'River Hawk';
   const lateConflict = width === 768;
   const username = width === 390 || lateConflict ? 'Summit Fox' : proposal;
-  const password = randomUUID();
+  const password = width === 390 ? '08462731' : randomUUID();
   const id = randomUUID();
   const tokenHash = id + '.' + randomBytes(32).toString('hex');
   const account = { token: randomUUID(), user: { id, username, email, visibility: 'username' },
@@ -92,6 +92,8 @@ async function run(address, width) {
   const signup = await open();
   await signup.page.getByRole('button', { name: 'Create account', exact: true }).click();
   await signup.form.getByRole('button', { name: 'Send confirmation link' }).waitFor();
+  assert.equal(await signup.form.getByRole('button', { name: 'Username', exact: true }).count(), 0);
+  assert.equal(await signup.form.getByRole('group', { name: 'Register with' }).count(), 0);
   assert.equal(await signup.field('password').count(), 0);
   assert.equal(await signup.field('email').count(), 1, 'Email and username must be separate fields.');
   await signup.field('email').fill(email);
@@ -114,6 +116,11 @@ async function run(address, width) {
   assert.equal(new URL(page.url()).hash, '');
   assert.equal(await field('username').inputValue(), proposal);
   assert.ok(await field('username').evaluate(input => input.required && !input.readOnly));
+  assert.equal(await field('password').evaluate(input => input.minLength), 8);
+  await field('password').fill('1234567');
+  await field('confirm').fill('1234567');
+  await submit();
+  assert.equal(activated, false);
   await field('password').fill(password);
   await field('confirm').fill(password);
   await submit();

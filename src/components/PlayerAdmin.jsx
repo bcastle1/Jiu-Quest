@@ -178,6 +178,7 @@ function Directory({ token, expire, showHistory, refreshHistory }) {
   const valid = Number.isInteger(limit) && limit >= 1 && limit <= 100;
   const changed = valid && limit !== directory?.limit;
   const pages = Math.max(1, Math.ceil((directory?.total ?? 0) / pageSize));
+  const firstNumber = ((directory?.page ?? 1) - 1) * pageSize + 1;
   const emailDelivery = directory?.emailDelivery === true;
 
   function edit(next) {
@@ -344,12 +345,12 @@ function Directory({ token, expire, showHistory, refreshHistory }) {
       )}
       {directory?.players.length === 0 && <p>{directory.search ? 'No matching players.' : 'No players have registered yet.'}</p>}
       {directory?.players.length > 0 && (
-        <ul className="player-admin-list" aria-label="Registered players" key={directory.page + ':' + directory.search}>
-          {directory.players.map(player => (
+        <ol className="player-admin-list" aria-label="Registered players" start={firstNumber} key={directory.page + ':' + directory.search}>
+          {directory.players.map((player, index) => (
             <li key={player.id}>
               <div>
-                <strong>{playerName(player)}</strong>
-                {player.handle && <p>Username · {player.handle}</p>}
+                <strong><span className="player-admin-number">{firstNumber + index}.</span> {player.handle || playerName(player)}</strong>
+                {player.handle && <p>{player.email}</p>}
                 <p>{player.username ? 'Username' : player.confirmed ? 'Email account' : 'Pending activation'}
                   {player.createdAt && <> · Joined <ActivityTime value={player.createdAt} /></>}</p>
                 <div className="play-account-tools">
@@ -406,7 +407,7 @@ function Directory({ token, expire, showHistory, refreshHistory }) {
               {player.archived && editor === player.id && <DeletePlayer player={player} run={run} busy={busy} cancel={() => edit(null)} />}
             </li>
           ))}
-        </ul>
+        </ol>
       )}
       {directory && (pages > 1 || directory.page > 1) && (
         <div className="player-admin-bar">

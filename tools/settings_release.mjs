@@ -10,7 +10,7 @@ const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'pl
   file, data: source('settings-service/' + file).replaceAll('../src/', './'),
 }));
 for (const file of ['arenaModes.js', 'beltProgress.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
-  'accountFighter.js', 'nameModeration.js', 'customizationOptions.js', 'rivals.js', 'rivalDifficulty.js',
+  'accountFighter.js', 'nameModeration.js', 'playerPassword.js', 'customizationOptions.js', 'rivals.js', 'rivalDifficulty.js',
   'unreal/athlete.js', 'unreal/athleteHeadOptions.js', 'unreal/athleteBody.js', 'unreal/athleteSkin.js', 'unreal/facialHair.js',
   'unreal/athletePresetFronts.json', 'unreal/athletePresetStanding.json', 'unreal/feminineBodyFaces.json',
   'unreal/animationSkinColors.json', 'unreal/shavedCrown.js', 'unreal/athleteScalps.json']) {
@@ -28,10 +28,14 @@ const queryOnly = !standings && process.argv.includes('--standings-query');
 const usernameSchema = (standings && !rebuild) || process.argv.includes('--username-spaces');
 const claimUsername = usernameSchema || process.argv.includes('--claim-username');
 const playActivity = process.argv.includes('--play-activity');
-if (standings || claimUsername || queryOnly || process.argv.includes('--username-default') || playActivity) {
+const directory = process.argv.includes('--player-directory');
+if (standings || claimUsername || queryOnly || process.argv.includes('--username-default') || playActivity || directory) {
   const pkg = JSON.parse(files[0].data);
   pkg.devDependencies = { postgres: '3.4.8' };
   files[0].data = JSON.stringify(pkg);
+  if (directory || process.argv.includes('--player-lifecycle')) {
+    files.push({ file: 'player-directory.sql', data: source('supabase/migrations/202701010001_player_directory.sql') });
+  }
   if (playActivity) {
     files.push({ file: 'play-activity.sql', data: source('supabase/migrations/202612290002_play_activity.sql') });
   }
@@ -61,7 +65,8 @@ if (standings || claimUsername || queryOnly || process.argv.includes('--username
     files.push({ file: 'starter.json', data: JSON.stringify(playerProgress(loadState())) });
   }
   files.push({ file: 'upgrade.mjs', data: source('tools/player_lifecycle_release.mjs') });
-  files.push({ file: 'vercel.json', data: JSON.stringify({ buildCommand: 'node upgrade.mjs', outputDirectory: 'public' }) });
+  const buildCommand = directory && process.argv.includes('--check-signup') ? 'node upgrade.mjs --check-signup' : 'node upgrade.mjs';
+  files.push({ file: 'vercel.json', data: JSON.stringify({ buildCommand, outputDirectory: 'public' }) });
   files.push({ file: 'public/index.html', data: '<title>JiuQuest Settings</title>' });
 }
 console.log(JSON.stringify(files));

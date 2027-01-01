@@ -5,6 +5,7 @@ import { hasPlayerMailer, sendAddressCode, sendPlayerMail } from './playerMail.j
 import { leaderboardStats, validRecord, publicStanding } from './leaderboard.js';
 import { leaderboardSize, storedLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { usernameHint, usernamePattern } from '../src/playerUsername.js';
+import { passwordError } from '../src/playerPassword.js';
 import { cloudRoster, matchFighterToUsername } from '../src/accountFighter.js';
 import { createNameFilter, fighterNameError, storedBlockedWords } from '../src/nameModeration.js';
 
@@ -22,7 +23,6 @@ function playerIdentity(player) {
   if (!email?.endsWith(playerSuffix)) return player;
   return { ...other, username: other.username || email.slice(0, -playerSuffix.length).replaceAll('.', ' ') };
 }
-const validPassword = value => typeof value === 'string' && Buffer.byteLength(value) <= 72 && [...value].length >= 10;
 const maxBytes = 128 * 1024;
 const site = 'https://jiuquest.com/';
 const badLogin = 'Unable to log in. Check your username or email and password. If your account is locked, contact the game admin.';
@@ -255,7 +255,8 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         // Dots are reserved for spaces in the private Auth address. Existing aliases stay unchanged.
         const email = username.toLowerCase().replaceAll(' ', '.') + playerSuffix;
         const password = admin ? randomBytes(18).toString('base64url') : input.password;
-        if (!validPassword(password)) return error(400, 'Use at least 10 characters and no more than 72 bytes.');
+        const problem = passwordError(password);
+        if (problem) return error(400, problem);
         await limited(action, ip, admin ? 50 : 10, 900);
         if ((await rpc('lookup', { username })).email) return taken();
         const { ok, data } = await call('/auth/v1/admin/users', {
@@ -274,7 +275,9 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         if (action === 'admin-list') {
           const { page, search = '' } = input;
           if (!Number.isSafeInteger(page) || page < 1 || page > 1000000 || typeof search !== 'string' || search.length > 254) return reply(400);
-          const list = await rpc(action, { page, search });
+          // Keep exact email lookups for signup and recovery on jq_account.
+          const { ok, data: list } = await call('/rest/v1/rpc/jq_player_directory', { payload: { page, search } });
+          if (!ok || !Array.isArray(list?.players)) return reply(503);
           return reply(200, { ...list, players: list.players.map(playerIdentity), ...mail });
         }
         if (action === 'admin-invite') {
@@ -333,7 +336,8 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         }
         if (action === 'register') {
           if (!usernamePattern.test(username)) return error(400, usernameHint);
-          if (!mail.emailDelivery && !validPassword(password)) return error(400, 'Use at least 10 characters and no more than 72 bytes.');
+          const problem = !mail.emailDelivery && passwordError(password);
+          if (problem) return error(400, problem);
           await limited('register', ip, 10, 900);
           const failure = await checkSignupName(username);
           if (failure) return failure();
@@ -380,7 +384,9 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
       }
       if (action === 'reset' || action === 'accept-invite' || action === 'accept-signup') {
         const type = action === 'reset' ? 'recovery' : 'invite';
-        if (!validPassword(password) || typeof input.tokenHash !== 'string') return reply(400);
+        const problem = passwordError(password);
+        if (problem) return error(400, problem);
+        if (typeof input.tokenHash !== 'string') return reply(400);
         const [inviteId, hash, extra] = type === 'invite' ? input.tokenHash.split('.') : [null, input.tokenHash];
         if (extra !== undefined || (type === 'invite' && !uuid(inviteId)) || !/^[a-zA-Z0-9_-]{32,256}$/.test(hash)) return reply(400);
         await limited('recovery', ip, 20, 900);
@@ -473,7 +479,9 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
         return reply(200, { user: playerIdentity(result.user) });
       }
       if (action === 'change') {
-        if (!validPassword(password) || !input.currentPassword || typeof input.currentPassword !== 'string' ||
+        const problem = passwordError(password);
+        if (problem) return error(400, problem);
+        if (!input.currentPassword || typeof input.currentPassword !== 'string' ||
           Buffer.byteLength(input.currentPassword) > 256 || password === input.currentPassword) return error(400, 'Choose a different password.');
         const { user } = await rpc('session', { hash });
         if (!user) return denied();

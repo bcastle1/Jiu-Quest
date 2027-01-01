@@ -2,7 +2,7 @@
 // Run the backward-compatible migration before serving the new API. Exercise
 // only random, non-deliverable test accounts, with no real admin credentials.
 import { existsSync, readFileSync } from 'node:fs';
-import { randomBytes, pbkdf2Sync, X509Certificate } from 'node:crypto';
+import { randomBytes, randomInt, pbkdf2Sync, X509Certificate } from 'node:crypto';
 import postgres from 'postgres';
 import { playerHandler } from './players.js';
 import { settingsHandler } from './handler.js';
@@ -13,8 +13,7 @@ const random = () => randomBytes(16).toString('hex');
 let stage = 'configuration';
 const check = condition => { if (!condition) throw new Error('check'); };
 async function upgrade() {
-  const { POSTGRES_URL, SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY,
-    PLAYER_ACCOUNTS_ENABLED, SUPABASE_PROJECT_REF } = process.env;
+  const { POSTGRES_URL, SUPABASE_URL, PLAYER_ACCOUNTS_ENABLED, SUPABASE_PROJECT_REF } = process.env;
   check(PLAYER_ACCOUNTS_ENABLED === 'true' && SUPABASE_PROJECT_REF &&
     SUPABASE_URL?.includes('//' + SUPABASE_PROJECT_REF + '.supabase.co'));
   const url = new URL(POSTGRES_URL);
@@ -76,6 +75,17 @@ async function upgrade() {
       check(claim.restricted && claim.guarded);
       console.log('Email login username claim installed and access verified.');
     }
+    if (existsSync('player-directory.sql')) {
+      stage = 'private player directory';
+      await sql.unsafe(readFileSync('player-directory.sql', 'utf8')).simple();
+      const [directory] = await sql`select
+        not has_function_privilege('anon','public.jq_player_directory(jsonb)','EXECUTE') and
+        not has_function_privilege('authenticated','public.jq_player_directory(jsonb)','EXECUTE') and
+        has_function_privilege('service_role','public.jq_player_directory(jsonb)','EXECUTE') and
+        jsonb_array_length(public.jq_player_directory('{"page":1}'::jsonb)->'players') <= 25 as ready`;
+      check(directory.ready);
+      console.log('Private directory query and access controls verified.');
+    }
     if (existsSync('play-activity.sql')) {
       stage = 'play activity';
       await sql.unsafe(readFileSync('play-activity.sql', 'utf8')).simple();
@@ -128,9 +138,13 @@ async function upgrade() {
   } finally {
     await sql.end({ timeout: 2 });
   }
+}
 
+async function verifyAccounts() {
   const checkBoard = existsSync('starter.json');
-  if (!existsSync('lifecycle.sql') && !checkBoard) return;
+  const checkSignup = process.argv.includes('--check-signup');
+  if (!existsSync('lifecycle.sql') && !checkBoard && !checkSignup) return;
+  const { SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY, PLAYER_ACCOUNTS_ENABLED } = process.env;
   const code = random(), salt = random();
   const env = {
     SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY, PLAYER_ACCOUNTS_ENABLED,
@@ -292,7 +306,8 @@ async function upgrade() {
     }
     return;
   }
-  for (const mode of ['register', 'admin-add', 'admin-invite', 'email-signup', 'email-invite']) {
+  const modes = existsSync('lifecycle.sql') ? ['register', 'admin-add', 'admin-invite', 'email-signup', 'email-invite'] : ['email-signup'];
+  for (const mode of modes) {
     const signup = mode === 'email-signup';
     const checkEmail = mode.startsWith('email-');
     const byEmail = mode === 'admin-invite' || checkEmail;
@@ -301,7 +316,7 @@ async function upgrade() {
     const email = 'jqtest_' + suffix + '@tests.jiuquest.invalid';
     const name = byEmail ? email : username;
     const identity = byEmail ? { email } : { username };
-    let password = random();
+    let password = signup ? String(randomInt(100000000)).padStart(8, '0') : random();
     stage = mode + ' preflight';
     check(!await lookup(name));
     if (identity.email) check(!await lookup(username));
@@ -384,6 +399,7 @@ async function upgrade() {
 
 try {
   await upgrade();
+  await verifyAccounts();
 } catch (error) {
   const code = String(error.code || error.message);
   console.error('Player release failed at ' + stage, /^[A-Z0-9_-]{3,48}$/.test(code) ? code : 'check failed');
