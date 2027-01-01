@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
-import { allMoves } from '../src/data/curriculum.js';
+import { allMoves, BELTS } from '../src/data/curriculum.js';
 import { pairedStudies } from '../src/data/rotoEdge.js';
 import { getArenaPositionLabel, getArenaSnapshot, getPositionForSide } from '../src/arena/outcome.js';
 import { techniqueMap } from '../src/arena/techniqueMap.js';
@@ -365,7 +365,23 @@ async function checkPlayerOrder(mobile) {
     if (belt === 'blue') await checkTrainingLayout(page, mobile, moves.find(move => move.id === 'rear-naked-choke'));
   }
   await go('Insights');
-  assert.deepEqual(await page.locator('.progress-row strong').allTextContents(), names(visible));
+  const roadmap = page.locator('.belt-roadmap');
+  const rows = page.locator('.progress-row strong');
+  const selected = roadmap.getByRole('button', { pressed: true });
+  assert.equal(await selected.getAttribute('data-belt'), 'all');
+  assert.deepEqual(await rows.allTextContents(), names(visible));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Insights fits the screen width');
+  for (const belt of [...BELTS, 'all']) {
+    const button = belt === 'all' ? roadmap.getByRole('button', { name: /All belts/i })
+      : roadmap.locator(`button[data-belt="${belt}"]`);
+    if (mobile) await button.tap();
+    else await button.click();
+    const matches = visible.filter(move => belt === 'all' || move.belt === belt);
+    assert.deepEqual(await rows.allTextContents(), names(matches), belt + ' Insights techniques');
+    assert.equal(await selected.getAttribute('data-belt'), belt);
+    assert.equal(await roadmap.locator('[aria-current="step"]').getAttribute('data-belt'), 'white');
+    if (!matches.length) assert.match(await page.locator('.progress-table').innerText(), /no .*techniques/i);
+  }
   await go('Arena');
   await page.getByRole('button', { name: 'START', exact: true }).click();
   const unlocked = visible.filter(move => move.type === 'basic' || learned.includes(move.id));
@@ -525,10 +541,14 @@ async function checkAvailability() {
   await checkChartParity();
   const starter = await device(false, { fresh: true, availability: {} });
   await starter.page.locator('.fighter-select strong').filter({ hasText: /^Gus$/ }).waitFor();
+  await starter.page.setViewportSize({ width: 1366, height: 768 });
   await starter.go('Insights');
   await starter.page.locator('.combat-bonus').getByText(/1\.20 match pts/).waitFor();
   assert.deepEqual(await starter.page.locator('.combat-bonus .stat strong').allTextContents(), ['120', '75', '45']);
   assert.equal(await starter.page.locator('.training-credit').count(), 10);
+  await starter.page.evaluate(() => document.fonts.ready);
+  assert.ok(await starter.page.evaluate(() => document.documentElement.scrollHeight <= innerHeight),
+    'the starter Insights catalog fits a laptop screen without scrolling');
   await starter.go('Arena');
   await starter.page.getByRole('button', { name: 'START', exact: true }).click();
   assert.equal(await starter.page.locator('.combat-moves button').count(), 11);
