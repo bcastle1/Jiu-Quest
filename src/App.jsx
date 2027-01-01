@@ -1600,15 +1600,16 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
         <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} startCollapsed />
         <AthleteSkinPicker fighter={fighter} onChange={updateFighter} />
 
-        <Field label="Fighting Stance">
-          <StancePicker value={fighter.stance} rank={beltStatus} onChange={(stance) => updateFighter({ stance })} />
-          <small>{stanceCopy[fighter.stance] ?? stanceCopy["wrestling stance"]}</small>
-        </Field>
-
-        <div className={giPreview ? "gi-colors with-athlete" : "gi-colors"}>
-          {giPreview && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} className="gi-colors-athlete" label="Gi color preview" handsOnHips />}
-          <Swatches label="Gi Jacket" value={fighter.giTop} options={customizationOptions.giColors} onChange={(giTop) => updateFighter({ giTop })} />
-          <Swatches label="Gi Pants" value={fighter.giPants} options={customizationOptions.giColors} onChange={(giPants) => updateFighter({ giPants })} />
+        <div className="gi-and-stance">
+          <div className={giPreview ? "gi-colors with-athlete" : "gi-colors"}>
+            {giPreview && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} className="gi-colors-athlete" label="Gi color preview" handsOnHips />}
+            <Swatches label="Gi Jacket" value={fighter.giTop} options={customizationOptions.giColors} onChange={(giTop) => updateFighter({ giTop })} />
+            <Swatches label="Gi Pants" value={fighter.giPants} options={customizationOptions.giColors} onChange={(giPants) => updateFighter({ giPants })} />
+          </div>
+          <Field label="Fighting Stance">
+            <StancePicker value={fighter.stance} rank={beltStatus} onChange={(stance) => updateFighter({ stance })} />
+            <small>{stanceCopy[fighter.stance] ?? stanceCopy["wrestling stance"]}</small>
+          </Field>
         </div>
 
         <div className="form-grid compact">

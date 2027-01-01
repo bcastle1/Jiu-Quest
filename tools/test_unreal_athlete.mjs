@@ -85,6 +85,17 @@ async function unrealOnly() {
 const swatch = (label, color) => page.getByRole('button', { name: `${label}: ${color}`, exact: true });
 const savedState = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORAGE_KEY);
 const stanceField = () => page.locator('.builder-panel .field').filter({ hasText: 'Fighting Stance' });
+async function checkStancePlacement(sideBySide) {
+  const colors = await page.locator('.gi-colors').boundingBox();
+  const stance = await stanceField().locator('.image-select-trigger').boundingBox();
+  assert.ok(stance.x >= 0 && stance.x + stance.width <= page.viewportSize().width, 'stance picker fits on screen');
+  if (sideBySide) {
+    assert.ok(stance.x >= colors.x + colors.width && stance.y < colors.y + colors.height &&
+      stance.y + stance.height > colors.y, 'Fighting Stance sits to the right of both gi colors');
+  } else {
+    assert.ok(stance.y >= colors.y + colors.height, 'Fighting Stance follows the gi colors on phones');
+  }
+}
 const stancePicture = (stance) => unrealStancePictures.find((picture) => picture.stance === stance);
 async function stanceRanks(belt, stripes, count) {
   const cards = stanceField().locator('.stance-card-art');
@@ -433,6 +444,7 @@ try {
   // White layers at sizes that land between whole pixels are where a seam would show.
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 1280, height: 933 }, { width: 1440, height: 1000 }]) {
     await page.setViewportSize(viewport);
+    await checkStancePlacement(true);
     await noHairline(`${viewport.width} by ${viewport.height}`);
   }
   await swatch('Gi Jacket', NAVY).click();
@@ -597,6 +609,7 @@ try {
     assert.ok(layout.figure.height >= 380, 'an upright phone shows a tall athlete');
     await unrealOnly();
     const copy = page.locator('.gi-colors-athlete');
+    await checkStancePlacement(false);
     await copy.scrollIntoViewIfNeeded();
     await athleteReady(copy);
     await fittedPatch(copy, 'triangle');
