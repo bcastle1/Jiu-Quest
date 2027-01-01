@@ -107,15 +107,21 @@ const group = (name) => page.locator('.athlete-head-picker').getByRole('group', 
 const choice = (name, label) => group(name).getByRole('button', { name: label, exact: true });
 const faceName = (id) => `Face ${ATHLETE_FACES.findIndex(face => face.id === id) + 1}`;
 const faceChoice = (id) => choice('Face', faceName(id));
+const beardSection = () => page.locator('.athlete-head-section[data-part="beard"]');
+async function expandFacialHair() {
+  if (await beardSection().getAttribute('open') === null) await beardSection().locator('summary').click();
+}
 async function openProfileChoices() {
   await nav('Profile');
   const sections = page.locator('.athlete-head-section');
   await sections.first().waitFor();
   assert.deepEqual(await page.locator('.builder-panel .athlete-form .field > span').allTextContents(), ['Name', 'Country']);
   assert.equal(await page.locator('.fighter-look-note').count(), 0);
-  assert.deepEqual(await sections.evaluateAll(items => items.map(item => [item.dataset.part, item.open])),
-    [['face', false], ['hair', false]], 'Face and Hair start collapsed on each visit to Profile');
-  for (const part of ['face', 'hair']) {
+  const parts = await sections.evaluateAll(items => items.map(item => item.dataset.part));
+  assert.deepEqual(parts.filter(part => part !== 'beard'), ['face', 'hair']);
+  assert.equal(await page.locator('.athlete-head-section[open]').count(), 0,
+    'Face, Hair and Facial hair start collapsed on each visit to Profile');
+  for (const part of parts) {
     await page.locator(`.athlete-head-section[data-part="${part}"] > summary`).click();
   }
 }
@@ -140,6 +146,7 @@ async function checkColorRows() {
   assert.ok(rows.every(row => Math.abs(row.start - rows[0].start) < 1), 'hair, skin and gi colors start in the same column');
 }
 async function facialHairPreview() {
+  await expandFacialHair();
   const preview = page.locator('.athlete-beards .athlete-head-preview');
   await preview.waitFor();
   const placement = await preview.evaluate(element => {
@@ -482,7 +489,7 @@ try {
     const picture = athleteHeadPicture({ athleteFace: face.id });
     const shown = picture.base ?? face.portrait;
     await stageFigure().locator(`img[src^="${shown}"]`).evaluate((image) => image.decode());
-    assert.equal(await group('Facial hair').count(), hasFeminineBody(face.id) ? 0 : 1);
+    assert.equal(await beardSection().count(), hasFeminineBody(face.id) ? 0 : 1);
     assert.deepEqual(await pressed('Face'), [face.id]);
     const options = hasFeminineBody(face.id) ? ATHLETE_HAIRS : sharedHair;
     assert.deepEqual(await hairOptions(), options.map(hair => hair.id), face.id);
@@ -651,6 +658,7 @@ try {
   await colorChoice('Brown').click();
   assert.deepEqual(await pressed('Hair color'), ['brown']);
   await athleteShows(stageFigure(), 'original/shaved/black/none');
+  await expandFacialHair();
   await choice('Facial hair', 'Stubble').click();
   await athleteShows(stageFigure(), 'original/shaved/brown/stubble');
   assert.deepEqual(await described(), ATHLETE_HAIR_COLORS.map(() => [false, null]));
@@ -1098,6 +1106,15 @@ try {
     await athleteShows(preview.locator('.unreal-athlete'), 'dean/coil-buzz/brown/none');
     await choice('Facial hair', 'Stubble').tap();
     await athleteShows(preview.locator('.unreal-athlete'), 'dean/coil-buzz/brown/stubble');
+    const beardSummary = beardSection().locator('summary');
+    await beardSummary.tap();
+    assert.equal(await preview.isVisible(), false);
+    assert.equal(await group('Facial hair').isVisible(), false);
+    assert.match(await beardSummary.innerText(), /stubble/i);
+    assert.deepEqual(await grids(), [true, true], 'closing Facial hair leaves the other grids open');
+    await beardSummary.tap();
+    assert.deepEqual(await pressed('Facial hair'), ['stubble'], 'reopening Facial hair keeps the selection');
+    assert.equal(await preview.isVisible(), true);
     await colorChoice('Blond').tap();
     await athleteShows(preview.locator('.unreal-athlete'), 'dean/coil-buzz/blond/stubble');
     const previewBox = await preview.boundingBox();
@@ -1130,7 +1147,7 @@ try {
     await capture(`phone-${viewport.width}-arena`, { fullPage: false });
     await phone.close();
   }
-  checks.push('Face and Hair start collapsed on every Profile visit. At 390 and 320 pixels they open independently and retain the selected pictures.');
+  checks.push('Face, Hair and Facial hair start collapsed on every Profile visit. At 390 and 320 pixels they open independently and retain the selected styles.');
   checks.push('At 390 and 320 pixels every head button is at least 44 pixels each way and on screen, a tap changes the athlete and the head preview beside hair color and beard, the hair colors keep one line, the Arena scoreboard shows the portrait above the name, and nothing scrolls sideways.');
 
   // ---- Windows between a phone and a desktop ----
@@ -1142,6 +1159,7 @@ try {
     await nav('Profile');
     await athleteShows(stageFigure(), 'dean/skin-fade/brown/stubble');
     await checkColorRows();
+    await expandFacialHair();
     const beardLines = await group('Facial hair').locator('button strong').evaluateAll((all) => all.map((label) => Math.round(label.getBoundingClientRect().height / parseFloat(getComputedStyle(label).lineHeight))));
     assert.deepEqual(beardLines, FACIAL_HAIR_STYLES.map(() => 1), 'each beard name is on one line');
     await nav('Arena');
