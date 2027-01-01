@@ -429,6 +429,7 @@ try {
     groups.map(group => group.label));
   assert.equal(await page.locator('.move-list .move-row').count(), blueMoves.length);
   assert.doesNotMatch(await page.locator('.training-grid').innerText(), /Lesson\s*\d|BBQD/i);
+  await page.locator('.technique-steps > summary').click();
   for (const technique of blueMoves) {
     await page.locator('.move-list .move-row').filter({ has: page.getByText(technique.name, { exact: true }) }).click();
     await page.getByRole('heading', { name: technique.name, exact: true }).waitFor();

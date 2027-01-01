@@ -16,7 +16,7 @@ export function groupTechniques(techniques, groups) {
     id: `${title}:${group.id}`,
     label: group.label ? `${title} · ${group.label}` : title,
   }));
-  return [...section(animated, 'RotoEdge'), ...section(other, 'Other techniques')];
+  return [...section(animated, 'Animated techniques'), ...section(other, 'Other techniques')];
 }
 
 function byPosition(techniques, groups) {

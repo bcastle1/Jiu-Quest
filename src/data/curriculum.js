@@ -321,7 +321,7 @@ const knownIds = new Set([...starterMoves, ...guide, ...advanced].map(move => mo
 
 function studyTechnique({ slug, title, technique }) {
   const requireField = (valid, field) => {
-    if (!valid) throw new Error('RotoEdge ' + slug + ' needs ' + field + ' in the animation registry');
+    if (!valid) throw new Error('Technique ' + slug + ' needs ' + field + ' in the animation registry');
   };
   requireField(technique, 'technique metadata for a new move');
   const { category, starts, endsIn, weight, scenario, description, steps, belt = 'blue', group = starts?.[0] } = technique;

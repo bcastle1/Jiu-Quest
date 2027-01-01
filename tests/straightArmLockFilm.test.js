@@ -88,9 +88,9 @@ test('studies=off keeps the original film, registered face track and first-frame
   assert.equal(existsSync(new URL('../public/assets/unreal-outcomes', import.meta.url)), false);
 });
 
-test('the film is headed as the full technique, is studied like any technique clip and says how it was made', () => {
-  assert.equal(techniqueNote({ film: true }), 'Original animation by Rotoedge. Playback does not award points or training repetitions.');
-  assert.equal(techniqueNote({ film: true, reducedMotion: true }), 'Original animation by Rotoedge. Playback does not award points or training repetitions. Reduced motion is on; press Play when ready.');
+test('the full technique film shows only playback and reduced motion guidance', () => {
+  assert.equal(techniqueNote({ film: true }), 'Playback does not award points or training repetitions.');
+  assert.equal(techniqueNote({ film: true, reducedMotion: true }), 'Playback does not award points or training repetitions. Reduced motion is on; press Play when ready.');
   // A film says nothing either way about a coach's review, whatever its row holds.
   assert.equal(techniqueNote({ film: true, choreographyReviewed: false }), techniqueNote({ film: true }));
 
