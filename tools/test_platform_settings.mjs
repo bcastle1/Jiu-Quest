@@ -44,6 +44,7 @@ let published = { availability: {}, version: 0 };
 let failNextWrite = false;
 let loseNextReply = false;
 let holdPlayerRead;
+let staleReads;
 let notifications = 0;
 const etag = () => published.version + '-' + (published.rivalVersion ?? 0);
 const handler = settingsHandler({
@@ -110,6 +111,10 @@ async function device(isAdmin) {
       if (isAdmin && request.method() === 'PUT' && loseNextReply && result.status === 200) {
         loseNextReply = false;
         return route.abort('connectionreset');
+      }
+      if (!isAdmin && staleReads?.remaining && result.json.version > staleReads.snapshot.version) {
+        staleReads.remaining--;
+        return route.fulfill({ json: staleReads.snapshot });
       }
       if (!isAdmin && holdPlayerRead?.version === result.json.version && !result.json.rivalVersion) {
         events.emit('held');
@@ -253,6 +258,30 @@ try {
   await waitForVersion(player);
   await track.filter({ hasText: 'New default' }).waitFor();
   assert.equal(await player.locator('.music-toggle').getAttribute('aria-pressed'), 'false');
+
+  // Confirm a bad hosted source is retried after an Admin repair, without playing any sound.
+  await player.evaluate(() => {
+    window.attempts = [];
+    window.Audio = class {
+      constructor(url) { this.url = url; }
+      pause() {}
+      async play() {
+        window.attempts.push(this.url);
+        if (this.url === '/broken.wav') throw new Error('Simulated audio failure');
+      }
+    };
+  });
+  const path = cards.nth(1).getByLabel('Audio URL or Path');
+  await path.fill('/broken.wav');
+  await save(admin, 'Save music settings', 'music');
+  await waitForVersion(player);
+  await player.locator('.music-toggle').click();
+  await player.waitForFunction(() => window.attempts.includes('/broken.wav'), null, { timeout: 3500 });
+  await player.locator('.music-toggle[aria-pressed="false"]').waitFor({ timeout: 3000 });
+  await path.fill('/fixed.wav');
+  await save(admin, 'Save music settings', 'music');
+  await player.waitForFunction(() => window.attempts.includes('/fixed.wav'), null, { timeout: 4000 });
+  await player.locator('.music-toggle[aria-pressed="true"]').click();
 
   // An edit to private notes advances the revision without changing any
   // public fields. An open draft must not overwrite that other admin's work.
@@ -418,9 +447,42 @@ try {
   assert.equal(await preview.locator('.arena-loss-points').textContent(), '+21');
   assert.deepEqual(await steps.locator('p').allTextContents(), order);
   assert.ok(Number.parseInt(await clock.textContent(), 10) <= after);
+
+  // Publish from the other browser while this same punch is still on the clock.
+  async function publishChanges() {
+    await Promise.all([
+      within('received-' + (published.version + 1) + '-' + published.rivalVersion),
+      button(admin, 'Publish changes').click(),
+    ]);
+    await waitForVersion(player);
+  }
+  const traditional = admin.getByRole('spinbutton', { name: 'Traditional seconds', exact: true });
+  await admin.getByRole('combobox', { name: 'Default Arena mode' }).selectOption('traditional');
+  await traditional.fill('81');
+  await admin.getByRole('spinbutton', { name: 'Completed match', exact: true }).fill('30');
+  await publishChanges();
+  await player.locator('.arena-mode').getByText('Traditional mode', { exact: true }).waitFor({ timeout: 4000 });
+  const extended = Number.parseInt(await clock.textContent(), 10);
+  assert.ok(extended > after && extended <= after + 30, 'Switching to a longer mode preserves elapsed time');
+  assert.equal(await preview.locator('.arena-win-points').textContent(), '+53');
+  assert.equal(await preview.locator('.arena-loss-points').textContent(), '+33');
+  assert.deepEqual(await steps.locator('p').allTextContents(), order);
+
+  // The first two reads after this event still return the prior publication.
+  staleReads = { remaining: 2, snapshot: await cache(player) };
+  await slider(admin, 'submissionSpeed').fill('1');
+  await save(admin, 'Save Arena weights', 'outcome');
+  await player.locator('.sequence-panel').getByText(/Perfect early submissions/).waitFor({ timeout: 4000 });
+  assert.equal(staleReads.remaining, 0);
+  await traditional.fill('1');
+  await publishChanges();
+  const log = player.getByRole('log', { name: 'Exchange history' });
+  await log.filter({ hasText: 'Auto-submitted at 1.0s' }).waitFor({ state: 'attached', timeout: 4000 });
+  assert.equal(await log.getByText(/Auto-submitted/).count(), 1, 'Shortening past elapsed time resolves the punch once');
+  assert.equal(await clock.count(), 0);
   assert.equal(await player.evaluate(() => performance.timeOrigin), openedAt, 'No navigation needed');
   assert.deepEqual(errors, []);
-  console.log('Live Arena weights, Insights, music, private edits, timers, character saves and mid-match appearance and difficulty passed, including failed saves, retries, reconnect and overlapping updates.');
+  console.log('Live Admin saves passed for Insights, music, private edits and mid-match rivals, scoring, weights, mode and timers, including retries, reconnect and overlapping updates.');
 } finally {
   holdPlayerRead?.release.resolve();
   await browser?.close();

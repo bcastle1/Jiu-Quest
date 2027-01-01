@@ -162,7 +162,7 @@ export default function PublishMoves({ shared }) {
     <section className="panel move-availability" aria-label="Shared game settings">
       <div>
         <h2 id="arena-timers">Arena mode and timers</h2>
-        <p>Choose the mode players see when they enter the Arena and the seconds they have to order each technique. Players can switch modes before their first technique.</p>
+        <p>Changing the default switches active matches to that mode. Timer changes count time already spent. If time runs out, the current sequence submits immediately.</p>
       </div>
       <div className="arena-timer-fields" role="group" aria-labelledby="arena-timers">
         <label className="arena-default-mode">

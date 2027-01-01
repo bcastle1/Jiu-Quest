@@ -51,7 +51,8 @@ const profiles = countsByFighter.map((counts, index) => {
 const server = await createServer({
   configFile: false, cacheDir: 'node_modules/.vite-player-accounts', esbuild: { jsx: 'automatic' },
   optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
-  define: { 'import.meta.env.VITE_PLAYER_ACCOUNTS': JSON.stringify('true') },
+  define: { 'import.meta.env.VITE_PLAYER_ACCOUNTS': JSON.stringify('true'),
+    'import.meta.env.VITE_ADMIN_CODE_VERIFIER': JSON.stringify('settings-fixture') },
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
   logLevel: 'error',
 });
@@ -77,6 +78,8 @@ try {
     await page.addInitScript(() => localStorage.setItem('jiuquest:v1',
       JSON.stringify({ adminSettings: { music: { enabled: false } } })));
     let registered = false, accepted = false, mail = false, rankedCount = 25;
+    let settings = { version: 1, availability: {}, leaderboardWeights: weights };
+    let duplicate = false;
     let pendingEmail;
     let deletionRequests = 0;
     await page.route('**/*', route => {
@@ -84,6 +87,7 @@ try {
       const path = new URL(req.url()).pathname;
       if (!req.url().startsWith(url) || req.resourceType() === 'media' ||
           /\.(mp3|m4a|ogg|wav|webm|mp4|jqm)$/i.test(path)) return route.abort();
+      if (path === '/move-availability') return route.fulfill({ json: settings });
       if (path !== '/api/players') return route.continue();
       const body = req.postDataJSON();
       const respond = json => route.fulfill({ json });
@@ -93,6 +97,7 @@ try {
         user: session.user, version: session.version, progress: session.progress, emailPaused: !mail, emailDelivery: mail,
       });
       if (body.action === 'leaderboard') {
+        const weights = settings.leaderboardWeights;
         const unscored = rankedCount === 0;
         const rows = countsByFighter.map((counts, index) => ({
           place: index + 1, character: fighters[index], name: 'challenger' + (index + 1),
@@ -100,6 +105,8 @@ try {
           matches: counts.match, wins: counts.win, counts, profile: profiles[index],
           score: Object.keys(weights).reduce((sum, key) => sum + counts[key] * weights[key], 0),
         }));
+        if (duplicate) rows[2] = { ...rows[1] };
+        rows.sort((a, b) => b.score - a.score).forEach((row, i) => { row.place = i + 1; });
         // One owned fighter appears on Overview, three more in the dialog.
         // Another player also has a Gus. The unranked recruit stays private.
         const owned = [rows[0], rows[6], rows[10], rows[24], { ...rows[4], character: 'New recruit', place: null }];
@@ -363,6 +370,30 @@ try {
     await last.scrollIntoViewIfNeeded();
     await checkFighterProfile(last, 24, 'name');
     await checkBreakdown(last, countsByFighter[24], '1,040', true);
+
+    // The visible page has no event stream. Leave all three dialogs open
+    // while the next settings revision re-ranks the board.
+    await allRows.nth(1).locator('button.leaderboard-profile-link').click();
+    const liveProfile = page.locator('dialog.fighter-profile-dialog[open]');
+    await liveProfile.locator('.fighter-profile-score button').click();
+    const liveScore = page.locator('dialog.score-breakdown[open]');
+    await liveScore.getByText('1,800 points', { exact: true }).first().waitFor();
+    settings = { ...settings, version: 2, leaderboardWeights: { ...weights, match: 10 } };
+    await liveScore.locator('.score-total').filter({ hasText: '1,000 points' }).waitFor({ timeout: 5500 });
+    assert.match(await liveScore.locator('#score-title').textContent(), /#11challenger2 \(Gus\)/);
+    assert.equal(await liveScore.locator('[data-factor="match"] .score-math').textContent(), '80 × 10');
+    assert.equal(await liveProfile.locator('.fighter-profile-score button').textContent(), '1,000 points');
+    assert.match(await liveProfile.locator('#fighter-profile-title').textContent(), /#11challenger2/);
+    // A tie that makes two public records indistinguishable must close
+    // the details instead of switching fighters. Keep the Top 25 open.
+    duplicate = true;
+    settings = { ...settings, version: 3, leaderboardWeights: weights };
+    await liveScore.waitFor({ state: 'detached', timeout: 5500 });
+    assert.equal(await liveProfile.count(), 0);
+    assert.equal(await rankings.isVisible(), true);
+    duplicate = false;
+    settings = { ...settings, version: 4 };
+    await allRows.nth(2).getByText('challenger3', { exact: true }).waitFor({ timeout: 5500 });
     await closeRankings(true);
     assert.deepEqual(await top.locator('.leaderboard-place').allTextContents(), places(5));
     const refresh = board.getByRole('button', { name: 'Refresh leaderboard' });

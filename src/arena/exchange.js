@@ -78,8 +78,7 @@ function exchangeRate(total, current, move, opposingMove, opposingSide) {
   return { total: clamp(takedownBonus ? total * 1.5 : total), takedownBonus };
 }
 
-// Use the original window and the click time, even if a settings refresh or
-// a delayed timer tick changed what the player last saw on the clock.
+// Use the current published window and click time, even after a delayed tick.
 function submissionTiming({ orderDeadline, orderDurationMs }, submittedAt) {
   if (!Number.isFinite(submittedAt) || !Number.isFinite(orderDeadline)
     || !Number.isFinite(orderDurationMs) || orderDurationMs <= 0) return null;

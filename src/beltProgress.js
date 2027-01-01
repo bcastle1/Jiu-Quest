@@ -58,10 +58,10 @@ export function qualifiesForBelt(opponent, target) {
   return BELTS.indexOf(target) > 0 && BELTS.indexOf(opponent?.belt) >= BELTS.indexOf(target);
 }
 
-// Eligibility is stamped at the opening of the match. Training while a
-// match is suspended cannot retroactively turn it into a promotion match.
-export function promotionChallenge(fighter, opponent) {
-  const { ready, target } = getBeltStatus(fighter);
+// A live rival belt can change the challenge. The fighter must already
+// have been ready when the match started, even after a visit to Training.
+export function promotionChallenge(fighter, opponent, startingRank = getBeltStatus(fighter)) {
+  const { ready, target } = startingRank;
   return ready && qualifiesForBelt(opponent, target)
     ? { fighterId: fighter.id, target, opponentId: opponent.id, belt: opponent.belt }
     : null;

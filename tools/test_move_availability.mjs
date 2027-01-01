@@ -933,33 +933,66 @@ async function checkAvailability() {
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.locator('.combat-moves button').filter({ hasText: punch }).click();
   await checkTimer(page, 4);
-  // A second device changes the default and the timer while the player is ordering.
-  await defaultModeField(phone.page).selectOption('easy');
+  const steps = page.locator('.order-stack .order-card');
+  await steps.nth(1).getByRole('button', { name: /^Move step 2 up:/ }).click();
+  const order = await steps.locator('p').allTextContents();
+  const openedAt = await page.evaluate(() => performance.timeOrigin);
+  // This device has no event stream. Let the normal Arena poll pick up each
+  // phone publication without a reload, focus change or simulated reconnect.
+  async function publishDuringMatch() {
+    await phone.publish();
+    const update = page.waitForResponse(async response => response.url().endsWith('/move-availability')
+      && (await response.json()).version === published.version, { timeout: 5000 });
+    await page.clock.fastForward(2000);
+    await update;
+  }
+
   await secondsField(phone.page, 'Legendary').fill('12');
-  await phone.publish();
-  const update = page.waitForResponse(response => response.url().endsWith('/move-availability'));
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  const refreshed = await (await update).json();
-  assert.equal(refreshed.arenaSeconds.legendary, 12);
-  assert.equal(refreshed.defaultArenaMode, 'easy');
-  await page.clock.fastForward(1000);
-  await checkTimer(page, 3);
+  await publishDuringMatch();
+  await checkTimer(page, 10);
+  await page.locator('.arena-mode').getByText('Legendary mode', { exact: true }).waitFor();
+  assert.deepEqual(await steps.locator('p').allTextContents(), order);
+  await defaultModeField(phone.page).selectOption('easy');
+  await publishDuringMatch();
+  await checkTimer(page, 44);
+  await page.locator('.arena-mode').getByText('Easy mode', { exact: true }).waitFor();
+  assert.match(await page.locator('.arena-win-preview').textContent(), /Easy/);
+  assert.deepEqual(await steps.locator('p').allTextContents(), order);
+  assert.equal(await page.evaluate(() => performance.timeOrigin), openedAt);
   await go('Insights');
   await go('Arena');
-  await page.locator('.arena-mode').getByText('Legendary mode', { exact: true }).waitFor();
+  await checkTimer(page, 44);
+  await secondsField(phone.page, 'Easy').fill('9');
+  await publishDuringMatch();
   await checkTimer(page, 3);
-  await page.clock.fastForward(2000);
-  await checkTimer(page, 1);
-  await page.clock.fastForward(1000);
+  // Eight seconds have elapsed when a four-second limit reaches the player.
+  // The old nine-second clock still has time left. The new one must settle now.
+  await secondsField(phone.page, 'Easy').fill('4');
+  await publishDuringMatch();
   await page.locator('.arena-outcome').waitFor({ timeout: 5000 });
   assert.equal(await page.getByRole('timer').count(), 0, 'expiry automatically submits the displayed sequence');
+  assert.match(await page.getByRole('log', { name: 'Exchange history' }).textContent(), /Auto-submitted at 4\.0s/);
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Restart match', exact: true }).click();
+  await checkMode(page, 'Easy', 4);
+  await modeButton(page, 'Legendary', 12).click();
   await checkMode(page, 'Legendary', 12);
   await page.locator('.combat-moves button').filter({ hasText: kick }).click();
   assert.deepEqual((await page.locator('.order-stack .order-card p strong').allTextContents()).sort(),
     ['Raise your right knee', 'aiming at the lead shin']);
   await checkTimer(page, 12);
+  await fighterLimitField(phone.page).fill('5');
+  await publishDuringMatch();
+  await checkTimer(page, 10);
+  await page.locator('.arena-mode').getByText('Legendary mode', { exact: true }).waitFor();
+  await phone.page.getByRole('searchbox', { name: 'Search moves' }).clear();
+  await phone.toggle(kick, 'Arena').tap();
+  await publishDuringMatch();
+  await page.locator('.combat-grid[data-phase="selecting"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.getByRole('timer').count(), 0);
+  assert.equal(await page.locator('.combat-moves button').filter({ hasText: kick }).count(), 0);
+  assert.ok(await page.locator('button[data-move-id="basic-punch"]').isEnabled());
+  assert.equal(await page.locator('.arena-outcome').count(), 0, 'a disabled move earns no result');
   await page.clock.resume();
   await page.close();
   await phone.page.close();
