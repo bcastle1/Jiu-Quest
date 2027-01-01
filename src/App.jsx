@@ -101,6 +101,7 @@ import TrainingPlayer from "./components/TrainingPlayer.jsx";
 import UnityCombatPreview from "./components/UnityCombatPreview.jsx";
 import UnrealCharacterPreview from "./components/UnrealCharacterPreview.jsx";
 import UnrealAthlete, { UnrealAthleteStage } from "./components/UnrealAthlete.jsx";
+import ProfileOrbit from "./components/ProfileOrbit.jsx";
 import { studioUrl } from './unreal/studioTexture.js';
 import AthleteHeadPicker from "./components/AthleteHeadPicker.jsx";
 import { isUnityEnabled, resolveUnityMove } from "./unity/bridge.js";
@@ -1528,7 +1529,9 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
   return (
     <section className="profile-grid">
       <div className="profile-stage panel">
-        <FighterProfileArt fighter={fighter} beltStatus={beltStatus} handsOnHips />
+        <FighterProfileArt fighter={fighter} beltStatus={beltStatus} handsOnHips>
+          <ProfileOrbit key={fighter.id} fighter={fighter} beltStatus={beltStatus} />
+        </FighterProfileArt>
         <div className="profile-rank">
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           <div>
@@ -2462,8 +2465,8 @@ function EmblemMark({ emblem, className = "" }) {
   return <img className={`emblem-mark ${className}`.trim()} src={src} alt={`${titleCase(emblem)} emblem`} />;
 }
 
-function FighterProfileArt({ fighter, beltStatus, className = "", handsOnHips = false }) {
-  return <UnrealAthleteStage fighter={fighter} beltStatus={beltStatus} className={className} auraColor={auraColors[fighter.aura] ?? "#8a5cff"} handsOnHips={handsOnHips} />;
+function FighterProfileArt({ fighter, beltStatus, className = "", handsOnHips = false, children }) {
+  return <UnrealAthleteStage fighter={fighter} beltStatus={beltStatus} className={className} auraColor={auraColors[fighter.aura] ?? "#8a5cff"} handsOnHips={handsOnHips}>{children}</UnrealAthleteStage>;
 }
 
 function FighterArt({ fighter, beltStatus, pose = "profile", className = "", facing = "front", showAura = true, showPatch = true }) {

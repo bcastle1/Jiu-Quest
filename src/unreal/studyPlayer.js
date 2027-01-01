@@ -80,7 +80,7 @@ export function fitVictoryBelt(positions) {
   }
 }
 
-function pairedGeometry(blocks, victory = false) {
+function pairedGeometry(blocks, { victory = false, stationary = false } = {}) {
   const count = blocks.reduce((n, b) => n + b.vertices, 0);
   const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3), weights = new Float32Array(count * 4);
@@ -101,9 +101,10 @@ function pairedGeometry(blocks, victory = false) {
       const p = i * 13, c = i * 52 + 24;
       // Tag the face and torso in bind space, excluding eyes, limbs and clothing.
       if (skin && u8[c+3] === 255 && Math.abs(f32[p]) < 22 && f32[p+2] > 100) neckRole[vertex] = actor + 1;
+      const movingSleeve = !stationary && name === 'jacket' && Math.abs(f32[p]) > 16;
       for (let k = 0; k < 3; k++) {
         // Reflect the UE Y axis to keep the camera, meshes and lighting right-handed.
-        const sign = k === 1 && !(name === 'jacket' && Math.abs(f32[p]) > 16) ? -1 : 1;
+        const sign = k === 1 && !movingSleeve ? -1 : 1;
         positions[vertex*3+k] = f32[p+k] * sign;
         normals[vertex*3+k] = f32[p+k+3] * sign;
         // Only dyeable cloth is tagged 255. The rank panel keeps its
@@ -120,7 +121,7 @@ function pairedGeometry(blocks, victory = false) {
     }
     if (victory && name === 'belt') fitVictoryBelt(positions.subarray(first*3, vertex*3));
     if (shaved) fitShavedCrown(positions, normals, first, vertex);
-    if (name === 'body' || name === 'jacket') {
+    if (!stationary && (name === 'body' || name === 'jacket')) {
       // The sleeves and wrist skin are posed in rig space. A shared final
       // transform reflects them into the scene while the rest stays on the GPU.
       const start = first*3, size = vertices*3;
@@ -152,6 +153,19 @@ function pairedGeometry(blocks, victory = false) {
   mesh.attributes.position.setUsage(THREE.DynamicDrawUsage);
   mesh.attributes.normal.setUsage(THREE.DynamicDrawUsage);
   return { geometry:mesh, sleeves, wrists };
+}
+
+// Profile uses the same fitted head, skin, uniform and rank as the moving
+// fighter. Leave the sleeves in bind pose for a single static fitting.
+export async function loadProfileGeometry(look, signal) {
+  // Short stubble is already in the profile texture. Its separate triangles
+  // are meant for motion and break into isolated flecks in a close-up.
+  const outfit = look.replace('.stubble.', '.none.');
+  const blocks = await Promise.all(parts(outfit, 0, false, { signal }));
+  signal.throwIfAborted();
+  const { geometry } = pairedGeometry(blocks, { stationary: true });
+  geometry.translate(0, -36, 0).rotateX(-Math.PI / 2);
+  return { geometry, blocks };
 }
 
 function dojo() {
@@ -253,7 +267,7 @@ function shadeNecks(mesh, blocks, skeleton) {
 // share the studio, wardrobe, skeleton, lights and camera projection.
 function makeStage(canvas, blocks, signal, format = 'film') {
   const victory = format === 'victory', card = victory || format === 'card', responsive = format === 'standing';
-  const { geometry, sleeves, wrists } = pairedGeometry(blocks, victory);
+  const { geometry, sleeves, wrists } = pairedGeometry(blocks, { victory });
   const gl = canvas.getContext('webgl2', { antialias:true, alpha:victory, preserveDrawingBuffer:true });
   if (!gl) throw new Error('Use the film on this device');
   const renderer = new THREE.WebGLRenderer({ canvas, context:gl, antialias:true, alpha:victory, preserveDrawingBuffer:true });

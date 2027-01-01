@@ -74,9 +74,9 @@ async function render(base, head, facial, mask, transform, bodyTransform) {
   return canvas;
 }
 
-// One composite is shared by the full figure, swatch preview and small portraits.
-export default function FrontAppearance({ fighter, picture }) {
-  const ref = useRef(null);
+// The profile mesh can sample the same portrait even when there is no
+// tint or beard overlay and the still only needs its native image layers.
+export function frontArtwork(fighter, picture) {
   const transform = portraitSkin(fighter);
   const facial = frontFacialHair(fighter);
   const face = athleteFace(fighter.athleteFace);
@@ -85,9 +85,7 @@ export default function FrontAppearance({ fighter, picture }) {
   const base = picture.base;
   const facialUrl = facial?.url;
   const key = JSON.stringify([base, head, mask, fighter.athleteSkinTone, facialUrl]);
-  useEffect(() => {
-    if (!mask && !facialUrl) return;
-    let active = true;
+  function load() {
     if (!prepared.has(key)) {
       if (prepared.size >= 4) prepared.delete(prepared.keys().next().value);
       const build = render(base, head, facial, mask, transform, portraitSkin(fighter, true)).catch(error => {
@@ -96,13 +94,24 @@ export default function FrontAppearance({ fighter, picture }) {
       });
       prepared.set(key, build);
     }
-    prepared.get(key).then(source => {
+    return prepared.get(key);
+  }
+  return { key, overlay: Boolean(mask || facialUrl), load };
+}
+
+export default function FrontAppearance({ fighter, picture }) {
+  const ref = useRef(null);
+  const { key, overlay, load } = frontArtwork(fighter, picture);
+  useEffect(() => {
+    if (!overlay) return;
+    let active = true;
+    load().then(source => {
       if (!active || !ref.current) return;
       ref.current.getContext('2d').drawImage(source, 0, 0);
       ref.current.dataset.ready = 'true';
     }).catch(() => { /* The native layers remain visible when an optional asset fails. */ });
     return () => { active = false; };
   }, [key]);
-  if (!mask && !facialUrl) return null;
+  if (!overlay) return null;
   return <canvas key={key} className="athlete-front-appearance" ref={ref} width={width} height={height} aria-hidden="true" />;
 }

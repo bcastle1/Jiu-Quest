@@ -45,6 +45,11 @@ function grade(source, target) {
   return { channels, detail, lift: to - from };
 }
 
+export function portraitFeatures(face) {
+  const [, , eyes, mouth] = samples[face] ?? samples.original;
+  return { eyes, mouth };
+}
+
 export function portraitSkin(fighter, body = false) {
   const selected = selectedAthleteSkinTone(fighter);
   if (!selected || fighter?.look === 'classic') return null;
