@@ -476,7 +476,12 @@ function App({ account }) {
     () => store.fighters.find((item) => item.id === store.selectedFighterId) ?? store.fighters[0],
     [store.fighters, store.selectedFighterId],
   );
-  const displayCombat = useMemo(() => presentCombat(combat, fighter.name), [combat, fighter.name]);
+  const displayCombat = useMemo(() => {
+    // A match keeps its opponent, but a newly moderated name takes effect now.
+    const name = combat.npc && nameFilter.safeFighterName(combat.npc.name);
+    const visible = name && name !== combat.npc.name ? { ...combat, npc: { ...combat.npc, name } } : combat;
+    return presentCombat(visible, fighter.name);
+  }, [combat, fighter.name, nameFilter]);
   const announcer = useMatchAnnouncer(view === "combat", displayCombat);
   // Derive the extra choice while typing a new name. Typing "Gus" back
   // before switching fighters must not leave two copies on the roster.

@@ -48,7 +48,9 @@ The first fighter on a fresh account uses the player’s username and starts wit
 
 In **Admin Console → Blocked words**, search for a word and select its × to remove it, or enter a word and select **Add word**. **Save changes** updates the same list for usernames and fighter names without publishing other drafts. The list starts with the built-in words. Saving an empty list disables word matching. Entries use up to 28 letters or digits after normalization, with up to 256 entries. Short entries can match many names. The game reserves the starter label Gus and the fallback label Challenger. The game downloads the list for local checks, so keep private information out of it.
 
-The game loads shared settings at launch, on entering the Arena, when the tab regains focus and when it reconnects. Visible Arena sessions refresh every 10 seconds. Other visible screens refresh every 30 seconds. A device can use its last confirmed copy if the service is unavailable. A save also triggers a refresh in other visible tabs on the same browser. Personal song choices, mute, opponent selection and guest fighters stay on the device.
+Each successful admin settings save sends a live notice to open games. The game requests the latest confirmed settings immediately, including when the live connection opens or reconnects. No page reload is needed. A suspended device catches up when the game resumes. Personal song choices, mute, opponent selection and guest fighters stay on the device.
+
+The settings service sends just the settings and rival revisions through Supabase Realtime after the conditional storage write succeeds. The game listens on `/api/settings-events` using server-sent events. The browser never needs Supabase credentials. The stream rotates every four minutes. If delivery fails, visible Arena sessions still check every 10 seconds and other visible screens every 30 seconds. Offline devices can use the last confirmed copy.
 
 ### Shared music library
 
@@ -168,7 +170,9 @@ Run `node tools/settings_release.mjs` to generate the Vercel deployment files fr
 
 Keep ADMIN_CODE_VERIFIER and ADMIN_SESSION_KEY in the production project's sensitive environment variables. To rotate access, generate a random 16-byte salt as lowercase hex. Derive 32 bytes with PBKDF2-HMAC-SHA256 using 600,000 iterations, the trimmed code as password and the UTF-8 salt text as salt. Save salt:hex_digest as ADMIN_CODE_VERIFIER and a fresh random 32-byte lowercase hex value as ADMIN_SESSION_KEY. Redeploy the service. Sessions last 30 minutes. The Pages build needs neither value.
 
-Run node tools/test_move_availability.mjs for the local two-device browser test. It supplies its own temporary verifier and simulated publisher. Local builds never publish to the production service.
+The stream uses the existing settings project's `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Use `node tools/settings_release.mjs --check-realtime` for a release that verifies message delivery on a disposable topic at build time. It leaves game settings untouched. Confirm the game origin receives a ready event and heartbeats on the production stream. Deploy the settings service before Pages.
+
+Run `node tools/test_platform_settings.mjs` to check automatic updates in two independent browsers, overlapping saves and reconnects. Run `node tools/test_move_availability.mjs` for move, timer and scoring tests. Both use temporary credentials and isolated settings.
 
 ## Arena artwork
 

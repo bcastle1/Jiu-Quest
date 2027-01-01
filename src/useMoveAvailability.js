@@ -6,10 +6,13 @@ import { defaultLeaderboardWeights, storedLeaderboardWeights } from './leaderboa
 import { normalizeRivals } from './rivals.js';
 import { publicMusic, validMusic, validOutcome, validPublicMusic } from './platformSettings.js';
 import { validArenaEnd, validEndingsByStart } from './moveAvailability.js';
+import { listenForSettings } from './liveSettings.js';
 
 const live = ['jiuquest.com', 'www.jiuquest.com'].includes(window.location.hostname);
 const endpoint = live ? 'https://jiuquest-settings.vercel.app/api/move-availability'
   : import.meta.env.DEV && import.meta.env.VITE_ADMIN_CODE_VERIFIER ? '/move-availability' : null;
+const events = live ? 'https://jiuquest-settings.vercel.app/api/settings-events'
+  : endpoint && window.location.hostname === '127.0.0.1' && window.__jqLiveSettingsForTests ? '/settings-events' : null;
 const cacheKey = 'jiuquest:published-moves:v1';
 // Isolated renderer tests opt into their full curriculum on a loopback server.
 // The public site always reads settings from the shared endpoint.
@@ -98,6 +101,28 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
     }).finally(() => { pending.current = null; });
     return pending.current;
   }, [accept]);
+
+  useEffect(() => {
+    if (!events) return;
+    let active = true;
+    let retry;
+    const received = hint => latest.current && latest.current.version >= hint.version
+      && (latest.current.rivalVersion ?? 0) >= hint.rivalVersion;
+    const stop = listenForSettings(events, async hint => {
+      // A save can land while a previous read is still in flight. Wait for
+      // that read to finish, then fetch again if it missed the announcement.
+      if (pending.current) await pending.current;
+      if (!active) return;
+      if (hint && received(hint)) return;
+      await refresh();
+      // One short retry covers a transient read error or lag behind the write.
+      if (active && hint && !received(hint)) {
+        clearTimeout(retry);
+        retry = setTimeout(() => { if (!received(hint)) refresh(); }, 350);
+      }
+    });
+    return () => { active = false; clearTimeout(retry); stop(); };
+  }, [refresh]);
 
   useEffect(() => {
     if (!endpoint) return;
