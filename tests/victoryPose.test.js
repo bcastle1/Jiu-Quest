@@ -5,8 +5,9 @@ import { gunzipSync } from 'node:zlib';
 import { Matrix4, Vector3 } from 'three';
 import assets from '../src/unreal/stanceAssets.json' with { type: 'json' };
 import wardrobe from '../src/unreal/studyAssets.json' with { type: 'json' };
-import { fitVictoryBelt } from '../src/unreal/studyPlayer.js';
+import { fitVictoryBelt, standingHairFit } from '../src/unreal/studyPlayer.js';
 import { VICTORY_SECONDS, victoryPose } from '../src/unreal/victoryPose.js';
+import { crosses, mesh } from './helpers/studySurface.js';
 
 const url = new URL('../public/assets/study-cast/' + assets.files.boxing, import.meta.url);
 const bytes = gunzipSync(readFileSync(url));
@@ -40,6 +41,27 @@ test('the victory wrap clears the lapels and both ends tuck into the knot withou
   assert.ok(front < 21.2 && width > 17.2);
   assert.deepEqual(new Set([...roots].map(i => Math.sign(fitted[i]))), new Set([-1, 1]));
   for (const i of roots) assert.ok(fitted[i+2] > knotBottom && Math.abs(fitted[i]) < 3.8);
+});
+
+test('the winner’s loose hair clears both raised shoulders and fists through the salute', () => {
+  const jacket = mesh('jacket', { drape: true });
+  const fists = mesh('body', { select: x => Math.abs(x) > 62 });
+  const styles = ['curly-bob', 'messy-bob', 'straight-bangs'].map(id => ({
+    hair: mesh('hair-' + id), fit: standingHairFit(id, 'boxing'),
+  }));
+  assert.equal(standingHairFit('curly-fade', 'boxing'), null);
+  for (let frame = 0; frame <= VICTORY_SECONDS * assets.fps; frame++) {
+    const pose = victoryPose(boxing, frame / assets.fps);
+    jacket.skin(pose);
+    fists.skin(pose);
+    for (const { hair, fit } of styles) {
+      // Mirror poseGuard's copy of the head into the loose hair slot.
+      const { elements } = matrix(pose, 54).multiply(fit);
+      for (let i = 0; i < 12; i++) pose[i] = elements[4 * (i % 4) + Math.floor(i / 4)];
+      hair.skin(pose);
+      assert.ok(!crosses(hair, jacket) && !crosses(hair, fists), hair.name + ' at frame ' + frame);
+    }
+  }
 });
 
 test('the fitted winner lifts both fists, pumps one, and holds the final salute', () => {

@@ -61,9 +61,8 @@ function parts(look, actor, headOnly = false, request) {
   });
 }
 
-// The raised arms pull the lapels through the front wrap during the pump.
-// Fit the victory mesh once in reflected bind space (centimetres), leaving
-// the shared wardrobe, hanging panel and tape in their original positions.
+// The victory and guard tracks use the same standing waist in reflected
+// bind space (centimetres). Keep the wrap above the folding jacket skirt.
 export function fitVictoryBelt(positions) {
   for (let i = 0; i < positions.length; i += 3) {
     const depth = positions[i+1], height = positions[i+2];
@@ -71,6 +70,8 @@ export function fitVictoryBelt(positions) {
       // Allow 6 mm at either side and 11 mm in front of the jacket.
       positions[i] *= 1.036;
       positions[i+1] -= 1.1 * THREE.MathUtils.smoothstep(33 - depth, 0, 9);
+      positions[i+1] += .02 * (positions[i+1] - 34);
+      positions[i+2] += 1.25 + .28 * (105 - height);
     } else if (depth < 21 && height > 94 && height < 100) {
       // Feed the two tail roots under the knot, closing a 3 mm gap.
       const tuck = THREE.MathUtils.smoothstep(height, 94, 99.9);
@@ -80,14 +81,14 @@ export function fitVictoryBelt(positions) {
   }
 }
 
-function pairedGeometry(blocks, { victory = false, stationary = false } = {}) {
+function pairedGeometry(blocks, { standing = false, stationary = false } = {}) {
   const count = blocks.reduce((n, b) => n + b.vertices, 0);
   const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3), weights = new Float32Array(count * 4);
   const bones = new Uint16Array(count * 4);
   const neckRole = new Uint8Array(count);
   const triangles = new Uint32Array(blocks.reduce((n, b) => n + b.indices, 0));
-  const sleeves = [], wrists = [];
+  const sleeves = [], wrists = [], belts = [[], []];
   let vertex = 0, index = 0;
   for (const { name, vertices, indices, bytes, actor, tint, skin, shaved } of blocks) {
     const first = vertex;
@@ -119,7 +120,11 @@ function pairedGeometry(blocks, { victory = false, stationary = false } = {}) {
         weights[vertex*4+k] = f32[p+9+k];
       }
     }
-    if (victory && name === 'belt') fitVictoryBelt(positions.subarray(first*3, vertex*3));
+    if (standing && (name === 'belt' || name.startsWith('stripe-'))) {
+      const start = first*3, size = vertices*3;
+      const pose = prepareStandingBelt(positions.subarray(start, start+size), normals.subarray(start, start+size));
+      belts[actor].push({ pose, start, size });
+    }
     if (shaved) fitShavedCrown(positions, normals, first, vertex);
     if (!stationary && (name === 'body' || name === 'jacket')) {
       // The sleeves and wrist skin are posed in rig space. A shared final
@@ -152,7 +157,7 @@ function pairedGeometry(blocks, { victory = false, stationary = false } = {}) {
     ['skinIndex',bones,4], ['skinWeight',weights,4]]) mesh.setAttribute(key, new THREE.BufferAttribute(values, size));
   mesh.attributes.position.setUsage(THREE.DynamicDrawUsage);
   mesh.attributes.normal.setUsage(THREE.DynamicDrawUsage);
-  return { geometry:mesh, sleeves, wrists };
+  return { geometry:mesh, sleeves, wrists, belts };
 }
 
 // Profile uses the same fitted head, skin, uniform and rank as the moving
@@ -277,7 +282,7 @@ function shadeNecks(mesh, blocks, skeleton, film) {
 // share the studio, wardrobe, skeleton, lights and camera projection.
 function makeStage(canvas, blocks, signal, format = 'film') {
   const victory = format === 'victory', card = victory || format === 'card', responsive = format === 'standing';
-  const { geometry, sleeves, wrists } = pairedGeometry(blocks, { victory });
+  const { geometry, sleeves, wrists, belts } = pairedGeometry(blocks, { standing: card || responsive });
   const gl = canvas.getContext('webgl2', { antialias:true, alpha:victory, preserveDrawingBuffer:true });
   if (!gl) throw new Error('Use the film on this device');
   const renderer = new THREE.WebGLRenderer({ canvas, context:gl, antialias:true, alpha:victory, preserveDrawingBuffer:true });
@@ -360,6 +365,11 @@ function makeStage(canvas, blocks, signal, format = 'film') {
     const wrist = wrists[actor], sleeve = sleeves[actor];
     wrist.pose(palette,base,volume);
     sleeve.pose(palette,base,pressure);
+    for (const belt of belts[actor]) {
+      belt.pose(palette, base);
+      geometry.attributes.position.addUpdateRange(belt.start, belt.size);
+      geometry.attributes.normal.addUpdateRange(belt.start, belt.size);
+    }
     const s = offset !== undefined && actor ? -1 : 1;
     skeleton.bones[134+actor].matrixWorld.makeScale(s,-s,1)
       .setPosition(0,s*(offset ?? 0),offset === undefined ? 0 : -2.75);
@@ -432,17 +442,65 @@ export async function mountStudy({ canvas, video, slug, cast, opponentWins, sign
   start();
 }
 
+// The recorded waist tips forward into a crouch. Pivot both hanging ends
+// under the knot so they hang in front of the thighs. Carry the rank tape
+// and normals through the same rigid turns, always from their rest pose.
+export function prepareStandingBelt(positions, normals) {
+  const ends = [];
+  for (let i = 0; i < positions.length; i += 3) {
+    if (positions[i+1] < 21 && positions[i+2] < 100) ends.push(i);
+  }
+  fitVictoryBelt(positions);
+  const rest = positions.slice(), normal = normals.slice();
+  return (palette, base) => {
+    const waist = base + 2*12;
+    const lean = Math.atan2(-palette[waist+9], palette[waist+10]);
+    // As the lead knee closes on the jacket, let both ends settle to its side.
+    const swing = .34 + .6*lean, bank = .75*Math.max(0, lean - .15);
+    const s = Math.sin(swing), c = Math.cos(swing), sb = Math.sin(bank), cb = Math.cos(bank);
+    for (const i of ends) {
+      const root = Math.sign(rest[i])*1.8;
+      const x = rest[i]-root, y = rest[i+1]-20, z = rest[i+2]-100.85;
+      const up = sb*x + cb*z;
+      positions[i] = root + cb*x - sb*z;
+      positions[i+1] = 20 + c*y + s*up;
+      positions[i+2] = 100.85 - s*y + c*up;
+      const nz = sb*normal[i] + cb*normal[i+2];
+      normals[i] = cb*normal[i] - sb*normal[i+2];
+      normals[i+1] = c*normal[i+1] + s*nz;
+      normals[i+2] = -s*normal[i+1] + c*nz;
+    }
+  };
+}
+
+const lowGuard = id => id === 'wrestling' || id === 'greeting' || id === 'sambo';
+const foldedSleeves = { crouch: true };
+export const guardSleeves = id => lowGuard(id) ? foldedSleeves : undefined;
+
+// Tuck loose ends toward the crown (169 cm in bind space) as the collar
+// rises behind the neck. The greeting opens and closes in wrestling guard,
+// so those poses need the same fit. Scalp vertices stay on the head joint.
+export function standingHairFit(hair, id) {
+  const crouch = lowGuard(id);
+  let height = 1;
+  if (hair === 'curly-bob' || hair === 'straight-bangs') height = crouch ? .65 : .8;
+  if (hair === 'messy-bob') height = crouch ? .65 : .94;
+  if (crouch && hair === 'updo-buns') height = .74;
+  if (crouch && (hair === 'braided-updo' || hair === 'layered-bob')) height = .89;
+  return height === 1 ? null : new THREE.Matrix4().makeScale(1, 1, height).setPosition(0, 0, 169 * (1-height));
+}
+
 // One palette per guard. A partner can take any other guard independently,
 // including the same one with a different breathing phase.
-async function standingTrack(id) {
+async function standingTrack(id, look) {
   const data = await load(id, stanceAssets.files);
   const frames = data.byteLength / (67*12*4);
   if (!Number.isInteger(frames) || frames < 24) throw new Error('Invalid stance');
-  return { id, frames, palette:new Float32Array(data) };
+  return { id, frames, palette:new Float32Array(data), tips: standingHairFit(look.split('.')[1], id) };
 }
 
 export function poseGuard(bones, track, frame, actor, offset, drape) {
-  drape?.(actor, track.palette, frame*67*12, offset);
+  drape?.(actor, track.palette, frame*67*12, offset, guardSleeves(track.id));
   const m = track.palette;
   const s = actor ? -1 : 1;
   for (let i=0; i<67; i++) {
@@ -454,6 +512,7 @@ export function poseGuard(bones, track, frame, actor, offset, drape) {
       -s*m[j+4], s*m[j+5], -s*m[j+6], s*(offset-m[j+7]),
       m[j+8], -m[j+9], m[j+10], m[j+11]-2.75, 0,0,0,1);
   }
+  if (track.tips) bones[actor*65].matrixWorld.multiply(track.tips);
 }
 
 function drawStanceCard({ bones, aim, drape }, track) {
@@ -463,7 +522,7 @@ function drawStanceCard({ bones, aim, drape }, track) {
 }
 
 export async function renderStanceCard(canvas, cast, id, signal) {
-  const [track, ...blocks] = await Promise.all([standingTrack(id), ...parts(cast[0],0)]);
+  const [track, ...blocks] = await Promise.all([standingTrack(id, cast[0]), ...parts(cast[0],0)]);
   if (signal.aborted) return;
   drawStanceCard(makeStage(canvas, blocks, signal, 'card'), track);
 }
@@ -489,7 +548,7 @@ export async function renderStancePortraits(look, signal, onlyId) {
     if (onlyId && id !== onlyId) continue;
     signal.throwIfAborted();
     const palette = new Float32Array(data, index * stride * 4, stride);
-    drawStanceCard(stage, { id, palette });
+    drawStanceCard(stage, { id, palette, tips: standingHairFit(look.split('.')[1], id) });
     if (!gl || gl.isContextLost()) throw new Error('Stance camera unavailable');
     portraits[id] = await new Promise(resolve => canvas.toBlob(resolve));
     if (!portraits[id]) throw new Error('Stance portrait unavailable');
@@ -500,7 +559,7 @@ export async function renderStancePortraits(look, signal, onlyId) {
 // A solo, transparent 4:5 portrait uses the same cast and gi fitting as the
 // match. Keep the last draw on the canvas until the result is dismissed.
 export async function mountVictory({ canvas, look, signal, reducedMotion, done }) {
-  const [track, ...blocks] = await Promise.all([standingTrack('boxing'), ...parts(look, 0)]);
+  const [track, ...blocks] = await Promise.all([standingTrack('boxing', look), ...parts(look, 0)]);
   if (signal.aborted) return;
   const { bones, aim, drape } = makeStage(canvas, blocks, signal, 'victory');
   const { fps } = stanceAssets;
@@ -511,7 +570,7 @@ export async function mountVictory({ canvas, look, signal, reducedMotion, done }
     frame = next;
     const t = frame / fps;
     const palette = victoryPose(track.palette, t);
-    poseGuard(bones, { palette }, 0, 0, 0, drape);
+    poseGuard(bones, { palette, tips: track.tips }, 0, 0, 0, drape);
     const lift = THREE.MathUtils.smoothstep(t, .05, .86);
     const settle = THREE.MathUtils.smoothstep(t, .9, 3.9);
     aim(1, 6, 124 + 8*lift, 241 - 11*settle, (97 - 8*settle)*Math.PI/180, -.045);
@@ -532,6 +591,14 @@ export async function mountVictory({ canvas, look, signal, reducedMotion, done }
   tick = requestAnimationFrame(animate);
 }
 
+// The near fighter's back foot steps toward the front camera in Sambo and
+// the greeting. Lower that camera's target while keeping tall guards in view.
+export function standingCamera(view) {
+  const front = view === 'front';
+  return [0, 0, front ? 72 : 81, front ? 382 : 341,
+    (front ? 136 : 175)*Math.PI/180, (front ? 12 : 9)*Math.PI/180];
+}
+
 export async function mountStanding({canvas, cast, signal, done, fail}) {
   const blocks = await Promise.all([...parts(cast[0],0), ...parts(cast[1],1)]);
   if (signal.aborted) return;
@@ -548,10 +615,7 @@ export async function mountStanding({canvas, cast, signal, done, fail}) {
     const other = greeting ? frame : (sample + Math.floor(rival.frames*.37)) % rival.frames;
     poseGuard(bones, player, frame, 0, spacing, drape);
     poseGuard(bones, rival, other, 1, spacing, drape);
-    const front = camera === 'front';
-    // Same field of view as a technique. Leave foot room for a forward step
-    // while showing both full silhouettes on a shallow landscape screen.
-    aim(0,0,81,front ? 382 : 341,(front ? 136 : 175)*Math.PI/180, (front ? 12 : 9)*Math.PI/180);
+    aim(...standingCamera(camera));
     canvas.dataset.frame = String(frame);
     canvas.dataset.rivalFrame = String(other);
     canvas.dataset.ready = 'true';
@@ -585,7 +649,7 @@ export async function mountStanding({canvas, cast, signal, done, fail}) {
     async select(first, second) {
       const current = ++revision;
       try {
-        const tracks = await Promise.all([standingTrack(first),standingTrack(second)]);
+        const tracks = await Promise.all([standingTrack(first,cast[0]),standingTrack(second,cast[1])]);
         if (signal.aborted || current !== revision) return;
         [player,rival] = tracks;
         canvas.dataset.playerStance = first;

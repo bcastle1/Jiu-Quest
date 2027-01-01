@@ -8,9 +8,11 @@ import { allMoves } from '../src/data/curriculum.js';
 import { pairedStudies } from '../src/data/rotoEdge.js';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
 import { readStudy, seatedGuardFrame, studyFrame, studyHandoff } from '../src/unreal/studyHandoff.js';
+import { isArenaClipStart } from '../src/unreal/techniqueIds.js';
 
 const moves = pairedStudies.map(({ slug }) => allMoves.find(m => m.id === slug));
-const takes = new Map(moves.map(({ id }) => {
+const knockdowns = ['right-rib-knockdown', 'front-kick-knockdown'];
+const takes = new Map([...moves.map(m => m.id), ...knockdowns].map(id => {
   const file = new URL('../public/assets/study-cast/' + assets['take-' + id], import.meta.url);
   const raw = gunzipSync(readFileSync(file));
   return [id, readStudy(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength))];
@@ -22,7 +24,9 @@ test('an actor change carries the whole fitted pair, camera, eyes and contacts t
   const pressure = [[[1, 2, 3, 4, 5, 6]], []], volume = [[.8, .95], [1, .86]];
   const data = { ...previous, pressure: { [last]: pressure }, volume: { [last]: volume } };
   const original = studyFrame(data, last);
-  const next = studyHandoff(studyFrame(data, last, true), takes.get('trap-roll-escape'));
+  const escape = { ...takes.get('trap-roll-escape'), pressure: { 6: [[], [[4, 0, 2, 1, 0, 0]]] },
+    volume: { 6: [[.95, 1], [.88, 1]] } };
+  const next = studyHandoff(studyFrame(data, last, true), escape);
   const start = next(0);
   assert.deepEqual(start.camera, original.camera);
   assert.deepEqual(start.pressure, [pressure[1], pressure[0]]);
@@ -31,8 +35,8 @@ test('an actor change carries the whole fitted pair, camera, eyes and contacts t
     assert.deepEqual(start.pose.subarray(i * 12, (i + n) * 12), original.pose.subarray(j * 12, (j + n) * 12));
   }
   const mid = next(6);
-  assert.ok(mid.pressure[1][0].every(Number.isFinite));
-  assert.equal(mid.volume[1][0], .9);
+  assert.deepEqual(mid.pressure, escape.pressure[6]);
+  assert.deepEqual(mid.volume, escape.volume[6]);
   next(40);
   assert.deepEqual(next(6), mid, 'seeking uses film time alone');
   assert.deepEqual(next(0), start);
@@ -73,8 +77,13 @@ function checkHandoff({ slug, opponentWins, end, seated }, move) {
   assert.deepEqual(sample(take.count - 1), studyFrame(take, take.count - 1), label);
   let yaw = opening.camera[4], sweep = 0;
   for (let i = 1; i <= duration; i++) {
-    const { pose, camera } = sample(i);
-    const original = studyFrame(take, i).pose;
+    const frame = sample(i);
+    const { pose, camera } = frame;
+    const recorded = studyFrame(take, i);
+    // The two athletes are checked for surface intersections together in
+    // studyOpponentContact. Every moving frame must use that whole sample.
+    assert.deepEqual(frame, recorded, label + ' changed paired contacts at ' + i);
+    const original = recorded.pose;
     assert.ok(pose.every(Number.isFinite) && camera.every(Number.isFinite), label);
     // A linear matrix blend can collapse or turn inside out near 180°.
     for (let j = 0; j < pose.length; j += 12) {
@@ -121,17 +130,27 @@ test('seated open guard keeps the opponent standing and carries into both sweeps
   assert.deepEqual(take.poses, original, 'the training animation stays intact');
 });
 
-test('all filmed follow-ups and position reference frames join without resetting either athlete', () => {
+test('knockdowns carry the fallen fighter into both open guard reversals', () => {
+  for (const slug of knockdowns) {
+    for (const move of moves.filter(m => m.starts.includes('open-guard-bottom'))) {
+      checkHandoff({ slug, end: true, opponentWins: true }, move);
+    }
+  }
+});
+
+test('all filmed follow-ups keep the exact held pair and resume on intact Unreal frames', () => {
   for (const move of moves) {
-    const reference = positionPose(createArenaState(move.starts[0]));
-    if (reference) checkHandoff(reference, move);
+    for (const position of move.starts.filter(start => isArenaClipStart(move, start))) {
+      const reference = positionPose(createArenaState(position));
+      if (reference) checkHandoff(reference, move);
+    }
     if (move.isSubmission) continue;
     const start = createArenaState(move.starts[0]), end = createArenaState(move.endsIn);
     const { endPose } = exchangePoses(null, { start, end, move, startedFrom: move.starts[0], actorIsPlayer: true });
     if (!endPose?.end || endPose.slug !== move.id) continue;
     for (const next of moves) {
       for (const actor of ['fighter', 'opponent']) {
-        if (next.starts[0] === getPositionForSide(end, actor)) {
+        if (isArenaClipStart(next, getPositionForSide(end, actor))) {
           checkHandoff({ ...endPose, opponentWins: actor === 'opponent' }, next);
         }
       }

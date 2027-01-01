@@ -15,10 +15,18 @@ const sleeves = contacts('Sleeve'), wrists = contacts('Wrist');
 // Check perspective at each posed vertex. A joint box misses the toes in
 // Triangle Choke and a bare head misses the high bun during the arm lock.
 test('both athletes fit inside the Training camera throughout every lesson', () => {
-  const parts = ['body', 'pants', 'jacket', 'belt', 'hair-updo-buns', 'hair-straight-bangs']
+  checkCamera(pairedStudies.map(({ slug }) => slug), .02);
+});
+
+test('Arena strikes and both knockdowns leave room for raised hair and feet', () => {
+  checkCamera(['right-rib-punch', 'front-kick', 'right-rib-knockdown', 'front-kick-knockdown'], .015);
+});
+
+function checkCamera(slugs, edgeMargin) {
+  const parts = ['body', 'pants', 'jacket', 'belt', 'hair-updo-buns', 'hair-braided-updo', 'hair-straight-bangs']
     .map(name => mesh(name, { drape: true }));
   const tan = Math.tan(18.5 * Math.PI / 180);
-  for (const { slug } of pairedStudies) {
+  for (const slug of slugs) {
     const bytes = load('take-' + slug);
     const take = readStudy(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
       sleeveContacts(sleeves, slug), wristContacts(wrists, slug));
@@ -36,8 +44,7 @@ test('both athletes fit inside the Training camera throughout every lesson', () 
             const forward = dx * cy + dy * sy;
             const halfHeight = .92 * radius - tan * (forward * cp + dz * sp);
             const extent = Math.max(Math.abs(dz * cp - forward * sp), Math.abs(dx * sy - dy * cy) * 9/16);
-            // Reserve 2% of the picture on each edge, including the last frame.
-            if (!(extent < .96 * halfHeight)) {
+            if (!(extent < (1 - 2 * edgeMargin) * halfHeight)) {
               assert.fail(`${slug} frame ${f}, role ${role}, ${part.name} too close to the edge`);
             }
           }
@@ -45,4 +52,4 @@ test('both athletes fit inside the Training camera throughout every lesson', () 
       }
     }
   }
-});
+}

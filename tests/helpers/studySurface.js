@@ -108,12 +108,16 @@ export function mesh(name, { drape = false, select } = {}) {
     box.max.set(u, v, w);
     return box;
   }
-  function skin(m, pressure, volume) {
-    const left = sleeves && sleeveBend(m, 0, 1, pressure?.[0]);
-    const right = sleeves && sleeveBend(m, 0, -1, pressure?.[1]);
+  function skin(m, pressure, volume, reflectedRest) {
+    const left = sleeves && sleeveBend(m, 0, 1, pressure?.[0], pressure?.crouch);
+    const right = sleeves && sleeveBend(m, 0, -1, pressure?.[1], pressure?.crouch);
     for (let p = 0; p < (active ? active.length : count); p++) {
       const i = active ? active[p] : p;
-      const j = 13*i, x = v[j], y = v[j+1], z = v[j+2];
+      const j = 13*i;
+      // The standing waist and rank tape adjust in reflected bind space.
+      const x = reflectedRest ? reflectedRest[3*i] : v[j];
+      const y = reflectedRest ? -reflectedRest[3*i+1] : v[j+1];
+      const z = reflectedRest ? reflectedRest[3*i+2] : v[j+2];
       let px = 0, py = 0, pz = 0;
       for (let k = 0; k < 4; k++) {
         const w = v[j+9+k];

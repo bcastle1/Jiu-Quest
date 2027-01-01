@@ -110,7 +110,10 @@ async function run(mobile) {
       assert.equal(await page.locator('.combat-moves [data-move-id="basic-kick"]:enabled').count(), 0);
       assert.ok(await move('arena-pass').isEnabled(), 'the match continues with a guard pass available');
     } else {
-      await standing.waitFor();
+      // During a phone match the stance picker is tucked into setup.
+      // Check the actual pair returning after the strike on both screens.
+      await standing.waitFor({ state: mobile ? 'attached' : 'visible' });
+      await page.locator('.mat-window [data-kind="stance"] canvas[data-ready="true"]').waitFor();
       for (const next of [punch, kick]) assert.ok(await move(next.id).isEnabled(), next.name + ' is available');
     }
     console.log(device, hit, slug, position);

@@ -12,7 +12,7 @@ const ease = value => {
   return t*t*(3-2*t);
 };
 
-export function sleeveBend(m, base, side, contact) {
+export function sleeveBend(m, base, side, contact, crouch = false) {
   const a = base + (side > 0 ? 6 : 30)*12, b = a+12;
   const axis = j => unit([m[j]*side,m[j+4]*side,m[j+8]*side]);
   const u = axis(a), v = axis(b);
@@ -38,6 +38,9 @@ export function sleeveBend(m, base, side, contact) {
   // In a tight guard with little wrist roll the heavier upper sleeve
   // holds its shape and the forearm side takes up more of the slack.
   const shift = 1.85*ease((sinHalf-.86)/.08)*ease((.49-Math.abs(halfRoll))/.29);
+  // In a low guard the cuff can fold right onto the wrist. Move more of
+  // the fold to the upper sleeve while keeping both layers separated.
+  const relief = crouch ? .85*ease((sinHalf-.875)/.04) : 0;
 
   function adjust(x, xyz, i, y, z) {
     const d = side*x-ring, distance = Math.abs(d);
@@ -72,7 +75,8 @@ export function sleeveBend(m, base, side, contact) {
     const along = (px-hx)*nx + (py-hy)*ny + (pz-hz)*nz;
     const depth = .115*distance-sign*(along-shift*ease((distance-5)/10));
     const soft = .12*Math.min(10,distance)*ease((depth+3)/3);
-    const push = .5*sign*(depth+Math.sqrt(depth*depth+soft*soft))*strength*ease((27-distance)/5);
+    const share = 1 - sign*relief*ease((distance-10)/4);
+    const push = share*.5*sign*(depth+Math.sqrt(depth*depth+soft*soft))*strength*ease((27-distance)/5);
     xyz[i] = px+nx*push;
     xyz[i+1] = py+ny*push;
     xyz[i+2] = Math.max(Math.min(xyz[i+2],-2.54),pz+nz*push);
@@ -134,7 +138,8 @@ export function prepareSleeves(position, normal, index, joints, weights) {
     }
   }
   return (m, base, pressure) => {
-    const left = sleeveBend(m,base,1,pressure?.[0]), right = sleeveBend(m,base,-1,pressure?.[1]);
+    const left = sleeveBend(m,base,1,pressure?.[0],pressure?.crouch);
+    const right = sleeveBend(m,base,-1,pressure?.[1],pressure?.crouch);
     for (const v of vertices) {
       const i = 3*v, x = rest[i], y = rest[i+1], z = rest[i+2];
       for (let k = 0; k < 3; k++) {
