@@ -147,6 +147,14 @@ async function checkLabLayout() {
   assert.ok(await fits(), 'All choices fit the page width');
 }
 
+// Points on either side of the ankle and heel outlines in the 1448 × 1086 artwork.
+const LAB_FOOT_SAMPLES = {
+  standing: { foot: [[929, 896], [976, 896], [986, 942], [921, 951]], mat: [[993, 942], [921, 959]] },
+  kneeling: { foot: [[125, 840], [1320, 833]], mat: [[121, 832], [170, 927], [1290, 929]] },
+  'side-top': { foot: [[219, 248], [168, 486]], mat: [[219, 255], [168, 492]] },
+  'turtle-top': { foot: [[120, 839], [1304, 824]], mat: [[99, 747], [1304, 830]] },
+};
+
 // Each Lab pose keeps its own athletes, framed against the same studio as the player.
 async function labStudioPictures() {
   await nav('Lab');
@@ -172,17 +180,13 @@ async function labStudioPictures() {
     assert.match(await pair.evaluate(image => getComputedStyle(image).clipPath), /^url\(/);
     assert.ok(await scene.locator('clipPath[clipPathUnits="objectBoundingBox"] path').evaluate(path => path.getTotalLength() > 0));
     const view = await scene.getAttribute('data-view');
-    if (view === 'standing') {
-      // Sample the white-pants fighter's forward foot in the 1448 × 1086 artwork.
-      const foot = await scene.locator('clipPath path').evaluate(path => {
-        const inside = (x, y) => path.isPointInFill(new DOMPoint(x, y));
-        return {
-          ankle: inside(929, 896) && inside(976, 896),
-          heel: inside(986, 942) && !inside(993, 942),
-          arch: inside(921, 951) && !inside(921, 959),
-        };
-      });
-      assert.deepEqual(foot, { ankle: true, heel: true, arch: true });
+    const samples = LAB_FOOT_SAMPLES[view];
+    if (samples) {
+      const missed = await scene.locator('clipPath path').evaluate((path, { foot, mat }) => {
+        const inside = ([x, y]) => path.isPointInFill(new DOMPoint(x, y));
+        return { clippedFoot: foot.filter(point => !inside(point)), visibleFloor: mat.filter(inside) };
+      }, samples);
+      assert.deepEqual(missed, { clippedFoot: [], visibleFloor: [] }, view + ' ankle and heel outline');
     }
     const neutral = ['standing', 'kneeling'].includes(view);
     assert.equal(await page.locator('.position-lab-role').count(), neutral ? 0 : 1);
