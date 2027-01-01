@@ -116,6 +116,18 @@ export function isArenaCounterApplicable(move, current, opposingMove, actorSide 
   return opposingMove.id === "guillotine-choke" && opposingMove.isSubmission === true;
 }
 
+// Look up the ending in the performing fighter's role, before the exchange.
+// Only the chart and the winning replay need a role-specific move object.
+// Keep the catalog objects shared for unlock and opponent checks.
+export function arenaEndFrom(move, from) {
+  return move?.arenaEndsByStart?.[from] ?? move?.arenaEnd;
+}
+
+export function moveAtStart(move, from) {
+  const end = arenaEndFrom(move, from);
+  return end === move.arenaEnd ? move : { ...move, arenaEnd: end };
+}
+
 /**
  * Resolve the successful technique only, never the selected/losing technique.
  * Failed attempts and unknown endpoints keep the last settled scene. Without an
@@ -127,8 +139,9 @@ export function resolveArenaOutcome(current, winnerMove, actorSide = "fighter", 
   if (!canExecuteArenaMove(winnerMove, current, actorSide, opposingMove)) return before;
   // An explicit role is exact, even for a takedown ending underneath. Only
   // use the lesson's category rules when the admin selected its default.
-  if (winnerMove.arenaEnd !== undefined) {
-    return parsePosition(winnerMove.arenaEnd) ? createArenaState(winnerMove.arenaEnd, actorSide) : before;
+  const end = arenaEndFrom(winnerMove, getPositionForSide(before, actorSide));
+  if (end !== undefined) {
+    return parsePosition(end) ? createArenaState(end, actorSide) : before;
   }
   const destination = parsePosition(winnerMove.endsIn);
   if (!destination || winnerMove.category === "strike") return before;

@@ -1,4 +1,4 @@
-import { canExecuteArenaMove, createArenaState, getArenaPositionLabel, getPositionForSide, isStandUpCounter, normalizeArenaState } from './outcome.js';
+import { canExecuteArenaMove, createArenaState, getArenaPositionLabel, getPositionForSide, isStandUpCounter, moveAtStart, normalizeArenaState } from './outcome.js';
 import { exchangePoses } from './continuity.js';
 import { arenaRoutes } from './positionActions.js';
 import { matchPoints, trainingPoints } from './bonuses.js';
@@ -201,7 +201,7 @@ function resolveTechniques(current, { start, choice, replyRoute, playerWins, pla
   // A weak submission can be defended even when it wins the exchange. It
   // cannot trigger a finish animation, a change of position or a match record.
   const defended = attack?.isSubmission && score < 52;
-  const winnerMove = defended ? null : attack;
+  const winnerMove = defended || !attack ? null : moveAtStart(attack, winningRoute.from);
   const finished = winnerMove?.isSubmission === true;
   // A defended submission reverses the roles even though the attacker
   // outscored the defender. Otherwise the winner stops the opposing

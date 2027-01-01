@@ -6,7 +6,7 @@ import { previewArenaPoints } from '../arena/leaderboardPoints.js';
 import { defaultLeaderboardWeights } from '../leaderboardWeights.js';
 import { beltLabels } from "../data/curriculum.js";
 import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
-import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
+import { arenaEndFrom, createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
 import { arenaStrikeClip, gameplayClipViews, usesIllustrations } from '../unreal/gameplayClips.js';
 import ArenaVictory from "./ArenaVictory.jsx";
 import ArenaPointsDialog from './ArenaPointsDialog.jsx';
@@ -143,10 +143,11 @@ export default function CombatArenaView({
   const techniques = fittingMoves.filter(move => !defensiveSwitches.includes(move));
   function moveHint(move) {
     const edge = fittingRoutes.find(route => route.move === move);
-    if (move.isSubmission) return 'Submission · Win by tap' + (move.arenaEnd ? ' · ' + getArenaPositionLabel(edge.position) : '');
+    const ending = arenaEndFrom(move, edge.from);
+    if (move.isSubmission) return 'Submission · Win by tap' + (ending ? ' · ' + getArenaPositionLabel(edge.position) : '');
     if (move.category === 'strike' && position === 'standing') {
       if (combat.strikesLanded?.fighter === 2) return 'Next hit knocks them down';
-      if (!move.arenaEnd) return 'Strike · Third hit knocks them down';
+      if (!ending) return 'Strike · Third hit knocks them down';
     }
     const action = edge.threat ? 'Against ' + edge.threat.name : move.category;
     const destination = edge.position === position ? 'Hold position' : getArenaPositionLabel(edge.position);
@@ -389,7 +390,7 @@ export default function CombatArenaView({
       }}
     >
       <span>{move.name}</span>
-      {available && move.scenario && canChoose && !move.arenaEnd && (!move.lessonStarts || move.lessonStarts.includes(position)) && (
+      {available && move.scenario && canChoose && !arenaEndFrom(move, position) && (!move.lessonStarts || move.lessonStarts.includes(position)) && (
         <em className="arena-cue">{move.arenaSetupFrom === position ? setupCues[move.id] : move.scenario}</em>
       )}
       <small>{available
