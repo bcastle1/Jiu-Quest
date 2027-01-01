@@ -95,7 +95,7 @@ import { Celebration, PromotionHeading } from "./components/ArenaVictory.jsx";
 import { prefersReducedMotion } from "./unreal/matchMoments.js";
 import { introductionCall, promotionCall } from './arena/matchCalls.js';
 import { useMatchAnnouncer } from './audio/useMatchAnnouncer.js';
-import { matchPoints, trainingPoints } from "./arena/bonuses.js";
+import { matchPoints, submissionSpeedLimits, trainingPoints } from "./arena/bonuses.js";
 import { arenaLeaderboardPoints } from "./arena/leaderboardPoints.js";
 import GrapplingStage from "./components/GrapplingStage.jsx";
 import TrainingPlayer from "./components/TrainingPlayer.jsx";
@@ -335,7 +335,8 @@ function App({ account }) {
   }, []);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
   const [page, setView] = useState(() => linkedPage(window.location.hash) ?? "dashboard");
-  const [section, demoId] = page.split('/');
+  const fromInsights = page === "insights-training";
+  const [section, demoId] = fromInsights ? ["training"] : page.split('/');
   const view = section === "definitions" || section === "lab" ? "grappling" : section;
   const glossaryVisit = useRef(null);
   const [adminToken, setAdminToken] = useState(null);
@@ -471,7 +472,7 @@ function App({ account }) {
     if (combat.phase !== 'ordering') return;
     const move = fittingMoves.find(item => item.id === combat.selectedMoveId);
     if (move) return;
-    setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [], orderDeadline: null, secondsLeft: 0 }));
+    setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [], orderDeadline: null, orderDurationMs: 0, secondsLeft: 0 }));
     notify('Arena availability changed. Choose another technique.', 'info');
   }, [fittingMoves, combat.phase, combat.selectedMoveId, notify]);
   const musicTracks = useMemo(() => {
@@ -828,7 +829,8 @@ function App({ account }) {
     }
     notify(`${move.name} selected. Order the steps, then submit.`, "info");
     const secondsLeft = shared.arenaSeconds[arenaMode];
-    const orderDeadline = performance.now() + secondsLeft * 1000;
+    const orderDurationMs = secondsLeft * 1000;
+    const orderDeadline = performance.now() + orderDurationMs;
     setCombat((current) => ({
       ...current,
       active: true,
@@ -836,6 +838,7 @@ function App({ account }) {
       order: shuffle(move.steps),
       secondsLeft,
       orderDeadline,
+      orderDurationMs,
       phase: "ordering",
       greeting: false,
       log: [
@@ -849,6 +852,7 @@ function App({ account }) {
   const submitExchange = action => {
     const turn = {
       action, fighter, belt: beltStatus.belt, settings: store.adminSettings, arenaMoves, unlockedMoves,
+      submittedAt: performance.now(),
       draw: Math.random(), variance: Math.random(), timestamp: Date.now(),
       chanceRoll: action?.successChance != null ? Math.random() : undefined,
     };
@@ -1040,6 +1044,7 @@ function App({ account }) {
         {view === "training" && (!trainingLink || linkedMove) && selectedMove && trainingSession?.moveId === selectedMove.id && (
           <Training
             fromDefinitions={trainingLink}
+            fromInsights={fromInsights}
             trainingBelts={trainingBelts}
             arenaEnabled={selectedInArena}
             fighter={fighter}
@@ -1066,6 +1071,7 @@ function App({ account }) {
             announcer={announcer}
             arenaMode={arenaMode}
             arenaSeconds={shared.arenaSeconds}
+            speedEnabled={store.adminSettings.algorithm.submissionSpeed > 0}
             leaderboardWeights={shared.leaderboardWeights}
             onModeChange={mode => setCombat(current => ({ ...current, arenaMode: mode }))}
             npcs={opponents}
@@ -1103,7 +1109,19 @@ function App({ account }) {
           />
         )}
 
-        {view === "progress" && shared.snapshot && <ProgressLab fighter={fighter} beltStatus={beltStatus} insightsMoves={insightsMoves} algorithm={store.adminSettings.algorithm} />}
+        {view === "progress" && shared.snapshot && (
+          <ProgressLab
+            fighter={fighter}
+            beltStatus={beltStatus}
+            insightsMoves={insightsMoves}
+            trainingMoves={trainingMoves}
+            algorithm={store.adminSettings.algorithm}
+            onTrain={id => {
+              setSelectedMoveId(id);
+              setView("insights-training");
+            }}
+          />
+        )}
 
         {view === "admin" && adminAuthed && (
           <AdminPanel
@@ -1614,6 +1632,7 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
 
 function Training({
   fromDefinitions,
+  fromInsights,
   trainingBelts,
   arenaEnabled,
   fighter,
@@ -1630,16 +1649,18 @@ function Training({
   trainingResult,
 }) {
   const backToDefinitions = useRef(null);
+  const lessonHeading = useRef(null);
   const currentLesson = useRef(null);
   useEffect(() => {
-    if (!fromDefinitions) return;
-    backToDefinitions.current?.focus({ preventScroll: true });
+    if (!fromDefinitions && !fromInsights) return;
+    const target = fromDefinitions ? backToDefinitions : lessonHeading;
+    target.current?.focus({ preventScroll: true });
     // Move only the sidebar's scroll position, leaving the player on screen.
     const row = currentLesson.current;
     const list = row?.closest('.move-list');
     if (list) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top
       - (list.clientHeight - row.offsetHeight) / 2;
-  }, [fromDefinitions, selectedMove.id]);
+  }, [fromDefinitions, fromInsights, selectedMove.id]);
 
   const selectedProgress = fighter.progress?.[selectedMove.id] ?? 0;
   const lockedFullPath = selectedMove.belt !== "blue" && selectedMove.preview;
@@ -1664,7 +1685,7 @@ function Training({
 
 
   return (
-    <section className={fromDefinitions ? "training-grid linked-training" : "training-grid"}>
+    <section className={fromDefinitions || fromInsights ? "training-grid linked-training" : "training-grid"}>
       <div className="panel training-sidebar">
         <h1>Skill Development</h1>
         <p>Practice the steps in order. Five clean reps unlock eligible techniques in the Arena. The efficiency bonus stops at 50 reps.</p>
@@ -1721,7 +1742,7 @@ function Training({
         <div className="technique-head">
           <span>
             <small>{selectedMove.startingPosition ?? selectedMove.lesson}</small>
-            <h1>{selectedMove.name}</h1>
+            <h1 ref={lessonHeading} tabIndex={fromInsights ? -1 : undefined}>{selectedMove.name}</h1>
             {selectedMove.description && <p>{selectedMove.description}</p>}
           </span>
           <div className="progress-orb">
@@ -1869,7 +1890,7 @@ function RankProgress({ status }) {
   );
 }
 
-function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
+function ProgressLab({ fighter, beltStatus, insightsMoves, trainingMoves, algorithm, onTrain }) {
   const [selectedBelt, setSelectedBelt] = useState("all");
   const [detailsOpen, setDetailsOpen] = useState(false);
   const catalog = useRef(null);
@@ -1881,6 +1902,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
     }
   }
   const techniques = selectedBelt === "all" ? insightsMoves : insightsMoves.filter(move => move.belt === selectedBelt);
+  const trainingIds = new Set(trainingMoves.map(move => move.id));
   const filterLabel = selectedBelt === "all" ? "All belts" : beltLabels[selectedBelt];
   const currentBeltIndex = BELTS.indexOf(beltStatus.belt);
   const progressLabel = (belt, index) => {
@@ -1968,12 +1990,20 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
           {techniques.map((move) => {
             const count = fighter.progress?.[move.id] ?? 0;
             const bonus = trainingPoints(count, algorithm);
+            const canTrain = trainingIds.has(move.id);
             return (
               <div key={move.id} className="progress-row" data-category={move.category} data-belt={move.belt}>
                 <span>
-                  <strong>{move.name}</strong>{" "}
+                  {canTrain ? (
+                    <button type="button" className="insights-train" onClick={() => onTrain(move.id)}
+                      aria-label={`Open ${move.name} in Training`}>
+                      <strong>{move.name}</strong>
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </button>
+                  ) : <strong>{move.name}</strong>}
                   <small>
                     {beltLabels[move.belt]} · {move.category}
+                    {!canTrain && " · Not in Training"}
                     {bonus > 0 && <span className="training-credit"> · +{Number(bonus.toFixed(2))} training pts</span>}
                   </small>
                 </span>
@@ -2016,6 +2046,7 @@ function RivalSyncStatus({ sync }) {
 
 function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken, onExpired }) {
   const [adminMode, setAdminMode] = useState("console");
+  const { maxBonus, baseCap } = submissionSpeedLimits(store.adminSettings.algorithm.submissionSpeed);
   const music = store.adminSettings.music ?? defaultAdminSettings.music;
   const tracks = Array.isArray(music.tracks) && music.tracks.length ? music.tracks : defaultMusicTracks;
 
@@ -2144,15 +2175,22 @@ function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken,
       <PublishMoves shared={shared} />
       <PlayerAdmin token={accountToken} onExpired={onExpired} />
 
-      <div className="panel">
+      <div className="panel arena-weights">
         <h2>Arena Outcome Weights</h2>
+        <p id="submission-speed-help">
+          {maxBonus > 0
+            ? `A perfect order in 10 of 30 seconds adds up to ${Number((maxBonus * 2 / 3).toFixed(1))} percentage points. Timed moves can reach ${Number(baseCap.toFixed(1))}% before the speed bonus and 100% with it.`
+            : "Speed is off. Raise submissionSpeed to reward players who submit a perfect order early."}
+          {" "}These weights apply on this device.
+        </p>
         <div className="slider-grid">
           {Object.entries(store.adminSettings.algorithm).map(([key, value]) => (
             <label key={key}>
               <span>{key}</span>
               <input
                 type="range"
-                min={key === "npcVariance" ? 0 : 0.1}
+                aria-describedby={key === "submissionSpeed" ? "submission-speed-help" : undefined}
+                min={key === "npcVariance" || key === "submissionSpeed" ? 0 : 0.1}
                 max={key === "npcVariance" ? 35 : 2}
                 step={key === "npcVariance" ? 1 : 0.05}
                 value={value}
@@ -2477,6 +2515,7 @@ function createCombatState(npc) {
     order: [],
     secondsLeft: 0,
     orderDeadline: null,
+    orderDurationMs: 0,
     strikesLanded: { fighter: 0, opponent: 0 },
     playerExchanges: 0,
     npcExchanges: 0,

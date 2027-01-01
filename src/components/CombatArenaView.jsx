@@ -104,6 +104,7 @@ export default function CombatArenaView({
   announcer,
   arenaMode = defaultArenaMode,
   arenaSeconds = defaultArenaSeconds,
+  speedEnabled,
   leaderboardWeights = defaultLeaderboardWeights,
   onModeChange,
   npcs,
@@ -329,6 +330,7 @@ export default function CombatArenaView({
       order: [],
       secondsLeft: 0,
       orderDeadline: null,
+      orderDurationMs: 0,
       strikesLanded: { fighter: 0, opponent: 0 },
       playerExchanges: 0,
       npcExchanges: 0,
@@ -642,7 +644,7 @@ export default function CombatArenaView({
                 <div>
                   <h2>{selectedMove.name}</h2>
                   <p className="arena-setup">{positionLabel} · {moveHint(selectedMove)}</p>
-                  <p>{arenaModeLabels[arenaMode]} mode · Use the arrows to order the steps. Your order submits when time runs out.</p>
+                  <p>{arenaModeLabels[arenaMode]} mode · Use the arrows to order the steps. {speedEnabled && "Submit a perfect order early for a speed bonus. "}Your order submits when time runs out.</p>
                 </div>
               </div>
               <div className="order-stack" role="list" aria-label={`${selectedMove.name} step order`}>

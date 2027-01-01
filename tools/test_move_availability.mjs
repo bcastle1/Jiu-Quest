@@ -350,6 +350,7 @@ async function checkTrainingLayout(page, mobile, lesson) {
 async function checkPlayerOrder(mobile) {
   const extras = ['basic-punch', 'elbow-escape-mount', 'establish-clinch', 'purple-darce'];
   const availability = Object.fromEntries(extras.map(id => [id, { training: true, insights: true, arena: true }]));
+  availability['basic-punch'].training = false;
   const learned = ['hip-toss', 'trap-roll-escape', 'elbow-escape-mount', 'establish-clinch'];
   const progress = Object.fromEntries(learned.map(id => [id, 5]));
   const { page, go } = await device(mobile, { availability, progress });
@@ -372,6 +373,9 @@ async function checkPlayerOrder(mobile) {
   const selected = roadmap.getByRole('button', { pressed: true });
   assert.equal(await selected.getAttribute('data-belt'), 'all');
   assert.deepEqual(await rows.allTextContents(), names(visible));
+  const unavailable = page.locator('.progress-row').filter({ hasText: punch });
+  assert.equal(await unavailable.locator('button:enabled').count(), 0);
+  assert.match(await unavailable.innerText(), /Not in Training/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Insights fits the screen width');
   if (mobile) {
     const details = page.getByRole('button', { name: 'Rank & match details' });
@@ -392,15 +396,43 @@ async function checkPlayerOrder(mobile) {
     if (!matches.length) assert.match(await page.locator('.progress-table').innerText(), /no .*techniques/i);
     if (mobile) {
       assert.ok((await button.boundingBox()).height >= 44, belt + ' filter has a full touch target');
-      const filters = await roadmap.boundingBox();
-      const first = await page.locator(matches.length ? '.progress-row' : '.progress-table > p').first().boundingBox();
-      const nav = await page.locator('.bottom-nav').boundingBox();
-      assert.ok(first.y >= filters.y + filters.height && first.y + first.height <= nav.y,
+      // The filter brings the catalog to the top on the next frame. Measure all three boxes together.
+      await page.waitForFunction(() => Math.abs(document.querySelector('.insights-catalog').getBoundingClientRect().top) < 1);
+      const visibleResult = await page.locator(matches.length ? '.progress-row' : '.progress-table > p').first().evaluate(node => {
+        const first = node.getBoundingClientRect();
+        return first.top >= document.querySelector('.belt-roadmap').getBoundingClientRect().bottom
+          && first.bottom <= document.querySelector('.bottom-nav').getBoundingClientRect().top;
+      });
+      assert.ok(visibleResult,
         belt + ' shows the first result or empty message between filters and phone navigation');
       if (belt === 'blue') {
         await page.evaluate(() => window.scrollBy(0, 300));
         assert.ok((await roadmap.boundingBox()).y >= 0, 'belt filters stay visible while browsing');
       }
+    }
+    if (belt === 'purple' || belt === 'all') {
+      const move = matches.find(item => item.id === (belt === 'purple' ? 'purple-darce' : 'hip-toss'));
+      const open = page.getByRole('button', { name: `Open ${move.name} in Training`, exact: true });
+      if (mobile) await open.evaluate(node => node.scrollIntoView({ block: 'center' }));
+      if (belt === 'all') {
+        // Hit the rep meter, outside the label, to exercise the full row.
+        const meter = await page.locator('.progress-row').filter({ has: open }).locator('.progress-bar').boundingBox();
+        const pointer = mobile ? page.touchscreen : page.mouse;
+        const point = [meter.x + meter.width / 2, meter.y + meter.height / 2];
+        if (mobile) await pointer.tap(...point);
+        else await pointer.click(...point);
+      } else if (mobile) await open.tap();
+      else await open.press('Enter');
+      const head = page.locator('.technique-head');
+      await head.getByRole('heading', { name: move.name, exact: true }).waitFor();
+      assert.equal(await head.locator('.progress-orb strong').innerText(), `${progress[move.id] ?? 0}/50`);
+      assert.equal(await page.locator('.belt-tabs [aria-pressed="true"]').getAttribute('data-belt'), move.belt);
+      assert.equal(await page.locator('.move-row[aria-pressed="true"] strong').innerText(), move.name);
+      assert.equal(await page.getByText('Back to Definitions', { exact: true }).count(), 0);
+      const box = await head.boundingBox();
+      const bottom = mobile ? (await page.locator('.bottom-nav').boundingBox()).y : page.viewportSize().height;
+      assert.ok(box.y >= 0 && box.y + box.height <= bottom, 'the selected lesson opens on screen');
+      await go('Insights');
     }
   }
   await go('Arena');
@@ -461,6 +493,55 @@ async function device(mobile = false, fixture) {
     await page.locator('.availability-publish [data-state="published"]').waitFor();
   }
   return { page, go, toggle, admin, publish };
+}
+
+async function checkSubmissionSpeed() {
+  const move = allMoves.find(item => item.id === 'basic-punch');
+  const availability = Object.fromEntries(allMoves.map(({ id }) => [id, { arena: id === move.id }]));
+  const { page, admin, go } = await device(false, { availability, progress: {}, difficulty: 42, search: '?engine=snapshot' });
+  const speed = page.getByRole('slider', { name: /submissionSpeed/ });
+  const press = name => page.getByRole('button', { name, exact: true }).click();
+  await admin();
+  assert.equal(await speed.inputValue(), '1');
+  assert.equal(await speed.getAttribute('min'), '0');
+  assert.equal(await speed.getAttribute('max'), '2');
+  assert.match(await page.locator('#submission-speed-help').innerText(), /8 percentage points/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await speed.evaluate(slider => {
+    const bounds = slider.closest('label').getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= innerWidth && slider.clientWidth > 0;
+  }), 'the slider and value fit on a phone');
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  async function attempt(seconds, bonus, submitButton = 'Submit sequence') {
+    await go('Arena');
+    await checkMode(page, 'Easy', 30);
+    await press('START');
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await page.locator('button[data-move-id="basic-punch"]').click();
+    await orderSteps(page, move);
+    await page.clock.fastForward(seconds * 1000);
+    if (seconds < 30) await press(submitButton);
+    const line = await page.getByRole('log', { name: 'Exchange history' }).getByText(/Straight Punch \d+% vs\./).innerText();
+    await page.clock.resume();
+    if (bonus) assert.ok(line.includes('Speed +8 percentage points.'), line);
+    else assert.doesNotMatch(line, /Speed \+/);
+    return Number(line.match(/Straight Punch (\d+)%/)[1]);
+  }
+
+  const fast = await attempt(10, true);
+  await page.reload();
+  assert.equal(await attempt(10, true, 'Execute Technique'), fast);
+  await page.reload();
+  const expired = await attempt(30, false);
+  assert.equal(fast, expired + 8);
+  await admin();
+  await speed.press('Home');
+  await page.reload();
+  await admin();
+  assert.equal(await speed.inputValue(), '0');
+  assert.equal(await attempt(10, false), expired, 'disabling speed removes the early submission bonus');
+  await page.close();
 }
 
 async function checkRivalBonus() {
@@ -560,6 +641,7 @@ async function checkRivalBonus() {
 }
 
 async function checkAvailability() {
+  await checkSubmissionSpeed();
   await checkChartParity();
   const starter = await device(false, { fresh: true, availability: {} });
   await starter.page.locator('.fighter-select strong').filter({ hasText: /^Gus$/ }).waitFor();
