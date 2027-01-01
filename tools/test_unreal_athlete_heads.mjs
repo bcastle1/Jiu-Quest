@@ -107,6 +107,17 @@ const group = (name) => page.locator('.athlete-head-picker').getByRole('group', 
 const choice = (name, label) => group(name).getByRole('button', { name: label, exact: true });
 const faceName = (id) => `Face ${ATHLETE_FACES.findIndex(face => face.id === id) + 1}`;
 const faceChoice = (id) => choice('Face', faceName(id));
+const pictureSummaries = () => ['face', 'hair'].map(part =>
+  page.locator(`.athlete-head-section[data-part="${part}"] > summary`));
+async function checkSummaryPortrait(summary, portrait) {
+  await portrait.waitFor();
+  const thumbnail = await portrait.boundingBox();
+  const header = await summary.boundingBox();
+  assert.ok(thumbnail.width === 34 && thumbnail.height === 34 &&
+    thumbnail.x >= header.x && thumbnail.x + thumbnail.width <= header.x + header.width &&
+    thumbnail.y >= header.y && thumbnail.y + thumbnail.height <= header.y + header.height,
+    `the 34px portrait fits inside ${await summary.innerText()}`);
+}
 const beardSection = () => page.locator('.athlete-head-section[data-part="beard"]');
 async function expandFacialHair() {
   if (await beardSection().getAttribute('open') === null) await beardSection().locator('summary').click();
@@ -508,21 +519,27 @@ try {
   await faceChoice('aoi').click();
   await swatch('Skin Tone', 'Deep').click();
   const beardPreview = await facialHairPreview();
+  const summaries = pictureSummaries();
+  for (const summary of summaries) await summary.click();
+  const portraits = summaries.map(summary => summary.locator('.head-choice-preview'));
   const composite = (figure = stageFigure()) => figure.locator('canvas.athlete-front-appearance[data-ready="true"]');
-  const jawPixels = figure => composite(figure).evaluate(async canvas => {
-    const jaw = canvas.getContext('2d').getImageData(365, 176, 136, 110);
-    return new Uint8Array(await crypto.subtle.digest('SHA-256', jaw.data)).join(',');
+  const facePixels = figure => composite(figure).evaluate(async canvas => {
+    const cheekAndJaw = canvas.getContext('2d').getImageData(365, 120, 136, 166);
+    return new Uint8Array(await crypto.subtle.digest('SHA-256', cheekAndJaw.data)).join(',');
   });
   await composite().waitFor();
   const deep = await painted(stageFigure(), 'Selected skin and original beard');
   const jaws = new Set();
   for (const style of FACIAL_HAIR_STYLES) {
     await choice('Facial hair', style.label).click();
-    const jaw = await jawPixels();
-    assert.equal(await jawPixels(beardPreview), jaw, `the face preview matches the fighter's jaw for ${style.label}`);
+    const jaw = await facePixels();
+    assert.equal(await facePixels(beardPreview), jaw, `the face preview matches the fighter's jaw for ${style.label}`);
+    for (const portrait of portraits) {
+      assert.equal(await facePixels(portrait), jaw, `the minimized Face and Hair portraits show ${style.label}`);
+    }
     await beardSection().locator('summary').click();
     assert.equal((await beardPreview.boundingBox()).width, 34);
-    assert.equal(await jawPixels(beardPreview), jaw, `the minimized portrait retains ${style.label}`);
+    assert.equal(await facePixels(beardPreview), jaw, `the minimized portrait retains ${style.label}`);
     await expandFacialHair();
     jaws.add(jaw);
   }
@@ -531,8 +548,14 @@ try {
   await openProfileChoices();
   assert.deepEqual(await pressed('Facial hair'), ['short-beard']);
   assert.equal(await swatch('Skin Tone', 'Deep').getAttribute('aria-pressed'), 'true');
+  for (const summary of summaries) await summary.click();
+  const deepFace = await facePixels();
   await swatch('Skin Tone', 'Light').click();
   await composite().waitFor();
+  const lightFace = await facePixels();
+  assert.notEqual(lightFace, deepFace, 'the skin tone changes the selected portrait');
+  for (const portrait of portraits) assert.equal(await facePixels(portrait), lightFace, 'the collapsed portrait follows the skin tone');
+  for (const summary of summaries) await summary.click();
   const light = await painted(stageFigure(), 'Lighter skin on the same fighter');
   for (const point of ['cheek', 'hand', 'farHand']) {
     assert.ok(light[point][0] > deep[point][0] + 12, `the skin tone changes the ${point}`);
@@ -540,6 +563,7 @@ try {
   assert.ok(near(light.chest, deep.chest, 5) && near(light.thigh, deep.thigh, 5));
   await page.getByRole('button', { name: 'Original skin tone', exact: true }).click();
   await choice('Facial hair', 'Original').click();
+  checks.push('The minimized Face and Hair portraits match the selected skin tone and all five facial hair styles on the full fighter.');
   checks.push('Skin tone changes the cheek and both hands, all five facial hair choices repaint the jaw, and both choices survive reload.');
   const fittedFaces = PRESET_FACES.filter((face) => face.front);
   const fitted = fittedFaces[0];
@@ -1088,8 +1112,7 @@ try {
     await colorChoice('Brown').tap();
     await choice('Hair', 'Coil buzz cut').tap();
     await athleteShows(stageFigure(), 'dean/coil-buzz/brown/none');
-    const faceSummary = picker.locator('.athlete-head-section[data-part="face"] > summary');
-    const hairSummary = picker.locator('.athlete-head-section[data-part="hair"] > summary');
+    const [faceSummary, hairSummary] = pictureSummaries();
     const grids = async () => Promise.all(['face', 'hair'].map(part =>
       picker.locator(`.athlete-head-section[data-part="${part}"] .athlete-head-options`).isVisible()));
     assert.deepEqual(await grids(), [true, true], 'choosing a haircut keeps the expanded grids open');
@@ -1097,10 +1120,17 @@ try {
     assert.deepEqual(await grids(), [false, true], 'closing Face leaves Hair open');
     await hairSummary.tap();
     assert.deepEqual(await grids(), [false, false], 'both grids can be minimized together');
-    await faceSummary.tap();
+    for (const summary of [faceSummary, hairSummary]) {
+      const portrait = summary.locator('.head-choice-preview');
+      await checkSummaryPortrait(summary, portrait);
+      await athleteShows(portrait.locator('.unreal-athlete'), 'dean/coil-buzz/brown/none');
+    }
+    await faceSummary.locator('.head-choice-preview').tap();
     assert.deepEqual(await grids(), [true, false], 'opening Face leaves Hair closed');
-    await hairSummary.tap();
+    assert.equal(await faceSummary.locator('.head-choice-preview').isVisible(), false);
+    await hairSummary.locator('.head-choice-preview').tap();
     assert.deepEqual(await grids(), [true, true]);
+    assert.equal(await hairSummary.locator('.head-choice-preview').isVisible(), false);
     assert.deepEqual([await pressed('Face'), await pressed('Hair')], [['dean'], ['coil-buzz']],
       'opening and closing the picture grids keeps the chosen face and haircut');
     // The face preview stays with the facial hair options as the player changes styles.
@@ -1112,13 +1142,7 @@ try {
     await athleteShows(preview.locator('.unreal-athlete'), 'dean/coil-buzz/brown/stubble');
     const beardSummary = beardSection().locator('summary');
     await beardSummary.tap();
-    assert.equal(await preview.isVisible(), true);
-    const thumbnail = await preview.boundingBox();
-    const header = await beardSummary.boundingBox();
-    assert.ok(thumbnail.width === 34 && thumbnail.height === 34 &&
-      thumbnail.x >= header.x && thumbnail.x + thumbnail.width <= header.x + header.width &&
-      thumbnail.y >= header.y && thumbnail.y + thumbnail.height <= header.y + header.height,
-      'minimized Facial hair shows the 34px portrait within the summary');
+    await checkSummaryPortrait(beardSummary, preview);
     await athleteShows(preview.locator('.unreal-athlete'), 'dean/coil-buzz/brown/stubble');
     assert.equal(await group('Facial hair').isVisible(), false);
     assert.match(await beardSummary.innerText(), /stubble/i);
@@ -1126,8 +1150,13 @@ try {
     await preview.tap();
     assert.deepEqual(await pressed('Facial hair'), ['stubble'], 'reopening Facial hair keeps the selection');
     assert.equal(await preview.isVisible(), true);
+    await faceSummary.tap();
+    await hairSummary.tap();
     await colorChoice('Blond').tap();
     await athleteShows(preview.locator('.unreal-athlete'), 'dean/coil-buzz/blond/stubble');
+    for (const summary of [faceSummary, hairSummary]) {
+      await athleteShows(summary.locator('.head-choice-preview .unreal-athlete'), 'dean/coil-buzz/blond/stubble');
+    }
     const previewBox = await preview.boundingBox();
     assert.ok(previewBox.width >= 70 && Math.abs(previewBox.width - previewBox.height) < 1 && previewBox.x >= 0 && previewBox.x + previewBox.width <= viewport.width, `the head preview is a square on screen (${JSON.stringify(previewBox)})`);
     await checkColorRows();
@@ -1158,7 +1187,7 @@ try {
     await capture(`phone-${viewport.width}-arena`, { fullPage: false });
     await phone.close();
   }
-  checks.push('Face, Hair and Facial hair start collapsed on every Profile visit. At 390 and 320 pixels they open independently and retain the selected styles.');
+  checks.push('Face, Hair and Facial hair start collapsed on every Profile visit. At 390 and 320 pixels their 34px portraits follow hair color changes, open independently and retain the selected styles.');
   checks.push('At 390 and 320 pixels every head button is at least 44 pixels each way and on screen, a tap changes the athlete and the head preview beside hair color and beard, the hair colors keep one line, the Arena scoreboard shows the portrait above the name, and nothing scrolls sideways.');
 
   // ---- Windows between a phone and a desktop ----

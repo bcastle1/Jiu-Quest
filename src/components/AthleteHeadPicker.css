@@ -33,7 +33,6 @@
 .app-shell .athlete-head-section > summary:focus-visible { outline: 2px solid #f6d999; outline-offset: 2px; }
 .app-shell .athlete-head-section .athlete-head-label { color: #f2f5f8; font-size: 1rem; }
 .app-shell .athlete-head-section[open] > summary { margin-bottom: 0.6rem; }
-.app-shell .head-choice-preview { flex: none; border-radius: 6px; background: #000; }
 .app-shell .head-choice-name { color: #c4cfdb; font-size: 0.85rem; }
 .app-shell .head-choice-action {
   display: inline-flex;
@@ -139,7 +138,7 @@
   gap: 0.4rem;
 }
 
-.app-shell .athlete-head-section:not([open]) .athlete-head-preview {
+.app-shell .athlete-head-section:not([open]) :is(.head-choice-preview, .athlete-head-preview) {
   flex: none;
   width: 34px;
   height: 34px;
@@ -193,7 +192,7 @@
   line-height: 1.4;
 }
 
-.app-shell .athlete-head-preview {
+.app-shell :is(.head-choice-preview, .athlete-head-preview) {
   position: relative;
   display: block;
   width: 100%;
@@ -205,7 +204,7 @@
 }
 
 /* Crop the 900 × 1760 fighter portrait to the head and collar. */
-.app-shell .athlete-head-preview .unreal-athlete {
+.app-shell :is(.head-choice-preview, .athlete-head-preview) .unreal-athlete:not(.unreal-preset-portrait) {
   position: absolute;
   top: -6%;
   left: -93.33%;

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import {
   ATHLETE_FACES, ATHLETE_HAIR_COLORS,
@@ -12,11 +12,12 @@ import { FACIAL_HAIR_STYLES, selectedFacialHair } from '../unreal/facialHair.js'
 import './AthleteHeadPicker.css';
 
 function HeadSection({ label, part, startCollapsed, thumbnail, selection, children }) {
+  const [open, setOpen] = useState(!startCollapsed);
   return (
-    <details className="athlete-head-section" data-part={part} open={!startCollapsed}>
+    <details className="athlete-head-section" data-part={part} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
       <summary>
         <span className="athlete-head-label">{label}</span>
-        {thumbnail}
+        {(part === 'beard' || !open) && thumbnail}
         {selection && <span className="head-choice-name">{selection}</span>}
         <span className="head-choice-action"><span>Collapse</span><span>Expand</span><ChevronDown size={18} aria-hidden="true" /></span>
       </summary>
@@ -26,13 +27,10 @@ function HeadSection({ label, part, startCollapsed, thumbnail, selection, childr
 }
 
 // A row of buttons with a small picture each: the faces, or the hairstyles.
-function PictureChoice({ label, part, options, value, thumb, onChoose, face, startCollapsed, children }) {
+function PictureChoice({ label, part, options, value, thumb, thumbnail, onChoose, face, startCollapsed, children }) {
   const filterId = useId();
   const crown = face && shavedCrownFace(`${face}/shaved`);
   const selected = options.find(option => option.id === value);
-  const preview = selected && thumb(selected.id);
-  const thumbnail = preview && <img className="head-choice-preview" src={preview} width="34" height="34" alt=""
-    style={crown && value === 'shaved' ? { filter: `url("#${filterId}")` } : undefined} />;
   return (
     <HeadSection label={label} part={part} startCollapsed={startCollapsed} thumbnail={thumbnail}
       selection={part === 'hair' ? selected?.label : undefined}>
@@ -74,7 +72,7 @@ function PictureChoice({ label, part, options, value, thumb, onChoose, face, sta
 // color and beard. The Face row shows each fighter's native portrait. The
 // Hair row previews each cut on the selected face.
 //
-// Use the same portrait as the main stage to preview facial hair and color.
+// All three collapsed sections show the current fighter, including skin tone and facial hair.
 export default function AthleteHeadPicker({ fighter, belt = 'white', onChange, startCollapsed = false }) {
   const head = athleteHeadOf(fighter);
   const face = athleteFace(head.face);
@@ -97,20 +95,18 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange, s
       onChange(athleteHeadFields({ ...fighter, athleteFace: id }));
     }
   };
-  const facePicker = <PictureChoice label="Face" part="face" startCollapsed={startCollapsed} options={ATHLETE_FACES} value={head.face} onChoose={choose} thumb={athleteHeadThumb} />;
+  const portrait = <UnrealAthlete fighter={fighter} belt={belt} />;
+  const thumbnail = <span className="head-choice-preview" aria-hidden="true">{portrait}</span>;
+  const facePicker = <PictureChoice label="Face" part="face" startCollapsed={startCollapsed} options={ATHLETE_FACES} value={head.face} onChoose={choose} thumb={athleteHeadThumb} thumbnail={thumbnail} />;
   if (face.portrait && !face.front) return <div className="athlete-head-picker">{facePicker}</div>;
   // A shaved head without a beard has no hair to color. The color can still be
   // chosen: it is kept and shows as soon as there is hair or a beard.
   const colorUsed = hair !== 'shaved' || (!face.nativeHair && head.beard !== 'none');
-  const preview = (
-    <span className="athlete-head-preview" aria-hidden="true">
-      <UnrealAthlete fighter={fighter} belt={belt} />
-    </span>
-  );
+  const preview = <span className="athlete-head-preview" aria-hidden="true">{portrait}</span>;
   return (
     <div className="athlete-head-picker">
       {facePicker}
-      <PictureChoice label="Hair" part="hair" startCollapsed={startCollapsed} face={head.face} options={athleteHairsForFace(face.id)} value={hair} onChoose={choose} thumb={(id) => athleteHairThumb(head.face, id)}>
+      <PictureChoice label="Hair" part="hair" startCollapsed={startCollapsed} face={head.face} options={athleteHairsForFace(face.id)} value={hair} onChoose={choose} thumb={(id) => athleteHairThumb(head.face, id)} thumbnail={thumbnail}>
         {canUsePresetHair(face) && !authored && (
           <button type="button" className="secondary-button native-hair-reset" onClick={() => onChange({ athleteHairStyled: false })}>
             Restore original hairstyle
