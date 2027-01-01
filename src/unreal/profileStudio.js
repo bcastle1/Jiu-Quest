@@ -1,0 +1,431 @@
+// Each orbit camera uses the actual studio light on the cloth, belt and
+// exposed skin. The two small top corners encode the patch UVs and rank bar.
+// Separate 4x3 sheets keep face and groom downloads local to the current arc.
+import { emblemAssets, patchEdge } from './athlete.js';
+import { hasFeminineBody } from './athleteBody.js';
+import crowns from './profileCrowns.json' with { type: 'json' };
+import hairTones from './profileHairTones.json' with { type: 'json' };
+import groomTones from './profileGroomTones.json' with { type: 'json' };
+import { portraitSkin, portraitFeatures } from './portraitSkin.js';
+import { photographedSkinWeight } from './athleteSkin.js';
+import { profileAsset } from './profileMedia.js';
+import { sheetFor } from './profileTake.js';
+import tiles from './profileTiles.json' with { type: 'json' };
+import collars from './profileCollars.json' with { type: 'json' };
+import crops from './profileCrops.json' with { type: 'json' };
+
+const root = '/assets/profile-orbit/';
+const clamp = t => Math.min(1, Math.max(0, t));
+const rgb = hex => [0, 2, 4].map(i => parseInt(hex.slice(i + 1, i + 3), 16));
+
+function buffer(width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Profile layers unavailable');
+  return ctx;
+}
+
+async function image(url, signal) {
+  const file = new Image();
+  if (url.startsWith('https://')) {
+    file.crossOrigin = 'anonymous';
+    file.referrerPolicy = 'no-referrer';
+  }
+  file.src = url;
+  await file.decode();
+  signal.throwIfAborted();
+  return file;
+}
+
+// The wrist swatch and grade come from the same front artwork as ProfileArms.
+function wrist(source) {
+  const ctx = buffer(19, 19);
+  ctx.drawImage(source, 694, 853, 19, 19, 0, 0, 19, 19);
+  const pixels = ctx.getImageData(0, 0, 19, 19).data;
+  const skin = [0, 0, 0];
+  for (let i = 0; i < pixels.length; i += 4) {
+    for (let c = 0; c < 3; c++) skin[c] += pixels[i + c] / (19 * 19);
+  }
+  return skin;
+}
+
+function badgePixels(art, jacket) {
+  if (!art) return null;
+  const ctx = buffer(128, 151);
+  ctx.shadowColor = patchEdge(jacket);
+  ctx.shadowBlur = 6;
+  ctx.imageSmoothingQuality = 'high';
+  // Prefilter the insignia before sampling it on the sloped lapel.
+  ctx.filter = 'blur(1.5px)';
+  const scale = Math.min(128 / art.width, 151 / art.height);
+  const w = art.width * scale, h = art.height * scale;
+  ctx.drawImage(art, (128 - w) / 2, (151 - h) / 2, w, h);
+  return ctx.getImageData(0, 0, 128, 151).data;
+}
+
+function dress(ctx, plate, name, colors) {
+  const { width, height } = plate;
+  if (ctx.canvas.width !== width) ctx.canvas.width = width;
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(plate, 0, 0);
+  const pixels = ctx.getImageData(0, 0, width, height);
+  const data = pixels.data;
+  const [px, py, bx, by] = tiles[name];
+  const patch = ctx.getImageData(0, 0, 128, 128).data;
+  const tape = ctx.getImageData(width - 128, 0, 128, 128).data;
+  const rank = bx >= 0 && ctx.getImageData(bx, by, 128, 128).data;
+  const { jacket, pants, belt, skin, badge, stripes } = colors;
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const common = Math.min(r, g, b);
+    const glow = common <= 39 && Math.max(r, g, b) - common > 60;
+    const top = (r - common) / 255, legs = (g - common) / 255, band = (b - common) / 255;
+    for (let c = 0; c < 3; c++) {
+      data[i + c] = jacket[c] * top + pants[c] * legs + belt[c] * band +
+        (glow ? common : skin[c] * common / 180);
+    }
+  }
+  for (let y = 0; y < 128; y++) {
+    for (let x = 0; x < 128; x++) {
+      const k = (y * 128 + x) * 4;
+      if (badge && px >= 0 && patch[k + 2] > 128) {
+        const i = ((py + y) * width + px + x) * 4;
+        const j = (Math.round(patch[k + 1] * 150 / 255) * 128 + Math.round(patch[k] * 127 / 255)) * 4;
+        const alpha = badge[j + 3] / 255;
+        for (let c = 0; c < 3; c++) data[i + c] += (badge[j + c] * .91 - data[i + c]) * alpha;
+      }
+      if (bx >= 0 && tape[k + 2] > 128) {
+        const t = tape[k] / 15 - 1;
+        if (t < 0) continue;
+        const i = ((by + y) * width + bx + x) * 4;
+        const stripe = (t - 1.3) / 2.1;
+        const pigment = stripe >= 0 && stripe < stripes && stripe % 1 < 1.18 / 2.1 ? [247, 243, 233] : [17, 20, 26];
+        const light = (rank[k + 2] - Math.min(rank[k], rank[k + 1], rank[k + 2])) / 255;
+        for (let c = 0; c < 3; c++) data[i + c] += light * (pigment[c] - belt[c]);
+      }
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.clearRect(width - 128, 0, 128, 128);
+}
+
+function paintCell(ctx, sheet, cell) {
+  const w = sheet.naturalWidth / 4, h = sheet.naturalHeight / 3;
+  ctx.drawImage(sheet, cell.column * w, cell.row * h, w, h, 0, 0, ctx.canvas.width, ctx.canvas.height);
+}
+
+// These samples are the two scalp edges at five heights in the bare
+// Unreal capture. Fade to a steady width above the crown and below the
+// temples so a braid keeps its shape as it passes the ear.
+const levels = [.10, .30, .52, .74, .96];
+function spanAt(crown, t) {
+  let i = 0;
+  while (i < levels.length - 2 && t > levels[i + 1]) i++;
+  const mix = clamp((t - levels[i]) / (levels[i + 1] - levels[i]));
+  const x = 2 + i * 2;
+  const left = crown[x] + (crown[x + 2] - crown[x]) * mix;
+  const right = crown[x + 1] + (crown[x + 3] - crown[x + 1]) * mix;
+  return [left, right - left];
+}
+
+function fitHair(ctx, source, from, to, firstRow, pitch) {
+  // Crown measurements and the collar/face landmarks are on a 260 × 280
+  // grid. Keep fractional positions when sampling the full camera pixels.
+  const unit = source.width / 260;
+  const [top, depth] = to;
+  const stretch = Math.min(1.16, Math.max(.86, from[1] / depth));
+  const safe = headProjection(pitch)(4 / 1440).row / unit;
+  const hairTop = top + (firstRow / unit - from[0]) / stretch;
+  // Tall buns can extend out of the garment camera. Fit only the part
+  // above the crown, keeping the hairline and the temples in place.
+  const upper = hairTop < safe && top > safe ? (from[0] - firstRow / unit) / (top - safe) : stretch;
+  if (from === to && upper === 1) {
+    ctx.drawImage(source, 0, 0);
+    return;
+  }
+  const width = c => c[9] - c[8] + c[11] - c[10];
+  const axis = c => (c[8] + c[9] + c[10] + c[11]) / 4;
+  const normal = Math.min(1.14, Math.max(.86, width(to) / width(from)));
+  const center = axis(to), pivot = axis(from);
+  const row = y => {
+    const d = y / unit - top;
+    return (from[0] + d + ((d < 0 ? upper : stretch) - 1) * Math.min(depth, d)) * unit;
+  };
+  for (let y = 0; y < source.height; y += 2) {
+    const t = ((y + 1) / unit - top) / depth;
+    const weight = clamp((t + .15) / .37) * clamp((1.45 - t) / .49);
+    let scale = normal, x = center - pivot * normal;
+    if (weight) {
+      const [left, span] = spanAt(from, t);
+      const [target, size] = spanAt(to, t);
+      const ratio = Math.min(1.18, Math.max(.82, size / span));
+      scale += (ratio - normal) * weight;
+      x += (target + size / 2 - (left + span / 2) * ratio - x) * weight;
+    }
+    const sy = row(y);
+    ctx.drawImage(source, 0, sy, source.width, row(y + 2) - sy, x * unit, y, source.width * scale, 2);
+  }
+}
+
+// Use the portrait's shadow, midtone and highlight ramp. Measure its
+// three anchors once in the front shot, keeping the same exposure on
+// every other camera so highlights move with the actual Unreal strands.
+function paintHair(ctx, brush, set, look, shot) {
+  const { source, knots } = groomTones[look.hair];
+  const { width, height } = brush.canvas;
+  brush.clearRect(0, 0, width, height);
+  paintCell(brush, set.hair, set.cell);
+  const image = brush.getImageData(0, 0, width, height);
+  const data = image.data;
+  let first = 3;
+  while (first < data.length && data[first] < 24) first += 4;
+  const shades = hairTones[look.color];
+  if (shades) {
+    for (let i = 0; i < data.length; i += 4) {
+      if (!data[i + 3]) continue;
+      const value = .2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2];
+      const lo = value <= knots[1] ? 0 : 1;
+      const t = (value - knots[lo]) / Math.max(1, knots[lo + 1] - knots[lo]);
+      for (let c = 0; c < 3; c++) {
+        data[i + c] = shades[lo][c] + t * (shades[lo + 1][c] - shades[lo][c]);
+      }
+    }
+    brush.putImageData(image, 0, 0);
+  }
+  fitHair(ctx, brush.canvas, crowns[source][shot.name], crowns[look.id][shot.name],
+    Math.floor(first / (width * 4)), shot.pitch);
+}
+
+// Project the eyes and lips into the close-up camera. The exposure used
+// to lift skin must not brighten the whites of the eyes or erase brow hair.
+function tintHead(ctx, transform, id, shot, withHair = false) {
+  const { eyes, mouth } = portraitFeatures(id);
+  const { width, height } = ctx.canvas;
+  const unit = width / 260;
+  const image = ctx.getImageData(0, 0, width, height);
+  const data = image.data;
+  const yaw = shot.angle * Math.PI / 180;
+  const pitch = shot.pitch * Math.PI / 180;
+  const radius = shot.pitch ? 340 : 325;
+  const tilt = Math.atan2(radius * Math.sin(pitch) - 74.5, radius * Math.cos(pitch));
+  const distance = Math.hypot(radius * Math.sin(pitch) - 74.5, radius * Math.cos(pitch));
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  function pin(x, row, z) {
+    const height = 4.4 - (row - 135) * .108;
+    const forward = x * s + z * c;
+    const scale = 1866 / (distance - forward * Math.cos(tilt) - height * Math.sin(tilt));
+    return [130 + scale * (x * c - z * s), 140 - scale * (height * Math.cos(tilt) - forward * Math.sin(tilt))];
+  }
+  const left = pin(-2.7, eyes, 12.1), right = pin(3.65, eyes, 12.1), lip = pin(.45, mouth, 13.6);
+  const { channels, detail, lift } = transform;
+  const front = clamp((c + .14) * 2.7);
+  const eyeWidth = 6 + 9 * Math.max(0, c);
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const luma = (54 * r + 183 * g + 19 * b + 128) >> 8;
+    let weight = withHair ? photographedSkinWeight(r, g, b) : 1;
+    if (!weight) continue;
+    if (front > 0) {
+      const x = (i / 4 % width) / unit, y = Math.floor(i / (4 * width)) / unit;
+      const area = (point, w, h, offset = 0) => clamp(1.8 - 1.8 * (((x - point[0]) / w) ** 2 + ((y - point[1] + offset) / h) ** 2));
+      const eye = Math.max(area(left, eyeWidth, 10), area(right, eyeWidth, 10));
+      const lips = area(lip, 10 + 12 * c, 12);
+      const strand = clamp((24 - r + b) / 20);
+      weight *= 1 - front * Math.max(eye * Math.max(strand, .62), lips * clamp((b - g + 21) / 23) * (lift > 0 ? .7 : .35));
+      if (lift > 0) {
+        const brows = Math.max(area(left, eyeWidth + 4, 6, 10),
+          area(right, eyeWidth + 4, 6, 10));
+        weight *= 1 - front * brows * strand * .8;
+      }
+    }
+    for (let k = 0; k < 3; k++) {
+      const value = data[i + k];
+      data[i + k] += weight * (channels[k][luma] + value * detail - value);
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+function clipToCollar(ctx, edges, yaw) {
+  const side = Math.sin(yaw);
+  const edge = (row, right) => {
+    const direction = right ? 1 : -1;
+    const rear = clamp((side * direction - .08) * 3);
+    // Ease into the back of the collar just below the ear. Give the chin
+    // more room before it meets the front of the jacket.
+    const early = 28 * clamp((9 - row) / 26) ** 2 - 2;
+    const late = 24 * clamp((31 - row) / 20) ** 2;
+    const inset = late + (early - late) * rear;
+    const i = Math.max(row, 0) + Number(right);
+    let x = edges[i];
+    for (let k = -8; k <= 8; k += 2) {
+      if (i + k < 0 || i + k >= edges.length) continue;
+      const limit = edges[i + k] + direction * Math.abs(k) * .45;
+      x += rear * direction * Math.min(0, direction * (limit - x));
+    }
+    return x + inset * direction;
+  };
+  ctx.beginPath();
+  ctx.moveTo(0, 130);
+  for (let j = -24; j < edges.length; j += 2) ctx.lineTo(edge(j, false), 158 + j);
+  for (let j = edges.length - 2; j >= -24; j -= 2) ctx.lineTo(edge(j, true), 158 + j);
+  ctx.lineTo(260, 130);
+  ctx.lineTo(260, 0);
+  ctx.lineTo(0, 0);
+  ctx.closePath();
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function paintHead(ctx, brush, set, look, shot) {
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  paintCell(ctx, set.face, set.cell);
+  const yaw = shot.angle * Math.PI / 180;
+  // Some donor necks extend through the back of the gi. The collar
+  // profile follows the Unreal depth capture in the same camera.
+  if (!look.nativeTake || !/bob|bangs|braids/.test(look.hair)) {
+    ctx.save();
+    ctx.scale(ctx.canvas.width / 260, ctx.canvas.height / 280);
+    clipToCollar(ctx, collars[shot.name], yaw);
+    ctx.restore();
+  }
+  if (look.transform) tintHead(ctx, look.transform, look.id, shot, Boolean(look.nativeTake || look.baseTake));
+  if (look.nativeTake) return;
+  // The beard is already registered to this face's jaw and camera.
+  // Hair goes over the beard, as in the front portrait.
+  if (set.beard) paintCell(ctx, set.beard, set.cell);
+  if (set.hair) paintHair(ctx, brush, set, look, shot);
+}
+
+// The orbit lens points at 162.5 cm, the gi lens at 88 cm. Match the
+// portrait's 1400 × 2738 crop in the 2400 × 3000 source at eye level,
+// returning to the garment camera by the collar. Coordinates are measured
+// in the original 416 × 448 head capture, before scaling for the display.
+function headProjection(pitch) {
+  const f = 2985.640646;
+  const a = pitch * Math.PI / 180, radius = pitch ? 340 : 325;
+  const delta = Math.atan2(radius * Math.sin(a) - 74.5, radius * Math.cos(a)) - a;
+  const c = Math.cos(delta), s = Math.sin(delta);
+  const crop = crops[pitch];
+  return y => {
+    const level = pitch ? 0 : clamp((265 - y * 1760) / 120);
+    const height = crop.height + (2738 / 1.5 - crop.height) * level;
+    const top = crop.top + (166 / 1.5 - crop.top) * level;
+    const slope = (y * height + top - 1000) / f;
+    const k = c + slope * s;
+    const row = 224 - f * (s - slope * c) / k;
+    const sx = (1 - level) / crop.height + level * (1350 / 1400) / 1760;
+    const x = -(25 + level / 3) * sx;
+    return { row, x, half: 208 * k * sx };
+  };
+}
+
+// Project directly onto the final canvas. In particular, at high zoom the
+// fine strands never pass through the smaller full-body plate.
+function positionHead(ctx, head, pitch, height) {
+  const project = headProjection(pitch);
+  const center = ctx.canvas.width / 2;
+  const unit = head.height / 448;
+  let previous = project(0);
+  for (let y = 0; y < ctx.canvas.height && previous.row < 448; y += 2) {
+    const next = project((y + 2) / height);
+    const half = (next.half + previous.half) * height / 2;
+    ctx.drawImage(head, 0, previous.row * unit, head.width, (next.row - previous.row) * unit,
+      center + next.x * height - half, y, half * 2, 2);
+    previous = next;
+  }
+}
+
+// Keep the same two body fits as the portrait. Taper the shoulder, waist
+// and hip adjustments to zero before the head, trouser cuffs and mat.
+function fittedGi(ctx, source, crop, angle) {
+  const { width, height } = source;
+  if (ctx.canvas.width !== width) ctx.canvas.width = width;
+  ctx.clearRect(0, 0, width, height);
+  const center = (800 - crop.left) * width / crop.width;
+  const front = Math.cos(angle * Math.PI / 180) ** 2;
+  for (let y = 0; y < height; y++) {
+    const row = (crop.top + y * crop.height / height - 107) * 1760 / 1845;
+    const shoulder = Math.exp(-(((row - 420) / 124) ** 2));
+    const waist = Math.exp(-(((row - 704) / 164) ** 2));
+    const hip = Math.exp(-(((row - 867) / 100) ** 2));
+    const m = 1 - (.095 * shoulder + .09 * waist + .068 * hip) * (.65 + .35 * front);
+    ctx.drawImage(source, 0, y, width, 1, center * (1 - m), y, width * m, 1);
+  }
+  return ctx;
+}
+
+export async function profileStudio(fighter, look, artwork, signal) {
+  const { id, face, hair, beard, jacket, pants, belt, stripes, emblem, capturedHead } = look;
+  const [photo, badge] = await Promise.all([
+    artwork(), emblem !== 'none' && image(emblemAssets[emblem], signal),
+  ]);
+  signal.throwIfAborted();
+  const colors = {
+    jacket: rgb(jacket), pants: rgb(pants), belt: rgb(belt), stripes,
+    skin: wrist(photo), badge: badgePixels(badge, jacket),
+  };
+  const options = { ...look, transform: portraitSkin(fighter) };
+  const plate = buffer(1, 1440);
+  const portrait = look.nativeTake || look.baseTake ? buffer(260, 280) : buffer(416, 448);
+  const brush = buffer(416, 448);
+  const fitted = hasFeminineBody(id) ? buffer(1, 1440) : null;
+  const cache = new Map();
+  function sheet(key, group, style) {
+    const url = profileAsset(group + '/' + style + '/' + key + '.webp');
+    if (!cache.has(url)) {
+      const request = image(url, signal);
+      cache.set(url, request);
+      request.catch(() => { if (cache.get(url) === request) cache.delete(url); });
+      if (cache.size > 6) cache.delete(cache.keys().next().value);
+    }
+    return cache.get(url);
+  }
+  return {
+    async load(name) {
+      const pitch = Number(name.slice(0, -4));
+      const cell = sheetFor(pitch, Number(name.slice(-3)));
+      const plate = image(profileAsset('cloth/' + name + '.webp'), signal);
+      if (capturedHead) {
+        const [base, original] = await Promise.all([plate, image(root + 'cameron/' + name + '.webp', signal)]);
+        return { plate: base, original };
+      }
+      if (look.nativeTake) {
+        const [base, head] = await Promise.all([plate, sheet(cell.name, 'native', look.nativeTake)]);
+        return { plate: base, face: head, cell };
+      }
+      const frames = await Promise.all([
+        plate,
+        look.baseTake ? sheet(cell.name, 'native', look.baseTake) : sheet(cell.name, 'heads', face),
+        !look.baseTake && hair !== 'shaved' && sheet(cell.name, 'styles', hair),
+        beard !== 'none' && sheet(cell.name, 'beards', id + '/' + beard),
+      ]);
+      return { plate: frames[0], face: frames[1], hair: frames[2], beard: frames[3], cell };
+    },
+    compose(set, shot) {
+      const crop = crops[shot.pitch];
+      dress(plate, set.plate, shot.name, colors);
+      const target = fitted ? fittedGi(fitted, plate.canvas, crop, shot.angle) : plate;
+      if (set.original) {
+        // Retain the original head and studio lighting through wardrobe changes.
+        // The opaque collar hides the bottom of this registered camera crop.
+        const { width, height } = set.original;
+        target.globalCompositeOperation = 'destination-over';
+        target.drawImage(set.original, 0, 0, width, height * .24, 0, 0, crop.outWidth, crop.outHeight * .24);
+        target.globalCompositeOperation = 'source-over';
+      } else {
+        paintHead(portrait, brush, set, options, shot);
+      }
+      return target.canvas;
+    },
+    drawHead(ctx, shot, height) {
+      if (!capturedHead) positionHead(ctx, portrait.canvas, shot.pitch, height);
+    },
+  };
+}

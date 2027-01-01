@@ -19,13 +19,14 @@ function load(src) {
 
 // Keep a small decoded neighbourhood of the current camera. A late download
 // must never replace a more recent angle, a changed outfit or a reset portrait.
-export async function profileCapture(canvas, initial, signal, onFailure) {
+export async function profileCapture(canvas, initial, signal, onFailure, layers = null) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Profile canvas unavailable');
+  const stage = canvas.closest('.profile-art');
   const cache = new Map();
   function frame(name) {
     if (!cache.has(name)) {
-      const pending = load('/assets/profile-orbit/cameron/' + name + '.webp');
+      const pending = layers ? layers.load(name) : load('/assets/profile-orbit/cameron/' + name + '.webp');
       cache.set(name, pending);
       pending.catch(() => { if (cache.get(name) === pending) cache.delete(name); });
     }
@@ -41,23 +42,27 @@ export async function profileCapture(canvas, initial, signal, onFailure) {
     frame(current.name), load(UNREAL_ATHLETE_FLOOR.picture.url).catch(() => null),
   ]);
   signal.throwIfAborted();
-  let picture = first, zoom = initial.zoom, wanted = current.name;
+  let picture = layers ? layers.compose(first, current) : first, zoom = initial.zoom, wanted = current;
   let paint;
   function draw() {
     paint = undefined;
     if (signal.aborted) return;
     const { width, height } = canvas;
-    const size = Math.min(height, width * 2.05);
-    const scale = size * zoom;
-    const top = (height - size) / 2 - (scale - size) * .1;
+    // Keep the crown in frame. The original portrait also fills the
+    // height of the stage and zooms from the top center.
+    const scale = height * zoom;
     ctx.clearRect(0, 0, width, height);
     if (floor) {
       const fh = scale * (.42045 + current.pitch * .007);
       const fw = fh * floor.width / floor.height;
-      ctx.drawImage(floor, (width - fw) / 2, top + scale - fh, fw, fh);
+      ctx.drawImage(floor, (width - fw) / 2, scale - fh, fw, fh);
     }
     const fw = scale * picture.width / picture.height;
-    ctx.drawImage(picture, (width - fw) / 2, top, fw, scale);
+    layers?.drawHead(ctx, current, scale);
+    ctx.drawImage(picture, (width - fw) / 2, 0, fw, scale);
+    if (stage && stage.style.getPropertyValue('--profile-zoom') !== String(zoom)) {
+      stage.style.setProperty('--profile-zoom', String(zoom));
+    }
     canvas.dataset.angle = String(current.angle);
     canvas.dataset.pitch = String(current.pitch);
     canvas.dataset.zoom = String(zoom);
@@ -75,23 +80,37 @@ export async function profileCapture(canvas, initial, signal, onFailure) {
   observer.observe(canvas);
   signal.addEventListener('abort', () => {
     observer.disconnect();
+    stage?.style.removeProperty('--profile-zoom');
     cancelAnimationFrame(paint);
     cache.clear();
   }, { once: true });
   resize();
+  // At most one unfinished camera change in flight. A fast swipe can otherwise
+  // start dozens of decodes for intermediate angles that never get painted.
+  let loading = false;
+  async function advance() {
+    if (loading || signal.aborted || wanted.name === current.name) return;
+    loading = true;
+    const next = wanted;
+    try {
+      const image = await frame(next.name);
+      if (signal.aborted || wanted.name !== next.name) return;
+      picture = layers ? layers.compose(image, next) : image;
+      current = next;
+      queue();
+      for (const side of [-1, 1]) frame(key(next.pitch, next.angle + side * next.step));
+    } catch {
+      if (!signal.aborted && wanted.name === next.name) onFailure();
+    } finally {
+      loading = false;
+      if (!signal.aborted && wanted.name !== next.name) advance();
+    }
+  }
   return view => {
     const next = shotFor(view);
     zoom = view.zoom;
-    wanted = next.name;
-    if (wanted === current.name) { queue(); return; }
-    frame(wanted).then(image => {
-      if (signal.aborted || wanted !== next.name) return;
-      current = next;
-      picture = image;
-      queue();
-      for (const side of [-1, 1]) frame(key(next.pitch, next.angle + side * next.step));
-    }).catch(() => {
-      if (!signal.aborted && wanted === next.name) onFailure();
-    });
+    wanted = next;
+    if (wanted.name === current.name) queue();
+    else advance();
   };
 }

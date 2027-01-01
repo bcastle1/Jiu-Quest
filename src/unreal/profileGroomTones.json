@@ -1,0 +1,20 @@
+{
+  "360-waves": {"source": "isaiah", "knots": [0.0, 3.71, 15.2]},
+  "afro-fade": {"source": "trey", "knots": [0.43, 6.99, 44.76]},
+  "braided-updo": {"source": "jelena", "knots": [4.55, 81.48, 216.48]},
+  "brush-cut": {"source": "victor", "knots": [31.68, 80.06, 183.25]},
+  "coil-buzz": {"source": "etta", "knots": [0.0, 8.77, 21.88]},
+  "coily-fade": {"source": "original", "knots": [0.21, 12.48, 19.89]},
+  "curly-bob": {"source": "tuya", "knots": [0.0, 11.56, 116.07]},
+  "curly-fade": {"source": "kelvin", "knots": [0.0, 9.57, 58.32]},
+  "fringe": {"source": "mateo", "knots": [0.0, 7.62, 81.53]},
+  "layered-bob": {"source": "vivian", "knots": [0.43, 22.02, 132.06]},
+  "messy-bob": {"source": "aera", "knots": [0.0, 10.0, 73.2]},
+  "omari-fade": {"source": "omari", "knots": [1.28, 15.26, 115.36]},
+  "short-casual": {"source": "bruce", "knots": [0.21, 13.71, 121.56]},
+  "skin-fade": {"source": "original", "knots": [0.0, 1.0, 19.53]},
+  "straight-bangs": {"source": "celeste", "knots": [0.43, 36.05, 166.27]},
+  "swept-up": {"source": "orlando", "knots": [21.32, 69.6, 192.12]},
+  "twisted-braids": {"source": "cameron", "knots": [1.06, 20.6, 108.37]},
+  "updo-buns": {"source": "aoi", "knots": [0.93, 22.42, 99.69]}
+}

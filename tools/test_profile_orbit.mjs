@@ -18,6 +18,15 @@ const cameron = createFighter({
   progress: Object.fromEntries(promotionPaths.blue.slice(0, Math.ceil(promotionPaths.blue.length / 2)).map(id => [id, 5])),
 });
 
+const waves = createFighter({
+  ...fighter, id: 'waves', athleteHairStyled: true, athleteHair: '360-waves', athleteHairColor: 'brown',
+  athleteFacialHair: 'short-beard',
+});
+const fringe = createFighter({
+  ...fighter, id: 'fringe', athleteFace: 'dean', athleteHairStyled: true, athleteHair: 'fringe',
+  athleteHairColor: 'grey', athleteFacialHair: 'stubble', athleteBeard: 'stubble',
+});
+
 async function drag(page, canvas, touch, left = false) {
   const { x, y, width, height } = await canvas.boundingBox();
   const from = x + width * (left ? .625 : .39), to = x + width * (left ? .375 : .65), row = y + height * .48;
@@ -59,6 +68,7 @@ async function pinchOpen(page, canvas) {
 
 async function check(browser, base, mode) {
   const native = mode.startsWith('native'), touch = mode.endsWith('touch'), fallback = mode === 'fallback';
+  const custom = mode === 'fringe' ? fringe : mode === 'waves-touch' ? waves : null;
   const page = await browser.newPage({
     viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
     isMobile: touch, hasTouch: touch, reducedMotion: 'reduce',
@@ -67,29 +77,29 @@ async function check(browser, base, mode) {
   page.on('pageerror', error => errors.push(error.message));
   const frames = [];
   page.on('request', request => {
-    const path = new URL(request.url()).pathname;
-    if (path.startsWith('/assets/profile-orbit/cameron/') && path.endsWith('.webp')) frames.push(path);
+    const path = new URL(request.url()).pathname.replace(/^\/bcastle1\/Jiu-Quest\/[a-f0-9]{40}\/public\//, '/');
+    if (path.startsWith('/assets/profile-orbit/') && path.endsWith('.webp')) frames.push(path);
   });
-  await page.addInitScript(({ fighter, fallback, noWebGL }) => {
-    localStorage.setItem('jiuquest:v1', JSON.stringify({ gusStarterApplied: true, selectedFighterId: fighter.id, fighters: [fighter] }));
-    if (fallback || noWebGL) {
+  if (fallback) await page.route('**/assets/profile-orbit/cloth/*.webp', route => route.abort(), { times: 1 });
+  await page.addInitScript(({ fighter, noWebGL }) => {
+    localStorage.setItem('jiuquest:v1', JSON.stringify({ adminSettings: { music: { enabled: false } }, gusStarterApplied: true, selectedFighterId: fighter.id, fighters: [fighter] }));
+    if (noWebGL) {
       const original = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, ...args) {
         if (type === 'webgl2' && this.matches('.profile-orbit-canvas')) {
-          if (fallback) HTMLCanvasElement.prototype.getContext = original;
           return null;
         }
         return original.call(this, type, ...args);
       };
     }
-  }, { fighter: native ? cameron : fighter, fallback, noWebGL: native && touch });
+  }, { fighter: native ? cameron : (custom ?? fighter), noWebGL: touch });
   await page.goto(base + '/?engine=snapshot');
   await page.getByRole('button', { name: 'Profile', exact: true }).click();
   const stage = page.locator('.profile-stage');
   const art = stage.locator('.profile-art');
   const canvas = stage.locator('canvas.profile-orbit-canvas');
-  const state = (value, renderer = 'mesh') => {
-    const match = value === 'ready' ? `[data-renderer="${renderer}"]` : '';
+  const state = (value, source = 'layers') => {
+    const match = value === 'ready' ? `[data-renderer="unreal"][data-source="${source}"]` : '';
     return stage.locator(`.profile-orbit[data-state="${value}"]${match}`).waitFor({ state: 'attached' });
   };
   await stage.locator('.unreal-athlete-stage-figure.is-ready:not(.is-changing)').waitFor();
@@ -113,7 +123,7 @@ async function check(browser, base, mode) {
     ).waitFor();
     if (touch) await drag(page, canvas, true, true);
     else await stage.getByRole('button', { name: 'View fighter in 3D' }).click();
-    await state('ready', 'unreal');
+    await state('ready', 'finished');
     await painted(touch ? 90 : 35);
     await captureStage('turned');
     assert.ok(frames.length, 'the matching fighter loads Unreal frames');
@@ -139,10 +149,12 @@ async function check(browser, base, mode) {
       await captureStage('tilted');
       assert.ok(!next.equals(await picture('tilted')), 'tilting selects a different camera');
       await page.getByRole('button', { name: 'Gi Jacket: #b61f2b' }).click();
-      await state('ready', 'mesh');
-      assert.equal(await canvas.getAttribute('data-angle'), null, 'a different jacket removes the rendered Cameron frame');
+      await state('ready');
+      await painted(45, 10);
+      assert.ok(frames.some(path => path.includes('/cloth/10-045.')), 'the new jacket uses the captured cloth lighting');
+      assert.ok(frames.some(path => path.includes('/cameron/10-045.')), 'Cameron keeps the original head when the gi changes');
       await page.getByRole('button', { name: 'Gi Jacket: #151922' }).click();
-      await state('ready', 'unreal');
+      await state('ready', 'finished');
       await art.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
     } else {
       await pinchOpen(page, canvas);
@@ -154,16 +166,18 @@ async function check(browser, base, mode) {
     assert.ok(front.equals(await picture('reset')), 'Front view restores the original Cameron portrait');
   } else if (fallback) {
     await state('error');
-    assert.ok(front.equals(await picture('unavailable')), 'the original portrait survives a WebGL failure');
+    assert.ok(front.equals(await picture('unavailable')), 'the original portrait survives a missing studio frame');
     await stage.getByRole('button', { name: 'View fighter in 3D' }).click();
     await state('ready');
     assert.ok(!front.equals(await picture('recovered')), '3D can be retried without reloading Profile');
   } else {
     await state('ready');
     await canvas.waitFor({ state: 'visible' });
+    await stage.locator('canvas[data-angle="265"]').waitFor();
     const turned = await picture('turned');
     assert.ok(!turned.equals(front), `${mode} drag turns the fighter`);
     await drag(page, canvas, touch);
+    await stage.locator('canvas[data-angle="175"]').waitFor();
     const further = await picture('further');
     assert.ok(!further.equals(turned), 'a second drag changes the angle');
     if (touch) {
@@ -172,9 +186,11 @@ async function check(browser, base, mode) {
       assert.equal(await page.evaluate(() => visualViewport.scale), 1);
     } else {
       await canvas.press('ArrowRight');
+      await stage.locator('canvas[data-angle="180"]').waitFor();
       const keyboard = await picture('keyboard');
       assert.ok(!further.equals(keyboard), 'the keyboard also turns the fighter');
       await canvas.press('ArrowUp');
+      await stage.locator('canvas[data-pitch="10"]').waitFor();
       const tilted = await picture('tilted');
       assert.ok(!keyboard.equals(tilted), 'the camera tilts');
       await stage.getByRole('button', { name: 'Zoom in' }).click();
@@ -195,7 +211,47 @@ async function check(browser, base, mode) {
       await state('idle');
     }
   }
-  if (!native) assert.deepEqual(frames, [], 'a different fighter never requests Cameron frames');
+  if (custom) {
+    const beforeZoom = await picture('before-zoom');
+    // The original layers stay visible at every straight-on magnification.
+    for (let i = 0; i < 6; i++) await canvas.press('+');
+    await state('ready');
+    const zoomed = angle => stage.locator(
+      `canvas[data-angle="${angle}"][data-pitch="0"][data-zoom="2.5"]`,
+    ).waitFor();
+    await zoomed(0);
+    assert.equal(await canvas.evaluate(el => getComputedStyle(el).opacity), '0');
+    const portrait = art.locator('.unreal-athlete-stage-figure');
+    assert.ok(Math.abs((await portrait.boundingBox()).height - height * 2.5) <= 2);
+    for (let i = 0; i < 7; i++) await canvas.press('ArrowRight');
+    await zoomed(35);
+    assert.equal(await canvas.evaluate(el => getComputedStyle(el).opacity), '1');
+    const crown = await canvas.evaluate(el => {
+      const { width, height } = el;
+      const { data } = el.getContext('2d').getImageData(0, 0, width, Math.round(height * .2));
+      const start = data.findIndex((value, i) => i % 4 === 3 && value > 128);
+      return Math.floor(start / (4 * width));
+    });
+    assert.ok(crown > 0, `the entire crown stays in the zoomed frame (row ${crown})`);
+    for (let i = 0; i < 7; i++) await canvas.press('ArrowLeft');
+    await zoomed(0);
+    assert.equal(await canvas.evaluate(el => getComputedStyle(el).opacity), '0');
+    await canvas.press('Home');
+    await state('idle');
+    assert.ok(beforeZoom.equals(await picture('after-zoom')), 'reset clears portrait magnification');
+    const expected = custom === fringe
+      ? ['native/dean-fringe-grey', 'beards/dean/stubble-grey']
+      : ['heads/isaiah', 'styles/360-waves', 'beards/isaiah/short-beard'];
+    for (const part of expected) {
+      assert.ok(frames.some(path => path.includes('/profile-orbit/' + part + '/')), part);
+    }
+    assert.ok(!frames.some(path => path.includes('/native/isaiah/') || path.includes('/heads/isaiah-authored/')));
+  } else if (!native) {
+    assert.ok(frames.some(path => path.includes('/native/isaiah/')), 'the full Unreal portrait was loaded');
+    assert.ok(!frames.some(path => /\/(heads|styles)\//.test(path)), 'the native portrait keeps its own hair and beard');
+    assert.ok(frames.some(path => path.includes('/cloth/')), 'a different fighter gets studio clothing');
+    assert.ok(!frames.some(path => path.includes('/cameron/')), 'a different fighter never requests Cameron frames');
+  }
   assert.deepEqual(errors, []);
   await page.close();
 }
@@ -208,8 +264,8 @@ try {
     headless: true, args: ['--enable-unsafe-swiftshader'],
     channel: process.env.JIUQUEST_BROWSER_CHANNEL, executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE,
   });
-  for (const mode of ['mouse', 'touch', 'fallback', 'native', 'native-touch']) await check(browser, base, mode);
-  console.log('Profile orbit passed Unreal and mesh selection, mouse, keyboard, touch, portrait reset and WebGL fallback checks.');
+  for (const mode of ['mouse', 'touch', 'fallback', 'native', 'native-touch', 'fringe', 'waves-touch']) await check(browser, base, mode);
+  console.log('Profile orbit passed custom hair, beards, studio wardrobe, mouse, keyboard, touch without WebGL, portrait reset and missing-frame retry checks.');
 } finally {
   await browser?.close();
   await server?.close();
