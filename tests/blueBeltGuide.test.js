@@ -119,6 +119,12 @@ test('safe rich text renders the original emphasis for learning and shuffled seq
     '<strong>Clench your fist</strong>',
     'Throw your right hand at the ribs, <strong>punching through your target</strong> by aiming a few inches past it.',
   ]);
+  const kick = move('basic-kick');
+  assert.equal(kick.name, 'Low Kick');
+  assert.deepEqual(kick.steps.map(step => renderToStaticMarkup(createElement(TechniqueStep, { move: kick, step }))), [
+    '<strong>Raise your right knee</strong>',
+    'Swing your right leg low, <strong>aiming at the lead shin</strong>, then return to guard.',
+  ]);
 });
 
 test('each technique appears exactly once under the performing player starting position', () => {

@@ -37,11 +37,12 @@ export function isArenaClipStart(move, position) {
     || Boolean(move.lessonStarts && !move.lessonStarts.includes(position));
 }
 
-// A third hit has its own ending. A kick uses just the fall, never the punch.
+// Both strikes have a complete take for a third hit, from stance to open guard.
 export function arenaStrikeSlug({ move, startedFrom, knockdown }) {
   if (startedFrom !== 'standing' || move?.category !== 'strike') return null;
   if (move.id === 'basic-punch') return knockdown ? 'right-rib-knockdown' : 'right-rib-punch';
-  return knockdown ? 'strike-knockdown' : null;
+  if (move.id === 'basic-kick') return knockdown ? 'front-kick-knockdown' : 'front-kick';
+  return null;
 }
 
 // The result records the actual start from the winner's perspective.
