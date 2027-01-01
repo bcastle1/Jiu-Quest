@@ -8,6 +8,7 @@ import hairTones from './profileHairTones.json' with { type: 'json' };
 import groomTones from './profileGroomTones.json' with { type: 'json' };
 import { portraitSkin, portraitFeatures } from './portraitSkin.js';
 import { photographedSkinWeight } from './athleteSkin.js';
+import { profileAsset } from './profileMedia.js';
 import { sheetFor } from './profileTake.js';
 import tiles from './profileTiles.json' with { type: 'json' };
 import collars from './profileCollars.json' with { type: 'json' };
@@ -28,6 +29,10 @@ function buffer(width, height) {
 
 async function image(url, signal) {
   const file = new Image();
+  if (url.startsWith('https://')) {
+    file.crossOrigin = 'anonymous';
+    file.referrerPolicy = 'no-referrer';
+  }
   file.src = url;
   await file.decode();
   signal.throwIfAborted();
@@ -373,7 +378,7 @@ export async function profileStudio(fighter, look, artwork, signal) {
   const fitted = hasFeminineBody(id) ? buffer(1, 1440) : null;
   const cache = new Map();
   function sheet(key, group, style) {
-    const url = root + group + '/' + style + '/' + key + '.webp';
+    const url = profileAsset(group + '/' + style + '/' + key + '.webp');
     if (!cache.has(url)) {
       const request = image(url, signal);
       cache.set(url, request);
@@ -386,7 +391,7 @@ export async function profileStudio(fighter, look, artwork, signal) {
     async load(name) {
       const pitch = Number(name.slice(0, -4));
       const cell = sheetFor(pitch, Number(name.slice(-3)));
-      const plate = image(root + 'cloth/' + name + '.webp', signal);
+      const plate = image(profileAsset('cloth/' + name + '.webp'), signal);
       if (capturedHead) {
         const [base, original] = await Promise.all([plate, image(root + 'cameron/' + name + '.webp', signal)]);
         return { plate: base, original };

@@ -77,12 +77,12 @@ async function check(browser, base, mode) {
   page.on('pageerror', error => errors.push(error.message));
   const frames = [];
   page.on('request', request => {
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(/^\/bcastle1\/Jiu-Quest\/[a-f0-9]{40}\/public\//, '/');
     if (path.startsWith('/assets/profile-orbit/') && path.endsWith('.webp')) frames.push(path);
   });
   if (fallback) await page.route('**/assets/profile-orbit/cloth/*.webp', route => route.abort(), { times: 1 });
   await page.addInitScript(({ fighter, noWebGL }) => {
-    localStorage.setItem('jiuquest:v1', JSON.stringify({ gusStarterApplied: true, selectedFighterId: fighter.id, fighters: [fighter] }));
+    localStorage.setItem('jiuquest:v1', JSON.stringify({ adminSettings: { music: { enabled: false } }, gusStarterApplied: true, selectedFighterId: fighter.id, fighters: [fighter] }));
     if (noWebGL) {
       const original = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, ...args) {

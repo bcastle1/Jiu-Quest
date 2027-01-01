@@ -11,6 +11,7 @@ import crowns from '../src/unreal/profileCrowns.json' with { type: 'json' };
 import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import groomTones from '../src/unreal/profileGroomTones.json' with { type: 'json' };
 import nativeTakes from '../src/unreal/profileNative.json' with { type: 'json' };
+import { profileAsset } from '../src/unreal/profileMedia.js';
 import { capturedCamera, sheetFor, studioLook, matchesProfileTake } from '../src/unreal/profileTake.js';
 
 const fighter = {
@@ -188,3 +189,17 @@ function verifyWebP(folder, name) {
     assert.equal(file.readUIntLE(27, 3) + 1, 3 * 448, path);
   }
 }
+
+test('Pages streams full-resolution layers from its own commit and keeps level clothing local', () => {
+  const sha = '1234567890'.repeat(4);
+  for (const path of ['heads/aoi/0-000.webp', 'native/dean/10-000.webp', 'beards/dean/stubble/0-000.webp',
+    'styles/fringe/0-000.webp', 'cloth/-8-000.webp', 'cloth/30-315.webp']) {
+    const local = '/assets/profile-orbit/' + path;
+    assert.equal(profileAsset(path, ''), local);
+    assert.equal(profileAsset(path, 'main'), local);
+    assert.equal(profileAsset(path, sha), 'https://raw.githubusercontent.com/bcastle1/Jiu-Quest/' + sha + '/public' + local);
+  }
+  for (const path of ['cameron/20-015.webp', 'cloth/0-035.webp']) {
+    assert.equal(profileAsset(path, sha), '/assets/profile-orbit/' + path);
+  }
+});
