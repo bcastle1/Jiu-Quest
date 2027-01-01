@@ -34,7 +34,7 @@ export function positionPose(state) {
 export function exchangePoses(previous, { start, end, move, startedFrom, actorIsPlayer, finished }) {
   const openingPose = previous?.end?.position === start.position
     ? previous.endPose : positionPose(start);
-  if (finished) return { openingPose, endPose: null };
+  if (finished && !move?.arenaEnd) return { openingPose, endPose: null };
   if (!move || start.position === end.position) return { openingPose, endPose: openingPose };
   // The Hook Sweep setup keeps the opponent standing. Only play the
   // sweep itself if the player selects and wins it on a later exchange.

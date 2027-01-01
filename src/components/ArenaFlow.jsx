@@ -1,10 +1,12 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowRight, Trophy } from 'lucide-react';
-import { flowLanes } from '../arena/techniqueMap.js';
+import { flowLanes, routeResult } from '../arena/techniqueMap.js';
 import { getArenaPositionLabel as label } from '../arena/outcome.js';
 import '../game/arenaFlow.css';
 
 const phases = ['Starting position', 'Make your move', 'Gain control', 'Follow up or finish'];
+const universalHold = move => move.id === 'protect-position' && !move.lessonStarts
+  && (!move.arenaEnd || move.arenaEnd === 'hold');
 
 // Join the actual edges of the buttons. Long technique names can wrap and
 // change the spacing after a font loads, or when the Admin panel resizes.
@@ -68,7 +70,7 @@ export default function ArenaFlow({ graph, enabledOnly, setFilter, position, sel
   const hubs = new Set(lanes.map(lane => lane.hub));
   const direct = showAll ? Object.entries(graph).map(([from, edges]) => [from, edges.filter(edge =>
     (!enabledOnly || edge.enabled) && (edge.move.isSubmission ? !hubs.has(from) :
-      edge.position === from && (edge.move.id !== 'protect-position' || edge.move.lessonStarts || from === (position ?? 'standing')))
+      edge.position === from && (!universalHold(edge.move) || from === (position ?? 'standing')))
   )]).filter(([, edges]) => edges.length) : [];
 
   function roleButton(role, hub = false) {
@@ -82,7 +84,7 @@ export default function ArenaFlow({ graph, enabledOnly, setFilter, position, sel
 
   function technique(edge) {
     const { from, move, position: next, status, enabled, threat } = edge;
-    const result = move.isSubmission ? 'Submission win' : label(next);
+    const result = move.isSubmission ? routeResult(edge) : label(next);
     const name = move.name + ' · ' + label(from) + ' → ' + result + ' · ' + status
       + (threat ? ' · Against ' + threat.name : '');
     return <button type="button" className="flow-move" key={move.id}
@@ -91,7 +93,8 @@ export default function ArenaFlow({ graph, enabledOnly, setFilter, position, sel
       {move.isSubmission && <Trophy size={14} aria-hidden="true" />}
       <span>{move.name}{threat && <small>Against {threat.name}</small>}
         {edge.conditional && !threat && <small>If needed</small>}
-        {move.id === 'protect-position' && !move.lessonStarts && <small>Any position</small>}
+        {universalHold(move) && <small>Any position</small>}
+        {move.isSubmission && move.arenaEnd && <small>{label(next)}</small>}
       </span>
     </button>;
   }

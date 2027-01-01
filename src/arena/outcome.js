@@ -118,14 +118,18 @@ export function isArenaCounterApplicable(move, current, opposingMove, actorSide 
 
 /**
  * Resolve the successful technique only, never the selected/losing technique.
- * Failed attempts and unknown endpoints keep the last settled scene. Strikes do
- * not stand grounded fighters up. A submission does not itself reverse top/bottom
- * or advance a pin; a standing guillotine may explicitly transition into guard.
+ * Failed attempts and unknown endpoints keep the last settled scene. Without an
+ * override, strikes and grounded submissions keep the current roles.
  */
 export function resolveArenaOutcome(current, winnerMove, actorSide = "fighter", { successful = true, opposingMove = null } = {}) {
   const before = normalizeArenaState(current);
   if (!successful || !winnerMove || !SIDES.has(actorSide)) return before;
   if (!canExecuteArenaMove(winnerMove, current, actorSide, opposingMove)) return before;
+  // An explicit role is exact, even for a takedown ending underneath. Only
+  // use the lesson's category rules when the admin selected its default.
+  if (winnerMove.arenaEnd !== undefined) {
+    return parsePosition(winnerMove.arenaEnd) ? createArenaState(winnerMove.arenaEnd, actorSide) : before;
+  }
   const destination = parsePosition(winnerMove.endsIn);
   if (!destination || winnerMove.category === "strike") return before;
   const from = parsePosition(before.position);

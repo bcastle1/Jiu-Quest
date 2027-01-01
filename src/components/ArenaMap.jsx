@@ -2,24 +2,26 @@ import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ArrowUp, ArrowLeft, ArrowRight, ArrowLeftRight, ChevronDown, GitFork, Trophy } from 'lucide-react';
 import { allMoves } from '../data/curriculum.js';
 import { getArenaPositionLabel as label, getPositionForSide } from '../arena/outcome.js';
-import { mapPositions as positions, techniqueMap } from '../arena/techniqueMap.js';
+import { mapPositions as positions, routeResult, techniqueMap, tracePath } from '../arena/techniqueMap.js';
 import ArenaFlow from './ArenaFlow.jsx';
 import '../game/arenaMap.css';
 
 const alphabetic = [...allMoves].sort((a, b) => a.name.localeCompare(b.name));
 const opening = position => [{ position }];
 
-export default function ArenaMap({ ref, availability, arenaStarts, draft }) {
+export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, draft }) {
   const details = useRef(null);
   const origin = useRef(null);
   const controls = useRef(null);
   const [expanded, setExpanded] = useState(false);
-  const [path, setPath] = useState(() => opening('standing'));
+  const [steps, setPath] = useState(() => opening('standing'));
   const [selected, setSelected] = useState(null);
   const [enabledOnly, setEnabledOnly] = useState(false);
+  const graph = useMemo(() => expanded ? techniqueMap(availability, arenaStarts, arenaEnds) : {},
+    [expanded, availability, arenaStarts, arenaEnds]);
+  const path = expanded ? tracePath(graph, steps) : steps;
   const { position, finish } = path.at(-1);
   const other = getPositionForSide(position, 'opponent');
-  const graph = useMemo(() => expanded ? techniqueMap(availability, arenaStarts) : {}, [expanded, availability, arenaStarts]);
   const rows = graph[position]?.filter(edge => !enabledOnly || edge.enabled) ?? [];
   // Keep the preferred start first and include counter-only routes in the map.
   const configured = move => arenaStarts?.[move.id] ?? move.lessonStarts ?? move.starts;
@@ -71,7 +73,6 @@ export default function ArenaMap({ ref, availability, arenaStarts, draft }) {
 
   function branch(edge) {
     const { move, threat, status, enabled, position: next } = edge;
-    const result = move.isSubmission ? 'Submission win' : next === position ? 'Hold position' : label(next);
     return (
       <li key={move.id}>
         <button type="button" data-move-id={move.id} data-end-position={move.isSubmission ? 'finish' : next}
@@ -84,7 +85,7 @@ export default function ArenaMap({ ref, availability, arenaStarts, draft }) {
           <ArrowRight size={18} aria-hidden="true" />
           <span className="map-destination">
             {move.isSubmission && <Trophy size={16} aria-hidden="true" />}
-            {result}
+            {routeResult(edge)}
           </span>
         </button>
       </li>
@@ -135,7 +136,7 @@ export default function ArenaMap({ ref, availability, arenaStarts, draft }) {
         </div>
         {selected && <div className="map-inspection" aria-live="polite">
           <strong>{selected.name}</strong>
-          {inspected && selected.scenario && (!inspected.move.lessonStarts || inspected.move.lessonStarts.includes(position))
+          {inspected && selected.scenario && !inspected.move.arenaEnd && (!inspected.move.lessonStarts || inspected.move.lessonStarts.includes(position))
             && <p><em>{selected.scenario}</em></p>}
           {!selectedStarts.length ? <p>{configured(selected).length
             ? 'No matching Arena route. Check the required attack and Arena availability.'
@@ -147,7 +148,7 @@ export default function ArenaMap({ ref, availability, arenaStarts, draft }) {
               {inspected.threat && <span>Against {inspected.threat.name}</span>}
               <ArrowRight size={17} aria-hidden="true" />
               <button type="button" className="map-follow" onClick={() => follow(inspected)}>
-                {selected.isSubmission ? 'Submission win' : inspected.position === position ? 'Hold position' : label(inspected.position)}
+                {routeResult(inspected)}
               </button>
             </>}
           </div>}
@@ -161,7 +162,8 @@ export default function ArenaMap({ ref, availability, arenaStarts, draft }) {
           </li>)}
         </ol>}
         <div className="map-origin" ref={origin} tabIndex={-1} aria-live="polite">
-          {finish ? <strong><Trophy size={20} aria-hidden="true" /> Submission win · {path.at(-1).move.name}</strong> : <>
+          {finish ? <strong><Trophy size={20} aria-hidden="true" /> Submission win · {path.at(-1).move.name}
+            {path.at(-1).move.arenaEnd && ' · ' + label(position)}</strong> : <>
             <div><small>Fighter</small><strong>{label(position)}</strong></div>
             <button type="button" className="secondary-button" disabled={position === other}
               onClick={() => navigate([...path, { position: other }])}>

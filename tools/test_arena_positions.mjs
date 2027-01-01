@@ -20,6 +20,7 @@ const server = await createServer({
 });
 const move = id => allMoves.find(item => item.id === id);
 const toss = move('hip-toss');
+const escape = move('headlock-escape-2');
 
 async function checkPositions(browser, mobile) {
   const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
@@ -46,7 +47,7 @@ async function checkPositions(browser, mobile) {
   await page.addInitScript(() => {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
       selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test',
-        progress: { 'hip-toss': 5, 'rear-takedown': 5, 'rear-naked-choke': 4 } }],
+        progress: { 'hip-toss': 5, 'headlock-escape-2': 5, 'rear-takedown': 5, 'rear-naked-choke': 4 } }],
       npcs: [{ id: 'rival', name: 'Rival', difficulty: 1 }],
       adminSettings: { algorithm: { npcVariance: 0 } },
     }));
@@ -56,6 +57,7 @@ async function checkPositions(browser, mobile) {
   const go = name => press(button(name, page.getByRole('navigation', { name: 'Main' })));
   const publish = page.locator('.availability-publish');
   const dialog = page.getByRole('dialog');
+  const ending = dialog.getByRole('combobox', { name: 'Ending position', exact: true });
   const action = name => press(button(name, dialog));
   const toggle = id => press(dialog.getByRole('checkbox', { name: getArenaPositionLabel(id), exact: true }));
   const selected = () => dialog.locator('input:checked').evaluateAll(nodes => nodes.map(node => node.value).sort());
@@ -69,10 +71,11 @@ async function checkPositions(browser, mobile) {
     await press(button('Publish changes', publish));
     await publish.locator('[data-state="published"]').waitFor();
   }
-  async function edit(item, starts = item.starts) {
+  async function edit(item, starts = item.starts, end = '') {
     await press(button('Edit Arena positions for ' + item.name));
     await page.getByRole('dialog', { name: 'Arena positions for ' + item.name, exact: true }).waitFor();
     assert.deepEqual(await selected(), [...starts].sort(), item.name);
+    assert.equal(await ending.inputValue(), end, item.name + ' ending position');
     assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1 &&
       document.documentElement.scrollWidth <= innerWidth + 1), 'editor fits the screen');
   }
@@ -86,12 +89,18 @@ async function checkPositions(browser, mobile) {
     await action('Cancel');
   }
   await edit(toss);
+  assert.deepEqual(await ending.locator('option').evaluateAll(options => options.map(o => o.value).sort()),
+    ['', 'hold', ...Object.keys(positionLabels)].sort());
+  await ending.selectOption('side-bottom');
   await action('Select all');
   assert.deepEqual(await selected(), Object.keys(positionLabels).sort());
   await action('Clear all');
   assert.deepEqual(await selected(), []);
+  assert.equal(await ending.inputValue(), 'side-bottom', 'clearing starts preserves the ending');
   await action('Restore defaults');
   assert.deepEqual(await selected(), ['standing']);
+  assert.equal(await ending.inputValue(), '');
+  await ending.selectOption('clinch');
   await toggle('standing');
   await action('Cancel');
   assert.ok(await button('Publish changes', publish).isDisabled());
@@ -101,20 +110,44 @@ async function checkPositions(browser, mobile) {
   const branch = map.locator('.map-branches button[data-move-id="hip-toss"][data-enabled="true"]');
   await press(map.locator(':scope > summary'));
   await branch.waitFor();
+  assert.equal(await branch.getAttribute('data-end-position'), toss.endsIn);
   async function changeToss() {
     await edit(toss);
     await toggle('standing');
     await toggle('mount-top');
+    await ending.selectOption('side-bottom');
     await action('Apply to draft');
   }
   await changeToss();
   assert.equal(await branch.count(), 0, 'standing chart reflects the draft');
   await position.selectOption('mount-top');
-  assert.equal(await branch.getAttribute('data-end-position'), 'side-top');
+  assert.equal(await branch.getAttribute('data-end-position'), 'side-bottom');
+  assert.equal(await branch.locator('.map-destination').innerText(), getArenaPositionLabel('side-bottom'));
+  const choke = move('rear-naked-choke');
+  await edit(choke);
+  await ending.selectOption('side-top');
+  await action('Apply to draft');
+  const finish = map.locator('.map-branches button[data-move-id="rear-naked-choke"]');
+  assert.equal(await finish.getAttribute('data-end-position'), 'finish');
+  assert.equal(await finish.locator('.map-destination').textContent(), 'Submission win · ' + getArenaPositionLabel('side-top'));
+  await press(finish);
+  assert.ok((await map.locator('.map-origin').textContent()).includes(choke.name + ' · ' + getArenaPositionLabel('side-top')));
+  assert.equal(await map.locator('.map-branches').count(), 0, 'a custom ending still completes the submission');
+  await press(button('Back one move', map));
   await press(button('Discard', publish));
   assert.equal(await branch.count(), 0);
+  assert.equal(await finish.locator('.map-destination').textContent(), 'Submission win');
   await position.selectOption('standing');
   await branch.waitFor();
+  assert.equal(await branch.getAttribute('data-end-position'), toss.endsIn);
+  await edit(escape);
+  await ending.selectOption('hold');
+  await action('Apply to draft');
+  assert.ok(await button('Publish changes', publish).isEnabled(), 'ending edits alone produce a draft');
+  await position.selectOption('side-bottom');
+  const held = map.locator('.map-branches button[data-move-id="headlock-escape-2"]');
+  assert.equal(await held.getAttribute('data-end-position'), 'side-bottom');
+  assert.equal(await held.locator('.map-destination').innerText(), 'Hold position');
   await changeToss();
   await edit(move('purple-omoplata'));
   await action('Clear all');
@@ -122,6 +155,7 @@ async function checkPositions(browser, mobile) {
   assert.equal(published.version, 0, 'draft stays local');
   await save();
   assert.deepEqual(published.arenaStarts, { 'hip-toss': ['mount-top'], 'purple-omoplata': [] });
+  assert.deepEqual(published.arenaEnds, { 'hip-toss': 'side-bottom', 'headlock-escape-2': 'hold' });
   assert.deepEqual(published.availability, {});
   assert.equal(published.maxFightersPerAccount, 3);
 
@@ -129,7 +163,9 @@ async function checkPositions(browser, mobile) {
   await admin();
   await edit(move('purple-omoplata'), []);
   await action('Cancel');
-  await edit(toss, ['mount-top']);
+  await edit(toss, ['mount-top'], 'side-bottom');
+  await action('Cancel');
+  await edit(escape, escape.starts, 'hold');
   await action('Cancel');
   await go('Training');
   await press(page.locator('.belt-tabs [data-belt="blue"]'));
@@ -139,7 +175,9 @@ async function checkPositions(browser, mobile) {
   assert.equal(await page.locator('.scenario-box p').textContent(), toss.scenario);
 
   const choice = id => page.locator('.combat-moves button:enabled[data-move-id="' + id + '"]');
-  async function play(item, start) {
+  async function play(item, start, end = item.endsIn) {
+    const hint = await choice(item.id).locator('small').textContent();
+    assert.ok(hint.includes(start === end ? 'Hold position' : getArenaPositionLabel(end)), hint);
     await press(choice(item.id));
     const cards = page.locator('.order-stack .order-card');
     await cards.first().waitFor();
@@ -150,8 +188,10 @@ async function checkPositions(browser, mobile) {
     }
     await press(button('Submit sequence'));
     const outcome = page.locator('.arena-outcome');
+    assert.ok(await outcome.evaluate(node => node.classList.contains('success')), await outcome.innerText());
+    assert.equal(await outcome.getAttribute('data-fighter-move'), item.id);
     assert.equal(await outcome.getAttribute('data-start-position'), start);
-    assert.equal(await outcome.getAttribute('data-end-position'), item.endsIn);
+    assert.equal(await outcome.getAttribute('data-end-position'), end);
   }
   await go('Arena');
   await press(button('Standing Start'));
@@ -159,17 +199,27 @@ async function checkPositions(browser, mobile) {
   await play(move('rear-takedown'), 'standing');
   await press(button('Prepare Next Action'));
   assert.equal(await choice('rear-naked-choke').count(), 0, 'four reps do not unlock a submission');
-  await play(toss, 'mount-top');
+  await play(toss, 'mount-top', 'side-bottom');
+  await press(button('Prepare Next Action'));
+  assert.equal(await choice(toss.id).count(), 0);
+  assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(),
+    [getArenaPositionLabel('side-bottom'), getArenaPositionLabel('side-top')]);
+  await play(escape, 'side-bottom', 'side-bottom');
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await admin();
-  for (const [item, starts] of [[toss, ['mount-top']], [move('purple-omoplata'), []]]) {
-    await edit(item, starts);
+  for (const [item, starts, end] of [
+    [toss, ['mount-top'], 'side-bottom'], [escape, escape.starts, 'hold'], [move('purple-omoplata'), [], ''],
+  ]) {
+    await edit(item, starts, end);
     await action('Restore defaults');
+    assert.deepEqual(await selected(), [...item.starts].sort());
+    assert.equal(await ending.inputValue(), '');
     await action('Apply to draft');
   }
   await save();
   assert.deepEqual(published.arenaStarts, {});
+  assert.deepEqual(published.arenaEnds, {});
   assert.deepEqual(errors, []);
   await page.close();
 }

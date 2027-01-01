@@ -1,15 +1,38 @@
 import { allMoves, positionLabels } from '../data/curriculum.js';
 import { configuredArenaMoves, isMoveVisible } from '../moveAvailability.js';
-import { createArenaState } from './outcome.js';
+import { createArenaState, getArenaPositionLabel, getPositionForSide } from './outcome.js';
 import { arenaRoutes } from './positionActions.js';
 
 export const mapPositions = Object.keys(positionLabels);
 const stateAt = position => ({ ...createArenaState(position), npc: { belt: 'black' }, active: true, round: 2 });
 
+export function routeResult({ move, from, position }) {
+  if (move.isSubmission) return move.arenaEnd ? 'Submission win · ' + getArenaPositionLabel(position) : 'Submission win';
+  return position === from ? 'Hold position' : getArenaPositionLabel(position);
+}
+
+// Re-evaluate the selected sequence against the draft. A changed destination
+// can make a later move impossible, so stop at the last valid step.
+export function tracePath(graph, steps) {
+  const path = [steps[0]];
+  for (const step of steps.slice(1)) {
+    const from = path.at(-1).position;
+    if (!step.move) {
+      path.push({ position: getPositionForSide(from, 'opponent') });
+      continue;
+    }
+    const edge = graph[from].find(item => item.move.id === step.move.id);
+    if (!edge) break;
+    path.push({ position: edge.position, move: edge.move, finish: edge.move.isSubmission });
+    if (edge.move.isSubmission) break;
+  }
+  return path;
+}
+
 // Both views trace the same successful exchange, including the required
 // opposing attack for counters and the Arena's fallback position actions.
-export function techniqueMap(availability, arenaStarts) {
-  const moves = configuredArenaMoves(allMoves, arenaStarts);
+export function techniqueMap(availability, arenaStarts, arenaEnds) {
+  const moves = configuredArenaMoves(allMoves, arenaStarts, arenaEnds);
   const available = moves.filter(move => isMoveVisible(availability, move, 'arena'));
   return Object.fromEntries(mapPositions.map(from => {
     const state = stateAt(from);
