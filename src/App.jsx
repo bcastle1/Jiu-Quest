@@ -1612,7 +1612,6 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
           </div>
           <Field label="Fighting Stance">
             <StancePicker value={fighter.stance} rank={beltStatus} onChange={(stance) => updateFighter({ stance })} />
-            <small>{stanceCopy[fighter.stance] ?? stanceCopy["wrestling stance"]}</small>
           </Field>
         </div>
 
