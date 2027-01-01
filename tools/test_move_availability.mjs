@@ -300,11 +300,41 @@ async function checkTrainingLayout(page, mobile, lesson) {
   const steps = page.locator('.step-line > p');
   const order = page.locator('.order-card > p');
   const before = await order.allTextContents();
+  await page.evaluate(() => document.fonts.ready);
+  const layout = await page.evaluate(phone => {
+    const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+    const bottom = phone ? bounds('.bottom-nav').top : innerHeight;
+    const visible = ['.technique-head', '.training-animation-card', '.technique-steps > summary', '.test-panel .primary-button'];
+    return {
+      pageFits: scrollY === 0 && document.documentElement.scrollWidth <= innerWidth,
+      offScreen: visible.filter(selector => {
+        const box = bounds(selector);
+        return !box.width || !box.height || box.top < 0 || box.bottom > bottom;
+      }),
+      rowsFit: [...document.querySelectorAll('.order-card')].every(row => row.scrollHeight <= row.clientHeight + 1),
+    };
+  }, mobile);
+  assert.deepEqual(layout, { pageFits: true, offScreen: [], rowsFit: true }, 'compact Training keeps the lesson and practice controls on screen');
+  if (mobile) {
+    const picker = page.getByRole('button', { name: 'Browse all techniques' });
+    const player = page.locator('.training-animation-card');
+    await picker.tap();
+    assert.ok(await player.isHidden() && await page.locator('.move-row.selected').isVisible());
+    await page.locator('.move-row.selected').tap();
+    assert.ok(await player.isVisible());
+    await page.getByRole('button', { name: 'Expand test' }).tap();
+    assert.ok(await player.isHidden() && await order.first().isVisible());
+    assert.ok(await page.locator('.order-stack').evaluate(list => list.scrollHeight <= list.clientHeight + 1));
+    await page.getByRole('button', { name: 'Show player', exact: true }).tap();
+    assert.ok(await player.isVisible());
+    assert.deepEqual(await order.allTextContents(), before);
+  }
   assert.equal(await summary.innerText(), 'Show steps');
   assert.ok(await scenario.isHidden() && await steps.first().isHidden());
   if (mobile) await summary.tap();
   else await summary.press('Enter');
   assert.equal(await summary.innerText(), 'Hide steps');
+  assert.ok((await page.locator('.technique-steps').boundingBox()).height > 120, 'the guide has room for its instructions');
   assert.ok(await scenario.isVisible() && await steps.first().isVisible());
   assert.equal(await scenario.innerText(), lesson.scenario);
   assert.deepEqual(await steps.allTextContents(), lesson.steps);

@@ -8,7 +8,7 @@
 
 /* Sidebar. */
 .app-shell.jq-game .training-sidebar > h1 {
-  font-size: 2.4rem;
+  font-size: clamp(1.45rem, 1.9vw, 2.1rem);
   font-style: italic;
   letter-spacing: 0.02em !important;
   line-height: 1;
@@ -20,7 +20,7 @@
 .app-shell.jq-game .belt-tabs {
   grid-template-columns: repeat(auto-fit, minmax(3.6rem, 1fr));
   gap: 4px;
-  margin: 0.9rem 0;
+  margin: 0.55rem 0;
 }
 .app-shell.jq-game .belt-tabs button {
   position: relative;
@@ -101,17 +101,12 @@
   text-decoration: none;
 }
 .training-definitions-link:hover { color: var(--jq-gold-hi); text-decoration: underline; }
-/* Direct visits from Definitions and Insights put the player above the phone's lesson list. */
-@media (max-width: 760px) {
-  .linked-training .technique-stage { order: -1; }
-}
-
 /* Technique head. */
 .app-shell.jq-game .technique-head {
-  padding-bottom: 0.9rem;
+  padding-bottom: 0.5rem;
   border-bottom: 1px solid #1a232d;
 }
-.app-shell.jq-game .technique-head h1 { font-size: 2.15rem; line-height: 1.08; }
+.app-shell.jq-game .technique-head h1 { font-size: 1.8rem; line-height: 1.08; }
 .app-shell.jq-game .technique-head p { color: #aab6c2; }
 .app-shell.jq-game .progress-orb {
   width: auto;
@@ -126,7 +121,7 @@
 }
 .app-shell.jq-game .progress-orb strong {
   color: #f6d999;
-  font-size: 2.3rem;
+  font-size: 1.8rem;
   font-variant-numeric: tabular-nums lining-nums;
   line-height: 1;
 }
@@ -146,8 +141,8 @@
 /* Picture. */
 .app-shell.jq-game .technique-stage { min-height: 0; }
 .app-shell.jq-game .training-animation-card {
-  gap: 0.6rem;
-  margin: 1rem 0;
+  gap: 0.35rem;
+  margin: 0.4rem 0;
   padding: 0;
   border: 0;
   background: none;
@@ -181,7 +176,7 @@
 .training-animation-card[data-size="compact"] .is-study .unreal-clip-heading:not(:has(.unreal-clip-draft)) { display: none; }
 .training-animation-card[data-size="compact"] .is-study .unreal-clip-heading { position: static; max-width: none; }
 .training-animation-card[data-size="compact"] .is-study .unreal-clip-viewport {
-  width: clamp(50%, 15rem, 78%);
+  width: min(100%, clamp(12rem, (var(--room) - 27rem) * 1.77, 56dvh));
   margin-inline: auto;
   aspect-ratio: var(--clip-ratio);
 }
@@ -189,27 +184,41 @@
   .training-animation-card .is-study .unreal-clip-controls button { padding-inline: 0.4rem; }
   .training-animation-card .is-study .unreal-clip-speeds { flex-basis: 10rem; }
 }
-@container unreal-clip (min-width: 680px) {
-  .training-animation-card[data-size="compact"] .is-study .unreal-clip-frame {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    background: var(--jq-rise);
-  }
-  .training-animation-card[data-size="compact"] .is-study .unreal-clip-heading { grid-column: 1 / -1; }
-  .training-animation-card[data-size="compact"] .is-study .unreal-clip-viewport {
-    grid-column: 1;
-    grid-row: span 2;
-    width: 100%;
-    align-self: center;
-  }
-  .training-animation-card[data-size="compact"] .is-study .unreal-clip-controls { align-self: end; }
-  .training-animation-card[data-size="compact"] .is-study .unreal-clip-legend {
-    align-self: start;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.4rem;
-  }
+/* In compact mode the clip has its own column. Give the sequence more
+   room when opened without changing the video or its current frame. */
+.training-animation-card[data-size="compact"] .training-animation-head > span { flex: 1; }
+.training-animation-card[data-size="compact"] .training-animation-head p { display: none; }
+.training-animation-card[data-size="compact"] .is-study .unreal-clip-controls {
+  padding: .35rem;
+  gap: .35rem;
+  justify-content: center;
 }
+.training-animation-card[data-size="compact"] .is-study .unreal-clip-controls button {
+  padding-inline: .5rem;
+}
+.training-animation-card[data-size="compact"] .is-study .unreal-clip-speeds { flex: 0 1 auto; }
+.training-animation-card[data-size="compact"] .is-study .unreal-clip-speeds button {
+  min-width: 44px;
+  flex: 1 0 auto;
+}
+.training-animation-card[data-size="compact"] .is-study .unreal-clip-legend {
+  gap: .25rem .8rem;
+  padding: .25rem .6rem .5rem;
+  overflow-wrap: anywhere;
+}
+.training-animation-card[data-size="compact"] .is-study .unreal-clip-note {
+  padding: .4rem .6rem;
+  line-height: 1.3;
+}
+.training-animation-card[data-size="compact"] .is-study .unreal-clip-full-view { flex: 1 1 auto; }
+@container unreal-clip (max-width: 470px) {
+  .training-animation-card[data-size="compact"] .clip-viewer-engine { display: none; }
+}
+@container unreal-clip (max-width: 394px) {
+  .training-animation-card[data-size="compact"] .unreal-clip-full-view span { display: none; }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-controls .unreal-clip-play { min-width: 5rem; }
+}
+
 
 /* Full screen keeps the scrubber available, including in landscape on phones. */
 body:has(.training-animation-card[data-size="fullscreen"]) { overflow: hidden; }
@@ -284,21 +293,21 @@ body:has(.training-animation-card[data-size="fullscreen"]) { overflow: hidden; }
 
 .app-shell.jq-game .scenario-box,
 .app-shell.jq-game .soon-banner {
-  margin: 1rem 0;
-  padding: 0.2rem 0 0.2rem 1rem;
+  margin: 0.55rem 0;
+  padding: 0.15rem 0 0.15rem 0.65rem;
   border: 0;
   border-left: 2px solid #a57f38;
   border-radius: 0;
   background: none;
 }
 .app-shell.jq-game .soon-banner { border-left-color: #7fb2e6; color: #aab6c2; }
-.app-shell.jq-game .scenario-box p { margin: 0.3rem 0 0; color: #dfe6ec; font-size: 1.07rem; line-height: 1.6; }
-.app-shell.jq-game .step-scroll { gap: 0; }
+.app-shell.jq-game .scenario-box p { margin: 0.3rem 0 0; color: #dfe6ec; font-size: 1rem; line-height: 1.35; }
+.app-shell.jq-game .step-scroll { gap: 0; margin-top: .3rem; }
 .app-shell.jq-game .step-line {
-  grid-template-columns: 2.6rem minmax(0, 1fr);
-  gap: 0.8rem;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.5rem;
   min-height: 0;
-  padding: 0.85rem 0;
+  padding: 0.4rem 0;
   border: 0;
   border-bottom: 1px solid #1a232d;
   border-radius: 0;
@@ -320,26 +329,27 @@ body:has(.training-animation-card[data-size="fullscreen"]) { overflow: hidden; }
   line-height: 1.25;
   white-space: nowrap;
 }
-.app-shell.jq-game .step-line p { color: #dfe6ec; font-size: 1.07rem; line-height: 1.6; }
+.app-shell.jq-game .step-line p { color: #dfe6ec; font-size: 1rem; line-height: 1.35; }
 .app-shell.jq-game .step-line p strong { color: #f2f5f8; }
 
 /* Proficiency Test. */
+/* Bound the belt column so the portrait cannot displace the test controls in WebKit. */
 .app-shell.jq-game .test-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 1rem;
-  row-gap: 0;
+  grid-template-columns: minmax(0, 1fr) 9rem;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  gap: .5rem;
 }
 .app-shell.jq-game .test-panel > * { grid-column: 1 / -1; }
-.app-shell.jq-game .test-panel > .section-heading { margin-bottom: 0.8rem; }
-.app-shell.jq-game .test-panel > .section-heading > svg { display: none; }
+.app-shell.jq-game .test-panel > .section-heading { margin: 0; }
+.training-focus { display: none; }
 .app-shell.jq-game .test-panel > .belt-mini:has(.unreal-athlete) {
   grid-column: 2;
   grid-row: 1;
   flex-direction: row-reverse;
   align-self: center;
   gap: 0.75rem;
-  margin: 0 0 0.8rem;
+  margin: 0;
   padding: 0;
   border: 0;
 }
@@ -349,7 +359,7 @@ body:has(.training-animation-card[data-size="fullscreen"]) { overflow: hidden; }
 }
 .app-shell.jq-game .belt-mini .unreal-athlete.mini-fighter {
   width: auto;
-  height: 4.5rem;
+  height: 3.5rem;
 }
 .app-shell.jq-game .test-panel > .progress-bar i { position: relative; height: 8px; }
 .app-shell.jq-game .test-panel > .progress-bar i::after {
@@ -359,49 +369,296 @@ body:has(.training-animation-card[data-size="fullscreen"]) { overflow: hidden; }
   background: repeating-linear-gradient(90deg, transparent 0, transparent calc(20% - 2px), #0d131a calc(20% - 2px), #0d131a 20%);
   pointer-events: none;
 }
-.app-shell.jq-game .test-panel > .order-stack { margin-top: 0.9rem; }
-.app-shell.jq-game .test-panel > .primary-button.full { margin-top: 0.9rem; }
-.app-shell.jq-game .test-panel > .result-live > .result-card { margin-top: 0.9rem; }
+.app-shell.jq-game .test-panel > .order-stack {
+  min-height: 0;
+  margin: 0;
+  gap: .35rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+.app-shell.jq-game .training-grid .order-card {
+  grid-template-columns: 1.35rem minmax(0, 1fr) auto;
+  gap: .4rem;
+  padding: .35rem;
+}
+.app-shell.jq-game .training-grid .order-card > span { width: auto; font-size: 1.35rem; }
+.app-shell.jq-game .training-grid .order-card > div { grid-column: 3; }
+.app-shell.jq-game .training-grid .order-card p { font-size: 1rem; line-height: 1.35; }
+.app-shell.jq-game .test-panel > .primary-button.full,
+.app-shell.jq-game .test-panel .result-card { margin: 0; }
+.app-shell.jq-game .test-panel .result-card { padding: .5rem .65rem; }
+.app-shell.jq-game .test-panel .result-card p { margin: .2rem 0 0; line-height: 1.3; }
+.training-grid .result-live:empty { display: none; }
 
-/* The lesson list scrolls within the height of the lesson or the window,
-   whichever is shorter, so the test can follow the compact player. */
-@media (min-width: 981px) {
+/* Keep the list, player and test in view together. Only long sequences
+   scroll inside their own area, leaving the submit button in reach. */
+.app-shell.jq-game .training-grid {
+  --room: calc(100dvh - 9.2rem);
+  grid-template-columns: 23% minmax(0, 1fr) 38%;
+  gap: 10px;
+}
+.app-shell.jq-game .training-grid > .panel { min-width: 0; padding: .75rem; }
+.training-picker { display: none; }
+.app-shell.jq-game .training-grid .test-panel {
+  grid-column: auto;
+  max-height: var(--room);
+}
+.app-shell.jq-game .training-grid .training-sidebar {
+  display: flex;
+  flex-direction: column;
+  position: static;
+  max-height: var(--room);
+}
+.app-shell.jq-game .training-grid .move-list { min-height: 0; max-height: none; }
+.app-shell.jq-game .training-grid .move-row { padding: .35rem .4rem; gap: .5rem; }
+.app-shell.jq-game .training-grid .move-row small { margin-bottom: .1rem; }
+.app-shell.jq-game .training-grid .technique-stage {
+  display: flex;
+  flex-direction: column;
+}
+.training-grid .technique-stage:has([data-size="compact"] .is-study) { max-height: var(--room); }
+.training-grid .technique-stage:has([data-size="compact"]):has(.technique-steps[open]) { overflow-y: auto; }
+.training-grid .technique-steps { min-height: var(--jq-tap); overflow-y: auto; scrollbar-width: thin; }
+.training-grid .technique-steps[open] { min-height: 8.5rem; }
+.training-grid .training-description { color: var(--jq-text-2); margin: .5rem 0; line-height: 1.35; }
+.training-grid .technique-steps > summary { position: sticky; top: 0; z-index: 1; }
+.training-grid .training-animation-card { flex: none; }
+.training-grid .technique-stage:has([data-size="expanded"]) { grid-column: 2 / -1; }
+.app-shell.jq-game .training-grid:has([data-size="expanded"]) .test-panel { grid-column: 1 / -1; max-height: none; }
+
+/* On smaller screens the catalogue becomes a horizontal strip. The
+   disclosure opens the grouped list at the currently selected technique. */
+@media (max-width: 1179px) {
   .app-shell.jq-game .training-grid {
-    grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
+    --room: calc(100dvh - 14rem);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .app-shell.jq-game .training-grid .training-sidebar {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 5px;
+    padding: 5px;
+  }
+  .training-grid .training-sidebar > :is(h1, p) { display: none; }
+  .app-shell.jq-game .training-grid .belt-tabs {
+    display: flex;
+    gap: 3px;
+    margin: 0;
+  }
+  .app-shell.jq-game .training-grid .belt-tabs button {
+    font-size: .95rem;
+    padding-inline: .5rem;
+  }
+  .training-grid .training-picker {
+    grid-column: 3;
+    grid-row: 1;
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    background: var(--jq-control-fill);
+    color: var(--jq-gold);
+    border: 1px solid var(--jq-line-plate);
+    border-radius: var(--jq-r-row);
+  }
+  .training-picker[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .app-shell.jq-game .training-sidebar[data-browsing="false"] .move-list {
+    display: flex;
+    gap: .35rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding: 0;
+  }
+  .training-sidebar[data-browsing="false"] .technique-group { display: contents; }
+  .app-shell.jq-game .training-sidebar[data-browsing="false"] .move-list::after,
+  .app-shell.jq-game .training-sidebar[data-browsing="false"] :is(.technique-group h2, .tech-thumb, .move-row small, .move-row .progress-bar) { display: none; }
+  .app-shell.jq-game .training-sidebar[data-browsing="false"] .move-row {
+    flex: 0 0 auto;
+    display: flex;
+    min-height: 44px;
+    width: auto;
+    max-width: 100%;
+    border: 1px solid #324052;
+    border-radius: var(--jq-r-row);
+    padding: .25rem .6rem;
+    scroll-snap-align: center;
+  }
+  .app-shell.jq-game .training-sidebar[data-browsing="false"] .move-row.selected { border-color: var(--jq-gold); }
+  .app-shell.jq-game .training-sidebar[data-browsing="true"] { max-height: calc(var(--room) + 4rem); grid-template-rows: auto minmax(0, 1fr); }
+  .training-sidebar[data-browsing="true"] .move-list { grid-column: 1 / -1; }
+  .app-shell.jq-game .training-grid .training-sidebar[data-browsing="true"] ~ .panel { display: none; }
+  .training-grid .technique-stage:has([data-size="expanded"]) { grid-column: 1 / -1; }
+}
+@media (max-width: 980px) {
+  .app-shell.jq-game .training-grid {
+    --room: calc(100dvh - 21.5rem - env(safe-area-inset-bottom, 0px));
   }
 }
-@media (min-width: 981px) and (min-height: 620px) {
-  .app-shell.jq-game .training-sidebar {
-    display: flex;
-    flex-direction: column;
-    align-self: stretch;
-    contain: size;
-    min-height: 30rem;
-    max-height: calc(100vh - 9.3rem);
+@media (min-width: 761px) and (max-width: 1179px), (max-height: 760px) {
+  .training-animation-card[data-size="compact"] .is-study:not(:has(.unreal-clip-draft)) .unreal-clip-note,
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-legend small { display: none; }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-viewport { width: min(100%, clamp(11rem, (var(--room) - 24rem) * 1.77, 56dvh)); }
+}
+@media (max-width: 760px) {
+  .app-shell.jq-game .training-grid {
+    --room: calc(100dvh - 11.65rem - env(safe-area-inset-bottom, 0px));
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    max-height: var(--room);
   }
-  .app-shell.jq-game .training-grid .move-list {
-    flex: 1 1 auto;
-    min-height: 12rem;
-    max-height: none;
+  .app-shell.jq-game .training-grid > .panel { padding: .35rem .45rem; }
+  .app-shell.jq-game .training-grid .training-animation-card[data-size="compact"] { margin: .25rem 0; }
+  .app-shell.jq-game .training-grid .technique-head > span > small { display: none; }
+  .app-shell.jq-game .training-sidebar[data-browsing="false"] .move-row {
+    flex-basis: 100%;
+    padding: 2px 5px;
+  }
+  .app-shell.jq-game .training-sidebar[data-browsing="false"] .move-row > span:not(.sr-only) { min-width: 0; }
+  .app-shell.jq-game .training-sidebar[data-browsing="false"] .move-row strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 1.05rem;
+  }
+  .app-shell.jq-game .training-grid .technique-head h1 { margin: 0; }
+  .app-shell.jq-game .training-grid .technique-head .progress-orb {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+  }
+  .app-shell.jq-game .training-grid .technique-head .progress-orb small { max-width: 3rem; }
+  .app-shell.jq-game .training-grid .training-sidebar { padding: 4px; }
+  .app-shell.jq-game .training-grid .training-sidebar[data-browsing="true"] { max-height: var(--room); }
+  .app-shell.jq-game .training-grid .belt-tabs button { max-width: 3.5rem; padding: .2rem .35rem .55rem; }
+  .app-shell.jq-game .training-grid .belt-tabs:has(:nth-child(3)) { max-width: 34vw; overflow-x: auto; scrollbar-width: thin; }
+  .app-shell.jq-game .training-grid .belt-tabs:has(:nth-child(3)) button { flex: 0 0 46px; }
+  .app-shell.jq-game .training-grid .technique-head { grid-template-columns: minmax(0, 1fr) auto; gap: .45rem; padding-bottom: .2rem; }
+  .app-shell.jq-game .training-grid .technique-head h1 { font-size: 1.45rem; }
+  .app-shell.jq-game .training-grid .progress-orb strong { font-size: 1.45rem; }
+  .app-shell.jq-game .training-grid .progress-orb small { font-size: .73rem; }
+  .app-shell.jq-game .training-grid .test-panel {
+    align-self: stretch;
+    grid-template-columns: minmax(0, 1fr) 6rem;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    min-height: 11.5rem;
+    gap: .3rem;
+  }
+  .app-shell.jq-game .training-grid:not(:has([data-size="compact"] .is-study)) { max-height: none; }
+  .app-shell.jq-game .training-grid[data-test-focused="true"] .training-animation-card { display: none; }
+  .app-shell.jq-game .training-grid[data-test-focused="true"] .technique-head { margin-bottom: .35rem; }
+  .training-focus {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    background: var(--jq-control-fill);
+    border: 1px solid var(--jq-line-plate);
+    border-radius: var(--jq-r-row);
+    color: var(--jq-gold);
+    cursor: pointer;
+  }
+  .app-shell.jq-game .training-grid .test-panel > .section-heading { align-items: center; }
+  .app-shell.jq-game .test-panel > .section-heading > span { align-self: start; }
+  .app-shell.jq-game .test-panel > .progress-bar { grid-area: 1 / 1; margin-right: 48px; align-self: end; gap: .15rem; }
+  .app-shell.jq-game .training-grid .order-card { padding: .15rem .25rem; }
+  .app-shell.jq-game .training-grid .order-card p { font-size: .95rem; line-height: 1.27; }
+  .app-shell.jq-game .test-panel > .section-heading p { display: none; }
+  .app-shell.jq-game .test-panel > .section-heading h2 { font-size: 1.25rem; margin: 0; }
+  .app-shell.jq-game .test-panel > .belt-mini:has(.unreal-athlete) { grid-row: 1; margin: 0; gap: .3rem; }
+  .app-shell.jq-game .test-panel .belt-wrap { width: 4rem; }
+  .app-shell.jq-game .test-panel .unreal-athlete.mini-fighter { height: 2.9rem; }
+  .app-shell.jq-game .test-panel > .progress-bar i { height: 4px; }
+  .app-shell.jq-game .test-panel > .order-stack { gap: 4px; }
+  .app-shell.jq-game .training-grid:has(.technique-steps[open]) .test-panel { display: none; }
+  .app-shell.jq-game .training-grid .technique-stage:has([data-size="compact"] .is-study):has(.technique-steps[open]) { max-height: calc(var(--room) - 4.5rem); }
+
+  /* Put the size buttons beside the compact picture, above the timeline.
+     The full frame and the overlay canvases keep their shared aspect ratio. */
+  .app-shell.jq-game .training-animation-card[data-size="compact"]:has(.is-study) {
+    grid-template-columns: minmax(0, 1fr) 7.6rem;
+    gap: .25rem;
+  }
+  .training-animation-card[data-size="compact"]:has(.is-study) .training-animation-head {
+    grid-column: 2;
+    grid-row: 1;
+    z-index: 1;
+    align-self: start;
+    display: grid;
+    gap: 4px;
+    padding: .2rem 0;
+  }
+  .training-animation-card[data-size="compact"]:has(.is-study) .training-animation-head h3 { font-size: .8rem; }
+  .training-animation-card[data-size="compact"] .training-player-actions { flex-direction: column; gap: 4px; }
+  .training-animation-card[data-size="compact"] .training-player-actions button { padding: .25rem; }
+  .training-animation-card[data-size="compact"] .is-study { grid-column: 1 / -1; grid-row: 1; }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-viewport {
+    margin: 0;
+    width: min(100% - 8rem, max(13rem, 26dvh));
+    min-height: 8.6rem;
+  }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-viewport :is(video, canvas) { object-fit: contain; }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-legend,
+  .training-animation-card[data-size="compact"] .is-study:not(:has(.unreal-clip-draft)) .unreal-clip-note { display: none; }
+}
+
+/* Keep the timeline on the same row as play and speed on touch layouts. */
+@media (max-width: 980px) {
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-controls { padding: .2rem 0 0; gap: .2rem; }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-speeds { gap: 3px; flex-basis: auto; }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-controls button { padding: .25rem; }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-controls button.unreal-clip-play {
+    min-width: 44px;
+    width: 44px;
+    font-size: 0;
+    gap: 0;
+  }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-scrubber {
+    order: -1;
+    flex: 1 0 3.25rem;
+    max-width: 100%;
+  }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-play { order: -2; }
+  .training-animation-card[data-size="compact"] .is-study button.unreal-clip-full-view { flex: 0 0 auto; min-width: 44px; }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-full-view span { display: none; }
+}
+
+/* The compact picker already shows the lesson title. Keep it in the
+   player when arriving via a link, reading the guide or focusing the test. */
+@media (max-width: 760px) and (max-height: 740px) {
+  .training-animation-card[data-size="compact"]:has(.is-study) .training-animation-head > span { display: none; }
+  .training-animation-card[data-size="compact"] .is-study .unreal-clip-viewport { min-height: 7rem; }
+  .app-shell.jq-game .training-grid:not(.linked-training)[data-test-focused="false"]:has([data-size="compact"] .is-study):not(:has(.technique-steps[open])) .technique-head {
+    display: none;
   }
 }
 
-/* Phones: a short list, then the technique. */
-@media (max-width: 760px) {
-  .app-shell.jq-game .training-sidebar > h1 { font-size: 2.1rem; }
-  .app-shell.jq-game .training-grid .move-list { max-height: 23rem; }
-  .app-shell.jq-game .technique-head h1 { font-size: 1.9rem; }
-  .app-shell.jq-game .belt-mini .unreal-athlete.mini-fighter { height: 4rem; }
-}
-@media (max-width: 680px) {
-  .app-shell.jq-game .progress-orb {
-    display: flex;
-    align-items: baseline;
-    justify-content: flex-start;
-    gap: 0.5rem;
-    text-align: left;
+/* On short screens the grade shares the heading area with the test controls. */
+@media (max-width: 760px) and (max-height: 790px) {
+  .app-shell.jq-game .training-grid .test-panel:has(.result-card) > :is(.progress-bar, .belt-mini) { display: none; }
+  .app-shell.jq-game .test-panel:has(.result-card) > .section-heading > span { display: none; }
+  .app-shell.jq-game .training-grid .test-panel:has(.result-card) > .section-heading {
+    grid-column: 2;
+    grid-row: 1;
   }
+  .app-shell.jq-game .training-grid .test-panel:has(.result-card) {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .app-shell.jq-game .test-panel:has(.result-card) > .result-live { grid-column: 1; grid-row: 1; }
+  .app-shell.jq-game .test-panel .result-card { padding: .2rem .4rem; }
+  .app-shell.jq-game .test-panel .result-card strong { font-size: 1.1rem; }
+  .app-shell.jq-game .test-panel .result-card p { font-size: .85rem; }
 }
-@media (max-width: 520px) {
-  .app-shell.jq-game .technique-head h1 { font-size: 1.75rem; }
+@media (min-width: 761px) {
+  .training-grid:has(.technique-steps[open]) .training-animation-card[data-size="compact"] .is-study:not(:has(.unreal-clip-draft)) :is(.unreal-clip-legend, .unreal-clip-note) { display: none; }
+  .training-grid:has(.technique-steps[open]) .training-animation-card[data-size="compact"] .is-study .unreal-clip-viewport {
+    width: min(70%, clamp(10rem, (var(--room) - 29rem) * 1.77, 32dvh));
+  }
 }
