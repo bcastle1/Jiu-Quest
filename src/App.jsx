@@ -2464,6 +2464,7 @@ function createCombatState(npc) {
     order: [],
     secondsLeft: 0,
     orderDeadline: null,
+    strikesLanded: { fighter: 0, opponent: 0 },
     playerExchanges: 0,
     npcExchanges: 0,
     result: null,

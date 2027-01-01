@@ -23,10 +23,81 @@ function support(id) {
   return shapes.get(key);
 }
 
-test('RotoEdge mat support covers the full paired library', () => {
+// Arena-only strikes use a boxing step and a separate breakfall. The kick
+// reaction starts on frame 35 of the breakfall, after the punching arm exits.
+const strikes = {
+  'right-rib-punch': { fall: false, start: 0, frames: 77 },
+  'right-rib-knockdown': { fall: true, start: 0, frames: 73 },
+  'strike-knockdown': { fall: true, start: 35, frames: 38 },
+};
+
+test('RotoEdge and Arena support checks cover the full paired library', () => {
   const all = Object.keys(assets).filter(k => k.startsWith('take-')).map(k => k.slice(5));
-  assert.deepEqual(Object.keys(profiles).sort(), all.sort());
+  assert.deepEqual([...Object.keys(profiles), ...Object.keys(strikes)].sort(), all.sort());
 });
+
+// Sole clearances in mm on the boxing rig, including the airborne frames.
+// Pivoting the rear heel plants the toes a little deeper in the mat.
+const approach = {
+  ALfoot: [6, [9, 23, 41, 53, 54, 41, 23, 9]],
+  ARfoot: [15, [10, 28, 47, 56, 47, 28, 10, 2, 2, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2]],
+  BLfoot: [5, [7, 17, 29, 35, 35, 29, 17, 7]],
+  BRfoot: [14, [9, 24, 37, 37, 24, 9]],
+};
+const reset = {
+  ALfoot: [50, [7, 17, 32, 45, 52, 52, 45, 32, 17, 7]],
+  ARfoot: [40, [8, 20, 36, 50, 56, 50, 36, 20, 8]],
+  BLfoot: [43, [7, 17, 29, 37, 37, 29, 17, 7]],
+  BRfoot: [34, [7, 17, 29, 38, 38, 29, 17, 7]],
+};
+const follow = {
+  ALfoot: [51, [5, 11, 19, 26, 28, 26, 19, 11, 5]],
+  ARfoot: [41, [6, 13, 21, 27, 27, 21, 13, 6]],
+  BLfoot: [30, [3, 2, 2, 2, 3, 3, 4, 4, 4, 4, 4]],
+  BRfoot: [30, [3, 3, 3, 4, 7, 13, 12, 10, 8, 7, 7]],
+};
+const smooth = (f, start, end) => {
+  const t = Math.max(0, Math.min(1, (f - start) / (end - start)));
+  return t*t*(3 - 2*t);
+};
+
+function strikeHeights(slug, frames) {
+  const buf = load('take-' + slug), count = buf.readUInt32LE(8);
+  if (frames) assert.equal(count, frames);
+  const pose = new Float32Array(buf.buffer, buf.byteOffset + 104 + count * 16, count * 134 * 12);
+  return (frame, id) => {
+    assert.ok(frame >= 0 && frame < count);
+    const region = support(id);
+    region.skin(pose.subarray((frame * 134 + (id[0] === 'A' ? 0 : 65)) * 12));
+    return region.refit(region.root).min.z + 3;
+  };
+}
+
+for (const [slug, { fall, start, frames }] of Object.entries(strikes)) {
+  test(slug + ' keeps the planted foot down and follows each lift and landing', () => {
+    const measure = strikeHeights(slug, frames);
+    const source = fall && strikeHeights('double-ankle-sweep');
+    for (let i = 0; i < frames; i++) {
+      const f = i + start;
+      for (const id of ['ALfoot', 'ARfoot', 'BLfoot', 'BRfoot', 'BLknee', 'BRknee', 'BLheel', 'BRheel']) {
+        const z = measure(i, id);
+        const label = slug + ' ' + id + ' frame ' + i + ', height ' + z.toFixed(3) + ' cm';
+        assert.ok(z >= 0, label);
+        if (fall && id[0] === 'B' && f >= 41) {
+          // Once blended into the original breakfall, the body rises back
+          // to its recorded height as the hips meet the mat.
+          const ref = source(f + 19, id) - 2.15 * (1 - smooth(f, 46, 51));
+          assert.ok(Math.abs(z - ref) < .15, label);
+        } else if (id.endsWith('foot')) {
+          const [enter, inStep] = approach[id];
+          const [leave, outStep] = (fall ? follow : reset)[id];
+          const expected = inStep[f - enter] ?? outStep[f - leave] ?? 3;
+          assert.ok(Math.abs(z - expected / 10) < .15, label);
+        }
+      }
+    }
+  });
+}
 
 for (const [slug, parts] of Object.entries(profiles)) {
   test(slug + ' follows the source knee and foot heights through each plant', () => {

@@ -80,6 +80,8 @@
   text-transform: uppercase;
 }
 .app-shell.jq-game .fighter-card small { color: #c6d1de; font-size: 0.86rem; }
+.app-shell.jq-game .fighter-card .strike-count { font-size: .78rem; font-variant-numeric: tabular-nums; }
+.app-shell.jq-game .fighter-card[data-strikes-landed="2"] .strike-count { color: #ffce72; font-weight: 700; }
 /* Score plate: an outline layer and a body layer, same hexagon. */
 .app-shell.jq-game .round-core {
   position: relative;

@@ -98,7 +98,7 @@ test("local and synced profiles ignore retired match starts without changing sta
   }
 });
 
-test("Gus is selected on first visit with ten playable techniques and a credited record", () => {
+test("Gus starts with ten learned techniques, the basic Arena punch and a credited record", () => {
   const { fighters, selectedFighterId, adminSettings: { algorithm } } = loadState();
   const gus = fighters.find(fighter => fighter.id === selectedFighterId);
   assert.equal(gus.name, "Gus");
@@ -108,7 +108,9 @@ test("Gus is selected on first visit with ten playable techniques and a credited
   assert.deepEqual(getTrainingTotals(createFighter({ name: "Gus" })), { attempts: 0, learned: 0, mastered: 0 });
   const rank = getBeltStatus(gus);
   assert.deepEqual([rank.belt, rank.stripes, rank.paths.blue.learned, rank.paths.blue.total], ["white", 2, 10, 19]);
-  const learned = allMoves.filter(move => isMoveVisible({}, move, "arena") && isMoveUnlocked(gus, move));
+  const playable = allMoves.filter(move => isMoveVisible({}, move, "arena") && isMoveUnlocked(gus, move));
+  assert.deepEqual(playable.filter(move => move.type === "basic").map(move => move.id), ["basic-punch"]);
+  const learned = playable.filter(move => move.type !== "basic");
   assert.equal(learned.length, 10);
   assert.ok(learned.some(move => move.starts.includes(gus.startPose)));
   for (const move of learned) {

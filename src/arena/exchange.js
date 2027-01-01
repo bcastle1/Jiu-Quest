@@ -1,4 +1,4 @@
-import { canExecuteArenaMove, getArenaPositionLabel, getPositionForSide, isStandUpCounter, normalizeArenaState } from './outcome.js';
+import { canExecuteArenaMove, createArenaState, getArenaPositionLabel, getPositionForSide, isStandUpCounter, normalizeArenaState } from './outcome.js';
 import { exchangePoses } from './continuity.js';
 import { arenaRoutes } from './positionActions.js';
 import { matchPoints, trainingPoints } from './bonuses.js';
@@ -69,6 +69,15 @@ export function chooseResponse(current, move, arenaMoves, settings, roll) {
   return chooseReply(current, move, arenaMoves, settings, roll)?.move ?? null;
 }
 
+// Apply the matchup only after the rival has chosen a legal reply. Scale the
+// full exchange rate before rounding, with the same cap for both fighters.
+function exchangeRate(total, current, move, opposingMove, opposingSide) {
+  const takedownBonus = move?.category === 'takedown' && opposingMove?.category === 'strike'
+    && getPositionForSide(current) === 'standing'
+    && canExecuteArenaMove(opposingMove, current, opposingSide, move);
+  return { total: clamp(takedownBonus ? total * 1.5 : total), takedownBonus };
+}
+
 export function scoreMove({ move, current, opposingMove, fighter, settings, belt }) {
   if (!canExecuteArenaMove(move, current, 'fighter', opposingMove)) return { total: 0, eligible: false };
   if (move.successChance != null) {
@@ -86,7 +95,10 @@ export function scoreMove({ move, current, opposingMove, fighter, settings, belt
     ratio * 35 * algorithm.stepAccuracy + trainingBonus + matchBonus + rankBonus +
     scenario * algorithm.scenarioBonus
   ) / 1.55;
-  return { total: clamp(total), eligible: true, ratio, trainingBonus, matchBonus, rankBonus, scenario };
+  return {
+    ...exchangeRate(total, current, move, opposingMove, 'opponent'),
+    eligible: true, ratio, trainingBonus, matchBonus, rankBonus, scenario,
+  };
 }
 
 export function scoreNpc({ current, move, opposingMove, settings, variance }) {
@@ -98,7 +110,7 @@ export function scoreNpc({ current, move, opposingMove, settings, variance }) {
   const category = move ? categoryWeight(move, settings) : 1;
   const total = base * category + variance * settings.algorithm.npcVariance
     + (npc.stripes ?? 0) * 2 + scenario * settings.algorithm.scenarioBonus;
-  return { total: clamp(total), eligible: true, scenario };
+  return { ...exchangeRate(total, current, move, opposingMove, 'fighter'), eligible: true, scenario };
 }
 
 // A single defense or escape wins a tie. With no unique defender, neither
@@ -132,7 +144,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const playerWins = tied ? tieWinner(move, npcMove)
     : playerScore.eligible && (move.successChance != null ? chanceRoll < move.successChance : playerRate > npcRate);
   const start = normalizeArenaState(current);
-  const { end: next, move: winnerMove, headlineParts, finished, startedFrom, defense } =
+  const { end: next, move: winnerMove, headlineParts, finished, startedFrom, defense, strikesLanded, knockdown } =
     resolveTechniques(current, { start, choice, replyRoute, playerWins, playerScore, npcScore });
   const feedback = playerScore.eligible ? '' : `${move.name} needed a different attack. `;
   const reply = npcMove?.name ?? 'resistance';
@@ -140,6 +152,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     ? `${move.name} · ${move.successChance * 100}% chance · ${playerWins ? 'Succeeded' : 'Failed'} against ${reply}.`
     : [feedback, fighterSlot, ` · ${move.name} ${playerRate}% vs. `, opponentSlot, ` · ${reply} ${npcRate}%.`];
   if (tied && playerWins !== null) lineParts.push(' Defense wins the tie.');
+  if (playerScore.takedownBonus || npcScore.takedownBonus) lineParts.push(' Takedown vs. strike +50% (max 100%).');
   const positionLabel = getArenaPositionLabel(next);
   const result = namedResult({
     round: current.round, playerWins, actorIsPlayer: playerWins,
@@ -147,7 +160,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     outcome: finished ? 'submission' : playerWins === null ? 'tie' : 'exchange',
     techniqueName: winnerMove?.name ?? null, headlineParts, lineParts,
     winningTechniqueName: finished ? winnerMove.name : null,
-    defense, move: winnerMove, startedFrom, start, end: next,
+    defense, move: winnerMove, startedFrom, start, end: next, knockdown,
     fighterMoveId: move.id, opponentMoveId: npcMove?.id ?? null,
     animationSignal: `${winnerMove?.id ?? 'resisted'}-${current.round}-${timestamp}`,
     animationSucceeded: Boolean(winnerMove && winnerMove.type !== 'position'),
@@ -158,7 +171,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     ? [...headlineParts, '. ', playerWins ? opponentSlot : fighterSlot, ' taps.']
     : [...headlineParts, ' · ', positionLabel];
   return {
-    ...current, ...cleared, ...next, result,
+    ...current, ...cleared, ...next, result, strikesLanded,
     phase: finished ? 'finished' : 'result',
     active: !finished,
     round: finished ? current.round : current.round + 1,
@@ -169,9 +182,11 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
 }
 
 function resolveTechniques(current, { start, choice, replyRoute, playerWins, playerScore, npcScore }) {
+  const strikesLanded = { fighter: 0, opponent: 0, ...current.strikesLanded };
   if (playerWins === null) {
     return {
       move: null, startedFrom: null, defense: null, finished: false, end: start,
+      strikesLanded, knockdown: false,
       headlineParts: ['Exchange tied. Both fighters hold position.'],
     };
   }
@@ -198,6 +213,18 @@ function resolveTechniques(current, { start, choice, replyRoute, playerWins, pla
     defenderIsPlayer: defended ? !playerWins : playerWins,
     moveId: stopped.id,
   } : null;
+  if (start.position === 'standing' && winnerMove?.category === 'strike') {
+    const hits = strikesLanded[actor] + 1;
+    const knockdown = hits === 3;
+    strikesLanded[actor] = knockdown ? 0 : hits;
+    const headlineParts = knockdown
+      ? [actorSlot, ` lands ${winnerMove.name} (3/3) and knocks `, otherSlot, ' down']
+      : [actorSlot, ` lands ${winnerMove.name} (${hits}/3)`];
+    return {
+      defense, move: winnerMove, startedFrom: 'standing', finished: false, headlineParts,
+      strikesLanded, knockdown, end: knockdown ? createArenaState('open-guard-top', actor) : winningRoute.next,
+    };
+  }
   const next = winnerMove ? winningRoute.next : start;
   const techniqueName = winnerMove?.name ?? null;
   const headlineParts = finished ? [actorSlot, ` wins by submission with ${techniqueName}`]
@@ -211,5 +238,8 @@ function resolveTechniques(current, { start, choice, replyRoute, playerWins, pla
     : winnerMove?.voluntary ? [actorSlot, ' changes position']
     : winnerMove ? [actorSlot, ` successfully executes ${techniqueName}`]
     : [actorSlot, ` resists ${move.name} and holds position`];
-  return { defense, move: winnerMove, startedFrom: getPositionForSide(current, actor), end: next, finished, headlineParts };
+  return {
+    defense, move: winnerMove, startedFrom: getPositionForSide(current, actor), end: next, finished, headlineParts,
+    strikesLanded, knockdown: false,
+  };
 }

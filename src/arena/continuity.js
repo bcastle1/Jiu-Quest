@@ -1,5 +1,5 @@
 import { hasRotoEdgeAnimation, needsControlPose } from '../data/rotoEdge.js';
-import { isArenaClipStart } from '../unreal/techniqueIds.js';
+import { arenaStrikeSlug, isArenaClipStart } from '../unreal/techniqueIds.js';
 import { getPositionForSide } from './outcome.js';
 
 // Reuse actual paired Unreal frames when a position decision has no film.
@@ -31,11 +31,15 @@ export function positionPose(state) {
 
 // Store identifiers, never a canvas or a chain of prior results. A defended
 // attack must leave the exact previous sample in place, even across remounts.
-export function exchangePoses(previous, { start, end, move, startedFrom, actorIsPlayer, finished }) {
+export function exchangePoses(previous, { start, end, move, startedFrom, actorIsPlayer, finished, knockdown }) {
   const openingPose = previous?.end?.position === start.position
     ? previous.endPose : positionPose(start);
   if (finished && !move?.arenaEnd) return { openingPose, endPose: null };
   if (!move || start.position === end.position) return { openingPose, endPose: openingPose };
+  if (knockdown) {
+    const slug = arenaStrikeSlug({ move, startedFrom, knockdown });
+    return { openingPose, endPose: { slug, end: true, opponentWins: !actorIsPlayer } };
+  }
   // The Hook Sweep setup keeps the opponent standing. Only play the
   // sweep itself if the player selects and wins it on a later exchange.
   if (move.id === 'arena-sit-guard') {

@@ -430,14 +430,15 @@ test('every technique is rendered from the first position it starts in, and its 
   }
   // Keep the original multi-start positions pinned. New lessons are checked against the catalog above.
   const pinned = [
-    ['protect_position', 'standing', 25], ['basic_punch', 'standing', 1], ['basic_tackle', 'standing', 1], ['guillotine_choke', 'standing', 1],
+    ['protect_position', 'standing', 25], ['basic_punch', 'standing', 0], ['basic_tackle', 'standing', 1], ['guillotine_choke', 'standing', 1],
     ['kimura_guard', 'guard-bottom', 2], ['standing_headlock_defense', 'standing-headlock', 1], ['guillotine_defense', 'clinch', 1], ['purple_darce', 'side-top', 1], ['brown_crucifix', 'turtle-top', 0],
   ];
   const original = data.techniques.filter(t => pinned.some(([id]) => id === t.clipId));
   assert.deepEqual(original.map(t => [t.clipId, t.renderFrom.id, t.otherStarts.length]), pinned);
   const of = (clipId) => sections[data.techniques.findIndex((technique) => technique.clipId === clipId)].lines;
   assert.ok(of('basic_punch').includes(`- Render from: Standing Range (${code('standing')})`));
-  assert.ok(of('basic_punch').includes('- The Arena shows a position picture from Combat Base.'));
+  assert.ok(!of('basic_punch').includes('- The Arena shows a position picture from Combat Base.'));
+  assert.ok(of('basic_tackle').includes('- The Arena shows a position picture from Combat Base.'));
   assert.ok(of('protect_position').includes(`- Render from: Standing Range (${code('standing')})`));
   assert.ok(of('rear_naked_choke').includes(`- Render from: Back Control (${code('back-control')})`));
   const setupClips = [
