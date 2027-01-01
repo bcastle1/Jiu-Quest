@@ -55,6 +55,46 @@
 }
 .app-shell.jq-game .belt-tabs button.active > span { height: 5px; }
 
+.training-filter, .training-filter-empty button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 44px;
+  padding: .3rem .65rem;
+  color: #d9e2ed;
+  background: var(--jq-control-fill);
+  border: 1px solid var(--jq-line-plate);
+  border-radius: var(--jq-r-row);
+  font-family: var(--display);
+  font-size: 1rem;
+  cursor: pointer;
+}
+.training-filter { position: relative; margin-bottom: .5rem; }
+.training-filter:hover, .training-filter-empty button:hover { border-color: var(--jq-gold); }
+.training-filter[aria-pressed="true"] {
+  background: var(--jq-gold);
+  border-color: var(--jq-gold);
+  color: #101823;
+}
+.training-filter-count {
+  display: block;
+  min-width: 1.6rem;
+  border-radius: 1rem;
+  background: #101823;
+  color: var(--jq-gold);
+  font-variant-numeric: tabular-nums;
+}
+.training-filter-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .75rem;
+  padding: 1.5rem .5rem;
+  text-align: center;
+  color: #c6d4e4;
+}
+
 /* Group headings and list. */
 .app-shell.jq-game .technique-group + .technique-group { margin-top: 0.6rem; }
 .app-shell.jq-game .technique-group > h2 {
@@ -513,8 +553,21 @@ body:has(.training-animation-card[data-size="fullscreen"]) { overflow: hidden; }
     font-size: .95rem;
     padding-inline: .5rem;
   }
-  .training-grid .training-picker {
+  .training-grid .training-filter { grid-column: 2; grid-row: 1; margin: 0; }
+  .app-shell.jq-game .training-grid .training-sidebar[data-browsing="false"] {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+  .training-sidebar[data-browsing="false"] .training-filter {
     grid-column: 3;
+    min-width: 44px;
+    padding: .2rem;
+    gap: .2rem;
+  }
+  .training-sidebar[data-browsing="false"] .training-filter-label,
+  .training-sidebar[data-browsing="false"] .training-filter-empty > span { display: none; }
+  .training-sidebar[data-browsing="false"] .training-filter-empty { width: 100%; padding: 0; }
+  .training-grid .training-picker {
+    grid-column: -2;
     grid-row: 1;
     display: grid;
     place-items: center;

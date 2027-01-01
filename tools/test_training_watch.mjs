@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { allMoves } from '../src/data/curriculum.js';
+import { hasRotoEdgeAnimation } from '../src/data/rotoEdge.js';
 
 const target = process.env.JIUQUEST_PREVIEW_URL;
 const server = target ? null : await createServer({
@@ -19,25 +20,32 @@ async function run(mobile) {
     reducedMotion: 'reduce', isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block',
   });
   const errors = [];
+  const unfilmed = allMoves.find(move => move.belt === 'blue' && !hasRotoEdgeAnimation(move));
+  const availability = { [unfilmed.id]: { training: true } };
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => {
     const request = route.request(), url = new URL(request.url());
     if (request.method() !== 'GET' || /\.(mp3|m4a|wav|ogg|aac|jqm)$/i.test(url.pathname)) return route.abort();
-    if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 0, availability: {} } });
+    if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 0, availability } });
     return url.origin === address.origin ? route.continue() : route.abort();
   });
-  await page.addInitScript(() => {
+  await page.addInitScript(({ availability, watchedTechniques }) => {
+    if (location.hostname === '127.0.0.1') window.__jqMoveAvailabilityForTests = availability;
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
       selectedFighterId: 'test', gusStarterApplied: true,
       fighters: [
         { id: 'test', name: 'Tester', progress: { 'hip-toss': 4, 'double-leg-takedown': 4 } },
         { id: 'other', name: 'Other', progress: { 'hip-toss': 5 } },
+        { id: 'complete', name: 'Complete', watchedTechniques },
       ],
       adminSettings: { music: { enabled: false } },
     }));
-  });
+  }, { availability, watchedTechniques: allMoves.filter(hasRotoEdgeAnimation).map(move => move.id) });
   const press = target => mobile ? target.tap() : target.click();
   const button = name => page.getByRole('button', { name, exact: true });
+  const filter = button('Unwatched only');
+  const count = async () => Number.parseInt(await filter.locator('.training-filter-count').textContent(), 10);
+  const rows = page.locator('.move-row');
   const go = name => press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }));
   const dialog = page.getByRole('dialog', { name: 'One more step for the Arena' });
   const film = page.locator('.training-animation-card .is-study');
@@ -122,10 +130,39 @@ async function run(mobile) {
   await row(shot).getByRole('img', { name: 'Animation not watched', exact: true }).waitFor();
   await row(shot).scrollIntoViewIfNeeded();
   await screenshot('list');
+  assert.equal(await filter.getAttribute('aria-pressed'), 'false');
+  await row(unfilmed).waitFor();
+  const remaining = await rows.getByRole('img', { name: 'Animation not watched', exact: true }).count();
+  await press(filter);
+  assert.equal(await filter.getAttribute('aria-pressed'), 'true');
+  assert.equal(await count(), remaining);
+  assert.equal(await rows.count(), remaining);
+  assert.equal(await row(hip).count(), 0);
+  assert.equal(await row(unfilmed).count(), 0);
+  const standing = page.locator('.technique-group').filter({ has: row(shot) });
+  assert.equal(Number(await standing.locator('h2 small').textContent()), await standing.locator('.move-row').count());
+  await row(shot).scrollIntoViewIfNeeded();
+  await screenshot('filtered');
+  await press(button('Purple Belt'));
+  const purple = allMoves.filter(move => move.belt === 'purple' && hasRotoEdgeAnimation(move));
+  assert.equal(await count(), purple.length);
+  assert.equal(await rows.count(), purple.length);
+  await press(button('Blue Belt'));
+  assert.equal(await filter.getAttribute('aria-pressed'), 'true');
+  assert.equal(await count(), remaining);
+  assert.equal(await row(hip).count(), 0);
   await select(shot);
   await press(film.getByRole('button', { name: 'Play', exact: true }));
   await page.waitForFunction(id => JSON.parse(localStorage.getItem('jiuquest:v1')).fighters
     .find(f => f.id === 'test').watchedTechniques.includes(id), shot.id);
+  // Finishing playback removes only the list entry. The lesson stays open to practice.
+  await row(shot).waitFor({ state: 'detached' });
+  assert.equal(await count(), remaining - 1);
+  assert.equal(await rows.count(), remaining - 1);
+  await page.locator('.technique-head').getByText(shot.name, { exact: true }).waitFor();
+  await press(filter);
+  assert.equal(await filter.getAttribute('aria-pressed'), 'false');
+  await mark(hip).waitFor();
   await mark(shot).waitFor();
   assert.equal(await row(shot).locator('.rep-count').innerText(), '4/5');
   await checkArena([hip]);
@@ -137,12 +174,23 @@ async function run(mobile) {
   await roster.selectOption('other');
   await row(hip).waitFor();
   assert.equal(await page.locator('.move-row .training-watch-mark').count(), 0);
+  await roster.selectOption('complete');
+  if (mobile) await press(button('Browse all techniques'));
+  await mark(hip).waitFor();
+  await press(filter);
+  assert.equal(await count(), 0);
+  assert.equal(await rows.count(), 0);
+  assert.equal(await page.locator('.technique-group').count(), 0);
+  await screenshot('empty');
+  await press(button('Show all techniques'));
+  assert.equal(await filter.getAttribute('aria-pressed'), 'false');
+  await mark(hip).waitFor();
   await roster.selectOption('test');
   await mark(hip).waitFor();
   await mark(shot).waitFor();
   await checkArena([hip, shot]);
   assert.deepEqual(errors, []);
-  console.log(mobile ? 'phone' : 'desktop', 'Training playback, seek, reminder, both unlock orders, watch marks, reload and fighter switch passed');
+  console.log(mobile ? 'phone' : 'desktop', 'Training playback, seek, reminder, unlocks, watch marks, unwatched filter, reload and fighter switch passed');
   await page.close();
 }
 

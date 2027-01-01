@@ -15,6 +15,7 @@ import {
   Crown,
   Dumbbell,
   Footprints,
+  Funnel,
   HandFist,
   HandGrab,
   Headphones,
@@ -397,7 +398,11 @@ function App({ account }) {
     selectMove(move);
   };
   const setSelectedMoveId = id => chooseLesson(trainingMoves.find(move => move.id === id));
-  const setSelectedBelt = belt => chooseLesson(trainingMoves.find(move => move.belt === belt));
+  const setSelectedBelt = (belt, unwatchedOnly) => {
+    const lessons = trainingMoves.filter(move => move.belt === belt);
+    const firstUnwatched = unwatchedOnly && lessons.find(move => needsTechniqueVideo(fighter, move));
+    chooseLesson(firstUnwatched || lessons[0]);
+  };
   useEffect(() => {
     if (!selectedMove) setTrainingSession(null);
     else if (trainingSession?.moveId !== selectedMove.id) selectMove(selectedMove);
@@ -1671,6 +1676,10 @@ function Training({
   const lessonHeading = useRef(null);
   const currentLesson = useRef(null);
   const [browsing, setBrowsing] = useState(false);
+  const [unwatchedOnly, setUnwatchedOnly] = useState(false);
+  // Finishing the video removes the row without interrupting the open lesson or its test.
+  const unwatched = beltMoves.filter(move => needsTechniqueVideo(fighter, move));
+  const listedMoves = unwatchedOnly ? unwatched : beltMoves;
   const [testFocused, setTestFocused] = useState(false);
   const [reminderFor, setReminderFor] = useState(null);
   const [trainingReplay, setTrainingReplay] = useState(null);
@@ -1701,7 +1710,7 @@ function Training({
     });
     observer.observe(list);
     return () => observer.disconnect();
-  }, [selectedMove.id, browsing]);
+  }, [selectedMove.id, browsing, unwatchedOnly, listedMoves.length]);
 
   const selectedProgress = fighter.progress?.[selectedMove.id] ?? 0;
   const needsVideo = needsTechniqueVideo(fighter, selectedMove);
@@ -1710,7 +1719,7 @@ function Training({
   const repsLeft = `${5 - selectedProgress} rep${selectedProgress === 4 ? '' : 's'}`;
   const lockedFullPath = selectedMove.belt !== "blue" && selectedMove.preview;
   const trainingPosition = createArenaState(selectedMove.starts[0]);
-  const techniqueGroups = groupTechniques(beltMoves, blueBeltPositionGroups);
+  const techniqueGroups = listedMoves.length ? groupTechniques(listedMoves, blueBeltPositionGroups) : [];
   const [renderer, setRenderer] = useState(() => resolveCombatRenderer(window.location.href, { development: import.meta.env.DEV }));
   const illustrated = usesIllustrations(window.location.search);
   const clipMoveId = unrealClipMoveId(selectedMove.id);
@@ -1764,17 +1773,33 @@ function Training({
         <p>Earn five clean reps and watch the full video once to unlock a move in the Arena. Efficiency increases up to 50 reps.</p>
         <div className="belt-tabs" role="group" aria-label="Belt">
           {trainingBelts.map((belt) => (
-            <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => selectedBelt !== belt && setSelectedBelt(belt)}>
+            <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => selectedBelt !== belt && setSelectedBelt(belt, unwatchedOnly)}>
               <span style={{ background: beltColors[belt] }} />
               {beltLabels[belt]}
             </button>
           ))}
         </div>
+        <button type="button" className="training-filter" aria-pressed={unwatchedOnly} aria-controls="training-lessons"
+          aria-label="Unwatched only" aria-describedby="training-unwatched-count" title="Unwatched only"
+          onClick={() => setUnwatchedOnly(active => !active)}>
+          <Funnel size={16} aria-hidden="true" />
+          <span className="training-filter-label">Unwatched only</span>
+          <span id="training-unwatched-count" aria-live="polite" aria-atomic="true">
+            <span className="training-filter-count">{unwatched.length}</span>
+            <span className="sr-only"> unwatched {unwatched.length === 1 ? 'video' : 'videos'} for {beltLabels[selectedBelt]}</span>
+          </span>
+        </button>
         <button type="button" className="training-picker" aria-expanded={browsing} aria-controls="training-lessons"
           aria-label={browsing ? 'Close technique list' : 'Browse all techniques'} onClick={() => setBrowsing(open => !open)}>
           <ChevronDown size={18} aria-hidden="true" />
         </button>
         <div className="move-list" id="training-lessons">
+          {!listedMoves.length && (
+            <div className="training-filter-empty">
+              <span role="status">No unwatched videos for {beltLabels[selectedBelt]}.</span>
+              <button type="button" aria-label="Show all techniques" onClick={() => setUnwatchedOnly(false)}>Show all</button>
+            </div>
+          )}
           {techniqueGroups.map((group) => (
             <section className="technique-group" key={group.id} aria-label={group.label || 'Techniques'}>
               {group.label && <h2>{group.label}{" "}<small>{group.moves.length}</small></h2>}
