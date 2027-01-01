@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { allMoves } from '../src/data/curriculum.js';
+import { defaultAdminSettings, defaultNpcs } from '../src/storage.js';
 import { playToMount } from './arena_mount.mjs';
 
 const address = process.env.JIUQUEST_PREVIEW_URL;
@@ -22,6 +23,11 @@ async function run(mobile, playerWins, reduced = false) {
   const finish = allMoves.find(move => move.id === (gusExample ? 'straight-armlock-mount' : 'americana-armlock'));
   const ids = ['hip-toss', finish.id, escape.id];
   const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: ids.includes(move.id) }]));
+  // A connected Arena uses published weights, including the fixed resistance
+  // needed to reproduce this exact path to the victory screen.
+  const { algorithm, categoryWeights } = defaultAdminSettings;
+  const outcomeSettings = { algorithm: { ...algorithm, npcVariance: 0 }, categoryWeights };
+  let roster = {};
   const side = playerWins ? 'fighter' : 'opponent';
   const winner = playerWins ? fighter : opponent;
   const announcement = gusExample ? 'Gus wins by submission with a straight arm lock.'
@@ -44,6 +50,7 @@ async function run(mobile, playerWins, reduced = false) {
     // Give the scripted sequence time to finish even on a busy software renderer.
     if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: {
       version: 1, availability, arenaSeconds: { easy: 90, traditional: 75, legendary: 60 },
+      outcome: outcomeSettings, ...roster,
     } });
     if (url.origin !== new URL(origin).origin) return route.abort();
     if (url.pathname === callFile || url.pathname === '/assets/arena/intro/gus-vs-ryu-tanaka.mp3') return route.continue();
@@ -56,7 +63,7 @@ async function run(mobile, playerWins, reduced = false) {
   }, { availability, save: {
     selectedFighterId: fighter.id, gusStarterApplied: true,
     fighters: [{ ...fighter, watchedTechniques: ids, progress: Object.fromEntries(ids.map(id => [id, 50])) }],
-    npcs: [{ ...opponent, difficulty: playerWins ? 42 : 90 }], adminSettings: { algorithm: { npcVariance: 0 } },
+    npcs: [{ ...opponent, difficulty: playerWins ? 42 : 90 }],
   } });
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
@@ -208,6 +215,16 @@ async function run(mobile, playerWins, reduced = false) {
   assert.equal(await breakdown.locator('[data-factor="rival"] .score-value').textContent(), playerWins ? '+22' : '+7');
   assert.equal(await breakdown.locator('.score-total strong').textContent(), projected + ' points');
   assert.match(await breakdown.locator('.score-total').innerText(), /Points earned/);
+  if (reduced && !playerWins) {
+    // Keep the earned-points dialog open across a rival edit. The winner's
+    // name follows the roster, while the earned amount keeps the old rating.
+    const renamed = { ...defaultNpcs[0], ...opponent, name: 'Kai Rivera', difficulty: 25 };
+    roster = { rivalVersion: 1, rivals: [renamed] };
+    await breakdown.getByText(renamed.name, { exact: true }).waitFor({ timeout: 6000 });
+    assert.equal(await victory.locator('.victory-name').textContent(), renamed.name);
+    assert.match(await breakdown.locator('.arena-points-rival').innerText(), /Difficulty 90/);
+    assert.equal(await breakdown.locator('.score-total strong').textContent(), projected + ' points');
+  }
   await press('Close points breakdown');
   await breakdown.waitFor({ state: 'detached' });
   assert.deepEqual(await record(), expectedRecord, 'Reviewing the breakdown does not update the fighter');

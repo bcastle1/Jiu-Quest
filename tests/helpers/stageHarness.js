@@ -15,7 +15,7 @@ export const asModule = (code) => `data:text/javascript;base64,${Buffer.from(cod
 export const repoModule = (path) => new URL(`../../${path}`, import.meta.url).href;
 const STAND_IN_JSX = asModule(`export const __Fragment = 'fragment';
 export const __h = (type, props, ...children) => ({ type, props: children.length ? { ...props, children: children.length > 1 ? children : children[0] } : { ...props } });`);
-export const STAND_IN_REACT = asModule(['useEffect', 'useId', 'useReducer', 'useRef', 'useState'].map((name) => `export const ${name} = (...args) => globalThis.__hookRunner.${name}(...args);`).join('\n'));
+export const STAND_IN_REACT = asModule(['useEffect', 'useId', 'useMemo', 'useReducer', 'useRef', 'useState'].map((name) => `export const ${name} = (...args) => globalThis.__hookRunner.${name}(...args);`).join('\n'));
 export const standInComponent = (name) => asModule(`export default function ${name}() { return null; }`);
 
 export async function loadComponent(path, imports) {
@@ -57,6 +57,14 @@ export function createHookRunner(commit) {
       const slot = slots[cursor] ??= { current };
       cursor += 1;
       return slot;
+    },
+    useMemo(create, deps) {
+      const slot = slots[cursor++] ??= {};
+      if (!slot.deps || !deps || deps.length !== slot.deps.length || deps.some((dep, index) => !Object.is(dep, slot.deps[index]))) {
+        slot.value = create();
+        slot.deps = deps;
+      }
+      return slot.value;
     },
     useEffect(effect, deps) {
       const slot = slots[cursor] ??= {};

@@ -154,7 +154,9 @@ test('START, Restart match and Open Arena all start on the feet', () => {
   assert.doesNotMatch(app, /startPose|startPosition|label="Start Position"/);
   // New starts use the latest rival shown in the preview. A running match keeps its opponent.
   assert.match(arenaView, /const nextOpponent = npcs\.find\(npc => npc\.id === opponent\.id\) \?\? npcs\[0\];/);
-  assert.match(arenaView, /<PointsPreview fighter=\{fighter\} opponent=\{canStart \? nextOpponent : opponent\}/);
+  assert.match(arenaView, /const scoringOpponent = canStart \? nextOpponent : combat\.matchOpponent \?\? opponent;/);
+  assert.match(arenaView, /const preview = previewArenaPoints\(leaderboardWeights, fighter, scoringOpponent, arenaMode,/);
+  assert.match(arenaView, /<PointsPreview preview=\{preview\}/);
   assert.deepEqual([...arenaView.matchAll(/\bstartCombat\(([^()]*)\)/g)].map(match => match[1]), ['nextOpponent', 'nextOpponent']);
   assert.match(app, /if \(!matchActive\) startCombat\(\);/);
   assert.match(app, /const startCombat = \(npc = opponents\.find\(item => item\.id === combat\.npc\.id\) \?\? selectedOpponent\) => \{/);

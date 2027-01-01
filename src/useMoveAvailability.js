@@ -70,6 +70,7 @@ function cachedSettings() {
 export function useMoveAvailability(token, onExpired, inArena = false) {
   const [snapshot, setSnapshot] = useState(endpoint ? null : defaults);
   const [error, setError] = useState(false);
+  const [liveReady, setLiveReady] = useState(false);
   const pending = useRef(null);
   const writes = useRef(0);
   const latest = useRef(null);
@@ -121,28 +122,42 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
         clearTimeout(retry);
         retry = setTimeout(() => { if (!received(hint)) refresh(); }, 350);
       }
-    });
+    }, setLiveReady);
     return () => { active = false; clearTimeout(retry); stop(); };
   }, [refresh]);
 
   useEffect(() => {
     if (!endpoint) return;
     const check = () => { if (!document.hidden) refresh(); };
-    const otherTab = event => { if (event.key === cacheKey) check(); };
+    const otherTab = async event => {
+      if (event.key !== cacheKey) return;
+      // A read started before the other tab saved can still return the old roster.
+      if (pending.current) await pending.current;
+      check();
+    };
     refresh();
-    const interval = setInterval(check, inArena ? 10000 : 30000);
     window.addEventListener('online', check);
     window.addEventListener('focus', check);
     window.addEventListener('storage', otherTab);
     document.addEventListener('visibilitychange', check);
     return () => {
-      clearInterval(interval);
       window.removeEventListener('online', check);
       window.removeEventListener('focus', check);
       window.removeEventListener('storage', otherTab);
       document.removeEventListener('visibilitychange', check);
     };
   }, [refresh, inArena]);
+
+  useEffect(() => {
+    if (!endpoint) return;
+    // If a network blocks event streams, keep an open Arena close to live.
+    // Healthy connections still use the normal low-frequency safety check.
+    const delay = !inArena ? 30000 : liveReady || error ? 10000 : 2000;
+    const interval = setInterval(() => {
+      if (!document.hidden && navigator.onLine !== false) refresh();
+    }, delay);
+    return () => clearInterval(interval);
+  }, [refresh, inArena, liveReady, error]);
 
   const publish = useCallback(async draft => {
     if (!endpoint || !token) throw new Error('Sign in to publish');

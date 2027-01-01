@@ -281,6 +281,24 @@ test('renaming the fighter who taps keeps the rival as winner and preserves the 
   assert.equal(renamed.npcExchanges, 1);
 });
 
+test('a published rival edit updates a finished match without rewriting the win or its difficulty', () => {
+  const escape = byId('trap-roll-escape');
+  const lock = byId('straight-armlock-mount');
+  const original = { ...npc, id: 'rival', difficulty: 98 };
+  const match = submit({ ...start('mount-bottom'), npc: original, log: [matchIntroduction] }, escape,
+    { unlockedMoves: [escape], arenaMoves: [escape, lock] });
+  const before = structuredClone(match);
+  const edited = { ...original, name: 'Kai', belt: 'purple', giPants: '#b61f2b', difficulty: 20 };
+  const view = presentCombat(match, fighter.name, edited);
+  assert.equal(view.npc, edited);
+  assert.equal(view.matchOpponent, original);
+  assert.equal(view.result.winnerName, 'Kai');
+  assert.equal(view.result.animationSignal, match.result.animationSignal);
+  assert.equal(view.log.at(-1), 'Player versus Kai. Fight!');
+  assert.doesNotMatch(view.log.join(' '), /Rival/);
+  assert.deepEqual(match, before);
+});
+
 test('limited training still allows a continuous positional chain to submission without unlocking anything', () => {
   for (const [opening, id] of [['standing', 'hip-toss'], ['mount-bottom', 'trap-roll-escape']]) {
     const move = byId(id);

@@ -52,10 +52,12 @@ export function namedResult(result, names) {
 
 // Keep the stored log reusable across successive renames. Scores, move
 // choices, and animation signals belong to the original exchange.
-export function presentCombat(combat, fighterName) {
-  const names = matchNames(fighterName, combat.npc?.name);
+export function presentCombat(combat, fighterName, opponent = combat.npc) {
+  const names = matchNames(fighterName, opponent?.name);
   return {
     ...combat,
+    npc: opponent,
+    matchOpponent: combat.npc,
     log: combat.log.map(line => renderMatchLine(line, names)),
     result: combat.result && namedResult(combat.result, names),
   };

@@ -1,6 +1,6 @@
 // The stream never supplies game data. A notice only invalidates a snapshot
 // and the normal settings reader applies validation and revision checks.
-export function listenForSettings(url, refresh) {
+export function listenForSettings(url, refresh, onConnection) {
   if (!globalThis.EventSource) return () => {};
   let stream;
   let timer;
@@ -11,6 +11,7 @@ export function listenForSettings(url, refresh) {
     clearTimeout(timer);
     const old = stream;
     stream = null;
+    if (old && !stopped) onConnection(false);
     old?.close();
   }
 
@@ -36,6 +37,7 @@ export function listenForSettings(url, refresh) {
         if (source !== stream) return;
         received();
         retry = 500;
+        onConnection(true);
         refresh(); // Covers a missed update during initial connection or reconnect.
       });
       source.addEventListener('pulse', () => { if (source === stream) received(); });

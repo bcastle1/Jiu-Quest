@@ -9,6 +9,7 @@
   line-height: 1;
 }
 .app-shell.jq-game .arena-page-heading p { margin: 0; color: #aab6c2; }
+.arena-page-heading .arena-next-difficulty { display: block; color: var(--gold-strong); line-height: 1.25; }
 @media (min-width: 761px) {
   .app-shell.jq-game .arena-page-heading > div {
     display: flex;
