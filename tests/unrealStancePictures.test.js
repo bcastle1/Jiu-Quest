@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+import stanceAssets from '../src/unreal/stanceAssets.json' with { type: 'json' };
 import unrealStancePictures from '../src/unreal/stancePictures.data.js';
 import { UNREAL_STANCES } from '../src/unreal/stances.js';
 import { MAX_STRIPES } from '../src/beltProgress.js';
@@ -47,16 +49,30 @@ test('every published stance picture is the pinned file: a small four-by-five We
   assert.deepEqual(readdirSync(repoPath('public/assets/unreal-stances')).map((file) => `/assets/unreal-stances/${file}`).sort(), allPictures.map((picture) => picture.src).sort());
 });
 
-test('Profile and Admin use the same Unreal stance pictures', () => {
+test('stance card poses are the first frame of each standing track in card order', () => {
+  const poses = repoFile('src/assets/stance-card-poses.bin');
+  const ids = Object.keys(stanceAssets.cards);
+  const frameBytes = 67 * 12 * 4;
+  assert.equal(ids.length, unrealStancePictures.length);
+  assert.equal(poses.length, ids.length * frameBytes);
+  ids.forEach((id, index) => {
+    const track = gunzipSync(repoFile(`public/assets/study-cast/${stanceAssets.files[id]}`));
+    assert.deepEqual(poses.subarray(index * frameBytes, (index + 1) * frameBytes), track.subarray(0, frameBytes), id);
+  });
+});
+
+test('Profile personalizes the shared Unreal stance pictures with the active fighter', () => {
   const app = repoFile('src/App.jsx').toString('utf8');
   assert.match(app, /import unrealStancePictures from '\.\/unreal\/stancePictures\.data\.js';/);
   assert.match(app, /const unrealStanceArt = Object\.fromEntries\(unrealStancePictures\.map\(\(picture\) => \[picture\.stance, standingMediaUrl\(picture\.src\)\]\)\);/);
   assert.equal(app.match(/<StancePicker\b/g)?.length, 2);
   assert.match(app, /className="unreal-stances"/);
   assert.match(app, /getImage=\{\(stance\) => unrealStanceArt\[stance\]\}/);
-  assert.match(app, /<StancePicker value=\{fighter\.stance\} rank=\{beltStatus\}/);
+  assert.match(app, /<StancePicker value=\{fighter\.stance\} rank=\{beltStatus\} fighter=\{fighter\}/);
+  assert.match(app, /const look = fighter && studyLook\(fighter, ['"]fighter['"], rank\)/);
+  assert.match(app, /const portraits = useStancePortraits\(look\)/);
   assert.match(app, /<StancePicker compact value=\{npc\.stance\} rank=\{npc\}/);
-  assert.match(app, /<StanceCard stance=\{stance\} src=\{src\} rank=\{rank\}/);
+  assert.match(app, /<StanceCard stance=\{stance\} src=\{src\} rank=\{rank\} portrait=\{portraits\?\.\[stance\]\}/);
   assert.match(repoFile('src/components/CombatArenaView.jsx').toString(), /<StancePicker\s+value=\{fighter\.stance\}\s+rank=\{beltStatus\}/);
 });
 

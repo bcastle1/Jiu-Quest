@@ -122,6 +122,8 @@ import { classicFacialHair } from './unreal/facialHair.js';
 import { athleteFace } from './unreal/athleteHeadOptions.js';
 import unrealStancePictures from './unreal/stancePictures.data.js';
 import StanceCard from './components/StanceCard.jsx';
+import { useStancePortraits } from './components/useStancePortraits.js';
+import { studyLook } from './unreal/studyCast.js';
 import { standingMediaUrl } from './unreal/standingMedia.js';
 import { stanceCopy } from './unreal/stances.js';
 import { TechniqueStep, RichText } from './components/TechniqueText.js';
@@ -1611,7 +1613,7 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
             <Swatches label="Gi Pants" value={fighter.giPants} options={customizationOptions.giColors} onChange={(giPants) => updateFighter({ giPants })} />
           </div>
           <Field label="Fighting Stance">
-            <StancePicker value={fighter.stance} rank={beltStatus} onChange={(stance) => updateFighter({ stance })} />
+            <StancePicker value={fighter.stance} rank={beltStatus} fighter={fighter} onChange={(stance) => updateFighter({ stance })} />
           </Field>
         </div>
 
@@ -3085,7 +3087,9 @@ function Field({ label, children }) {
   );
 }
 
-function StancePicker({ value, rank, onChange, compact }) {
+function StancePicker({ value, rank, fighter, onChange, compact }) {
+  const look = fighter && studyLook(fighter, 'fighter', rank);
+  const portraits = useStancePortraits(look);
   return (
     <ImageSelect
       className="unreal-stances"
@@ -3094,7 +3098,7 @@ function StancePicker({ value, rank, onChange, compact }) {
       options={customizationOptions.stances}
       onChange={onChange}
       getImage={(stance) => unrealStanceArt[stance]}
-      renderImage={(src, stance) => <StanceCard stance={stance} src={src} rank={rank} />}
+      renderImage={(src, stance) => <StanceCard stance={stance} src={src} rank={rank} portrait={portraits?.[stance]} />}
       getLabel={titleCase}
       getMeta={(stance) => stanceCopy[stance]}
     />

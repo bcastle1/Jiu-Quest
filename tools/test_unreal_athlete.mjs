@@ -97,6 +97,26 @@ async function checkStancePlacement(sideBySide) {
   }
 }
 const stancePicture = (stance) => unrealStancePictures.find((picture) => picture.stance === stance);
+async function stancePortrait(card) {
+  const layer = card.locator('.stance-card-portrait[style*="blob:"]');
+  await layer.waitFor({ state: 'visible' });
+  const portrait = await layer.evaluate(async (element) => {
+    const image = new Image();
+    image.src = getComputedStyle(element).backgroundImage.slice(4, -1).replace(/^["']|["']$/g, '');
+    await image.decode();
+    // Compare thumbnail pixels, since different blob URLs could hold identical renders.
+    const canvas = document.createElement('canvas');
+    canvas.width = 48;
+    canvas.height = 60;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const red = pixels.reduce((sum, value, i) => sum + (i % 4 === 0 ? value : 0), 0) / (pixels.length / 4);
+    return { src: image.src, size: [image.naturalWidth, image.naturalHeight], pixels: canvas.toDataURL(), red };
+  });
+  assert.deepEqual(portrait.size, [480, 600]);
+  return portrait;
+}
 async function stanceRanks(belt, stripes, count) {
   const cards = stanceField().locator('.stance-card-art');
   assert.equal(await cards.count(), count);
@@ -447,6 +467,8 @@ try {
     await checkStancePlacement(true);
     await noHairline(`${viewport.width} by ${viewport.height}`);
   }
+  const trigger = stanceField().locator('.image-select-trigger');
+  const whitePortrait = await stancePortrait(trigger);
   await swatch('Gi Jacket', NAVY).click();
   const navy = await painted(stageFigure(), 'navy jacket, white pants');
   assert.ok(navy.chest[2] - navy.chest[0] >= 30 && navy.chest[0] <= 110, `the jacket turns navy (${navy.chest})`);
@@ -463,7 +485,9 @@ try {
   checks.push('Choosing a jacket color and a pants color repaints only that garment; the belt and face are unchanged.');
 
   // The stance picker shows the Unreal athlete in each stance.
-  const trigger = stanceField().locator('.image-select-trigger');
+  const darkPortrait = await stancePortrait(trigger);
+  assert.notEqual(darkPortrait.src, whitePortrait.src);
+  assert.ok(darkPortrait.red < whitePortrait.red - 4, 'the stance preview visibly darkens with the navy jacket and black pants');
   const pictureIn = (locator) => locator.locator('img').evaluate((image) => {
     const box = image.getBoundingClientRect();
     return { src: new URL(image.currentSrc || image.src).pathname, natural: [image.naturalWidth, image.naturalHeight], shape: box.width / box.height };
@@ -477,6 +501,10 @@ try {
   const stanceOptions = stanceField().getByRole('option');
   assert.equal(await stanceOptions.count(), unrealStancePictures.length);
   await stanceRanks('white', 0, unrealStancePictures.length + 1);
+  const portraits = await Promise.all((await stanceOptions.all()).map(stancePortrait));
+  assert.equal(new Set(portraits.map(({ pixels }) => pixels)).size, 5, 'five distinct personalized poses');
+  const portraitFor = (stance) => portraits[unrealStancePictures.findIndex((picture) => picture.stance === stance)];
+  assert.equal(darkPortrait.src, portraitFor('wrestling stance').src);
   assert.equal(await stanceOptions.filter({ hasText: /sumo base/i }).count(), 0);
   await page.waitForFunction(() => [...document.querySelectorAll('.image-select.unreal-stances .image-select-menu img')].every((image) => image.complete && image.naturalWidth > 0));
   assert.deepEqual(await stanceOptions.locator('img').evaluateAll((pictures) => pictures.map((picture) => new URL(picture.currentSrc || picture.src).pathname)), unrealStancePictures.map((picture) => picture.src));
@@ -484,6 +512,7 @@ try {
   await capture('desktop-stance-picker', { fullPage: false });
   await stanceOptions.filter({ hasText: 'Karate Stance' }).click();
   assert.equal((await pictureIn(trigger)).src, stancePicture('karate stance').src);
+  assert.equal((await stancePortrait(trigger)).src, portraitFor('karate stance').src);
   await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) ?? '{}').fighters?.[0]?.stance === 'karate stance', STORAGE_KEY);
   checks.push('The stance picker shows the Unreal athlete in each of the five stances, and the chosen stance is saved.');
 

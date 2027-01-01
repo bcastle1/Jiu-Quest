@@ -427,12 +427,44 @@ export function poseGuard(bones, track, frame, actor, offset, drape) {
   }
 }
 
+function drawStanceCard({ bones, aim, drape }, track) {
+  poseGuard(bones, track, 0, 0, 0, drape);
+  const [x,y,z,distance,yaw,pitch] = stanceAssets.cards[track.id];
+  aim(x,y,z-2.75,distance,yaw*Math.PI/180,pitch*Math.PI/180);
+}
+
 export async function renderStanceCard(canvas, cast, id, signal) {
   const [track, ...blocks] = await Promise.all([standingTrack(id), ...parts(cast[0],0)]);
-  const { bones, aim, drape } = makeStage(canvas, blocks, signal, 'card');
-  poseGuard(bones, track, 0, 0, 0, drape);
-  const [x,y,z,distance,yaw,pitch] = stanceAssets.cards[id];
-  aim(x,y,z-2.75,distance,yaw*Math.PI/180,pitch*Math.PI/180);
+  if (signal.aborted) return;
+  drawStanceCard(makeStage(canvas, blocks, signal, 'card'), track);
+}
+
+// Profile uses just the first frame of each guard. Share a single wardrobe,
+// canvas and WebGL context across all five stills, then release the stage.
+export async function renderStancePortraits(look, signal) {
+  const ids = Object.keys(stanceAssets.cards);
+  const stride = 67 * 12;
+  const poses = fetch(new URL('../assets/stance-card-poses.bin', import.meta.url), { signal, cache: 'force-cache' })
+    .then(response => {
+      if (!response.ok) throw new Error('Stance poses unavailable');
+      return response.arrayBuffer();
+    });
+  const [data, ...blocks] = await Promise.all([poses, ...parts(look, 0)]);
+  signal.throwIfAborted();
+  if (data.byteLength !== ids.length * stride * 4) throw new Error('Invalid stance poses');
+  const canvas = document.createElement('canvas');
+  const stage = makeStage(canvas, blocks, signal, 'card');
+  const gl = canvas.getContext('webgl2');
+  const portraits = {};
+  for (const [index, id] of ids.entries()) {
+    signal.throwIfAborted();
+    const palette = new Float32Array(data, index * stride * 4, stride);
+    drawStanceCard(stage, { id, palette });
+    if (!gl || gl.isContextLost()) throw new Error('Stance camera unavailable');
+    portraits[id] = await new Promise(resolve => canvas.toBlob(resolve));
+    if (!portraits[id]) throw new Error('Stance portrait unavailable');
+  }
+  return portraits;
 }
 
 // A solo, transparent 4:5 portrait uses the same cast and gi fitting as the
