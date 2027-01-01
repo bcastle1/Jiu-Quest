@@ -196,7 +196,11 @@ async function run(mobile, playerWins, reduced = false) {
 
   // Changing the next mode must not rewrite the calculation for this result.
   const nextMode = mode === 'legendary' ? 'Easy' : 'Legendary';
-  await click(page.getByRole('group', { name: 'Arena mode' }).getByRole('button', { name: new RegExp('^' + nextMode + ' ') }));
+  if (mobile) await press('Match setup');
+  const next = page.getByRole('group', { name: 'Arena mode' }).getByRole('button', { name: new RegExp('^' + nextMode + ' ') });
+  await click(next);
+  assert.equal(await next.getAttribute('aria-pressed'), 'true');
+  if (mobile) await press('Show result');
   await click(outcome.locator('.arena-earned-points'));
   const breakdown = page.getByRole('dialog', { name: playerWins ? 'Win breakdown' : 'Loss breakdown' });
   await breakdown.waitFor();
