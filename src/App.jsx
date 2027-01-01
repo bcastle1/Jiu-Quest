@@ -19,6 +19,7 @@ import {
   HandGrab,
   Headphones,
   Home,
+  Layers,
   Lock,
   MoveDownRight,
   Music,
@@ -1877,6 +1878,9 @@ function RankProgress({ status }) {
 }
 
 function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
+  const [selectedBelt, setSelectedBelt] = useState("all");
+  const techniques = selectedBelt === "all" ? insightsMoves : insightsMoves.filter(move => move.belt === selectedBelt);
+  const filterLabel = selectedBelt === "all" ? "All belts" : beltLabels[selectedBelt];
   const currentBeltIndex = BELTS.indexOf(beltStatus.belt);
   const progressLabel = (belt, index) => {
     if (index < currentBeltIndex) return "Complete";
@@ -1886,37 +1890,71 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
       return `${beltStatus.stripes}/${MAX_STRIPES} stripes`;
     }
     const { learned, total } = beltStatus.paths[belt];
-    if (!total) return "No techniques released yet";
+    if (!total) return "None released yet";
     return belt === beltStatus.target ? `${learned}/${total} learned` : `${learned}/${total} · Earn ${beltLabels[BELTS[index - 1]]} first`;
   };
   return (
     <section className="progress-grid">
       <div className="panel progress-hero">
         <RankPortrait fighter={fighter} beltStatus={beltStatus} />
-        <div>
-          <h1>{fighter.name}'s Rank Path</h1>
-          <div className="profile-art-tags">
-            <span>{fighter.country}</span>
-            <span>{rankLabel(beltStatus)}</span>
+        <div className="rank-details">
+          <div className="rank-heading">
+            <h1>{fighter.name}'s Rank Path</h1>
+            <div className="profile-art-tags">
+              <span>{fighter.country}</span>
+              <span>{rankLabel(beltStatus)}</span>
+            </div>
+            <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           </div>
-          <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           <RankProgress status={beltStatus} />
-          <p>Learn each move with five clean reps. Earn stripes at 25%, 50%, 75% and 100%. After your fourth stripe, win a new Arena match against the next belt or higher to get promoted.</p>
+          <p>Learn each move with five clean reps. Earn stripes at 25%, 50%, 75% and 100%. After stripe four, beat the next belt or higher in a new Arena match to advance.</p>
         </div>
       </div>
-      <div className="panel belt-roadmap">
+      <div className="panel combat-bonus">
+        <div className="combat-heading">
+          <h2>Combat Instinct</h2>
+          {fighter.matches > 0 && <strong>{(fighter.wins / fighter.matches * 100).toFixed(1)}% win rate</strong>}
+        </div>
+        <div className="stats-strip">
+          <Stat icon={Swords} label="Matches" value={fighter.matches} />
+          <Stat icon={Trophy} label="Wins" value={fighter.wins} />
+          <Stat icon={X} label="Losses" value={fighter.losses} />
+        </div>
+        <ProgressBar
+          value={fighter.matches / 10}
+          label={`${Math.min(fighter.matches, 1000)}/1,000 matches · +${matchPoints(fighter.matches, algorithm).toFixed(2)} match pts`}
+        />
+        <p>Your first 1,000 matches and every five clean reps add points before the Arena scales your score to 100.</p>
+      </div>
+      <div className="panel belt-roadmap" role="group" aria-label="Filter techniques by belt">
+        <button type="button" data-belt="all" aria-pressed={selectedBelt === "all"} onClick={() => setSelectedBelt("all")}>
+          <Layers size={20} aria-hidden="true" />
+          <strong>All belts</strong>
+        </button>
         {BELTS.map((belt, index) => (
-          <div key={belt} className={belt === beltStatus.belt ? "current" : ""} aria-current={belt === beltStatus.belt ? "step" : undefined} data-state={index < currentBeltIndex ? "done" : index === currentBeltIndex ? "current" : "locked"}>
+          <button
+            key={belt}
+            type="button"
+            data-belt={belt}
+            aria-pressed={selectedBelt === belt}
+            aria-current={belt === beltStatus.belt ? "step" : undefined}
+            onClick={() => setSelectedBelt(belt)}
+          >
             <span style={{ background: beltColors[belt] }} />
-            <strong>{beltLabels[belt]}</strong>
+            <strong>{beltLabels[belt]}{belt === beltStatus.belt && <em>Your rank</em>}</strong>
             <small>{progressLabel(belt, index)}</small>
-          </div>
+          </button>
         ))}
       </div>
       <div className="panel progress-table">
-        <h2>Technique Efficiency</h2>
-        {!insightsMoves.length && <p>No techniques are currently shown in Insights.</p>}
-        {insightsMoves.map((move) => {
+        <div className="efficiency-heading">
+          <h2>Technique Efficiency</h2>
+          <span role="status">{filterLabel} · {techniques.length} {techniques.length === 1 ? "technique" : "techniques"}</span>
+        </div>
+        {!techniques.length && <p>{selectedBelt === "all"
+          ? "No techniques are currently shown in Insights."
+          : `No ${filterLabel} techniques are currently shown in Insights.`}</p>}
+        {techniques.map((move) => {
           const count = fighter.progress?.[move.id] ?? 0;
           const bonus = trainingPoints(count, algorithm);
           return (
@@ -1932,22 +1970,6 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
             </div>
           );
         })}
-      </div>
-      <div className="panel combat-bonus">
-        <h2>Combat Instinct</h2>
-        <p>
-          {fighter.matches > 0 && <strong>{(fighter.wins / fighter.matches * 100).toFixed(1)}% win rate. </strong>}
-          Your first 1,000 matches and every five clean reps add points before the Arena scales your score to 100.
-        </p>
-        <ProgressBar
-          value={fighter.matches / 10}
-          label={`${Math.min(fighter.matches, 1000)}/1,000 matches · +${matchPoints(fighter.matches, algorithm).toFixed(2)} match pts`}
-        />
-        <div className="stats-strip">
-          <Stat icon={Swords} label="Matches" value={fighter.matches} />
-          <Stat icon={Trophy} label="Wins" value={fighter.wins} />
-          <Stat icon={X} label="Losses" value={fighter.losses} />
-        </div>
       </div>
     </section>
   );

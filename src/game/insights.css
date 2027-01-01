@@ -1,34 +1,31 @@
-/* JiuQuest "Main Event" layer: Insights (design spec section 6.5).
-   Resting paint and layout only; all motion lives in motion.css. */
+/* JiuQuest "Main Event" layer: Insights. */
 
-/* Grid: hero and record on top, ladder, then the table. */
+.app-shell.jq-game .progress-grid {
+  gap: clamp(.55rem, 1.2vh, 1rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+.app-shell.jq-game .belt-roadmap,
+.app-shell.jq-game .progress-table { grid-column: 1 / -1; }
 @media (min-width: 981px) {
+  .app-shell.jq-game.view-progress { padding-bottom: 0; }
+  .app-shell.jq-game.view-progress main { padding-block: .6rem .8rem; }
   .app-shell.jq-game .progress-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+    grid-template-columns: minmax(0, 1fr) clamp(21rem, 26vw, 28rem);
   }
-  .app-shell.jq-game .progress-hero { grid-column: 1; grid-row: 1; }
-  .app-shell.jq-game .combat-bonus { grid-column: 2; grid-row: 1; align-self: stretch; }
-  .app-shell.jq-game .belt-roadmap { grid-column: 1 / -1; grid-row: 2; }
-  .app-shell.jq-game .progress-table { grid-column: 1 / -1; grid-row: 3; }
-}
-@media (max-width: 980px) {
-  .app-shell.jq-game .progress-hero { order: 1; }
-  .app-shell.jq-game .belt-roadmap { order: 2; }
-  .app-shell.jq-game .combat-bonus { order: 3; }
-  .app-shell.jq-game .progress-table { order: 4; }
 }
 
-/* Give the portrait room to show the studio beside the rank details. */
+/* Keep a full-length portrait beside the rank details. */
 .app-shell.jq-game .progress-hero {
-  grid-template-columns: clamp(13rem, 37%, 26rem) minmax(0, 1fr);
+  grid-template-columns: clamp(11rem, 26%, 21rem) minmax(0, 1fr);
   align-items: stretch;
+  align-self: stretch;
   gap: 0;
   padding: 0;
   overflow: hidden;
   background: var(--jq-panel-fill);
 }
 .app-shell.jq-game .progress-hero .progress-profile-art {
-  min-height: 22rem;
+  min-height: clamp(11rem, 22vh, 16rem);
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -103,91 +100,143 @@
     radial-gradient(ellipse 54% 48% at 50% 50%, #0a111e66, transparent);
   transform: none;
 }
-.app-shell.jq-game .progress-hero > div:last-child {
+.app-shell.jq-game .rank-details {
   display: grid;
   align-self: center;
-  gap: 0.7rem;
+  gap: clamp(.3rem, .7vh, .7rem);
   min-width: 0;
-  padding: 1.4rem;
+  padding: .75rem 1rem;
 }
 .app-shell.jq-game .progress-hero h1 {
-  font-size: 2.3rem;
+  font-size: clamp(1.65rem, 3.3vh, 2.1rem);
   font-style: italic;
   letter-spacing: 0.02em !important;
   line-height: 1.02;
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
-.app-shell.jq-game .progress-hero p { margin: 0; color: #aab6c2; }
+.app-shell.jq-game .rank-heading,
+.app-shell.jq-game .combat-heading,
+.app-shell.jq-game .efficiency-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .8rem;
+}
+.app-shell.jq-game .rank-heading h1 { flex-basis: 100%; }
 .app-shell.jq-game .progress-hero .profile-art-tags {
   position: static;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: .4rem;
 }
-.app-shell.jq-game .progress-hero .progress-bar i { height: 8px; }
+.app-shell.jq-game .progress-hero .profile-art-tags span { padding: .1rem .5rem; }
+.app-shell.jq-game .rank-details p { margin: 0; line-height: 1.3; }
+.app-shell.jq-game .rank-details p:last-child,
+.app-shell.jq-game .combat-bonus p {
+  margin: 0;
+  color: var(--jq-text-2);
+  font-size: .92rem;
+  line-height: 1.35;
+}
 
-/* Belt ladder. */
-.app-shell.jq-game .belt-roadmap {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0 0.9rem;
-  padding: 1.1rem 1.25rem;
+/* Match record. */
+.app-shell.jq-game .combat-bonus {
+  align-self: stretch;
+  align-content: space-between;
+  padding: .75rem 1rem;
+  gap: .45rem;
 }
-.app-shell.jq-game .belt-roadmap div,
-.app-shell.jq-game .belt-roadmap div.current {
+.app-shell.jq-game .combat-heading,
+.app-shell.jq-game .efficiency-heading { justify-content: space-between; }
+.app-shell.jq-game .combat-heading strong,
+.app-shell.jq-game .efficiency-heading span {
+  color: var(--jq-gold-hi);
+  font-size: .93rem;
+  font-variant-numeric: tabular-nums;
+}
+.app-shell.jq-game .combat-bonus .stats-strip { grid-column: auto; gap: .5rem; }
+.app-shell.jq-game .combat-bonus .stat { padding: 0 0 0 .7rem; }
+.app-shell.jq-game .combat-bonus .stat strong { font-size: clamp(1.75rem, 3.5vh, 2.25rem); }
+
+/* The gold selection filters the list independently of the earned rank. */
+.app-shell.jq-game .belt-roadmap {
+  grid-template-columns: minmax(7.5rem, .7fr) repeat(5, minmax(0, 1fr));
+  gap: .5rem;
+  padding: .5rem;
+}
+.app-shell.jq-game .belt-roadmap button {
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 0.3rem;
-  min-height: 0;
-  padding: 0 0 0.6rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
+  gap: .18rem;
+  min-width: 0;
+  padding: .45rem .65rem;
+  border: 1px solid var(--jq-line-plate);
+  border-radius: var(--jq-r-chip);
+  background: var(--jq-control-fill);
+  color: var(--jq-text);
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
 }
-.app-shell.jq-game .belt-roadmap div > span {
-  width: 100%;
-  height: 6px;
-  margin-bottom: 0.35rem;
+.app-shell.jq-game .belt-roadmap [data-belt="all"] {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+}
+.app-shell.jq-game .belt-roadmap button > span {
+  height: 4px;
+  margin-bottom: .15rem;
   border-radius: 2px;
 }
-.app-shell.jq-game .belt-roadmap div:last-child > span { box-shadow: 0 0 0 1px #5b6f84; }
-.app-shell.jq-game .belt-roadmap strong { color: #8797a5; font-size: 1.14rem; }
-.app-shell.jq-game .belt-roadmap small { color: #8797a5; font-size: 0.86rem; }
-/* Three states from M14: earned, current, still locked. */
-.app-shell.jq-game .belt-roadmap div[data-state="done"] strong { color: #f2f5f8; }
-.app-shell.jq-game .belt-roadmap div[data-state="locked"] > span { opacity: 0.45; }
-/* The black belt bar is an outline on dark already; it is not dimmed further. */
-.app-shell.jq-game .belt-roadmap div[data-state="locked"]:last-child > span { opacity: 1; }
-.app-shell.jq-game .belt-roadmap div.current { border-bottom-color: #e8c27a; }
-.app-shell.jq-game .belt-roadmap div.current > span { height: 8px; box-shadow: 0 1px 10px #ffdc8d33; }
-.app-shell.jq-game .belt-roadmap div.current strong { color: #f2f5f8; }
-.app-shell.jq-game .belt-roadmap div.current small { color: #aab6c2; }
-
-/* Record. */
-.app-shell.jq-game .combat-bonus p { color: #aab6c2; }
-.app-shell.jq-game .combat-bonus .stats-strip { grid-column: auto; gap: 0.9rem; }
+.app-shell.jq-game .belt-roadmap [data-belt="black"] > span { box-shadow: 0 0 0 1px var(--jq-edge); }
+.app-shell.jq-game .belt-roadmap strong {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .2rem .55rem;
+  font-size: 1.1rem;
+}
+.app-shell.jq-game .belt-roadmap em {
+  font-size: .85rem;
+  font-style: normal;
+  color: var(--jq-steel);
+}
+.app-shell.jq-game .belt-roadmap small { color: var(--jq-text-2); font-size: .86rem; }
+.app-shell.jq-game .belt-roadmap button:hover { border-color: var(--jq-edge); }
+.app-shell.jq-game .belt-roadmap button[aria-pressed="true"] {
+  border-color: var(--jq-gold);
+  background: var(--jq-selected);
+  color: var(--jq-gold-hi);
+  box-shadow: inset 0 -2px var(--jq-gold);
+}
 
 /* Technique Efficiency. */
-.app-shell.jq-game .progress-table h2 { margin-bottom: 0.6rem; }
+.app-shell.jq-game .progress-table {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  column-gap: clamp(1rem, 1.6vw, 2rem);
+  padding: .8rem 1rem;
+}
+.app-shell.jq-game .efficiency-heading,
+.app-shell.jq-game .progress-table > p { grid-column: 1 / -1; }
+.app-shell.jq-game .efficiency-heading { margin-bottom: .3rem; }
+.app-shell.jq-game .efficiency-heading h2 { margin: 0; }
 .app-shell.jq-game .progress-row {
-  grid-template-columns: minmax(0, 1fr) 9rem;
-  gap: 0.8rem;
-  min-height: 3.4rem;
+  grid-template-columns: minmax(0, 1fr) clamp(5.5rem, 6.5vw, 8.5rem);
+  gap: .5rem;
+  min-height: clamp(3rem, 5.9vh, 4rem);
   margin: 0;
-  padding: 0.45rem 0;
+  padding: .3rem 0;
   border: 0;
-  border-bottom: 1px solid #1a232d;
+  border-bottom: 1px solid var(--jq-hair);
   border-radius: 0;
   background: none;
   box-shadow: none;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 3.4rem;
 }
 .app-shell.jq-game .progress-row > span { display: grid; gap: 2px; min-width: 0; }
-.app-shell.jq-game .progress-row strong { color: #f2f5f8; font-size: 1.14rem; line-height: 1.2; }
-.app-shell.jq-game .progress-row small { color: #8797a5; font-size: 0.86rem; }
+.app-shell.jq-game .progress-row strong { color: var(--jq-text); font-size: 1.08rem; line-height: 1.15; }
+.app-shell.jq-game .progress-row small { color: var(--jq-text-2); font-size: .86rem; line-height: 1.25; }
 .app-shell.jq-game .progress-row .training-credit { color: #f6d999; white-space: nowrap; }
 .app-shell.jq-game .progress-row small::before {
   content: "";
@@ -201,7 +250,7 @@
 .app-shell.jq-game .progress-row .progress-bar {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.6rem;
+  gap: .45rem;
 }
 .app-shell.jq-game .progress-row .progress-bar i { order: 1; height: 4px; }
 .app-shell.jq-game .progress-row .progress-bar span {
@@ -217,34 +266,48 @@
 .app-shell.jq-game .progress-row:has(.progress-bar b[style*="width: 0%"]) strong { color: #8797a5; }
 .app-shell.jq-game .progress-row:has(.progress-bar b[style*="width: 0%"]) .progress-bar span { color: #8797a5; }
 
-@media (min-width: 1121px) {
-  .app-shell.jq-game .progress-table {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 2rem;
+/* Keep the title, belt and rank on one line when laptop height is limited. */
+@media (min-width: 981px) and (max-height: 779px) {
+  .app-shell.jq-game.view-progress main { padding-bottom: .4rem; }
+  .app-shell.jq-game .rank-heading h1 { flex-basis: auto; }
+  .app-shell.jq-game .progress-hero .progress-profile-art { min-height: 9rem; }
+  .app-shell.jq-game .rank-details,
+  .app-shell.jq-game .combat-bonus {
+    padding-block: .5rem;
+    gap: .3rem;
   }
-  .app-shell.jq-game .progress-table h2 { grid-column: 1 / -1; }
-}
-@media (max-width: 760px) {
-  .app-shell.jq-game .progress-hero {
-    grid-template-columns: clamp(7.5rem, 36%, 15rem) minmax(0, 1fr);
-  }
-  .app-shell.jq-game .progress-hero .progress-profile-art { min-height: 13.5rem; }
-  .app-shell.jq-game .progress-hero > div:last-child { padding: 1rem; }
-  .app-shell.jq-game .progress-hero h1 { font-size: 1.85rem; }
-  .app-shell.jq-game .belt-roadmap { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0.4rem 1rem; }
-  .app-shell.jq-game .belt-roadmap div,
-  .app-shell.jq-game .belt-roadmap div.current {
-    grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  .app-shell.jq-game .belt-roadmap button { padding-block: .3rem; }
+  .app-shell.jq-game .combat-bonus .progress-bar {
+    grid-template-columns: auto minmax(2rem, 1fr);
+    gap: .6rem;
     align-items: center;
-    gap: 0.7rem;
-    padding: 0.7rem 0 0.7rem 0.6rem;
-    border-bottom: 1px solid #1a232d;
   }
-  .app-shell.jq-game .belt-roadmap div > span,
-  .app-shell.jq-game .belt-roadmap div.current > span { height: 6px; margin-bottom: 0; }
-  .app-shell.jq-game .belt-roadmap div.current { box-shadow: inset 3px 0 0 #e8c27a; }
-  .app-shell.jq-game .progress-row { grid-template-columns: minmax(0, 1fr) 6.5rem; }
+  .app-shell.jq-game .progress-table { padding-block: .5rem; column-gap: 1rem; }
+  .app-shell.jq-game .progress-row {
+    grid-template-columns: minmax(0, 1fr) 5rem;
+    min-height: 0;
+    padding-block: clamp(.1rem, calc(2vh - 11px), .3rem);
+  }
+}
+@media (min-width: 1250px) and (min-height: 780px) {
+  .app-shell.jq-game .progress-table { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1250px) and (min-height: 900px) {
+  .app-shell.jq-game .progress-hero .progress-profile-art { min-height: min(24vh, 19rem); }
+  .app-shell.jq-game .progress-row strong { font-size: 1.16rem; }
+  .app-shell.jq-game .progress-row small { font-size: .93rem; }
+}
+@media (max-width: 980px) {
+  .app-shell.jq-game .belt-roadmap { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .app-shell.jq-game .progress-row { grid-template-columns: minmax(0, 1fr) 6.5rem; min-height: 3.5rem; }
+}
+@media (max-width: 600px) {
+  .app-shell.jq-game .progress-hero {
+    grid-template-columns: clamp(7.5rem, 34%, 11rem) minmax(0, 1fr);
+  }
+  .app-shell.jq-game .rank-details { padding: .8rem; }
+  .app-shell.jq-game .belt-roadmap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell.jq-game .progress-row { grid-template-columns: minmax(0, 1fr) 5.5rem; }
 }
 
 /* If the studio is unavailable, center the Classic profile without its
