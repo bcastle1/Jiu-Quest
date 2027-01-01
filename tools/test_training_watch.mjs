@@ -29,7 +29,10 @@ async function run(mobile) {
   await page.addInitScript(() => {
     if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
       selectedFighterId: 'test', gusStarterApplied: true,
-      fighters: [{ id: 'test', name: 'Tester', progress: { 'hip-toss': 4, 'double-leg-takedown': 4 } }],
+      fighters: [
+        { id: 'test', name: 'Tester', progress: { 'hip-toss': 4, 'double-leg-takedown': 4 } },
+        { id: 'other', name: 'Other', progress: { 'hip-toss': 5 } },
+      ],
       adminSettings: { music: { enabled: false } },
     }));
   });
@@ -40,14 +43,15 @@ async function run(mobile) {
   const film = page.locator('.training-animation-card .is-study');
   const hip = allMoves.find(move => move.id === 'hip-toss');
   const shot = allMoves.find(move => move.id === 'double-leg-takedown');
+  const row = move => page.locator('.move-row').filter({ has: page.getByText(move.name, { exact: true }) });
+  const mark = move => row(move).getByRole('img', { name: 'Animation watched', exact: true });
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f => f.id === 'test'));
   const screenshot = name => process.env.JIUQUEST_MAP_SCREENSHOTS && page.screenshot({
     path: 'tmp/watch-' + (mobile ? 'phone-' : 'desktop-') + name + '.png',
   });
 
   async function select(move) {
-    if (mobile) await press(button('Browse all techniques'));
-    await press(page.locator('.move-row').filter({ has: page.getByText(move.name, { exact: true }) }));
+    await press(row(move));
     await page.locator('.technique-head').getByText(move.name, { exact: true }).waitFor({ state: 'attached' });
     await film.locator('video').waitFor({ state: 'attached' });
     await page.waitForFunction(() => document.querySelector('.is-study video')?.readyState >= 2
@@ -72,6 +76,7 @@ async function run(mobile) {
 
   await page.goto(address.href, { waitUntil: 'domcontentloaded' });
   await go('Training');
+  if (mobile) await press(button('Browse all techniques'));
   await select(hip);
   // Leave a second of playback. Some browsers restart from zero on the last frame.
   const slider = film.getByRole('slider');
@@ -83,9 +88,11 @@ async function run(mobile) {
   await press(film.getByRole('button', { name: 'Play', exact: true }));
   await film.getByRole('button', { name: 'Replay', exact: true }).waitFor();
   assert.deepEqual((await saved()).watchedTechniques, []);
+  assert.equal(await mark(hip).count(), 0);
   if (mobile) await press(button('Expand test'));
   await fifthRep(hip);
   await dialog.waitFor();
+  assert.equal(await row(hip).locator('.training-watch-mark').count(), 0);
   assert.match(await dialog.innerText(), /Hip Toss/);
   assert.match(await dialog.innerText(), /watch the full video once in Training/i);
   await screenshot('reminder');
@@ -101,24 +108,40 @@ async function run(mobile) {
   await dialog.waitFor({ state: 'detached' });
   await page.getByText('Arena unlocked', { exact: true }).waitFor();
   assert.deepEqual((await saved()).watchedTechniques, [hip.id]);
+  await mark(hip).waitFor();
   await screenshot('unlocked');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await checkArena([hip]);
 
   // A complete viewing before five reps counts without a second viewing.
   await go('Training');
+  if (mobile) await press(button('Browse all techniques'));
+  await mark(hip).waitFor();
+  assert.equal(await mark(shot).count(), 0);
+  await row(shot).getByRole('img', { name: 'Animation not watched', exact: true }).waitFor();
+  await row(shot).scrollIntoViewIfNeeded();
+  await screenshot('list');
   await select(shot);
   await press(film.getByRole('button', { name: 'Play', exact: true }));
   await page.waitForFunction(id => JSON.parse(localStorage.getItem('jiuquest:v1')).fighters
     .find(f => f.id === 'test').watchedTechniques.includes(id), shot.id);
+  await mark(shot).waitFor();
+  assert.equal(await row(shot).locator('.rep-count').innerText(), '4/5');
   await checkArena([hip]);
   await go('Training');
   await fifthRep(shot);
   assert.equal(await dialog.count(), 0);
   await page.getByText('Arena unlocked', { exact: true }).waitFor();
+  const roster = page.getByLabel('Active fighter', { exact: true });
+  await roster.selectOption('other');
+  await row(hip).waitFor();
+  assert.equal(await page.locator('.move-row .training-watch-mark').count(), 0);
+  await roster.selectOption('test');
+  await mark(hip).waitFor();
+  await mark(shot).waitFor();
   await checkArena([hip, shot]);
   assert.deepEqual(errors, []);
-  console.log(mobile ? 'phone' : 'desktop', 'Training playback, seek, reminder, both unlock orders and reload passed');
+  console.log(mobile ? 'phone' : 'desktop', 'Training playback, seek, reminder, both unlock orders, watch marks, reload and fighter switch passed');
   await page.close();
 }
 
