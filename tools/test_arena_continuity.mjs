@@ -92,7 +92,7 @@ async function run(mobile) {
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena' }).click();
   if (mobile) {
-    await press('Standing Start');
+    await press('START');
     await execute('hip-toss');
     await prepare();
     await sample(pose, 'side-control', false);
@@ -105,7 +105,7 @@ async function run(mobile) {
     await openFilm('mount-finish', 'fighter', 'trap-roll-escape');
     assert.match(await outcome.innerText(), /Test wins by submission/);
   } else {
-    await press('Standing Start');
+    await press('START');
     await playToMount(page, false);
     await sample(pose, 'under-mount', false);
     await execute('trap-roll-escape');

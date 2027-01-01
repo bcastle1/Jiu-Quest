@@ -127,7 +127,7 @@
 /* Clip stage chrome: paint only, sizes untouched. */
 .app-shell.jq-game .mat-window { background: #000000; }
 .app-shell.jq-game .unreal-clip-stage { background: #000000; }
-/* Kickers on the stage are neutral: "Standing Start" is the only gold control. Colour only. */
+/* Kickers on the stage are neutral: "START" is the only gold control. Colour only. */
 .app-shell.jq-game .unreal-clip-heading span,
 .app-shell.jq-game .stance-picker-heading span { color: #8797a5; }
 .app-shell.jq-game .unreal-clip-controls button {
@@ -330,6 +330,17 @@
   border-top: 1px solid #222e3a;
   background: #080c12;
 }
+.app-shell.jq-game .combat-actions:has(> .arena-opponent-label) {
+  padding-top: 0.55rem;
+  row-gap: 0.4rem;
+}
+.app-shell.jq-game .arena-opponent-label {
+  flex: 0 0 100%;
+  color: var(--gold-strong);
+  font: 600 0.95rem/1 var(--display);
+  letter-spacing: 0.08em;
+  text-align: left;
+}
 .app-shell.jq-game .combat-actions > select {
   min-width: 0;
 }
@@ -435,7 +446,7 @@
 }
 
 /* Sequence panel and history. */
-.app-shell.jq-game .combat-log { border-left-color: #222e3a; }
+.app-shell.jq-game .combat-log { border-color: #222e3a; }
 .app-shell.jq-game .combat-log p {
   padding: 0.35rem 0 0.35rem 0.8rem;
   border: 0;

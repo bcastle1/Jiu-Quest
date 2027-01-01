@@ -193,7 +193,7 @@ export async function greetingFrames(page, frames, shot, size) {
   await page.clock.install();
   await page.clock.pauseAt(await page.evaluate(()=>Date.now()+250));
   try {
-    await page.getByRole('button',{name:'Standing Start',exact:true}).click();
+    await page.getByRole('button',{name:'START',exact:true}).click();
     const canvas = page.locator('.mat-window [data-kind="moment"] canvas[data-ready="true"]');
     await canvas.waitFor();
     const deadline = Date.now()+30000+last*1000;

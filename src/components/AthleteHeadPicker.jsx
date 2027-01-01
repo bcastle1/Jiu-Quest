@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { ChevronDown } from 'lucide-react';
 import {
   ATHLETE_FACES, ATHLETE_HAIR_COLORS,
   athleteFace, athleteHairsForFace, athleteHeadFields, athleteHeadOf, canUsePresetHair, hasRenderedHair, usesPresetHair,
@@ -11,11 +12,20 @@ import { FACIAL_HAIR_STYLES, selectedFacialHair } from '../unreal/facialHair.js'
 import './AthleteHeadPicker.css';
 
 // A row of buttons with a small picture each: the faces, or the hairstyles.
-function PictureChoice({ label, part, options, value, thumb, onChoose, face }) {
+function PictureChoice({ label, part, options, value, thumb, onChoose, face, children }) {
   const filterId = useId();
   const crown = face && shavedCrownFace(`${face}/shaved`);
+  const selected = options.find(option => option.id === value);
+  const preview = selected && thumb(selected.id);
   return (
-    <div className="athlete-head-group" role="group" aria-label={label} data-part={part}>
+    <details className="athlete-head-section" data-part={part} open>
+      <summary>
+        <span className="athlete-head-label">{label}</span>
+        {preview && <img className="head-choice-preview" src={preview} width="34" height="34" alt=""
+          style={crown && value === 'shaved' ? { filter: `url("#${filterId}")` } : undefined} />}
+        {part === 'hair' && selected && <span className="head-choice-name">{selected.label}</span>}
+        <span className="head-choice-action"><span>Collapse</span><span>Expand</span><ChevronDown size={18} aria-hidden="true" /></span>
+      </summary>
       {crown && <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }} aria-hidden="true">
         <filter id={filterId} x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
           <feImage href={shavedThumbnailField(crown)} x="0" y="0" width="1" height="1" result="map" />
@@ -25,8 +35,7 @@ function PictureChoice({ label, part, options, value, thumb, onChoose, face }) {
           <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="crown" /></feMerge>
         </filter>
       </svg>}
-      <span className="athlete-head-label">{label}</span>
-      <div className="athlete-head-options">
+      <div className="athlete-head-options" role="group" aria-label={label}>
         {options.map((option, index) => {
           const picture = thumb(option.id);
           return (
@@ -46,7 +55,8 @@ function PictureChoice({ label, part, options, value, thumb, onChoose, face }) {
           );
         })}
       </div>
-    </div>
+      {children}
+    </details>
   );
 }
 
@@ -54,9 +64,7 @@ function PictureChoice({ label, part, options, value, thumb, onChoose, face }) {
 // color and beard. The Face row shows each fighter's native portrait. The
 // Hair row previews each cut on the selected face.
 //
-// Where the page is one column the stage has scrolled away by the time these
-// buttons are reached, and the small pictures on them show neither the hair
-// color nor the beard, so a copy of the athlete's head sits beside those two.
+// Use the same portrait as the main stage to preview facial hair and color.
 export default function AthleteHeadPicker({ fighter, belt = 'white', onChange }) {
   const head = athleteHeadOf(fighter);
   const face = athleteFace(head.face);
@@ -84,19 +92,22 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
   // A shaved head without a beard has no hair to color. The color can still be
   // chosen: it is kept and shows as soon as there is hair or a beard.
   const colorUsed = hair !== 'shaved' || (!face.nativeHair && head.beard !== 'none');
+  const preview = (
+    <span className="athlete-head-preview" aria-hidden="true">
+      <UnrealAthlete fighter={fighter} belt={belt} />
+    </span>
+  );
   return (
     <div className="athlete-head-picker">
       {facePicker}
-      <PictureChoice label="Hair" part="hair" face={head.face} options={athleteHairsForFace(face.id)} value={hair} onChoose={choose} thumb={(id) => athleteHairThumb(head.face, id)} />
-      {canUsePresetHair(face) && !authored && (
-        <button type="button" className="secondary-button native-hair-reset" onClick={() => onChange({ athleteHairStyled: false })}>
-          Restore original hairstyle
-        </button>
-      )}
+      <PictureChoice label="Hair" part="hair" face={head.face} options={athleteHairsForFace(face.id)} value={hair} onChoose={choose} thumb={(id) => athleteHairThumb(head.face, id)}>
+        {canUsePresetHair(face) && !authored && (
+          <button type="button" className="secondary-button native-hair-reset" onClick={() => onChange({ athleteHairStyled: false })}>
+            Restore original hairstyle
+          </button>
+        )}
+      </PictureChoice>
       <div className="athlete-head-row">
-        <span className="athlete-head-preview" aria-hidden="true">
-          <UnrealAthlete fighter={fighter} belt={belt} />
-        </span>
         <div className="swatch-row athlete-hair-colors" role="group" aria-label="Hair color" data-part="hairColor">
           <span>Hair Color</span>
           <div>
@@ -123,7 +134,7 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
           )}
           {!colorUsed && <small id={noteId}>{face.nativeHair ? 'Shows once you add hair.' : 'Shows once you add hair or a beard.'}</small>}
         </div>
-        {!hasFeminineBody(face.id) && <div className="athlete-head-group athlete-beards" role="group" aria-label="Facial hair" data-part="beard">
+        {hasFeminineBody(face.id) ? preview : <div className="athlete-head-group athlete-beards" role="group" aria-label="Facial hair" data-part="beard">
           <span className="athlete-head-label">Facial hair</span>
           <div className="athlete-head-options text-only">
             {beardChoices.map((beard) => (
@@ -139,6 +150,7 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
               </button>
             ))}
           </div>
+          {preview}
         </div>}
       </div>
     </div>

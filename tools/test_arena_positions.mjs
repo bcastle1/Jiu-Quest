@@ -194,7 +194,7 @@ async function checkPositions(browser, mobile) {
     assert.equal(await outcome.getAttribute('data-end-position'), end);
   }
   await go('Arena');
-  await press(button('Standing Start'));
+  await press(button('START'));
   assert.equal(await choice(toss.id).count(), 0);
   await play(move('rear-takedown'), 'standing');
   await press(button('Prepare Next Action'));

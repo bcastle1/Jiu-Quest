@@ -448,7 +448,7 @@ try {
   }
   checks.push(`All ${blueMoves.length} blue-belt techniques render the expected steps, numbering and emphasis. All ${groups.length} starting positions and shuffled sequences match.`);
   await page.getByRole('button', { name: 'Arena', exact: true }).click();
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.locator('button[data-move-id="arena-sit-guard"]').click();
   assert.equal(await page.locator('.arena-outcome').getAttribute('data-end-position'), 'open-guard-bottom');
   page.once('dialog', dialog => dialog.accept());
@@ -459,7 +459,7 @@ try {
   const arenaModes = page.getByRole('group', { name: 'Arena mode', exact: true });
   await arenaModes.getByRole('button', { name: 'Easy 30s', exact: true, pressed: true }).waitFor();
   await arenaModes.getByRole('button', { name: 'Traditional 20s', exact: true }).click();
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.locator('button[data-move-id="hip-toss"]').click();
   const sequenceParagraphs = page.getByRole('list', { name: 'Hip Toss step order' }).locator('.order-card > p');
   const beforeSwap = await sequenceParagraphs.allTextContents();

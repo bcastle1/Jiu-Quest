@@ -42,7 +42,7 @@ function rivalChoices(npc, position, opposingMove, arenaMoves = allMoves) {
 // white: BELTS.indexOf gives -1.
 const RIVAL_BELTS = Object.freeze([...BELTS, undefined]);
 
-// Every Arena state reachable from Standing Start, and what happens in
+// Every Arena state reachable from START, and what happens in
 // each. The player chooses any curriculum technique the Arena offers from the
 // player's position. The rival answers with any technique npcResponses can
 // return, for any rival belt. Either side may win, the player only when the
@@ -148,8 +148,8 @@ test('Training and Arena request technique clips using the actual performer', ()
   assert.match(arenaView, /const clipPlayback = resolveArenaClipPlayback\(combat\.result\);/);
 });
 
-test('Standing Start, Restart match and Open Arena all start on the feet', () => {
-  assert.match(arenaView, /onClick=\{begin\}><Play size=\{15\} \/>Standing Start<\/button>/);
+test('START, Restart match and Open Arena all start on the feet', () => {
+  assert.match(arenaView, /onClick=\{begin\}><Play size=\{15\} \/>START<\/button>/);
   assert.doesNotMatch(arenaView, /Kneeling Start|Position Start|Your starting position|startPosition/);
   assert.doesNotMatch(app, /startPose|startPosition|label="Start Position"/);
   // New starts use the latest rival shown in the preview. A running match keeps its opponent.

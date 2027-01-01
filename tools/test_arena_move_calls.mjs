@@ -196,7 +196,7 @@ async function run(mobile, strongRival = false) {
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await menu('Arena');
-  await press('Standing Start');
+  await press('START');
   await page.waitForFunction(() => window.arenaCalls[0]?.audible);
   await checkCalls();
   if (strongRival) {

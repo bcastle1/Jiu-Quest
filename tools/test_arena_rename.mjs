@@ -107,7 +107,7 @@ async function run(mobile) {
   }
   await page.goto(address.href, { waitUntil: 'domcontentloaded' });
   await go('Arena');
-  await press(button('Standing Start'));
+  await press(button('START'));
   assert.equal(await history.first().textContent(), intro(initial));
   await execute(toss);
   await press(button('Prepare Next Action'));

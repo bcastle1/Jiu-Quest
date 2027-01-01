@@ -510,7 +510,7 @@ async function opponentArena(base, unity, layout, fallback = false) {
   page.on('dialog', (dialog) => dialog.accept());
   const headlines = [];
   for (let attempt = 1; attempt <= 150; attempt += 1) {
-    const startButton = page.getByRole('button', { name: 'Standing Start', exact: true });
+    const startButton = page.getByRole('button', { name: 'START', exact: true });
     if (await startButton.isVisible()) {
       await startButton.click();
     } else await page.locator('.arena-page-heading').getByRole('button', { name: 'Restart match' }).click();

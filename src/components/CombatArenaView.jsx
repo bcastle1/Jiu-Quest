@@ -328,7 +328,7 @@ export default function CombatArenaView({
       result: null,
       greeting: false,
       resultView: null,
-      log: [`${nextNpc.name} selected. Press Standing Start to begin.`],
+      log: [`${nextNpc.name} selected. Press START to begin.`],
     }));
     announce(`${nextNpc.name} selected. Ready for a new match.`);
   };
@@ -532,10 +532,11 @@ export default function CombatArenaView({
           <div className="combat-actions">
             {canStart ? (
               <>
-                <select aria-label="Choose opponent" aria-describedby="arena-points" value={nextOpponent.id} onChange={changeOpponent}>
+                <label className="arena-opponent-label" htmlFor="arena-opponent">OPPONENT</label>
+                <select id="arena-opponent" aria-label="Choose opponent" aria-describedby="arena-points" value={nextOpponent.id} onChange={changeOpponent}>
                   {npcs.map((npc) => <option key={npc.id} value={npc.id}>{npc.name} · {beltLabels[npc.belt] ?? npc.belt}</option>)}
                 </select>
-                <button type="button" className="primary-button" disabled={!canStartMatch} onClick={begin}><Play size={15} />Standing Start</button>
+                <button type="button" className="primary-button" disabled={!canStartMatch} onClick={begin}><Play size={15} />START</button>
               </>
             ) : isOrdering ? (
               <>
@@ -617,7 +618,13 @@ export default function CombatArenaView({
           </div>}
         </aside>
 
-        <div className="panel sequence-panel" aria-label="Technique sequence and exchange history">
+        <div className="panel sequence-panel" aria-label="Exchange history and technique sequence">
+          <div className="combat-log" role="log" aria-label="Exchange history" aria-live="polite" aria-relevant="additions">
+            <h3>Exchange history</h3>
+            {(combat.log ?? []).map((line, index) => <p key={`${line}-${index}`}>{line}</p>)}
+            {!combat.log?.length && <p className="combat-log-empty">Your exchanges will appear here when the match begins.</p>}
+          </div>
+
           {selectedMove && isOrdering ? (
             <>
               <div className="section-heading" ref={orderRef} tabIndex={-1}>
@@ -657,12 +664,6 @@ export default function CombatArenaView({
               <p>{unlockedMoves.length ? `Choose a technique to start the ${arenaSeconds[arenaMode]}-second timer. Put the steps in order before time runs out.` : nextStep}</p>
             </div>
           )}
-
-          <div className="combat-log" role="log" aria-label="Exchange history" aria-live="polite" aria-relevant="additions">
-            <h3>Exchange history</h3>
-            {(combat.log ?? []).map((line, index) => <p key={`${line}-${index}`}>{line}</p>)}
-            {!combat.log?.length && <p className="combat-log-empty">Your exchanges will appear here when the match begins.</p>}
-          </div>
         </div>
       </section>
     </>

@@ -1409,24 +1409,6 @@ function Dashboard({
             </div>
           </div>
         </div>
-        <div className="mode-cards">
-          <button type="button" className="mode-card skill" onClick={() => setView("training")}>
-            <span className="mode-mark"><Dumbbell size={22} aria-hidden="true" /><span className="mode-mark-number">01</span></span>
-            <span>
-              <strong>Skill Development</strong>
-              <small>Run structured reps</small>
-            </span>
-            <ChevronRight size={28} />
-          </button>
-          <button type="button" className="mode-card combat" onClick={() => setView("combat")}>
-            <span className="mode-mark fist"><Swords size={22} aria-hidden="true" /><span className="mode-mark-number">02</span></span>
-            <span>
-              <strong>Ground Combat</strong>
-              <small>Test scenario decisions</small>
-            </span>
-            <ChevronRight size={28} />
-          </button>
-        </div>
         {account.enabled && <Leaderboard key={account.profileRevision} token={account.token} fighters={fighters}
           username={account.user?.username} syncStatus={account.queue?.version} version={settingsVersion} />}
         <div className="showcase-strip" aria-label="Example JiuQuest fighter styles">
@@ -2461,7 +2443,7 @@ function createCombatState(npc) {
     // kept with the match, so it is still the player's choice after a visit to
     // another screen, and like the rest of the match it is never saved.
     resultView: null,
-    log: ["Choose an opponent and press Standing Start to begin your match."],
+    log: ["Choose an opponent and press START to begin your match."],
   };
 }
 

@@ -229,8 +229,8 @@ try {
     const partBox = await box(stage().locator(part));
     assert.ok(partBox.x >= pictureBox.x - 1 && partBox.right <= pictureBox.right + 1 && partBox.y >= pictureBox.y - 1 && partBox.bottom <= pictureBox.bottom + 1, `${part} sits on the picture`);
   }
-  const start = await box(page.getByRole('button', { name: 'Standing Start', exact: true }));
-  assert.ok(start.bottom <= 900, `Standing Start is visible without scrolling (${Math.round(start.bottom)})`);
+  const start = await box(page.getByRole('button', { name: 'START', exact: true }));
+  assert.ok(start.bottom <= 900, `START is visible without scrolling (${Math.round(start.bottom)})`);
   layouts.push({ viewport: page.viewportSize(), stage: stageBox, picture: pictureBox, standingStartBottom: start.bottom });
   await capture('desktop-arena-side');
 
@@ -260,7 +260,7 @@ try {
   await page.goto(`${base}/?engine=snapshot&stancePlayer=legacy`);
   await nav('Arena');
   await playing(SIDE, 'position snapshots renderer');
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   // A match that starts on the feet opens with the published match greeting in the stance
   // clip's place (tools/test_match_moments.mjs checks it). The player watches it to its end,
   // and the stance clip is back, playing as before.
@@ -282,7 +282,7 @@ try {
   await nav('Arena');
   await stage().waitFor();
   assert.equal(await page.locator('.combat-actions button').count(), 1);
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   await greeting.waitFor();
   checks.push('A fresh match opens with a standing greeting. The stance stays through the first sequence, then gives way to the settled position.');
   await match.close();
@@ -308,7 +308,7 @@ try {
   await page.locator('.mat-window .grappling-snapshot-stage').waitFor();
   assert.equal(await stage().count(), 0, 'a clip that cannot load gives way to the usual picture');
   assert.match(await page.locator('.snapshot-position').innerText(), /Standing/);
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   assert.equal(await page.locator('.combat-moves .combat-group button:not([disabled])').count() > 0, true, 'the match still starts');
   const retry = page.getByRole('button',{name:'Retry stance animation',exact:true});
   await retry.waitFor();

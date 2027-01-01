@@ -147,54 +147,7 @@
   font-weight: 600 !important;
   letter-spacing: 0.1em !important;
 }
-
-/* Mode select: the screen's two actions. */
-.app-shell.jq-game .mode-card {
-  min-height: 5.6rem;
-  padding: 0.9rem 1.1rem;
-  border: 1px solid #2c3a48;
-  border-radius: 12px 3px 12px 3px;
-  background: #0d131a;
-  box-shadow: none;
-  backdrop-filter: none;
-  color: #f2f5f8;
-}
-.app-shell.jq-game .mode-card.skill { --accent: #ffcb68; --light: #fff0b2; --tint: #633c0b; }
-.app-shell.jq-game .mode-card.combat { --accent: #ff5362; --light: #ffaca1; --tint: #711829; }
-.app-shell.jq-game .mode-card:is(.skill, .combat) {
-  border-color: color-mix(in srgb, var(--accent) 70%, #111925);
-  background:
-    linear-gradient(108deg, transparent 78%, #ffffff0a 78.4% 81%, transparent 81.4% 83%, #ffffff08 83.4% 86%, transparent 86.4%),
-    linear-gradient(112deg, transparent, #0a0e16eb 76%),
-    var(--jq-waves), var(--tint);
-  box-shadow: inset 3px 0 var(--accent), var(--jq-raised);
-}
-.app-shell.jq-game .mode-card:is(.skill, .combat) > svg { color: var(--light); }
-@media (hover: hover) and (pointer: fine) {
-  .app-shell.jq-game .mode-card:is(.skill, .combat):hover {
-    border-color: var(--light);
-    box-shadow: inset 3px 0 var(--light), 0 5px 22px color-mix(in srgb, var(--accent) 20%, transparent);
-  }
-}
-.app-shell.jq-game .mode-card strong {
-  font-size: 1.7rem;
-  font-style: italic;
-  letter-spacing: 0.02em !important;
-  line-height: 1;
-}
-.app-shell.jq-game .mode-card small { color: #c9d3df; font-size: 0.93rem; }
-.app-shell.jq-game .mode-card > svg { color: #8797a5; }
-.app-shell.jq-game .mode-card:hover > svg { color: #f6d999; }
-.app-shell.jq-game .mode-card .mode-mark {
-  border: 0;
-  border-radius: var(--jq-r-chip);
-  background: linear-gradient(150deg, var(--light), var(--accent) 75%);
-  box-shadow: inset 0 1px 0 #ffffff70, 0 3px 9px #0003;
-  color: #180f0b;
-}
 /* The mark is an icon (M24). The old list number stays in the DOM and is hidden here. */
-.app-shell.jq-game .mode-mark .mode-mark-number { display: none; }
-.app-shell.jq-game .mode-mark svg { width: 1.5rem; height: 1.5rem; }
 /* Carry each illustration's palette into its frame. */
 .app-shell.jq-game .showcase-card:nth-child(1) { --foil: #fa835e; }
 .app-shell.jq-game .showcase-card:nth-child(2) { --foil: #c687ff; }
@@ -399,7 +352,7 @@
   .app-shell.jq-game .hero-metrics small { text-wrap: balance; }
 
   .app-shell.jq-game .hero-stage.has-athlete {
-    /* Reserve space for the modes, first standing and fixed tab bar. */
+    /* Reserve space for the leaderboard and fixed tab bar. */
     --portrait-height: min(56.25cqw, clamp(8rem, 100svh - 47rem, 16rem));
     min-height: 0;
   }
@@ -451,21 +404,6 @@
   .app-shell.jq-game .rank-card h2 { font-size: 1.6rem; }
 }
 @media (max-width: 520px) {
-  .app-shell.jq-game .mode-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .app-shell.jq-game .mode-card.skill,
-  .app-shell.jq-game .mode-card.combat {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-    gap: 0.5rem;
-    min-height: 6.6rem;
-    padding: 0.8rem;
-  }
-  .app-shell.jq-game .mode-card.skill > svg,
-  .app-shell.jq-game .mode-card.combat > svg { display: none; }
-  .app-shell.jq-game .mode-card.skill .mode-mark,
-  .app-shell.jq-game .mode-card.combat .mode-mark { width: 2.2rem; height: 2.2rem; }
-  .app-shell.jq-game .mode-card strong { font-size: 1.3rem; overflow-wrap: normal; }
-  /* The sentence repeats what the two mode tiles say and costs about 65px. */
   .app-shell.jq-game .hero-content p { display: none; }
 }
 
@@ -480,10 +418,6 @@
   .app-shell.jq-game .hero-content .dashboard-kicker { font-size: min(3.6cqw, .9rem); }
   .app-shell.jq-game .dashboard-kicker:has(bdi) { max-width: 58%; }
   .app-shell.jq-game .hero-content p { display: none; }
-  @media (max-width: 520px) {
-    .app-shell.jq-game .mode-card .mode-mark { display: none; }
-    .app-shell.jq-game .mode-card:is(.skill, .combat) { min-height: 0; align-content: center; }
-  }
 }
 
 /* ---- Lead fixes after the build (not in the design spec) ---- */

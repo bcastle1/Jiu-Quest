@@ -399,7 +399,7 @@ async function stillShown(base) {
   assert.match(await stage.locator('.snapshot-position').innerText(), /General reference · exact setup not pictured$/);
   await page.reload();
   await nav('Arena');
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.locator('.combat-moves .combat-group').first().locator('button:not([disabled])').first().click();
   await page.locator('.sequence-panel .order-stack').waitFor();
   await page.getByRole('button', { name: 'Submit sequence', exact: true }).click();
@@ -502,7 +502,7 @@ async function stillHeldBack(base) {
   assert.match(await stage.locator('.snapshot-position').innerText(), /General reference · exact setup not pictured$/);
   await page.reload();
   await nav('Arena');
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.locator('.combat-moves .combat-group').first().locator('button:not([disabled])').first().click();
   await page.locator('.sequence-panel .order-stack').waitFor();
   await page.getByRole('button', { name: 'Submit sequence', exact: true }).click();

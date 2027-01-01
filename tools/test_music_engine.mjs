@@ -356,7 +356,7 @@ async function soundtrackFollowsTheScreens() {
   voices = await started(5, 'the Arena song starts');
   assertVoice(voices[4], SONGS['time-crunch'], 1, clocks, 'Arena: Time Crunch, low');
   await shows('Time Crunch', 'the Arena');
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.waitForTimeout(350);
   assert.equal((await sources()).length, 5, 'starting a match does not touch the Arena song');
 

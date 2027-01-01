@@ -113,6 +113,33 @@ const colorChoice = (label) => group('Hair color').getByRole('button', { name: `
 const swatch = (label, color) => page.getByRole('button', { name: `${label}: ${color}`, exact: true });
 const savedState = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORAGE_KEY);
 const pressed = async (name) => group(name).locator('button[aria-pressed="true"]').evaluateAll((buttons) => buttons.map((button) => button.dataset.option));
+async function checkColorRows() {
+  const rows = await page.locator('.builder-panel .swatch-row').evaluateAll(groups => groups.map(group => {
+    const label = group.querySelector('span').getBoundingClientRect();
+    const dots = [...group.querySelectorAll(':scope > div > button')].map(button => button.getBoundingClientRect());
+    return {
+      label: group.getAttribute('aria-label'),
+      start: dots[0].left,
+      aligned: dots.every(dot => Math.abs(dot.top + dot.height / 2 - label.top - label.height / 2) < 1),
+    };
+  }));
+  assert.deepEqual(rows.map(row => row.label), ['Hair color', 'Skin Tone', 'Gi Jacket', 'Gi Pants']);
+  assert.ok(rows[0].aligned, 'all four hair colors sit beside the Hair Color label');
+  assert.ok(rows.every(row => Math.abs(row.start - rows[0].start) < 1), 'hair, skin and gi colors start in the same column');
+}
+async function facialHairPreview() {
+  const preview = page.locator('.athlete-beards .athlete-head-preview');
+  await preview.waitFor();
+  const placement = await preview.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const section = element.closest('.athlete-beards').getBoundingClientRect();
+    return { right: section.right - box.right, bottom: section.bottom - box.bottom, width: box.width, height: box.height };
+  });
+  assert.ok(placement.width >= 70 && Math.abs(placement.width - placement.height) < 1 &&
+    [placement.right, placement.bottom].every(gap => gap >= -1 && gap <= 2),
+    `the square face preview sits at the bottom right of Facial hair (${JSON.stringify(placement)})`);
+  return preview;
+}
 const near = (a, b, tolerance) => a.every((value, index) => Math.abs(value - b[index]) <= tolerance);
 const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
 
@@ -411,6 +438,7 @@ try {
   await nav('Profile');
   await page.getByRole('heading', { level: 1, name: 'Fighter Creator', exact: true }).waitFor();
   await athleteShows(stageFigure(), PUBLISHED_KEY);
+  await checkColorRows();
   const note = await page.locator('.fighter-look-note').innerText();
   assert.match(note, /face, hair and beard/);
   assert.match(note, /standing animations in Training and the Arena use this look and your gi colors/i);
@@ -425,7 +453,7 @@ try {
   const pickerDescriptions = await page.locator('.athlete-head-picker [aria-description], .athlete-head-picker [title], .athlete-head-picker img[alt]')
     .evaluateAll(elements => elements.map(el => [el.getAttribute('aria-description'), el.title, el.getAttribute('alt')].join(' ')).join(' '));
   assert.doesNotMatch(pickerDescriptions, sourceNames);
-  assert.equal(await page.locator('.athlete-head-preview').isVisible(), false, 'beside the stage the picker needs no second head');
+  await athleteShows((await facialHairPreview()).locator('.unreal-athlete'), PUBLISHED_KEY);
   assert.deepEqual(await group('Face').getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.dataset.option)), ATHLETE_FACES.map((option) => option.id));
   assert.deepEqual(await hairOptions(), sharedHair.map(hair => hair.id));
   assert.deepEqual(await group('Hair color').getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.dataset.option)), ATHLETE_HAIR_COLORS.map((option) => option.id));
@@ -463,8 +491,9 @@ try {
   // change the rendered jaw on his own face and survive a saved-profile reload.
   await faceChoice('aoi').click();
   await swatch('Skin Tone', 'Deep').click();
-  const composite = () => stageFigure().locator('canvas.athlete-front-appearance[data-ready="true"]');
-  const jawPixels = () => composite().evaluate(async canvas => {
+  const beardPreview = await facialHairPreview();
+  const composite = (figure = stageFigure()) => figure.locator('canvas.athlete-front-appearance[data-ready="true"]');
+  const jawPixels = figure => composite(figure).evaluate(async canvas => {
     const jaw = canvas.getContext('2d').getImageData(365, 176, 136, 110);
     return new Uint8Array(await crypto.subtle.digest('SHA-256', jaw.data)).join(',');
   });
@@ -473,7 +502,9 @@ try {
   const jaws = new Set();
   for (const style of FACIAL_HAIR_STYLES) {
     await choice('Facial hair', style.label).click();
-    jaws.add(await jawPixels());
+    const jaw = await jawPixels();
+    assert.equal(await jawPixels(beardPreview), jaw, `the face preview matches the fighter's jaw for ${style.label}`);
+    jaws.add(jaw);
   }
   assert.equal(jaws.size, FACIAL_HAIR_STYLES.length, 'every style changes the photographed jaw');
   await page.reload();
@@ -717,13 +748,13 @@ try {
   assert.equal(await scoreboard.locator('.snapshot-kit').count(), 0);
   await scoreboard.scrollIntoViewIfNeeded();
   await capture('desktop-arena-scoreboard', { fullPage: false });
-  await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).click();
   const stance = page.locator('.mat-window ' + stanceStage);
   await canvasFrame(page, '.mat-window', 'side', 0);
   assert.equal(await stance.getByRole('button', { name: 'Play', exact: true }).count(), 1);
   assert.equal(await page.locator('.mat-window video, .mat-window .grappling-snapshot-stage').count(), 0);
   assert.equal(await page.getByRole('button', { name: /^(Your fighters|Stance animation)$/ }).count(), 0);
-  checks.push('Standing Start shows the personalized stance without a view switch. Reduced motion keeps the first frame ready to play.');
+  checks.push('START shows the personalized stance without a view switch. Reduced motion keeps the first frame ready to play.');
   await desktop.close();
 
   // A normal visit on a phone, using a haircut saved before this standing update.
@@ -748,7 +779,7 @@ try {
   assert.equal(await rivalBelt.evaluate((layer) => getComputedStyle(layer).backgroundColor), rgb(beltColors.blue));
   await nav('Arena');
   async function mobileOpening() {
-    await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+    await page.getByRole('button', { name: 'START', exact: true }).click();
     await page.locator('.mat-window [data-move="match_greeting"]').getByRole('button', { name: 'Skip', exact: true }).click();
     await waitForMovingStance(page, { moveId: 'standing_stance', camera: 'side' });
     return canvasFrame(page, '.mat-window', 'side', 0);
@@ -823,7 +854,7 @@ try {
       await nav('Arena');
       const [player] = (await savedState()).fighters;
       assert.deepEqual([player.id, player.look, player.athleteFace], [oldPlayer.id, 'unreal', 'tuya']);
-      await page.getByRole('button', { name: 'Standing Start', exact: true }).click();
+      await page.getByRole('button', { name: 'START', exact: true }).click();
       const image = await canvasFrame(page, '.mat-window', 'side', 0);
       assert.equal(await page.locator('.mat-window video').count(), 0);
       return image;
@@ -1022,7 +1053,7 @@ try {
     await athleteShows(stageFigure(), 'dean/skin-fade/brown/none');
     const picker = page.locator('.athlete-head-picker');
     await picker.scrollIntoViewIfNeeded();
-    const buttons = await picker.getByRole('button').evaluateAll((all) => all.map((button) => { const box = button.getBoundingClientRect(); return { option: button.dataset.option, width: box.width, height: box.height, right: box.right, left: box.left }; }));
+    const buttons = await picker.locator('button[data-option]').evaluateAll((all) => all.map((button) => { const box = button.getBoundingClientRect(); return { option: button.dataset.option, width: box.width, height: box.height, right: box.right, left: box.left }; }));
     assert.equal(buttons.length, ATHLETE_FACES.length + sharedHair.length + ATHLETE_HAIR_COLORS.length + FACIAL_HAIR_STYLES.length);
     for (const button of buttons) {
       assert.ok(button.height >= 44 && button.width >= 44, `${button.option} is easy to tap (${Math.round(button.width)} by ${Math.round(button.height)})`);
@@ -1037,8 +1068,23 @@ try {
     await colorChoice('Brown').tap();
     await choice('Hair', 'Coil buzz cut').tap();
     await athleteShows(stageFigure(), 'dean/coil-buzz/brown/none');
-    // The stage is out of sight by here: a copy of the head sits with hair color and beard, and follows a tap.
-    const preview = page.locator('.athlete-head-preview');
+    const faceSummary = picker.locator('.athlete-head-section[data-part="face"] > summary');
+    const hairSummary = picker.locator('.athlete-head-section[data-part="hair"] > summary');
+    const grids = async () => Promise.all(['face', 'hair'].map(part =>
+      picker.locator(`.athlete-head-section[data-part="${part}"] .athlete-head-options`).isVisible()));
+    assert.deepEqual(await grids(), [true, true], 'both picture grids start open');
+    await faceSummary.tap();
+    assert.deepEqual(await grids(), [false, true], 'closing Face leaves Hair open');
+    await hairSummary.tap();
+    assert.deepEqual(await grids(), [false, false], 'both grids can be minimized together');
+    await faceSummary.tap();
+    assert.deepEqual(await grids(), [true, false], 'opening Face leaves Hair closed');
+    await hairSummary.tap();
+    assert.deepEqual(await grids(), [true, true]);
+    assert.deepEqual([await pressed('Face'), await pressed('Hair')], [['dean'], ['coil-buzz']],
+      'opening and closing the picture grids keeps the chosen face and haircut');
+    // The face preview stays with the facial hair options as the player changes styles.
+    const preview = await facialHairPreview();
     await preview.scrollIntoViewIfNeeded();
     assert.equal(await preview.isVisible(), true);
     await athleteShows(preview.locator('.unreal-athlete'), 'dean/coil-buzz/brown/none');
@@ -1048,9 +1094,7 @@ try {
     await athleteShows(preview.locator('.unreal-athlete'), 'dean/coil-buzz/blond/stubble');
     const previewBox = await preview.boundingBox();
     assert.ok(previewBox.width >= 70 && Math.abs(previewBox.width - previewBox.height) < 1 && previewBox.x >= 0 && previewBox.x + previewBox.width <= viewport.width, `the head preview is a square on screen (${JSON.stringify(previewBox)})`);
-    // the four hair colors keep one line
-    const colorTops = await group('Hair color').getByRole('button').evaluateAll((all) => all.map((button) => Math.round(button.getBoundingClientRect().top)));
-    assert.equal(new Set(colorTops).size, 1, `the hair colors are on one line (${colorTops})`);
+    await checkColorRows();
     // the small copy beside the gi swatches shows the same head
     const copy = page.locator('.gi-colors-athlete');
     await copy.scrollIntoViewIfNeeded();
@@ -1078,6 +1122,7 @@ try {
     await capture(`phone-${viewport.width}-arena`, { fullPage: false });
     await phone.close();
   }
+  checks.push('At 390 and 320 pixels the Face and Hair sections open and close independently and retain the selected pictures.');
   checks.push('At 390 and 320 pixels every head button is at least 44 pixels each way and on screen, a tap changes the athlete and the head preview beside hair color and beard, the hair colors keep one line, the Arena scoreboard shows the portrait above the name, and nothing scrolls sideways.');
 
   // ---- Windows between a phone and a desktop ----
@@ -1088,8 +1133,7 @@ try {
     await page.goto(`${base}/?engine=snapshot`);
     await nav('Profile');
     await athleteShows(stageFigure(), 'dean/skin-fade/brown/stubble');
-    const tops = await group('Hair color').getByRole('button').evaluateAll((all) => all.map((button) => Math.round(button.getBoundingClientRect().top)));
-    assert.equal(new Set(tops).size, 1, `at ${width} pixels the hair colors are on one line (${tops})`);
+    await checkColorRows();
     const beardLines = await group('Facial hair').locator('button strong').evaluateAll((all) => all.map((label) => Math.round(label.getBoundingClientRect().height / parseFloat(getComputedStyle(label).lineHeight))));
     assert.deepEqual(beardLines, FACIAL_HAIR_STYLES.map(() => 1), 'each beard name is on one line');
     await nav('Arena');
