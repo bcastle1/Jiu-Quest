@@ -11,6 +11,8 @@ import crowns from '../src/unreal/profileCrowns.json' with { type: 'json' };
 import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import groomTones from '../src/unreal/profileGroomTones.json' with { type: 'json' };
 import nativeTakes from '../src/unreal/profileNative.json' with { type: 'json' };
+import { shadeProfileHair } from '../src/unreal/profileHair.js';
+import hairTones from '../src/unreal/profileHairTones.json' with { type: 'json' };
 import { profileAsset } from '../src/unreal/profileMedia.js';
 import { capturedCamera, sheetFor, studioLook, matchesProfileTake } from '../src/unreal/profileTake.js';
 
@@ -202,4 +204,29 @@ test('Pages streams full-resolution layers from its own commit and keeps level c
   for (const path of ['cameron/20-015.webp', 'cloth/0-035.webp']) {
     assert.equal(profileAsset(path, sha), '/assets/profile-orbit/' + path);
   }
+});
+
+test('interchangeable hair retains the original hue and coverage without dye', () => {
+  const pixel = new Uint8ClampedArray([170, 128, 72, 157, 123, 111, 86, 0]);
+  shadeProfileHair(pixel, [0, 9, 60], null);
+  assert.deepEqual([...pixel], [105, 56, 16, 157, 123, 111, 86, 0]);
+});
+
+test('each transferable cut uses the original portrait palette, including detail in deep shadow', () => {
+  for (const [cut, { knots }] of Object.entries(groomTones)) {
+    const bytes = knots.map(x => Math.round(255 * (x / 255) ** (1 / 2.2)));
+    for (const [color, ramp] of Object.entries(hairTones)) {
+      const pixels = new Uint8ClampedArray(bytes.flatMap(v => [v, v, v, 223]));
+      shadeProfileHair(pixels, knots, color);
+      for (let j = 0; j < 3; j++) {
+        assert.equal(pixels[j * 4 + 3], 223);
+        for (let c = 0; c < 3; c++) {
+          assert.ok(Math.abs(pixels[j * 4 + c] - ramp[j][c]) <= 6, cut + ' ' + color);
+        }
+      }
+    }
+  }
+  const dim = new Uint8ClampedArray([8, 8, 8, 255, 11, 11, 11, 255]);
+  shadeProfileHair(dim, groomTones['360-waves'].knots, 'blond');
+  assert.ok(dim[0] < dim[4], 'subpixel shadow levels survive transfer to light hair');
 });
