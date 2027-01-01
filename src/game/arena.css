@@ -744,6 +744,9 @@
   }
   .app-shell.jq-game .combat-grid[data-phase="result"] .mat-window { --picture: max(9rem, var(--room) - 26rem); }
   .app-shell.jq-game .combat-grid[data-phase="finished"] .mat-window { --picture: max(10rem, var(--room) - 34rem); }
+  .app-shell.jq-game .combat-grid[data-phase="finished"] .arena-outcome > span {
+    font-size: clamp(1.4rem, 1.8vw, 1.75rem);
+  }
   .app-shell.jq-game .combat-grid[data-phase="ordering"] .combat-actions { flex-wrap: nowrap; align-items: center; }
   .app-shell.jq-game .combat-grid[data-phase="ordering"] .combat-actions .clock-pill { width: auto; }
   .app-shell.jq-game .combat-grid .mat-window .unreal-clip-viewport {
