@@ -10,6 +10,7 @@
 // with the page, once. It checks the page. It never types into the Admin
 // access field, and it does not run Unity, Unreal or any stream.
 import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
+import { chooseOpponent } from './arena_opponent.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -346,7 +347,7 @@ async function arenaByKeyboard() {
   save.fighters.find(f => f.id === save.selectedFighterId).watchedTechniques = ['hip-toss'];
   await page.addInitScript(saved => localStorage.setItem('jiuquest:v1', JSON.stringify(saved)), save);
   await openArena();
-  await page.getByLabel('Choose opponent', { exact: true }).selectOption('npc-dante');
+  await chooseOpponent(page, 'npc-dante');
   const standing = startButton('START');
   await standing.focus();
   const atStart = await arenaView();

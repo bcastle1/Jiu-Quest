@@ -312,7 +312,7 @@ try {
   await page.reload();
   await nav('Arena');
   await stage().waitFor();
-  assert.equal(await page.locator('.combat-actions button').count(), 1);
+  assert.equal(await page.locator('.combat-actions').getByRole('button').count(), 1);
   await page.getByRole('button', { name: 'START', exact: true }).click();
   await greeting.waitFor();
   checks.push('A fresh match opens with a standing greeting. The stance stays through the first sequence, then gives way to the settled position.');

@@ -2,10 +2,16 @@ import { useEffect, useState } from 'react';
 import { UNREAL_STANCES } from '../unreal/stances.js';
 import { studyLook } from '../unreal/studyCast.js';
 
+// Keep a small number of finished rival pictures for reopening the menu.
+// Each mounted card owns and revokes its own URL.
+const recentRivals = new Map();
+let rivalQueue = Promise.resolve();
+
 // Profile, Arena and Admin use the same appearance key. Changing stance reuses
 // the five stills, while changing the wardrobe cancels the previous render.
-export function useStancePortraits(fighter, rank, side = 'fighter') {
+export function useStancePortraits(fighter, rank, side = 'fighter', onlyId) {
   const look = fighter && studyLook(fighter, side, rank);
+  const key = onlyId ? `${look}:${onlyId}` : look;
   const [ready, setReady] = useState(null);
   useEffect(() => {
     setReady(null);
@@ -13,27 +19,43 @@ export function useStancePortraits(fighter, rank, side = 'fighter') {
     const controller = new AbortController();
     const { signal } = controller;
     const pictures = {};
-    const timer = setTimeout(async () => {
+    function show(frames) {
+      for (const { stance, id } of UNREAL_STANCES) {
+        if (frames[id]) pictures[stance] = URL.createObjectURL(frames[id]);
+      }
+      setReady({ key, pictures });
+    }
+    async function render() {
       try {
+        if (signal.aborted) return;
+        if (onlyId && recentRivals.has(key)) return show(recentRivals.get(key));
         const { renderStancePortraits } = await import('../unreal/studyPlayer.js');
         if (signal.aborted) return;
-        const frames = await renderStancePortraits(look, signal);
+        const frames = await renderStancePortraits(look, signal, onlyId);
         if (signal.aborted) return;
-        for (const { stance, id } of UNREAL_STANCES) {
-          pictures[stance] = URL.createObjectURL(frames[id]);
+        if (onlyId) {
+          recentRivals.set(key, frames);
+          if (recentRivals.size > 16) recentRivals.delete(recentRivals.keys().next().value);
         }
-        setReady({ look, pictures });
+        show(frames);
       } catch {
         // The ranked stance artwork stays usable without the 3D assets or GPU.
       } finally {
         controller.abort();
       }
+    }
+    let timer;
+    if (onlyId && recentRivals.has(key)) show(recentRivals.get(key));
+    else timer = setTimeout(() => {
+      // Leave GPU contexts available for the active match on phones.
+      if (onlyId) rivalQueue = rivalQueue.then(render);
+      else render();
     }, 120);
     return () => {
       clearTimeout(timer);
       controller.abort();
       Object.values(pictures).forEach(url => URL.revokeObjectURL(url));
     };
-  }, [look]);
-  return ready && ready.look === look ? ready.pictures : null;
+  }, [look, onlyId, key]);
+  return ready && ready.key === key ? ready.pictures : null;
 }

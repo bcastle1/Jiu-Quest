@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 import { defaultArenaSeconds } from '../src/arenaModes.js';
 import { defaultLeaderboardWeights as defaults } from '../src/leaderboardWeights.js';
 import { defaultNpcs } from '../src/storage.js';
+import { chooseOpponent } from './arena_opponent.mjs';
 
 const target = process.env.JIUQUEST_PREVIEW_URL;
 const server = target ? null : await createServer({
@@ -62,7 +63,6 @@ async function checkArena(width) {
   })));
   await page.goto(address.href, { waitUntil: 'domcontentloaded' });
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena', exact: true }).click();
-  const opponent = page.getByRole('combobox', { name: 'Choose opponent' });
   const mode = name => page.getByRole('group', { name: 'Arena mode' })
     .getByRole('button', { name: new RegExp('^' + name + ' ') }).click();
   const preview = page.locator('.arena-win-preview');
@@ -140,15 +140,15 @@ async function checkArena(width) {
     }, { version: settings.version, rivalVersion: settings.rivalVersion });
   }
 
-  await opponent.selectOption(rivals[1].id);
+  await chooseOpponent(page, rivals[1].id);
   await check(83, 'Easy', 88, 26, true);
   await mode('Traditional');
   await check(83, 'Traditional', 93, 28, true);
   await mode('Legendary');
   await check(83, 'Legendary', 98, 30, true);
-  await opponent.selectOption(rivals[0].id);
+  await chooseOpponent(page, rivals[0].id);
   await check(20, 'Legendary', 35, 24, true);
-  await opponent.selectOption(rivals[1].id);
+  await chooseOpponent(page, rivals[1].id);
   await check(83, 'Legendary', 98, 30);
 
   const custom = { ...defaults, match: 40, win: 8, traditional: 12, legendary: 19, rivalDifficulty: 20,

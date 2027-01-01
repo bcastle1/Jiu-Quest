@@ -367,8 +367,87 @@
   letter-spacing: 0.08em;
   text-align: left;
 }
-.app-shell.jq-game .combat-actions > select {
+.arena-opponent-picker {
+  position: relative;
+  flex: 2 1 0;
   min-width: 0;
+}
+.arena-opponent-picker #arena-opponent,
+.arena-opponent-list [role="option"] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 1.1rem;
+  gap: .55rem;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 3px .55rem 3px 4px;
+  border-radius: 9px 3px;
+  text-align: left;
+  color: var(--text, #f1f5f8);
+  background: #080d13;
+  cursor: pointer;
+}
+.arena-opponent-picker #arena-opponent {
+  border: 1px solid #536477;
+}
+.arena-opponent-picker #arena-opponent:is(:focus-visible, [aria-expanded="true"]) {
+  border-color: var(--gold-strong);
+  outline: 1px solid var(--gold-strong);
+}
+.arena-opponent-picker #arena-opponent[aria-expanded="true"] svg { transform: rotate(180deg); }
+.arena-opponent-picker .opponent-picture {
+  display: block;
+  width: 30px;
+  aspect-ratio: 4 / 5;
+  border-radius: 5px 2px;
+  background: #1a2734;
+  overflow: hidden;
+}
+.arena-opponent-picker .opponent-name {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  font: 600 1rem/1.1 var(--display);
+  text-transform: none;
+}
+.arena-opponent-picker .opponent-name small {
+  color: #bbc6d0;
+  font: 400 .81rem/1.1 var(--body, system-ui);
+}
+.arena-opponent-picker #arena-opponent :is(bdi, small) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.arena-opponent-list {
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  top: calc(100% + 5px);
+  width: max(100%, min(19rem, 80vw));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: #0c131d;
+  padding: 4px;
+  border: 1px solid #536477;
+  border-radius: 12px 4px;
+  box-shadow: 0 10px 30px #0009;
+}
+.arena-opponent-list.above { top: auto; bottom: calc(100% + 5px); }
+.arena-opponent-list [role="option"] {
+  padding: 5px .75rem 5px 5px;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.arena-opponent-list .opponent-picture { width: 42px; }
+.arena-opponent-list [aria-selected="true"] {
+  color: var(--gold-strong);
+  box-shadow: inset 3px 0 var(--gold-strong);
+}
+.arena-opponent-list .highlighted { background: #29261f; }
+@media (hover: hover) {
+  .arena-opponent-list [role="option"]:hover { background: #243142; }
 }
 
 /* Keep each role visible while choosing a move. */
@@ -615,7 +694,6 @@
 .app-shell.jq-game .combat-grid .arena-points-heading b { font-size: 1rem; }
 .app-shell.jq-game .combat-grid .arena-points-heading small { font-size: .82rem; }
 .app-shell.jq-game .combat-grid .combat-actions { padding: .4rem .55rem; gap: .25rem .5rem; }
-.app-shell.jq-game .combat-grid .combat-actions select { width: 0; flex: 2 1 0; min-height: 44px; }
 .app-shell.jq-game .combat-grid .combat-actions .primary-button { min-height: 44px; width: auto; }
 .app-shell.jq-game .combat-grid[data-phase="selecting"] .combat-actions { display: none; }
 .app-shell.jq-game .combat-grid .arena-outcome { margin: .35rem; padding: .4rem .6rem; line-height: 1.25; gap: .2rem; }
@@ -808,6 +886,8 @@
   .app-shell.jq-game .combat-grid .arena-points-pair strong { font-size: 1.13rem; }
   .app-shell.jq-game .combat-grid .combat-actions { padding: .3rem .4rem; }
   .app-shell.jq-game .combat-grid .combat-actions .primary-button { flex: 1 1 auto; min-width: 6.2rem; padding: .35rem; }
+  .app-shell.jq-game .combat-actions:has(.arena-opponent-picker) .primary-button { flex: 0 0 6.2rem; }
+  .arena-opponent-picker #arena-opponent { gap: .35rem; padding-right: .35rem; }
   .app-shell.jq-game .combat-grid .arena-opponent-label { font-size: .8rem; }
   .app-shell.jq-game .combat-grid .move-command .section-heading h2 { font-size: 1.15rem; }
   .app-shell.jq-game .combat-grid .move-command .section-heading p { margin: 0; font-size: .85rem; }

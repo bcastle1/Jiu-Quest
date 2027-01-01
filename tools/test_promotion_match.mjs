@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 import { allMoves, promotionPaths } from '../src/data/curriculum.js';
 import { defaultNpcs } from '../src/storage.js';
 import { checkBeltTip } from './check_belt_badge.mjs';
+import { chooseOpponent, opponentChooser } from './arena_opponent.mjs';
 
 const target = process.env.JIUQUEST_PREVIEW_URL;
 const server = target ? null : await createServer({
@@ -141,9 +142,8 @@ async function run(mobile, opponent) {
   }
   async function win(npc, promotes = false) {
     await go('Arena');
-    const choose=page.getByLabel('Choose opponent');
-    await choose.selectOption(npc.id);
-    assert.match(await text(choose.locator('option:checked')),new RegExp(npc.belt+' belt','i'));
+    await chooseOpponent(page, npc.id);
+    assert.match(await text(opponentChooser(page)),new RegExp(npc.belt+' belt','i'));
     const lines = { match: [1, 20], win: [1, 5], mode: [1, 0], rival: [npc.difficulty - 20, 1] };
     if (promotes) lines.belt = [1, 500];
     if (promotes && mobile) lines.stripe = [4, 100];
