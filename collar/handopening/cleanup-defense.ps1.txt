@@ -1,0 +1,39 @@
+param([switch]$RemoveRaws)
+$ErrorActionPreference="Stop"
+$repository = (Resolve-Path -LiteralPath "$PSScriptRoot\..\..").ProviderPath
+$job = (Resolve-Path -LiteralPath ((Get-Content -LiteralPath "$PSScriptRoot\defense-job.txt" -Raw).Trim())).ProviderPath
+$runtime = (Resolve-Path -LiteralPath "$HOME\JQRuntime").ProviderPath
+if ([IO.Path]::GetDirectoryName($job) -ne $runtime -or [IO.Path]::GetFileName($job) -notmatch '^JQGripGuillotine-[\w-]{8}$') { throw "Unexpected scratch path" }
+$films = [IO.Path]::Combine($job,'Local','Films')
+foreach ($item in @($job,"$job\Local",$films)) {
+  $folder = Get-Item -LiteralPath $item -Force
+  if (!$folder.PSIsContainer -or $folder.FullName -ne $item -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) {throw "Unsafe directory $item"}
+}
+$sheets = Get-Content -LiteralPath "$job\masks.json" -Raw | ConvertFrom-Json -AsHashtable
+$studies = @(Get-Content -LiteralPath "$repository\src\unreal\techniqueStudies.json" -Raw | ConvertFrom-Json)
+if ($studies.Count -eq 19) {
+  $studies += [pscustomobject]@{slug='straight-armlock-mount';frames=321;width=1280;height=720}
+}
+$studies = @($studies | Where-Object slug -eq "guillotine-defense")
+if ($studies.Count -ne 1 -or $sheets.Count -ne 2) { throw "Wrong study count" }
+$targets = @(
+  foreach ($spec in $studies) {
+    foreach ($side in @('fighter','opponent')) {
+      $name="$($spec.slug)-$side"
+      $sheet="skin-study-$name.png"
+      if ($name -notmatch '^[a-z0-9-]+$' -or !$sheets.Contains($sheet)) { throw "Unexpected asset $name" }
+      $h = (Get-FileHash -LiteralPath "$repository\public\assets\clip-face-tracks\$sheet").Hash
+      if ($h -ne $sheets[$sheet]) {throw "Stale asset $sheet"}
+      $item = Get-Item -LiteralPath "$films\$name.bgra" -Force
+      if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.DirectoryName -ne $films -or $item.Name -ne "$name.bgra" -or $item.Length -ne [long]$spec.width*$spec.height*$spec.frames*4) { throw "Unexpected raw $name" }
+      $item
+    }
+  }
+)
+if ($targets.Count -ne 2 -or ($targets|Measure-Object -Property Length -Sum).Sum -ne 422L*1280*720*4) {throw 'Wrong capture count'}
+Write-Output "Verified $($targets.Count) own scratch BGRA captures under $films"
+if ($RemoveRaws) {
+  foreach ($item in $targets) { Remove-Item -LiteralPath $item.FullName -ErrorAction Stop }
+  Write-Output "Cleared only rendered BGRA files from that directory"
+}
+

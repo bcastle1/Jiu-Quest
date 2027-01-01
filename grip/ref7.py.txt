@@ -1,0 +1,136 @@
+import os,time
+import sys
+from pathlib import Path
+import runner as r
+import json, gzip, hashlib, shutil, subprocess, concurrent.futures
+import numpy as np
+from PIL import Image
+allowed={k['slug'] for k in r.film.capture_specs()}
+base=r.scratch/sys.argv[1]
+assert base.resolve().parent==r.scratch
+slugs=sys.argv[2:]
+assert slugs and len(set(slugs))==len(slugs) and all(s in allowed for s in slugs)
+specs={s['slug']:s for s in r.film.capture_specs() if s['slug'] in slugs}
+def pad(x):return (x+7)//8
+project=base/'Studio'
+raw=project/'Local/Films'
+play=project/'Content/Playback'
+wardrobe=play/'Wardrobe'
+items=[(f'{key}-{role}',spec) for key,spec in specs.items() for role in ('fighter','opponent')]
+def prepare():
+    assert not base.exists()
+    print(f"Total raw GB before streaming compression: {sum(s['frames'] for s in specs.values())*1280*720*16/1e9:.2f}",flush=True)
+    assert shutil.disk_usage(r.scratch).free > 5e9
+    for folder in ['Binaries','Config','Source']:
+        shutil.copytree(r.project/folder, project/folder)
+    shutil.copyfile(r.project/'ArmbarWeb.uproject',project/'ArmbarWeb.uproject')
+    raw.mkdir(parents=True)
+    wardrobe.mkdir(parents=True)
+    for part in r.parts:
+        (wardrobe/f'{part}.part').write_bytes(r.unpack(part))
+    for slug,spec in specs.items():
+        assert spec['fps']==24 and spec['width']==1280 and spec['height']==720
+        override=os.environ.get('TAKE_'+slug.replace('-','_').upper())
+        data=Path('tmp/raw7/'+slug+'.take').read_bytes()
+        assert data[:4]==b'JQAB' and int.from_bytes(data[8:12],'little')==spec['frames']
+        (play/f'{slug}.take').write_bytes(data)
+        print(f"Preparing {slug}",override or r.db['take-'+slug],hashlib.sha256(data).hexdigest()[:12],flush=True)
+    (base/'receipt.json').write_text(json.dumps({s:r.db['take-'+s] for s in slugs}))
+def capture(pool,mark=False):
+    flags=['-JQPlayer=original.fringe.none.lion.08090d.0.ff0000.17151a.f8fbff.f8fbff.d99b71','-JQRival=tuya.curly-bob.none.phoenix.8b3ffc.0.00ff00.3b251b.112a58.112a58.b47a52'] if mark else []
+    staging=base/('masks' if mark else 'films')
+    assert not any(raw.glob('*.bgra'))
+    staging.mkdir(exist_ok=False)
+    args=[str(r.engine),str(project/'ArmbarWeb.uproject'),'-game','-JQCapture',f'-JQTake={slugs[0]}',*flags,'-RenderOffscreen','-unattended','-NoSplash','-NoSound','-NoScreenMessages','-NoVsync','-windowed','-ResX=1280','-ResY=720','-ForceRes','-NoLiveCoding','-NoLoadingScreen','-stdout','-FullStdOutLogOutput',f'-abslog={staging/"Studio.log"}','-ExecCmds=DisableAllScreenMessages,r.ScreenPercentage 100,r.AntiAliasingMethod 1']
+    with (staging/'capture.log').open('wb') as log:
+        proc=subprocess.Popen(args,cwd=project,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW,env=dict(os.environ,UE_SKIP_UBT_SDK_SETUP='1'))
+        jobs=[]
+        todo=dict(items)
+        deadline=time.monotonic()+720+2*sum(s['frames'] for s in specs.values())
+        try:
+            while todo:
+                done=proc.poll() is not None
+                for name,spec in list(todo.items()):
+                    src=raw/(name+'.bgra')
+                    if not src.is_file() or src.stat().st_size!=1280*720*4*spec['frames']:continue
+                    dst=staging/src.name
+                    try:src.rename(dst)
+                    except PermissionError:continue
+                    jobs.append(pool.submit(finish_one,name,spec,dst,mark))
+                    del todo[name]
+                if done or not todo:break
+                assert shutil.disk_usage(r.scratch).free>2e9,'Low free disk space'
+                if time.monotonic()>deadline:raise TimeoutError(staging)
+                time.sleep(.4)
+            result=proc.wait(timeout=90)
+            assert not result and not todo,(result,list(todo),staging)
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                proc.wait(timeout=30)
+    print('Captured',staging,flush=True)
+    return jobs
+def finish_one(name,spec,src,mark):
+    if mark:r.masks.bake(src,spec,base/f'skin-study-{name}.png')
+    else:r.film.encode(name,spec,src)
+    assert src.resolve().parent in ((base/'films').resolve(),(base/'masks').resolve())
+    assert src.name==name+'.bgra' and name in dict(items)
+    src.unlink()
+def outputs(name):
+    return [f'{name}.mp4',f'{name}.webp',f'skin-study-{name}.png']
+def verify():
+    for name,spec in items:
+        video=base/f'{name}.mp4'
+        N=spec['frames']
+        meta=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_name,nb_frames,width,height,avg_frame_rate,duration','-of','json',str(video)]))['streams']
+        assert len(meta)==1 and abs(float(meta[0]['duration'])-N/24)<1e-5 and meta[0]==dict(codec_name='h264',width=1280,height=720,nb_frames=str(N),avg_frame_rate='24/1',duration=meta[0]['duration']),meta
+        with Image.open(base/f'skin-study-{name}.png') as mask:
+            assert mask.size==(2560,180*pad(N))
+            vals=np.asarray(mask).reshape(pad(N),180,8,320).transpose(0,2,1,3).reshape(-1,180,320)[:N]
+            assert np.all(np.isin(vals,[0,1,2]))
+            counts = np.array([(vals==i).sum((1,2)) for i in [1,2]])
+            assert counts.max(1).min()>0
+            print(name,meta[0],'min owner pixels',counts.min(1),flush=True)
+        for f in (0,70,85,99,110,119) if N==120 else (0,N//4,N//2,3*N//4,9*N//10,N-1):
+            subprocess.run(['ffmpeg','-v','error','-nostdin','-y','-ss',str(f/24),'-i',str(video),'-frames:v','1',str(base/f'{name}-{f}.png')],check=True)
+    (base/'verified.json').write_text(json.dumps({f:hashlib.sha256((base/f).read_bytes()).hexdigest() for name,_ in items for f in outputs(name)}))
+def publish():
+    assert set(json.loads((base/'receipt.json').read_text()))==set(slugs)
+    for slug in slugs:
+        data=(play/f'{slug}.take').read_bytes()
+        override=os.environ.get('TAKE_'+slug.replace('-','_').upper())
+        if override:assert data==Path(override).read_bytes()
+        else:assert data==r.unpack('take-'+slug)
+    for part in r.parts:
+        assert (wardrobe/f'{part}.part').read_bytes()==r.unpack(part)
+    checked=json.loads((base/'verified.json').read_text())
+    plan=[]
+    for name,spec in items:
+        for f in outputs(name):
+            assert checked[f]==hashlib.sha256((base/f).read_bytes()).hexdigest()
+            target=r.media/('clip-face-tracks' if f.endswith('.png') else 'unreal-studies')/f
+            assert target.is_file()
+            if f.endswith('.webp') and not os.environ.get('POSTERS'):
+                slug = spec['slug']
+                until = 104+16*spec['frames']+134*48
+                if (play/f'{slug}.take').read_bytes()[:until]==r.unpack('take-'+slug)[:until]:continue
+            if target.read_bytes()!=(base/f).read_bytes():plan.append((base/f,target))
+    for new,target in plan:
+        shutil.copyfile(new,target)
+        assert new.read_bytes()==target.read_bytes()
+        print('wrote',target.name)
+if __name__=='__main__':
+    if os.environ.get('PLAN'):print(list(specs),sum(spec['frames'] for spec in specs.values()))
+    elif os.environ.get('PUBLISH'):publish()
+    elif os.environ.get('CHECK'):verify()
+    else:
+        prepare()
+        r.film.dest=base
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            jobs=[]
+            for mark in (False,):
+                jobs.extend(capture(pool,mark))
+            for j in jobs:j.result()
+        print("Done")
+
+

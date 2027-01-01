@@ -1,0 +1,31 @@
+param([string]$job)
+$ErrorActionPreference='Stop'
+if ($job -notmatch '^Film-[a-z0-9_]{8}$') {throw "Invalid working path"}
+$root='__USER_HOME_WINDOWS__\JQRuntime\AthleticArms20261223\elbow\UE\jobs\8504f0aee9dbdfa0'
+$base=Join-Path $root $job
+if ((Resolve-Path -LiteralPath $base).ProviderPath -ne $base) {throw 'Invalid job'}
+$receipt=Get-Content -LiteralPath (Join-Path $base 'receipt.json') -Raw | ConvertFrom-Json
+if ($receipt.slugs.Count -ne 20) { throw 'Incomplete capture' }
+$verified=0
+foreach ($file in $receipt.outputs.PSObject.Properties) {
+ if ($file.Name -notmatch '^public/assets/(clip-face-tracks|unreal-studies)/[a-z0-9-]+\.(mp4|png|webp)$') {continue}
+ if ((Get-FileHash -LiteralPath $file.Name -Algorithm SHA256).Hash -ne $file.Value.sha256){throw "Output mismatch $($file.Name)"}
+ $verified++
+}
+if($verified -ne 120){throw "Only $verified verified"}
+$raw=@()
+foreach($stage in 'Color','Markers'){
+ $folder=Join-Path $base "$stage\Local\Films"
+ if ((Resolve-Path -LiteralPath $folder).ProviderPath -ne $folder){throw 'Unexpected path'}
+ foreach($slug in $receipt.slugs){
+  if ($slug -notmatch '^[a-z0-9-]+$'){throw 'Bad file stem'}
+  foreach ($role in 'fighter','opponent'){
+   $tmp=Get-Item -LiteralPath (Join-Path $folder "$slug-$role.bgra")
+   if ($tmp.DirectoryName -ne $folder -or $tmp.PSIsContainer -or $tmp.LinkType -or ($tmp.Length % (1280*720*4)) -ne 0){throw 'Unexpected temp frame'}
+   $raw+=$tmp
+  }
+ }
+}
+$released = [math]::Round(($raw | Measure-Object -Property Length -Sum).Sum/1GB,1)
+foreach($tmp in $raw){Remove-Item -LiteralPath $tmp.FullName}
+Write-Output "Verified $verified encoded assets and freed $released GiB of temporary capture buffers"

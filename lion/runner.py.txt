@@ -1,0 +1,88 @@
+import concurrent.futures
+from pathlib import Path
+import gzip, hashlib, json, shutil, struct, subprocess, sys
+import numpy as np
+from PIL import Image
+scratch=Path(__file__).resolve().parent
+repo=scratch.parents[1]
+project=scratch/'StudioWrist'
+engine=Path.home()/'Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
+sys.path.insert(0,str(repo/'unreal/ArmbarWeb/Tools'))
+import build_study_skin_masks as masks, render_studies as film
+slug='rear-naked-choke'
+names=[f'{slug}-{role}' for role in ('fighter','opponent')]
+media = repo/'public/assets'
+db=json.loads((repo/'src/unreal/studyAssets.json').read_text())
+spec=next(r for r in film.capture_specs() if r['slug']==slug)
+assert spec['frames']==120 and spec['fps']==24
+parts=['body','jacket','pants','belt','face-original','face-tuya','hair-fringe','hair-curly-bob','patch-lion','patch-phoenix']
+def unpack(key):
+    filename=db[key]
+    f=(media/'study-cast'/filename).read_bytes()
+    assert hashlib.sha256(f).hexdigest()[:12] in filename
+    return gzip.decompress(f)
+def prepare():
+    playback=project/'Content/Playback'
+    wardrobe=playback/'Wardrobe'
+    wardrobe.mkdir(exist_ok=True,parents=True)
+    for part in parts:
+        (wardrobe/f'{part}.part').write_bytes(unpack(part))
+    data=unpack('take-'+slug)
+    assert data[:4]==b'JQAB' and struct.unpack_from('<I',data,8)[0]==120
+    (playback/f'{slug}.take').write_bytes(data)
+    assert len(list(playback.glob('*.take')))==1
+    print('Isolated take',db['take-'+slug],len(data),'bytes',flush=True)
+def capture(staging,mark=False):
+    flags=['-JQPlayer=original.fringe.none.lion.08090d.0.ff0000.17151a.f8fbff.f8fbff.d99b71','-JQRival=tuya.curly-bob.none.phoenix.8b3ffc.0.00ff00.3b251b.112a58.112a58.b47a52'] if mark else []
+    work=project/'Local/Films'
+    work.mkdir(exist_ok=True,parents=True)
+    assert not any(work.glob('*.bgra')), 'output directory not clean'
+    staging.mkdir(exist_ok=False,parents=True)
+    args=[str(engine),str(project/'ArmbarWeb.uproject'),'-game','-JQCapture',f'-JQTake={slug}',*flags,'-RenderOffscreen','-unattended','-NoSplash','-NoSound','-NoScreenMessages','-NoVsync','-windowed','-ResX=1280','-ResY=720','-ForceRes','-NoLiveCoding','-NoLoadingScreen','-stdout','-FullStdOutLogOutput',f'-abslog={staging/"Studio.log"}','-ExecCmds=DisableAllScreenMessages,r.ScreenPercentage 100,r.AntiAliasingMethod 1']
+    with (staging/'capture.log').open('wb') as log:
+        subprocess.run(args,cwd=project,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW,check=True,timeout=220)
+    for name in names:
+        src=work/(name+'.bgra')
+        assert src.stat().st_size==1280*720*4*120
+        src.rename(staging/src.name)
+    print('Captured',staging,flush=True)
+def verify(out):
+    assert (out/'take.txt').read_text()==db['take-'+slug]
+    for name in names:
+        video=out/f'{name}.mp4'
+        meta=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_name,nb_frames,width,height,avg_frame_rate,duration','-of','json',str(video)]))['streams']
+        assert len(meta)==1 and meta[0]==dict(codec_name='h264',width=1280,height=720,nb_frames='120',avg_frame_rate='24/1',duration='5.000000'),meta
+        with Image.open(out/f'skin-study-{name}.png') as mask:
+            assert mask.size==(2560,2700)
+            vals=np.asarray(mask).reshape(15,180,8,320).transpose(0,2,1,3).reshape(120,180,320)
+            assert np.all(np.isin(vals,[0,1,2]))
+            counts = np.array([(vals==i).sum((1,2)) for i in [1,2]])
+            assert counts.min()>0
+            print(name,meta[0],'min owner pixels',counts.min(1),flush=True)
+        for f in (0,70,85,99,110,119):
+            subprocess.run(['ffmpeg','-v','error','-nostdin','-y','-ss',str(f/24),'-i',str(video),'-frames:v','1',str(out/f'{name}-{f}.png')],check=True)
+def run(out):
+    prepare()
+    out.mkdir(exist_ok=False,parents=True)
+    (out/'take.txt').write_text(db['take-'+slug])
+    film.dest=out
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        jobs=[]
+        for mark in (False,True):
+            raw=out/('masks' if mark else 'films')
+            capture(raw,mark)
+            for name in names:
+                src=raw/f'{name}.bgra'
+                if mark: jobs.append(pool.submit(masks.bake,src,spec,out/f'skin-study-{name}.png'))
+                else: jobs.append(pool.submit(film.encode,name,spec,src))
+        for j in jobs:j.result()
+    verify(out)
+    for name in names:
+        for target in [f'{name}.mp4', f'{name}.webp', f'skin-study-{name}.png']:
+            before=media/('clip-face-tracks' if target.endswith('.png') else 'unreal-studies')/target
+            print('identical' if (out/target).read_bytes()==before.read_bytes() else 'changed',target)
+if __name__=='__main__':
+    if len(sys.argv)==1:prepare()
+    else:run(scratch/sys.argv[1])
+
+

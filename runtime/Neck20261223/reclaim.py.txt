@@ -1,0 +1,36 @@
+import re,time,shutil,subprocess,json
+from pathlib import Path
+from render_studies import capture_specs
+from PIL import Image
+import sys
+job=Path(sys.argv[1]).resolve()
+assert job.parent==(Path(__file__).parent/'prep').resolve() and job.name.startswith('Film-')
+pending={ (layer, row['slug']+'-'+side): row['frames'] for row in capture_specs() for side in ('fighter','opponent') for layer in ('Color','Markers')}
+deleted=0
+for check in range(160):
+    log=Path(sys.argv[2]).read_text(encoding='utf8',errors='replace')
+    for (layer,key),n in list(pending.items()):
+        root=job/layer/'Local/Films'
+        raw=root/(key+'.bgra')
+        assert raw.resolve().parent==root and raw.suffix=='.bgra'
+        printed='Encoded '+key if layer=='Color' else 'Baked skin-study-'+key+'.png '
+        if printed not in log or not raw.exists() or raw.stat().st_size != n*1280*720*4: continue
+        if layer=='Color':
+            mp4=job/'Movies'/(key+'.mp4')
+            out=subprocess.check_output(['ffprobe','-loglevel','error','-select_streams','v:0','-show_entries','stream=nb_frames','-of','json',str(mp4)])
+            assert int(json.loads(out)['streams'][0]['nb_frames'])==n
+            with Image.open(mp4.with_suffix('.webp')) as im:
+                im.load()
+                assert im.size==(1280,720)
+        else:
+            with Image.open(job/'Sheets'/('skin-study-'+key+'.png')) as im:
+                im.load()
+                assert im.size==(2560,((n+7)//8)*180) and set(im.tobytes())=={0,1,2}
+        size=raw.stat().st_size
+        try:raw.unlink()
+        except PermissionError:continue
+        deleted+=size
+        del pending[layer,key]
+    if check%6==0 or not pending:print(len(pending),'left',deleted//1000000,'MB released',shutil.disk_usage(job).free//1000000,'MB free',flush=True)
+    if not pending or 'Traceback' in log:break
+    time.sleep(15)

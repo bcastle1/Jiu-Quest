@@ -1,0 +1,163 @@
+"""Render all 20 paired techniques using the verified isolated editor and installed study cast."""
+import argparse, concurrent.futures, json, os, shutil, struct, subprocess, sys, tempfile, time
+from pathlib import Path
+sys.dont_write_bytecode = True
+THIS = Path(__file__).resolve().parent
+BASE = THIS.parent
+BUILD = BASE / 'wristUE'
+sys.path.insert(0, str(BASE / 'prep'))
+sys.path.insert(0, str(BUILD))
+import capture_base as prior
+import pipeline
+from capture_base import require, sha, record, write, json_bytes, REPO, PROJECT, FILMS, MASKS, MOUNT
+import render_studies as render
+import build_study_skin_masks as skin
+from PIL import Image
+
+def inputs():
+    specs = render.capture_specs()
+    require(len(specs)==20 and specs[-1]['slug']==MOUNT,'Incorrect study count')
+    data=prior.Inputs([s['slug'] for s in specs[:-1]])
+    data.specs[MOUNT]=specs[-1]
+    data.slugs=sorted(data.specs)
+    data.requested={slug+'.take' for slug in data.slugs}
+    require(struct.unpack_from('<I',data.data[MOUNT+'.take'],8)[0]==specs[-1]['frames'],'Mount count')
+    for path in [prior.STUDIES.with_name('straightArmLockFilm.json'), Path(render.__file__), Path(skin.__file__)]:
+        data.read(path)
+    for key in pipeline.sources(PROJECT):
+        data.read(PROJECT/key)
+    for exe in ('ffmpeg','ffprobe','node'):
+        require(shutil.which(exe), 'Missing '+exe)
+    require(prior.EDITOR.is_file(),'Missing Unreal Editor')
+    count=sum(s['frames'] for s in specs)*2
+    print(f'Capturing {count} frames per pass; current free disk {shutil.disk_usage(THIS).free/1e9:.1f} GB')
+    require(shutil.disk_usage(THIS).free > 12_000_000_000, 'Insufficient scratch space')
+    return data
+
+def verify_editor():
+    proof=json.loads((BUILD/'editor.json').read_bytes())
+    require(proof==pipeline.receipt(True),'Editor receipt mismatch')
+    print('Verified editor',proof['binaries'][pipeline.WIN[0]])
+    return proof
+
+def prepare(job,data,proof):
+    prior.SCRATCH=job
+    for key in [*proof['sources'],*proof['binaries']]:
+        content=(pipeline.ROOT/key).read_bytes()
+        require(sha(content)==(proof['sources'][key] if key in proof['sources'] else proof['binaries'][key]['sha256']),key)
+        write(job/'UE'/key,content)
+    write(job/'editor.json',json_bytes(proof))
+    write(job/'input.json',json_bytes({k.relative_to(REPO).as_posix():v for k,v in data.sources.items()}))
+    for key in ('Movies','Sheets'):
+        (job/key).mkdir()
+    render.dest=job/'Movies'
+
+def names(data):
+    return {slug+'-'+role:data.specs[slug] for slug in data.slugs for role in ('fighter','opponent')}
+
+def paths(data):
+    return sorted([REPO/FILMS/(n+ext) for n in names(data) for ext in ('.mp4','.webp')]+
+                  [REPO/MASKS/('skin-study-'+n+'.png') for n in names(data)]+
+                  [REPO/'src/unreal/mountedStudy.json'])
+
+def status(data):
+    return {k.relative_to(REPO).as_posix():sha(k.read_bytes()) for k in paths(data)}
+
+def run_pass(job,data,markers):
+    label='Markers' if markers else 'Color'
+    stage=job/label
+    started=time.monotonic()
+    def process(name,spec,source):
+        require(source.resolve().parent==(stage/'Local/Films').resolve() and source.name==name+'.bgra',str(source))
+        if markers:
+            skin.bake(source,spec,job/'Sheets'/('skin-study-'+name+'.png'))
+        else:
+            render.encode(name,spec,source)
+        source.unlink()
+        print(f'{label} {name}: {time.monotonic()-started:.1f}s, {shutil.disk_usage(THIS).free/1e9:.1f} GB free')
+    prior.capture(job,data,markers,process)
+    require(not list((stage/'Local/Films').glob('*.bgra')),'Raw frames still in use')
+    print(f'Finished {label} in {time.monotonic()-started:.1f}s')
+
+def audit(job,data):
+    def check(name):
+        spec=names(data)[name]
+        count=spec['frames']
+        movie=job/'Movies'/(name+'.mp4')
+        poster=job/'Movies'/(name+'.webp')
+        mask=job/'Sheets'/('skin-study-'+name+'.png')
+        streams=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries',
+            'stream=codec_type,codec_name,profile,pix_fmt,width,height,r_frame_rate,nb_frames',
+            '-of','json',str(movie)],creationflags=prior.NO_WINDOW))['streams']
+        expected=dict(codec_type='video',codec_name='h264',profile='High',pix_fmt='yuv420p',width=1280,height=720,r_frame_rate='24/1',nb_frames=str(count))
+        require(streams==[expected],str(movie)+str(streams))
+        raw=movie.read_bytes()
+        require(0<raw.find(b'moov')<raw.find(b'mdat'),str(movie))
+        with Image.open(poster) as image:
+            image.load()
+            require(image.format=='WEBP' and image.size==(1280,720),str(poster))
+        with Image.open(mask) as image:
+            image.load()
+            require(image.format=='PNG' and image.mode=='P' and image.size==(8*320,((count+7)//8)*180),str(mask))
+            require({key for _,key in image.getcolors()}=={0,1,2},str(mask))
+        return {REPO/FILMS/movie.name:raw, REPO/FILMS/poster.name:poster.read_bytes(), REPO/MASKS/mask.name:mask.read_bytes()}
+    out={}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        for item in pool.map(check,names(data)):
+            out.update(item)
+    require(len(out)==120,'Expected all 120 generated outputs')
+    for slug in data.slugs:
+        for ext in ('.mp4','.webp'):
+            require(out[REPO/FILMS/(slug+'-fighter'+ext)]!=out[REPO/FILMS/(slug+'-opponent'+ext)],slug+ext)
+    print('Verified all 40 silent movies, 40 posters and 40 marker sheets.')
+    return out
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('action',choices=('preflight','capture','audit'))
+    parser.add_argument('--apply',action='store_true')
+    parser.add_argument('--job',type=str)
+    parser.add_argument('--parallel',action='store_true')
+    args=parser.parse_args()
+    data=inputs()
+    if args.action=='preflight':
+        if (BUILD/'editor.json').is_file():
+            verify_editor()
+        else:
+            print('Waiting for compiled editor receipt')
+        print('Preflight only, no captures or app changes')
+        return
+    proof=verify_editor()
+    if args.action=='capture':
+        job=Path(tempfile.mkdtemp(prefix='Film-',dir=THIS))
+        print('Rendering in',job)
+        prepare(job,data,proof)
+        write(job/'previous.json',json_bytes(status(data)))
+        if args.parallel:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                color=pool.submit(run_pass,job,data,False)
+                time.sleep(8)
+                marks=pool.submit(run_pass,job,data,True)
+                color.result()
+                marks.result()
+        else:
+            for role in (False,True):
+                run_pass(job,data,role)
+    else:
+        job=(THIS/args.job).resolve()
+        require(job.parent==THIS and job.name.startswith('Film-'),'Invalid job')
+    require(proof==json.loads((job/'editor.json').read_bytes()),'Different editor')
+    require({k.relative_to(REPO).as_posix():v for k,v in data.sources.items()}==json.loads((job/'input.json').read_bytes()),'Different inputs')
+    out=audit(job,data)
+    require(json.loads((job/'previous.json').read_bytes())==status(data),'Film outputs changed during capture')
+    prior.install(job,out,data,args.apply)
+    if args.apply:
+        pin=REPO/'src/unreal/mountedStudy.json'
+        write(job/'Before'/'src/unreal/mountedStudy.json',pin.read_bytes())
+        subprocess.run(['node','tools/publish_straight_arm_lock_film.mjs','--pin-study'],cwd=REPO,check=True,creationflags=prior.NO_WINDOW)
+        write(job/'After'/'src/unreal/mountedStudy.json',pin.read_bytes())
+        write(job/'installed.json',json_bytes(status(data)))
+        print('Mounted study pins updated.')
+if __name__=='__main__':
+    main()
+

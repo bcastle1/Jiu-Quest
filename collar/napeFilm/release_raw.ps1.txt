@@ -1,0 +1,32 @@
+$ErrorActionPreference='Stop'
+$expected='__USER_HOME_WINDOWS__\JQRuntime\JQNape-scfvyssi'
+$root=Get-Item -LiteralPath $expected
+if ($root.LinkType -or $root.FullName -ne $expected -or (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'scratch.txt')) -ne $expected) {throw 'Wrong capture'}
+$checked = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'decoded.json') | ConvertFrom-Json -AsHashtable
+$disposable=@()
+foreach ($key in $checked.Keys) {
+    if ($key -notmatch '^[a-z0-9-]+-(fighter|opponent)$') { throw 'Wrong slug' }
+    $entry=$checked[$key]
+    if ($entry.raw -ne [int64]$entry.frames*1280*720*4 -or $entry.frames -lt 1 -or $entry.frames -gt 1440) { throw 'Wrong count' }
+    $validated=@("public/assets/clip-face-tracks/skin-study-$key.png", "public/assets/unreal-studies/$key.mp4", "public/assets/unreal-studies/$key.webp")
+    foreach ($v in $validated) {
+        $actual=Get-Item -LiteralPath (Join-Path $root.FullName $v)
+        if ($actual.LinkType -or $actual.Length -ne $entry.outputs[$v].bytes -or (Get-FileHash -LiteralPath $actual.FullName -Algorithm SHA256).Hash -ne $entry.outputs[$v].sha256) {throw "Unexpected output $v"}
+    }
+    foreach ($kind in 'Markers','Color') {
+        $folder=$root
+        foreach ($segment in $kind,'Local','Films') {
+            $dir=Get-Item -LiteralPath (Join-Path $folder.FullName $segment)
+            if ($dir.LinkType -or $dir.Parent.FullName -ne $folder.FullName) {throw 'Raw path invalid'}
+            $folder=$dir
+        }
+        $file=Join-Path $folder.FullName "$key.bgra"
+        if (!(Test-Path -LiteralPath $file)) { continue }
+        $raw=Get-Item -LiteralPath $file
+        if ($raw.LinkType -or $raw.FullName -ne $file -or $raw.DirectoryName -ne $folder.FullName -or $raw.Length -ne $entry.raw) { throw 'Unexpected raw capture' }
+        $disposable+=$raw
+    }
+}
+$bytes=($disposable|Measure-Object -Property Length -Sum).Sum
+foreach ($f in $disposable) {Remove-Item -LiteralPath $f.FullName}
+Write-Output "Freed $bytes bytes for $($disposable.Count) independently decoded captures"

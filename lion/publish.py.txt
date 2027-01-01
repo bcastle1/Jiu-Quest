@@ -1,0 +1,21 @@
+import sys
+import runner as r
+out = r.scratch/sys.argv[1]
+assert out.resolve().parent==r.scratch
+assert (out/'take.txt').read_text()==r.db['take-'+r.slug]
+assert (r.project/'Content/Playback'/f'{r.slug}.take').read_bytes()==r.unpack('take-'+r.slug)
+for part in r.parts:
+    assert (r.project/'Content/Playback/Wardrobe'/f'{part}.part').read_bytes()==r.unpack(part)
+plan=[]
+for name in r.names:
+    for target in [f'{name}.mp4',f'{name}.webp',f'skin-study-{name}.png']:
+        new = out/target
+        existing = r.media/('clip-face-tracks' if target.endswith('.png') else 'unreal-studies')/target
+        assert existing.is_file() and new.is_file() and new.stat().st_size>1000
+        if new.read_bytes()!=existing.read_bytes():
+            plan.append((new,existing))
+            print('publish',target,new.stat().st_size,'bytes')
+if '--publish' in sys.argv:
+    for new,existing in plan:
+        r.shutil.copyfile(new,existing)
+        assert new.read_bytes()==existing.read_bytes()

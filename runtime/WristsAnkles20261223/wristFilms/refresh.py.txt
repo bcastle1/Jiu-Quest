@@ -1,0 +1,82 @@
+"""Recapture pressure-table correction on just the affected take with the final verified DLL."""
+from capture import *
+import copy
+mainjob=THIS/'Film-jeg_v5fe'
+fix=THIS/'RNC-final'
+source='Source/ArmbarWeb/WristContacts.inl'
+affected='rear-naked-choke'
+def verify_diff(data,proof):
+    first=json.loads((mainjob/'editor.json').read_bytes())
+    require(set(proof['sources'])==set(first['sources']),'Changed source inventories')
+    require([k for k,v in proof['sources'].items() if first['sources'][k]!=v]==[source],'Unexpected native code change')
+    require(proof['sources'][source].startswith('ead17df6'),'Latest pressure table needed')
+    before=(mainjob/'Color'/source).read_bytes()
+    after=(PROJECT/source).read_bytes()
+    require(after.replace(b'{"rear-naked-choke",0,8,111,112,0.35},\n',b'')==before,'Expected one contact row change')
+    base=json.loads((mainjob/'input.json').read_bytes())
+    updated={k.relative_to(REPO).as_posix():v for k,v in data.sources.items()}
+    require(set(base)==set(updated) and [k for k in base if base[k]!=updated[k]]==['unreal/ArmbarWeb/'+source],'Unexpected study inputs changed')
+    require(json.loads((mainjob/'previous.json').read_bytes())==status(data),'Current outputs changed')
+    def verify(phase,receipt):
+        for k,digest in receipt['sources'].items():
+            require(sha((phase/k).read_bytes())==digest,'Source mismatch '+str(phase/k))
+        for k,digest in receipt['binaries'].items():
+            require(record((phase/k).read_bytes())==digest,'Binary mismatch '+str(phase/k))
+    verify(mainjob/'Color',first)
+    if (mainjob/'Markers').exists():
+        verify(mainjob/'Markers',proof if (mainjob/'final-editor.json').exists() else first)
+    if (fix/'Color').exists():
+        verify(fix/'Color',proof)
+    if (fix/'Markers').exists():
+        verify(fix/'Markers',proof)
+
+def repair(data,proof,markers):
+    fix.mkdir(exist_ok=True)
+    subset=copy.copy(data)
+    subset.slugs=[affected]
+    subset.requested={affected+'.take'}
+    if not (fix/'editor.json').exists():
+        prepare(fix,subset,proof)
+    render.dest=fix/'Movies'
+    require(json.loads((fix/'editor.json').read_bytes())==proof,'Incorrect staged editor')
+    run_pass(fix,subset,markers)
+    write(fix/('markers-ok' if markers else 'color-ok'),b'complete\n')
+
+def install(data,proof):
+    marker_final=(mainjob/'final-editor.json').exists()
+    require((fix/'color-ok').exists() and (marker_final or (fix/'markers-ok').exists()),'Awaiting correction')
+    require((mainjob/'Markers/Local/capture.log').read_text(errors='ignore').count('JQ complete ')==40,'Markers incomplete')
+    require((mainjob/'Color/Local/capture.log').read_text(errors='ignore').count('JQ complete ')==40,'Color incomplete')
+    require(not list((mainjob/'Markers/Local/Films').glob('*.bgra')),'Markers still processing')
+    final=THIS/'Verified'
+    for item in ['Movies','Sheets']:
+        dest=final/item
+        dest.mkdir(exist_ok=True,parents=True)
+        replacements=0
+        for f in (mainjob/item).iterdir():
+            replace=affected in f.name and (item=='Movies' or not marker_final)
+            src=fix/item/f.name if replace else f
+            if replace:replacements+=1
+            shutil.copy2(src,dest/f.name)
+        require(replacements==(4 if item=='Movies' else 0 if marker_final else 2),'Correction files count')
+    out=audit(final,data)
+    verify_diff(data,proof)
+    write(final/'source.json',json_bytes({'color':str(mainjob/'Color'),'markers':str(mainjob/'Markers'),'final':str(fix),'corrected':affected,'fullFinalMarkers':marker_final}))
+    prior.install(final,out,data,True)
+    pin=REPO/'src/unreal/mountedStudy.json'
+    write(final/'Before'/'src/unreal/mountedStudy.json',pin.read_bytes())
+    subprocess.run(['node','tools/publish_straight_arm_lock_film.mjs','--pin-study'],cwd=REPO,check=True,creationflags=prior.NO_WINDOW)
+    write(final/'After'/'src/unreal/mountedStudy.json',pin.read_bytes())
+    write(final/'installed.json',json_bytes(status(data)))
+    print('All 120 assets installed with final mounted study pins.')
+if __name__=='__main__':
+    data=inputs()
+    proof=verify_editor()
+    verify_diff(data,proof)
+    for action in sys.argv[1:]:
+        if action=='install':
+            install(data,proof)
+        elif action in ('color','markers'):
+            repair(data,proof,action=='markers')
+        elif action!='check':
+            raise ValueError(action)
