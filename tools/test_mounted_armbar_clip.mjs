@@ -29,6 +29,7 @@ import viewerFiles from '../unreal/ArmbarWeb/pages.json' with { type: 'json' };
 
 const MOVE = 'straight_armlock_mount';
 const HEADING = 'Full technique';
+const VIEWER_MB = Math.ceil(Object.values(viewerFiles).reduce((sum, file) => sum + file.bytes, 0) / 1_000_000);
 const FILM = { fps: 24, frames: 321, durationSeconds: 321 / 24 };
 const OPENING_MODEL = '/assets/orbit/straight-arm-lock-opening.glb';
 const OPENING_TEXTURE = '/assets/unreal-athlete/facial-hair-geometry/dean/stubble.png';
@@ -123,7 +124,7 @@ async function open(options = {}, arena = false, fallback = false) {
     // A returning test player, with deterministic randomness. Outcomes still
     // come from the real game's rules and are exercised through its controls.
     const player = { id: 'armbar-review', name: 'Armbar Review', look: 'unreal', athleteFace: 'aera', matches: 1000,
-      progress: { [move.id]: 50, 'hip-toss': 5, 'trap-roll-escape': 5 } };
+      watchedTechniques: matchMoves, progress: { [move.id]: 50, 'hip-toss': 5, 'trap-roll-escape': 5 } };
     const saved = { selectedFighterId: player.id, fighters: [player], npcs: [{ ...defaultNpcs[0] }],
       adminSettings: { algorithm: { npcVariance: 0 } } };
     if (!fallback) {
@@ -233,10 +234,10 @@ async function studyControls(label, touch = false) {
   await verifyDecoded(CARD, clip);
   assert.equal(await stage.getByRole('group', { name: 'Camera view', exact: true }).count(), 0, 'The film is one directed shot: no camera buttons');
   const fullView = stage.getByRole('button', { name: 'Full 3D · Unreal 5.9', exact: true });
-  const sizeMB = Math.ceil(Object.values(viewerFiles).reduce((sum, file) => sum + file.bytes, 0) / 1_000_000);
-  const pair = await checkStudyViewer(page, CARD, '/armbar/', { sizeMB });
-  assert.ok((await fullView.getAttribute('title')).includes(`${sizeMB} MB`));
-  assert.ok((await fullView.innerText()).includes(`${sizeMB} MB`), 'Show the download size without hover on touchscreens');
+  const pair = await checkStudyViewer(page, CARD, '/armbar/', { sizeMB: VIEWER_MB });
+  assert.ok((await fullView.getAttribute('title')).includes(`${VIEWER_MB} MB`));
+  if (touch) assert.equal((await fullView.innerText()).trim(), 'Full 3D');
+  else assert.ok((await fullView.innerText()).includes(`${VIEWER_MB} MB`), 'Show the download size on desktop');
   const buttonBox = await fullView.boundingBox();
   const stageBox = await stage.boundingBox();
   assert.ok(buttonBox && buttonBox.height >= 44 && buttonBox.x >= stageBox.x && buttonBox.x + buttonBox.width <= stageBox.x + stageBox.width + 1,
@@ -278,18 +279,33 @@ async function studyControls(label, touch = false) {
 }
 
 async function phoneLayout(viewport) {
+  const player = page.locator(CARD);
   const stage = techniqueStage(page, CARD);
-  await stage.scrollIntoViewIfNeeded();
-  assert.equal(await fits(page), true, `${viewport.width}px viewport has no horizontal overflow`);
-  const box = await stage.boundingBox();
-  assert.ok(box.x >= 0 && box.x + box.width <= viewport.width + 1);
-  const buttons = await stage.getByRole('button').all();
-  // Play, three speeds, opening view and full 3D.
-  assert.equal(buttons.length, 6);
-  const heights = await Promise.all(buttons.map(async (button) => (await button.boundingBox()).height));
-  assert.ok(heights.every((height) => height >= 44), 'Every study button has a 44px tap target');
+  async function measure(size) {
+    await page.locator(`${CARD}[data-size="${size}"]`).waitFor();
+    await stage.scrollIntoViewIfNeeded();
+    assert.equal(await fits(page), true, `${viewport.width}px ${size} viewport has no horizontal overflow`);
+    const box = await stage.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= viewport.width + 1);
+    const buttons = await stage.getByRole('button').all();
+    // Play, three speeds, opening view and full 3D.
+    assert.equal(buttons.length, 6);
+    const heights = await Promise.all(buttons.map(async (button) => (await button.boundingBox()).height));
+    assert.ok(heights.every((height) => height >= 44), `Every ${size} study button has a 44px tap target`);
+    return { stage: box, heights };
+  }
+  // Compact phones show the size in the confirmation. Expanding the same
+  // player exposes the size on the button and the full two-athlete legend.
+  const compact = await measure('compact');
+  assert.equal(await stage.locator('.unreal-clip-legend').isVisible(), false);
+  await player.getByRole('button', { name: 'Expand', exact: true }).tap();
+  const expanded = await measure('expanded');
+  const fullView = stage.getByRole('button', { name: 'Full 3D · Unreal 5.9', exact: true });
+  assert.ok((await fullView.innerText()).includes(`${VIEWER_MB} MB`), 'Show the download size without hover in the expanded player');
   const legend = checkLegend(await legendLines(page, CARD), `${viewport.width}px Straight Arm Lock legend`);
-  layouts.push({ viewport, stage: box, heights, legend });
+  await player.getByRole('button', { name: 'Compact', exact: true }).tap();
+  await page.locator(`${CARD}[data-size="compact"]`).waitFor();
+  layouts.push({ viewport, ...compact, expanded, legend });
 }
 
 async function confirmOpening(opener, action = 'Continue') {

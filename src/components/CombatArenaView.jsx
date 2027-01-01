@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, BookOpen, Check, ChevronRight, Play, RotateCcw, Shield, Swords, Trophy, Volume2, VolumeX } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronRight, Maximize2, Minimize2, Play, RotateCcw, Swords, Trophy, Volume2, VolumeX } from "lucide-react";
 import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { previewArenaPoints } from '../arena/leaderboardPoints.js';
 import { defaultLeaderboardWeights } from '../leaderboardWeights.js';
 import { beltLabels } from "../data/curriculum.js";
 import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
-import { createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
-import { gameplayClipViews, usesIllustrations } from '../unreal/gameplayClips.js';
+import { arenaEndFrom, createArenaState, getArenaPositionLabel, getPositionForSide } from "../arena/outcome.js";
+import { arenaStrikeClip, gameplayClipViews, usesIllustrations } from '../unreal/gameplayClips.js';
 import ArenaVictory from "./ArenaVictory.jsx";
 import ArenaPointsDialog from './ArenaPointsDialog.jsx';
 import GrapplingSnapshotStage from "./GrapplingSnapshotStage.jsx";
@@ -46,15 +46,16 @@ function requiredPosition(move, position) {
 }
 
 // The visible name beside each portrait also identifies it to screen readers.
-function AthleteScore({ athlete, belt, stripes = 0, reverse = false }) {
+function AthleteScore({ athlete, belt, stripes = 0, strikes = 0, reverse = false }) {
   return (
-    <div className={reverse ? "fighter-card reverse has-portrait" : "fighter-card has-portrait"}>
+    <div data-strikes-landed={strikes} className={reverse ? "fighter-card reverse has-portrait" : "fighter-card has-portrait"}>
       <span className="mini-portrait" aria-hidden="true">
         <UnrealAthlete fighter={athlete} belt={belt} stripes={stripes} />
       </span>
       <span>
         <strong>{athlete.name}</strong>
         <small>{beltLabels[belt] ?? belt}{stripes ? ` · ${stripes} stripe${stripes === 1 ? "" : "s"}` : ""}</small>
+        <small className="strike-count" aria-label={`${athlete.name} landed ${strikes} of 3 strikes`}>Strikes {strikes}/3</small>
       </span>
     </div>
   );
@@ -94,6 +95,17 @@ function PointsPreview({ fighter, opponent, mode, weights, challenge, nextMatch,
   );
 }
 
+function SubmissionDetails({ submission }) {
+  if (!submission) return null;
+  return (
+    <dl className="arena-submission">
+      <div><dt>{submission.timeLabel}</dt><dd>{submission.time}</dd></div>
+      <div><dt>Speed bonus</dt><dd>{submission.bonus}</dd></div>
+      <div><dt>Your success rate</dt><dd>{submission.rate}</dd></div>
+    </dl>
+  );
+}
+
 export default function CombatArenaView({
   fighter,
   beltStatus,
@@ -103,6 +115,7 @@ export default function CombatArenaView({
   announcer,
   arenaMode = defaultArenaMode,
   arenaSeconds = defaultArenaSeconds,
+  speedEnabled,
   leaderboardWeights = defaultLeaderboardWeights,
   onModeChange,
   npcs,
@@ -120,6 +133,8 @@ export default function CombatArenaView({
 }) {
   const [announcement, setAnnouncement] = useState("");
   const [pointsDialog, setPointsDialog] = useState(null);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const nextActionRef = useRef(null);
   const orderRef = useRef(null);
   const chooseRef = useRef(null);
@@ -142,7 +157,12 @@ export default function CombatArenaView({
   const techniques = fittingMoves.filter(move => !defensiveSwitches.includes(move));
   function moveHint(move) {
     const edge = fittingRoutes.find(route => route.move === move);
-    if (move.isSubmission) return 'Submission · Win by tap' + (move.arenaEnd ? ' · ' + getArenaPositionLabel(edge.position) : '');
+    const ending = arenaEndFrom(move, edge.from);
+    if (move.isSubmission) return 'Submission · Win by tap' + (ending ? ' · ' + getArenaPositionLabel(edge.position) : '');
+    if (move.category === 'strike' && position === 'standing') {
+      if (combat.strikesLanded?.fighter === 2) return 'Next hit knocks them down';
+      if (!ending) return 'Strike · Third hit knocks them down';
+    }
     const action = edge.threat ? 'Against ' + edge.threat.name : move.category;
     const destination = edge.position === position ? 'Hold position' : getArenaPositionLabel(edge.position);
     return action + ' → ' + destination;
@@ -154,6 +174,8 @@ export default function CombatArenaView({
   const lesson = guardLessons[position];
   const offerLesson = canChoose && lesson && arenaTrainingMoves.some(move =>
     move.id === lesson.id && move.starts.includes(position) && !unlockedMoves.includes(move));
+  const pendingVideo = arenaTrainingMoves.find(move => move.starts.includes(position)
+    && fighter.progress?.[move.id] >= 5 && !unlockedMoves.includes(move));
   const isFinished = combat.phase === "finished" || combat.result?.finished === true;
   const canStart = !combat.active || isFinished;
   // On a no-tap result the defender can have the lower score.
@@ -161,7 +183,7 @@ export default function CombatArenaView({
   const tied = combat.result?.outcome === 'tie';
   const canSetMode = canStart || (canChoose && combat.round === 1);
   const nextStep = !unlockedMoves.length && !combat.active
-    ? (arenaTrainingMoves.length ? "Complete 5 clean reps of an Arena technique in Training to unlock it." : "No unlocked techniques are available. Check Arena availability in Admin.")
+    ? (arenaTrainingMoves.length ? "Complete 5 clean reps and watch the full video in Training to unlock a technique." : "No unlocked techniques are available. Check Arena availability in Admin.")
     : canStart ? "Start your match, then choose a move for the current position."
     : isOrdering ? "Arrange the selected technique below, then execute."
     : combat.phase === "result" ? "Prepare your next action to continue from the settled position."
@@ -171,10 +193,10 @@ export default function CombatArenaView({
   const clipPlayback = resolveArenaClipPlayback(combat.result);
   const unityPlayback = clipPlayback ? resolveArenaUnityPlayback(combat.result) : null;
   const settledPosition = combat.result && (canChoose || isOrdering) ? positionLabel : null;
-  const pinCorrection = needsControlPose(combat.result?.move);
+  const pinCorrection = !combat.result?.knockdown && needsControlPose(combat.result?.move);
   const needsPinSnapshot = settledPosition && pinCorrection;
   const idleStanding = combat.position === 'standing' && (!combat.result || tied
-    || combat.result.move?.id === 'arena-stand-up' || Boolean(settledPosition && combat.result.move?.arenaEnd));
+    || combat.result.move?.id === 'arena-stand-up' || Boolean(settledPosition && (combat.result.move?.arenaEnd || combat.result.move?.category === 'strike')));
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
   const greeting = combat.greeting === true && idleStanding;
@@ -224,9 +246,6 @@ export default function CombatArenaView({
   // first shows here, so it does not change under the player afterwards.
   useEffect(() => {
     if (resultSignal === null || combat.resultView?.signal === resultSignal) return;
-    if (personalVictory) {
-      matRef.current?.scrollIntoView({ behavior: "instant", block: "center" });
-    }
     // Leave the first playback pending. An explicit choice or the end of
     // the film settles it, so reviewing the exchange never redirects again.
     if (!watchFinish) keepResultView(openingView, true);
@@ -270,10 +289,13 @@ export default function CombatArenaView({
   useEffect(() => {
     const previousPhase = lastPhaseRef.current;
     lastPhaseRef.current = combat.phase;
+    if (combat.phase !== 'selecting' && combat.phase !== 'ordering') setExpanded(false);
+    setSetupOpen(false);
     if (combat.phase === "result") nextActionRef.current?.focus({ preventScroll: true });
     if (combat.phase === "ordering") {
+      // Make space for the timed list on short phones. Show match restores the picture.
+      if (window.matchMedia('(max-width: 760px) and (max-height: 765px)').matches) setExpanded(true);
       orderRef.current?.focus({ preventScroll: true });
-      orderRef.current?.scrollIntoView({ behavior: "instant", block: "start" });
     }
     // Starting a match or preparing the next action takes away the button that
     // was pressed, and the browser then leaves focus on the page itself. Put it
@@ -323,6 +345,8 @@ export default function CombatArenaView({
       order: [],
       secondsLeft: 0,
       orderDeadline: null,
+      orderDurationMs: 0,
+      strikesLanded: { fighter: 0, opponent: 0 },
       playerExchanges: 0,
       npcExchanges: 0,
       result: null,
@@ -364,7 +388,7 @@ export default function CombatArenaView({
       order.splice(target, 0, step);
       return { ...current, order };
     });
-    announce(`Step ${index + 1} moved to position ${target + 1}.`);
+    setAnnouncement(`Step ${index + 1} moved to position ${target + 1}.`);
   };
 
   const renderTechnique = (move, available) => (
@@ -379,11 +403,11 @@ export default function CombatArenaView({
       onClick={() => {
         chooseCombatMove(move);
         if (move.type === 'position') return;
-        announce(`${move.name} selected. You have ${arenaSeconds[arenaMode]} seconds to order ${move.steps.length} steps.`);
+        setAnnouncement(`${move.name} selected. You have ${arenaSeconds[arenaMode]} seconds to order ${move.steps.length} steps.`);
       }}
     >
       <span>{move.name}</span>
-      {available && move.scenario && canChoose && !move.arenaEnd && (!move.lessonStarts || move.lessonStarts.includes(position)) && (
+      {available && move.scenario && canChoose && !arenaEndFrom(move, position) && (!move.lessonStarts || move.lessonStarts.includes(position)) && (
         <em className="arena-cue">{move.arenaSetupFrom === position ? setupCues[move.id] : move.scenario}</em>
       )}
       <small>{available
@@ -391,6 +415,8 @@ export default function CombatArenaView({
         : requiredPosition(move, position)}</small>
     </button>
   );
+
+  const expandLabel = expanded ? 'Show match' : isOrdering ? 'Expand sequence' : 'Expand techniques';
 
   return (
     <>
@@ -402,9 +428,21 @@ export default function CombatArenaView({
       <div className="arena-page-heading">
         <div>
           <h1>Grappling arena</h1>
-          <p>{matchGoal}</p>
+          <p className={beltStatus.ready ? 'promotion-goal' : undefined}>{matchGoal}</p>
+          {(canChoose || isFinished) && (
+            <button type="button" className="ghost-button arena-settings" aria-expanded={setupOpen}
+              onClick={() => { setSetupOpen(value => !value); setExpanded(false); }}>
+              {setupOpen ? (isFinished ? 'Show result' : 'Show moves') : 'Match setup'}
+            </button>
+          )}
         </div>
         <span className="arena-match-tools">
+          {(canChoose || isOrdering) && (
+            <button type="button" className="ghost-button arena-expand" aria-label={expandLabel} title={expandLabel}
+              aria-pressed={expanded} onClick={() => { setExpanded(value => !value); setSetupOpen(false); }}>
+              {expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            </button>
+          )}
           {!showVictory && announcer && (
             <button type="button" className="ghost-button" aria-label="Match announcer"
               aria-pressed={announcer.enabled && !announcer.retry}
@@ -419,12 +457,17 @@ export default function CombatArenaView({
         </span>
       </div>
 
-      <section className="combat-grid" aria-label="Grappling match">
+      <section className="combat-grid" aria-label="Grappling match" data-phase={isFinished ? "finished" : combat.phase} data-expanded={expanded} data-setup={setupOpen}>
+        {(combat.active || isFinished) && (
+          <div className="sr-only" role="log" aria-label="Exchange history" aria-live="polite" aria-relevant="additions">
+            {combat.log?.map((line, index) => <p key={`${line}-${index}`}>{line}</p>)}
+          </div>
+        )}
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>
 
         <div className="panel arena-panel">
           <div className="arena-top" aria-label="Match scoreboard">
-            <AthleteScore athlete={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} />
+            <AthleteScore athlete={fighter} strikes={combat.strikesLanded?.fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} />
             <div className="round-core">
               <span>{isFinished ? "Match over" : `Exchange ${combat.round}`}</span>
               <strong key={`${combat.playerExchanges ?? 0}-${combat.npcExchanges ?? 0}`} aria-label={`${fighter.name}: ${combat.playerExchanges ?? 0} exchanges. ${opponent.name}: ${combat.npcExchanges ?? 0} exchanges.`}>
@@ -432,7 +475,7 @@ export default function CombatArenaView({
               </strong>
               <small>Exchanges won</small>
             </div>
-            <AthleteScore athlete={opponent} belt={opponent.belt} stripes={opponent.stripes} reverse />
+            <AthleteScore athlete={opponent} strikes={combat.strikesLanded?.opponent} belt={opponent.belt} stripes={opponent.stripes} reverse />
           </div>
 
           <div ref={matRef} className={`mat-window cinematic-mode ${combat.result ? "result-mode" : ""}`}>
@@ -466,6 +509,7 @@ export default function CombatArenaView({
                 performerSide={unityPlayback?.performerSide}
                 clipMoveId={clipPlayback && !needsPinSnapshot ? clipPlayback.clipMoveId : null}
                 clipPerformerSide={clipPlayback?.performerSide}
+                trainingClip={arenaStrikeClip(combat.result, clipPlayback)}
                 moveLabel={combat.result?.techniqueName}
                 signal={combat.result?.animationSignal}
                 momentId={momentId}
@@ -515,6 +559,7 @@ export default function CombatArenaView({
             >
               <span>{isFinished && <Trophy size={16} aria-hidden="true" />} {combat.result.headline}</span>
               <small>{combat.result.line}</small>
+              <SubmissionDetails submission={combat.result.submission} />
               <small>Current position: {positionLabel.toLowerCase()}.</small>
               {isFinished && combat.earnedBreakdown && (
                 <button type="button" className="arena-earned-points" aria-haspopup="dialog"
@@ -541,7 +586,7 @@ export default function CombatArenaView({
             ) : isOrdering ? (
               <>
                 <button type="button" className="primary-button" onClick={resolveCombatTurn} disabled={!selectedMove}><Check size={16} />Execute Technique</button>
-                <span className="clock-pill" role="timer" aria-live="off">{combat.secondsLeft}s remaining · the displayed order submits when time ends</span>
+                <span className="clock-pill" role="timer" aria-live="off">{combat.secondsLeft}s remaining</span>
               </>
             ) : combat.phase === "result" ? (
               <button type="button" ref={nextActionRef} className="primary-button" onClick={prepareNextAction}><Play size={16} />Prepare Next Action</button>
@@ -582,9 +627,12 @@ export default function CombatArenaView({
               <div><dt>{opponent.name}</dt><dd>{getArenaPositionLabel(combat, "opponent")}</dd></div>
             </dl>
           )}
-          <div className="combat-moves">
+          <div className="combat-moves" key={combat.round + position}>
             <div className="combat-group">
               <h3>Available from this position · {techniques.length}</h3>
+              {position === 'standing' && techniques.some(move => move.category === 'strike') && (
+                <p className="arena-help">A takedown against a strike gets a 50% bonus, up to 100%.</p>
+              )}
               {rotoEdgeFirst(techniques).map((move) => renderTechnique(move, true))}
               {techniques.some(move => move.type === 'position' && !move.voluntary) && (
                 <p className="arena-help">An Arena basic plays immediately when you choose it.</p>
@@ -606,65 +654,46 @@ export default function CombatArenaView({
             </details>}
           </div>
           {onTrain && <div className="arena-help">
-            <span>{isOrdering ? "Finish this sequence before opening training." : offerLesson
-              ? `Reach 5 clean reps to unlock ${lesson.name}, then return to this match.`
+            <span>{isOrdering ? "Finish this sequence before opening training." : pendingVideo
+              ? `Your reps are saved. Watch the full ${pendingVideo.name} video in Training to unlock it.`
+              : offerLesson ? `Complete 5 clean reps and watch the full ${lesson.name} video, then return to this match.`
               : "Learn more techniques to build your options."}</span>
             <button type="button" className="secondary-button full" disabled={isOrdering} onClick={() => {
               announce("Opening training. Your current match stays available.");
-              onTrain(offerLesson ? lesson.id : undefined);
+              onTrain(pendingVideo?.id ?? (offerLesson ? lesson.id : undefined));
             }}>
-              <BookOpen size={16} />{offerLesson ? `Train ${lesson.name}` : 'Open training'}
+              <BookOpen size={16} />{offerLesson && !pendingVideo ? `Train ${lesson.name}` : 'Open training'}
             </button>
           </div>}
         </aside>
 
-        <div className="panel sequence-panel" aria-label="Exchange history and technique sequence">
-          <div className="combat-log" role="log" aria-label="Exchange history" aria-live="polite" aria-relevant="additions">
-            <h3>Exchange history</h3>
-            {(combat.log ?? []).map((line, index) => <p key={`${line}-${index}`}>{line}</p>)}
-            {!combat.log?.length && <p className="combat-log-empty">Your exchanges will appear here when the match begins.</p>}
-          </div>
-
-          {selectedMove && isOrdering ? (
-            <>
-              <div className="section-heading" ref={orderRef} tabIndex={-1}>
-                <div>
-                  <h2>{selectedMove.name}</h2>
-                  <p className="arena-setup">{positionLabel} · {moveHint(selectedMove)}</p>
-                  <p>{arenaModeLabels[arenaMode]} mode · Use the arrows to order the steps. Your order submits when time runs out.</p>
-                </div>
+        {selectedMove && isOrdering && (
+          <div className="panel sequence-panel" aria-label="Technique sequence">
+            <div className="section-heading" ref={orderRef} tabIndex={-1}>
+              <div>
+                <h2>{selectedMove.name}</h2>
+                <p className="arena-setup">{positionLabel} · {moveHint(selectedMove)}</p>
+                <p>Use the arrows to order the steps. {speedEnabled && "Perfect early submissions earn a speed bonus. "}Auto-submits at zero.</p>
               </div>
-              <div className="order-stack" role="list" aria-label={`${selectedMove.name} step order`}>
-                {selectedOrder.map((step, index) => (
-                  <div key={step} className="order-card" role="listitem">
-                    <span aria-label={`Step ${index + 1}`}>{index + 1}</span>
-                    <p><TechniqueStep move={selectedMove} step={step} /></p>
-                    <div>
-                      <button type="button" aria-label={`Move step ${index + 1} up: ${step}`} disabled={index === 0 || !isOrdering} onClick={() => moveStep(index, -1)}><ArrowUp size={16} /></button>
-                      <button type="button" aria-label={`Move step ${index + 1} down: ${step}`} disabled={index === selectedOrder.length - 1 || !isOrdering} onClick={() => moveStep(index, 1)}><ArrowDown size={16} /></button>
-                    </div>
+            </div>
+            <div className="order-stack" role="list" aria-label={`${selectedMove.name} step order`}>
+              {selectedOrder.map((step, index) => (
+                <div key={step} className="order-card" role="listitem">
+                  <span aria-label={`Step ${index + 1}`}>{index + 1}</span>
+                  <p><TechniqueStep move={selectedMove} step={step} /></p>
+                  <div>
+                    <button type="button" aria-label={`Move step ${index + 1} up: ${step}`} disabled={index === 0 || !isOrdering} onClick={() => moveStep(index, -1)}><ArrowUp size={16} /></button>
+                    <button type="button" aria-label={`Move step ${index + 1} down: ${step}`} disabled={index === selectedOrder.length - 1 || !isOrdering} onClick={() => moveStep(index, 1)}><ArrowDown size={16} /></button>
                   </div>
-                ))}
-              </div>
-              <div className="sequence-actions">
-                <button type="button" className="primary-button" onClick={resolveCombatTurn}><Check size={16} />Submit sequence</button>
-                <span className="clock-pill" role="timer" aria-live="off">{combat.secondsLeft}s remaining</span>
-              </div>
-            </>
-          ) : combat.result ? (
-            <div className={`result-card ${tied ? "is-tie" : playerSucceeded ? "success" : "danger"}`} data-finished={isFinished ? "true" : undefined}>
-              <h2>{isFinished ? "Match complete" : "Exchange settled"}</h2>
-              <p>{combat.result.headline}</p>
-              <p>{isFinished ? "Start a new match when you are ready." : "The next exchange begins from the position shown above."}</p>
+                </div>
+              ))}
             </div>
-          ) : (
-            <div className="empty-state">
-              <Shield size={28} aria-hidden="true" />
-              <h2>Your next move</h2>
-              <p>{unlockedMoves.length ? `Choose a technique to start the ${arenaSeconds[arenaMode]}-second timer. Put the steps in order before time runs out.` : nextStep}</p>
+            <div className="sequence-actions">
+              <button type="button" className="primary-button" onClick={resolveCombatTurn}><Check size={16} />Submit sequence</button>
+              <span className="clock-pill" role="timer" aria-live="off">{combat.secondsLeft}s remaining</span>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </section>
     </>
   );

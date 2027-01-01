@@ -135,6 +135,18 @@ async function overviewFaceoff() {
   assert.equal(await video.getAttribute('poster'), '/assets/home/faceoff-poster.webp');
 }
 
+async function checkLabLayout() {
+  const viewport = page.viewportSize();
+  const lab = page.locator('.grappling-position-lab');
+  const [top, bottom, limit] = await lab.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+    return [rect.top, rect.bottom, nav.width > innerWidth / 2 ? nav.top : innerHeight];
+  });
+  assert.ok(top >= 0 && bottom <= limit + 1, `Lab fits at ${viewport.width}×${viewport.height} (${top} to ${bottom}, limit ${limit})`);
+  assert.ok(await fits(), 'All choices fit the page width');
+}
+
 // Each Lab pose keeps its own athletes, framed against the same studio as the player.
 async function labStudioPictures() {
   await nav('Lab');
@@ -146,6 +158,7 @@ async function labStudioPictures() {
   assert.equal(await viewer.locator('.unreal-position-still, canvas.snapshot-canvas').count(), 0);
   const options = page.locator('.position-lab-option');
   assert.equal(await options.count(), 8);
+  assert.equal(await page.locator('.position-lab-note, .position-lab-feedback').count(), 0);
   const scene = viewer.locator('.position-lab-scene[data-setting="indoor-dojo"]');
   const seen = new Set();
   for (const option of await options.all()) {
@@ -159,6 +172,21 @@ async function labStudioPictures() {
     assert.match(await pair.evaluate(image => getComputedStyle(image).clipPath), /^url\(/);
     assert.ok(await scene.locator('clipPath[clipPathUnits="objectBoundingBox"] path').evaluate(path => path.getTotalLength() > 0));
     const view = await scene.getAttribute('data-view');
+    if (view === 'standing') {
+      // Sample the white-pants fighter's forward foot in the 1448 × 1086 artwork.
+      const foot = await scene.locator('clipPath path').evaluate(path => {
+        const inside = (x, y) => path.isPointInFill(new DOMPoint(x, y));
+        return {
+          ankle: inside(929, 896) && inside(976, 896),
+          heel: inside(986, 942) && !inside(993, 942),
+          arch: inside(921, 951) && !inside(921, 959),
+        };
+      });
+      assert.deepEqual(foot, { ankle: true, heel: true, arch: true });
+    }
+    const neutral = ['standing', 'kneeling'].includes(view);
+    assert.equal(await page.locator('.position-lab-role').count(), neutral ? 0 : 1);
+    await checkLabLayout();
     const panels = scene.locator('.reference-belt-panels');
     await panels.waitFor();
     assert.equal(await panels.getAttribute('data-position'), view);
@@ -222,6 +250,15 @@ async function labStudioPictures() {
 async function phoneGrip(viewport) {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await nav('Lab');
+  if (viewport.width === 390) {
+    await page.locator('.position-lab-image').evaluate(image => image.decode());
+    await page.evaluate(() => document.fonts.ready);
+    await checkLabLayout();
+    await page.locator('.position-lab-option').last().tap();
+    await checkLabLayout();
+    await page.locator('.position-lab-role button').last().tap();
+    await checkLabLayout();
+  }
   for (const [name, slug] of GRIP_LESSONS) {
     const grip = page.getByRole('button', { name, exact: true });
     assert.ok(await grip.evaluate(el => el.scrollWidth <= el.clientWidth), `${name} fits its button`);
@@ -230,6 +267,7 @@ async function phoneGrip(viewport) {
       const video = document.querySelector('.grip-player video');
       return video?.src.endsWith(`/${id}.mp4`) && video.currentTime > 0.1;
     }, slug);
+    if (viewport.width === 390) await checkLabLayout();
     const player = await box(page.locator('.grip-player'));
     const navBar = await box(page.locator('.bottom-nav'));
     assert.ok(player.y >= 0 && player.y + player.height <= navBar.y,
@@ -314,11 +352,16 @@ async function painted(stage, label) {
     const shotWidth = probe.naturalWidth;
     const shot = await pixelsOf(probe.src);
     const files = Object.fromEntries(await Promise.all(Object.entries(layers).map(async ([name, url]) => [name, await pixelsOf(url)])));
-    return Object.fromEntries(Object.entries(points).map(([name, point]) => [name, {
-      painted: shot(paintedPoints[name], 2).map(Math.round),
-      base: files.base(point, 2),
-      layers: Object.fromEntries(Object.keys(layers).filter((layer) => layer !== 'base').map((layer) => [layer, files[layer](point, 2)])),
-    }]));
+    return Object.fromEntries(Object.entries(points).map(([name, point]) => {
+      // In compact Training, rounding a 5×5 patch to screenshot pixels can
+      // cross the belt edge. Use the same 3×3 footprint for both sides of the comparison.
+      const reach = name.endsWith('Belt') ? 1 : 2;
+      return [name, {
+        painted: shot(paintedPoints[name], reach).map(Math.round),
+        base: files.base(point, reach),
+        layers: Object.fromEntries(Object.keys(layers).filter((layer) => layer !== 'base').map((layer) => [layer, files[layer](point, reach)])),
+      }];
+    }));
   }, { data, points: POINTS, paintedPoints: PAINTED_POINTS, layers: STILL.layers });
   samples.push({ label, colors: Object.fromEntries(Object.entries(colors).map(([name, value]) => [name, value.painted])) });
   return colors;

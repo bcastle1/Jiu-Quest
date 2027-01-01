@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   CLIP_SPEEDS, clipFrameAt, clipFrameTime, initialPlayback, keepsMoment, nextViewAfterFailure,
-  playbackReducer, scrubberText, shouldPlay, speedLabel, techniqueNote, transportFace,
+  playbackReducer, scrubberText, shouldPlay, speedLabel, techniqueNote, transportFace, watchedTrainingFilm,
 } from '../src/unreal/clipPlayback.js';
 
 const clip = Object.freeze({ camera: 'side', frames: 126, fps: 30, durationSeconds: 4.2 });
@@ -81,6 +81,22 @@ test('a seek pauses and clears ended', () => {
   assert.equal(transportFace(sought), 'Play');
   const whilePlaying = run(initialPlayback(), { type: 'seek', frame: 3 });
   assert.equal(shouldPlay(whilePlaying), false);
+});
+
+test('Training credit needs an actual end and complete media coverage, including after scrubbing', () => {
+  const complete = (ranges, overrides) => watchedTrainingFilm({
+    ended: true, duration: clip.durationSeconds,
+    played: { length: ranges.length, start: i => ranges[i][0], end: i => ranges[i][1] },
+    ...overrides,
+  }, clip.fps);
+  assert.ok(complete([[0, 4.2]]));
+  assert.ok(complete([[clipFrameTime(clip, 0), 4.2]]), 'playing from the first frame counts');
+  for (const ranges of [[], [[0, 0.5], [0.75, 4.2]], [[0, 3]], [[clipFrameTime(clip, 125), 4.2]]]) {
+    assert.equal(complete(ranges), false);
+  }
+  for (const overrides of [{ ended: false }, { seeking: true }, { error: {} }, { duration: NaN }, { duration: 0 }]) {
+    assert.equal(complete([[0, 4.2]], overrides), false);
+  }
 });
 
 test('a refused autoplay is not a failure: it waits for Play', () => {

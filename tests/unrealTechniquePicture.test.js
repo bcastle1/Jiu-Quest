@@ -467,7 +467,7 @@ test('Training and the Arena hand the stage the clip id beside the engine move i
   // props (tests/unrealMatchMoments.test.js) are taken out before the rest is
   // spread, so the Unity stage, the local Unreal stage and the fallback get
   // the props they always got.
-  assert.match(stage, /export default function GrapplingStage\(\{ idleStanding = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onClipUnavailable, momentId, onMomentDone, illustrated = false, settledPosition, continuity, \.\.\.props \}\) \{/);
+  assert.match(stage, /export default function GrapplingStage\(\{ idleStanding = false, onRendererChange, clipMoveId, clipPerformerSide, trainingClip, onTrainingComplete, trainingReplay, trainingPaused, onClipUnavailable, momentId, onMomentDone, illustrated = false, settledPosition, continuity, \.\.\.props \}\) \{/);
   assert.doesNotMatch(stage, /props\.(?:clip(?:MoveId|PerformerSide)|trainingClip|onClipUnavailable|momentId|onMomentDone)/);
   // The callback goes to the technique clip stage and nowhere else.
   assert.equal(stage.match(/onClipUnavailable/g).length, 3, 'named in the comment, taken out, handed on');
@@ -495,7 +495,7 @@ test('Training and the Arena hand the stage the clip id beside the engine move i
   assert.match(arena, /import \{ resolveArenaClipPlayback \} from "\.\.\/unreal\/techniqueIds\.js";/);
   assert.match(arena, /const unityPlayback = clipPlayback \? resolveArenaUnityPlayback\(combat\.result\) : null;/);
   assert.match(arena, /const clipPlayback = resolveArenaClipPlayback\(combat\.result\);/);
-  assert.match(arena, /<GrapplingStage\s+idleStanding=\{idleStanding\}\s+moveId=\{unityPlayback\?\.moveId\}\s+performerSide=\{unityPlayback\?\.performerSide\}\s+clipMoveId=\{clipPlayback && !needsPinSnapshot \? clipPlayback\.clipMoveId : null\}\s+clipPerformerSide=\{clipPlayback\?\.performerSide\}\s+moveLabel=\{combat\.result\?\.techniqueName\}\s+signal=\{combat\.result\?\.animationSignal\}/);
+  assert.match(arena, /<GrapplingStage\s+idleStanding=\{idleStanding\}\s+moveId=\{unityPlayback\?\.moveId\}\s+performerSide=\{unityPlayback\?\.performerSide\}\s+clipMoveId=\{clipPlayback && !needsPinSnapshot \? clipPlayback\.clipMoveId : null\}\s+clipPerformerSide=\{clipPlayback\?\.performerSide\}\s+trainingClip=\{arenaStrikeClip\(combat\.result, clipPlayback\)\}\s+moveLabel=\{combat\.result\?\.techniqueName\}\s+signal=\{combat\.result\?\.animationSignal\}/);
 });
 
 test('the Leg Hook Takedown lesson plays its own Unreal preview and preserves explicit renderer choices', () => {
@@ -718,9 +718,10 @@ test('Training remembers which clip gave way only while that technique is open, 
   assert.match(app, /const \[clipGaveWay, setClipGaveWay\] = useState\(null\);/);
   // Opening another technique forgets it; coming back tries the clip again.
   assert.match(app, /useEffect\(\(\) => \{ setClipGaveWay\(null\); \}, \[clipMoveId\]\);/);
-  assert.equal(app.match(/\bsetClipGaveWay\b/g).length, 3, 'declared, cleared on a new technique, handed to the stage');
-  assert.equal(app.match(/\bclipGaveWay\b/g).length, 3, 'declared and read by the film and engine heading paths');
-  // The stage is told nothing new: it keeps the real clip id, so nothing remounts.
+  // A failed film may also be retried without selecting a different lesson.
+  assert.match(app, /if \(clipGaveWay === clipMoveId\) \{\s*setClipGaveWay\(null\);\s*setRetry\(value => value \+ 1\);/);
+  assert.match(app, /key=\{retry\} onTrainingComplete=/);
+  // The stage keeps the real clip id as the heading switches to a still.
   assert.match(app, /<GrapplingStage onRendererChange=\{setRenderer\} fallbackLabel="Position reference" moveId=\{resolveUnityMove\(selectedMove\.id\)\} clipMoveId=\{clipMoveId\} trainingClip=\{trainingClip\} onClipUnavailable=\{setClipGaveWay\} /);
   // Both the heading and the line under it follow movementPreview.
   assert.match(app, /<h3>\{movementPreview \? 'Movement preview' : 'Position reference'\}<\/h3>\s*<p>\{movementPreview \? 'Review the draft movement where a matching animation is available\. Follow the technique steps for the required setup\.' : 'Use the picture as a position guide\. Follow the steps below for the exact setup and full sequence\.'\}<\/p>/);
@@ -762,10 +763,8 @@ test('on the picture, a legend label that wraps keeps its dot beside its own tex
 // imports is swapped for the real module or a stand-in, and a small hook
 // runner stands in for React.
 
-test('a technique clip tells its parent once, after it has handed over to its fallback because every view failed, and never while rendering', async (t) => {
-  // No window: no reduced-motion query and no IntersectionObserver, so the clip plays at once.
-  useGlobals(t, { document: { hidden: false, addEventListener() {}, removeEventListener() {} }, __hookRunner: undefined, __clipViews: undefined });
-  const { default: UnrealClipStage } = await loadComponent('src/components/UnrealClipStage.jsx', {
+function loadTechniqueStage() {
+  return loadComponent('src/components/UnrealClipStage.jsx', {
     react: STAND_IN_REACT,
     'lucide-react': asModule('export const Box = () => null, Pause = () => null, Play = () => null, RotateCcw = () => null, SkipForward = () => null;'),
     '../unreal/standingMedia.js': repoModule('src/unreal/standingMedia.js'),
@@ -784,6 +783,81 @@ test('a technique clip tells its parent once, after it has handed over to its fa
     '../unreal/clipPlayback.js': repoModule('src/unreal/clipPlayback.js'),
     './UnrealClipStage.css': null,
   });
+}
+
+test('Training pauses when covered or off screen, replays on request and only credits a fully played film', async t => {
+  let visibility;
+  const window = { IntersectionObserver: class {
+    constructor(callback) { visibility = ratio => callback([{ isIntersecting: ratio > 0, intersectionRatio: ratio }]); }
+    observe() {}
+    disconnect() {}
+  } };
+  useGlobals(t, { window, document: { hidden: false, addEventListener() {}, removeEventListener() {} }, __hookRunner: undefined });
+  const { default: Stage } = await loadTechniqueStage();
+  const trainingClip = { ...viewsOf({ double_leg: { fighter: ['film'] } })('double_leg')[0], kind: 'film' };
+  const completions = [];
+  const { type, props } = Stage({ kind: 'technique', moveId: 'double_leg', study: true, trainingClip,
+    onTrainingComplete: (...args) => completions.push(args), trainingReplay: 0 });
+  const player = {
+    duration: trainingClip.durationSeconds, currentTime: 0, ended: false, paused: true,
+    play() { this.paused = false; }, pause() { this.paused = true; },
+    addEventListener() {}, removeEventListener() {},
+  };
+  const video = tree => findElement(tree, node => node.type === 'video').props;
+  const runner = globalThis.__hookRunner = createHookRunner(tree => {
+    video(tree).ref.current = player;
+    findElement(tree, node => node.props?.className === 'unreal-clip-viewport').props.ref.current = {};
+  });
+  const render = overrides => runner.render(type, { ...props, ...overrides });
+  render();
+  assert.ok(player.paused);
+  visibility(1);
+  render();
+  assert.ok(!player.paused);
+  render({ trainingPaused: true });
+  assert.ok(player.paused);
+  render();
+  visibility(0);
+  render();
+  assert.ok(player.paused);
+  visibility(1);
+  const tree = render();
+  player.currentTime = player.duration;
+  player.ended = true;
+  player.played = { length: 1, start: () => 1, end: () => player.duration };
+  video(tree).onEnded();
+  assert.equal(render().props['data-ended'], 'true');
+  assert.deepEqual(completions, []);
+  const replay = render({ trainingReplay: 1 });
+  assert.equal(player.currentTime, 0);
+  assert.ok(!player.paused);
+  player.currentTime = player.duration;
+  player.played.start = () => 0;
+  video(replay).onEnded();
+  assert.deepEqual(completions, [[]]);
+  runner.unmount();
+
+  // A failed film remounts on Retry. The initial request must work even
+  // with automatic playback disabled.
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+  render({ trainingReplay: 2 });
+  assert.equal(player.currentTime, 0);
+  visibility(1);
+  render({ trainingReplay: 2 });
+  assert.ok(!player.paused);
+  runner.unmount();
+
+  delete window.matchMedia;
+  delete window.IntersectionObserver;
+  globalThis.__hookRunner = createHookRunner(tree => { video(tree).ref.current = player; });
+  video(globalThis.__hookRunner.render(type, { ...props, study: false })).onEnded();
+  assert.equal(completions.length, 1, 'an Arena replay never earns Training credit');
+});
+
+test('a technique clip tells its parent once, after it has handed over to its fallback because every view failed, and never while rendering', async (t) => {
+  // No window: no reduced-motion query and no IntersectionObserver, so the clip plays at once.
+  useGlobals(t, { document: { hidden: false, addEventListener() {}, removeEventListener() {} }, __hookRunner: undefined, __clipViews: undefined });
+  const { default: UnrealClipStage } = await loadTechniqueStage();
   globalThis.__clipViews = viewsOf({ establish_clinch: { fighter: ['side', 'front'], opponent: ['front'] }, standing_stance: { fighter: ['side'] } });
   const fallback = Object.freeze({ type: 'the engine stage', props: {} });
   const stageFor = (props) => {
@@ -888,11 +962,11 @@ test('GrapplingStage hands onClipUnavailable to the technique clip stage only, a
   const onClipUnavailable = () => {};
   // What Training passes (compact) and what the Arena passes (a rival's win).
   const callers = {
-    Training: { onRendererChange() {}, moveId: null, clipMoveId: 'establish_clinch', onClipUnavailable, moveLabel: 'Establish the Clinch Control', fighter: { name: 'Clipper' }, opponent: { name: 'Ryu Tanaka' }, fighterBelt: { belt: 'blue' }, compact: true, fallback: picture },
+    Training: { onRendererChange() {}, moveId: null, clipMoveId: 'establish_clinch', onClipUnavailable, moveLabel: 'Establish the Clinch Control', fighter: { name: 'Clipper' }, opponent: { name: 'Ryu Tanaka' }, fighterBelt: { belt: 'blue' }, compact: true, fallback: picture, trainingReplay: 3, trainingPaused: true, onTrainingComplete() {} },
     Arena: { idleStanding: false, moveId: undefined, performerSide: undefined, clipMoveId: 'establish_clinch', clipPerformerSide: 'opponent', onClipUnavailable, moveLabel: 'Establish the Clinch Control', signal: 'establish-clinch-3-1', fighter: { name: 'Clipper' }, fighterBelt: { belt: 'blue' }, opponent: { name: 'Ryu Tanaka' }, unavailableReason: 'This exchange has no matching successful Unity animation yet.', fallback: picture },
   };
   const engineProps = (props) => {
-    const { idleStanding, onRendererChange, clipMoveId, clipPerformerSide, onClipUnavailable: callback, ...rest } = props;
+    const { idleStanding, onRendererChange, clipMoveId, clipPerformerSide, onClipUnavailable: callback, onTrainingComplete, trainingReplay, trainingPaused, ...rest } = props;
     return rest;
   };
   const named = (name) => (node) => node.type === picture ? false : (node.type?.name ?? node.type) === name;
@@ -914,6 +988,9 @@ test('GrapplingStage hands onClipUnavailable to the technique clip stage only, a
         if (list === 'clips published' && visitName !== 'local live preview') {
           assert.equal(clip.props.kind, 'technique', label);
           assert.equal(clip.props.onUnavailable, onClipUnavailable, `${label}: the technique clip stage gets the callback`);
+          assert.equal(clip.props.onTrainingComplete, props.onTrainingComplete);
+          assert.equal(clip.props.trainingPaused, props.trainingPaused);
+          assert.equal(clip.props.trainingReplay, props.trainingReplay);
           assert.equal(clip.props.fallback, stage, `${label}: and hands over to the engine stage`);
         } else {
           assert.equal(clip, null, `${label}: no clip stage`);

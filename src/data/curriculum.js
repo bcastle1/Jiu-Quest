@@ -73,6 +73,26 @@ export const positionLabels = {
   "back-defending": "Defending Back Control",
 };
 
+const punchSteps = [
+  { runs: [{ text: 'Clench your fist', bold: true }] },
+  { runs: [
+    { text: 'Throw your right hand at the ribs, ' },
+    { text: 'punching through your target', bold: true },
+    { text: ' by aiming a few inches past it.' },
+  ] },
+];
+
+const kickSteps = [
+  { runs: [{ text: 'Raise your right knee', bold: true }] },
+  { runs: [
+    { text: 'Swing your right leg low, ' },
+    { text: 'aiming at the lead shin', bold: true },
+    { text: ', then return to guard.' },
+  ] },
+];
+
+const strikeDescription = "Three landed strikes from standing knock your opponent down into open guard. A takedown against a strike gets a 50% bonus.";
+
 export const starterMoves = [
   {
     id: 'protect-position', name: 'Protect Your Position', belt: 'white',
@@ -91,19 +111,20 @@ export const starterMoves = [
     category: "strike",
     type: "basic",
     phase: "Range Finder",
-    starts: ["standing", "kneeling"],
+    starts: ["standing"],
     good: ["standing"],
     poor: ["guard-bottom", "mount-bottom", "back-control"],
     endsIn: "standing",
-    weight: 36,
+    weight: 72,
     isSubmission: false,
-    steps: ["Clench your fist", "Drive from your stance", "Swing through the target"],
-    scenario: "A low-value strike used only to keep space or interrupt pressure before chaining to grappling.",
-    description: "Fast, simple, and always available, but the system rewards technical jiu-jitsu over trading punches.",
+    stepDetails: punchSteps,
+    steps: punchSteps.map(step => step.runs.map(run => run.text).join('')),
+    scenario: "Keep your left hand up and land a right to the ribs.",
+    description: strikeDescription,
   },
   {
     id: "basic-kick",
-    name: "Front Kick",
+    name: "Low Kick",
     belt: "white",
     lesson: "Basic Strike",
     category: "strike",
@@ -113,11 +134,12 @@ export const starterMoves = [
     good: ["standing"],
     poor: ["clinch", "guard-bottom", "mount-bottom", "side-bottom"],
     endsIn: "standing",
-    weight: 34,
+    weight: 72,
     isSubmission: false,
-    steps: ["Lift your knee", "Point your hips", "Strike with the leg"],
-    scenario: "Useful at long range, but weak once the fight enters clinch, guard, or pins.",
-    description: "A quick distance tool that buys a beat, not a match-winning plan.",
+    stepDetails: kickSteps,
+    steps: kickSteps.map(step => step.runs.map(run => run.text).join('')),
+    scenario: "Keep your hands up as you arc your right leg toward your opponent’s lead shin.",
+    description: strikeDescription,
   },
   {
     id: "basic-tackle",

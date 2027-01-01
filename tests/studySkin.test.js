@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, inflateSync } from 'node:zlib';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { customizationOptions } from '../src/storage.js';
-import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
-import { unrealClipMoveId } from '../src/unreal/techniqueIds.js';
+import { arenaStrikeClip, gameplayClipViews } from '../src/unreal/gameplayClips.js';
+import { resolveArenaClipPlayback, unrealClipMoveId } from '../src/unreal/techniqueIds.js';
+import { allMoves } from '../src/data/curriculum.js';
+import { readStudy, studyFrame } from '../src/unreal/studyHandoff.js';
 import { studyLook } from '../src/unreal/studyCast.js';
 import assets from '../src/unreal/studyAssets.json' with { type: 'json' };
 import native from '../src/unreal/animationSkinColors.json' with { type: 'json' };
@@ -14,13 +17,32 @@ const tones = ['#f0c3ad', '#dca486', '#c18a66', '#9e694b', '#774a36', '#543326']
 const swatches = customizationOptions.skinTones;
 const rgb = hex => [...Buffer.from(hex.slice(1), 'hex')];
 
+const strikes = {
+  'right-rib-punch': ['basic-punch', false],
+  'right-rib-knockdown': ['basic-punch', true],
+  'front-kick': ['basic-kick', false],
+  'front-kick-knockdown': ['basic-kick', true],
+};
+
+function fittedClip(slug, side) {
+  if (!Object.hasOwn(strikes, slug)) return gameplayClipViews(unrealClipMoveId(slug), side)[0];
+  const [id, knockdown] = strikes[slug];
+  const result = {
+    move: allMoves.find(move => move.id === id), knockdown, actorIsPlayer: side === 'fighter',
+    startedFrom: 'standing', animationSucceeded: true,
+  };
+  return arenaStrikeClip(result, resolveArenaClipPlayback(result));
+}
+
 test('all fitted techniques keep the selected complexion with the fighter in either role', () => {
-  const slugs = pairedStudies.map(study => study.slug);
+  const slugs = [...pairedStudies.map(study => study.slug), ...Object.keys(strikes)];
   const packed = Object.keys(assets).filter(id => id.startsWith('take-'));
   assert.deepEqual(slugs.map(slug => 'take-' + slug).sort(), packed.sort(), 'each packed motion has exactly one study');
   assert.equal(swatches.length, tones.length);
   for (const slug of slugs) for (const side of ['fighter', 'opponent']) {
-    const [clip] = gameplayClipViews(unrealClipMoveId(slug), side);
+    const clip = fittedClip(slug, side);
+    assert.equal(clip.slug, slug);
+    assert.equal(clip.performerSide, side);
     assert.equal(clip.appearance().recolor, false);
     for (const [i, chip] of swatches.entries()) {
       const j = swatches.length - i - 1;
@@ -43,6 +65,56 @@ test('all fitted techniques keep the selected complexion with the fighter in eit
     assert.equal(track.name, 'study-' + slug + '-' + side);
     assert.equal(mask.readUInt32BE(16), 8 * clip.width / 4);
     assert.equal(mask.readUInt32BE(20), Math.ceil(clip.frames / 8) * clip.height / 4);
+  }
+});
+
+test('Arena fallback masks follow both faces through the strike and fall, including a rival win', () => {
+  for (const slug of Object.keys(strikes)) {
+    const bytes = gunzipSync(readFileSync(new URL('../public/assets/study-cast/' + assets['take-' + slug], import.meta.url)));
+    const take = readStudy(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    for (const side of ['fighter', 'opponent']) {
+      const clip = fittedClip(slug, side);
+      assert.equal(take.count, clip.frames);
+      assert.equal(take.fps, clip.fps);
+      const mask = readFileSync(new URL('../public/assets/clip-face-tracks/skin-' + clip.skinTrack.name + '.png', import.meta.url));
+      // render_arena_strike_skin writes a single IDAT of 2-bit grayscale
+      // scanlines. Labels are roster-relative even when motion roles swap.
+      assert.equal(mask.readUInt16BE(24), 0x0200);
+      assert.equal(mask.toString('ascii', 37, 41), 'IDAT');
+      const pixels = inflateSync(mask.subarray(41, 41 + mask.readUInt32BE(33)));
+      const w = clip.width / 4, h = clip.height / 4, stride = 1 + 8 * w / 4;
+      assert.equal(pixels.length, stride * h * Math.ceil(take.count / 8));
+      const camera = new PerspectiveCamera(37, w / h, 3, 5000);
+      camera.up.set(0, 0, 1);
+      for (let f = 0; f < take.count; f++) {
+        const { pose, camera: [x, y, z, size, yaw, pitch] } = studyFrame(take, f);
+        const target = new Vector3(x, -y, z);
+        camera.position.set(Math.cos(pitch)*Math.cos(yaw), -Math.cos(pitch)*Math.sin(yaw), Math.sin(pitch))
+          .multiplyScalar(.92 * size / Math.tan(18.5 * Math.PI / 180)).add(target);
+        camera.lookAt(target);
+        camera.updateMatrixWorld();
+        function verifySkin(actor, joint, [bx, by, bz], radius, part) {
+          const j = (65 * actor + joint) * 12;
+          const sample = k => pose[k] * bx + pose[k + 1] * by + pose[k + 2] * bz + pose[k + 3];
+          const p = new Vector3(sample(j), -sample(j+4), sample(j+8)).project(camera);
+          const u = Math.floor(w * (p.x + 1) / 2), v = Math.floor(h * (1 - p.y) / 2);
+          const role = 1 + (actor ^ Number(side === 'opponent'));
+          let visible = 0;
+          for (let row = v - radius; row <= v + radius; row++) for (let col = u - radius; col <= u + radius; col++) {
+            if (col < 0 || col >= w || row < 0 || row >= h) continue;
+            const offset = (Math.floor(f / 8) * h + row) * stride + 1 + (f % 8 * w + col >> 2);
+            if ((pixels[offset] >> (6 - 2 * (col % 4)) & 3) === role) visible++;
+          }
+          assert.ok(visible > 4, clip.skinTrack.name + ' frame ' + f + ', missing ' + part + ' for role ' + role);
+        }
+        for (const actor of [0, 1]) verifySkin(actor, 54, [0, -34.44, 156.977], 10, 'face');
+        // In either cast order the sole stays the kicker's color, even as
+        // the foot meets the other athlete's lead shin at impact.
+        if (strikes[slug][0] === 'basic-kick' && f >= 27 && f <= 35) {
+          verifySkin(0, 63, [-11.4305, -27.23, -1.4832], 6, 'right forefoot');
+        }
+      }
+    }
   }
 });
 

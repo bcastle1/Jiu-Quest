@@ -1,7 +1,7 @@
 import { animationSkinTone } from './animationCast.js';
 import { studyPair } from './studyCast.js';
 import { unrealClipViews } from './techniqueClips.js';
-import { unrealClipMoveId } from './techniqueIds.js';
+import { arenaStrikeSlug, unrealClipMoveId } from './techniqueIds.js';
 import filmMedia from './straightArmLockFilm.json' with { type: 'json' };
 import { pairedStudies } from '../data/rotoEdge.js';
 export { hasRotoEdgeAnimation } from '../data/rotoEdge.js';
@@ -47,15 +47,29 @@ const registeredFilms = filmMedia.map((media) => Object.freeze({
 
 // These renders are both the skinned scene's playback clocks and its fallback
 // when the device cannot draw the selected cast.
-function studyTake(slug, moveId, media, poster = true) {
+function studyTake(slug, moveId, media, poster = true, arenaOnly = false) {
   const path = `/assets/unreal-studies/${slug}-${media.performerSide}`;
   return Object.freeze({
     ...media, slug, appearance, loadPlayer, moveId, durationSeconds: media.frames / media.fps,
     kind: 'film', camera: 'film', loops: false,
-    skinTrack: { name: `study-${slug}-${media.performerSide}` },
     video: `${path}.mp4`, poster: poster ? `${path}.webp` : undefined,
-    viewerMB, viewer: viewerUrl(slug, media.performerSide),
+    skinTrack: { name: `study-${slug}-${media.performerSide}` },
+    ...(!arenaOnly && { viewerMB, viewer: viewerUrl(slug, media.performerSide) }),
   });
+}
+
+// Arena-only takes share the skinned player and registered skin masks.
+// These aren't Training lessons and have no standalone orbit viewer.
+const strikeFrames = {
+  'right-rib-punch': 77, 'right-rib-knockdown': 73,
+  'front-kick': 77, 'front-kick-knockdown': 77,
+};
+export function arenaStrikeClip(result, playback) {
+  const slug = playback && arenaStrikeSlug(result);
+  if (!slug || !usesIllustrations()) return undefined;
+  return studyTake(slug, playback.clipMoveId, {
+    performerSide: playback.performerSide, fps: 24, frames: strikeFrames[slug], width: 1280, height: 720,
+  }, true, true);
 }
 
 // Resolve the curriculum id exactly once. Some engine ids are shortened (e.g.

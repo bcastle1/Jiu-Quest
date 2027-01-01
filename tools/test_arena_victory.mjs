@@ -8,6 +8,7 @@ import { playToMount } from './arena_mount.mjs';
 const address = process.env.JIUQUEST_PREVIEW_URL;
 const server = address ? null : await createServer({
   configFile: false, cacheDir: 'node_modules/.vite-arena-victory', esbuild: { jsx: 'automatic' },
+  define: { 'import.meta.env.VITE_ADMIN_CODE_VERIFIER': JSON.stringify('settings-fixture') },
   optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
 });
@@ -40,7 +41,10 @@ async function run(mobile, playerWins, reduced = false) {
     const request = route.request();
     const url = new URL(request.url());
     if (request.method() !== 'GET') return route.abort();
-    if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 0, availability } });
+    // Give the scripted sequence time to finish even on a busy software renderer.
+    if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: {
+      version: 1, availability, arenaSeconds: { easy: 90, traditional: 75, legendary: 60 },
+    } });
     if (url.origin !== new URL(origin).origin) return route.abort();
     if (url.pathname === callFile || url.pathname === '/assets/arena/intro/gus-vs-ryu-tanaka.mp3') return route.continue();
     if (/\.(?:mp3|wav|ogg|m4a|jqm|flac|opus|aac|oga)$/i.test(url.pathname)) return route.abort();
@@ -51,7 +55,7 @@ async function run(mobile, playerWins, reduced = false) {
     localStorage.setItem('jiuquest:v1', JSON.stringify(save));
   }, { availability, save: {
     selectedFighterId: fighter.id, gusStarterApplied: true,
-    fighters: [{ ...fighter, progress: Object.fromEntries(ids.map(id => [id, 50])) }],
+    fighters: [{ ...fighter, watchedTechniques: ids, progress: Object.fromEntries(ids.map(id => [id, 50])) }],
     npcs: [{ ...opponent, difficulty: playerWins ? 42 : 90 }], adminSettings: { algorithm: { npcVariance: 0 } },
   } });
 
@@ -106,6 +110,10 @@ async function run(mobile, playerWins, reduced = false) {
     for (let i = from; i > target; i--) await click(cards.nth(i).getByRole('button', { name: /^Move step \d+ up/ }));
   }
 
+  // A perfect early escape can now earn a speed bonus and win a tie.
+  // Make the loss scenario deterministic without changing the match rules.
+  if (!playerWins) await click(cards.first().getByRole('button', { name: /^Move step 1 down/ }));
+
   // Observe the browser's video clock independently of the view toggle. A
   // timer or premature switch must not truncate the successful technique.
   await page.evaluate(() => {
@@ -150,6 +158,11 @@ async function run(mobile, playerWins, reduced = false) {
     const clear = copy.right <= rect.left || copy.top >= rect.top + rect.height * .962;
     return clear && fadeStart >= 96.2;
   });
+  assert.ok(await victory.evaluate((element, phone) => {
+    const bottom = phone ? document.querySelector('.bottom-nav').getBoundingClientRect().top : innerHeight;
+    const start = document.querySelector('.combat-actions .primary-button').getBoundingClientRect();
+    return element.getBoundingClientRect().top >= 0 && start.bottom <= bottom + 1;
+  }, mobile), 'the winner and next match controls fit on screen');
   assert.ok(beltVisible, 'The victory fade and text leave the stripe panel fully visible');
   if (opening) assert.ok(opening.image !== final.image, 'The celebration must animate the winner');
   const events = await page.evaluate(() => window.matchEvents);
@@ -183,7 +196,11 @@ async function run(mobile, playerWins, reduced = false) {
 
   // Changing the next mode must not rewrite the calculation for this result.
   const nextMode = mode === 'legendary' ? 'Easy' : 'Legendary';
-  await click(page.getByRole('group', { name: 'Arena mode' }).getByRole('button', { name: new RegExp('^' + nextMode + ' ') }));
+  if (mobile) await press('Match setup');
+  const next = page.getByRole('group', { name: 'Arena mode' }).getByRole('button', { name: new RegExp('^' + nextMode + ' ') });
+  await click(next);
+  assert.equal(await next.getAttribute('aria-pressed'), 'true');
+  if (mobile) await press('Show result');
   await click(outcome.locator('.arena-earned-points'));
   const breakdown = page.getByRole('dialog', { name: playerWins ? 'Win breakdown' : 'Loss breakdown' });
   await breakdown.waitFor();

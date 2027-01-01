@@ -35,9 +35,10 @@ test('a custom role applies to both sides, rep checks and the chart, without cha
   const overrides = { [move.id]: ['mount-top'] };
   const moves = configuredArenaMoves([move], overrides);
   const [custom] = moves;
-  const fighter = { name: 'Player', progress: { [move.id]: 5 } };
+  const fighter = { name: 'Player', progress: { [move.id]: 5 }, watchedTechniques: [move.id] };
   assert.equal(isMoveUnlocked(fighter, custom), true);
-  assert.equal(isMoveUnlocked({ progress: { [move.id]: 4 } }, custom), false);
+  assert.equal(isMoveUnlocked({ ...fighter, progress: { [move.id]: 4 } }, custom), false);
+  assert.equal(isMoveUnlocked({ ...fighter, watchedTechniques: [] }, custom), false);
   assert.equal(offers(playerOptions(state('mount-top'), [], moves), move.id), false);
   const graph = techniqueMap({ [move.id]: { arena: true } }, overrides);
   for (const role of roles) {

@@ -234,6 +234,11 @@ export async function checkTraining(page, { base, search = '', moveId, views, un
   await page.goto(`${base}/${search}`);
   await page.getByRole('button', { name: 'Training', exact: true }).click();
   if (beforeMark) await beforeMark(page);
+  else if (new URLSearchParams(search).get('studies') === 'off') {
+    // The default lesson starts Unity asynchronously. Both clip fixtures return
+    // a 404 for its manifest. Finish that request before selecting the clip.
+    await page.locator(CARD + ' .unity-stage[data-unity-status="error"]').waitFor({ state: 'attached' });
+  }
   const mark = unity.count();
   await openTrainingTechnique(page, move);
   await page.locator(`${CARD} .unreal-clip-stage[data-kind="technique"][data-move="${moveId}"]`).waitFor();
@@ -394,8 +399,10 @@ async function exchange(page, move, unity, own = true, setup) {
   await outcome.waitFor();
   const headline = flat(await outcome.locator('span').first().innerText());
   const performer = (await outcome.getAttribute('class')).includes('success') ? 'fighter' : 'opponent';
-  // The technique that won: the one whose exact name ends the headline.
-  const technique = allMoves.find((item) => headline.endsWith(` executes ${flat(item.name)}`) || headline.endsWith(` with ${flat(item.name)}`));
+  // A strike in the opening exchange also reports the first hit of three.
+  const technique = allMoves.find(item => headline.endsWith(` executes ${flat(item.name)}`)
+    || headline.endsWith(` with ${flat(item.name)}`)
+    || (item.category === 'strike' && headline.endsWith(` lands ${flat(item.name)} (1/3)`)));
   return { headline, performer, technique, won: technique === move, stanceBox, unityMark };
 }
 

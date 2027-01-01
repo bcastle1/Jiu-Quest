@@ -38,6 +38,7 @@ async function run(mobile) {
     return route.continue();
   });
   const save = loadState();
+  save.fighters.find(f => f.id === save.selectedFighterId).watchedTechniques = moves;
   for (const fighter of save.fighters) fighter.startPose = 'kneeling';
   await page.addInitScript(({ save, availability }) => {
     if (location.hostname === '127.0.0.1') window.__jqMoveAvailabilityForTests = availability;
@@ -59,6 +60,33 @@ async function run(mobile) {
   const button = name => page.getByRole('button', { name, exact: true });
   const press = name => click(button(name));
   const go = name => click(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }));
+  const inView = async selectors => {
+    assert.ok(await page.evaluate(() => !window.scrollY && document.documentElement.scrollHeight <= innerHeight + 1),
+      'the Arena stays on one screen');
+    const outside = await page.evaluate(({ selectors, mobile }) => {
+      const bottom = mobile ? document.querySelector('.bottom-nav').getBoundingClientRect().top : innerHeight;
+      return selectors.filter(selector => {
+        const box = document.querySelector(selector).getBoundingClientRect();
+        return !box.width || !box.height || box.top < 0 || box.bottom > bottom + 1 || box.left < 0 || box.right > innerWidth;
+      });
+    }, { selectors, mobile });
+    assert.deepEqual(outside, [], 'the active Arena controls fit above navigation');
+  };
+  const checkSequence = async () => {
+    await page.locator('.sequence-actions').waitFor();
+    const controls = ['.arena-top', '.sequence-panel .order-stack', '.sequence-actions button', '.sequence-actions [role="timer"]'];
+    await inView(controls);
+    if (mobile) {
+      const order = page.locator('.sequence-panel .order-stack');
+      const before = await order.boundingBox();
+      const steps = await order.locator('p').allTextContents();
+      await press('Expand sequence');
+      assert.ok((await order.boundingBox()).height > before.height);
+      await inView(controls);
+      await press('Show match');
+      assert.deepEqual(await order.locator('p').allTextContents(), steps);
+    }
+  };
   const plays = () => page.evaluate(() => window.introductions.map(call => call.path));
   const restart = async accept => {
     let prompt;
@@ -100,10 +128,8 @@ async function run(mobile) {
     const field = label.control.getBoundingClientRect();
     return text.height > 0 && text.bottom <= field.top && Math.abs(text.left - field.left) < 1;
   }), 'The opponent label sits above the dropdown');
-  const history = await page.getByRole('log', { name: 'Exchange history' }).boundingBox();
-  const nextMove = await page.locator('.sequence-panel .empty-state').boundingBox();
-  assert.ok(mobile ? history.y + history.height <= nextMove.y : history.x + history.width <= nextMove.x,
-    'Exchange history comes before Your next move on both layouts');
+  assert.equal(await page.locator('.sequence-panel, .combat-log, .arena-history').count(), 0);
+  assert.equal(await page.getByText('Your next move', { exact: true }).count(), 0);
   const checkStanding = async () => assert.deepEqual(
     await page.locator('.arena-roles dd').allTextContents(), ['Standing', 'Standing']);
   const heading = page.locator('.arena-page-heading');
@@ -116,6 +142,7 @@ async function run(mobile) {
   if (process.env.JIUQUEST_MAP_SCREENSHOTS) {
     await heading.screenshot({ path: 'tmp/intro-heading-' + (mobile ? 'phone' : 'desktop') + '.png' });
   }
+  await inView(['.arena-top', '.mat-window', '.arena-mode-options', '#arena-opponent', '.combat-actions .primary-button']);
   assert.equal(await page.getByLabel('Choose opponent').inputValue(), 'npc-ryu');
   assert.deepEqual(await plays(), [], 'Visiting the Arena does not start a match');
   if (mobile) {
@@ -134,6 +161,14 @@ async function run(mobile) {
     await press('START');
     await page.locator('.combat-moves button:enabled').first().waitFor();
     assert.deepEqual(await plays(), [], 'Mute persists after reload');
+    await inView(['.arena-top', '.combat-group button:enabled']);
+    await press('Match setup');
+    await inView(['.arena-top', '.arena-mode-options', '.arena-win-preview']);
+    await press('Show moves');
+    assert.equal(await button('Exchange history').count(), 0);
+    assert.equal(await page.locator('.sequence-panel').count(), 0);
+    await click(page.locator('.combat-moves button[data-move-id="hip-toss"]'));
+    await checkSequence();
   } else {
     await press('START');
     await checkStanding();
@@ -144,8 +179,10 @@ async function run(mobile) {
     await checkIntro(ryu, ryu);
     const toss = page.locator('.combat-moves button:enabled').filter({ has: page.getByText('Hip Toss', { exact: true }) });
     await click(toss);
+    await checkSequence();
     await press('Submit sequence');
     await page.locator('.arena-outcome[data-fighter-move="hip-toss"]').waitFor();
+    await inView(['.arena-outcome', '.combat-actions .primary-button']);
     await press('Prepare Next Action');
     await go('Overview');
     await press('Open Arena');

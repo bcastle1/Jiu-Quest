@@ -33,7 +33,6 @@
 .app-shell .athlete-head-section > summary:focus-visible { outline: 2px solid #f6d999; outline-offset: 2px; }
 .app-shell .athlete-head-section .athlete-head-label { color: #f2f5f8; font-size: 1rem; }
 .app-shell .athlete-head-section[open] > summary { margin-bottom: 0.6rem; }
-.app-shell .head-choice-preview { flex: none; border-radius: 6px; background: #000; }
 .app-shell .head-choice-name { color: #c4cfdb; font-size: 0.85rem; }
 .app-shell .head-choice-action {
   display: inline-flex;
@@ -129,13 +128,37 @@
   outline-offset: 2px;
 }
 
-/* Keep the active face in view while comparing the facial hair options. */
-.app-shell .athlete-beards {
-  grid-template-columns: minmax(0, 1fr) clamp(5.75rem, 21cqi, 9rem);
-  align-items: end;
+/* The same live portrait moves from the summary to the bottom right when open. */
+.app-shell .athlete-head-section[data-part="beard"] {
+  position: relative;
+  --beard-preview-size: clamp(5.75rem, 21cqi, 9rem);
 }
 
-.app-shell .athlete-beards .athlete-head-label { grid-column: 1 / -1; }
+.app-shell .athlete-head-section[data-part="beard"] > summary {
+  gap: 0.4rem;
+}
+
+.app-shell .athlete-head-section:not([open]) :is(.head-choice-preview, .athlete-head-preview) {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 6px;
+}
+
+.app-shell .athlete-head-section[open] .athlete-head-preview {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--beard-preview-size);
+  pointer-events: none;
+}
+
+.app-shell .athlete-beards {
+  grid-template-columns: minmax(0, 1fr) var(--beard-preview-size);
+  min-height: var(--beard-preview-size);
+  align-items: end;
+}
 
 .app-shell .athlete-head-options.text-only {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -169,7 +192,7 @@
   line-height: 1.4;
 }
 
-.app-shell .athlete-head-preview {
+.app-shell :is(.head-choice-preview, .athlete-head-preview) {
   position: relative;
   display: block;
   width: 100%;
@@ -181,7 +204,7 @@
 }
 
 /* Crop the 900 × 1760 fighter portrait to the head and collar. */
-.app-shell .athlete-head-preview .unreal-athlete {
+.app-shell :is(.head-choice-preview, .athlete-head-preview) .unreal-athlete:not(.unreal-preset-portrait) {
   position: absolute;
   top: -6%;
   left: -93.33%;
@@ -195,8 +218,8 @@
 }
 
 @container (max-width: 46rem) {
-  .app-shell .athlete-hair-colors, .app-shell .athlete-beards { grid-column: 1 / -1; }
-  .app-shell .athlete-beards { grid-template-columns: minmax(0, 1fr) clamp(5.5rem, 32cqi, 9rem); }
+  .app-shell .athlete-hair-colors, .app-shell .athlete-head-row > .athlete-head-section { grid-column: 1 / -1; }
+  .app-shell .athlete-head-section[data-part="beard"] { --beard-preview-size: clamp(5.5rem, 32cqi, 9rem); }
 }
 
 @media (max-width: 980px) {

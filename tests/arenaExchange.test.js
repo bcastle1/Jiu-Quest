@@ -130,13 +130,106 @@ test('the displayed percentages decide ties, while a higher percentage still win
   assert.equal(play(70).result.move, shot);
 });
 
+test('a correct 10s submission beats the same 30s order in the actual exchange and history', () => {
+  const toss = byId('hip-toss'), shot = byId('double-leg-takedown');
+  const current = { ...start('standing'), npc: { ...npc, difficulty: 73 },
+    orderDeadline: 45000, orderDurationMs: 30000, secondsLeft: 30 };
+  const play = submittedAt => submit(current, toss, { submittedAt, arenaMoves: [shot, toss], unlockedMoves: [toss] });
+  const fast = play(25000), expired = play(45000);
+  assert.equal(fast.result.playerScore.speedBonus, 8);
+  assert.equal(fast.result.playerScore.total, expired.result.playerScore.total + 8);
+  assert.equal(expired.result.playerScore.speedBonus, 0);
+  assert.equal(play(49000).result.playerScore.total, expired.result.playerScore.total);
+  assert.deepEqual(fast.result.npcScore, expired.result.npcScore);
+  assert.equal(fast.result.playerWins, true);
+  assert.equal(expired.result.playerWins, false);
+  assert.deepEqual(fast.result.submission, {
+    timeLabel: 'Submitted in', time: '10.0s of 30s', bonus: '+8 percentage points', rate: '85% → 93%',
+  });
+  const renamed = presentCombat(fast, 'Renamed');
+  assert.equal(renamed.log[1], renamed.result.line + ' Submitted in 10.0s of 30s · Speed bonus +8 percentage points.');
+  assert.deepEqual(expired.result.submission, {
+    timeLabel: 'Auto-submitted at', time: '30.0s', bonus: '+0 percentage points', rate: '85%',
+  });
+  assert.deepEqual(play(49000).result.submission, expired.result.submission);
+  assert.match(presentCombat(expired, 'Player').log[1], /Auto-submitted at 30\.0s · Speed bonus \+0 percentage points\./);
+  assert.equal(fast.orderDeadline, null);
+  assert.equal(fast.orderDurationMs, 0);
+});
+
+test('results use the actual capped bonus and keep timing for wrong orders and disabled speed', () => {
+  const toss = byId('hip-toss');
+  const current = { ...start('standing'), phase: 'ordering', selectedMoveId: toss.id,
+    orderDeadline: 26000, orderDurationMs: 20000, secondsLeft: 20 };
+  const play = (submittedAt, submissionSpeed = 1, order = toss.steps) => settleExchange({ ...current, order }, {
+    ...turn, arenaMoves: [toss], unlockedMoves: [toss], submittedAt,
+    settings: { ...settings, algorithm: { ...settings.algorithm, stepAccuracy: 2, submissionSpeed } },
+  }).result.submission;
+  assert.deepEqual(play(11260), {
+    timeLabel: 'Submitted in', time: '5.3s of 20s', bonus: '+6 percentage points', rate: '94% → 100%',
+  });
+  assert.equal(play(24000).bonus, '+1 percentage point');
+  assert.deepEqual(play(11260, 0), {
+    timeLabel: 'Submitted in', time: '5.3s of 20s', bonus: '+0 percentage points', rate: '100%',
+  });
+  const wrong = play(11260, 1, toss.steps.toReversed());
+  assert.equal(wrong.time, '5.3s of 20s');
+  assert.equal(wrong.bonus, '+0 percentage points');
+  assert.equal(play(undefined), null);
+});
+
+test('speed scales with the original timer and weight, only for a complete correct sequence', () => {
+  const move = byId('basic-punch');
+  const score = (elapsed, duration = 30000, submissionSpeed = 1, order = move.steps) => scoreMove({
+    move, fighter, belt: 'white', submittedAt: elapsed,
+    current: { ...start('standing'), order, orderDeadline: duration, orderDurationMs: duration },
+    settings: { ...settings, algorithm: { ...settings.algorithm, submissionSpeed } },
+  });
+  const baseline = score(30000);
+  for (const duration of [1000, 10000, 20000, 30000, 120000]) {
+    assert.equal(score(duration / 2, duration).total, baseline.total + 6);
+    assert.equal(score(duration / 4, duration).total, baseline.total + 9);
+  }
+  assert.equal(score(10000, 30000, 2).total, baseline.total + 16);
+  assert.equal(score(10000, 30000, 0.5).total, baseline.total + 4);
+  assert.equal(score(0, 30000, 0).total, baseline.total);
+  assert.equal(score(0, 0).total, baseline.total);
+  assert.equal(score(undefined).total, baseline.total);
+  assert.equal(score(NaN).total, baseline.total);
+  for (const order of [move.steps.toReversed(), move.steps.slice(1), [...move.steps, 'extra']]) {
+    const rushed = score(100, 30000, 1, order);
+    assert.equal(rushed.speedBonus, 0);
+    assert.equal(rushed.total, score(30000, 30000, 1, order).total);
+  }
+});
+
+test('high accuracy leaves room for speed at the cap and disabling speed restores the original rate', () => {
+  const move = byId('hip-toss');
+  const play = (submittedAt, submissionSpeed = 1, order = move.steps) => scoreMove({
+    move, fighter, submittedAt, belt: 'white',
+    current: { ...start('standing'), order, orderDeadline: 30000, orderDurationMs: 30000 },
+    settings: { ...settings, algorithm: { ...settings.algorithm, stepAccuracy: 2, submissionSpeed } },
+  });
+  assert.equal(play(30000, 0).total, 100);
+  assert.equal(play(30000).total, 94);
+  assert.equal(play(20000).total, 98);
+  assert.equal(play(10000).total, 100);
+  assert.equal(play(10000).speedBonus, 6);
+  assert.ok(play(0, 1, move.steps.slice(0, -1)).total <= play(30000).total);
+});
+
 test('an ineligible counter cannot turn a zero score into a defensive win', () => {
   const counter = byId('guillotine-defense'), toss = byId('hip-toss');
-  const { result } = submit({ ...start('standing'), npc: { ...npc, difficulty: 0 } }, counter, {
+  const { result } = submit({ ...start('standing'), npc: { ...npc, difficulty: 0 },
+    orderDurationMs: 10000, orderDeadline: 15000 }, counter, {
+    submittedAt: 7000,
     arenaMoves: [toss, byId('guillotine-choke'), counter], unlockedMoves: [counter],
     settings: { ...settings, algorithm: { ...settings.algorithm, scenarioBonus: 0 } },
   });
   assert.equal(result.playerScore.eligible, false);
+  assert.deepEqual(result.submission, {
+    timeLabel: 'Submitted in', time: '2.0s of 10s', bonus: '+0 percentage points', rate: '0%',
+  });
   assert.equal(result.playerScore.total, result.npcScore.total);
   assert.equal(result.playerWins, false);
   assert.equal(result.move, toss);
@@ -147,10 +240,11 @@ test('a fixed chance still uses its roll when the opponent scores the same perce
   const action = playerOptions(current, [], []).find(move => move.id === 'arena-break-guard');
   for (const chanceRoll of [0.25, 0.75]) {
     const { result } = settleExchange(current, {
-      ...turn, action, chanceRoll, arenaMoves: [byId('elevator-sweep')], unlockedMoves: [],
+      ...turn, action, chanceRoll, submittedAt: 4000, arenaMoves: [byId('elevator-sweep')], unlockedMoves: [],
       settings: { ...settings, categoryWeights: {}, algorithm: { ...settings.algorithm, scenarioBonus: 0 } },
     });
     assert.equal(result.playerScore.total, result.npcScore.total);
+    assert.equal(result.submission, null);
     assert.equal(result.playerWins, chanceRoll < 0.5);
     assert.equal(result.end.position, chanceRoll < 0.5 ? 'open-guard-top' : 'mount-bottom');
   }
@@ -312,7 +406,7 @@ test('stale or illegal actions do not score, trigger clips or move the fighters'
   const current = { ...start('mount-bottom'), round: 10 };
   for (const move of [byId('hip-toss'), byId('americana-armlock')]) {
     const after = submit(current, move);
-    assert.deepEqual(after, { ...current, selectedMoveId: null, order: [], secondsLeft: 0, orderDeadline: null, greeting: false });
+    assert.deepEqual(after, { ...current, selectedMoveId: null, order: [], secondsLeft: 0, orderDeadline: null, orderDurationMs: 0, greeting: false });
   }
   assert.equal(settleExchange(current, { ...turn, action: byId('trap-roll-escape') }), current);
   assert.equal(settleExchange(current, { ...turn, action: { type: 'position', id: 'arena-mount' } }), current);

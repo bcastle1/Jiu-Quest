@@ -14,7 +14,8 @@
   padding: 0;
 }
 
-.stance-card-rank {
+.stance-card-rank,
+.stance-card-portrait {
   background-size: 100% 100%;
   position: absolute;
   inset: 0;

@@ -9,7 +9,7 @@ import {
 } from '../src/leaderboardWeights.js';
 import { allMoves, positionLabels, starterMoves } from '../src/data/curriculum.js';
 import {
-  moveSurfaces, preferredTechnique,
+  hasArenaAnimation, moveSurfaces, preferredTechnique,
   isMoveVisible, updateAvailability, visibleBlueProgress,
 } from '../src/moveAvailability.js';
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
@@ -22,7 +22,7 @@ import { maxRivals, normalizeRivals } from '../src/rivals.js';
 const catalog = Object.fromEntries(allMoves.map(m => [m.id, moveSurfaces]));
 const visible = (settings, surface) => allMoves.filter(m => isMoveVisible(settings, m, surface));
 
-test('RotoEdge films define the initial catalog, with independent overrides per move', () => {
+test('paired films define the Training and Insights defaults, with two extra strikes in Arena', () => {
   const registered = [...studies.map(study => study.slug), 'straight-armlock-mount'];
   const animated = allMoves.filter(move => ['fighter', 'opponent'].every(side =>
     gameplayClipViews(unrealClipMoveId(move.id), side, '').some(clip =>
@@ -30,10 +30,15 @@ test('RotoEdge films define the initial catalog, with independent overrides per 
   assert.deepEqual(animated.map(move => move.id).sort(), registered.sort());
   for (const move of animated) {
     assert.ok(!move.preview && move.steps.length && move.starts.length, move.id + ' must be a full technique');
-    assert.equal(isMoveUnlocked({ progress: { [move.id]: 4 } }, move), false, move.id);
-    assert.ok(isMoveUnlocked({ progress: { [move.id]: 5 } }, move), move.id);
+    const watchedTechniques = [move.id];
+    assert.equal(isMoveUnlocked({ progress: { [move.id]: 4 }, watchedTechniques }, move), false, move.id);
+    assert.equal(isMoveUnlocked({ progress: { [move.id]: 5 } }, move), false, move.id);
+    assert.ok(isMoveUnlocked({ progress: { [move.id]: 5 }, watchedTechniques }, move), move.id);
   }
-  for (const surface of moveSurfaces) assert.deepEqual(visible({}, surface), animated);
+  for (const surface of ['training', 'insights']) assert.deepEqual(visible({}, surface), animated);
+  const arena = allMoves.filter(move => animated.includes(move) || ['basic-punch', 'basic-kick'].includes(move.id));
+  assert.deepEqual(visible({}, 'arena'), arena);
+  assert.deepEqual(allMoves.filter(hasArenaAnimation), arena);
   assert.ok(animated.some(move => move.id === 'straight-armlock-mount'));
   assert.ok(animated.some(move => move.id === 'purple-omoplata'));
   assert.ok(starterMoves.every(move => !animated.includes(move)));
@@ -50,11 +55,28 @@ test('RotoEdge films define the initial catalog, with independent overrides per 
   }
 });
 
+for (const id of ['basic-punch', 'basic-kick']) {
+  test(`${id} respects explicit Admin switches and defaults to Arena without requiring reps`, () => {
+    const strike = allMoves.find(move => move.id === id);
+    assert.equal(strike.belt, 'white');
+    assert.deepEqual(strike.starts, ['standing']);
+    assert.ok(isMoveUnlocked({ progress: {} }, strike));
+    const switches = availability => moveSurfaces.map(surface => isMoveVisible(availability, strike, surface));
+    assert.deepEqual(switches({}), [false, true, false]);
+    const hidden = { [id]: { training: true, arena: false, insights: true } };
+    assert.deepEqual(switches(hidden), [true, false, true]);
+    assert.deepEqual(switches({ [id]: { arena: true } }), [false, true, false]);
+    assert.deepEqual(updateAvailability(hidden, strike, 'arena', true), {
+      [id]: { training: true, insights: true },
+    });
+  });
+}
+
 test('the fish hook escape and Guillotine Defense each use their own reps in Arena and Insights', () => {
   for (const [id, other] of [['elbow-escape-fish-hook', 'elbow-escape-heel-drag'], ['guillotine-defense', 'guillotine-choke']]) {
     const move = visible({}, 'training').find(entry => entry.id === id);
     assert.ok(move && visible({}, 'arena').includes(move), id);
-    const fighter = { progress: { [other]: 5, [id]: 4 } };
+    const fighter = { progress: { [other]: 5, [id]: 4 }, watchedTechniques: [id] };
     assert.equal(isMoveUnlocked(fighter, move), false);
     const insights = visible({}, 'insights');
     const before = visibleBlueProgress(fighter, insights);
@@ -70,7 +92,7 @@ test('hidden selections fall back inside their belt, then outside it, including 
   assert.equal(preferredTechnique(without, move.id, 'blue'), without[0]);
   assert.equal(preferredTechnique(starterMoves, move.id, 'blue'), starterMoves[0]);
   assert.equal(preferredTechnique([], move.id, 'blue'), undefined);
-  const fighter = { progress: { [move.id]: 7 } };
+  const fighter = { progress: { [move.id]: 7 }, watchedTechniques: [move.id] };
   const rank = getBeltStatus(fighter);
   const hidden = updateAvailability({}, move, 'insights', false);
   assert.deepEqual(visibleBlueProgress(fighter, visible(hidden, 'insights')), { learned: 0, total: without.length, percent: 0 });
@@ -209,6 +231,47 @@ test('Arena endings allow one exact role or hold and preserve independent edits 
   assert.deepEqual((await send('GET')).body, reset.body);
 });
 
+test('Arena endings by start validate both roles and survive concurrent and legacy edits', async () => {
+  const fixture = settingsFixture();
+  const { code, send } = fixture;
+  const initial = (await send('GET')).body;
+  assert.ok(!Object.hasOwn(initial, 'arenaEndsByStart'));
+  const arenaEndsByStart = {
+    'hip-toss': { standing: 'mount-top', clinch: 'hold' },
+    'rear-naked-choke': { 'mount-top': 'back-control' },
+  };
+  const draft = {
+    ...initial, arenaEndsByStart, arenaStarts: { 'hip-toss': ['standing', 'clinch'] },
+    arenaEnds: { 'hip-toss': 'side-top' }, maxFightersPerAccount: 3,
+  };
+  assert.equal((await send('PUT', draft)).status, 401);
+  const { token } = (await send('POST', { code })).body;
+  assert.equal((await send('PUT', draft, token, 'https://unrelated.invalid')).status, 403);
+  for (const invalid of [
+    null, false, 1, 'standing', [], { unknown: { standing: 'hold' } }, { constructor: {} }, { ['__proto__']: {} },
+    ...[null, false, 1, 'hold', [], ['standing']].map(value => ({ 'hip-toss': value })),
+    ...['', 'hold', 'Standing', 'standing ', 'mount', 'constructor', '__proto__'].map(from => ({ 'hip-toss': { [from]: 'hold' } })),
+    ...[null, false, 1, {}, ['standing'], '', 'Standing', 'Hold', 'default', 'mount', 'constructor', '__proto__']
+      .map(to => ({ 'hip-toss': { standing: 'side-top', clinch: to } })),
+  ]) {
+    assert.equal((await send('PUT', { ...draft, arenaEndsByStart: invalid }, token)).status, 400);
+  }
+  assert.equal(fixture.writes, 0);
+  const simultaneous = await Promise.all([send('PUT', draft, token), send('PUT', draft, token)]);
+  assert.deepEqual(simultaneous.map(res => res.status).sort(), [200, 409]);
+  assert.deepEqual((await send('GET')).body, { ...draft, version: 1 });
+  assert.equal((await send('PUT', { ...draft, arenaEndsByStart: {} }, token)).status, 409);
+  const legacy = await send('PUT', { version: 1, availability: {}, arenaStarts: {}, arenaEnds: {} }, token);
+  assert.deepEqual(legacy.body, { ...draft, arenaStarts: {}, arenaEnds: {}, version: 2 });
+  const words = await send('PUT', { version: 2, blockedWords: ['spark'] }, token);
+  assert.deepEqual(words.body.arenaEndsByStart, arenaEndsByStart);
+  const roster = await send('PUT', { rivalVersion: 0, rivals: defaultNpcs }, token);
+  assert.deepEqual(roster.body.arenaEndsByStart, arenaEndsByStart);
+  const reset = await send('PUT', { version: 3, availability: {}, arenaEndsByStart: {} }, token);
+  assert.deepEqual(reset.body, { ...roster.body, version: 4, arenaEndsByStart: {} });
+  assert.deepEqual((await send('GET')).body, reset.body);
+});
+
 test('a full set of Arena position selections fits the bounded settings request', async () => {
   const { code, send } = settingsFixture();
   const { token } = (await send('POST', { code })).body;
@@ -225,6 +288,17 @@ test('a full set of Arena position selections fits the bounded settings request'
   assert.equal((await send('PUT', draft, token)).status, 200);
   assert.deepEqual((await send('GET')).body.arenaStarts, draft.arenaStarts);
   assert.deepEqual((await send('GET')).body.arenaEnds, draft.arenaEnds);
+
+  const longest = roles.reduce((a, b) => a.length > b.length ? a : b);
+  const arenaEndsByStart = Object.fromEntries(allMoves.map(({ id }, index) => [id,
+    Object.fromEntries(roles.map(role => [role, index === 0 ? role : longest])),
+  ]));
+  const complete = { ...draft, version: 1, arenaEndsByStart };
+  assert.ok(Buffer.byteLength(JSON.stringify(complete)) > 64 * 1024);
+  assert.equal((await send('PUT', complete, token, undefined, { 'content-length': 128 * 1024 + 1 })).status, 413);
+  assert.equal((await send('PUT', { ...complete, extra: 'á'.repeat(65536) }, token)).status, 413);
+  assert.equal((await send('PUT', complete, token)).status, 200);
+  assert.deepEqual((await send('GET')).body.arenaEndsByStart, arenaEndsByStart);
 });
 
 test('position-only overrides use the published catalog for new techniques after authentication', async () => {
@@ -246,6 +320,15 @@ test('position-only overrides use the published catalog for new techniques after
   assert.equal(reads, before + 1);
   assert.deepEqual((await send('GET')).body.arenaEnds, endsOnly.arenaEnds);
   assert.equal((await send('PUT', { ...endsOnly, version: 2, arenaEnds: { unknown: 'hold' } }, token)).status, 400);
+  const perStart = { version: 2, availability: {}, arenaEndsByStart: { 'new-guard-pass': { 'guard-top': 'side-top' } } };
+  const beforePerStart = reads;
+  assert.equal((await send('PUT', perStart)).status, 401);
+  assert.equal(reads, beforePerStart);
+  assert.equal((await send('PUT', perStart, token)).status, 200);
+  assert.equal(reads, beforePerStart + 1);
+  assert.deepEqual((await send('GET')).body.arenaEndsByStart, perStart.arenaEndsByStart);
+  const unknown = { ...perStart, version: 3, arenaEndsByStart: { unknown: { standing: 'hold' } } };
+  assert.equal((await send('PUT', unknown, token)).status, 400);
 });
 
 test('only Admin can save a validated blocked list, independently of other shared settings', async () => {

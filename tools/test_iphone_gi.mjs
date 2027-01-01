@@ -7,7 +7,9 @@ import { customizationOptions } from '../src/customizationOptions.js';
 
 const target = process.env.JIUQUEST_PREVIEW_URL;
 const server = target ? null : await createServer({
+  configFile: false, esbuild: { jsx: 'automatic' },
   cacheDir: 'node_modules/.vite-iphone-gi',
+  optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
   logLevel: 'error',
 });
@@ -23,6 +25,9 @@ try {
   // A 320px window with a 15px scrollbar leaves 305px for the page.
   for (const [width, height] of [[305, 568], [320, 568], [390, 844], [430, 932], [844, 390]]) {
     await page.setViewportSize({ width, height });
+    const rankFits = await page.locator('.fighter-select .active-rank').evaluate(rank =>
+      rank.clientWidth > 0 && rank.scrollWidth <= rank.clientWidth);
+    assert.ok(rankFits, `The active fighter's rank fits the header at ${width}px`);
     const hair = await page.getByRole('group', { name: 'Hair color' }).evaluate(group => {
       const label = group.querySelector('span').getBoundingClientRect();
       return [...group.querySelectorAll(':scope > div > button')].map(dot => {

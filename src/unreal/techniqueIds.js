@@ -37,6 +37,14 @@ export function isArenaClipStart(move, position) {
     || Boolean(move.lessonStarts && !move.lessonStarts.includes(position));
 }
 
+// Both strikes have a complete take for a third hit, from stance to open guard.
+export function arenaStrikeSlug({ move, startedFrom, knockdown }) {
+  if (startedFrom !== 'standing' || move?.category !== 'strike') return null;
+  if (move.id === 'basic-punch') return knockdown ? 'right-rib-knockdown' : 'right-rib-punch';
+  if (move.id === 'basic-kick') return knockdown ? 'front-kick-knockdown' : 'front-kick';
+  return null;
+}
+
 // The result records the actual start from the winner's perspective.
 export function resolveArenaClipPlayback(result) {
   if (result?.animationSucceeded !== true || typeof result.actorIsPlayer !== 'boolean') return null;

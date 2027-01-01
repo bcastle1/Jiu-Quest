@@ -85,7 +85,38 @@ async function unrealOnly() {
 const swatch = (label, color) => page.getByRole('button', { name: `${label}: ${color}`, exact: true });
 const savedState = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORAGE_KEY);
 const stanceField = () => page.locator('.builder-panel .field').filter({ hasText: 'Fighting Stance' });
+async function checkStancePlacement(sideBySide) {
+  const colors = await page.locator('.gi-colors').boundingBox();
+  const stance = await stanceField().locator('.image-select-trigger').boundingBox();
+  assert.ok(stance.x >= 0 && stance.x + stance.width <= page.viewportSize().width, 'stance picker fits on screen');
+  if (sideBySide) {
+    assert.ok(stance.x >= colors.x + colors.width && stance.y < colors.y + colors.height &&
+      stance.y + stance.height > colors.y, 'Fighting Stance sits to the right of both gi colors');
+  } else {
+    assert.ok(stance.y >= colors.y + colors.height, 'Fighting Stance follows the gi colors on phones');
+  }
+}
 const stancePicture = (stance) => unrealStancePictures.find((picture) => picture.stance === stance);
+async function stancePortrait(card) {
+  const layer = card.locator('.stance-card-portrait[style*="blob:"]');
+  await layer.waitFor({ state: 'visible' });
+  const portrait = await layer.evaluate(async (element) => {
+    const image = new Image();
+    image.src = getComputedStyle(element).backgroundImage.slice(4, -1).replace(/^["']|["']$/g, '');
+    await image.decode();
+    // Compare thumbnail pixels, since different blob URLs could hold identical renders.
+    const canvas = document.createElement('canvas');
+    canvas.width = 48;
+    canvas.height = 60;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const red = pixels.reduce((sum, value, i) => sum + (i % 4 === 0 ? value : 0), 0) / (pixels.length / 4);
+    return { src: image.src, size: [image.naturalWidth, image.naturalHeight], pixels: canvas.toDataURL(), red };
+  });
+  assert.deepEqual(portrait.size, [480, 600]);
+  return portrait;
+}
 async function stanceRanks(belt, stripes, count) {
   const cards = stanceField().locator('.stance-card-art');
   assert.equal(await cards.count(), count);
@@ -211,8 +242,9 @@ async function painted(figure, label, points = POINTS) {
     canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
     const context = canvas.getContext('2d');
     context.drawImage(image, 0, 0);
-    return Object.fromEntries(Object.entries(points).map(([name, [x, y]]) => {
-      const pixels = context.getImageData(Math.round(x * canvas.width) - 4, Math.round(y * canvas.height) - 4, 9, 9).data;
+    return Object.fromEntries(Object.entries(points).map(([name, [x, y, radius = 4]]) => {
+      const size = 2 * radius + 1;
+      const pixels = context.getImageData(Math.round(x * canvas.width) - radius, Math.round(y * canvas.height) - radius, size, size).data;
       const sum = [0, 0, 0];
       for (let index = 0; index < pixels.length; index += 4) for (let channel = 0; channel < 3; channel += 1) sum[channel] += pixels[index + channel];
       return [name, sum.map((value) => Math.round(value / (pixels.length / 4)))];
@@ -236,8 +268,10 @@ async function rankStudio() {
   // A shifted silhouette can leave the outer corner clear but cover the mat
   // beside the leg and inside the bent elbows. Sample the lower openings
   // just above the hands so the warm wooden wall stays out on desktop.
+  // On phones the gaps can be just four pixels wide. A 3×3 sample avoids the sleeves.
   const matSamples = await painted(figure, 'Rank Path studio', {
-    floor: [.08, .79], besideLeg: [.16, .73], leftElbow: [.29, .383], rightElbow: [.695, .383],
+    floor: [.08, .79], besideLeg: [.16, .73],
+    leftElbow: [.29, .383, 1], rightElbow: [.695, .383, 1],
   });
   for (const [point, rgb] of Object.entries(matSamples)) {
     assert.ok(rgb[0] > 40 && rgb[2] > rgb[0], `studio visible at ${point}: ${rgb}`);
@@ -414,8 +448,8 @@ try {
   await patchField.getByRole('option').filter({ hasText: 'No Patch' }).click();
   await fittedPatch(stageFigure(), 'none');
   // The full head editor is exercised in tools/test_unreal_athlete_heads.mjs.
-  assert.match(await page.locator('.fighter-look-note').innerText(), /face, hair and beard/);
-  assert.equal(await page.locator('.athlete-head-picker').count(), 1);
+  assert.equal(await page.locator('.builder-panel > .section-heading + .athlete-form + .athlete-head-picker').count(), 1,
+    'Name and Country sit directly between the Fighter Creator heading and the appearance controls');
   const desktopLayout = await insideStage();
   assert.ok(desktopLayout.figure.height >= 480, 'the athlete is shown large beside the Fighter Creator');
   layouts.push({ viewport: page.viewportSize(), ...desktopLayout });
@@ -430,8 +464,11 @@ try {
   // White layers at sizes that land between whole pixels are where a seam would show.
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 1280, height: 933 }, { width: 1440, height: 1000 }]) {
     await page.setViewportSize(viewport);
+    await checkStancePlacement(true);
     await noHairline(`${viewport.width} by ${viewport.height}`);
   }
+  const trigger = stanceField().locator('.image-select-trigger');
+  const whitePortrait = await stancePortrait(trigger);
   await swatch('Gi Jacket', NAVY).click();
   const navy = await painted(stageFigure(), 'navy jacket, white pants');
   assert.ok(navy.chest[2] - navy.chest[0] >= 30 && navy.chest[0] <= 110, `the jacket turns navy (${navy.chest})`);
@@ -448,7 +485,9 @@ try {
   checks.push('Choosing a jacket color and a pants color repaints only that garment; the belt and face are unchanged.');
 
   // The stance picker shows the Unreal athlete in each stance.
-  const trigger = stanceField().locator('.image-select-trigger');
+  const darkPortrait = await stancePortrait(trigger);
+  assert.notEqual(darkPortrait.src, whitePortrait.src);
+  assert.ok(darkPortrait.red < whitePortrait.red - 4, 'the stance preview visibly darkens with the navy jacket and black pants');
   const pictureIn = (locator) => locator.locator('img').evaluate((image) => {
     const box = image.getBoundingClientRect();
     return { src: new URL(image.currentSrc || image.src).pathname, natural: [image.naturalWidth, image.naturalHeight], shape: box.width / box.height };
@@ -462,6 +501,10 @@ try {
   const stanceOptions = stanceField().getByRole('option');
   assert.equal(await stanceOptions.count(), unrealStancePictures.length);
   await stanceRanks('white', 0, unrealStancePictures.length + 1);
+  const portraits = await Promise.all((await stanceOptions.all()).map(stancePortrait));
+  assert.equal(new Set(portraits.map(({ pixels }) => pixels)).size, 5, 'five distinct personalized poses');
+  const portraitFor = (stance) => portraits[unrealStancePictures.findIndex((picture) => picture.stance === stance)];
+  assert.equal(darkPortrait.src, portraitFor('wrestling stance').src);
   assert.equal(await stanceOptions.filter({ hasText: /sumo base/i }).count(), 0);
   await page.waitForFunction(() => [...document.querySelectorAll('.image-select.unreal-stances .image-select-menu img')].every((image) => image.complete && image.naturalWidth > 0));
   assert.deepEqual(await stanceOptions.locator('img').evaluateAll((pictures) => pictures.map((picture) => new URL(picture.currentSrc || picture.src).pathname)), unrealStancePictures.map((picture) => picture.src));
@@ -469,6 +512,7 @@ try {
   await capture('desktop-stance-picker', { fullPage: false });
   await stanceOptions.filter({ hasText: 'Karate Stance' }).click();
   assert.equal((await pictureIn(trigger)).src, stancePicture('karate stance').src);
+  assert.equal((await stancePortrait(trigger)).src, portraitFor('karate stance').src);
   await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) ?? '{}').fighters?.[0]?.stance === 'karate stance', STORAGE_KEY);
   checks.push('The stance picker shows the Unreal athlete in each of the five stances, and the chosen stance is saved.');
 
@@ -594,6 +638,7 @@ try {
     assert.ok(layout.figure.height >= 380, 'an upright phone shows a tall athlete');
     await unrealOnly();
     const copy = page.locator('.gi-colors-athlete');
+    await checkStancePlacement(false);
     await copy.scrollIntoViewIfNeeded();
     await athleteReady(copy);
     await fittedPatch(copy, 'triangle');

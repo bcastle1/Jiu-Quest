@@ -18,6 +18,19 @@ export function renderMatchLine(line, names) {
   return line.map(part => typeof part === 'string' ? part : names[part.side]).join('');
 }
 
+export function describeSubmission({ timing, speedBonus, total }) {
+  if (!timing) return null;
+  const { durationMs, remainingMs } = timing;
+  const elapsed = ((durationMs - remainingMs) / 1000).toFixed(1);
+  const rate = Math.round(total);
+  return {
+    timeLabel: remainingMs ? 'Submitted in' : 'Auto-submitted at',
+    time: remainingMs ? `${elapsed}s of ${durationMs / 1000}s` : `${elapsed}s`,
+    bonus: `+${speedBonus} percentage point${speedBonus === 1 ? '' : 's'}`,
+    rate: speedBonus ? `${rate - speedBonus}% → ${rate}%` : `${rate}%`,
+  };
+}
+
 export function namedResult(result, names) {
   const tied = result.actorIsPlayer === null;
   const actorName = tied ? null : result.actorIsPlayer ? names.fighter : names.opponent;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fighterNameError } from "./nameModeration.js";
 import {
   Activity,
@@ -10,15 +10,19 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CirclePlay,
   Crosshair,
   Crown,
   Dumbbell,
   Footprints,
-  Gauge,
+  Funnel,
   HandFist,
   HandGrab,
   Headphones,
+  Maximize2,
+  Minimize2,
   Home,
+  Layers,
   Lock,
   MoveDownRight,
   Music,
@@ -76,6 +80,7 @@ import {
   getBeltStatus,
   getTrainingTotals,
   isMoveUnlocked,
+  needsTechniqueVideo,
   isOnlyGus,
   loadState,
   moderatedRoster,
@@ -94,7 +99,7 @@ import { Celebration, PromotionHeading } from "./components/ArenaVictory.jsx";
 import { prefersReducedMotion } from "./unreal/matchMoments.js";
 import { introductionCall, promotionCall } from './arena/matchCalls.js';
 import { useMatchAnnouncer } from './audio/useMatchAnnouncer.js';
-import { matchPoints, trainingPoints } from "./arena/bonuses.js";
+import { matchPoints, submissionSpeedLimits, trainingPoints } from "./arena/bonuses.js";
 import { arenaLeaderboardPoints } from "./arena/leaderboardPoints.js";
 import GrapplingStage from "./components/GrapplingStage.jsx";
 import TrainingPlayer from "./components/TrainingPlayer.jsx";
@@ -116,9 +121,10 @@ import { emblemAssets, patchEdge } from './unreal/athlete.js';
 import { selectedAthleteSkinTone, skinTones } from './unreal/athleteSkin.js';
 import { classicFacialHair } from './unreal/facialHair.js';
 import { athleteFace } from './unreal/athleteHeadOptions.js';
-import showcaseFighters from './showcaseCards.data.js';
 import unrealStancePictures from './unreal/stancePictures.data.js';
 import StanceCard from './components/StanceCard.jsx';
+import { useStancePortraits } from './components/useStancePortraits.js';
+import { studyLook } from './unreal/studyCast.js';
 import { standingMediaUrl } from './unreal/standingMedia.js';
 import { stanceCopy } from './unreal/stances.js';
 import { TechniqueStep, RichText } from './components/TechniqueText.js';
@@ -335,9 +341,11 @@ function App({ account }) {
   }, []);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
   const [page, setView] = useState(() => linkedPage(window.location.hash) ?? "dashboard");
-  const [section, demoId] = page.split('/');
+  const fromInsights = page === "insights-training";
+  const [section, demoId] = fromInsights ? ["training"] : page.split('/');
   const view = section === "definitions" || section === "lab" ? "grappling" : section;
   const glossaryVisit = useRef(null);
+  const insightsVisit = useRef(null);
   const [adminToken, setAdminToken] = useState(null);
   const [adminGateOpen, setAdminGateOpen] = useState(false);
   const [adminExpired, setAdminExpired] = useState(false);
@@ -349,6 +357,7 @@ function App({ account }) {
   const availability = shared.snapshot?.availability;
   const arenaStarts = shared.snapshot?.arenaStarts;
   const arenaEnds = shared.snapshot?.arenaEnds;
+  const arenaEndsByStart = shared.snapshot?.arenaEndsByStart;
   const { nameFilter } = shared;
   const store = useMemo(() => moderatedRoster(savedStore, nameFilter), [savedStore, nameFilter]);
   const rivalSync = useSharedRivals(shared, store.npcs);
@@ -368,10 +377,10 @@ function App({ account }) {
     const forPage = surface => availability ? allMoves.filter(move => isMoveVisible(availability, move, surface)) : [];
     return {
       training: rotoEdgeFirst(forPage('training')),
-      arena: configuredArenaMoves(forPage('arena'), arenaStarts, arenaEnds),
+      arena: configuredArenaMoves(forPage('arena'), arenaStarts, arenaEnds, arenaEndsByStart),
       insights: rotoEdgeFirst(forPage('insights')),
     };
-  }, [availability, arenaStarts, arenaEnds]);
+  }, [availability, arenaStarts, arenaEnds, arenaEndsByStart]);
   const { training: trainingMoves, arena: arenaMoves, insights: insightsMoves } = visibleMoves;
   const [trainingSession, setTrainingSession] = useState(null);
   const [promotions, setPromotions] = useState([]);
@@ -392,7 +401,10 @@ function App({ account }) {
     selectMove(move);
   };
   const setSelectedMoveId = id => chooseLesson(trainingMoves.find(move => move.id === id));
-  const setSelectedBelt = belt => chooseLesson(trainingMoves.find(move => move.belt === belt));
+  const setSelectedBelt = (belt, matchesFilters) => {
+    const lessons = trainingMoves.filter(move => move.belt === belt);
+    chooseLesson(lessons.find(matchesFilters) ?? lessons[0]);
+  };
   useEffect(() => {
     if (!selectedMove) setTrainingSession(null);
     else if (trainingSession?.moveId !== selectedMove.id) selectMove(selectedMove);
@@ -436,6 +448,7 @@ function App({ account }) {
     if (activeFighterRef.current === store.selectedFighterId) return;
     activeFighterRef.current = store.selectedFighterId;
     setFighterRename(null);
+    setTrainingSession(current => current && { ...current, result: null });
     setCombat(createCombatState(selectedOpponent));
     notify('Active fighter changed. Your next match will use this fighter and appearance.', 'info');
   }, [store.selectedFighterId, selectedOpponent, notify]);
@@ -470,7 +483,7 @@ function App({ account }) {
     if (combat.phase !== 'ordering') return;
     const move = fittingMoves.find(item => item.id === combat.selectedMoveId);
     if (move) return;
-    setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [], orderDeadline: null, secondsLeft: 0 }));
+    setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [], orderDeadline: null, orderDurationMs: 0, secondsLeft: 0 }));
     notify('Arena availability changed. Choose another technique.', 'info');
   }, [fittingMoves, combat.phase, combat.selectedMoveId, notify]);
   const musicTracks = useMemo(() => {
@@ -545,8 +558,10 @@ function App({ account }) {
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     }
     if (!demoId && page !== 'definitions') glossaryVisit.current = null;
-    window.scrollTo(0, page === 'definitions' ? glossaryVisit.current?.scrollY ?? 0 : 0);
-  }, [page, demoId]);
+    if (!fromInsights) insightsVisit.current = null;
+    // Insights positions its own list once the saved filter has rendered.
+    if (page !== 'progress') window.scrollTo(0, page === 'definitions' ? glossaryVisit.current?.scrollY ?? 0 : 0);
+  }, [page, demoId, fromInsights]);
 
   // The greeting belongs to the moment a match starts. Leaving the Arena ends
   // it, so coming back to a running match never plays it again.
@@ -725,6 +740,14 @@ function App({ account }) {
     notify(`${target.name} removed from your roster.`);
   };
 
+  const completeTrainingVideo = () => {
+    if (!needsTechniqueVideo(fighter, selectedMove)) return;
+    updateFighter({ watchedTechniques: [...fighter.watchedTechniques, selectedMove.id] });
+    if (selectedInArena && fighter.progress[selectedMove.id] >= 5) {
+      notify(`${selectedMove.name} unlocked for the Arena.`, "success");
+    }
+  };
+
   const runTrainingTest = (event) => {
     if (!selectedMove || selectedMove.id !== trainingSession?.moveId) return;
     const ratio = correctRatio(trainingOrder, selectedMove.steps);
@@ -741,16 +764,17 @@ function App({ account }) {
       }
       setTrainingResult({
         tone: "success",
-        title: next === 5 && selectedInArena && selectedMove.type !== 'basic' ? "Technique unlocked for combat." : "Clean rep logged.",
+        title: next === 5 && selectedInArena && selectedMove.type !== 'basic' && !needsTechniqueVideo(fighter, selectedMove)
+          ? "Technique unlocked for combat." : "Clean rep logged.",
         message: `${selectedMove.name} is now ${next}/50.`,
       });
       setTrainingOrder(shuffle(selectedMove.steps));
-      return;
+      return next;
     }
     setTrainingResult({
       tone: "danger",
       title: "Sequence broke under pressure.",
-      message: `${formatPercent(ratio * 100)} of the steps were in the right slot. Study the scroll and try the test again.`,
+      message: `${formatPercent(ratio * 100)} of steps in the right place. Review the steps and retry.`,
     });
   };
 
@@ -827,7 +851,8 @@ function App({ account }) {
     }
     notify(`${move.name} selected. Order the steps, then submit.`, "info");
     const secondsLeft = shared.arenaSeconds[arenaMode];
-    const orderDeadline = performance.now() + secondsLeft * 1000;
+    const orderDurationMs = secondsLeft * 1000;
+    const orderDeadline = performance.now() + orderDurationMs;
     setCombat((current) => ({
       ...current,
       active: true,
@@ -835,6 +860,7 @@ function App({ account }) {
       order: shuffle(move.steps),
       secondsLeft,
       orderDeadline,
+      orderDurationMs,
       phase: "ordering",
       greeting: false,
       log: [
@@ -848,6 +874,7 @@ function App({ account }) {
   const submitExchange = action => {
     const turn = {
       action, fighter, belt: beltStatus.belt, settings: store.adminSettings, arenaMoves, unlockedMoves,
+      submittedAt: performance.now(),
       draw: Math.random(), variance: Math.random(), timestamp: Date.now(),
       chanceRoll: action?.successChance != null ? Math.random() : undefined,
     };
@@ -929,6 +956,7 @@ function App({ account }) {
     saveMusicSettings(hasSoundtrack ? { keepSongAcrossPages: false, activeTrackId: SOUNDTRACK_ID } : { keepSongAcrossPages: false });
   };
 
+  const adminButton = <button className="corner-admin" onClick={openAdmin}>Admin</button>;
   return (
     <div className={`app-shell jq-game view-${view}`}>
       <div className="energy-field" aria-hidden="true" />
@@ -969,7 +997,13 @@ function App({ account }) {
 
       <main>
         <div className={`save-status ${saveStatus.ok === false ? "error" : ""}`}>
+          {fromInsights && (
+            <button type="button" className="training-insights-back" onClick={() => setView("progress")}>
+              <ArrowLeft size={16} aria-hidden="true" />Back to Insights
+            </button>
+          )}
           <ActivityPrivacy Modal={Modal} />
+          {view === "combat" && adminButton}
           <span role="status">{saveStatus.message}</span>
           {saveStatus.ok === false && (
             <button className="save-retry" type="button" onClick={() => {
@@ -1038,7 +1072,11 @@ function App({ account }) {
         )}
         {view === "training" && (!trainingLink || linkedMove) && selectedMove && trainingSession?.moveId === selectedMove.id && (
           <Training
+            key={fighter.id}
+            celebrating={promotions.length > 0}
+            onTrainingComplete={completeTrainingVideo}
             fromDefinitions={trainingLink}
+            fromInsights={fromInsights}
             trainingBelts={trainingBelts}
             arenaEnabled={selectedInArena}
             fighter={fighter}
@@ -1065,6 +1103,7 @@ function App({ account }) {
             announcer={announcer}
             arenaMode={arenaMode}
             arenaSeconds={shared.arenaSeconds}
+            speedEnabled={store.adminSettings.algorithm.submissionSpeed > 0}
             leaderboardWeights={shared.leaderboardWeights}
             onModeChange={mode => setCombat(current => ({ ...current, arenaMode: mode }))}
             npcs={opponents}
@@ -1098,12 +1137,25 @@ function App({ account }) {
             glossaryVisit={glossaryVisit}
             fighter={fighter}
             opponent={combat.npc}
-            notify={notify}
             beltStatus={beltStatus}
           />
         )}
 
-        {view === "progress" && shared.snapshot && <ProgressLab fighter={fighter} beltStatus={beltStatus} insightsMoves={insightsMoves} algorithm={store.adminSettings.algorithm} />}
+        {view === "progress" && shared.snapshot && (
+          <ProgressLab
+            fighter={fighter}
+            beltStatus={beltStatus}
+            insightsMoves={insightsMoves}
+            trainingMoves={trainingMoves}
+            algorithm={store.adminSettings.algorithm}
+            visit={insightsVisit}
+            onTrain={origin => {
+              insightsVisit.current = origin;
+              setSelectedMoveId(origin.moveId);
+              setView("insights-training");
+            }}
+          />
+        )}
 
         {view === "admin" && adminAuthed && (
           <AdminPanel
@@ -1118,9 +1170,7 @@ function App({ account }) {
         )}
       </main>
 
-      <button className="corner-admin" onClick={openAdmin}>
-        Admin
-      </button>
+      {view !== "combat" && adminButton}
 
       {promotions.length > 0 && (
         <RankCelebration fighter={fighter} rank={promotions[0]} announcer={announcer}
@@ -1413,14 +1463,6 @@ function Dashboard({
         </div>
         {account.enabled && <Leaderboard key={account.profileRevision} token={account.token} fighters={fighters}
           username={account.user?.username} syncStatus={account.queue?.version} version={settingsVersion} />}
-        <div className="showcase-strip" aria-label="Example JiuQuest fighter styles">
-          {showcaseFighters.map((item) => (
-            <figure className="showcase-card" key={item.id}>
-              <img src={item.src} alt={`${item.label} fighter style`} width={item.width} height={item.height} loading="lazy" decoding="async" />
-              <figcaption>{item.label}</figcaption>
-            </figure>
-          ))}
-        </div>
       </section>
 
       <aside className="quest-rail">
@@ -1487,14 +1529,6 @@ function Dashboard({
   );
 }
 
-function athleteLookNote(face, fighter) {
-  if (face.standing) return 'Your fighter wears your selected face, hairstyle, hair color and gi in standing animations in Training and the Arena.';
-  if (face.front && fighter.athleteHairStyled) return 'Your profile and fighter portraits show your selected hairstyle. Grappling scenes use demonstration athletes.';
-  if (face.front) return 'Your fighter wears your selected gi colors and rank belt. Grappling scenes use demonstration athletes.';
-  if (face.portrait) return 'Your chosen face appears in your profile and fighter portraits. Grappling scenes use demonstration athletes. You can set your gi colors below.';
-  return 'Choose your fighter’s face, hair and beard. Your portraits and standing animations in Training and the Arena use this look and your gi colors.';
-}
-
 // Keep unfinished text out of the roster, cloud sync and Arena announcements.
 function FighterNameInput({ name, onSave, readOnly, maxLength, nameFilter, signedIn = false }) {
   const errorId = useId();
@@ -1556,10 +1590,6 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
           </button>
         </div>
 
-        <p className="fighter-look-note">{athleteLookNote(face, fighter)}</p>
-        <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} />
-        <AthleteSkinPicker fighter={fighter} onChange={updateFighter} />
-
         <div className="form-grid athlete-form">
           <Field label="Name">
             <FighterNameInput key={fighter.id} nameFilter={nameFilter} name={fighter.name} readOnly={reservedName}
@@ -1574,16 +1604,20 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
               ))}
             </select>
           </Field>
-          <Field label="Fighting Stance">
-            <StancePicker value={fighter.stance} rank={beltStatus} onChange={(stance) => updateFighter({ stance })} />
-            <small>{stanceCopy[fighter.stance] ?? stanceCopy["wrestling stance"]}</small>
-          </Field>
         </div>
 
-        <div className={giPreview ? "gi-colors with-athlete" : "gi-colors"}>
-          {giPreview && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} className="gi-colors-athlete" label="Gi color preview" handsOnHips />}
-          <Swatches label="Gi Jacket" value={fighter.giTop} options={customizationOptions.giColors} onChange={(giTop) => updateFighter({ giTop })} />
-          <Swatches label="Gi Pants" value={fighter.giPants} options={customizationOptions.giColors} onChange={(giPants) => updateFighter({ giPants })} />
+        <AthleteHeadPicker fighter={fighter} belt={beltStatus.belt} onChange={updateFighter} startCollapsed />
+        <AthleteSkinPicker fighter={fighter} onChange={updateFighter} />
+
+        <div className="gi-and-stance">
+          <div className={giPreview ? "gi-colors with-athlete" : "gi-colors"}>
+            {giPreview && <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} className="gi-colors-athlete" label="Gi color preview" handsOnHips />}
+            <Swatches label="Gi Jacket" value={fighter.giTop} options={customizationOptions.giColors} onChange={(giTop) => updateFighter({ giTop })} />
+            <Swatches label="Gi Pants" value={fighter.giPants} options={customizationOptions.giColors} onChange={(giPants) => updateFighter({ giPants })} />
+          </div>
+          <Field label="Fighting Stance">
+            <StancePicker value={fighter.stance} rank={beltStatus} fighter={fighter} onChange={(stance) => updateFighter({ stance })} />
+          </Field>
         </div>
 
         <div className="form-grid compact">
@@ -1622,8 +1656,26 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
   );
 }
 
+function TrainingFilter({ icon: Icon, label, count, description, active, onToggle }) {
+  const countId = useId();
+  return (
+    <button type="button" className="training-filter" aria-pressed={active} aria-controls="training-lessons"
+      aria-label={label} aria-describedby={countId} title={label} onClick={onToggle}>
+      <Icon size={16} aria-hidden="true" />
+      <span className="training-filter-label">{label}</span>
+      <span id={countId} aria-live="polite" aria-atomic="true">
+        <span className="training-filter-count">{count}</span>
+        <span className="sr-only"> {description}</span>
+      </span>
+    </button>
+  );
+}
+
 function Training({
+  celebrating,
+  onTrainingComplete,
   fromDefinitions,
+  fromInsights,
   trainingBelts,
   arenaEnabled,
   fighter,
@@ -1640,21 +1692,59 @@ function Training({
   trainingResult,
 }) {
   const backToDefinitions = useRef(null);
+  const lessonHeading = useRef(null);
   const currentLesson = useRef(null);
+  const [browsing, setBrowsing] = useState(false);
+  const [unwatchedOnly, setUnwatchedOnly] = useState(false);
+  const [belowFiveOnly, setBelowFiveOnly] = useState(false);
+  const [testFocused, setTestFocused] = useState(false);
+  const [reminderFor, setReminderFor] = useState(null);
+  const [trainingReplay, setTrainingReplay] = useState(null);
+  const [retry, setRetry] = useState(0);
+  const stageRef = useRef(null);
+  const stepsPanel = useRef(null);
+
+  // Filter the list without interrupting the open lesson when a player finishes a video or rep.
+  const isUnwatched = move => needsTechniqueVideo(fighter, move);
+  const belowFive = move => (fighter.progress?.[move.id] ?? 0) < 5;
+  const matchesFilters = move => (!unwatchedOnly || isUnwatched(move)) && (!belowFiveOnly || belowFive(move));
+  const listedMoves = beltMoves.filter(matchesFilters);
+  const unwatchedCount = beltMoves.filter(isUnwatched).length;
+  const belowFiveCount = beltMoves.filter(belowFive).length;
   useEffect(() => {
-    if (!fromDefinitions) return;
-    backToDefinitions.current?.focus({ preventScroll: true });
-    // Move only the sidebar's scroll position, leaving the player on screen.
+    setTestFocused(false);
+    setReminderFor(null);
+    setTrainingReplay(null);
+    if (stepsPanel.current) stepsPanel.current.scrollTop = 0;
+    if (fromDefinitions || fromInsights) {
+      const target = fromDefinitions ? backToDefinitions : lessonHeading;
+      target.current?.focus({ preventScroll: true });
+    }
+  }, [fromDefinitions, fromInsights, selectedMove.id]);
+
+  useEffect(() => {
+    // Center the active lesson inside its list without moving the page.
     const row = currentLesson.current;
     const list = row?.closest('.move-list');
-    if (list) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top
-      - (list.clientHeight - row.offsetHeight) / 2;
-  }, [fromDefinitions, selectedMove.id]);
+    if (!list) return;
+    const observer = new ResizeObserver(() => {
+      const item = row.getBoundingClientRect();
+      const bounds = list.getBoundingClientRect();
+      list.scrollLeft += item.left - bounds.left - (list.clientWidth - item.width) / 2;
+      list.scrollTop += item.top - bounds.top - (list.clientHeight - item.height) / 2;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [selectedMove.id, browsing, unwatchedOnly, belowFiveOnly, listedMoves.length]);
 
   const selectedProgress = fighter.progress?.[selectedMove.id] ?? 0;
+  const needsVideo = needsTechniqueVideo(fighter, selectedMove);
+  const watchToUnlock = arenaEnabled && selectedProgress >= 5 && needsVideo;
+  const reminderOpen = watchToUnlock && reminderFor === selectedMove.id && !celebrating;
+  const repsLeft = `${5 - selectedProgress} rep${selectedProgress === 4 ? '' : 's'}`;
   const lockedFullPath = selectedMove.belt !== "blue" && selectedMove.preview;
   const trainingPosition = createArenaState(selectedMove.starts[0]);
-  const techniqueGroups = groupTechniques(beltMoves, blueBeltPositionGroups);
+  const techniqueGroups = listedMoves.length ? groupTechniques(listedMoves, blueBeltPositionGroups) : [];
   const [renderer, setRenderer] = useState(() => resolveCombatRenderer(window.location.href, { development: import.meta.env.DEV }));
   const illustrated = usesIllustrations(window.location.search);
   const clipMoveId = unrealClipMoveId(selectedMove.id);
@@ -1664,6 +1754,34 @@ function Training({
   // another technique forgets it, so coming back tries the clip again.
   const [clipGaveWay, setClipGaveWay] = useState(null);
   useEffect(() => { setClipGaveWay(null); }, [clipMoveId]);
+  const progressLabel = !arenaEnabled ? "Training only · Hidden in Arena"
+    : isMoveUnlocked(fighter, selectedMove) ? "Arena unlocked"
+    : watchToUnlock ? (clipGaveWay === clipMoveId ? "Retry video" : "Watch to unlock")
+    : needsVideo ? `${repsLeft} + full video`
+    : hasRotoEdgeAnimation(selectedMove) ? `Video ✓ · ${repsLeft} left`
+    : `${repsLeft} to unlock`;
+  const watchNow = () => {
+    setReminderFor(null);
+    setTestFocused(false);
+    setBrowsing(false);
+    if (clipGaveWay === clipMoveId) {
+      setClipGaveWay(null);
+      setRetry(value => value + 1);
+    }
+    setTrainingReplay(previous => ({ id: selectedMove.id, count: (previous?.count ?? 0) + 1 }));
+    requestAnimationFrame(() => {
+      const player = stageRef.current?.querySelector('.training-animation-card');
+      player?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      player?.querySelector('.unreal-clip-play')?.focus({ preventScroll: true });
+    });
+  };
+  const perform = event => {
+    const next = runTrainingTest(event);
+    if (next === 5 && arenaEnabled && needsVideo) {
+      event.currentTarget.focus({ preventScroll: true });
+      setReminderFor(selectedMove.id);
+    }
+  };
   const movementPreview = illustrated
     ? clipGaveWay !== clipMoveId && gameplayClipViews(clipMoveId).length > 0
     : techniqueMoves({ engine: renderer, moveId: resolveUnityMove(selectedMove.id), clipMoveId: clipGaveWay === clipMoveId ? null : clipMoveId, trainingClip, search: window.location.search, views: gameplayClipViews });
@@ -1674,25 +1792,49 @@ function Training({
 
 
   return (
-    <section className={fromDefinitions ? "training-grid linked-training" : "training-grid"}>
-      <div className="panel training-sidebar">
+    <section className={fromDefinitions || fromInsights ? "training-grid linked-training" : "training-grid"} data-test-focused={testFocused}>
+      <div className="panel training-sidebar" data-browsing={browsing}>
         <h1>Skill Development</h1>
-        <p>Practice the steps in order. Five clean reps unlock eligible techniques in the Arena. The efficiency bonus stops at 50 reps.</p>
+        <p>Earn five clean reps and watch the full video once to unlock a move in the Arena. Efficiency increases up to 50 reps.</p>
         <div className="belt-tabs" role="group" aria-label="Belt">
           {trainingBelts.map((belt) => (
-            <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => selectedBelt !== belt && setSelectedBelt(belt)}>
+            <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => selectedBelt !== belt && setSelectedBelt(belt, matchesFilters)}>
               <span style={{ background: beltColors[belt] }} />
               {beltLabels[belt]}
             </button>
           ))}
         </div>
-        <div className="move-list">
+        <div className="training-filters" role="group" aria-label="Technique filters">
+          <TrainingFilter icon={Funnel} label="Unwatched only" count={unwatchedCount}
+            description={`unwatched ${unwatchedCount === 1 ? 'video' : 'videos'} for ${beltLabels[selectedBelt]}`}
+            active={unwatchedOnly} onToggle={() => setUnwatchedOnly(active => !active)} />
+          <TrainingFilter icon={Dumbbell} label="Below 5 reps" count={belowFiveCount}
+            description={`${belowFiveCount === 1 ? 'technique' : 'techniques'} below five clean reps for ${beltLabels[selectedBelt]}`}
+            active={belowFiveOnly} onToggle={() => setBelowFiveOnly(active => !active)} />
+        </div>
+        <button type="button" className="training-picker" aria-expanded={browsing} aria-controls="training-lessons"
+          aria-label={browsing ? 'Close technique list' : 'Browse all techniques'} onClick={() => setBrowsing(open => !open)}>
+          <span>{beltLabels[selectedBelt]}</span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
+        <div className="move-list" id="training-lessons">
+          {!listedMoves.length && (
+            <div className="training-filter-empty">
+              <span role="status">{unwatchedOnly && belowFiveOnly
+                ? `No ${beltLabels[selectedBelt]} techniques match both filters.`
+                : belowFiveOnly ? `Every ${beltLabels[selectedBelt]} technique has at least 5 clean reps.`
+                : `No unwatched videos for ${beltLabels[selectedBelt]}.`}</span>
+              <button type="button" aria-label="Show all techniques"
+                onClick={() => { setUnwatchedOnly(false); setBelowFiveOnly(false); }}>Show all</button>
+            </div>
+          )}
           {techniqueGroups.map((group) => (
             <section className="technique-group" key={group.id} aria-label={group.label || 'Techniques'}>
               {group.label && <h2>{group.label}{" "}<small>{group.moves.length}</small></h2>}
               {group.moves.map((move) => {
             const count = fighter.progress?.[move.id] ?? 0;
             const learned = count >= 5;
+            const watched = fighter.watchedTechniques.includes(move.id);
             return (
               <button
                 key={move.id}
@@ -1701,7 +1843,7 @@ function Training({
                 className={`move-row ${selectedMove.id === move.id ? "selected" : ""}`}
                 aria-pressed={selectedMove.id === move.id}
                 data-category={move.category}
-                onClick={() => setSelectedMoveId(move.id)}
+                onClick={() => { setBrowsing(false); setSelectedMoveId(move.id); }}
               >
                 <TechniqueThumbnail move={move} fighter={fighter} />
                 <span>
@@ -1709,11 +1851,20 @@ function Training({
                   <small>{move.category} - {move.phase}</small>
                   <ProgressBar value={(count / 50) * 100} mini />
                 </span>
-                {move.preview
-                  ? <><Lock size={15} /><span className="sr-only">{learned ? "Learned" : "Locked"}</span></>
-                  : learned
-                    ? <><Check size={16} /><span className="sr-only">Learned</span></>
-                    : <span className="rep-count">{count}/5</span>}
+                <span className="training-row-status">
+                  {watched ? (
+                    <span className="training-watch-mark" role="img" aria-label="Animation watched" title="Animation watched">
+                      <Check size={14} strokeWidth={3.5} aria-hidden="true" />
+                    </span>
+                  ) : needsTechniqueVideo(fighter, move) && (
+                    <span role="img" aria-label="Animation not watched" title="Watch the full animation">
+                      <CirclePlay size={18} aria-hidden="true" />
+                    </span>
+                  )}
+                  {move.preview
+                    ? <><Lock size={15} aria-hidden="true" /><span className="sr-only">{learned ? "Learned" : "Locked"}</span></>
+                    : <span className="rep-count">{Math.min(count, 5)}/5</span>}
+                </span>
               </button>
             );
               })}
@@ -1722,7 +1873,7 @@ function Training({
         </div>
       </div>
 
-      <div className="panel technique-stage">
+      <div ref={stageRef} className="panel technique-stage">
         {fromDefinitions && (
           <a ref={backToDefinitions} className="training-definitions-link" href="#definitions">
             <ArrowLeft size={16} aria-hidden="true" />Back to Definitions
@@ -1731,8 +1882,7 @@ function Training({
         <div className="technique-head">
           <span>
             <small>{selectedMove.startingPosition ?? selectedMove.lesson}</small>
-            <h1>{selectedMove.name}</h1>
-            {selectedMove.description && <p>{selectedMove.description}</p>}
+            <h1 ref={lessonHeading} tabIndex={fromInsights ? -1 : undefined}>{selectedMove.name}</h1>
           </span>
           <div className="progress-orb">
             <strong key={selectedProgress}>{selectedProgress}/50</strong>
@@ -1759,29 +1909,35 @@ function Training({
           )}
         >
           <GrapplingStage onRendererChange={setRenderer} fallbackLabel="Position reference" moveId={resolveUnityMove(selectedMove.id)} clipMoveId={clipMoveId} trainingClip={trainingClip} onClipUnavailable={setClipGaveWay} moveLabel={selectedMove.name} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact
+            key={retry} onTrainingComplete={needsVideo ? onTrainingComplete : undefined}
+            trainingReplay={trainingReplay?.id === selectedMove.id ? trainingReplay.count : 0}
+            trainingPaused={reminderOpen || celebrating}
             illustrated={illustrated}
             fallback={illustrated
               ? <IllustratedTechnique move={selectedMove} state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />
               : <TrainingPositionReference state={trainingPosition} fighter={fighter} opponent={opponent} fighterBelt={beltStatus} compact />} />
         </TrainingPlayer>
-        <details className="technique-steps">
+        <details ref={stepsPanel} className="technique-steps">
           <summary>
             <BookOpen size={18} aria-hidden="true" />
             <span className="show-steps">Show steps</span>
             <span className="hide-steps">Hide steps</span>
             <ChevronDown size={20} aria-hidden="true" />
           </summary>
-          {selectedMove.scenario && <div className="scenario-box">
-            <h3>Starting scenario</h3>
-            <p>{selectedMove.scenario}</p>
-          </div>}
-          <div className="step-scroll">
-            {selectedMove.steps.map((step, index) => (
-              <div key={`${selectedMove.id}-${index}`} className="step-line">
-                <span>{selectedMove.stepDetails?.[index] ? <RichText runs={selectedMove.stepDetails[index].labelRuns} /> : index + 1}</span>
-                <p><TechniqueStep move={selectedMove} step={step} /></p>
-              </div>
-            ))}
+          <div className="training-guide" tabIndex={0} role="region" aria-label="Technique steps">
+            {selectedMove.description && <p className="training-description">{selectedMove.description}</p>}
+            {selectedMove.scenario && <div className="scenario-box">
+              <h3>Starting scenario</h3>
+              <p>{selectedMove.scenario}</p>
+            </div>}
+            <div className="step-scroll">
+              {selectedMove.steps.map((step, index) => (
+                <div key={`${selectedMove.id}-${index}`} className="step-line">
+                  <span>{selectedMove.stepDetails?.[index]?.labelRuns ? <RichText runs={selectedMove.stepDetails[index].labelRuns} /> : index + 1}</span>
+                  <p><TechniqueStep move={selectedMove} step={step} /></p>
+                </div>
+              ))}
+            </div>
           </div>
         </details>
         {lockedFullPath && (
@@ -1795,12 +1951,15 @@ function Training({
         <div className="section-heading">
           <span>
             <h2>Proficiency Test</h2>
-            <p>Put the randomized sequence back in order and perform the move.</p>
+            <p>Arrange the steps in order.</p>
           </span>
-          <Gauge size={28} />
+          <button type="button" className="training-focus" onClick={() => setTestFocused(value => !value)}
+            aria-label={testFocused ? 'Show player' : 'Expand test'} title={testFocused ? 'Show player' : 'Expand test'}>
+            {testFocused ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+          </button>
         </div>
-        <ProgressBar value={(selectedProgress / 5) * 100} label={!arenaEnabled ? "Training only · Hidden in Arena" : isMoveUnlocked(fighter, selectedMove) ? "Arena unlocked" : `${Math.max(0, 5 - selectedProgress)} clean reps to unlock`} />
-        <div className="order-stack" role="list" aria-label={`${selectedMove.name} step order`}>
+        <ProgressBar value={(selectedProgress / 5) * 100} label={progressLabel} onLabelClick={watchToUnlock ? watchNow : undefined} />
+        <div className="order-stack" key={selectedMove.id} role="list" aria-label={`${selectedMove.name} step order`}>
           {trainingOrder.map((step, index) => (
             <div key={`${step}-${index}`} className="order-card" role="listitem">
               <span>{index + 1}</span>
@@ -1816,7 +1975,7 @@ function Training({
             </div>
           ))}
         </div>
-        <button className="primary-button full" onClick={runTrainingTest} disabled={selectedProgress >= 50}>
+        <button className="primary-button full" onClick={perform} disabled={selectedProgress >= 50}>
           <Activity size={18} />
           Perform Technique
         </button>
@@ -1833,6 +1992,18 @@ function Training({
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
         </div>
       </div>
+      {reminderOpen && (
+        <Modal title="One more step for the Arena" className="training-reminder" onClose={() => setReminderFor(null)}>
+          <p>You earned five clean reps for <strong>{selectedMove.name}</strong>. Your reps are saved.</p>
+          <p>Watch the full video once in Training before you can use this technique in the Arena.</p>
+          <div className="training-reminder-actions">
+            <button type="button" className="primary-button" autoFocus onClick={watchNow}>
+              <Play size={16} aria-hidden="true" />Watch now
+            </button>
+            <button type="button" className="secondary-button" onClick={() => setReminderFor(null)}>Later</button>
+          </div>
+        </Modal>
+      )}
     </section>
   );
 }
@@ -1879,7 +2050,29 @@ function RankProgress({ status }) {
   );
 }
 
-function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
+function ProgressLab({ fighter, beltStatus, insightsMoves, trainingMoves, algorithm, visit, onTrain }) {
+  const [saved] = useState(() => visit.current);
+  const [selectedBelt, setSelectedBelt] = useState(saved?.selectedBelt ?? "all");
+  const [detailsOpen, setDetailsOpen] = useState(saved?.detailsOpen ?? false);
+  const catalog = useRef(null);
+  const returnButton = useRef(null);
+  useLayoutEffect(() => {
+    const button = returnButton.current;
+    // Keep the same technique in place even if new progress changed the rows above it.
+    const top = button ? window.scrollY + button.getBoundingClientRect().top - saved.top : saved?.scrollY ?? 0;
+    window.scrollTo({ top, behavior: "instant" });
+    button?.focus({ preventScroll: true });
+  }, [saved]);
+  function selectBelt(belt) {
+    setSelectedBelt(belt);
+    // Scroll the new list, including when a single result becomes a full catalog.
+    if (window.matchMedia("(max-width: 980px)").matches) {
+      requestAnimationFrame(() => catalog.current?.scrollIntoView({ block: "start", behavior: "instant" }));
+    }
+  }
+  const techniques = selectedBelt === "all" ? insightsMoves : insightsMoves.filter(move => move.belt === selectedBelt);
+  const trainingIds = new Set(trainingMoves.map(move => move.id));
+  const filterLabel = selectedBelt === "all" ? "All belts" : beltLabels[selectedBelt];
   const currentBeltIndex = BELTS.indexOf(beltStatus.belt);
   const progressLabel = (belt, index) => {
     if (index < currentBeltIndex) return "Complete";
@@ -1889,67 +2082,109 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, algorithm }) {
       return `${beltStatus.stripes}/${MAX_STRIPES} stripes`;
     }
     const { learned, total } = beltStatus.paths[belt];
-    if (!total) return "No techniques released yet";
+    if (!total) return "None released yet";
     return belt === beltStatus.target ? `${learned}/${total} learned` : `${learned}/${total} · Earn ${beltLabels[BELTS[index - 1]]} first`;
   };
   return (
-    <section className="progress-grid">
+    <section className="progress-grid" data-details-open={detailsOpen}>
       <div className="panel progress-hero">
         <RankPortrait fighter={fighter} beltStatus={beltStatus} />
-        <div>
-          <h1>{fighter.name}'s Rank Path</h1>
-          <div className="profile-art-tags">
-            <span>{fighter.country}</span>
-            <span>{rankLabel(beltStatus)}</span>
+        <div className="rank-details">
+          <div className="rank-heading">
+            <h1>{fighter.name}'s Rank Path</h1>
+            <div className="profile-art-tags">
+              <span>{fighter.country}</span>
+              <span>{rankLabel(beltStatus)}</span>
+            </div>
+            <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           </div>
-          <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           <RankProgress status={beltStatus} />
-          <p>Learn each move with five clean reps. Earn stripes at 25%, 50%, 75% and 100%. After your fourth stripe, win a new Arena match against the next belt or higher to get promoted.</p>
+          <button
+            className="insights-details-toggle"
+            type="button"
+            aria-expanded={detailsOpen}
+            aria-controls="insights-promotion insights-record"
+            onClick={() => setDetailsOpen(open => !open)}
+          >
+            Rank &amp; match details <ChevronDown size={17} aria-hidden="true" />
+          </button>
+          <p id="insights-promotion">Learn each move with five clean reps. Earn stripes at 25%, 50%, 75% and 100%. After stripe four, beat the next belt or higher in a new Arena match to advance.</p>
         </div>
       </div>
-      <div className="panel belt-roadmap">
-        {BELTS.map((belt, index) => (
-          <div key={belt} className={belt === beltStatus.belt ? "current" : ""} aria-current={belt === beltStatus.belt ? "step" : undefined} data-state={index < currentBeltIndex ? "done" : index === currentBeltIndex ? "current" : "locked"}>
-            <span style={{ background: beltColors[belt] }} />
-            <strong>{beltLabels[belt]}</strong>
-            <small>{progressLabel(belt, index)}</small>
-          </div>
-        ))}
-      </div>
-      <div className="panel progress-table">
-        <h2>Technique Efficiency</h2>
-        {!insightsMoves.length && <p>No techniques are currently shown in Insights.</p>}
-        {insightsMoves.map((move) => {
-          const count = fighter.progress?.[move.id] ?? 0;
-          const bonus = trainingPoints(count, algorithm);
-          return (
-            <div key={move.id} className="progress-row" data-category={move.category} data-belt={move.belt}>
-              <span>
-                <strong>{move.name}</strong>{" "}
-                <small>
-                  {beltLabels[move.belt]} · {move.category}
-                  {bonus > 0 && <span className="training-credit"> · +{Number(bonus.toFixed(2))} training pts</span>}
-                </small>
-              </span>
-              <ProgressBar value={(count / 50) * 100} label={`${count}/50`} />
-            </div>
-          );
-        })}
-      </div>
-      <div className="panel combat-bonus">
-        <h2>Combat Instinct</h2>
-        <p>
-          {fighter.matches > 0 && <strong>{(fighter.wins / fighter.matches * 100).toFixed(1)}% win rate. </strong>}
-          Your first 1,000 matches and every five clean reps add points before the Arena scales your score to 100.
-        </p>
-        <ProgressBar
-          value={fighter.matches / 10}
-          label={`${Math.min(fighter.matches, 1000)}/1,000 matches · +${matchPoints(fighter.matches, algorithm).toFixed(2)} match pts`}
-        />
+      <div className="panel combat-bonus" id="insights-record">
+        <div className="combat-heading">
+          <h2>Combat Instinct</h2>
+          {fighter.matches > 0 && <strong>{(fighter.wins / fighter.matches * 100).toFixed(1)}% win rate</strong>}
+        </div>
         <div className="stats-strip">
           <Stat icon={Swords} label="Matches" value={fighter.matches} />
           <Stat icon={Trophy} label="Wins" value={fighter.wins} />
           <Stat icon={X} label="Losses" value={fighter.losses} />
+        </div>
+        <ProgressBar
+          value={fighter.matches / 10}
+          label={`${Math.min(fighter.matches, 1000)}/1,000 matches · +${matchPoints(fighter.matches, algorithm).toFixed(2)} match pts`}
+        />
+        <p>Your first 1,000 matches and every five clean reps add points before the Arena scales your score to 100.</p>
+      </div>
+      <div className="insights-catalog" ref={catalog}>
+        <div className="panel belt-roadmap" role="group" aria-label="Filter techniques by belt">
+          <button type="button" data-belt="all" aria-pressed={selectedBelt === "all"} onClick={() => selectBelt("all")}>
+            <Layers size={20} aria-hidden="true" />
+            <strong>All belts</strong>
+          </button>
+          {BELTS.map((belt, index) => (
+            <button
+              key={belt}
+              type="button"
+              data-belt={belt}
+              aria-pressed={selectedBelt === belt}
+              aria-current={belt === beltStatus.belt ? "step" : undefined}
+              onClick={() => selectBelt(belt)}
+            >
+              <span style={{ background: beltColors[belt] }} />
+              <strong>{beltLabels[belt]}{belt === beltStatus.belt && <em>Your rank</em>}</strong>
+              <small>{progressLabel(belt, index)}</small>
+            </button>
+          ))}
+        </div>
+        <div className="panel progress-table">
+          <div className="efficiency-heading">
+            <h2>Technique Efficiency</h2>
+            <span role="status">{filterLabel} · {techniques.length} {techniques.length === 1 ? "technique" : "techniques"}</span>
+          </div>
+          {!techniques.length && <p>{selectedBelt === "all"
+            ? "No techniques are currently shown in Insights."
+            : `No ${filterLabel} techniques are currently shown in Insights.`}</p>}
+          {techniques.map((move) => {
+            const count = fighter.progress?.[move.id] ?? 0;
+            const bonus = trainingPoints(count, algorithm);
+            const canTrain = trainingIds.has(move.id);
+            return (
+              <div key={move.id} className="progress-row" data-category={move.category} data-belt={move.belt}>
+                <span>
+                  {canTrain ? (
+                    <button type="button" className="insights-train"
+                      ref={saved?.moveId === move.id ? returnButton : null}
+                      onClick={event => onTrain({
+                        moveId: move.id, selectedBelt, detailsOpen, scrollY: window.scrollY,
+                        top: event.currentTarget.getBoundingClientRect().top,
+                      })}
+                      aria-label={`Open ${move.name} in Training`}>
+                      <strong>{move.name}</strong>
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </button>
+                  ) : <strong>{move.name}</strong>}
+                  <small>
+                    {beltLabels[move.belt]} · {move.category}
+                    {!canTrain && " · Not in Training"}
+                    {bonus > 0 && <span className="training-credit"> · +{Number(bonus.toFixed(2))} training pts</span>}
+                  </small>
+                </span>
+                <ProgressBar value={(count / 50) * 100} label={`${count}/50`} />
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>
@@ -1985,6 +2220,7 @@ function RivalSyncStatus({ sync }) {
 
 function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken, onExpired }) {
   const [adminMode, setAdminMode] = useState("console");
+  const { maxBonus, baseCap } = submissionSpeedLimits(store.adminSettings.algorithm.submissionSpeed);
   const music = store.adminSettings.music ?? defaultAdminSettings.music;
   const tracks = Array.isArray(music.tracks) && music.tracks.length ? music.tracks : defaultMusicTracks;
 
@@ -2113,15 +2349,22 @@ function AdminPanel({ store, setStore, setView, shared, rivalSync, accountToken,
       <PublishMoves shared={shared} />
       <PlayerAdmin token={accountToken} onExpired={onExpired} />
 
-      <div className="panel">
+      <div className="panel arena-weights">
         <h2>Arena Outcome Weights</h2>
+        <p id="submission-speed-help">
+          {maxBonus > 0
+            ? `A perfect order in 10 of 30 seconds adds up to ${Number((maxBonus * 2 / 3).toFixed(1))} percentage points. Timed moves can reach ${Number(baseCap.toFixed(1))}% before the speed bonus and 100% with it.`
+            : "Speed is off. Raise submissionSpeed to reward players who submit a perfect order early."}
+          {" "}These weights apply on this device.
+        </p>
         <div className="slider-grid">
           {Object.entries(store.adminSettings.algorithm).map(([key, value]) => (
             <label key={key}>
               <span>{key}</span>
               <input
                 type="range"
-                min={key === "npcVariance" ? 0 : 0.1}
+                aria-describedby={key === "submissionSpeed" ? "submission-speed-help" : undefined}
+                min={key === "npcVariance" || key === "submissionSpeed" ? 0 : 0.1}
                 max={key === "npcVariance" ? 35 : 2}
                 step={key === "npcVariance" ? 1 : 0.05}
                 value={value}
@@ -2446,6 +2689,8 @@ function createCombatState(npc) {
     order: [],
     secondsLeft: 0,
     orderDeadline: null,
+    orderDurationMs: 0,
+    strikesLanded: { fighter: 0, opponent: 0 },
     playerExchanges: 0,
     npcExchanges: 0,
     result: null,
@@ -2806,11 +3051,13 @@ function BottomNav({ view, setView }) {
   );
 }
 
-function ProgressBar({ value, label, mini = false }) {
+function ProgressBar({ value, label, mini = false, onLabelClick }) {
   const percent = Math.max(0, Math.min(100, value));
   return (
     <div className={`progress-bar ${mini ? "mini" : ""}`} aria-hidden={mini ? "true" : undefined}>
-      {label ? <span aria-hidden="true">{label}</span> : null}
+      {onLabelClick
+        ? <button type="button" className="watch-to-unlock" onClick={onLabelClick}><Play size={13} aria-hidden="true" />{label}</button>
+        : label ? <span aria-hidden="true">{label}</span> : null}
       <i
         role={mini ? undefined : "progressbar"}
         aria-valuemin={mini ? undefined : 0}
@@ -2843,7 +3090,9 @@ function Field({ label, children }) {
   );
 }
 
-function StancePicker({ value, rank, onChange, compact }) {
+function StancePicker({ value, rank, fighter, onChange, compact }) {
+  const look = fighter && studyLook(fighter, 'fighter', rank);
+  const portraits = useStancePortraits(look);
   return (
     <ImageSelect
       className="unreal-stances"
@@ -2852,7 +3101,7 @@ function StancePicker({ value, rank, onChange, compact }) {
       options={customizationOptions.stances}
       onChange={onChange}
       getImage={(stance) => unrealStanceArt[stance]}
-      renderImage={(src, stance) => <StanceCard stance={stance} src={src} rank={rank} />}
+      renderImage={(src, stance) => <StanceCard stance={stance} src={src} rank={rank} portrait={portraits?.[stance]} />}
       getLabel={titleCase}
       getMeta={(stance) => stanceCopy[stance]}
     />

@@ -41,6 +41,20 @@ test('either athlete can stop a hip toss and land a counter in the same exchange
   ]);
 });
 
+test('low kicks use the correct local commentary without replaying an older kick recording', () => {
+  const hit = exchangeCall(resolve('standing', 'basic-kick', ['basic-punch'], 1));
+  assert.match(hit.text, /Gus executes a low kick\./);
+  const counter = exchangeCall(resolve('standing', 'basic-kick', ['double-leg-takedown'], 42));
+  assert.match(counter.text, /Ryu Tanaka defends Gus's low kick\./);
+  assert.ok(counter.src.endsWith('/double-leg-takedown.mp3'));
+  const both = exchangeCall(resolve('standing', 'basic-kick', ['basic-kick'], 42));
+  assert.match(both.src, /\/positions\//);
+  for (const call of [hit, counter, both]) {
+    assert.equal(call.useDevice, true);
+    assert.ok([call.src, ...call.following].every(src => !src.endsWith('/basic-kick.mp3')));
+  }
+});
+
 test('on a defended submission the lower scorer stops the attempt and no counter plays', () => {
   const stopped = resolve('mount-bottom', 'protect-position', ['americana-armlock'], 30);
   assert.equal(stopped.actorIsPlayer, false);

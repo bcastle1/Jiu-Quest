@@ -23,6 +23,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
 import { arenaPlaybackClip } from '../src/arena/playbackClip.js';
+import { positionPose } from '../src/arena/continuity.js';
 import { createArenaState, getArenaSnapshot, resolveArenaOutcome } from '../src/arena/outcome.js';
 import { techniqueReference } from '../src/arena/techniqueReference.js';
 import { resolveUnityMove } from '../src/unity/bridge.js';
@@ -77,9 +78,9 @@ async function staticSite() {
   return `http://127.0.0.1:${server.address().port}`;
 }
 
-async function open(options, { abortClips = false } = {}) {
+async function open(options, { abortClips = false, arena } = {}) {
   const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: 'no-preference', ...options });
-  await enableFullCurriculum(context);
+  await enableFullCurriculum(context, { arena });
   if (!quietUnity) await seedRivalStance(context);
   page = await context.newPage();
   // Chromium can deliver an aborted request's console message after Retry is enabled.
@@ -119,8 +120,14 @@ async function open(options, { abortClips = false } = {}) {
 // to win with a white-belt starter now and then. Math.random is seeded so the
 // run repeats.
 async function seededFight(move, options = { viewport: { width: 1440, height: 900 } }) {
-  const fight = await open(options);
-  await fight.addInitScript(({ key, value }) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem(key, value); } }, { key: 'jiuquest:v1', value: JSON.stringify({ selectedFighterId: 'clipper', fighters: [{ id: 'clipper', name: 'Clipper', matches: 1000, progress: { 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50, 'trap-roll-escape': 50, [move.id]: 50 } }] }) });
+  // Both sides need to win with each starter. Offer that starter to both
+  // athletes instead of waiting for the rival to pick it from the full roster.
+  const fight = await open(options, { arena: move.type === 'basic' ? [move.id] : undefined });
+  const progress = { 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50, 'trap-roll-escape': 50, [move.id]: 50 };
+  await fight.addInitScript(({ key, value }) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem(key, value); } }, {
+    key: 'jiuquest:v1', value: JSON.stringify({ selectedFighterId: 'clipper',
+      fighters: [{ id: 'clipper', name: 'Clipper', matches: 1000, progress, watchedTechniques: Object.keys(progress) }] }),
+  });
   await fight.addInitScript(() => {
     let state = 20261113;
     Math.random = () => {
@@ -136,19 +143,31 @@ async function seededFight(move, options = { viewport: { width: 1440, height: 90
 const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 async function illustratedTechnique(scope, move, winner = 'fighter') {
-  const stage = page.locator(`${scope} .grappling-snapshot-stage[data-picture="classic"][data-ready="ready"]`);
-  const canvas = stage.locator('canvas.snapshot-canvas.is-ready');
-  await canvas.waitFor({ timeout: 15000 });
   const start = createArenaState(move.starts[0], winner);
-  const expected = getArenaSnapshot(techniqueReference(move.id, winner, start));
+  const reference = techniqueReference(move.id, winner, start);
+  const expected = getArenaSnapshot(reference);
+  const seated = positionPose(reference)?.seated;
+  const picture = seated ? 'reference' : 'classic';
+  const stage = page.locator(`${scope} .grappling-snapshot-stage[data-picture="${picture}"][data-ready="ready"]`);
+  await stage.waitFor({ timeout: 15000 });
   const label = move.name + ' (' + winner + ')';
-  assert.equal(await stage.locator('.snapshot-position > span').textContent(), move.name, label);
-  assert.equal(await stage.locator('.snapshot-position small').textContent(), 'Position reference · ' + expected.label, label);
-  assert.ok((await canvas.getAttribute('aria-label')).startsWith('Position reference for ' + move.name + '.'), label);
+  const caption = stage.locator('.snapshot-position');
+  if (seated) {
+    const image = stage.getByRole('img', { name: 'A seated fighter faces a standing opponent in open guard.' });
+    assert.equal(await image.getAttribute('src'), '/assets/arena/seated-guard.webp', label);
+    assert.ok(await image.evaluate(el => el.complete && el.naturalWidth > 0 && el.naturalHeight > 0), label);
+    assert.equal(await caption.locator('span').textContent(), expected.label, label);
+    assert.equal(await caption.locator('small').textContent(), 'Seated guard · position reference', label);
+  } else {
+    const canvas = stage.locator('canvas.snapshot-canvas.is-ready');
+    assert.equal(await caption.locator('span').textContent(), move.name, label);
+    assert.equal(await caption.locator('small').textContent(), 'Position reference · ' + expected.label, label);
+    assert.ok((await canvas.getAttribute('aria-label')).startsWith('Position reference for ' + move.name + '.'), label);
+    assert.deepEqual(await canvas.evaluate(el => [el.width, el.height]), [1536, 1024], label);
+  }
   assert.equal(await stage.getAttribute('data-position'), expected.key, label);
   assert.equal(await stage.getAttribute('data-top-side'), expected.topSide ?? 'neutral', label);
   assert.equal(await stage.getAttribute('data-control-side'), expected.controlSide ?? 'neutral', label);
-  assert.deepEqual(await canvas.evaluate(el => [el.width, el.height]), [1536, 1024], label);
   assert.equal(await page.locator(scope).locator('.unreal-clip-stage, .unity-stage, video, [aria-label="Standing view"]').count(), 0, label);
   if (scope === CARD) {
     assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), 'Position reference', label);
@@ -157,6 +176,18 @@ async function illustratedTechnique(scope, move, winner = 'fighter') {
 }
 
 async function settledArenaPosition(move, winner) {
+  const strike = { 'basic-punch': 'right-rib-punch', 'basic-kick': 'front-kick' }[move.id];
+  if (strike) {
+    const film = techniqueStage(page, MAT);
+    await film.locator('canvas.study-cast-canvas[data-ready="true"][data-setting="indoor-dojo"]').waitFor();
+    assert.equal(await film.getAttribute('data-performer'), winner);
+    assert.equal(await film.getAttribute('data-move'), unrealClipMoveId(move.id));
+    const video = new URL(await film.locator('video').getAttribute('src'), page.url());
+    assert.equal(video.pathname, `/assets/unreal-studies/${strike}-${winner}.mp4`);
+    assert.equal(await page.locator('.arena-outcome').getAttribute('data-end-position'), 'standing');
+    assert.equal(await page.locator(MAT + ' .unity-stage').count(), 0);
+    return;
+  }
   const start = createArenaState(move.starts[0], winner);
   const expected = getArenaSnapshot(resolveArenaOutcome(start, move, winner));
   const stage = page.locator(`${MAT} .grappling-snapshot-stage[data-ready="ready"]`);
@@ -408,6 +439,7 @@ try {
     });
     assert.equal(new URL(page.url()).search, '');
     await fight.close();
+    console.log('Arena playback passed for both winners:', move.id);
     checks.push(move.name + ' shows the resulting position for either winner on the default Arena route.');
   }
   for (const moveId of ready) {
@@ -554,6 +586,7 @@ try {
     });
     assert.equal(new URL(page.url()).search, preview, 'the preview retains the configured engine');
     await fight.close();
+    console.log('Arena fallback passed for both winners:', moveId);
     checks.push(`Training does not list ${move.name}. In the Arena, the wins with it by the player and by the rival (${seen.headlines.join('; ')}) show the ${unity ? 'Unity stage' : 'position picture'} and no clip.`);
   }
   report.techniqueClips.shown = shown;

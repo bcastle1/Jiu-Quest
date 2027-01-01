@@ -9,7 +9,7 @@ import '../game/arenaMap.css';
 const alphabetic = [...allMoves].sort((a, b) => a.name.localeCompare(b.name));
 const opening = position => [{ position }];
 
-export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, draft }) {
+export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, arenaEndsByStart, draft }) {
   const details = useRef(null);
   const origin = useRef(null);
   const controls = useRef(null);
@@ -17,8 +17,8 @@ export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, dr
   const [steps, setPath] = useState(() => opening('standing'));
   const [selected, setSelected] = useState(null);
   const [enabledOnly, setEnabledOnly] = useState(false);
-  const graph = useMemo(() => expanded ? techniqueMap(availability, arenaStarts, arenaEnds) : {},
-    [expanded, availability, arenaStarts, arenaEnds]);
+  const graph = useMemo(() => expanded ? techniqueMap(availability, arenaStarts, arenaEnds, arenaEndsByStart) : {},
+    [expanded, availability, arenaStarts, arenaEnds, arenaEndsByStart]);
   const path = expanded ? tracePath(graph, steps) : steps;
   const { position, finish } = path.at(-1);
   const other = getPositionForSide(position, 'opponent');
@@ -178,7 +178,7 @@ export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, dr
             onClick={() => navigate(path.slice(0, -1))}><ArrowLeft size={15} aria-hidden="true" /> Back one move</button>
         </div>
         {!finish && <ul className="map-branches">{rows.map(branch)}</ul>}
-        <p className="map-legend">The chart assumes all enabled techniques are learned. Players still need five clean reps to unlock each trained move.
+        <p className="map-legend">The chart assumes all enabled techniques are unlocked. Players need five clean reps and one full viewing of the Training video when available.
           “Player choice” marks an immediate defensive change that costs one exchange and requires no training.
           “If needed” marks an Arena basic that fills a gap in either fighter’s learned moves after the first exchange. Counters need the matching attack. Only a successful submission ends the match.</p>
       </div>}

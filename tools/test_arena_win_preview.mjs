@@ -44,8 +44,13 @@ async function checkArena(width) {
       return route.fulfill({ json: settings });
     }
     if (url.pathname.endsWith('/api/players')) {
-      const action = request.postDataJSON()?.action;
+      const { action, kind, test, guestId } = request.postDataJSON();
+      // START and Restart each record a test match in this isolated session.
       if (action === 'leaderboard') return route.fulfill({ json: { leaders: [], roster: [], weights: settings.leaderboardWeights } });
+      if (action === 'play-event' && kind === 'match_start' && test === true) {
+        if (!guestId || request.headers().authorization) errors.push('Expected anonymous guest play event');
+        return route.fulfill({ json: { ok: true } });
+      }
       if (action !== 'status') errors.push('Unexpected account action ' + action);
       return route.fulfill({ json: { enabled: false } });
     }
@@ -166,6 +171,7 @@ async function checkArena(width) {
 
   await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.locator('.arena-roles').waitFor();
+  if (width <= 760) await page.getByRole('button', { name: 'Match setup' }).click();
   await publish({ rivalVersion: 2, rivals: [rivals[0], { ...rivals[1], difficulty: 98 }] });
   await check(83, 'Easy', 88, 26, true);
   await mode('Traditional');

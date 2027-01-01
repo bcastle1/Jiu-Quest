@@ -329,23 +329,54 @@ body:has(.position-editor[open]) { overflow: hidden; }
 }
 .position-options fieldset + fieldset { margin-top: 1.15rem; }
 .position-options legend { padding: 0 0 .5rem; font-weight: 600; }
-.position-options fieldset label {
+.position-start {
+  min-width: 0;
+  align-self: start;
+  background: var(--jq-well);
+  border: 1px solid var(--line);
+  border-radius: var(--jq-r-row);
+}
+.position-start label {
   display: flex;
   align-items: center;
   gap: .7rem;
   min-height: var(--jq-tap);
-  background: var(--jq-well);
   padding: .55rem .75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--jq-r-row);
   cursor: pointer;
   font-size: .92rem;
 }
-.position-options fieldset label:hover { border-color: var(--subtle); }
-.position-options fieldset label:has(:checked) {
+.position-start:hover { border-color: var(--subtle); }
+.position-start:has(:checked) {
   background: var(--jq-selected);
   border-color: var(--gold);
   color: var(--gold-strong);
+}
+/* Long position names can wrap while the native select handles keyboard and touch. */
+.start-ending {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  min-height: var(--jq-tap);
+  margin: 0 .5rem .5rem;
+  padding: .5rem;
+  color: var(--text);
+  background: var(--jq-well);
+  border: 1px solid var(--line-cool);
+  border-radius: var(--jq-r-row);
+  font-size: .92rem;
+}
+.start-ending svg { flex: none; }
+.start-ending[data-custom="true"] { color: var(--green); border-color: var(--green); }
+.start-ending:hover, .start-ending:focus-within { outline: 2px solid var(--gold-strong); }
+.start-ending select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 .position-options input[type="checkbox"] {
   flex: none;

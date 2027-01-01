@@ -1,8 +1,8 @@
-import { canExecuteArenaMove, getArenaPositionLabel, getPositionForSide, isStandUpCounter, normalizeArenaState } from './outcome.js';
+import { canExecuteArenaMove, createArenaState, getArenaPositionLabel, getPositionForSide, isStandUpCounter, moveAtStart, normalizeArenaState } from './outcome.js';
 import { exchangePoses } from './continuity.js';
 import { arenaRoutes } from './positionActions.js';
-import { matchPoints, trainingPoints } from './bonuses.js';
-import { fighterSlot, matchNames, namedResult, opponentSlot } from './matchText.js';
+import { matchPoints, submissionSpeedLimits, trainingPoints } from './bonuses.js';
+import { describeSubmission, fighterSlot, matchNames, namedResult, opponentSlot } from './matchText.js';
 import { npcBaseDifficulty } from '../rivalDifficulty.js';
 
 const beltOrderBonus = { white: 0, blue: 6, purple: 10, brown: 14, black: 18 };
@@ -69,8 +69,38 @@ export function chooseResponse(current, move, arenaMoves, settings, roll) {
   return chooseReply(current, move, arenaMoves, settings, roll)?.move ?? null;
 }
 
-export function scoreMove({ move, current, opposingMove, fighter, settings, belt }) {
-  if (!canExecuteArenaMove(move, current, 'fighter', opposingMove)) return { total: 0, eligible: false };
+// Apply the matchup only after the rival has chosen a legal reply. Scale the
+// full exchange rate before rounding, with the same cap for both fighters.
+function exchangeRate(total, current, move, opposingMove, opposingSide) {
+  const takedownBonus = move?.category === 'takedown' && opposingMove?.category === 'strike'
+    && getPositionForSide(current) === 'standing'
+    && canExecuteArenaMove(opposingMove, current, opposingSide, move);
+  return { total: clamp(takedownBonus ? total * 1.5 : total), takedownBonus };
+}
+
+// Use the original window and the click time, even if a settings refresh or
+// a delayed timer tick changed what the player last saw on the clock.
+function submissionTiming({ orderDeadline, orderDurationMs }, submittedAt) {
+  if (!Number.isFinite(submittedAt) || !Number.isFinite(orderDeadline)
+    || !Number.isFinite(orderDurationMs) || orderDurationMs <= 0) return null;
+  const remainingMs = Math.max(0, Math.min(orderDurationMs, orderDeadline - submittedAt));
+  return { durationMs: orderDurationMs, remainingMs };
+}
+
+function applySubmissionSpeed(rate, timing, weight, perfect) {
+  const { maxBonus, baseCap } = submissionSpeedLimits(weight);
+  if (!maxBonus || !timing) return { total: rate, speedBonus: 0 };
+  const remaining = timing.remainingMs / timing.durationMs;
+  // An imperfect order must not be able to bypass the cap by skipping the bonus.
+  const base = Math.min(rate, baseCap);
+  const total = clamp(base + (perfect ? remaining * maxBonus : 0));
+  return { total, speedBonus: Math.round(total) - Math.round(base) };
+}
+
+export function scoreMove({ move, current, opposingMove, fighter, settings, belt, submittedAt }) {
+  const timed = move && move.type !== 'position';
+  const timing = timed && current ? submissionTiming(current, submittedAt) : null;
+  if (!canExecuteArenaMove(move, current, 'fighter', opposingMove)) return { total: 0, eligible: false, timing, speedBonus: 0 };
   if (move.successChance != null) {
     return { total: move.successChance * 100, eligible: true, ratio: 0, trainingBonus: 0, matchBonus: 0, rankBonus: 0, scenario: 0 };
   }
@@ -86,7 +116,13 @@ export function scoreMove({ move, current, opposingMove, fighter, settings, belt
     ratio * 35 * algorithm.stepAccuracy + trainingBonus + matchBonus + rankBonus +
     scenario * algorithm.scenarioBonus
   ) / 1.55;
-  return { total: clamp(total), eligible: true, ratio, trainingBonus, matchBonus, rankBonus, scenario };
+  const rate = exchangeRate(total, current, move, opposingMove, 'opponent');
+  const perfect = timed && ratio === 1 && current.order.length === move.steps.length;
+  return {
+    ...rate, timing,
+    ...(timed && applySubmissionSpeed(rate.total, timing, algorithm.submissionSpeed, perfect)),
+    eligible: true, ratio, trainingBonus, matchBonus, rankBonus, scenario,
+  };
 }
 
 export function scoreNpc({ current, move, opposingMove, settings, variance }) {
@@ -98,7 +134,7 @@ export function scoreNpc({ current, move, opposingMove, settings, variance }) {
   const category = move ? categoryWeight(move, settings) : 1;
   const total = base * category + variance * settings.algorithm.npcVariance
     + (npc.stripes ?? 0) * 2 + scenario * settings.algorithm.scenarioBonus;
-  return { total: clamp(total), eligible: true, scenario };
+  return { ...exchangeRate(total, current, move, opposingMove, 'fighter'), eligible: true, scenario };
 }
 
 // A single defense or escape wins a tie. With no unique defender, neither
@@ -110,19 +146,19 @@ function tieWinner(move, reply) {
 }
 
 // Draws are supplied before the React update so a replay resolves identically.
-export function settleExchange(current, { fighter, belt, settings, arenaMoves, unlockedMoves, draw, variance, chanceRoll, timestamp, action }) {
+export function settleExchange(current, { fighter, belt, settings, arenaMoves, unlockedMoves, draw, variance, chanceRoll, timestamp, submittedAt, action }) {
   if (!current.active || current.phase !== (action ? 'selecting' : 'ordering')) return current;
   const choices = arenaRoutes(current, 'fighter', arenaMoves, { unlockedMoves });
   const choice = choices.find(edge => edge.move.id === (action?.id ?? current.selectedMoveId));
   const move = choice?.move;
   if (action && (move !== action || move.type !== 'position')) return current;
   if (action?.successChance != null && !(chanceRoll >= 0 && chanceRoll < 1)) return current;
-  const cleared = { selectedMoveId: null, order: [], secondsLeft: 0, orderDeadline: null, greeting: false };
+  const cleared = { selectedMoveId: null, order: [], secondsLeft: 0, orderDeadline: null, orderDurationMs: 0, greeting: false };
   if (!move || (!action && move.type === 'position')) return { ...current, ...cleared, phase: 'selecting' };
 
   const replyRoute = chooseReply(current, move, arenaMoves, settings, draw);
   const npcMove = replyRoute?.move ?? null;
-  const playerScore = scoreMove({ move, current, opposingMove: npcMove, fighter, settings, belt });
+  const playerScore = scoreMove({ move, current, opposingMove: npcMove, fighter, settings, belt, submittedAt });
   const npcScore = scoreNpc({ move: npcMove, current, opposingMove: move, settings, variance });
   // Compare the same percentages shown in the exchange history. Fixed odds
   // use their own roll, and a counter without its required threat cannot tie.
@@ -132,7 +168,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const playerWins = tied ? tieWinner(move, npcMove)
     : playerScore.eligible && (move.successChance != null ? chanceRoll < move.successChance : playerRate > npcRate);
   const start = normalizeArenaState(current);
-  const { end: next, move: winnerMove, headlineParts, finished, startedFrom, defense } =
+  const { end: next, move: winnerMove, headlineParts, finished, startedFrom, defense, strikesLanded, knockdown } =
     resolveTechniques(current, { start, choice, replyRoute, playerWins, playerScore, npcScore });
   const feedback = playerScore.eligible ? '' : `${move.name} needed a different attack. `;
   const reply = npcMove?.name ?? 'resistance';
@@ -140,6 +176,11 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     ? `${move.name} · ${move.successChance * 100}% chance · ${playerWins ? 'Succeeded' : 'Failed'} against ${reply}.`
     : [feedback, fighterSlot, ` · ${move.name} ${playerRate}% vs. `, opponentSlot, ` · ${reply} ${npcRate}%.`];
   if (tied && playerWins !== null) lineParts.push(' Defense wins the tie.');
+  if (playerScore.takedownBonus || npcScore.takedownBonus) lineParts.push(' Takedown vs. strike +50% (max 100%).');
+  const submission = describeSubmission(playerScore);
+  const historyLine = submission
+    ? [...lineParts, ` ${submission.timeLabel} ${submission.time} · Speed bonus ${submission.bonus}.`]
+    : lineParts;
   const positionLabel = getArenaPositionLabel(next);
   const result = namedResult({
     round: current.round, playerWins, actorIsPlayer: playerWins,
@@ -147,31 +188,33 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     outcome: finished ? 'submission' : playerWins === null ? 'tie' : 'exchange',
     techniqueName: winnerMove?.name ?? null, headlineParts, lineParts,
     winningTechniqueName: finished ? winnerMove.name : null,
-    defense, move: winnerMove, startedFrom, start, end: next,
+    defense, move: winnerMove, startedFrom, start, end: next, knockdown,
     fighterMoveId: move.id, opponentMoveId: npcMove?.id ?? null,
     animationSignal: `${winnerMove?.id ?? 'resisted'}-${current.round}-${timestamp}`,
     animationSucceeded: Boolean(winnerMove && winnerMove.type !== 'position'),
-    playerScore, npcScore, positionLabel,
+    playerScore, npcScore, positionLabel, submission,
   }, matchNames(fighter.name, current.npc.name));
   Object.assign(result, exchangePoses(current.result, result));
   const logEntry = finished
     ? [...headlineParts, '. ', playerWins ? opponentSlot : fighterSlot, ' taps.']
     : [...headlineParts, ' · ', positionLabel];
   return {
-    ...current, ...cleared, ...next, result,
+    ...current, ...cleared, ...next, result, strikesLanded,
     phase: finished ? 'finished' : 'result',
     active: !finished,
     round: finished ? current.round : current.round + 1,
     playerExchanges: (current.playerExchanges ?? 0) + (playerWins === true ? 1 : 0),
     npcExchanges: (current.npcExchanges ?? 0) + (playerWins === false ? 1 : 0),
-    log: [logEntry, lineParts, ...current.log].slice(0, 8),
+    log: [logEntry, historyLine, ...current.log].slice(0, 8),
   };
 }
 
 function resolveTechniques(current, { start, choice, replyRoute, playerWins, playerScore, npcScore }) {
+  const strikesLanded = { fighter: 0, opponent: 0, ...current.strikesLanded };
   if (playerWins === null) {
     return {
       move: null, startedFrom: null, defense: null, finished: false, end: start,
+      strikesLanded, knockdown: false,
       headlineParts: ['Exchange tied. Both fighters hold position.'],
     };
   }
@@ -186,7 +229,7 @@ function resolveTechniques(current, { start, choice, replyRoute, playerWins, pla
   // A weak submission can be defended even when it wins the exchange. It
   // cannot trigger a finish animation, a change of position or a match record.
   const defended = attack?.isSubmission && score < 52;
-  const winnerMove = defended ? null : attack;
+  const winnerMove = defended || !attack ? null : moveAtStart(attack, winningRoute.from);
   const finished = winnerMove?.isSubmission === true;
   // A defended submission reverses the roles even though the attacker
   // outscored the defender. Otherwise the winner stops the opposing
@@ -198,6 +241,18 @@ function resolveTechniques(current, { start, choice, replyRoute, playerWins, pla
     defenderIsPlayer: defended ? !playerWins : playerWins,
     moveId: stopped.id,
   } : null;
+  if (start.position === 'standing' && winnerMove?.category === 'strike') {
+    const hits = strikesLanded[actor] + 1;
+    const knockdown = hits === 3;
+    strikesLanded[actor] = knockdown ? 0 : hits;
+    const headlineParts = knockdown
+      ? [actorSlot, ` lands ${winnerMove.name} (3/3) and knocks `, otherSlot, ' down']
+      : [actorSlot, ` lands ${winnerMove.name} (${hits}/3)`];
+    return {
+      defense, move: winnerMove, startedFrom: 'standing', finished: false, headlineParts,
+      strikesLanded, knockdown, end: knockdown ? createArenaState('open-guard-top', actor) : winningRoute.next,
+    };
+  }
   const next = winnerMove ? winningRoute.next : start;
   const techniqueName = winnerMove?.name ?? null;
   const headlineParts = finished ? [actorSlot, ` wins by submission with ${techniqueName}`]
@@ -211,5 +266,8 @@ function resolveTechniques(current, { start, choice, replyRoute, playerWins, pla
     : winnerMove?.voluntary ? [actorSlot, ' changes position']
     : winnerMove ? [actorSlot, ` successfully executes ${techniqueName}`]
     : [actorSlot, ` resists ${move.name} and holds position`];
-  return { defense, move: winnerMove, startedFrom: getPositionForSide(current, actor), end: next, finished, headlineParts };
+  return {
+    defense, move: winnerMove, startedFrom: getPositionForSide(current, actor), end: next, finished, headlineParts,
+    strikesLanded, knockdown: false,
+  };
 }

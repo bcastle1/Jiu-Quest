@@ -54,7 +54,7 @@ test('Hip Toss uses five ordered cards, normal unlock and mastery thresholds, an
     'Control one arm', 'Step across and pivot', 'Bend your knees', 'Turn your shoulders', 'Keep control of the arm',
   ]);
   for (const reps of [0, 4, 5, 49, 50]) {
-    const fighter = createFighter({ progress: { 'hip-toss': reps } });
+    const fighter = createFighter({ progress: { 'hip-toss': reps }, watchedTechniques: ['hip-toss'] });
     assert.equal(isMoveUnlocked(fighter, toss), reps >= 5);
     assert.equal(isMoveUnlocked(fighter, move('double-leg-takedown')), false);
     assert.deepEqual(getTrainingTotals(fighter), { learned: Number(reps >= 5), mastered: Number(reps === 50), attempts: reps });
@@ -114,7 +114,17 @@ test('safe rich text renders the original emphasis for learning and shuffled seq
   assert.deepEqual(stepRuns(technique, [...technique.steps].reverse().at(-1)), technique.stepDetails[0].runs);
   const escaped = renderToStaticMarkup(createElement(RichText, { runs: [{ text: '<img src=x onerror=alert(1)>', bold: true }] }));
   assert.equal(escaped, '<strong>&lt;img src=x onerror=alert(1)&gt;</strong>');
-  assert.equal(renderToStaticMarkup(createElement(TechniqueStep, { move: move('basic-punch'), step: 'Clench your fist' })), 'Clench your fist');
+  const punch = move('basic-punch');
+  assert.deepEqual(punch.steps.map(step => renderToStaticMarkup(createElement(TechniqueStep, { move: punch, step }))), [
+    '<strong>Clench your fist</strong>',
+    'Throw your right hand at the ribs, <strong>punching through your target</strong> by aiming a few inches past it.',
+  ]);
+  const kick = move('basic-kick');
+  assert.equal(kick.name, 'Low Kick');
+  assert.deepEqual(kick.steps.map(step => renderToStaticMarkup(createElement(TechniqueStep, { move: kick, step }))), [
+    '<strong>Raise your right knee</strong>',
+    'Swing your right leg low, <strong>aiming at the lead shin</strong>, then return to guard.',
+  ]);
 });
 
 test('each technique appears exactly once under the performing player starting position', () => {

@@ -44,7 +44,6 @@ const exchange = Object.freeze({ move: Object.freeze({ id: 'double-leg-takedown'
 // its clip start: the first of its starts, the one its clips are rendered from.
 const MULTI_START = Object.freeze({
   'protect-position': 'standing',
-  'basic-punch': 'standing',
   'basic-tackle': 'standing',
   'rear-naked-choke': 'back-control',
   'headlock-escape-2': 'headlock',

@@ -13,7 +13,7 @@ import { selectedAthleteSkinTone } from '../unreal/athleteSkin.js';
 import { selectedFacialHair } from '../unreal/facialHair.js';
 import { clipFaceTrack, selectedAnimationFace } from '../unreal/clipFace.js';
 import { studyRank } from '../unreal/studyCast.js';
-import { CLIP_SPEEDS, PASSING_MOMENT_PATIENCE, clipFrameAt, clipFrameTime, initialPlayback, keepsMoment, nextViewAfterFailure, playbackReducer, scrubberText, shouldPlay, speedLabel, techniqueNote, transportFace } from '../unreal/clipPlayback.js';
+import { CLIP_SPEEDS, PASSING_MOMENT_PATIENCE, clipFrameAt, clipFrameTime, initialPlayback, keepsMoment, nextViewAfterFailure, playbackReducer, scrubberText, shouldPlay, speedLabel, techniqueNote, transportFace, watchedTrainingFilm } from '../unreal/clipPlayback.js';
 import './UnrealClipStage.css';
 
 const CAMERA_LABELS = { side: 'Side', front: 'Front' };
@@ -52,7 +52,7 @@ function frameStill(video, clip) {
   }
 }
 
-function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLabel, settledPosition, continuity, fighter, opponent, fighterBelt, opponentBelt, study = false, fallback = null, camera: chosenCamera, onCameraChange, rate: chosenRate, onRateChange, onUnavailable }) {
+function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLabel, settledPosition, continuity, fighter, opponent, fighterBelt, opponentBelt, study = false, fallback = null, camera: chosenCamera, onCameraChange, rate: chosenRate, onRateChange, onUnavailable, onTrainingComplete, trainingReplay = 0, trainingPaused = false }) {
   const id = useId();
   const { openingPose, endPose, pinCorrection, heldFrame } = continuity ?? {};
   const [viewer, setViewer] = useState(null);
@@ -133,7 +133,9 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     shaved, player.belt, player.stripes, rival.belt, rival.stripes].join('|') : null;
   const [settledFace, setSettledFace] = useState(null);
   const waitingForFace = Boolean(castKey && settledFace !== castKey);
-  const playing = shouldPlay(state) && status !== 'loading' && !viewer && !waitingForFace;
+  const trainingFilm = study && film;
+  const playing = shouldPlay(state) && status !== 'loading' && !viewer && !waitingForFace
+    && (!trainingFilm || (state.seen && !trainingPaused));
 
   useEffect(() => {
     const query = reducedMotionQuery();
@@ -149,18 +151,31 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     return () => document.removeEventListener('visibilitychange', change);
   }, []);
 
-  // The autoplay waits until at least half the picture is on screen.
+  // Keep observing Training so a hidden player cannot complete a lesson.
+  // Other clips only need to wait for the first appearance.
   const hasClip = Boolean(clip);
   useEffect(() => {
     // Watch the picture itself, not the section with its controls and note.
     const viewport = viewportRef.current;
-    if (!viewport || state.seen || typeof window.IntersectionObserver !== 'function') return undefined;
+    if (!viewport || (state.seen && !trainingFilm) || typeof window.IntersectionObserver !== 'function') return undefined;
     const observer = new window.IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.5)) dispatch({ type: 'visible', visible: true });
+      const entry = entries.at(-1);
+      const visible = entry.isIntersecting && entry.intersectionRatio >= 0.5;
+      if (visible || trainingFilm) dispatch({ type: 'visible', visible });
     }, { threshold: [0.5] });
     observer.observe(viewport);
     return () => observer.disconnect();
-  }, [state.seen, hasClip]);
+  }, [state.seen, hasClip, trainingFilm]);
+
+  // Watch now restarts this film without reloading the fitted fighters.
+  const previousReplay = useRef(0);
+  useEffect(() => {
+    const requested = trainingReplay > previousReplay.current;
+    previousReplay.current = trainingReplay;
+    if (!trainingFilm || !requested || !videoRef.current) return;
+    videoRef.current.currentTime = 0;
+    dispatch({ type: 'replay' });
+  }, [trainingFilm, trainingReplay]);
 
   // Apply the state to the one <video>: for each new file, each start from
   // frame 0, and each change of what is wanted.
@@ -316,7 +331,12 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             preload="auto"
             aria-label={settledPosition || (film ? `${title}. ${performerName} performs the whole technique, from start to finish. ${fighterName} in the ${wardrobe.fighter.gi} gi and ${opponentName} in the ${wardrobe.opponent.gi} gi.` : `${title}. ${performerName} performs the technique. ${fighterName} in the white gi and ${opponentName} in the navy gi, seen from the ${clip.camera}.`)}
             onLoadedData={loaded}
-            onEnded={() => dispatch({ type: 'ended', lastFrame })}
+            onEnded={() => {
+              dispatch({ type: 'ended', lastFrame });
+              if (trainingFilm && playing && !document.hidden && watchedTrainingFilm(videoRef.current, clip.fps)) {
+                onTrainingComplete?.();
+              }
+            }}
             onError={failedView}
           />
           {pinCorrection && state.ended && <div className="arena-pin">{fallback}</div>}
@@ -353,11 +373,11 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
             </button>
           )}
           {film && clip.viewer && (
-            <button type="button" className="unreal-clip-full-view" aria-haspopup="dialog"
+            <button type="button" className="unreal-clip-full-view" aria-label="Full 3D · Unreal 5.9" aria-haspopup="dialog"
               onClick={event => confirmDownload(event, 'confirm-full')}
               title={`The first download is about ${clip.viewerMB} MB. Confirm to open ${title} in a new tab.`}
             >
-              Full 3D · Unreal 5.9 <span aria-hidden="true">~{clip.viewerMB} MB ↗</span>
+              Full 3D<span className="clip-viewer-engine"> · Unreal 5.9</span> <span aria-hidden="true">~{clip.viewerMB} MB ↗</span>
             </button>
           )}
           {views.length > 1 && (
