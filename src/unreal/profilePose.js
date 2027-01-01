@@ -76,22 +76,25 @@ export function fitProfilePose(geometry, blocks, face) {
         // Register the portrait on the face itself, falling back to the
         // authored surface at the temples, below the jaw and behind the ears.
         if (head && !name.startsWith('hair-')) {
-          const v = eyes + (161.4 - p.y) * (mouth - eyes) / 7.25;
-          const weight = smoothstep(p.z, 4, 9) * (1 - smoothstep(Math.abs(p.x), 5.5, 7.3))
-            * smoothstep(p.y, 148.5, 151) * (1 - smoothstep(p.y, 165, 169));
+          const v = eyes + (161.4 - p.y) * (mouth - eyes) / 7.25 + 14 * (1 - smoothstep(p.y, 149, 154));
+          const weight = smoothstep(p.z, 3.5, 7.2) * (1 - smoothstep(Math.abs(p.x), 5.7, 7.4))
+            * smoothstep(p.y, 149, 152) * (1 - smoothstep(p.y, 165, 169));
           portrait.setXYZ(vertex, .5 + p.x * 9.6 / 256, 1 - v / 288, weight);
         }
         const amount = smoothstep(p.y, 147, 153);
         original.copy(p);
         p.sub(headPivot).applyQuaternion(lift).add(headPivot);
-        p.y += 2.6;
+        // Account for the lower hairline and shorter jaw in the portrait.
+        // Keep the groom and facial hair locked to the skull.
+        p.y += 3.3 - 2.1 * smoothstep(p.y, 151, 173);
+        p.x *= 1 + .05 * smoothstep(p.y, 151, 156);
         p.lerp(original, 1 - amount);
         if (head) {
           original.fromBufferAttribute(normal, vertex).applyQuaternion(lift);
           normal.setXYZ(vertex, original.x, original.y, original.z);
         }
       } else if (name === 'pants' || (name === 'body' && p.y < 40)) {
-        if (name === 'pants') p.y -= 11.5 * (1 - smoothstep(p.y, 12, 70));
+        if (name === 'pants') p.y -= 13 * (1 - smoothstep(p.y, 12, 70));
         else p.y -= 1.6 * (1 - smoothstep(p.z, -5, 14)) * (1 - smoothstep(p.y, 2, 13));
         poseLeg(p, side);
       } else if (name === 'body' && Math.abs(p.x) > 50) {
@@ -114,6 +117,7 @@ export function fitProfilePose(geometry, blocks, face) {
         p.z -= 2.4 * (1 - smoothstep(p.y, 138, 143));
       }
       if (top) {
+        if (name.startsWith('patch-')) p.z += .18;
         p.y -= 5 * smoothstep(Math.abs(p.x), 7, 24) * smoothstep(p.y, 124, 149);
         p.y += 7 * (1 - smoothstep(p.y, 80, 101));
         // Raise the collar around the neck and draw the lapels together.
@@ -139,6 +143,11 @@ export function fitProfilePose(geometry, blocks, face) {
         portrait.setXYZ(vertex, p.x + .75 * p.z, p.y, -1);
         const occlusion = name === 'pants' ? 1 - .58 * smoothstep(p.y, 67, 88) : name === 'belt' ? .84 : .95;
         color.setXYZ(vertex, color.getX(vertex) * occlusion, color.getY(vertex) * occlusion, color.getZ(vertex) * occlusion);
+      } else if (name === 'body' || name.startsWith('face-')) {
+        // The chin occludes the studio fill at the top of the collar.
+        const shade = 1 - .55 * smoothstep(p.y, 145, 151) * (1 - smoothstep(p.y, 152, 156))
+          * smoothstep(p.z, -2, 5);
+        color.setXYZ(vertex, .81 * shade * color.getX(vertex), .94 * shade * color.getY(vertex), .84 * shade * color.getZ(vertex));
       }
       if (fitted && !head) {
         const taper = smoothstep(p.y, 62, 102) * (1 - smoothstep(p.y, 141, 152));

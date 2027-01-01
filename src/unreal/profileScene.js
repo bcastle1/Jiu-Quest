@@ -55,7 +55,7 @@ function footShadows(scene) {
   context.fillStyle = ink;
   context.fillRect(0, 0, 64, 64);
   const map = new CanvasTexture(image);
-  const geometry = new PlaneGeometry(24, 47).rotateX(-Math.PI / 2);
+  const geometry = new PlaneGeometry(27, 52).rotateX(-Math.PI / 2);
   const material = new MeshBasicMaterial({ map, transparent: true, depthWrite: false });
   for (const side of [-1, 1]) {
     const { x, z, yaw } = profileFoot(side);
@@ -76,6 +76,7 @@ function applyPortrait(material, source) {
   crop.getContext('2d').drawImage(source, -300, 0);
   const map = new CanvasTexture(crop);
   map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 4;
   material.onBeforeCompile = shader => {
     shader.uniforms.headPhoto = { value: map };
     shader.vertexShader = 'attribute vec3 portrait; varying vec3 vPortrait;\n' +
@@ -83,12 +84,17 @@ function applyPortrait(material, source) {
     shader.fragmentShader = 'uniform sampler2D headPhoto; varying vec3 vPortrait;\n' +
       shader.fragmentShader.replace('#include <opaque_fragment>', `
         if (vPortrait.z > 0.) {
-          vec3 detail = texture2D(headPhoto, vPortrait.xy).rgb;
-          outgoingLight = mix(outgoingLight, detail, .90 * vPortrait.z);
+          vec3 detail = texture2D(headPhoto, vPortrait.xy, -.85).rgb;
+          outgoingLight = mix(outgoingLight, detail, .99 * vPortrait.z);
         } else if (vPortrait.z < 0.) {
-          vec2 thread = vPortrait.xy * vec2(21., 34.);
-          vec2 relief = cos(thread) * (1. - smoothstep(vec2(1.), vec2(5.), fwidth(thread)));
-          outgoingLight *= vec3(.88, .91, .96) * (1. + .07 * relief.x + .04 * relief.y);
+          // Vary thread thickness across the cloth and filter the weave
+          // as the stitch spacing approaches one screen pixel.
+          vec2 thread = vPortrait.xy * vec2(19., 24.);
+          vec2 relief = cos(thread + .4 * sin(thread.yx * .18))
+            * (1. - smoothstep(vec2(1.5), vec2(4.), fwidth(thread)));
+          float twill = sin(thread.x * .29 + .3 * cos(thread.y * .13)) * cos(thread.y * .07);
+          float weave = 1. + .065 * relief.x + .05 * relief.y + .036 * twill;
+          outgoingLight *= vec3(.93, .97, 1.04) * weave;
         }
         #include <opaque_fragment>`);
   };
