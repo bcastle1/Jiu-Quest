@@ -10,6 +10,18 @@
     />
     <link rel="icon" type="image/svg+xml" href="/src/assets/monogram.svg" />
     <title>JiuQuest</title>
+    <script>
+      // A cached page can outlive the bundle it references. Recover once,
+      // even when the game itself could not start its normal release check.
+      window.addEventListener('error', event => {
+        if (!event.target?.matches?.('script[type="module"][src^="/assets/index-"]')) return;
+        const build = document.querySelector('meta[name="jq-build"]');
+        const url = new URL(location.href);
+        if (!build || url.searchParams.has('jq-release')) return;
+        url.searchParams.set('jq-release', build.dataset.run + '.' + Date.now());
+        location.replace(url.href);
+      }, true);
+    </script>
   </head>
   <body>
     <div id="root"></div>

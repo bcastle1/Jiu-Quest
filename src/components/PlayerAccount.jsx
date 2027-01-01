@@ -188,7 +188,7 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
   }
 
   return <>
-    <div className="player-account-actions">
+    <div className="player-account-actions" data-hold-update={pendingEmail || pending ? '' : undefined}>
       <button type="button" ref={trigger} className="player-account-trigger" aria-haspopup="dialog"
         aria-label={user ? 'Account' : 'Login'} data-state={syncError ? 'error' : user ? 'signed-in' : 'guest'}
         title={syncError || (user ? playerName : 'Log in')}

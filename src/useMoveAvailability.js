@@ -71,6 +71,7 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
   const [snapshot, setSnapshot] = useState(endpoint ? null : defaults);
   const [error, setError] = useState(false);
   const pending = useRef(null);
+  const writes = useRef(0);
   const latest = useRef(null);
   const accept = useCallback((response, authenticated = false) => {
     // Only the editor gets hidden tracks and editorial notes. Even on an
@@ -145,6 +146,7 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
 
   const publish = useCallback(async draft => {
     if (!endpoint || !token) throw new Error('Sign in to publish');
+    writes.current++;
     try {
       const saved = await request('PUT', draft, token);
       if (draft.version !== undefined && saved.version !== draft.version + 1) throw new Error('Unconfirmed settings');
@@ -152,8 +154,17 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
       return saved;
     } catch (err) {
       if (err.status === 401) onExpired();
-      if (err.status === 409) await refresh();
+      // A dropped response can hide a committed roster edit. Confirm it with
+      // a read started after the write. Never resubmit or assume a 409 is ours.
+      if (draft.rivals && (!err.status || err.status >= 500 || err.status === 409)) {
+        if (pending.current) await pending.current;
+        const saved = await refresh();
+        if (saved?.rivalVersion === draft.rivalVersion + 1 &&
+            JSON.stringify(saved.rivals) === JSON.stringify(draft.rivals)) return saved;
+      } else if (err.status === 409) await refresh();
       throw err;
+    } finally {
+      writes.current--;
     }
   }, [accept, onExpired, refresh, token]);
 
@@ -175,5 +186,5 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
   const blockedWords = useMemo(() => storedBlockedWords(snapshot ?? cachedSettings()), [snapshot]);
   const nameFilter = useMemo(() => createNameFilter(blockedWords), [blockedWords]);
   return { snapshot, arenaSeconds, defaultArenaMode: mode, leaderboardWeights: storedLeaderboardWeights(snapshot), blockedWords, nameFilter,
-    connected: Boolean(endpoint), error, refresh, publish, loadMusic };
+    connected: Boolean(endpoint), error, refresh, publish, loadMusic, isPublishing: () => writes.current > 0 };
 }

@@ -8,11 +8,21 @@ import { unityModelPreload } from "./tools/unity_release.mjs";
 import { viteOutputStorage } from "./tools/output_storage.mjs";
 import { fileURLToPath } from "node:url";
 
+// Pages records the same checkout and workflow run in release.json.
+const releaseMarker = {
+  name: 'jiuquest-release',
+  apply: 'build',
+  transformIndexHtml() {
+    const { VITE_JQ_BUILD: commit, GITHUB_RUN_ID: run } = process.env;
+    if (commit && run) return [{ tag: 'meta', attrs: { name: 'jq-build', content: commit, 'data-run': run } }];
+  },
+};
+
 export default defineConfig({
   // fontPreload adds the heading typeface to the built index.html, so a first
   // visit starts downloading it with the page. It does nothing in the dev server.
   // licensedMusic tells the app which licensed tracks this build carries (docs/music.md).
-  plugins: [react(), fontPreload(), licensedMusic(), animationCastModels(), viteOutputStorage(fileURLToPath(new URL('./', import.meta.url)))],
+  plugins: [react(), releaseMarker, fontPreload(), licensedMusic(), animationCastModels(), viteOutputStorage(fileURLToPath(new URL('./', import.meta.url)))],
   define: {
     __JQ_STANDING_MEDIA_VERSION__: JSON.stringify(standingMediaVersion(fileURLToPath(new URL('./public/', import.meta.url)))),
     __JQ_UNITY_MODEL_PRELOAD__: JSON.stringify(unityModelPreload()),

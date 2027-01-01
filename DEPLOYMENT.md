@@ -10,6 +10,10 @@ jiuquest.com
 
 The app ships `public/CNAME`, so Vite copies `CNAME` into `dist/` during build. The GitHub Actions workflow in `.github/workflows/deploy-pages.yml` builds the React app and deploys `dist` to GitHub Pages on every push to `main`.
 
+Open games on jiuquest.com check `release.json` every 15 seconds while visible and when returning online or to the tab. A newer Pages run must match both the source commit and run ID in the new HTML and have a reachable game bundle. The game then switches automatically, keeping the URL and current public section. Active matches, results on screen, Training, Admin, dialogs, pending saves and account recovery defer the switch. Sign out of Admin or leave the editor after saving to receive the update. A cached page with a missing entry script retries once.
+
+Run `node --test tests/releaseUpdate.test.js` and `node tools/check_release_update.mjs` to test the handoff between two builds without contacting the live game.
+
 Routine pushes run the Arena outcome and saved-progress tests, validate the licensed packs and build the site. The release build verifies the Unity files, entry point and production domain. The build uploads one Pages package. A newer push can replace an unfinished build while an active publication finishes. Confirm publication by matching [release.json](https://jiuquest.com/release.json) to the release commit and Actions run.
 
 For a full regression run, open **Actions → Deploy JiuQuest to GitHub Pages → Run workflow** and check **Run the full Node and browser suites without publishing**. This runs separately on Windows and saves browser evidence. Leave the box clear for an approved manual deployment from `main`.
@@ -165,6 +169,8 @@ Player sessions last 12 hours and use a tab-scoped token. Ten consecutive failed
 ### Settings service
 
 The standalone Vercel project jiuquest-settings serves https://jiuquest-settings.vercel.app/api/move-availability using the connected private jiuquest-settings-blob store. It uses project identity via BLOB_STORE_ID. Publishing checks both the version and the stored ETag. The separate `/api/players` endpoint uses Supabase.
+
+Keep the uncompressed settings read so conditional writes use the original strong ETag. For a storage change, package with `node tools/settings_release.mjs --check-storage`. The deployment build uses a disposable private file to verify consecutive roster and settings saves, rejects a stale write and removes the file. It never edits the published roster.
 
 Run `node tools/settings_release.mjs` to generate the Vercel deployment files from the service and current curriculum. Deploy those files to the settings project when the API or Arena defaults change. Each Pages release publishes `move-ids.json` with the game. For an authenticated edit to a newer technique, the service checks its ID against that published list. Adding techniques needs no separate API deployment. A GET should return `availability`, `arenaSeconds`, `defaultArenaMode` and `version`. A PUT without a session from the game origin should return 401. Older saves receive defaults for missing fields. Older clients can still publish moves without overwriting the timers or default mode.
 
