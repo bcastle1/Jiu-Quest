@@ -69,7 +69,8 @@ async function run(mobile) {
   }
   async function checkArena(available) {
     await go('Arena');
-    await page.locator('.combat-moves').waitFor();
+    // The compact Arena hides the roster until the match starts.
+    await page.locator('.combat-moves').waitFor({ state: 'attached' });
     const moves = await page.locator('.combat-moves [data-move-id]').evaluateAll(nodes => nodes.map(n => n.dataset.moveId));
     for (const move of [hip, shot]) assert.equal(moves.includes(move.id), available.includes(move), move.name);
   }
