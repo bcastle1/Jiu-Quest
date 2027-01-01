@@ -148,38 +148,6 @@
   letter-spacing: 0.1em !important;
 }
 /* The mark is an icon (M24). The old list number stays in the DOM and is hidden here. */
-/* Carry each illustration's palette into its frame. */
-.app-shell.jq-game .showcase-card:nth-child(1) { --foil: #fa835e; }
-.app-shell.jq-game .showcase-card:nth-child(2) { --foil: #c687ff; }
-.app-shell.jq-game .showcase-card:nth-child(3) { --foil: #67caff; }
-.app-shell.jq-game .showcase-card:nth-child(4) { --foil: #98e493; }
-.app-shell.jq-game .showcase-card:nth-child(5) { --foil: #ffcb68; }
-.app-shell.jq-game .showcase-card,
-.app-shell.jq-game .showcase-card:hover {
-  border: 1px solid color-mix(in srgb, var(--foil) 55%, #111925);
-  border-radius: var(--jq-r-row);
-  box-shadow: var(--jq-raised);
-}
-.app-shell.jq-game .showcase-card::after {
-  background:
-    linear-gradient(transparent 48%, #070b12ed 98%),
-    linear-gradient(var(--foil), var(--foil)) top center / 36% 2px no-repeat;
-}
-/* Match the portrait's cover crop and scale. Its white belt continues
-   past the bottom of the picture, so only the top of the panel shows. */
-.app-shell.jq-game .showcase-card:has(> img[src="/assets/showcase/blue-surge.webp"])::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: url('../assets/blue-surge-rank.svg') center 24% / cover no-repeat;
-  transform: scale(1.01);
-}
-.app-shell.jq-game .showcase-card figcaption {
-  font-size: 0.86rem;
-  color: color-mix(in srgb, var(--foil) 35%, white);
-}
 
 /* Roster. */
 .app-shell.jq-game .fighter-slots { gap: 0; }

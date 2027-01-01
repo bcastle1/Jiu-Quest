@@ -56,10 +56,7 @@ async function run(mobile, playerWins, reduced = false) {
   }, { availability, save: {
     selectedFighterId: fighter.id, gusStarterApplied: true,
     fighters: [{ ...fighter, watchedTechniques: ids, progress: Object.fromEntries(ids.map(id => [id, 50])) }],
-    npcs: [{ ...opponent, difficulty: playerWins ? 42 : 90 }],
-    // A fast escape can tie the rival at 100% and win on defense. Keep the
-    // scripted winner independent of how quickly the browser orders the steps.
-    adminSettings: { algorithm: { npcVariance: 0, submissionSpeed: 0 } },
+    npcs: [{ ...opponent, difficulty: playerWins ? 42 : 90 }], adminSettings: { algorithm: { npcVariance: 0 } },
   } });
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
@@ -113,6 +110,10 @@ async function run(mobile, playerWins, reduced = false) {
     for (let i = from; i > target; i--) await click(cards.nth(i).getByRole('button', { name: /^Move step \d+ up/ }));
   }
 
+  // A perfect early escape can now earn a speed bonus and win a tie.
+  // Make the loss scenario deterministic without changing the match rules.
+  if (!playerWins) await click(cards.first().getByRole('button', { name: /^Move step 1 down/ }));
+
   // Observe the browser's video clock independently of the view toggle. A
   // timer or premature switch must not truncate the successful technique.
   await page.evaluate(() => {
@@ -157,6 +158,11 @@ async function run(mobile, playerWins, reduced = false) {
     const clear = copy.right <= rect.left || copy.top >= rect.top + rect.height * .962;
     return clear && fadeStart >= 96.2;
   });
+  assert.ok(await victory.evaluate((element, phone) => {
+    const bottom = phone ? document.querySelector('.bottom-nav').getBoundingClientRect().top : innerHeight;
+    const start = document.querySelector('.combat-actions .primary-button').getBoundingClientRect();
+    return element.getBoundingClientRect().top >= 0 && start.bottom <= bottom + 1;
+  }, mobile), 'the winner and next match controls fit on screen');
   assert.ok(beltVisible, 'The victory fade and text leave the stripe panel fully visible');
   if (opening) assert.ok(opening.image !== final.image, 'The celebration must animate the winner');
   const events = await page.evaluate(() => window.matchEvents);

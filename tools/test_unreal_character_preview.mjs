@@ -182,7 +182,8 @@ try {
   assert.equal(new URL(page.url()).searchParams.has('preview'), false);
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: width === 320 ? 740 : 1000 });
-    await page.locator('.showcase-strip').waitFor();
+    await page.locator('.dashboard-center .hero-stage').waitFor();
+    assert.equal(await page.locator('.showcase-strip, .showcase-card').count(), 0);
     assert.equal(await page.locator('.mode-cards, .mode-card').count(), 0);
     for (const name of ['Training', 'Arena']) {
       await page.getByRole('button', { name, exact: true }).waitFor();
@@ -192,7 +193,7 @@ try {
     assert.equal(await fits(), true, 'Overview must fit the viewport.');
     await capture(width === 320 ? 'overview-phone' : 'overview-desktop');
   }
-  checks.push('Overview keeps Training and Arena in navigation, removes the shortcut cards and shows the fighter showcase on desktop and phone.');
+  checks.push('Overview keeps Training and Arena in navigation, without shortcut cards or the fighter showcase on desktop and phone.');
   await desktop.close();
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }, { width: 844, height: 390 }]) {

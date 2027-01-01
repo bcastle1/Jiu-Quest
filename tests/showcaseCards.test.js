@@ -9,14 +9,15 @@ const repoPath = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url))
 const repoFile = (path) => readFileSync(repoPath(path));
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-test('the Overview shows the five showcase cards, in order, under their names', () => {
+test('the Overview omits the showcase, including the earlier illustrations', () => {
+  const app = repoFile('src/App.jsx').toString('utf8');
+  assert.doesNotMatch(app, /showcaseCards\.data|showcase-strip|showcase-card|\/assets\/showcase\/|challenger-\d/);
+});
+
+test('the original showcase artwork stays available separately', () => {
   assert.deepEqual(showcaseCards.map((card) => [card.id, card.label]), [
     ['crimson-guard', 'Crimson Guard'], ['void-striker', 'Void Striker'], ['blue-surge', 'Blue Surge'], ['emerald-guard', 'Emerald Guard'], ['gold-hunter', 'Gold Hunter'],
   ]);
-  const app = repoFile('src/App.jsx').toString('utf8');
-  assert.match(app, /import showcaseFighters from '\.\/showcaseCards\.data\.js';/);
-  assert.match(app, /\{showcaseFighters\.map\(\(item\) => \(\s*<figure className="showcase-card" key=\{item\.id\}>\s*<img src=\{item\.src\} alt=\{`\$\{item\.label\} fighter style`\} width=\{item\.width\} height=\{item\.height\} loading="lazy" decoding="async" \/>\s*<figcaption>\{item\.label\}<\/figcaption>/);
-  assert.doesNotMatch(app, /challenger-\d/, 'the earlier illustrations are gone');
   assert.throws(() => { showcaseCards.push({}); }, TypeError);
   assert.throws(() => { showcaseCards[0].src = 'changed'; }, TypeError);
 });
