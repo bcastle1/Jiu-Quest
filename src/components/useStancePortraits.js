@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { UNREAL_STANCES } from '../unreal/stances.js';
+import { studyLook } from '../unreal/studyCast.js';
 
-// The selected card and the menu share one set of stills. Changing stance
-// reuses them. Changing the wardrobe cancels the previous render.
-export function useStancePortraits(look) {
+// Profile and Arena use the same appearance key. Changing stance reuses
+// the five stills, while changing the wardrobe cancels the previous render.
+export function useStancePortraits(fighter, rank) {
+  const look = fighter && studyLook(fighter, 'fighter', rank);
   const [ready, setReady] = useState(null);
   useEffect(() => {
     if (!look || typeof WebGL2RenderingContext === 'undefined' || typeof DecompressionStream === 'undefined') return;
