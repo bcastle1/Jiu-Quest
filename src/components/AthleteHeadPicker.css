@@ -138,22 +138,31 @@
   outline-offset: 2px;
 }
 
-/* Buttons without a picture (the beard): side by side where each name fits on
-   one line, one above the other where it would not. */
+/* Keep the active face in view while comparing the facial hair options. */
+.app-shell .athlete-beards {
+  grid-template-columns: minmax(0, 1fr) clamp(5.75rem, 21cqi, 9rem);
+  align-items: end;
+}
+
+.app-shell .athlete-beards .athlete-head-label { grid-column: 1 / -1; }
+
 .app-shell .athlete-head-options.text-only {
-  grid-template-columns: repeat(auto-fit, minmax(6.2rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-self: stretch;
 }
 
 .app-shell .athlete-head-options.text-only button {
   align-content: center;
-  padding: 0.6rem 0.5rem;
+  padding: 0.55rem 0.25rem;
+  overflow-wrap: anywhere;
 }
 
 /* Hair color and beard share a row where there is room. The first column is
    never narrower than the four swatches (4 x 44 px and three gaps of 8 px). */
 .app-shell .athlete-head-row {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(0, 1fr);
+  container-type: inline-size;
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr);
   gap: 1rem;
   align-items: start;
 }
@@ -174,37 +183,39 @@
   line-height: 1.4;
 }
 
-/* A copy of the athlete's head beside hair color and beard, where the page is
-   one column and the stage is out of sight. */
 .app-shell .athlete-head-preview {
-  display: none;
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid #415162;
+  border-radius: 10px 3px;
+  background: #000;
+}
+
+/* Crop the 900 × 1760 fighter portrait to the head and collar. */
+.app-shell .athlete-head-preview .unreal-athlete {
+  position: absolute;
+  top: -6%;
+  left: -93.33%;
+  width: 300%;
+}
+
+.app-shell .athlete-head-row > .athlete-head-preview { display: none; }
+
+@container (min-width: 47rem) {
+  .app-shell .athlete-head-options.text-only { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@container (max-width: 40rem) {
+  .app-shell .athlete-beards { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) clamp(5.5rem, 32cqi, 9rem); }
 }
 
 @media (max-width: 760px) {
-  .app-shell .athlete-head-row {
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 0.9rem;
-  }
-
-  .app-shell .athlete-head-preview {
-    position: relative;
-    display: block;
-    grid-row: 1 / span 2;
-    width: 6.5rem;
-    aspect-ratio: 1;
-    overflow: hidden;
-    border: 1px solid #222e3a;
-    border-radius: 10px 3px 10px 3px;
-    background: #000;
-  }
-
-  /* The 300-pixel head-and-collar square of the 900 x 1760 picture. */
-  .app-shell .athlete-head-preview .unreal-athlete {
-    position: absolute;
-    top: -6%;
-    left: -93.33%;
-    width: 300%;
-  }
+  .app-shell .athlete-head-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .app-shell .athlete-beards { grid-column: 1 / -1; }
+  .app-shell .athlete-head-row > .athlete-head-preview { display: block; width: 5.5rem; }
 }
 
 @media (max-width: 620px) {
@@ -213,21 +224,10 @@
   }
 }
 
-/* Narrow phones: a smaller head leaves the swatches their line. */
-@media (max-width: 400px) {
-  .app-shell .athlete-head-preview {
-    width: 5.5rem;
-  }
-}
-
-/* Narrowest phones: the head stands above the two groups, so the four hair
-   colors keep one line. */
 @media (max-width: 359px) {
   .app-shell .athlete-head-row {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .app-shell .athlete-head-preview {
-    grid-row: auto;
-  }
+  .app-shell .athlete-head-row > .athlete-head-preview { justify-self: end; }
 }

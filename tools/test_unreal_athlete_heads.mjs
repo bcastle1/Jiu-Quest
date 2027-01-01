@@ -113,6 +113,19 @@ const colorChoice = (label) => group('Hair color').getByRole('button', { name: `
 const swatch = (label, color) => page.getByRole('button', { name: `${label}: ${color}`, exact: true });
 const savedState = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORAGE_KEY);
 const pressed = async (name) => group(name).locator('button[aria-pressed="true"]').evaluateAll((buttons) => buttons.map((button) => button.dataset.option));
+async function facialHairPreview() {
+  const preview = page.locator('.athlete-beards .athlete-head-preview');
+  await preview.waitFor();
+  const placement = await preview.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const section = element.closest('.athlete-beards').getBoundingClientRect();
+    return { right: section.right - box.right, bottom: section.bottom - box.bottom, width: box.width, height: box.height };
+  });
+  assert.ok(placement.width >= 70 && Math.abs(placement.width - placement.height) < 1 &&
+    [placement.right, placement.bottom].every(gap => gap >= -1 && gap <= 2),
+    `the square face preview sits at the bottom right of Facial hair (${JSON.stringify(placement)})`);
+  return preview;
+}
 const near = (a, b, tolerance) => a.every((value, index) => Math.abs(value - b[index]) <= tolerance);
 const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
 
@@ -425,7 +438,7 @@ try {
   const pickerDescriptions = await page.locator('.athlete-head-picker [aria-description], .athlete-head-picker [title], .athlete-head-picker img[alt]')
     .evaluateAll(elements => elements.map(el => [el.getAttribute('aria-description'), el.title, el.getAttribute('alt')].join(' ')).join(' '));
   assert.doesNotMatch(pickerDescriptions, sourceNames);
-  assert.equal(await page.locator('.athlete-head-preview').isVisible(), false, 'beside the stage the picker needs no second head');
+  await athleteShows((await facialHairPreview()).locator('.unreal-athlete'), PUBLISHED_KEY);
   assert.deepEqual(await group('Face').getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.dataset.option)), ATHLETE_FACES.map((option) => option.id));
   assert.deepEqual(await hairOptions(), sharedHair.map(hair => hair.id));
   assert.deepEqual(await group('Hair color').getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.dataset.option)), ATHLETE_HAIR_COLORS.map((option) => option.id));
@@ -463,8 +476,9 @@ try {
   // change the rendered jaw on his own face and survive a saved-profile reload.
   await faceChoice('aoi').click();
   await swatch('Skin Tone', 'Deep').click();
-  const composite = () => stageFigure().locator('canvas.athlete-front-appearance[data-ready="true"]');
-  const jawPixels = () => composite().evaluate(async canvas => {
+  const beardPreview = await facialHairPreview();
+  const composite = (figure = stageFigure()) => figure.locator('canvas.athlete-front-appearance[data-ready="true"]');
+  const jawPixels = figure => composite(figure).evaluate(async canvas => {
     const jaw = canvas.getContext('2d').getImageData(365, 176, 136, 110);
     return new Uint8Array(await crypto.subtle.digest('SHA-256', jaw.data)).join(',');
   });
@@ -473,7 +487,9 @@ try {
   const jaws = new Set();
   for (const style of FACIAL_HAIR_STYLES) {
     await choice('Facial hair', style.label).click();
-    jaws.add(await jawPixels());
+    const jaw = await jawPixels();
+    assert.equal(await jawPixels(beardPreview), jaw, `the face preview matches the fighter's jaw for ${style.label}`);
+    jaws.add(jaw);
   }
   assert.equal(jaws.size, FACIAL_HAIR_STYLES.length, 'every style changes the photographed jaw');
   await page.reload();
@@ -1052,8 +1068,8 @@ try {
     assert.deepEqual(await grids(), [true, true]);
     assert.deepEqual([await pressed('Face'), await pressed('Hair')], [['dean'], ['coil-buzz']],
       'opening and closing the picture grids keeps the chosen face and haircut');
-    // The stage is out of sight by here: a copy of the head sits with hair color and beard, and follows a tap.
-    const preview = page.locator('.athlete-head-preview');
+    // The face preview stays with the facial hair options as the player changes styles.
+    const preview = await facialHairPreview();
     await preview.scrollIntoViewIfNeeded();
     assert.equal(await preview.isVisible(), true);
     await athleteShows(preview.locator('.unreal-athlete'), 'dean/coil-buzz/brown/none');

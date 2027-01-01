@@ -64,9 +64,7 @@ function PictureChoice({ label, part, options, value, thumb, onChoose, face, chi
 // color and beard. The Face row shows each fighter's native portrait. The
 // Hair row previews each cut on the selected face.
 //
-// Where the page is one column the stage has scrolled away by the time these
-// buttons are reached, and the small pictures on them show neither the hair
-// color nor the beard, so a copy of the athlete's head sits beside those two.
+// Use the same portrait as the main stage to preview facial hair and color.
 export default function AthleteHeadPicker({ fighter, belt = 'white', onChange }) {
   const head = athleteHeadOf(fighter);
   const face = athleteFace(head.face);
@@ -94,6 +92,11 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
   // A shaved head without a beard has no hair to color. The color can still be
   // chosen: it is kept and shows as soon as there is hair or a beard.
   const colorUsed = hair !== 'shaved' || (!face.nativeHair && head.beard !== 'none');
+  const preview = (
+    <span className="athlete-head-preview" aria-hidden="true">
+      <UnrealAthlete fighter={fighter} belt={belt} />
+    </span>
+  );
   return (
     <div className="athlete-head-picker">
       {facePicker}
@@ -105,9 +108,6 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
         )}
       </PictureChoice>
       <div className="athlete-head-row">
-        <span className="athlete-head-preview" aria-hidden="true">
-          <UnrealAthlete fighter={fighter} belt={belt} />
-        </span>
         <div className="swatch-row athlete-hair-colors" role="group" aria-label="Hair color" data-part="hairColor">
           <span>Hair Color</span>
           <div>
@@ -134,7 +134,7 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
           )}
           {!colorUsed && <small id={noteId}>{face.nativeHair ? 'Shows once you add hair.' : 'Shows once you add hair or a beard.'}</small>}
         </div>
-        {!hasFeminineBody(face.id) && <div className="athlete-head-group athlete-beards" role="group" aria-label="Facial hair" data-part="beard">
+        {hasFeminineBody(face.id) ? preview : <div className="athlete-head-group athlete-beards" role="group" aria-label="Facial hair" data-part="beard">
           <span className="athlete-head-label">Facial hair</span>
           <div className="athlete-head-options text-only">
             {beardChoices.map((beard) => (
@@ -150,6 +150,7 @@ export default function AthleteHeadPicker({ fighter, belt = 'white', onChange })
               </button>
             ))}
           </div>
+          {preview}
         </div>}
       </div>
     </div>
