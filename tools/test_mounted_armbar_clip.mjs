@@ -124,7 +124,7 @@ async function open(options = {}, arena = false, fallback = false) {
     // A returning test player, with deterministic randomness. Outcomes still
     // come from the real game's rules and are exercised through its controls.
     const player = { id: 'armbar-review', name: 'Armbar Review', look: 'unreal', athleteFace: 'aera', matches: 1000,
-      progress: { [move.id]: 50, 'hip-toss': 5, 'trap-roll-escape': 5 } };
+      watchedTechniques: matchMoves, progress: { [move.id]: 50, 'hip-toss': 5, 'trap-roll-escape': 5 } };
     const saved = { selectedFighterId: player.id, fighters: [player], npcs: [{ ...defaultNpcs[0] }],
       adminSettings: { algorithm: { npcVariance: 0 } } };
     if (!fallback) {

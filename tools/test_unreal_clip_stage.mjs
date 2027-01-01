@@ -121,7 +121,11 @@ async function open(options, { abortClips = false } = {}) {
 // run repeats.
 async function seededFight(move, options = { viewport: { width: 1440, height: 900 } }) {
   const fight = await open(options);
-  await fight.addInitScript(({ key, value }) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem(key, value); } }, { key: 'jiuquest:v1', value: JSON.stringify({ selectedFighterId: 'clipper', fighters: [{ id: 'clipper', name: 'Clipper', matches: 1000, progress: { 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50, 'trap-roll-escape': 50, [move.id]: 50 } }] }) });
+  const progress = { 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50, 'trap-roll-escape': 50, [move.id]: 50 };
+  await fight.addInitScript(({ key, value }) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem(key, value); } }, {
+    key: 'jiuquest:v1', value: JSON.stringify({ selectedFighterId: 'clipper',
+      fighters: [{ id: 'clipper', name: 'Clipper', matches: 1000, progress, watchedTechniques: Object.keys(progress) }] }),
+  });
   await fight.addInitScript(() => {
     let state = 20261113;
     Math.random = () => {

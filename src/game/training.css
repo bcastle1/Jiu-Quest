@@ -364,6 +364,26 @@ body:has(.training-animation-card[data-size="fullscreen"]) { overflow: hidden; }
 .app-shell.jq-game .test-panel > * { grid-column: 1 / -1; }
 .app-shell.jq-game .test-panel > .section-heading { margin: 0; }
 .training-focus { display: none; }
+.watch-to-unlock {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: .3rem;
+  padding: .15rem 0;
+  border: 0;
+  background: none;
+  color: var(--gold-strong);
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: .15rem;
+}
+.training-reminder p { color: #c0cbd6; line-height: 1.5; margin: .65rem 0; }
+.training-reminder strong { color: var(--gold-strong); }
+.training-reminder-actions { display: flex; gap: .65rem; margin-top: 1.25rem; }
+.training-reminder-actions button { flex: 1; min-height: 44px; }
 .app-shell.jq-game .test-panel > .belt-mini:has(.unreal-athlete) {
   grid-column: 2;
   grid-row: 1;

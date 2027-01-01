@@ -48,8 +48,9 @@ test('one animation batch creates a new scored move, graduates a preview and ena
     const hidden = updateAvailability({}, move, 'arena', false);
     assert.equal(isMoveVisible(hidden, move, 'arena'), false);
     assert.equal(isMoveVisible(hidden, move, 'insights'), true);
-    assert.equal(isMoveUnlocked({ progress: { [id]: 4 } }, move), false);
-    assert.equal(isMoveUnlocked({ progress: { [id]: 5 } }, move), true);
+    assert.equal(isMoveUnlocked({ progress: { [id]: 4 }, watchedTechniques: [id] }, move), false);
+    assert.equal(isMoveUnlocked({ progress: { [id]: 5 } }, move), false);
+    assert.equal(isMoveUnlocked({ progress: { [id]: 5 }, watchedTechniques: [id] }, move), true);
     for (const actorIsPlayer of [true, false]) {
       const result = { animationSucceeded: true, actorIsPlayer, startedFrom: move.starts[0], move };
       const { clipMoveId, performerSide } = resolveArenaClipPlayback(result);

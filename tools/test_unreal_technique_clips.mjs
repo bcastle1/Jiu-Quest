@@ -83,7 +83,9 @@ const report = { startedAtUtc: new Date().toISOString(), status: 'running', scop
 const STORAGE_KEY = 'jiuquest:v1';
 // A returning player who has learned the four techniques Unity animates today,
 // and Establish the Clinch Control.
-const PLAYER = { selectedFighterId: 'clipper', fighters: [{ id: 'clipper', name: 'Clipper', progress: { 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50, 'trap-roll-escape': 50, 'establish-clinch': 50 } }] };
+const PLAYER = { selectedFighterId: 'clipper', fighters: [{ id: 'clipper', name: 'Clipper',
+  watchedTechniques: ['double-leg-takedown', 'rear-naked-choke', 'triangle-choke', 'trap-roll-escape'],
+  progress: { 'double-leg-takedown': 50, 'rear-naked-choke': 50, 'triangle-choke': 50, 'trap-roll-escape': 50, 'establish-clinch': 50 } }] };
 // The same player, who has also learned the Mat Tackle, with the matches behind
 // them that it takes to win with a white-belt starter now and then.
 const TACKLER = { selectedFighterId: 'clipper', fighters: [{ ...PLAYER.fighters[0], matches: 1000, progress: { ...PLAYER.fighters[0].progress, 'basic-tackle': 50 } }] };
@@ -502,7 +504,9 @@ try {
     assert.deepEqual([...techniqueClipPerformers(FIGHTER_ONLY_MOVE)], ['fighter'], `${FIGHTER_ONLY_MOVE} needs the fighter's clips alone`);
     const fighterOnlyMove = curriculumMove(FIGHTER_ONLY_MOVE);
     const FIGHTER_ONLY_TITLE = fighterOnlyMove.name;
-    const POSITIONAL_PLAYER = { selectedFighterId: 'clipper', fighters: [{ ...PLAYER.fighters[0], progress: { ...PLAYER.fighters[0].progress, [fighterOnlyMove.id]: 50 } }] };
+    const POSITIONAL_PLAYER = { selectedFighterId: 'clipper', fighters: [{ ...PLAYER.fighters[0],
+      watchedTechniques: [...PLAYER.fighters[0].watchedTechniques, fighterOnlyMove.id],
+      progress: { ...PLAYER.fighters[0].progress, [fighterOnlyMove.id]: 50 } }] };
     assert.equal(resolveUnityMove(fighterOnlyMove.id), null, `Unity does not animate ${FIGHTER_ONLY_MOVE}`);
     assert.ok(inTraining(fighterOnlyMove), `Training lists ${FIGHTER_ONLY_TITLE}`);
     // The rival never performs it from its clip start, so its fighter clips

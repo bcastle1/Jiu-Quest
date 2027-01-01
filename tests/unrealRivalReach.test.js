@@ -256,7 +256,7 @@ test('every technique\'s fighter clip can be seen: Training lists it, or the pla
   assert.match(app, /\{trainingBelts\.map\(\(belt\) => \(/);
   assert.match(app, /const techniqueGroups = groupTechniques\(beltMoves, blueBeltPositionGroups\);/);
   assert.match(app, /\{group\.moves\.map\(\(move\) => \{/);
-  assert.match(app, /onClick=\{\(\) => \{\s*setBrowsing\(false\);\s*setSelectedMoveId\(move\.id\);\s*\}\}/);
+  assert.match(app, /onClick=\{\(\) => \{ setBrowsing\(false\); setSelectedMoveId\(move\.id\); \}\}/);
   assert.match(app, /const selectedMove = preferredTechnique\(trainingMoves,/);
   assert.match(app, /const clipMoveId = unrealClipMoveId\(selectedMove\.id\);/);
   const listed = new Set(BELTS.slice(1).flatMap((belt) => groupTechniques(moves.filter((move) => move.belt === belt), blueBeltPositionGroups).flatMap((group) => group.moves)).map(clipIdOf));

@@ -51,7 +51,7 @@ async function run(mobile, playerWins, reduced = false) {
     localStorage.setItem('jiuquest:v1', JSON.stringify(save));
   }, { availability, save: {
     selectedFighterId: fighter.id, gusStarterApplied: true,
-    fighters: [{ ...fighter, progress: Object.fromEntries(ids.map(id => [id, 50])) }],
+    fighters: [{ ...fighter, watchedTechniques: ids, progress: Object.fromEntries(ids.map(id => [id, 50])) }],
     npcs: [{ ...opponent, difficulty: playerWins ? 42 : 90 }],
     // A fast escape can tie the rival at 100% and win on defense. Keep the
     // scripted winner independent of how quickly the browser orders the steps.

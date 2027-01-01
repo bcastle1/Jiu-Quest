@@ -30,8 +30,10 @@ test('paired films define the Training and Insights defaults, with two extra str
   assert.deepEqual(animated.map(move => move.id).sort(), registered.sort());
   for (const move of animated) {
     assert.ok(!move.preview && move.steps.length && move.starts.length, move.id + ' must be a full technique');
-    assert.equal(isMoveUnlocked({ progress: { [move.id]: 4 } }, move), false, move.id);
-    assert.ok(isMoveUnlocked({ progress: { [move.id]: 5 } }, move), move.id);
+    const watchedTechniques = [move.id];
+    assert.equal(isMoveUnlocked({ progress: { [move.id]: 4 }, watchedTechniques }, move), false, move.id);
+    assert.equal(isMoveUnlocked({ progress: { [move.id]: 5 } }, move), false, move.id);
+    assert.ok(isMoveUnlocked({ progress: { [move.id]: 5 }, watchedTechniques }, move), move.id);
   }
   for (const surface of ['training', 'insights']) assert.deepEqual(visible({}, surface), animated);
   const arena = allMoves.filter(move => animated.includes(move) || ['basic-punch', 'basic-kick'].includes(move.id));
@@ -74,7 +76,7 @@ test('the fish hook escape and Guillotine Defense each use their own reps in Are
   for (const [id, other] of [['elbow-escape-fish-hook', 'elbow-escape-heel-drag'], ['guillotine-defense', 'guillotine-choke']]) {
     const move = visible({}, 'training').find(entry => entry.id === id);
     assert.ok(move && visible({}, 'arena').includes(move), id);
-    const fighter = { progress: { [other]: 5, [id]: 4 } };
+    const fighter = { progress: { [other]: 5, [id]: 4 }, watchedTechniques: [id] };
     assert.equal(isMoveUnlocked(fighter, move), false);
     const insights = visible({}, 'insights');
     const before = visibleBlueProgress(fighter, insights);
@@ -90,7 +92,7 @@ test('hidden selections fall back inside their belt, then outside it, including 
   assert.equal(preferredTechnique(without, move.id, 'blue'), without[0]);
   assert.equal(preferredTechnique(starterMoves, move.id, 'blue'), starterMoves[0]);
   assert.equal(preferredTechnique([], move.id, 'blue'), undefined);
-  const fighter = { progress: { [move.id]: 7 } };
+  const fighter = { progress: { [move.id]: 7 }, watchedTechniques: [move.id] };
   const rank = getBeltStatus(fighter);
   const hidden = updateAvailability({}, move, 'insights', false);
   assert.deepEqual(visibleBlueProgress(fighter, visible(hidden, 'insights')), { learned: 0, total: without.length, percent: 0 });

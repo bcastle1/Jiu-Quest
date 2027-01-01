@@ -44,7 +44,8 @@ async function run(mobile) {
     localStorage.setItem('jiuquest:v1', JSON.stringify(save));
   }, { availability, save: {
     selectedFighterId: 'test', gusStarterApplied: true,
-    fighters: [{ id: 'test', name: initial, progress: { [toss.id]: 50, [mount.id]: 50, [finish.id]: 50 } }],
+    fighters: [{ id: 'test', name: initial, watchedTechniques: [toss.id, finish.id],
+      progress: { [toss.id]: 50, [mount.id]: 50, [finish.id]: 50 } }],
     npcs: [{ id: 'rival', name: rival, belt: 'white', stripes: 0, difficulty: 30 }],
     adminSettings: { algorithm: { npcVariance: 0 }, music: { enabled: false } },
   } });
@@ -71,7 +72,9 @@ async function run(mobile) {
     const lines = await history.allTextContents();
     if (finished) assert.equal(lines.length, 8, 'three exchanges fill the history and displace the intro');
     else assert.ok(lines.includes(intro(before)));
-    assert.match(lines[1], /\d+% vs\. Mount River · .+ \d+%\.(?: Speed \+(?:1 percentage point|(?:[2-9]|\d{2}) percentage points)\.)?$/);
+    assert.match(lines[1], /\d+% vs\. Mount River · .+ \d+%\. Submitted in .+ · Speed bonus \+\d+ percentage points?\.$/);
+    const details = await outcome.locator('.arena-submission dd').allTextContents();
+    assert.equal(details.length, 3);
     const expected = lines.map(line => line.startsWith(before + ' ') ? after + line.slice(before.length) : line);
     await go('Profile');
     const name = page.locator('.athlete-form').getByRole('textbox', { name: 'Name', exact: true });
@@ -94,7 +97,10 @@ async function run(mobile) {
     assert.deepEqual(await history.allTextContents(), expected, 'All history lines retain their scores, moves and opponent');
     const headline = after + (finished ? ' wins by submission with ' + finish.name : ' successfully executes ' + mount.name);
     assert.equal((await outcome.locator('> span').textContent()).trim(), headline);
-    assert.equal(await outcome.locator('> small').first().textContent(), expected[1]);
+    const matchup = await outcome.locator('> small').first().textContent();
+    assert.equal(expected[1], `${matchup} Submitted in ${details[0]} · Speed bonus ${details[1]}.`);
+    assert.deepEqual(await outcome.locator('.arena-submission dd').allTextContents(), details);
+    assert.deepEqual(await page.locator('.result-card .arena-submission dd').allTextContents(), details);
     assert.equal(await page.locator('.sequence-panel .result-card p').first().textContent(), headline);
     if (finished) {
       assert.equal(await page.locator('.victory-name').textContent(), after);

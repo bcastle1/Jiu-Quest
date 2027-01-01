@@ -30,7 +30,7 @@ async function openArena(mobile, progress, earnedBelt = 'white') {
   await page.addInitScript(({ progress, earnedBelt }) => {
     // No reps are assigned to position changes. Every legal reply has low resistance.
     localStorage.setItem('jiuquest:v1', JSON.stringify({
-      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress, earnedBelt }],
+      selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', progress, watchedTechniques: Object.keys(progress), earnedBelt }],
       selectedOpponentId: 'rival', npcs: [{ id: 'rival', name: 'Rival', difficulty: 1, belt: 'purple', stripes: 3 }],
       adminSettings: { algorithm: { npcVariance: 0 } },
     }));

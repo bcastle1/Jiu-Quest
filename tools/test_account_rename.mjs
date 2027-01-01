@@ -25,7 +25,7 @@ const profileName = 'Profile Ace';
 const initial = playerProgress({
   selectedFighterId: 'active',
   fighters: [
-    createFighter({ id: 'active', name: custom, progress: { [toss.id]: 50 }, matches: 12, wins: 8, losses: 4 }),
+    createFighter({ id: 'active', name: custom, progress: { [toss.id]: 50 }, watchedTechniques: [toss.id], matches: 12, wins: 8, losses: 4 }),
     createFighter({ id: 'other', name: 'Other Star', progress: { 'hip-toss': 17 } }),
   ],
 });
