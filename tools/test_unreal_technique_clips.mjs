@@ -428,6 +428,12 @@ try {
     await page.getByRole('button', { name: 'Training', exact: true }).click();
     await openTrainingTechnique(page, curriculumMove(MOVE));
     await page.locator(`${CARD} .unreal-clip-stage[data-kind="technique"][data-move="${MOVE}"]`).waitFor({ timeout: 15000 });
+    if (device.isMobile) {
+      const compact = page.locator(`${CARD}[data-size="compact"]`);
+      assert.equal(await compact.locator('.unreal-clip-legend').isVisible(), false, size);
+      await compact.getByRole('button', { name: 'Expand', exact: true }).tap();
+      await page.locator(`${CARD}[data-size="expanded"] .unreal-clip-legend`).waitFor();
+    }
     await measureLegend(`Training ${size}, ${MOVE} clip`, CARD);
     await context.close();
 
