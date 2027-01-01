@@ -352,11 +352,16 @@ async function painted(stage, label) {
     const shotWidth = probe.naturalWidth;
     const shot = await pixelsOf(probe.src);
     const files = Object.fromEntries(await Promise.all(Object.entries(layers).map(async ([name, url]) => [name, await pixelsOf(url)])));
-    return Object.fromEntries(Object.entries(points).map(([name, point]) => [name, {
-      painted: shot(paintedPoints[name], 2).map(Math.round),
-      base: files.base(point, 2),
-      layers: Object.fromEntries(Object.keys(layers).filter((layer) => layer !== 'base').map((layer) => [layer, files[layer](point, 2)])),
-    }]));
+    return Object.fromEntries(Object.entries(points).map(([name, point]) => {
+      // In compact Training, rounding a 5×5 patch to screenshot pixels can
+      // cross the belt edge. Use the same 3×3 footprint for both sides of the comparison.
+      const reach = name.endsWith('Belt') ? 1 : 2;
+      return [name, {
+        painted: shot(paintedPoints[name], reach).map(Math.round),
+        base: files.base(point, reach),
+        layers: Object.fromEntries(Object.keys(layers).filter((layer) => layer !== 'base').map((layer) => [layer, files[layer](point, reach)])),
+      }];
+    }));
   }, { data, points: POINTS, paintedPoints: PAINTED_POINTS, layers: STILL.layers });
   samples.push({ label, colors: Object.fromEntries(Object.entries(colors).map(([name, value]) => [name, value.painted])) });
   return colors;

@@ -8,6 +8,7 @@ import { playToMount } from './arena_mount.mjs';
 const address = process.env.JIUQUEST_PREVIEW_URL;
 const server = address ? null : await createServer({
   configFile: false, cacheDir: 'node_modules/.vite-arena-victory', esbuild: { jsx: 'automatic' },
+  define: { 'import.meta.env.VITE_ADMIN_CODE_VERIFIER': JSON.stringify('settings-fixture') },
   optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
   server: { host: '127.0.0.1', port: 0, hmr: false, watch: null }, logLevel: 'error',
 });
@@ -40,7 +41,10 @@ async function run(mobile, playerWins, reduced = false) {
     const request = route.request();
     const url = new URL(request.url());
     if (request.method() !== 'GET') return route.abort();
-    if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 0, availability } });
+    // Give the scripted sequence time to finish even on a busy software renderer.
+    if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: {
+      version: 1, availability, arenaSeconds: { easy: 90, traditional: 75, legendary: 60 },
+    } });
     if (url.origin !== new URL(origin).origin) return route.abort();
     if (url.pathname === callFile || url.pathname === '/assets/arena/intro/gus-vs-ryu-tanaka.mp3') return route.continue();
     if (/\.(?:mp3|wav|ogg|m4a|jqm|flac|opus|aac|oga)$/i.test(url.pathname)) return route.abort();
@@ -192,7 +196,11 @@ async function run(mobile, playerWins, reduced = false) {
 
   // Changing the next mode must not rewrite the calculation for this result.
   const nextMode = mode === 'legendary' ? 'Easy' : 'Legendary';
-  await click(page.getByRole('group', { name: 'Arena mode' }).getByRole('button', { name: new RegExp('^' + nextMode + ' ') }));
+  if (mobile) await press('Match setup');
+  const next = page.getByRole('group', { name: 'Arena mode' }).getByRole('button', { name: new RegExp('^' + nextMode + ' ') });
+  await click(next);
+  assert.equal(await next.getAttribute('aria-pressed'), 'true');
+  if (mobile) await press('Show result');
   await click(outcome.locator('.arena-earned-points'));
   const breakdown = page.getByRole('dialog', { name: playerWins ? 'Win breakdown' : 'Loss breakdown' });
   await breakdown.waitFor();

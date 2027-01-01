@@ -402,9 +402,11 @@ async function checkStandingHair(scope, role, fighter, partner) {
 // Its saved roster is then opened in the public application under test.
 async function styleRival(roster) {
   const fixture = await createViteServer({
+    // The rival form only needs the UI dependencies. Skip the release asset plugins and app-wide scan.
+    configFile: false, esbuild: { jsx: 'automatic' },
     cacheDir: 'tmp/standing-editor-vite', logLevel: 'error',
-    optimizeDeps: { entries: ['tools/__tests__/standing-rival.html'] },
-    server: { host: '127.0.0.1', port: 0, hmr: false },
+    optimizeDeps: { noDiscovery: true, include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', 'three'] },
+    server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
     plugins: [{
       name: 'standing-rival-editor-test', enforce: 'pre',
       transform(source, id) {

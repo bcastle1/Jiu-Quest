@@ -44,10 +44,13 @@ async function checkArena(width) {
       return route.fulfill({ json: settings });
     }
     if (url.pathname.endsWith('/api/players')) {
-      const { action, kind, test } = request.postDataJSON();
+      const { action, kind, test, guestId } = request.postDataJSON();
       // START and Restart each record a test match in this isolated session.
-      if (action === 'play-event' && kind === 'match_start' && test === true) return route.fulfill({ json: { ok: true } });
       if (action === 'leaderboard') return route.fulfill({ json: { leaders: [], roster: [], weights: settings.leaderboardWeights } });
+      if (action === 'play-event' && kind === 'match_start' && test === true) {
+        if (!guestId || request.headers().authorization) errors.push('Expected anonymous guest play event');
+        return route.fulfill({ json: { ok: true } });
+      }
       if (action !== 'status') errors.push('Unexpected account action ' + action);
       return route.fulfill({ json: { enabled: false } });
     }
