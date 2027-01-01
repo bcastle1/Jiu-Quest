@@ -44,6 +44,7 @@ export const defaultAdminSettings = {
   algorithm: {
     baseTechnique: 1,
     stepAccuracy: 1,
+    submissionSpeed: 1,
     trainingBonus: 1,
     beltBonus: 1,
     matchBonus: 1,

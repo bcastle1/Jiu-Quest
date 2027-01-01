@@ -493,6 +493,55 @@ async function device(mobile = false, fixture) {
   return { page, go, toggle, admin, publish };
 }
 
+async function checkSubmissionSpeed() {
+  const move = allMoves.find(item => item.id === 'basic-punch');
+  const availability = Object.fromEntries(allMoves.map(({ id }) => [id, { arena: id === move.id }]));
+  const { page, admin, go } = await device(false, { availability, progress: {}, difficulty: 42, search: '?engine=snapshot' });
+  const speed = page.getByRole('slider', { name: /submissionSpeed/ });
+  const press = name => page.getByRole('button', { name, exact: true }).click();
+  await admin();
+  assert.equal(await speed.inputValue(), '1');
+  assert.equal(await speed.getAttribute('min'), '0');
+  assert.equal(await speed.getAttribute('max'), '2');
+  assert.match(await page.locator('#submission-speed-help').innerText(), /8 percentage points/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await speed.evaluate(slider => {
+    const bounds = slider.closest('label').getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= innerWidth && slider.clientWidth > 0;
+  }), 'the slider and value fit on a phone');
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  async function attempt(seconds, bonus, submitButton = 'Submit sequence') {
+    await go('Arena');
+    await checkMode(page, 'Easy', 30);
+    await press('START');
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await page.locator('button[data-move-id="basic-punch"]').click();
+    await orderSteps(page, move);
+    await page.clock.fastForward(seconds * 1000);
+    if (seconds < 30) await press(submitButton);
+    const line = await page.getByRole('log', { name: 'Exchange history' }).getByText(/Straight Punch \d+% vs\./).innerText();
+    await page.clock.resume();
+    if (bonus) assert.ok(line.includes('Speed +8 percentage points.'), line);
+    else assert.doesNotMatch(line, /Speed \+/);
+    return Number(line.match(/Straight Punch (\d+)%/)[1]);
+  }
+
+  const fast = await attempt(10, true);
+  await page.reload();
+  assert.equal(await attempt(10, true, 'Execute Technique'), fast);
+  await page.reload();
+  const expired = await attempt(30, false);
+  assert.equal(fast, expired + 8);
+  await admin();
+  await speed.press('Home');
+  await page.reload();
+  await admin();
+  assert.equal(await speed.inputValue(), '0');
+  assert.equal(await attempt(10, false), expired, 'disabling speed removes the early submission bonus');
+  await page.close();
+}
+
 async function checkRivalBonus() {
   // A nine-factor save should keep its custom values when the bonuses are introduced.
   const legacy = { ...defaultLeaderboardWeights, belt: 650 };
@@ -590,6 +639,7 @@ async function checkRivalBonus() {
 }
 
 async function checkAvailability() {
+  await checkSubmissionSpeed();
   await checkChartParity();
   const starter = await device(false, { fresh: true, availability: {} });
   await starter.page.locator('.fighter-select strong').filter({ hasText: /^Gus$/ }).waitFor();

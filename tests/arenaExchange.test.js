@@ -130,6 +130,66 @@ test('the displayed percentages decide ties, while a higher percentage still win
   assert.equal(play(70).result.move, shot);
 });
 
+test('a correct 10s submission beats the same 30s order in the actual exchange and history', () => {
+  const toss = byId('hip-toss'), shot = byId('double-leg-takedown');
+  const current = { ...start('standing'), npc: { ...npc, difficulty: 73 },
+    orderDeadline: 45000, orderDurationMs: 30000, secondsLeft: 30 };
+  const play = submittedAt => submit(current, toss, { submittedAt, arenaMoves: [shot, toss], unlockedMoves: [toss] });
+  const fast = play(25000), expired = play(45000);
+  assert.equal(fast.result.playerScore.speedBonus, 8);
+  assert.equal(fast.result.playerScore.total, expired.result.playerScore.total + 8);
+  assert.equal(expired.result.playerScore.speedBonus, 0);
+  assert.equal(play(49000).result.playerScore.total, expired.result.playerScore.total);
+  assert.deepEqual(fast.result.npcScore, expired.result.npcScore);
+  assert.equal(fast.result.playerWins, true);
+  assert.equal(expired.result.playerWins, false);
+  assert.match(fast.result.line, /Speed \+8 percentage points\./);
+  assert.equal(presentCombat(fast, 'Renamed').log[1], presentCombat(fast, 'Renamed').result.line);
+  assert.doesNotMatch(expired.result.line, /Speed/);
+  assert.equal(fast.orderDeadline, null);
+  assert.equal(fast.orderDurationMs, 0);
+});
+
+test('speed scales with the original timer and weight, only for a complete correct sequence', () => {
+  const move = byId('basic-punch');
+  const score = (elapsed, duration = 30000, submissionSpeed = 1, order = move.steps) => scoreMove({
+    move, fighter, belt: 'white', submittedAt: elapsed,
+    current: { ...start('standing'), order, orderDeadline: duration, orderDurationMs: duration },
+    settings: { ...settings, algorithm: { ...settings.algorithm, submissionSpeed } },
+  });
+  const baseline = score(30000);
+  for (const duration of [1000, 10000, 20000, 30000, 120000]) {
+    assert.equal(score(duration / 2, duration).total, baseline.total + 6);
+    assert.equal(score(duration / 4, duration).total, baseline.total + 9);
+  }
+  assert.equal(score(10000, 30000, 2).total, baseline.total + 16);
+  assert.equal(score(10000, 30000, 0.5).total, baseline.total + 4);
+  assert.equal(score(0, 30000, 0).total, baseline.total);
+  assert.equal(score(0, 0).total, baseline.total);
+  assert.equal(score(undefined).total, baseline.total);
+  assert.equal(score(NaN).total, baseline.total);
+  for (const order of [move.steps.toReversed(), move.steps.slice(1), [...move.steps, 'extra']]) {
+    const rushed = score(100, 30000, 1, order);
+    assert.equal(rushed.speedBonus, 0);
+    assert.equal(rushed.total, score(30000, 30000, 1, order).total);
+  }
+});
+
+test('high accuracy leaves room for speed at the cap and disabling speed restores the original rate', () => {
+  const move = byId('hip-toss');
+  const play = (submittedAt, submissionSpeed = 1, order = move.steps) => scoreMove({
+    move, fighter, submittedAt, belt: 'white',
+    current: { ...start('standing'), order, orderDeadline: 30000, orderDurationMs: 30000 },
+    settings: { ...settings, algorithm: { ...settings.algorithm, stepAccuracy: 2, submissionSpeed } },
+  });
+  assert.equal(play(30000, 0).total, 100);
+  assert.equal(play(30000).total, 94);
+  assert.equal(play(20000).total, 98);
+  assert.equal(play(10000).total, 100);
+  assert.equal(play(10000).speedBonus, 6);
+  assert.ok(play(0, 1, move.steps.slice(0, -1)).total <= play(30000).total);
+});
+
 test('an ineligible counter cannot turn a zero score into a defensive win', () => {
   const counter = byId('guillotine-defense'), toss = byId('hip-toss');
   const { result } = submit({ ...start('standing'), npc: { ...npc, difficulty: 0 } }, counter, {
@@ -312,7 +372,7 @@ test('stale or illegal actions do not score, trigger clips or move the fighters'
   const current = { ...start('mount-bottom'), round: 10 };
   for (const move of [byId('hip-toss'), byId('americana-armlock')]) {
     const after = submit(current, move);
-    assert.deepEqual(after, { ...current, selectedMoveId: null, order: [], secondsLeft: 0, orderDeadline: null, greeting: false });
+    assert.deepEqual(after, { ...current, selectedMoveId: null, order: [], secondsLeft: 0, orderDeadline: null, orderDurationMs: 0, greeting: false });
   }
   assert.equal(settleExchange(current, { ...turn, action: byId('trap-roll-escape') }), current);
   assert.equal(settleExchange(current, { ...turn, action: { type: 'position', id: 'arena-mount' } }), current);

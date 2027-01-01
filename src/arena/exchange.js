@@ -1,7 +1,7 @@
 import { canExecuteArenaMove, createArenaState, getArenaPositionLabel, getPositionForSide, isStandUpCounter, moveAtStart, normalizeArenaState } from './outcome.js';
 import { exchangePoses } from './continuity.js';
 import { arenaRoutes } from './positionActions.js';
-import { matchPoints, trainingPoints } from './bonuses.js';
+import { matchPoints, submissionSpeedLimits, trainingPoints } from './bonuses.js';
 import { fighterSlot, matchNames, namedResult, opponentSlot } from './matchText.js';
 import { npcBaseDifficulty } from '../rivalDifficulty.js';
 
@@ -78,7 +78,22 @@ function exchangeRate(total, current, move, opposingMove, opposingSide) {
   return { total: clamp(takedownBonus ? total * 1.5 : total), takedownBonus };
 }
 
-export function scoreMove({ move, current, opposingMove, fighter, settings, belt }) {
+// Use the original window and the click time, even if a settings refresh or
+// a delayed timer tick changed what the player last saw on the clock.
+function applySubmissionSpeed(rate, { orderDeadline, orderDurationMs }, submittedAt, weight, perfect) {
+  const { maxBonus, baseCap } = submissionSpeedLimits(weight);
+  if (!maxBonus || !Number.isFinite(submittedAt)
+    || !Number.isFinite(orderDeadline) || !Number.isFinite(orderDurationMs) || orderDurationMs <= 0) {
+    return { total: rate, speedBonus: 0 };
+  }
+  const remaining = Math.max(0, Math.min(1, (orderDeadline - submittedAt) / orderDurationMs));
+  // An imperfect order must not be able to bypass the cap by skipping the bonus.
+  const base = Math.min(rate, baseCap);
+  const total = clamp(base + (perfect ? remaining * maxBonus : 0));
+  return { total, speedBonus: Math.round(total) - Math.round(base) };
+}
+
+export function scoreMove({ move, current, opposingMove, fighter, settings, belt, submittedAt }) {
   if (!canExecuteArenaMove(move, current, 'fighter', opposingMove)) return { total: 0, eligible: false };
   if (move.successChance != null) {
     return { total: move.successChance * 100, eligible: true, ratio: 0, trainingBonus: 0, matchBonus: 0, rankBonus: 0, scenario: 0 };
@@ -95,8 +110,12 @@ export function scoreMove({ move, current, opposingMove, fighter, settings, belt
     ratio * 35 * algorithm.stepAccuracy + trainingBonus + matchBonus + rankBonus +
     scenario * algorithm.scenarioBonus
   ) / 1.55;
+  const rate = exchangeRate(total, current, move, opposingMove, 'opponent');
+  const timed = move.type !== 'position';
+  const perfect = timed && ratio === 1 && current.order.length === move.steps.length;
   return {
-    ...exchangeRate(total, current, move, opposingMove, 'opponent'),
+    ...rate,
+    ...(timed && applySubmissionSpeed(rate.total, current, submittedAt, algorithm.submissionSpeed, perfect)),
     eligible: true, ratio, trainingBonus, matchBonus, rankBonus, scenario,
   };
 }
@@ -122,19 +141,19 @@ function tieWinner(move, reply) {
 }
 
 // Draws are supplied before the React update so a replay resolves identically.
-export function settleExchange(current, { fighter, belt, settings, arenaMoves, unlockedMoves, draw, variance, chanceRoll, timestamp, action }) {
+export function settleExchange(current, { fighter, belt, settings, arenaMoves, unlockedMoves, draw, variance, chanceRoll, timestamp, submittedAt, action }) {
   if (!current.active || current.phase !== (action ? 'selecting' : 'ordering')) return current;
   const choices = arenaRoutes(current, 'fighter', arenaMoves, { unlockedMoves });
   const choice = choices.find(edge => edge.move.id === (action?.id ?? current.selectedMoveId));
   const move = choice?.move;
   if (action && (move !== action || move.type !== 'position')) return current;
   if (action?.successChance != null && !(chanceRoll >= 0 && chanceRoll < 1)) return current;
-  const cleared = { selectedMoveId: null, order: [], secondsLeft: 0, orderDeadline: null, greeting: false };
+  const cleared = { selectedMoveId: null, order: [], secondsLeft: 0, orderDeadline: null, orderDurationMs: 0, greeting: false };
   if (!move || (!action && move.type === 'position')) return { ...current, ...cleared, phase: 'selecting' };
 
   const replyRoute = chooseReply(current, move, arenaMoves, settings, draw);
   const npcMove = replyRoute?.move ?? null;
-  const playerScore = scoreMove({ move, current, opposingMove: npcMove, fighter, settings, belt });
+  const playerScore = scoreMove({ move, current, opposingMove: npcMove, fighter, settings, belt, submittedAt });
   const npcScore = scoreNpc({ move: npcMove, current, opposingMove: move, settings, variance });
   // Compare the same percentages shown in the exchange history. Fixed odds
   // use their own roll, and a counter without its required threat cannot tie.
@@ -153,6 +172,9 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     : [feedback, fighterSlot, ` · ${move.name} ${playerRate}% vs. `, opponentSlot, ` · ${reply} ${npcRate}%.`];
   if (tied && playerWins !== null) lineParts.push(' Defense wins the tie.');
   if (playerScore.takedownBonus || npcScore.takedownBonus) lineParts.push(' Takedown vs. strike +50% (max 100%).');
+  if (playerScore.speedBonus) {
+    lineParts.push(` Speed +${playerScore.speedBonus} percentage point${playerScore.speedBonus === 1 ? '' : 's'}.`);
+  }
   const positionLabel = getArenaPositionLabel(next);
   const result = namedResult({
     round: current.round, playerWins, actorIsPlayer: playerWins,
