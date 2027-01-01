@@ -60,7 +60,10 @@ function studyTake(slug, moveId, media, poster = true, arenaOnly = false) {
 
 // Arena-only takes share the skinned player and registered skin masks.
 // These aren't Training lessons and have no standalone orbit viewer.
-const strikeFrames = { 'right-rib-punch': 77, 'right-rib-knockdown': 73, 'strike-knockdown': 38 };
+const strikeFrames = {
+  'right-rib-punch': 77, 'right-rib-knockdown': 73,
+  'front-kick': 77, 'front-kick-knockdown': 77,
+};
 export function arenaStrikeClip(result, playback) {
   const slug = playback && arenaStrikeSlug(result);
   if (!slug || !usesIllustrations()) return undefined;

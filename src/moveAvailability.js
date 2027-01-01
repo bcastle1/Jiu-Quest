@@ -74,9 +74,9 @@ export function configuredArenaMoves(moves, arenaStarts, arenaEnds, arenaEndsByS
   });
 }
 
-// The standing punch has an Arena animation but no paired Training lesson.
+// The standing strikes have Arena animations but no paired Training lessons.
 export function hasArenaAnimation(move) {
-  return move.id === 'basic-punch' || hasRotoEdgeAnimation(move);
+  return move.id === 'basic-punch' || move.id === 'basic-kick' || hasRotoEdgeAnimation(move);
 }
 
 export function isMoveVisible(availability, move, surface) {

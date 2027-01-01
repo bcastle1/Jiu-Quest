@@ -81,7 +81,7 @@ export function victoryCall({ name, side, moveId, technique }) {
 const actions = new Map([
   ['protect-position', 'protects the position'],
   ['basic-punch', 'executes a straight punch'],
-  ['basic-kick', 'executes a front kick'],
+  ['basic-kick', 'executes a low kick'],
   ['basic-tackle', 'executes a mat tackle'],
   ['trap-roll-escape', 'executes a trap and roll escape'],
   ['trap-roll-punch-block', 'executes a trap and roll escape with a punch block'],
@@ -255,11 +255,17 @@ export function positionCall(result) {
 }
 
 export function exchangeCall(result) {
-  const calls = [defenseCall(result), moveCall(result), positionCall(result)].filter(Boolean);
+  const defense = defenseCall(result), move = moveCall(result);
+  const calls = [defense, move, positionCall(result)].filter(Boolean);
+  // The old kick recordings describe a different strike. Read the whole
+  // exchange locally, falling back to the remaining calls on other devices.
+  const recordings = calls.filter(call => !(call === defense && result.defense.moveId === 'basic-kick')
+    && !(call === move && result.move.id === 'basic-kick'));
+  if (!recordings.length) return null;
   if (calls.length < 2) return calls[0] ?? null;
-  const [src, ...following] = calls.flatMap(call => [call.src, ...(call.following ?? [])]);
+  const [src, ...following] = recordings.flatMap(call => [call.src, ...(call.following ?? [])]);
   return {
     text: calls.map(call => call.text).join(' '),
-    src, following, useDevice: calls.some(call => call.useDevice),
+    src, following, useDevice: recordings.length !== calls.length || calls.some(call => call.useDevice),
   };
 }

@@ -108,7 +108,7 @@ test("older outcome weights gain submission speed without changing accuracy or l
   assert.equal(loadState().adminSettings.algorithm.submissionSpeed, 0);
 });
 
-test("Gus starts with ten learned techniques, the basic Arena punch and a credited record", () => {
+test("Gus starts with ten learned techniques, both basic Arena strikes and a credited record", () => {
   const { fighters, selectedFighterId, adminSettings: { algorithm } } = loadState();
   const gus = fighters.find(fighter => fighter.id === selectedFighterId);
   assert.equal(gus.name, "Gus");
@@ -119,7 +119,7 @@ test("Gus starts with ten learned techniques, the basic Arena punch and a credit
   const rank = getBeltStatus(gus);
   assert.deepEqual([rank.belt, rank.stripes, rank.paths.blue.learned, rank.paths.blue.total], ["white", 2, 10, 19]);
   const playable = allMoves.filter(move => isMoveVisible({}, move, "arena") && isMoveUnlocked(gus, move));
-  assert.deepEqual(playable.filter(move => move.type === "basic").map(move => move.id), ["basic-punch"]);
+  assert.deepEqual(playable.filter(move => move.type === "basic").map(move => move.id), ["basic-punch", "basic-kick"]);
   const learned = playable.filter(move => move.type !== "basic");
   assert.equal(learned.length, 10);
   assert.ok(learned.some(move => move.starts.includes(gus.startPose)));

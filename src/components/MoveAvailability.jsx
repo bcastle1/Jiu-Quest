@@ -47,7 +47,7 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
           <h2 id="move-availability-title">Move availability</h2>
           <span><strong>{animatedMoves.length} with animation</strong> · {otherMoves.length} without</span>
         </div>
-        <p>Moves with Training films are on by default in all three areas. The standing punch is on by default only in Arena. Use Positions to choose where each move starts and set a different ending for each start. These rules apply to both fighters.</p>
+        <p>Moves with Training films are on by default in all three areas. Straight Punch and Low Kick are on by default only in Arena. Use Positions to choose where each move starts and set a different ending for each start. These rules apply to both fighters.</p>
       </div>
       <div className="availability-filters">
         <label>

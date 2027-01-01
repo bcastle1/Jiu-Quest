@@ -1,5 +1,6 @@
-// Run node tools/render_arena_strike_skin.mjs after repacking the Arena
-// strikes. Use the film's actor order, wardrobe, camera and occluders.
+// Run node tools/render_arena_strike_skin.mjs [basic-punch|basic-kick]
+// after repacking a strike. With no selector, bake both moves. Use the
+// film's actor order, wardrobe, camera and occluders.
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { crc32, deflateSync } from 'node:zlib';
@@ -107,11 +108,15 @@ async function bake(browser, clip) {
   console.log(skinTrack.name, frames, png.length);
 }
 
+const ids = ['basic-punch', 'basic-kick'];
+const selected = process.argv.slice(2);
+assert.ok(selected.every(id => ids.includes(id)), 'Expected basic-punch or basic-kick');
 const browser = await chromium.launch({ args: ['--enable-gpu', '--enable-unsafe-swiftshader', '--mute-audio'],
   channel: process.env.JIUQUEST_BROWSER_CHANNEL, executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE });
 try {
-  for (const [id, knockdown] of [['basic-punch', false], ['basic-punch', true], ['basic-kick', true]]) {
-    for (const actorIsPlayer of [true, false]) {
+  for (const id of ids) {
+    if (selected.length && !selected.includes(id)) continue;
+    for (const knockdown of [false, true]) for (const actorIsPlayer of [true, false]) {
       const result = { move: allMoves.find(m => m.id === id), startedFrom: 'standing', animationSucceeded: true, actorIsPlayer, knockdown };
       const clip = arenaStrikeClip(result, resolveArenaClipPlayback(result));
       await bake(browser, clip);

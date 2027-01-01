@@ -20,7 +20,8 @@ const rgb = hex => [...Buffer.from(hex.slice(1), 'hex')];
 const strikes = {
   'right-rib-punch': ['basic-punch', false],
   'right-rib-knockdown': ['basic-punch', true],
-  'strike-knockdown': ['basic-kick', true],
+  'front-kick': ['basic-kick', false],
+  'front-kick-knockdown': ['basic-kick', true],
 };
 
 function fittedClip(slug, side) {
@@ -92,19 +93,25 @@ test('Arena fallback masks follow both faces through the strike and fall, includ
           .multiplyScalar(.92 * size / Math.tan(18.5 * Math.PI / 180)).add(target);
         camera.lookAt(target);
         camera.updateMatrixWorld();
-        for (const actor of [0, 1]) {
-          const j = (65 * actor + 54) * 12;
-          const head = k => pose[k + 1] * -34.44 + pose[k + 2] * 156.977 + pose[k + 3];
-          const p = new Vector3(head(j), -head(j+4), head(j+8)).project(camera);
+        function verifySkin(actor, joint, [bx, by, bz], radius, part) {
+          const j = (65 * actor + joint) * 12;
+          const sample = k => pose[k] * bx + pose[k + 1] * by + pose[k + 2] * bz + pose[k + 3];
+          const p = new Vector3(sample(j), -sample(j+4), sample(j+8)).project(camera);
           const u = Math.floor(w * (p.x + 1) / 2), v = Math.floor(h * (1 - p.y) / 2);
           const role = 1 + (actor ^ Number(side === 'opponent'));
           let visible = 0;
-          for (let row = v - 10; row <= v + 10; row++) for (let col = u - 10; col <= u + 10; col++) {
+          for (let row = v - radius; row <= v + radius; row++) for (let col = u - radius; col <= u + radius; col++) {
             if (col < 0 || col >= w || row < 0 || row >= h) continue;
             const offset = (Math.floor(f / 8) * h + row) * stride + 1 + (f % 8 * w + col >> 2);
             if ((pixels[offset] >> (6 - 2 * (col % 4)) & 3) === role) visible++;
           }
-          assert.ok(visible > 4, clip.skinTrack.name + ' frame ' + f + ', missing face ' + role);
+          assert.ok(visible > 4, clip.skinTrack.name + ' frame ' + f + ', missing ' + part + ' for role ' + role);
+        }
+        for (const actor of [0, 1]) verifySkin(actor, 54, [0, -34.44, 156.977], 10, 'face');
+        // In either cast order the sole stays the kicker's color, even as
+        // the foot meets the other athlete's lead shin at impact.
+        if (strikes[slug][0] === 'basic-kick' && f >= 27 && f <= 35) {
+          verifySkin(0, 63, [-11.4305, -27.23, -1.4832], 6, 'right forefoot');
         }
       }
     }

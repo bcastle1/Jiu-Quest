@@ -22,7 +22,7 @@ import { maxRivals, normalizeRivals } from '../src/rivals.js';
 const catalog = Object.fromEntries(allMoves.map(m => [m.id, moveSurfaces]));
 const visible = (settings, surface) => allMoves.filter(m => isMoveVisible(settings, m, surface));
 
-test('paired films define the Training and Insights defaults, with an extra punch in Arena', () => {
+test('paired films define the Training and Insights defaults, with two extra strikes in Arena', () => {
   const registered = [...studies.map(study => study.slug), 'straight-armlock-mount'];
   const animated = allMoves.filter(move => ['fighter', 'opponent'].every(side =>
     gameplayClipViews(unrealClipMoveId(move.id), side, '').some(clip =>
@@ -34,7 +34,7 @@ test('paired films define the Training and Insights defaults, with an extra punc
     assert.ok(isMoveUnlocked({ progress: { [move.id]: 5 } }, move), move.id);
   }
   for (const surface of ['training', 'insights']) assert.deepEqual(visible({}, surface), animated);
-  const arena = allMoves.filter(move => animated.includes(move) || move.id === 'basic-punch');
+  const arena = allMoves.filter(move => animated.includes(move) || ['basic-punch', 'basic-kick'].includes(move.id));
   assert.deepEqual(visible({}, 'arena'), arena);
   assert.deepEqual(allMoves.filter(hasArenaAnimation), arena);
   assert.ok(animated.some(move => move.id === 'straight-armlock-mount'));
@@ -53,19 +53,22 @@ test('paired films define the Training and Insights defaults, with an extra punc
   }
 });
 
-test('the basic punch respects explicit Admin switches and defaults to Arena without requiring reps', () => {
-  const punch = allMoves.find(move => move.id === 'basic-punch');
-  assert.equal(punch.belt, 'white');
-  assert.ok(isMoveUnlocked({ progress: {} }, punch));
-  const switches = availability => moveSurfaces.map(surface => isMoveVisible(availability, punch, surface));
-  assert.deepEqual(switches({}), [false, true, false]);
-  const hidden = { 'basic-punch': { training: true, arena: false, insights: true } };
-  assert.deepEqual(switches(hidden), [true, false, true]);
-  assert.deepEqual(switches({ 'basic-punch': { arena: true } }), [false, true, false]);
-  assert.deepEqual(updateAvailability(hidden, punch, 'arena', true), {
-    'basic-punch': { training: true, insights: true },
+for (const id of ['basic-punch', 'basic-kick']) {
+  test(`${id} respects explicit Admin switches and defaults to Arena without requiring reps`, () => {
+    const strike = allMoves.find(move => move.id === id);
+    assert.equal(strike.belt, 'white');
+    assert.deepEqual(strike.starts, ['standing']);
+    assert.ok(isMoveUnlocked({ progress: {} }, strike));
+    const switches = availability => moveSurfaces.map(surface => isMoveVisible(availability, strike, surface));
+    assert.deepEqual(switches({}), [false, true, false]);
+    const hidden = { [id]: { training: true, arena: false, insights: true } };
+    assert.deepEqual(switches(hidden), [true, false, true]);
+    assert.deepEqual(switches({ [id]: { arena: true } }), [false, true, false]);
+    assert.deepEqual(updateAvailability(hidden, strike, 'arena', true), {
+      [id]: { training: true, insights: true },
+    });
   });
-});
+}
 
 test('the fish hook escape and Guillotine Defense each use their own reps in Arena and Insights', () => {
   for (const [id, other] of [['elbow-escape-fish-hook', 'elbow-escape-heel-drag'], ['guillotine-defense', 'guillotine-choke']]) {
