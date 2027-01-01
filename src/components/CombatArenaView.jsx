@@ -328,8 +328,7 @@ export default function CombatArenaView({
     if (greeting && lost && (!focused || focused === document.body)) chooseRef.current?.focus({ preventScroll: true });
   }, [greeting]);
 
-  // The scoreboard and mat show the published look. Scoring keeps the rival
-  // from the start of the match, including its original promotion challenge.
+  // The match opponent tracks live difficulty but keeps its promotion challenge.
   const nextOpponent = npcs.find(npc => npc.id === opponent.id) ?? npcs[0];
   const scoringOpponent = canStart ? nextOpponent : combat.matchOpponent ?? opponent;
   const preview = previewArenaPoints(leaderboardWeights, fighter, scoringOpponent, arenaMode,
@@ -442,8 +441,9 @@ export default function CombatArenaView({
         <div>
           <h1>Grappling arena</h1>
           <p className={beltStatus.ready ? 'promotion-goal' : undefined}>{matchGoal}</p>
-          {!canStart && opponent.difficulty !== scoringOpponent.difficulty &&
-            <small role="status" className="arena-next-difficulty">Difficulty {opponent.difficulty} applies to the next match.</small>}
+          {combat.active && preview.breakdowns.win.difficulty != null && (
+            <small role="status" className="arena-live-difficulty">Difficulty {preview.breakdowns.win.difficulty}</small>
+          )}
           {(canChoose || isFinished) && (
             <button type="button" className="ghost-button arena-settings" aria-expanded={setupOpen}
               onClick={() => { setSetupOpen(value => !value); setExpanded(false); }}>

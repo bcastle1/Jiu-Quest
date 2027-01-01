@@ -479,13 +479,16 @@ function App({ account }) {
     () => store.fighters.find((item) => item.id === store.selectedFighterId) ?? store.fighters[0],
     [store.fighters, store.selectedFighterId],
   );
+  // Keep the last rating if the rival is removed. Sync it before a timed
+  // submission can settle, without changing move eligibility or the challenge.
+  const rival = npcs.find(row => row.id === combat.npc.id) ?? combat.npc;
+  if (combat.active && rival.difficulty !== combat.npc.difficulty) {
+    setCombat({ ...combat, npc: { ...combat.npc, difficulty: rival.difficulty } });
+  }
   const displayCombat = useMemo(() => {
-    // A live edit follows the same rival even during a timed move or replay.
-    // Never substitute a different opponent for a removed rival or a local guest.
-    const rival = npcs.find(row => row.id === combat.npc.id) ?? combat.npc;
     const name = nameFilter.safeFighterName(rival.name);
     return presentCombat(combat, fighter.name, name === rival.name ? rival : { ...rival, name });
-  }, [combat, fighter.name, nameFilter, npcs]);
+  }, [combat, fighter.name, nameFilter, rival]);
   const announcer = useMatchAnnouncer(view === "combat", displayCombat);
   // Derive the extra choice while typing a new name. Typing "Gus" back
   // before switching fighters must not leave two copies on the roster.
@@ -603,8 +606,7 @@ function App({ account }) {
   }, [view]);
 
   useEffect(() => {
-    // Only idle selection can replace the match snapshot. Its difficulty and
-    // promotion challenge are used to settle exchanges and award points.
+    // Only idle selection can replace the opponent or switch to a fallback.
     if (combat.active || combat.result?.finished || !shared.snapshot) return;
     const nextNpc = opponents.find(npc => npc.id === store.selectedOpponentId);
     if (!nextNpc) {
@@ -2389,7 +2391,7 @@ function AdminPanel({ setView, shared, rivalSync, accountToken, onExpired, expir
         <div className="section-heading">
           <span>
             <h2>Non-Player Characters</h2>
-            <p>Rivals save automatically. Select Save character to save now or confirm your changes. Active matches keep their original opponent.</p>
+            <p>Rivals save automatically. Select Save character to save now or confirm your changes. Difficulty changes apply immediately in active matches.</p>
           </span>
           <button className="primary-button" onClick={addNpc} disabled={rivalSync.disabled || rivalSync.rows.length >= maxRivals}>
             <Plus size={18} />

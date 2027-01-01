@@ -404,17 +404,23 @@ try {
   const after = Number.parseInt(await clock.textContent(), 10);
   assert.ok(after <= remaining, 'The countdown did not reset');
   await clock.filter({ hasNotText: after + 's remaining' }).waitFor({ timeout: 4000 });
-  assert.equal(await preview.textContent(), points, 'A running match keeps its difficulty and point values');
-  const notice = player.locator('.arena-page-heading').getByText(/Difficulty 92.*next match/i);
-  await notice.waitFor({ timeout: 4000 });
+  const heading = player.locator('.arena-page-heading');
+  await heading.getByText('Difficulty 92', { exact: true }).waitFor({ timeout: 4000 });
+  assert.equal(await preview.locator('.arena-win-points').textContent(), '+97');
+  assert.equal(await preview.locator('.arena-loss-points').textContent(), '+27');
+
+  // Change only the slider while the same timed move is in progress.
+  await slider(editor, 'NPC difficulty').fill('33');
+  await saveCharacter.click();
+  await saved.waitFor({ timeout: 4000 });
+  await heading.getByText('Difficulty 33', { exact: true }).waitFor({ timeout: 4000 });
+  assert.equal(await preview.locator('.arena-win-points').textContent(), '+38');
+  assert.equal(await preview.locator('.arena-loss-points').textContent(), '+21');
+  assert.deepEqual(await steps.locator('p').allTextContents(), order);
+  assert.ok(Number.parseInt(await clock.textContent(), 10) <= after);
   assert.equal(await player.evaluate(() => performance.timeOrigin), openedAt, 'No navigation needed');
-  player.once('dialog', dialog => dialog.accept());
-  await button(player, 'Restart match').click();
-  await button(player, 'Match setup').click();
-  await preview.filter({ hasText: 'Difficulty 92' }).waitFor({ timeout: 4000 });
-  assert.equal(await notice.count(), 0);
   assert.deepEqual(errors, []);
-  console.log('Live Arena weights, Insights, music, private edits, timers, character saves and mid-match appearance passed, including failed saves, retries, reconnect and overlapping updates.');
+  console.log('Live Arena weights, Insights, music, private edits, timers, character saves and mid-match appearance and difficulty passed, including failed saves, retries, reconnect and overlapping updates.');
 } finally {
   holdPlayerRead?.release.resolve();
   await browser?.close();

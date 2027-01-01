@@ -9,7 +9,14 @@
   line-height: 1;
 }
 .app-shell.jq-game .arena-page-heading p { margin: 0; color: #aab6c2; }
-.arena-page-heading .arena-next-difficulty { display: block; color: var(--gold-strong); line-height: 1.25; }
+/* Keep the rating visible when the compact Arena hides the points preview. */
+.arena-live-difficulty { display: none; color: var(--gold-strong); line-height: 1.25; }
+@media (max-width: 760px) {
+  .arena-page-heading:has(+ .combat-grid:not([data-phase="selecting"][data-setup="true"])) .arena-live-difficulty { display: block; }
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  .arena-page-heading:has(+ .combat-grid[data-phase="result"]) .arena-live-difficulty { display: block; }
+}
 @media (min-width: 761px) {
   .app-shell.jq-game .arena-page-heading > div {
     display: flex;

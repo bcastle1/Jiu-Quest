@@ -86,7 +86,7 @@ export default function LeaderboardSettings({ weights, disabled, onChange, maxFi
         </div>
       </div>
       <p>Publishing recalculates bonuses for recorded results. Set a loss bonus to 0 to turn it off.
-        Editing a rival only affects future matches. Fighters keep stripe points after promotion and earn technique bonuses at 5 and 50 clean reps.</p>
+        Difficulty edits apply immediately. Completed matches keep their recorded difficulty. Fighters keep stripe points after promotion and earn technique bonuses at 5 and 50 clean reps.</p>
     </section>
   );
 }

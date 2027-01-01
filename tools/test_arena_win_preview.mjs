@@ -172,13 +172,22 @@ async function checkArena(width) {
   await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.locator('.arena-roles').waitFor();
   if (width <= 760) await page.getByRole('button', { name: 'Match setup' }).click();
+  await preview.locator('.arena-win-points').click();
+  const dialog = page.getByRole('dialog', { name: 'Win breakdown' });
+  await dialog.filter({ hasText: 'Difficulty 83' }).waitFor();
   await publish({ rivalVersion: 2, rivals: [rivals[0], { ...rivals[1], difficulty: 98 }] });
-  await check(83, 'Easy', 88, 26, true);
+  await dialog.filter({ hasText: 'Difficulty 98' }).waitFor({ timeout: 4000 });
+  assert.match(await dialog.locator('.score-total').textContent(), /\+103 points/);
+  await page.keyboard.press('Escape');
+  await check(98, 'Easy', 103, 27, true);
   await mode('Traditional');
-  await check(83, 'Traditional', 93, 28);
+  await check(98, 'Traditional', 108, 29);
+  // Removing this rival must not change the rating of the match in progress.
+  await publish({ rivalVersion: 3, rivals: [rivals[0]] });
+  await check(98, 'Traditional', 108, 29);
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Restart match', exact: true }).click();
-  await check(98, 'Traditional', 108, 29, true);
+  await check(20, 'Traditional', 30, 22, true);
   assert.deepEqual(errors, []);
   await context.close();
   console.log('Arena win and loss breakdowns, live weights, opponent changes and match restart passed at ' + width + 'px.');
