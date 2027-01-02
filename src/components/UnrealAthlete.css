@@ -236,11 +236,12 @@
   }
 }
 
-/* Beside the Fighter Creator the stage is as tall as the window allows, so the
-   athlete reads at full height without pushing the name card off screen. */
+/* The widest elbow reaches 26% of the image height from centre in the
+   elevated rear view. Keep room for that turn on tall, narrow stages. */
+.app-shell .profile-stage { container-type: inline-size; }
 @media (min-width: 981px) {
   .app-shell .profile-stage .profile-art.unreal-athlete-stage {
-    min-height: clamp(34rem, calc(100vh - 15.5rem), 52rem);
+    min-height: min(175cqw, clamp(34rem, calc(100vh - 19.25rem), 52rem));
   }
 }
 

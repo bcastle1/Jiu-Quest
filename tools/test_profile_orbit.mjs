@@ -107,6 +107,13 @@ async function check(browser, base, mode) {
   await stage.locator('.unreal-athlete-floor').waitFor();
   await state('idle');
   assert.equal(await canvas.getAttribute('tabindex'), '0');
+  async function unobstructed() {
+    const frame = await canvas.boundingBox();
+    const controls = await stage.locator('.profile-orbit-controls').boundingBox();
+    assert.ok(controls.y >= frame.y + frame.height - .5, 'controls clear the hair and feet');
+    assert.ok(frame.width >= .55 * frame.height, 'the widest turn leaves space outside both elbows');
+  }
+  await unobstructed();
   await art.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const { x, y, width, height } = await art.boundingBox();
   // Compare the fighter, excluding controls, focus rings and status text near the edges.
@@ -220,6 +227,7 @@ async function check(browser, base, mode) {
       `canvas[data-angle="${angle}"][data-pitch="0"][data-zoom="2.5"]`,
     ).waitFor();
     await zoomed(0);
+    await unobstructed();
     assert.equal(await canvas.evaluate(el => getComputedStyle(el).opacity), '0');
     const portrait = art.locator('.unreal-athlete-stage-figure');
     assert.ok(Math.abs((await portrait.boundingBox()).height - height * 2.5) <= 2);
@@ -251,6 +259,27 @@ async function check(browser, base, mode) {
     assert.ok(!frames.some(path => /\/(heads|styles)\//.test(path)), 'the native portrait keeps its own hair and beard');
     assert.ok(frames.some(path => path.includes('/cloth/')), 'a different fighter gets studio clothing');
     assert.ok(!frames.some(path => path.includes('/cameron/')), 'a different fighter never requests Cameron frames');
+  }
+  if (mode === 'mouse') {
+    // A tall tablet can have a narrower stage than a phone relative to
+    // the portrait height. Look straight down the back at the widest pose.
+    await page.setViewportSize({ width: 981, height: 1312 });
+    await canvas.press('ArrowUp');
+    await state('ready');
+    await canvas.press('ArrowUp');
+    await canvas.press('ArrowUp');
+    for (let i = 0; i < 12; i++) await canvas.press('ArrowRight');
+    await stage.locator('canvas[data-angle="180"][data-pitch="30"]').waitFor();
+    await unobstructed();
+    const clear = await canvas.evaluate(el => {
+      const { width, height } = el;
+      const ctx = el.getContext('2d');
+      // Test the silhouette above the start of the mat.
+      const edge = Math.ceil(.01 * width);
+      return [0, width - edge].every(x => ctx.getImageData(x, 0, edge, Math.floor(.36 * height))
+        .data.every((value, i) => i % 4 !== 3 || value < 128));
+    });
+    assert.ok(clear, 'no elbow at the edge of the rear camera');
   }
   assert.deepEqual(errors, []);
   await page.close();
