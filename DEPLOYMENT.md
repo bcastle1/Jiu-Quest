@@ -92,6 +92,14 @@ During a match, look under **Defensive position changes**. From top mount, slide
 
 Sitting down and giving up control use one exchange immediately and leave the rival’s usual responses available. The base weight is 140 compared with 88 for standard Arena position actions, with 12 extra scenario points against a submission. Difficulty, variance and Admin settings still apply. A successful change can stop a submission. It does not award reps or finish the match. Run `node tools/test_arena_defensive_switches.mjs` to check both roles on desktop and mobile.
 
+## Online players
+
+Select the online count beside Privacy to see all active players, including unranked accounts. Signed-in players appear once across tabs and devices. The list uses a shared username or the selected fighter’s public name. It never shows email addresses. Guests count as anonymous tabs after their first interaction. Privacy → Show me in Online players controls this browser separately from play history. A previous history opt-out initially hides presence. Browser privacy signals and test mode also hide presence without blocking the list.
+
+Visible tabs refresh every 15 seconds. They stop sharing after two minutes without input, when hidden or on exit. A missed departure expires 45 seconds after the last heartbeat. Signing out revokes that session’s entries. The service stores transient tab IDs and expiry separately from play history, with no public identifiers or last-seen times.
+
+For an existing account service, deploy the files from `node tools/settings_release.mjs --presence` once to install the [presence migration](supabase/migrations/202701020001_presence.sql) and verify access. Deploy the standard package next, then Pages. Run `node --test tests/presence.test.js`, `node tools/test_presence.mjs` and the [isolated database checks](supabase/tests/presence.sql).
+
 ## Fighter leaderboard
 
 Overview shows the first five ranked fighters. **Show top 25** opens the full standings in a scrollable dialog. By default each confirmed account can place its two highest-scoring fighters with positive scores. The service applies this limit before assigning places, so other eligible fighters fill the remaining spots. Fighters outside the account limit retain their own scores and appear unranked to their owner. Each entry shows that fighter’s face, name, belt and stripes. Ties go to more wins, then more completed matches, earlier registration and finally stable account and fighter IDs. Archived accounts, pending activations and temporary-password accounts stay off the board. Signed-in players can see their active fighter’s summary above the table, even if that fighter is unranked. Their other fighters appear only when they qualify for the displayed places. Only the owner can see the active selection and private roster IDs.

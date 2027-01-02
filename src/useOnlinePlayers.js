@@ -27,9 +27,16 @@ export function useOnlinePlayers({ token, user, recovery, profileRevision }) {
 
     async function poll() {
       clearTimeout(timer);
-      if (disposed || document.hidden || !navigator.onLine) {
+      if (disposed || document.hidden) {
         withdraw();
-        if (!disposed) setState({ ...empty, status: navigator.onLine ? 'loading' : 'unavailable' });
+        if (!disposed) setState({ ...empty, status: 'loading' });
+        return;
+      }
+      if (!navigator.onLine) {
+        // A departure cannot reach the server offline. Reuse this tab on
+        // reconnect so a brief network interruption never adds a guest.
+        pending = null;
+        setState({ ...empty, status: 'unavailable' });
         return;
       }
       const active = sharing && eligible && (!token || session) && Date.now() - lastInput.current < idleAfter;
@@ -38,11 +45,12 @@ export function useOnlinePlayers({ token, user, recovery, profileRevision }) {
       // Only one request for this tab at a time. A visible tab gets a fresh
       // ID on return, so a late departure cannot remove its new heartbeat.
       if (pending && pending.tab === tab) return;
-      const request = pending = tab ? { mode: 'join', tab } : { mode: 'list' };
+      const request = tab ? { mode: 'join', tab } : { mode: 'list' };
+      pending = request;
       try {
         const result = await accountRequest('presence', request, session);
         if (pending !== request) {
-          if (request.tab) leave(request.tab);
+          if (request.tab && request.tab !== tab) leave(request.tab);
           return;
         }
         if (!Array.isArray(result.players) || !Number.isSafeInteger(result.guests)) throw new Error();
