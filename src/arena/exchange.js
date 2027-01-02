@@ -5,6 +5,7 @@ import { nextArenaStreak, repeatLimitReached } from './attempts.js';
 import { matchPoints, submissionSpeedLimits, trainingPoints } from './bonuses.js';
 import { describeSubmission, fighterSlot, matchNames, namedResult, opponentSlot } from './matchText.js';
 import { npcBaseDifficulty } from '../rivalDifficulty.js';
+import { matchupDefaults } from '../platformSettings.js';
 
 const beltOrderBonus = { white: 0, blue: 6, purple: 10, brown: 14, black: 18 };
 const clamp = value => Math.max(0, Math.min(100, value));
@@ -74,11 +75,15 @@ export function chooseResponse(current, move, arenaMoves, settings, roll) {
 
 // Apply the matchup only after the rival has chosen a legal reply. Scale the
 // full exchange rate before rounding, with the same cap for both fighters.
-function exchangeRate(total, current, move, opposingMove, opposingSide) {
-  const takedownBonus = move?.category === 'takedown' && opposingMove?.category === 'strike'
+function exchangeRate(total, current, move, opposingMove, opposingSide, algorithm) {
+  const againstStrike = move?.category === 'takedown' && opposingMove?.category === 'strike'
     && getPositionForSide(current) === 'standing'
     && canExecuteArenaMove(opposingMove, current, opposingSide, move);
-  return { total: clamp(takedownBonus ? total * 1.5 : total), takedownBonus };
+  const takedownBonus = againstStrike ? algorithm.takedownVsStrikePercent ?? matchupDefaults.takedownVsStrikePercent : 0;
+  const factor = move?.id === defendPosition.id
+    ? (algorithm.defendPositionPercent ?? matchupDefaults.defendPositionPercent) / 100
+    : 1 + takedownBonus / 100;
+  return { total: clamp(total * factor), takedownBonus };
 }
 
 // Use the current published window and click time, even after a delayed tick.
@@ -122,13 +127,19 @@ export function scoreMove({ move, current, opposingMove, fighter, settings, belt
     ratio * 35 * algorithm.stepAccuracy + trainingBonus + matchBonus + rankBonus +
     scenario * algorithm.scenarioBonus
   ) / 1.55;
-  const rate = exchangeRate(total, current, move, opposingMove, 'opponent');
+  const rate = exchangeRate(total, current, move, opposingMove, 'opponent', algorithm);
   const perfect = timed && ratio === 1 && current.order.length === move.steps.length;
   return {
     ...rate, timing,
     ...(timed && applySubmissionSpeed(rate.total, timing, algorithm.submissionSpeed, perfect)),
     eligible: true, ratio, trainingBonus, matchBonus, rankBonus, scenario,
   };
+}
+
+// Defend Position has identical fit in every position and no timing bonus.
+// Its fourth-attempt warning replaces this preview when it cannot score.
+export function defendPositionScore(fighter, belt, settings) {
+  return Math.round(scoreMove({ move: defendPosition, current: createArenaState(), fighter, belt, settings }).total);
 }
 
 export function scoreNpc({ current, move, opposingMove, settings, variance }) {
@@ -143,7 +154,7 @@ export function scoreNpc({ current, move, opposingMove, settings, variance }) {
   const category = move ? categoryWeight(move, settings) : 1;
   const total = base * category + variance * settings.algorithm.npcVariance
     + (npc.stripes ?? 0) * 2 + scenario * settings.algorithm.scenarioBonus;
-  return { ...exchangeRate(total, current, move, opposingMove, 'fighter'), eligible: true, scenario };
+  return { ...exchangeRate(total, current, move, opposingMove, 'fighter', settings.algorithm), eligible: true, scenario };
 }
 
 // A single defense or escape wins a tie. With no unique defender, neither
@@ -203,7 +214,8 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   if (npcForfeit && !playerForfeit) lineParts.push(' ', opponentSlot, ' exceeded the defense limit and lost the exchange.');
   else if (npcScore.repeatLimit && !npcForfeit) lineParts.push(' ', opponentSlot, ' reached the repeat limit.');
   if (tied && playerWins !== null) lineParts.push(' Defense wins the tie.');
-  if (playerScore.takedownBonus || npcScore.takedownBonus) lineParts.push(' Takedown vs. strike +50% (max 100%).');
+  const takedownBonus = playerScore.takedownBonus || npcScore.takedownBonus;
+  if (takedownBonus) lineParts.push(` Takedown vs. strike +${takedownBonus}% (max 100%).`);
   const submission = describeSubmission(playerScore);
   const historyLine = submission
     ? [...lineParts, ` ${submission.timeLabel} ${submission.time} · Speed bonus ${submission.bonus}.`]

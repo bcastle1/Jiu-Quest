@@ -52,7 +52,7 @@ import {
   positionLabels,
 } from "./data/curriculum";
 import { ArenaWeights, useMusicEditor, usePlatformDraft } from './components/PlatformSettings.jsx';
-import { musicLimits } from './platformSettings.js';
+import { completeOutcome, matchupDefaults, musicLimits } from './platformSettings.js';
 import PublishMoves from './components/PublishMoves.jsx';
 import BlockedWords from './components/BlockedWords.jsx';
 import PlayerAccount from './components/PlayerAccount.jsx';
@@ -148,7 +148,7 @@ import CombatArena from "./components/CombatArenaView";
 import GrapplingLab from "./components/GrapplingPositionLab";
 import { createArenaState } from "./arena/outcome.js";
 import { arenaRoutes, playerOptions } from "./arena/positionActions.js";
-import { correctRatio, settleExchange } from "./arena/exchange.js";
+import { correctRatio, defendPositionScore, settleExchange } from "./arena/exchange.js";
 import { matchIntroduction, presentCombat } from "./arena/matchText.js";
 import {
   BJJ_ANIMATION_KEYS,
@@ -1275,6 +1275,8 @@ function App({ account }) {
             arenaMode={arenaMode}
             arenaSeconds={shared.arenaSeconds}
             speedEnabled={outcome.algorithm.submissionSpeed > 0}
+            defenseScore={defendPositionScore(fighter, beltStatus.belt, outcome)}
+            takedownVsStrikePercent={outcome.algorithm.takedownVsStrikePercent ?? matchupDefaults.takedownVsStrikePercent}
             leaderboardWeights={shared.leaderboardWeights}
             onModeChange={mode => setCombat(current => ({
               ...current, arenaMode: mode, publishedMode: shared.defaultArenaMode,
@@ -1333,6 +1335,8 @@ function App({ account }) {
 
         {view === "admin" && adminAuthed && (
           <AdminPanel
+            fighter={fighter}
+            belt={beltStatus.belt}
             rivalSync={rivalSync}
             expired={adminExpired}
             reopen={openAdmin}
@@ -2411,9 +2415,9 @@ function SaveCharacter({ id, sync }) {
   );
 }
 
-function AdminPanel({ setView, shared, rivalSync, accountToken, onExpired, expired, reopen }) {
+function AdminPanel({ setView, shared, fighter, belt, rivalSync, accountToken, onExpired, expired, reopen }) {
   const [adminMode, setAdminMode] = useState("console");
-  const weights = usePlatformDraft(shared, 'outcome', shared.snapshot?.outcome ?? defaultOutcome);
+  const weights = usePlatformDraft(shared, 'outcome', completeOutcome(shared.snapshot?.outcome ?? defaultOutcome));
   const editingMusic = adminMode === "music" && !expired;
   const editor = useMusicEditor(shared, editingMusic, defaultLibrary);
   const music = editor.value ?? defaultLibrary;
@@ -2510,7 +2514,7 @@ function AdminPanel({ setView, shared, rivalSync, accountToken, onExpired, expir
       <PublishMoves shared={shared} />
       <PlayerAdmin token={accountToken} onExpired={onExpired} />
 
-      <ArenaWeights editor={weights} />
+      <ArenaWeights editor={weights} fighter={fighter} belt={belt} />
 
       <div className="panel npc-admin">
         <div className="section-heading">

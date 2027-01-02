@@ -178,6 +178,9 @@ test('both sides receive the same exchange with opposing roles, then a submissio
   assert.equal(b.result.end.position, b.position);
   assert.equal(a.result.yourRate, b.result.opponentRate);
   assert.equal(a.yourScore, b.opponentScore);
+  assert.equal(a.result.takedownBonus, 50);
+  assert.equal(b.takedownVsStrikePercent, 50);
+  assert.equal(a.defenseScore, b.defenseScore);
   const final = resolveRound({ ...next, moves: [attempt('purple-darce'), attempt('protect-position')] });
   assert.equal(final.winner, 0);
   const reverse = resolveRound(match(attempt('basic-punch'), attempt('hip-toss')));
@@ -207,6 +210,28 @@ test('the server compares speed, counter eligibility, repeat limits, knockdowns 
   assert.deepEqual(knockdown.state.arena, createArenaState('open-guard-bottom'));
   assert.equal(resolveRound(match(punch, punch, { round: 10 })).draw, true);
   assert.equal(resolveRound(match(punch, punch, { round: 10, state: { scores: [3,4] } })).winner, 1);
+});
+
+test('Tournament applies the pinned strike bonus before speed points and scales only Defend Position', async () => {
+  const rookies = players.map(player => ({ ...player, fighter: { progress: {}, matches: 0 } }));
+  const { outcome } = tournamentRules({ availability });
+  function play(a, b, takedownVsStrikePercent, defendPositionPercent) {
+    const algorithm = { ...outcome.algorithm, takedownVsStrikePercent, defendPositionPercent };
+    const rules = tournamentRules({ availability, outcome: { ...outcome, algorithm } });
+    return resolveRound(match(attempt(a, 15000), attempt(b, 15000), { players: rookies, rules })).result;
+  }
+  // These timed moves earn six speed points. The matchup multiplies only the earlier score.
+  assert.deepEqual(play('basic-tackle', 'basic-kick', 25, 80).rates, [69, 59]);
+  assert.deepEqual(play('basic-punch', 'basic-tackle', 0, 80).rates, [59, 57]);
+  assert.deepEqual(play('arena-defend', 'basic-kick', 100, 80).rates, [46, 59]);
+  assert.deepEqual(play('basic-punch', 'arena-defend', 0, 200).rates, [59, 100]);
+  const algorithm = { ...outcome.algorithm, takedownVsStrikePercent: 25, defendPositionPercent: 80 };
+  const rules = tournamentRules({ availability, outcome: { ...outcome, algorithm } });
+  const game = match(null, null, { players: rookies, rules, round: 2, result: play('basic-tackle', 'basic-kick', 25, 80) });
+  const { body } = await api(() => status(game))();
+  assert.equal(body.match.defenseScore, 46);
+  assert.equal(body.match.takedownVsStrikePercent, 25);
+  assert.equal(body.match.result.takedownBonus, 25);
 });
 
 test('Defend Position is immediate for either player and preserves both roles and strike counts', async () => {
