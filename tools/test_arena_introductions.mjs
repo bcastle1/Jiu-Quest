@@ -39,6 +39,8 @@ async function run(mobile) {
     return route.continue();
   });
   const save = loadState();
+  // This fixture blocks the soundtrack so only the announcer plays.
+  save.adminSettings = { ...save.adminSettings, music: { ...save.adminSettings.music, enabled: false } };
   save.fighters.find(f => f.id === save.selectedFighterId).watchedTechniques = moves;
   for (const fighter of save.fighters) fighter.startPose = 'kneeling';
   await page.addInitScript(({ save, availability }) => {
@@ -89,15 +91,16 @@ async function run(mobile) {
     }
   };
   const plays = () => page.evaluate(() => window.introductions.map(call => call.path));
-  const restart = async accept => {
+  const confirmMatchAction = async (name, accept) => {
     let prompt;
     page.once('dialog', dialog => {
       prompt = dialog.type();
       return accept ? dialog.accept() : dialog.dismiss();
     });
-    await press('Restart match');
+    await press(name);
     assert.equal(prompt, 'confirm');
   };
+  const restart = accept => confirmMatchAction('Restart match', accept);
   async function checkIntro(...expected) {
     assert.deepEqual(await plays(), expected, 'Start the correct introduction once on the initiating press');
     const name = expected.at(-1) === ryu ? 'Ryu Tanaka' : 'Luana Rocha';
@@ -158,10 +161,10 @@ async function run(mobile) {
     await checkStanding();
     assert.deepEqual(await plays(), [ryu], 'Muted restart stays silent');
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await go('Arena');
-    assert.equal(await button('Match announcer').getAttribute('aria-pressed'), 'false');
-    await press('START');
     await page.locator('.combat-moves button:enabled').first().waitFor();
+    await checkStanding();
+    assert.equal(await button('START').count(), 0, 'the phone returns to the running match');
+    assert.equal(await button('Match announcer').getAttribute('aria-pressed'), 'false');
     assert.deepEqual(await plays(), [], 'Mute persists after reload');
     await inView(['.arena-top', '.combat-group button:enabled']);
     await press('Match setup');
@@ -192,7 +195,13 @@ async function run(mobile) {
     assert.deepEqual(await plays(), [ryu, ryu], 'Exchanges and resuming a match never repeat its introduction');
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await go('Arena');
+    const exchange = page.locator('.round-core').getByText('Exchange 2', { exact: true });
+    await exchange.waitFor();
+    assert.deepEqual(await plays(), [], 'Reload resumes without replaying the introduction');
+    await confirmMatchAction('End match', false);
+    assert.ok(await exchange.isVisible(), 'Cancelling End match keeps the current exchange');
+    await confirmMatchAction('End match', true);
+    await button('START').waitFor();
     await chooseOpponent(page, 'npc-luana');
     assert.deepEqual(await plays(), [], 'Selecting the next opponent is not a match start');
     await press('START');

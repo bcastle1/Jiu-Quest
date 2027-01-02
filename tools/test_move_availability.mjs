@@ -263,7 +263,13 @@ async function checkChartParity() {
   await checkArenaChain({ difficulty: 42, turns: [
     { ...toss, winner: 'fighter', next: 'side-top' },
     { fighter: 'side-mount-to-full-mount', opponent: 'elbow-escape-side', winner: 'fighter', next: 'mount-top' },
-    ...Array(7).fill({ fighter: 'twisting-arm-control', opponent: 'trap-roll-escape', winner: 'fighter', next: 'mount-top' }),
+    // Keep ten exchanges without exceeding the three-use limit.
+    ...Array(2).fill({ fighter: 'twisting-arm-control', opponent: 'trap-roll-escape', winner: 'fighter', next: 'mount-top' }),
+    { fighter: 'take-the-back-mount', opponent: 'trap-roll-escape', winner: 'fighter', next: 'back-control' },
+    { fighter: 'arena-back-to-mount', opponent: 'arena-back-escape', winner: 'fighter', next: 'mount-top' },
+    { fighter: 'twisting-arm-control', opponent: 'trap-roll-escape', winner: 'fighter', next: 'mount-top' },
+    { fighter: 'take-the-back-mount', opponent: 'trap-roll-escape', winner: 'fighter', next: 'back-control' },
+    { fighter: 'arena-back-to-mount', opponent: 'arena-back-escape', winner: 'fighter', next: 'mount-top' },
     { fighter: 'americana-armlock', opponent: 'trap-roll-escape', winner: 'fighter' },
   ] });
   await checkArenaChain({ difficulty: 90, reps: 5, turns: [
@@ -552,6 +558,12 @@ async function device(mobile = false, fixture) {
   return { page, go, toggle, admin, publish };
 }
 
+async function endMatch(page) {
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'End match', exact: true }).click();
+  await page.getByRole('button', { name: 'START', exact: true }).waitFor();
+}
+
 async function checkSubmissionSpeed() {
   const move = allMoves.find(item => item.id === 'basic-punch');
   const availability = Object.fromEntries(allMoves.map(({ id }) => [id, { arena: id === move.id }]));
@@ -596,10 +608,18 @@ async function checkSubmissionSpeed() {
 
   const fast = await attempt(10, true);
   await page.reload();
+  await page.locator('.arena-outcome[data-fighter-move="basic-punch"]').waitFor();
+  await endMatch(page);
   assert.equal(await attempt(10, true, 'Execute Technique'), fast);
+  // Technique history spans matches. Break the streak before comparing two more punches.
+  await press('Prepare Next Action');
+  await page.locator('button[data-move-id="arena-sit-guard"]').click();
+  await page.locator('.arena-outcome[data-fighter-move="arena-sit-guard"]').waitFor();
+  await endMatch(page);
   await page.reload();
   const expired = await attempt(30, false);
   assert.equal(fast, expired + 8);
+  await endMatch(page);
   await admin();
   await speed.press('Home');
   await press('Save Arena weights');
@@ -909,6 +929,8 @@ async function checkAvailability() {
   assert.deepEqual(published.availability['basic-punch'], { training: true, insights: true });
   assert.equal(published.availability['basic-kick'], undefined);
   await page.reload();
+  await page.locator('.arena-outcome[data-fighter-move="hip-toss"]').waitFor();
+  await endMatch(page);
   await go('Insights');
   await insight.getByText('7/50').waitFor();
   assert.equal(published.version, 5);

@@ -1154,7 +1154,7 @@ function App({ account }) {
           {view === "combat" && adminButton}
           {matchSaveFailed && <strong role="alert">Match could not be saved on this device.</strong>}
           {updatePending && updateMessage && <span role="status">{updateMessage}</span>}
-          {(view !== "admin" || !saveStatus.ok) && <span role="status">{saveStatus.message}</span>}
+          {(view !== "admin" || !saveStatus.ok) && <span className="progress-save" role="status" title={saveStatus.message}>{saveStatus.message}</span>}
           {saveStatus.ok === false && (
             <button className="save-retry" type="button" onClick={() => {
               if (account.user) return account.retry().catch(error => notify(error.message, 'error'));

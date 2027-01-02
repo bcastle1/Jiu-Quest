@@ -160,6 +160,8 @@ async function run(page, address) {
     const expected = persisted(initial);
     expected[0].name = name;
     expected[0].publicAlias = custom;
+    expected[0].arenaStreak = { moveId: toss.id, count: 1 };
+    expected[0].opponentStreaks = { rival: { moveId: toss.id, count: 1 } };
     assert.equal(account.user.username, name);
     assert.equal(account.user.visibility, 'username');
     assert.equal(account.progress.selectedFighterId, initial.selectedFighterId);
@@ -217,7 +219,13 @@ async function run(page, address) {
   await go('Arena');
   await checkRename(profileName);
 
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  async function reloadMatch(name) {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    assert.equal(await page.locator('.round-core > span').textContent(), 'Exchange 2');
+    assert.deepEqual(await history.allTextContents(), before.map(line => line.replaceAll(custom, name)));
+    await go('Overview');
+  }
+  await reloadMatch(profileName);
   assert.equal(await page.locator('.dashboard-kicker bdi').textContent(), profileName);
   await checkRoster(profileName);
   await button('Account').click();
@@ -234,7 +242,7 @@ async function run(page, address) {
   assert.equal(await signedInRow.textContent(), profileName);
   await editAccount('Private Player');
   assert.equal(leaderboardStats(account.progress).fighters[0].character, custom);
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  await reloadMatch('Private Player');
   assert.equal(await page.locator('.dashboard-kicker bdi').textContent(), 'Private Player');
   await checkRoster('Private Player');
   assert.equal(await signedInRow.textContent(), 'Private Player');

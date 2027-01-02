@@ -340,9 +340,13 @@ try {
   await page.getByRole('button', { name: 'Submit sequence', exact: true }).click();
   await page.locator('.arena-outcome').waitFor();
   assert.equal(await picker().count(), 0, 'a settled exchange is no longer a stance');
-  // A new match returns to the standing stance.
+  // Reload keeps the settled exchange. Ending the match restores the stance picker.
+  const settled = await page.locator('.arena-outcome').getAttribute('data-end-position');
   await page.reload();
-  await nav('Arena');
+  assert.equal(await page.locator('.arena-outcome').getAttribute('data-end-position'), settled);
+  assert.equal(await picker().count(), 0, 'reloading does not reset the position');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'End match', exact: true }).click();
   await picker().waitFor();
   await page.getByRole('button', { name: 'START', exact: true }).click();
   assert.equal(await picker().count(), 1);

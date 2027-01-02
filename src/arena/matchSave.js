@@ -26,7 +26,8 @@ function readMatch(raw, fighter) {
     !validCombat(match, true) || !count(match.playerExchanges) || !count(match.npcExchanges) ||
     match.playerExchanges + match.npcExchanges >= match.round ||
     !count(match.strikesLanded?.fighter) || !count(match.strikesLanded?.opponent) ||
-    (match.arenaStreak && !savedArenaStreak(match.arenaStreak))) return;
+    (match.arenaStreak && !savedArenaStreak(match.arenaStreak)) ||
+    (match.opponentStreak && !savedArenaStreak(match.opponentStreak))) return;
   return { combat: match };
 }
 

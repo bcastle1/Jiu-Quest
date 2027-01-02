@@ -89,7 +89,7 @@ test('an active result keeps the correct position, history, streak and score wit
   const exchange = {
     ...start, result, round: 2, phase: 'result', playerExchanges: 1,
     position: 'open-guard-top', topSide: 'fighter', arenaStreak: { moveId: 'basic-punch', count: 3 },
-    log: [headlineParts, matchIntroduction],
+    opponentStreak: { moveId: 'basic-kick', count: 2 }, log: [headlineParts, matchIntroduction],
   };
   assert.equal(slot.save(exchange, fighter), 'saved');
   assert.ok(!win.localStorage.getItem(slot.key).includes(fighter.name));
@@ -97,6 +97,7 @@ test('an active result keeps the correct position, history, streak and score wit
   assert.equal(restored.position, exchange.position);
   assert.equal(restored.playerExchanges, 1);
   assert.deepEqual(restored.arenaStreak, exchange.arenaStreak);
+  assert.deepEqual(restored.opponentStreak, exchange.opponentStreak);
   const display = presentCombat(restored, 'Renamed');
   assert.equal(display.log[0], 'Renamed lands a punch');
   assert.equal(display.result.headline, display.log[0]);

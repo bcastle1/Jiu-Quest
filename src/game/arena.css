@@ -835,8 +835,14 @@
   .app-shell.jq-game .arena-match-tools { gap: 3px; }
   .app-shell.jq-game .arena-match-tools .arena-expand { display: inline-flex; }
   .app-shell.jq-game .arena-page-heading { margin-bottom: 4px; }
+  /* Keep the save indicator on the controls row. Always show errors in full. */
+  .app-shell.jq-game.view-combat .save-status:not(.error):has(.end-match) .progress-save {
+    width: .8rem;
+    overflow: hidden;
+    white-space: nowrap;
+  }
   .app-shell.jq-game .combat-grid {
-    --room: calc(100dvh - 14.7rem - env(safe-area-inset-bottom, 0px));
+    --room: calc(100dvh - 16.35rem - env(safe-area-inset-bottom, 0px));
     --picture: clamp(7rem, 20dvh, 15rem);
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: max-content minmax(0, 1fr);
