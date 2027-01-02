@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leaderboardStats, publicFighterProfile, scoreCounts, validRecord } from '../settings-service/leaderboard.js';
 import { defaultLeaderboardWeights as weights, tournamentPoints } from '../src/leaderboardWeights.js';
+import { matchRecord } from '../src/matchRecord.js';
 import { allMoves, moves } from '../src/data/curriculum.js';
 import { hasRotoEdgeAnimation } from '../src/data/rotoEdge.js';
 import { promotionChallenge } from '../src/beltProgress.js';
@@ -34,6 +35,19 @@ test('breakdowns reconcile with the published weights, including starters and ze
   for (const count of [-1, null, undefined, 1.5, '1', Number.MAX_SAFE_INTEGER + 1]) {
     assert.equal(scoreCounts({ ...played, win: count }, { ...weights, win: 0 }, 30), null);
   }
+});
+
+test('the selected fighter record adds one loss for each penalty without changing Academy saves', () => {
+  const fighter = Object.freeze({ id: 'local', matches: 5, wins: 2, losses: 3 });
+  const roster = [
+    { fighterId: 'other', counts: { tournamentPenalty: 5 } },
+    { fighterId: 'local', counts: { match: 8, win: 4, tournament: 2, lossTournament: 1, tournamentPenalty: 2 } },
+  ];
+  const combined = { matches: 10, wins: 4, losses: 6, tournament: { wins: 2, losses: 3 } };
+  assert.deepEqual(matchRecord(fighter, roster), combined);
+  assert.deepEqual(matchRecord(fighter, roster), combined);
+  assert.deepEqual(matchRecord(fighter), { matches: 5, wins: 2, losses: 3, tournament: { wins: 0, losses: 0 } });
+  assert.equal(matchRecord(fighter, [{ fighterId: 'local', counts: { tournamentPenalty: 1 } }]).losses, 4);
 });
 
 test('Tournament results earn the published match and win rates once, plus their own bonuses', () => {

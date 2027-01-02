@@ -394,7 +394,7 @@ try {
     assert.match(rules, /A loss adds 2 points on Traditional or 4 points on Legendary/);
     assert.match(rules, /1 point for every full 10 difficulty levels above 20/);
     assert.match(rules, /a win earns 118 points and a loss earns 33 points/);
-    assert.match(rules, /forfeit or disconnect, you lose 33 points/);
+    assert.match(rules, /forfeit or disconnect, you lose 33 points and the match counts as a loss/);
     assert.match(rules, /opponent forfeits or disconnects and you stay,\s+you earn all 118 points for the win/);
     assert.match(rules, /more than two minutes counts as a disconnect/);
     assert.match(rules, /Legendary match against a difficulty 98 rival/);

@@ -200,7 +200,11 @@ begin
       result := public.jq_account('leaderboard',host || custom_rates);
       assert result->'self' @> '{"score":194,"matches":1,"wins":1}';
       result := public.jq_account('leaderboard',guest || rates);
-      assert result->'self' @> '{"score":0,"matches":1,"wins":0,"counts":{"lossTournament":1,"tournamentPenalty":1}}';
+      -- One ordinary loss and the retried forfeit are two record losses.
+      -- Only the ordinary loss earns completion points and a loss bonus.
+      assert result->'self' @> '{"score":0,"matches":2,"wins":0,
+        "counts":{"match":1,"lossTournament":1,"tournamentPenalty":1}}';
+      assert result#>'{roster,0}' @> (result->'self');
     elsif scenario = 'disconnect' then
       -- A missed heartbeat pauses an exchange even when the original timer
       -- expires. Returning just inside two minutes resumes with the same move.
@@ -229,6 +233,9 @@ begin
       assert public.jq_tournament('resolve',host || turn || resolve_round || '{"winner":0}') = conflict;
       result := public.jq_account('leaderboard',host || rates);
       assert result->'self' @> '{"score":236,"matches":2,"wins":2,"counts":{"tournament":2}}';
+      result := public.jq_account('leaderboard',guest || rates);
+      assert result->'self' @> '{"score":-33,"matches":3,"wins":0,
+        "counts":{"match":1,"lossTournament":1,"tournamentPenalty":2}}';
       assert (select penalties = 2 and losses = 1 from jq.tournament_records where user_id = b);
       assert (select sum(penalties) = 2 from jq.tournament_records);
     elsif scenario = 'both' then
@@ -236,8 +243,14 @@ begin
       -- An unrelated leaderboard request settles unattended matches before it
       -- ranks the players. Repeated reads cannot apply the deduction again.
       result := public.jq_account('leaderboard',host || rates);
-      assert result->'self' @> '{"score":203,"wins":2,"matches":2,"counts":{"tournamentPenalty":1}}';
+      assert result->'self' @> '{"score":203,"wins":2,"matches":3,
+        "counts":{"match":2,"tournament":2,"tournamentPenalty":1}}';
+      assert result#>'{leaders,0}' = result->'self';
+      assert not (result#>'{self,counts}' ? 'lossTournament');
       perform jq.expire_tournaments();
+      result := public.jq_account('leaderboard',guest || rates);
+      assert result->'self' @> '{"score":-66,"wins":0,"matches":4,
+        "counts":{"match":1,"lossTournament":1,"tournamentPenalty":3}}';
       result := public.jq_tournament('status',host);
       assert result#>'{match,penalized}' = 'true' and result#>'{match,winner}' = 'null';
       assert result#>'{match,state,exitWin}' is distinct from 'true'::jsonb;
@@ -250,6 +263,9 @@ begin
       -- A stale leave from the other browser cannot reverse a finished result.
       result := public.jq_tournament('leave',guest || match_ref);
       assert result#>'{match,penalized}' = 'false' and result#>'{match,state,exitWin}' = 'true';
+      result := public.jq_account('leaderboard',host || rates);
+      assert result->'self' @> '{"score":170,"wins":2,"matches":4,
+        "counts":{"match":2,"tournament":2,"tournamentPenalty":2}}';
       assert (select wins = 1 and losses = 1 and penalties = 3 from jq.tournament_records where user_id = b);
       assert (select wins = 2 and penalties = 2 from jq.tournament_records where user_id = a and fighter_id = 'two');
     elsif scenario = 'host-disconnect' then
@@ -257,11 +273,16 @@ begin
       -- player has polled the match since the host's grace period expired.
       update jq.tournament_lobby set seen_at = clock_timestamp() - interval '121 seconds' where user_id = a;
       result := public.jq_account('leaderboard',guest || rates);
-      assert result->'self' @> '{"score":170,"wins":2,"matches":3,
-        "counts":{"tournament":2,"lossTournament":1,"tournamentPenalty":3}}';
+      assert result->'self' @> '{"score":170,"wins":2,"matches":6,
+        "counts":{"match":3,"tournament":2,"lossTournament":1,"tournamentPenalty":3}}';
+      assert result#>'{leaders,0}' = result->'self';
+      assert result#>'{roster,0}' @> (result->'self');
       perform jq.expire_tournaments();
       result := public.jq_account('leaderboard',guest || custom_rates);
-      assert result->'self' @> '{"score":304,"wins":2,"matches":3}';
+      assert result->'self' @> '{"score":304,"wins":2,"matches":6}';
+      result := public.jq_account('leaderboard',host || rates);
+      assert result->'self' @> '{"score":137,"wins":2,"matches":5,
+        "counts":{"match":2,"tournament":2,"tournamentPenalty":3}}';
       result := public.jq_tournament('status',guest);
       assert result#>'{match,winner}' = '1' and result#>'{match,state,exitWin}' = 'true';
       assert result#>'{match,disconnected}' = 'true' and result#>'{match,penalized}' = 'false';
@@ -334,6 +355,12 @@ begin
   assert (select wins = 1 and losses = 0 and penalties = 0 from jq.tournament_records where user_id = a and fighter_id = 'one');
   assert (select wins = 3 and losses = 0 and penalties = 3 from jq.tournament_records where user_id = a and fighter_id = 'two');
   assert (select wins = 2 and losses = 1 and penalties = 4 from jq.tournament_records where user_id = b);
+  -- The guest's expired session does not hide their record from public standings.
+  result := public.jq_account('leaderboard',rates);
+  assert result#>'{leaders,0}' @> '{"score":255,"matches":6,"wins":3,
+    "counts":{"match":3,"tournament":3,"tournamentPenalty":3}}';
+  assert result#>'{leaders,1}' @> '{"score":137,"matches":7,"wins":2,
+    "counts":{"match":3,"tournament":2,"lossTournament":1,"tournamentPenalty":4}}';
 
   update jq.tournament_lobby set seen_at = clock_timestamp() - interval '121 seconds' where user_id = c;
   assert public.jq_tournament('status',spectator)->'seat' = 'null';
