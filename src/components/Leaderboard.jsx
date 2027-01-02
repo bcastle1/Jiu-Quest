@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, ListOrdered, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
 import { beltColors, beltLabels } from '../data/curriculum.js';
-import { leaderboardSize, storedFighterLimit } from '../leaderboardWeights.js';
+import { leaderboardSize, leaderboardUsernameLimit, storedFighterLimit } from '../leaderboardWeights.js';
 import { minRivalDifficulty, rivalLossStep, rivalWinCredit } from '../rivalDifficulty.js';
 import { accountRequest } from '../playerApi.js';
+import { presenceUpdated } from '../useOnlinePlayers.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
 import { shavedCrownFace } from '../unreal/shavedCrown.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
@@ -18,7 +19,7 @@ const points = value => `${number(value)} ${value === 1 ? 'point' : 'points'}`;
 function displayStanding(row) {
   const fighter = row.character || 'No fighter selected';
   const isEmail = row.name?.includes('@');
-  const limit = isEmail ? 10 : leaderboardSize;
+  const limit = isEmail ? 10 : leaderboardUsernameLimit;
   const shared = row.place && row.place <= limit ? row.name : null;
   const username = isEmail ? null : shared;
   const primaryName = username || fighter;
@@ -146,6 +147,12 @@ function ProfileLink({ row, onProfile, children }) {
   );
 }
 
+function OnlineDot({ row }) {
+  return row.online === true
+    ? <span className="leaderboard-online" role="img" aria-label="Player online" title="Player online" />
+    : null;
+}
+
 function Standing({ row, owned, onSelect, onProfile }) {
   const { place, primaryName, secondaryName, portrait, belt, stripes, matches, wins } = row;
   const losses = matches - wins;
@@ -154,7 +161,10 @@ function Standing({ row, owned, onSelect, onProfile }) {
       <td><span className="leaderboard-place">{place ? number(place) : '—'}</span></td>
       <th scope="row">
         <ProfileLink row={row} onProfile={onProfile}>
-          <FighterFace key={JSON.stringify(portrait)} portrait={portrait} />
+          <span className="leaderboard-portrait">
+            <FighterFace key={JSON.stringify(portrait)} portrait={portrait} />
+            <OnlineDot row={row} />
+          </span>
           <span>
             <bdi className="leaderboard-name">{primaryName}</bdi>
             {owned && <span className="leaderboard-you">{owned.active ? 'Active' : 'Yours'}</span>}
@@ -206,8 +216,8 @@ function StandingsTable({ title, rows, owned, busy, onSelect, onProfile }) {
 
 function rankingRule(limit) {
   return limit === 1
-    ? 'Only the highest-ranked fighter from each account can appear in the Top 25.'
-    : `Up to ${limit} fighters per account can appear in the Top 25, starting with the highest scores.`;
+    ? `Only the highest-ranked fighter from each account can appear in the Top ${leaderboardSize}.`
+    : `Up to ${limit} fighters per account can appear in the Top ${leaderboardSize}, starting with the highest scores.`;
 }
 
 function LeaderboardDialog({ rows, limit, onClose, ...tableProps }) {
@@ -299,13 +309,27 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
   const refresh = () => setRequest(value => value + 1);
 
   useEffect(() => {
-    const resume = () => { if (!document.hidden) refresh(); };
-    // Pick up other players' edits on a leaderboard left open.
-    const timer = window.setInterval(resume, 60000);
+    // Follow signed-in presence heartbeats. Keep a slower refresh for
+    // guest-only traffic and when the online list is unavailable.
+    let timer;
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(resume, 60000);
+    }
+    function resume() {
+      if (!document.hidden && navigator.onLine) refresh();
+      schedule();
+    }
+    function offline() { setError(true); }
+    schedule();
+    window.addEventListener(presenceUpdated, resume);
+    window.addEventListener('offline', offline);
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('online', resume);
     return () => {
-      window.clearInterval(timer);
+      clearTimeout(timer);
+      window.removeEventListener(presenceUpdated, resume);
+      window.removeEventListener('offline', offline);
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('online', resume);
     };
@@ -314,9 +338,9 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
   useEffect(() => {
     let cancelled = false;
     setBusy(true);
-    setError(false);
     accountRequest('leaderboard', {}, token).then(result => {
       if (cancelled) return;
+      setError(!navigator.onLine);
       setBoard(result);
       setDetail(current => refreshDetail(current, result));
     }).catch(() => {
@@ -337,7 +361,7 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
   // current name here, even if they use a different public leaderboard name.
   const standing = (row, owner) => {
     const fighter = owner && fighters.find(item => item.id === owner.fighterId);
-    return displayStanding(fighter ? { ...row, character: fighter.name } : row);
+    return displayStanding({ ...row, character: fighter ? fighter.name : row.character, online: !error && row.online === true });
   };
   const leaders = (board?.leaders ?? []).map(row => standing(row, owned.get(row.place)));
   const active = roster.find(row => row.active);
@@ -360,7 +384,7 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
         <Trophy size={26} aria-hidden="true" />
         <div>
           <h2 id="leaderboard-title">Top 5 fighters</h2>
-          {self ? <p>{username && username !== self.character && <><strong><bdi>{username}</bdi></strong> · </>}Active fighter {self.profile
+          {self ? <p><OnlineDot row={self} />{username && username !== self.character && <><strong><bdi>{username}</bdi></strong> · </>}Active fighter {self.profile
             ? <button type="button" className="leaderboard-profile-summary" aria-haspopup="dialog"
                 onClick={() => openProfile(self)}><bdi>{self.character}</bdi></button>
             : <strong><bdi>{self.character}</bdi></strong>} · {self.place ? '#' + number(self.place) : 'Unranked'} · <ScoreButton row={self} onSelect={inspect} inline /></p>

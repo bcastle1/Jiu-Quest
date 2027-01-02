@@ -106,7 +106,7 @@ begin
   assert result = public.jq_account('leaderboard', jsonb_set(board, '{weights,maxFightersPerAccount}', '25') || champion_session);
   assert jsonb_array_length(result->'leaders') = 6;
   assert result->'self' = result#>'{leaders,0}';
-  assert result#>'{leaders,0}' = '{"place":1,"character":"Ace","name":null,"score":1090,
+  assert result#>'{leaders,0}' = '{"place":1,"character":"Ace","name":null,"score":1090,"online":false,
     "counts":{"belt":1,"stripe":3,"match":12,"win":5,"traditional":1,"legendary":0,"rivalDifficulty":0,
               "lossTraditional":0,"lossLegendary":0,"lossRival":0,
               "rep":5,"learned":1,"mastered":0},
@@ -189,14 +189,14 @@ begin
     and f#>>'{counts,rivalDifficulty}' = '4' and f->>'place' = '1');
   assert position('private-marker' in result::text) = 0 and position(address in result::text) = 0;
 
-  -- Ten eligible opponents, three ineligible high scorers and fifteen
+  -- Ten eligible opponents, three ineligible high scorers and ninety
   -- lower-ranked opponents who opted into email display for the top 10.
   with opponents as (
     insert into auth.users(id, email, created_at, email_confirmed_at, deleted_at, raw_app_meta_data)
       select gen_random_uuid(), n::text || '@test.invalid', now(),
         case when n <> 12 then now() end, case when n = 13 then now() end,
         jsonb_build_object('must_change_password', n = 14)
-      from generate_series(2, 29) n returning id, split_part(email, '@', 1)::int as n
+      from generate_series(2, 104) n returning id, split_part(email, '@', 1)::int as n
   )
   insert into jq.players(user_id, username, visibility, score_stats)
     select id, 'Player ' || n, case when n > 14 then 'email' else 'hidden' end,
@@ -208,15 +208,15 @@ begin
   result := public.jq_game('leaderboard', board || rookie_session);
   assert result = jq.standings(weights, rookie_session->>'hash');
   leaders := result->'leaders';
-  assert jsonb_array_length(leaders) = 25;
-  assert result#>>'{leaders,24,score}' = '40' and result#>'{leaders,24,name}' = 'null'::jsonb;
+  assert jsonb_array_length(leaders) = 100;
+  assert result#>>'{leaders,99,score}' = '40' and result#>'{leaders,99,name}' = 'null'::jsonb;
   assert not exists (select from jsonb_array_elements(leaders) with ordinality f(entry, n)
     where (f.entry->>'place')::integer is distinct from n);
   assert result#>>'{leaders,5,score}' = '220' and result#>>'{leaders,9,score}' = '140';
   assert result#>>'{leaders,5,profile,cleanReps}' = '11';
   assert not exists (select from jsonb_array_elements(leaders) f where f->>'character' = 'Opponent'
     and (f#>>'{profile,cleanReps}')::int >= 12), 'ineligible accounts must not expose a profile';
-  assert result#>>'{self,place}' = '31' and result#>>'{self,score}' = '35';
+  assert result#>>'{self,place}' = '106' and result#>>'{self,score}' = '35';
   assert result#>'{self,name}' = 'null'::jsonb and result#>'{roster,0,name}' = 'null'::jsonb;
   assert result#>'{self,profile}' = saved#>'{stats,fighters,0,profile}';
   assert result#>'{roster,0,profile}' = result#>'{self,profile}';
@@ -224,28 +224,28 @@ begin
   assert result#>'{roster,0,counts}' = result#>'{self,counts}';
   assert result#>>'{self,character}' = 'Rook' and result#>'{self,portrait}' = 'null'::jsonb;
   assert jsonb_array_length(result->'roster') = 1;
-  assert result#>>'{roster,0,fighterId}' = 'shared-id' and result#>>'{roster,0,place}' = '31';
+  assert result#>>'{roster,0,fighterId}' = 'shared-id' and result#>>'{roster,0,place}' = '106';
   assert position('@' in result::text) = 0;
   result := public.jq_game('leaderboard', board);
   assert result->'self' = 'null'::jsonb and result->'roster' = '[]'::jsonb;
   assert result->'leaders' = leaders;
   assert result#>>'{leaders,1,counts,lossRival}' = '13' and position('private-marker' in result::text) = 0;
   assert not exists (select from jsonb_array_elements(leaders) f where
-    f - array['place','character','name','score','portrait','profile','belt','stripes','matches','wins','counts'] <> '{}'::jsonb);
+    f - array['place','character','name','score','portrait','profile','belt','stripes','matches','wins','counts','online'] <> '{}'::jsonb);
   assert position(champion::text in result::text) = 0 and position('shared-id' in result::text) = 0;
 
-  -- Apply the cap before the top 25 cutoff. The next eligible opponents
+  -- Apply the cap before the top 100 cutoff. The next eligible opponents
   -- fill the vacated places, including when the requester is a guest.
   result := public.jq_account('leaderboard', default_board || rookie_session);
-  assert jsonb_array_length(result->'leaders') = 25 and result#>>'{self,place}' = '28';
+  assert jsonb_array_length(result->'leaders') = 100 and result#>>'{self,place}' = '103';
   assert result->'leaders' = public.jq_account('leaderboard', default_board)->'leaders';
-  assert (select count(*) from jsonb_array_elements(result->'leaders') f where f->>'character' = 'Opponent') = 23;
+  assert (select count(*) from jsonb_array_elements(result->'leaders') f where f->>'character' = 'Opponent') = 98;
   assert not exists (select from jsonb_array_elements(result->'leaders') with ordinality f(entry, n)
     where (f.entry->>'place')::integer is distinct from n);
   assert position('Mira' in (result->'leaders')::text) = 0 and position('shared-id' in (result->'leaders')::text) = 0;
   result := public.jq_account('leaderboard', one_per_account || rookie_session);
-  assert jsonb_array_length(result->'leaders') = 25 and result#>>'{self,place}' = '27';
-  assert result#>>'{leaders,1,score}' = '220' and result#>>'{leaders,24,place}' = '25';
+  assert jsonb_array_length(result->'leaders') = 100 and result#>>'{self,place}' = '102';
+  assert result#>>'{leaders,1,score}' = '220' and result#>>'{leaders,99,place}' = '100';
 
   -- No hidden names or opted-in email addresses below the top 10.
   -- Switching those same opponents to username sharing fills every place
@@ -254,7 +254,9 @@ begin
     where (f->>'place')::int > 10 and f->'name' is distinct from 'null'::jsonb);
   update jq.players set visibility = 'username' where username like 'Player %';
   leaders := public.jq_game('leaderboard', board)->'leaders';
-  assert jsonb_array_length(leaders) = 25;
+  assert jsonb_array_length(leaders) = 100;
+  assert not exists (select from jsonb_array_elements(leaders) f
+    where (f->>'place')::int > 25 and f->'name' is distinct from 'null'::jsonb);
   assert (select count(distinct f->>'name') from jsonb_array_elements(leaders) f
     where (f->>'place')::int between 11 and 25 and f->>'name' like 'Player %') = 15;
   assert position('Rookie' in leaders::text) = 0;

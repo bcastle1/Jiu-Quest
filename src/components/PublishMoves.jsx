@@ -4,7 +4,7 @@ import {
 } from '../moveAvailability.js';
 import { arenaModes, arenaModeLabels, maxArenaSeconds, validArenaSeconds } from '../arenaModes.js';
 import {
-  leaderboardSize, maxLeaderboardWeight, storedFighterLimit, validFighterLimit, validLeaderboardWeights,
+  maxFighterLimit, maxLeaderboardWeight, storedFighterLimit, validFighterLimit, validLeaderboardWeights,
 } from '../leaderboardWeights.js';
 import LeaderboardSettings from './LeaderboardSettings.jsx';
 import MoveAvailability from './MoveAvailability.jsx';
@@ -18,7 +18,7 @@ const messages = {
   expired: 'Your session expired. Reopen Admin to sign in. Reloading this page discards unpublished changes.',
   failed: 'Couldn’t confirm publication. Your draft is still here. Try publishing again.',
   invalidTime: `Enter a whole number from 1 to ${maxArenaSeconds} seconds for each mode.`,
-  invalidLimit: `Enter a whole number from 1 to ${leaderboardSize} for fighters per account.`,
+  invalidLimit: `Enter a whole number from 1 to ${maxFighterLimit} for fighters per account.`,
   invalidWeights: `Use whole points from 0 to ${maxLeaderboardWeight}. For wins, Traditional needs at least 1 extra point and Legendary needs more. For losses, Legendary must be at least as high as Traditional.`,
 };
 

@@ -1,11 +1,14 @@
 import { minRivalDifficulty, rivalLossStep } from './rivalDifficulty.js';
 
-export const leaderboardSize = 25;
+export const leaderboardSize = 100;
+// The size of the standings is independent of existing sharing choices and roster settings.
+export const leaderboardUsernameLimit = 25;
+export const maxFighterLimit = 25;
 export const defaultFighterLimit = 2;
 
 // This controls eligibility for the board, separate from point values.
 export function validFighterLimit(value) {
-  return Number.isInteger(value) && value >= 1 && value <= leaderboardSize;
+  return Number.isInteger(value) && value >= 1 && value <= maxFighterLimit;
 }
 
 export function storedFighterLimit(snapshot) {

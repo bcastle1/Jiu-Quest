@@ -6,6 +6,7 @@ const refresh = 15000;
 const idleAfter = 120000;
 const empty = { players: [], guests: 0 };
 const sharePresence = () => presenceAllowed() && !isTestTab();
+export const presenceUpdated = 'jiuquest:presence-updated';
 
 export function useOnlinePlayers({ token, user, recovery, profileRevision }) {
   const [state, setState] = useState({ ...empty, status: 'loading' });
@@ -14,11 +15,14 @@ export function useOnlinePlayers({ token, user, recovery, profileRevision }) {
   // A restored player is online on entry. Guests must interact first so
   // visitors who only load the landing page don't inflate the count.
   const lastInput = useRef(token ? Date.now() : 0);
+  const hadPlayers = useRef(false);
 
   useEffect(() => {
     let tab, timer, pending, disposed = false;
     let session = eligible ? token : undefined;
-    const leave = id => accountRequest('presence', { mode: 'leave', tab: id }, session).catch(() => {});
+    const leave = id => accountRequest('presence', { mode: 'leave', tab: id }, session).then(() => {
+      if (session && !document.hidden) window.dispatchEvent(new Event(presenceUpdated));
+    }).catch(() => {});
     function withdraw() {
       pending = null;
       if (tab) leave(tab);
@@ -55,6 +59,11 @@ export function useOnlinePlayers({ token, user, recovery, profileRevision }) {
         }
         if (!Array.isArray(result.players) || !Number.isSafeInteger(result.guests)) throw new Error();
         setState({ players: result.players, guests: result.guests, status: 'ready' });
+        // Only signal a refresh. The standings service resolves ownership,
+        // even when two players share the same public name.
+        const hasPlayers = result.players.length > 0;
+        if (hasPlayers || hadPlayers.current) window.dispatchEvent(new Event(presenceUpdated));
+        hadPlayers.current = hasPlayers;
       } catch (error) {
         if (pending !== request) return;
         // Keep the public list available after a session expires. Signing

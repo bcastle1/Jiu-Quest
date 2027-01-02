@@ -1,5 +1,5 @@
 import {
-  defaultLeaderboardWeights, leaderboardLabels, leaderboardSize, maxLeaderboardWeight, validLeaderboardWeights,
+  defaultLeaderboardWeights, leaderboardLabels, leaderboardSize, maxFighterLimit, maxLeaderboardWeight, validLeaderboardWeights,
 } from '../leaderboardWeights.js';
 import { arenaLeaderboardPoints } from '../arena/leaderboardPoints.js';
 import { arenaModeLabels, arenaModes } from '../arenaModes.js';
@@ -51,7 +51,7 @@ export default function LeaderboardSettings({ weights, disabled, onChange, maxFi
       <div className="leaderboard-settings-groups">
         <label>
           Maximum fighters per account in the top {leaderboardSize}
-          <input type="number" inputMode="numeric" min="1" max={leaderboardSize} step="1" required
+          <input type="number" inputMode="numeric" min="1" max={maxFighterLimit} step="1" required
             aria-describedby="leaderboard-limit-help" disabled={disabled} value={maxFightersPerAccount}
             onChange={event => onLimitChange(event.target.value === '' ? '' : event.target.valueAsNumber)} />
         </label>
