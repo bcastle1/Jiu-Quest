@@ -109,7 +109,14 @@ async function run(mobile, strongRival = false) {
   const click = button => mobile ? button.tap() : button.click();
   const press = name => click(page.getByRole('button', { name, exact: true }));
   const menu = name => click(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }));
-  const choose = name => click(page.locator('.combat-moves button:enabled').filter({ has: page.getByText(name, { exact: true }) }));
+  async function choose(name) {
+    await click(page.locator('.combat-moves button:enabled').filter({ has: page.getByText(name, { exact: true }) }));
+    // A perfect sequence ties a maxed-out rival. Make the rival win this
+    // exchange so the interruption checks always hear the defense call.
+    if (strongRival && name === 'Hip Toss') {
+      await click(page.locator('.order-card').first().getByRole('button', { name: /^Move step 1 down/ }));
+    }
+  }
   const outcome = page.locator('.arena-outcome');
   const asset = path => '/assets/arena/' + path + '.mp3';
   const intro = asset('intro/gus-vs-ryu-tanaka');
@@ -175,7 +182,7 @@ async function run(mobile, strongRival = false) {
   async function submit(id, reverse = false) {
     const { name, steps } = allMoves.find(move => move.id === id);
     await choose(name);
-    // The standing fixtures have a clear winner in any order.
+    // The standing order is already set by choose and the fixed draw.
     if (id !== 'hip-toss' || reverse) {
       const cards = page.locator('.order-stack .order-card');
       const desired = reverse ? [...steps].reverse() : steps;
@@ -208,7 +215,8 @@ async function run(mobile, strongRival = false) {
     await submit('hip-toss');
     assert.match(await outcome.innerText(), /Ryu Tanaka successfully executes Hip Toss/);
     await hearExchange('side-bottom', defense, 'moves/ryu-tanaka/hip-toss');
-    for (const action of ['mute', 'leave', 'advance']) {
+    // Advancing plays another move before either side reaches four throws.
+    for (const action of ['advance', 'mute', 'leave']) {
       page.once('dialog', dialog => dialog.accept());
       await press('Restart match');
       expected.push(intro);
