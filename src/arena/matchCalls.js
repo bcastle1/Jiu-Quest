@@ -97,7 +97,7 @@ const actions = new Map([
   ['double-leg-takedown', 'executes a double leg takedown'],
   ['double-ankle-sweep', 'executes a double ankle sweep from guard'],
   ['pull-guard', 'pulls guard from standing'],
-  ['headlock-escape-2', 'executes headlock escape number two'],
+  ['headlock-escape-2', 'executes a headlock escape with scissors choke'],
   ['standing-headlock-defense', 'executes a standing headlock defense'],
   ['blocking-standing-punch-from-ground', 'blocks a standing punch from the ground'],
   ['hook-sweep', 'executes a hook sweep takedown'],
@@ -254,13 +254,15 @@ export function positionCall(result) {
   };
 }
 
+// These recordings use retired names. Read their current names locally
+// and keep only the other calls as the recorded fallback.
+const renamedMoves = new Set(['basic-kick', 'headlock-escape-2']);
+
 export function exchangeCall(result) {
   const defense = defenseCall(result), move = moveCall(result);
   const calls = [defense, move, positionCall(result)].filter(Boolean);
-  // The old kick recordings describe a different strike. Read the whole
-  // exchange locally, falling back to the remaining calls on other devices.
-  const recordings = calls.filter(call => !(call === defense && result.defense.moveId === 'basic-kick')
-    && !(call === move && result.move.id === 'basic-kick'));
+  const recordings = calls.filter(call => !(call === defense && renamedMoves.has(result.defense.moveId))
+    && !(call === move && renamedMoves.has(result.move.id)));
   if (!recordings.length) return null;
   if (calls.length < 2) return calls[0] ?? null;
   const [src, ...following] = recordings.flatMap(call => [call.src, ...(call.following ?? [])]);

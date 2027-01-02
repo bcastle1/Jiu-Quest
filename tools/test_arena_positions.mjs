@@ -79,7 +79,7 @@ async function checkPositions(browser, mobile) {
     await publish.locator('[data-state="published"]').waitFor();
   }
   async function edit(item, starts = item.starts, end = '', byStart = {}) {
-    await press(button('Edit Academy positions for ' + item.name));
+    await press(button('Edit Academy positions for ' + item.name).and(page.locator(`[data-position-editor="${item.id}"]`)));
     await page.getByRole('dialog', { name: 'Academy positions for ' + item.name, exact: true }).waitFor();
     assert.deepEqual(await selected(), [...starts].sort(), item.name);
     assert.equal(await ending.inputValue(), end, item.name + ' ending position');

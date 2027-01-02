@@ -36,7 +36,7 @@ export const definitionDemos = {
   'Closed Guard': [closed],
   'Collar Tie': [film('elevator-sweep', 'Neck control in the elevator sweep')],
   'Double Leg Takedown': [doubleLeg],
-  Escape: [roll, elbow, film('headlock-escape-2', 'Headlock escape')],
+  Escape: [roll, elbow, film('headlock-escape-2', 'Headlock Escape with Scissors Choke')],
   'Full Mount': [lab('mount-top', 'Mount')],
   'Gable Grip': [lab('gable-grip', 'Gable grip')],
   Gi: [lab('standing', 'Standing gi grips')],

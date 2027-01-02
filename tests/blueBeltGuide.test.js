@@ -25,7 +25,34 @@ test('approved Word guide retains all 36 techniques and 141 source steps with ex
   const original = blueBeltMetadata.map(([id]) => move(id));
   assert.equal(original.length, 36);
   assert.equal(original.reduce((count, technique) => count + technique.steps.length, 0), 141);
-  assert.deepEqual(original.map(({ name, scenario, stepDetails }) => ({ name, scenario, stepDetails })), blueBeltGuide.techniques);
+  const expected = [...blueBeltGuide.techniques];
+  const escapeIndex = original.findIndex(technique => technique.id === 'headlock-escape-2');
+  const choke = expected[original.findIndex(technique => technique.id === 'headlock-scissors-choke')];
+  expected[escapeIndex] = { ...expected[escapeIndex], name: choke.name, stepDetails: choke.stepDetails };
+  assert.deepEqual(original.map(({ name, scenario, stepDetails }) => ({ name, scenario, stepDetails })), expected);
+});
+
+test('the animated headlock escape uses the four bold scissors choke steps and keeps its film and progress', () => {
+  const lesson = move('headlock-escape-2');
+  const choke = move('headlock-scissors-choke');
+  assert.equal(lesson.name, 'Headlock Escape with Scissors Choke');
+  assert.deepEqual(lesson.steps, [
+    'Turn sideways, tuck your inside elbow in, and grab your wrist to create a frame against opponents throat.',
+    'Shift your hips and body away from the opponent by planting your foot and pushing off.',
+    "Bring both legs up to scissor the opponent's neck with your legs and straighten out to pull the opponent back and down.",
+    "Hold the opponent's arms, extend with “knees on arteries,” and squeeze for the tap.",
+  ]);
+  assert.deepEqual(lesson.stepDetails.map(step => step.runs), lesson.steps.map(text => [{ text, bold: true }]));
+  assert.equal(hasRotoEdgeAnimation(lesson), true);
+  assert.equal(hasRotoEdgeAnimation(choke), false);
+  assert.equal(pairedStudies.find(row => row.slug === lesson.id).title, lesson.name);
+  assert.equal(lesson.category, 'escape');
+  assert.deepEqual(lesson.starts, ['headlock', 'side-bottom']);
+  assert.equal(lesson.endsIn, 'mount-top');
+  const fighter = createFighter({ progress: { [lesson.id]: 8, [choke.id]: 2 }, watchedTechniques: [lesson.id] });
+  assert.equal(fighter.progress[lesson.id], 8);
+  assert.equal(fighter.progress[choke.id], 2);
+  assert.ok(fighter.watchedTechniques.includes(lesson.id));
 });
 
 test('the blue-belt curriculum combines every guide lesson and authored blue study exactly once', () => {

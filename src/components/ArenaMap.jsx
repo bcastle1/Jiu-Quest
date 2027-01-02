@@ -7,6 +7,7 @@ import ArenaFlow from './ArenaFlow.jsx';
 import '../game/arenaMap.css';
 
 const alphabetic = [...allMoves].sort((a, b) => a.name.localeCompare(b.name));
+const sharedNames = new Set(alphabetic.filter((move, i) => move.name === alphabetic[i - 1]?.name).map(move => move.name));
 const opening = position => [{ position }];
 
 export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, arenaEndsByStart, draft }) {
@@ -126,7 +127,9 @@ export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, ar
               onChange={event => inspect(allMoves.find(move => move.id === event.target.value))}>
               <option value="">All techniques</option>
               {selected?.type === 'position' && <option value={selected.id}>{selected.name}</option>}
-              {alphabetic.map(move => <option key={move.id} value={move.id}>{move.name}</option>)}
+              {alphabetic.map(move => <option key={move.id} value={move.id}>
+                {move.name}{sharedNames.has(move.name) ? ' · ' + move.category : ''}
+              </option>)}
             </select>
           </label>
           <label className="map-filter">

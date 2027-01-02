@@ -45,7 +45,7 @@ export function exchangePoses(previous, { start, end, move, startedFrom, actorIs
   if (move.id === 'arena-sit-guard') {
     return { openingPose, endPose: seatedGuard(!actorIsPlayer) };
   }
-  // Hip Toss stops before side control. Headlock Escape 2 demonstrates a
+  // Hip Toss stops before side control. The headlock escape demonstrates a
   // different finish. Settle into the actual pin recorded by the chart.
   const useLast = hasRotoEdgeAnimation(move) && isArenaClipStart(move, startedFrom)
     && !needsControlPose(move);
