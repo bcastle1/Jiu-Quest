@@ -39,11 +39,11 @@ export function snapshotCombat(combat, now) {
 
 // Only the transient game travels between documents, never account credentials,
 // the roster or Admin data. The normal save must already have succeeded.
-export function saveReleaseGame(win, ticket, { userId, fighterId, combat, training }) {
+export function saveReleaseGame(win, ticket, { userId, fighterId, combat, training, accountVersion }) {
   try {
     // Let a due exchange settle before switching builds.
     const match = snapshotCombat(combat, win.performance.now());
-    const game = { ticket, savedAt: Date.now(), userId, fighterId, combat: match, training };
+    const game = { ticket, savedAt: Date.now(), userId, fighterId, combat: match, training, accountVersion };
     const encoded = JSON.stringify(game);
     if (!validGame(JSON.parse(encoded))) return false;
     win.sessionStorage.setItem(key, encoded);
@@ -71,7 +71,10 @@ export function takeReleaseGame(win, ticket) {
   } catch { /* Ignore an unreadable or obsolete handoff. */ }
 }
 
-export function gameForPlayer(game, user, fighterId) {
+export function gameForPlayer(game, user, fighterId, queue) {
+  // Another device can finish or replace the match during a release.
+  if (game && queue && game.accountVersion !== queue.version &&
+      (game.accountVersion !== undefined || queue.match !== undefined)) return;
   if (game && game.userId === (user?.id ?? null) && game.fighterId === fighterId) return game;
 }
 

@@ -347,9 +347,9 @@ function App({ account }) {
     if (!patch) return initial;
     return { ...initial, adminSettings: { ...adminSettings, music: { ...adminSettings.music, ...patch } } };
   });
-  const [matchSave] = useState(() => arenaSave(window, account.user?.id));
+  const [matchSave] = useState(() => arenaSave(window, account.user?.id, account.queue));
   const [resumed] = useState(() => {
-    const handoff = gameForPlayer(release?.game, account.user, savedStore.selectedFighterId);
+    const handoff = gameForPlayer(release?.game, account.user, savedStore.selectedFighterId, account.queue);
     if (handoff || account.recovery || account.user?.mustChangePassword) return handoff;
     return matchSave.load(savedStore.fighters.find(row => row.id === savedStore.selectedFighterId));
   });
@@ -373,8 +373,8 @@ function App({ account }) {
     if (tone !== "error") noticeTimer.current = window.setTimeout(() => setNotice(null), 4500);
   }, []);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
-  const [page, setView] = useState(() => linkedPage(window.location.hash) ?? release?.view ??
-    (resumed?.combat.active ? "combat" : "dashboard"));
+  const [page, setView] = useState(() => linkedPage(window.location.hash) ??
+    (resumed?.combat.active && !resumed.ticket ? "combat" : release?.view ?? "dashboard"));
   const fromInsights = page === "insights-training";
   const [section, demoId] = fromInsights ? ["training"] : page.split('/');
   const view = section === "definitions" || section === "lab" ? "grappling" : section;
@@ -474,6 +474,7 @@ function App({ account }) {
   const [musicWaiting, setMusicWaiting] = useState(false);
   const selectedOpponent = npcs.find(npc => npc.id === store.selectedOpponentId) ?? npcs[0];
   const [combat, setCombat] = useState(() => resumed?.combat ?? createCombatState(selectedOpponent));
+  const matchConflict = account.queue?.error?.status === 409 && (combat.active || account.queue.matchChanged);
   const arenaMode = combat.arenaMode ?? shared.defaultArenaMode;
 
   // Leaving an idle Arena clears the player's mode selection.
@@ -510,7 +511,7 @@ function App({ account }) {
   const rival = npcs.find(row => row.id === combat.npc.id) ?? combat.npc;
   // Never apply placeholder settings or run down a restored clock while
   // waiting for the published rules, opponent and available techniques.
-  if (shared.snapshot && !switching && !away) {
+  if (shared.snapshot && !switching && !away && !matchConflict) {
     const now = performance.now();
     const updatedCombat = applyArenaSettings(resumeClock(combat, now), shared, rival, fighter, now);
     if (updatedCombat !== combat) setCombat(updatedCombat);
@@ -518,7 +519,8 @@ function App({ account }) {
   // Persist each committed action synchronously. A mobile OS can terminate
   // a background app without ever delivering beforeunload or pagehide.
   useLayoutEffect(() => {
-    if (switching || activeFighterRef.current !== fighter.id) return;
+    if (switching || matchConflict || activeFighterRef.current !== fighter.id ||
+      (combat.phase === 'finished' && !combat.earnedBreakdown)) return;
     const save = match => {
       const state = matchSave.save(match, fighter);
       setMatchSaveFailed(state === 'error');
@@ -556,7 +558,7 @@ function App({ account }) {
       window.removeEventListener('pageshow', resume);
       window.removeEventListener('storage', otherTab);
     };
-  }, [matchSave, combat, fighter, selectedOpponent, switching, notify]);
+  }, [matchSave, combat, fighter, selectedOpponent, switching, matchConflict, notify]);
 
   const displayCombat = useMemo(() => {
     const name = nameFilter.safeFighterName(rival.name);
@@ -620,7 +622,7 @@ function App({ account }) {
   const activeMusicTrackKey = musicTrackKey(activeMusicTrack);
   const musicOn = Boolean(activeMusicTrack && settingsReady && preferences.enabled !== false && failedMusicKey !== activeMusicTrackKey);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Wait for the first list and avoid rewriting player progress just
     // because a later settings refresh masked a name on screen.
     const visibility = account.user?.visibility;
@@ -776,7 +778,7 @@ function App({ account }) {
   }, [playerMusicTracks, personalTrackId, shared.snapshot]);
 
   useEffect(() => {
-    if (switching || away || !combat.active || combat.phase !== "ordering" || combat.orderDeadline === null) return;
+    if (switching || away || matchConflict || !combat.active || combat.phase !== "ordering" || combat.orderDeadline === null) return;
     if (combat.secondsLeft <= 0) {
       resolveCombatTurn();
       return;
@@ -796,7 +798,7 @@ function App({ account }) {
     };
     tick();
     return () => window.clearTimeout(timer);
-  }, [switching, away, combat.active, combat.phase, combat.orderDeadline, combat.secondsLeft]);
+  }, [switching, away, matchConflict, combat.active, combat.phase, combat.orderDeadline, combat.secondsLeft]);
 
   const updateFighter = (patch) => {
     setStore((current) => ({
@@ -1090,7 +1092,8 @@ function App({ account }) {
       adminOpen: adminGateOpen || Boolean(adminCheckRef.current),
     }) && !promotions.length && !fighterRename &&
       (account.user || guestFighterSaved(fighter.id)) ? {
-      view: section, userId: account.user?.id ?? null, fighterId: fighter.id, combat, training: trainingSession,
+      view: section, userId: account.user?.id ?? null, accountVersion: account.queue?.version,
+      fighterId: fighter.id, combat, training: trainingSession,
     } : null;
   });
   useEffect(() => watchReleases(window, release, () => safeGame.current(), setUpdatePending, (hold, pausedMs) => {
@@ -1148,7 +1151,7 @@ function App({ account }) {
           )}
           {account.enabled && <OnlinePlayers account={account} />}
           <ActivityPrivacy Modal={Modal} />
-          {view === "combat" && combat.active && (
+          {view === "combat" && combat.active && !matchConflict && (
             <button type="button" className="save-retry end-match" onClick={endMatch}>End match</button>
           )}
           {view === "combat" && adminButton}
@@ -1164,7 +1167,7 @@ function App({ account }) {
               notify(status.message, status.ok ? "success" : "error");
             }}>
               <RotateCcw size={13} aria-hidden="true" />
-              Retry save
+              {matchConflict ? 'Continue here' : 'Retry save'}
             </button>
           )}
         </div>
@@ -1244,7 +1247,13 @@ function App({ account }) {
           />
         )}
 
-        {view === "combat" && shared.snapshot && (
+        {view === "combat" && matchConflict && (
+          <section className="panel" role="status">
+            <h2>Your match is paused</h2>
+            Another device saved newer progress. Choose Continue here to load it on this device.
+          </section>
+        )}
+        {view === "combat" && !matchConflict && shared.snapshot && (
           <CombatArena
             fighter={fighter}
             beltStatus={beltStatus}

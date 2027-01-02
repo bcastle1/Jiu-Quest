@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arenaSave, forgetMatch } from '../src/arena/matchSave.js';
+import { arenaSave, forgetMatch, splitMatch, withMatch } from '../src/arena/matchSave.js';
+import { playerSync } from '../src/playerSync.js';
 import { matchIntroduction, presentCombat } from '../src/arena/matchText.js';
 import { applyArenaSettings } from '../src/arena/liveMatch.js';
 import { resumeClock, snapshotCombat } from '../src/releaseGame.js';
@@ -28,6 +29,147 @@ function device() {
   let timeOrigin = 0;
   return (now = 3199.5) => ({ localStorage, performance: { timeOrigin: ++timeOrigin, now: () => now } });
 }
+
+function account() {
+  let version = 4;
+  let progress = { fighters: [fighter, { ...fighter, id: 'bench' }], selectedFighterId: fighter.id };
+  const writes = [];
+  function open(win) {
+    const { roster, match } = splitMatch(structuredClone(progress));
+    const queue = playerSync({
+      version, match, saved: roster, report() {},
+      async write(body) {
+        if (body.version !== version) throw Object.assign(new Error('Newer progress'), { status: 409 });
+        progress = structuredClone(body.progress);
+        writes.push(progress);
+        return { version: ++version };
+      },
+    });
+    return { queue, slot: arenaSave(win, 'one', queue) };
+  }
+  return { open, writes };
+}
+
+test('the account alone restores timed play and rejects stale edits and End match from the previous device', async () => {
+  const { open, writes } = account();
+  const desktop = device(), phone = device();
+  const a = open(desktop());
+  a.slot.save(timed, fighter);
+  await a.queue.flush();
+  assert.equal(writes.length, 1);
+  assert.ok(!('arenaMatch' in writes[0].fighters[1]));
+  const b = open(phone());
+  assert.ok(!('arenaMatch' in b.queue.progress.fighters[0]));
+  const match = b.slot.load(fighter).combat;
+  assert.equal(match.remainingMs, 17800.5);
+  assert.deepEqual(match.order, timed.order);
+  assert.equal(match.npc.id, timed.npc.id);
+  const edited = { ...match, order: match.order.toReversed(), remainingMs: 16500 };
+  b.slot.save(edited, fighter);
+  await b.queue.flush();
+  a.slot.save({ active: false }, fighter);
+  await a.queue.flush();
+  assert.equal(a.queue.error.status, 409);
+  assert.deepEqual(open(desktop()).slot.load(fighter).combat, edited);
+  b.slot.save({ active: false }, fighter);
+  await b.queue.flush();
+  assert.equal(open(phone()).slot.load(fighter), undefined);
+  assert.equal(open(device()()).slot.load(fighter), undefined);
+  assert.equal(writes.length, 3);
+});
+
+test('end, finish and changing fighters never let an old device resurrect a checkpoint', async () => {
+  const { open, writes } = account();
+  const first = device();
+  const a = open(first());
+  a.slot.save(start, fighter);
+  await a.queue.flush();
+  const b = open(device()());
+  b.slot.load(fighter);
+  b.slot.save({ active: false }, fighter);
+  await b.queue.flush();
+  assert.equal(open(first()).slot.load(fighter), undefined);
+  b.slot.save(start, fighter);
+  await b.queue.flush();
+  const progress = b.queue.progress;
+  const changed = withMatch({ ...progress, selectedFighterId: 'bench' }, b.queue.match);
+  assert.ok(changed.fighters.every(row => !row.arenaMatch));
+  b.slot.save({ active: false, phase: 'finished' }, fighter);
+  b.queue.update({ ...progress, fighters: [{ ...fighter, matches: 7 }, progress.fighters[1]] });
+  await b.queue.flush();
+  assert.equal(writes.length, 4, 'the final record and checkpoint removal share one version');
+  assert.equal(writes.at(-1).fighters[0].matches, 7);
+  assert.equal(writes.at(-1).fighters[0].arenaMatch, null);
+});
+
+test('account saves survive blocked storage and retain the last local edit during an in-flight write', async () => {
+  const { open } = account();
+  const tab = device();
+  const a = open(tab());
+  a.slot.save(start, fighter);
+  const pending = a.queue.flush();
+  a.slot.save(timed, fighter);
+  const local = open(tab());
+  assert.equal(local.slot.load(fighter).combat.phase, 'ordering');
+  await pending;
+  const blocked = device()();
+  blocked.localStorage.getItem = blocked.localStorage.setItem = () => { throw new Error('blocked'); };
+  const b = open(blocked);
+  assert.equal(b.slot.load(fighter).combat.remainingMs, 17800.5);
+  assert.equal(b.slot.save(start, fighter), 'error');
+  await b.queue.flush();
+  assert.equal(open(tab()).slot.load(fighter).combat.phase, 'selecting');
+  b.slot.save({ active: false }, fighter);
+  await b.queue.flush();
+  assert.equal(open(tab()).slot.load(fighter), undefined);
+});
+
+test('a displaced account tab cannot clear either checkpoint on the following idle render', async () => {
+  const { open, writes } = account();
+  const tabs = device();
+  const a = open(tabs());
+  a.slot.save(start, fighter);
+  await a.queue.flush();
+  const b = open(tabs());
+  b.slot.save(b.slot.load(fighter).combat, fighter);
+  await b.queue.flush();
+  assert.equal(a.slot.save(timed, fighter), 'moved');
+  assert.equal(a.slot.save({ active: false }, fighter), 'idle');
+  await a.queue.flush();
+  assert.equal(a.queue.error, null);
+  assert.equal(writes.length, 2);
+  assert.equal(b.slot.save(timed, fighter), 'saved');
+  await b.queue.flush();
+  assert.equal(open(device()()).slot.load(fighter).combat.phase, 'ordering');
+});
+
+test('save each visible second, step edit and pause, avoiding duplicate renders of the same second', async () => {
+  const { open, writes } = account();
+  const win = device()();
+  const { slot, queue } = open(win);
+  slot.save(timed, fighter);
+  await queue.flush();
+  let ms = 3220;
+  win.performance.now = () => ms;
+  slot.save({ ...timed }, fighter);
+  await Promise.resolve();
+  assert.equal(writes.length, 1);
+  ms = 4001;
+  const edited = { ...timed, secondsLeft: 17, order: timed.order.toReversed() };
+  slot.save(edited, fighter);
+  await Promise.resolve();
+  assert.equal(writes.length, 2);
+  await queue.flush();
+  ms += 1152;
+  slot.save(snapshotCombat({ ...edited, secondsLeft: 16 }, ms), fighter);
+  await Promise.resolve();
+  assert.equal(writes[2].fighters[0].arenaMatch.combat.remainingMs, 15847);
+  await queue.flush();
+  ms += 1000;
+  slot.save({ ...edited, secondsLeft: 15 }, fighter);
+  await queue.flush();
+  assert.equal(writes[3].fighters[0].arenaMatch.combat.remainingMs, 14847);
+});
 
 test('closing and reopening an ordered technique preserves the exact time, order and rules', () => {
   const tab = device();

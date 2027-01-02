@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { accountRequest, canUseAccounts } from './playerApi.js';
 import { forgetGuest } from './playActivity.js';
-import { forgetMatch } from './arena/matchSave.js';
+import { forgetMatch, sameTimedTurn, splitMatch } from './arena/matchSave.js';
 import { loadState, pendingNameFilter, playerProgress, playerState } from './storage.js';
 import { playerSync } from './playerSync.js';
 import { cloudRoster, renameActiveFighter, restoreRoster } from './accountFighter.js';
@@ -61,22 +61,35 @@ export function usePlayerAccount() {
     setNotice(message);
   }
 
-  function enter({ token, user, progress, version, claimedUsername }, importing) {
+  function enter({ token, user, progress, version, claimedUsername }, importing, retryClock = true) {
     const device = loadState(pendingNameFilter);
     const useGuest = !user.mustChangePassword && !progress && importing && guestEdited(device) &&
       window.confirm('This account has no saved fighters. Copy this browser’s guest roster and progress? Choose Cancel to start with a fresh roster.');
-    const initial = playerState(restoreRoster(progress), device, pendingNameFilter, {
+    const { roster, match } = splitMatch(progress);
+    const initial = playerState(restoreRoster(roster), device, pendingNameFilter, {
       username: user.username, importGuest: useGuest, claimedUsername,
     });
     const status = user.mustChangePassword ? 'Change your password to play.' : 'Progress saved to your account.';
     const queue = playerSync({
       // JSONB may reorder object keys. Compare the normalized in-game data.
-      version, saved: progress && cloudRoster(playerProgress(initial), user),
+      version, match, saved: progress && cloudRoster(playerProgress(initial), user),
       write: body => accountRequest('save', body, token),
       report(status, error) {
         if (active.current !== queue) return;
         if (error?.status === 401) return leave(error.message);
         setSync({ status, syncError: error?.message });
+        // Retry a racing clock tick once on arrival. A new owner or a real
+        // edit on either device always requires an explicit Continue here.
+        if (retryClock && error?.status === 409 && queue.version === version && sameTimedTurn(match, queue.match)) {
+          accountRequest('session', {}, token).then(latest => {
+            if (active.current !== queue || queue.rosterChanged || latest.user.id !== user.id ||
+                !sameTimedTurn(match, queue.match)) return;
+            const remote = splitMatch(latest.progress).match;
+            if (remote?.writer === match.writer && sameTimedTurn(match, remote)) {
+              enter({ ...latest, token }, false, false);
+            }
+          }).catch(() => { /* Leave the conflict available for manual recovery. */ });
+        }
       },
     });
     forgetGuest();
@@ -118,14 +131,17 @@ export function usePlayerAccount() {
       event.preventDefault();
       event.returnValue = true;
     };
+    let checking = false;
     const resume = async () => {
-      // A quick return can race a previous rename's roster save. Finish
-      // that write before comparing this session with another device.
-      if (queue.dirty) await queue.flush();
-      if (document.hidden || active.current !== queue || queue.dirty) return;
+      if (document.hidden || checking || active.current !== queue) return;
+      checking = true;
       try {
+        // A quick return can race a previous rename's roster save. Finish
+        // that write before comparing this session with another device.
+        if (queue.dirty && queue.error?.status !== 409) await queue.flush();
+        if (document.hidden || active.current !== queue || queue.dirty) return;
         const latest = await accountRequest('session', {}, token);
-        if (active.current !== queue || queue.dirty || latest.user.id !== user.id) return;
+        if (document.hidden || active.current !== queue || queue.dirty || latest.user.id !== user.id) return;
         if (latest.version > queue.version) enter({ ...latest, token }, false);
         else if (latest.user.username !== user.username || latest.user.visibility !== user.visibility || latest.user.email !== user.email) {
           // Account details can change on another device without a roster save.
@@ -133,12 +149,18 @@ export function usePlayerAccount() {
         }
       } catch (error) {
         if (active.current === queue && error.status === 401) leave(error.message);
+      } finally {
+        checking = false;
       }
     };
     window.addEventListener('beforeunload', beforeLeave);
+    window.addEventListener('online', resume);
+    window.addEventListener('focus', resume);
     document.addEventListener('visibilitychange', resume);
     return () => {
       window.removeEventListener('beforeunload', beforeLeave);
+      window.removeEventListener('online', resume);
+      window.removeEventListener('focus', resume);
       document.removeEventListener('visibilitychange', resume);
     };
   }, [session]);
@@ -148,7 +170,7 @@ export function usePlayerAccount() {
     if (session.queue.error?.status === 409) {
       if (!window.confirm('Load the newer account save and discard unsynced changes on this device?')) return;
       const result = await accountRequest('session', {}, session.token);
-      enter({ ...result, token: session.token }, false);
+      if (active.current === session.queue && result.user.id === session.user.id) enter({ ...result, token: session.token }, false);
     } else await session.queue.flush();
   }
 

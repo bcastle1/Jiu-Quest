@@ -20,11 +20,13 @@ Run `node --test tests/releaseUpdate.test.js` and `node tools/check_release_upda
 
 ## Resuming unfinished matches
 
-Each browser keeps one unfinished Arena match per account and a separate guest match. After a refresh the Arena opens automatically. After closing the app, return in the same browser or installed app and sign back into the same account if needed. The saved match must belong to the selected fighter and match their completed match count. No sign-in token is added to device storage.
+Sign in before starting a match to continue on another device. Wait for **Progress saved to your account**, then sign in to the same account on the other device. The Arena restores the opponent, position, score, history, mode, ordered steps and time left. A device already signed in checks for newer progress when it returns to the foreground. If both devices play at once, an older save cannot overwrite the newer one. **Continue here** loads the newer account save after confirmation.
 
-The game saves each action, each countdown tick and the time left when the app is hidden. The clock pauses while away and resumes after the roster and published settings load. If two tabs open the same match, the tab that resumes it takes over. Finishing a match, confirming **End match**, clearing progress or switching fighters ends recovery for that match. Clearing site data also removes it. If the browser blocks storage or runs out of space, the game warns the player.
+The selected fighter carries one private `arenaMatch` in the existing versioned account save. The game saves actions, countdown ticks and the time left when the app is hidden. Completing a match replaces the checkpoint and updates the record in one write. Confirming **End match**, clearing progress or switching fighters also clears the checkpoint. A save must match the selected fighter and their completed match count. Public standings contain no unfinished match data.
 
-Run `node --test tests/arenaMatchSave.test.js` and `node tools/check_match_resume.mjs` to check recovery, step order and scoring after a refresh, tab close and browser restart.
+Each browser keeps a separate guest match and a local backup per account. Guest recovery requires the same browser or installed app. The clock pauses while away and resumes after the roster and published settings load. If the connection drops, use **Retry save** on the original device and confirm the sync before switching. Only a confirmed account save can travel between devices.
+
+Run `node --test tests/arenaMatchSave.test.js tests/playerAccounts.test.js tests/playerSync.test.js tests/releaseUpdate.test.js`, `node tools/check_match_resume.mjs` and `node tools/check_cross_device_match.mjs` for refresh, tab close, browser restart, handoff and conflict checks. The browser fixtures use isolated accounts on loopback.
 
 Routine pushes run the Arena outcome and saved-progress tests, validate the licensed packs and build the site. The release build verifies the Unity files, entry point and production domain. The build uploads one Pages package. A newer push can replace an unfinished build while an active publication finishes. Confirm publication by matching [release.json](https://jiuquest.com/release.json) to the release commit and Actions run.
 
