@@ -36,7 +36,7 @@ For a scoped release while other merged changes await publication, branch from t
 
 ## JiuQuest Tournament
 
-Open [Tournament](https://jiuquest.com/#tournament) or choose **PvP** on a phone. A signed-in player can see each lobby fighter’s public name, availability and Tournament wins and losses before joining. The record follows the fighter who entered, including losses by forfeit or disconnect. New fighters start at 0 W and 0 L. Only the two participants receive match data. The account service validates choices and resolves each exchange using Academy scoring, unlocks, counters and published technique settings.
+Open [Tournament](https://jiuquest.com/#tournament) or choose **PvP** on a phone. Signed-in players can see each lobby fighter’s public name, availability, Tournament wins, losses and win rate before joining. The percentage uses the same Tournament record as the leaderboard, including losses by forfeit or disconnect. A new fighter shows 0 W, 0 L and a dash until the first win or loss. Only the two participants receive match data. The account service validates choices and resolves each exchange using Academy scoring, unlocks, counters and published technique settings.
 
 **Admin → Academy mode and timers → Tournament** accepts 1 to 120 seconds per exchange and defaults to 30. Publish changes to apply them to new matches. Both fighters share a server deadline to select and order a technique. A missed turn scores zero. Two consecutive missed turns while connected end the match without credit. A submission ends the match immediately. Otherwise the leader after ten exchanges wins. Draws earn no points.
 
