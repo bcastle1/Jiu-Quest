@@ -10,7 +10,11 @@ jiuquest.com
 
 The app ships `public/CNAME`, so Vite copies `CNAME` into `dist/` during build. The GitHub Actions workflow in `.github/workflows/deploy-pages.yml` builds the React app and deploys `dist` to GitHub Pages on every push to `main`.
 
-Open games on jiuquest.com check `release.json` every 15 seconds while visible and when returning online or to the tab. A newer Pages run must match both the source commit and run ID in the new HTML and have a reachable game bundle. The game then switches automatically, keeping the URL and current public section. Active matches, results on screen, Training, Admin, dialogs, pending saves and account recovery defer the switch. Sign out of Admin or leave the editor after saving to receive the update. A cached page with a missing entry script retries once.
+Open games on jiuquest.com check `release.json` every two seconds while visible and when returning online or to the tab. A newer Pages run must match the source commit and run ID in the new HTML and have a reachable game bundle. The game then switches automatically, keeping the URL and current public section. A cached page with a missing entry script retries once.
+
+After the usual progress save, the game writes a one-use checkpoint in the tab's session storage. It carries the match, including the opponent, exchange history, step order and remaining milliseconds, plus the selected Training drill and step order. Only the same player and fighter can resume. The clock pauses during the switch until player data and the published settings are ready. A changed timer, opponent or move availability then follows the usual live rules. Completed matches keep their result without awarding it again.
+
+If the checkpoint cannot be verified, the current game stays open. Admin editing, dialogs, account recovery, unsaved changes and a required Training video in progress defer the switch. A tab running a build from before match recovery was introduced must reach its original safe update point once.
 
 Run `node --test tests/releaseUpdate.test.js` and `node tools/check_release_update.mjs` to test the handoff between two builds without contacting the live game.
 

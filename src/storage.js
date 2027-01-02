@@ -431,6 +431,17 @@ export function loadState(filter) {
   }
 }
 
+// A different tab may have switched fighters since this tab last saved.
+// Don't replace the running game if it would reopen on another fighter.
+export function guestFighterSaved(id) {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+    return saved?.selectedFighterId === id && saved.fighters.some(fighter => fighter.id === id);
+  } catch {
+    return false;
+  }
+}
+
 export function getStorageStatus() {
   return { ...storageStatus };
 }

@@ -222,7 +222,7 @@ export default function CombatArenaView({
   // The picture the finished match is showing: "result" (its match moment),
   // "exchange" (the final exchange) or "none" (the moment could not be shown,
   // so there is nothing to choose). It is kept with the match, for the one
-  // result named by `signal` (combat.resultView, never saved), and not with
+  // result named by `signal` (combat.resultView), and not with
   // this screen: after a visit to Training the picture the player chose is
   // still the one that shows. Until it is kept, the match shows the picture it
   // opens on.

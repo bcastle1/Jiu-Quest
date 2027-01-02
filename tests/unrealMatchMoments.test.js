@@ -230,7 +230,7 @@ console.log(JSON.stringify([result.selected.map((clip) => clip.file), result.not
 
 // ---- The match state (src/App.jsx) ----
 
-test('every new match asks for the greeting with a flag that is never saved', () => {
+test('only a new match asks for the greeting, including after an automatic release switch', () => {
   const app = source('src/App.jsx');
   assert.match(app, /const startCombat = [\s\S]*?phase: "selecting",\s+greeting: true,/);
   // A match that is not running asks for none.
@@ -256,8 +256,9 @@ test('every new match asks for the greeting with a flag that is never saved', ()
   assert.equal(code.match(/\bresultView\b/g).length, 1, 'declared in createCombatState and touched nowhere else in App.jsx');
   assert.match(app, /\n {4}setCombat\(\{\r?\n {6}\.\.\.createCombatState\(npc\),\r?\n {6}active: true,/, 'startCombat starts from createCombatState');
   assert.doesNotMatch(source('src/storage.js'), /resultView/);
-  // The match state is React state only: what is saved is the store, which has no such field.
-  assert.match(app, /const \[combat, setCombat\] = useState\(\(\) => createCombatState\(selectedOpponent\)\);/);
+  // Release handoffs clear the greeting. The permanent save still contains only the store.
+  assert.match(app, /const \[combat, setCombat\] = useState\(\(\) => resumed\?\.combat \?\? createCombatState\(selectedOpponent\)\);/);
+  assert.match(source('src/releaseGame.js'), /\.\.\.combat, greeting: false/);
   assert.deepEqual([...new Set([...app.matchAll(/\bsaveState\(([^()]*)\)/g)].map((match) => match[1]))], ['store, nameFilter']);
   assert.doesNotMatch(source('src/storage.js'), /greeting/);
 });

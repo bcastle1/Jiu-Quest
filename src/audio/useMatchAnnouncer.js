@@ -4,7 +4,7 @@ import { announcerOn, playAnnouncement, saveAnnouncerSetting } from './matchAnno
 
 export function useMatchAnnouncer(inArena, { active, phase, result }) {
   const inMatch = inArena && active;
-  const previousSignal = useRef(null);
+  const previousSignal = useRef(result?.animationSignal);
   const [enabled, setVoice] = useState(announcerOn);
   const [blocked, setBlocked] = useState(null);
   const stop = useRef(null);
