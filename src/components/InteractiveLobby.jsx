@@ -14,7 +14,7 @@ const controls = new Set([...directions.map(([code]) => code), 'Space', 'KeyE'])
 async function enterUnreal(signal) {
   // Only the dedicated /lobby/ navigation needs SharedArrayBuffer. The
   // regular app, account and tournament APIs retain their normal policies.
-  const worker = await navigator.serviceWorker.register('/lobby/isolate.js', { scope: '/lobby/' });
+  const worker = await navigator.serviceWorker.register('/lobby/isolate.js', { scope: '/lobby/', type: 'module' });
   const deadline = performance.now() + 9000;
   while (worker.active?.state !== 'activated') {
     signal.throwIfAborted();
@@ -25,7 +25,7 @@ async function enterUnreal(signal) {
   location.assign('/lobby/#tournament');
 }
 
-export default function InteractiveLobby({ fighter, rank, onBack, children, online, waiting }) {
+export default function InteractiveLobby({ fighter, rank, account, canNavigate, onBack, children, online, waiting }) {
   const dialog = useRef(null), world = useRef(null), deskButton = useRef(null);
   const launch = useRef(null);
   const input = useRef({ keys: new Set(), dx: 0, dy: 0, jump: false, paused: false });
@@ -54,10 +54,17 @@ export default function InteractiveLobby({ fighter, rank, onBack, children, onli
     world.current.focus();
     return () => {
       launch.current?.abort();
-      if (document.pointerLockElement === world.current) document.exitPointerLock();
+      if (world.current && document.pointerLockElement === world.current) document.exitPointerLock();
       node.close();
     };
   }, []);
+
+  useEffect(() => {
+    if (waiting || !canNavigate || desk || scores) {
+      launch.current?.abort();
+      setNotice('');
+    }
+  }, [canNavigate, waiting, desk, scores]);
 
   useEffect(() => {
     if (unreal || !navigator.gpu || !navigator.serviceWorker || !window.isSecureContext) return;
@@ -78,7 +85,11 @@ export default function InteractiveLobby({ fighter, rank, onBack, children, onli
     const { fighter, rank } = actor.current;
     target.dataset.ready = 'false';
     setReady(false);
+    setPercent(0);
+    setAimed(false);
+    input.current.focus = null;
     nearby.current = false;
+    input.current.atScreen = false;
     setNear(false);
     terminal.current.hidden = true;
     wall.current.hidden = true;
@@ -117,6 +128,7 @@ export default function InteractiveLobby({ fighter, rank, onBack, children, onli
       deskButton.current?.focus();
       return;
     }
+    setLocked(document.pointerLockElement === node);
     node.focus({ preventScroll: true });
     let drag;
     function turn(x, y) {
@@ -130,7 +142,10 @@ export default function InteractiveLobby({ fighter, rank, onBack, children, onli
       if (event.code === 'Space' && event.target.closest?.('button')) return;
       event.preventDefault();
       if (event.repeat) return;
-      if (event.code === 'KeyE') { if (nearby.current) setDesk(true); }
+      if (event.code === 'KeyE') {
+        if (nearby.current) setDesk(true);
+        else if (state.atScreen) setScores(true);
+      }
       else if (event.code === 'Space') state.jump = true;
       else state.keys.add(event.code);
     }, options);
@@ -156,7 +171,7 @@ export default function InteractiveLobby({ fighter, rank, onBack, children, onli
       drag.y = e.clientY;
     }, options);
     node.addEventListener('pointerup', e => {
-      if (!nearby.current && e.pointerType === 'mouse' && drag?.id === e.pointerId && drag.distance < 4) {
+      if (!nearby.current && !state.atScreen && e.pointerType === 'mouse' && drag?.id === e.pointerId && drag.distance < 4) {
         node.requestPointerLock?.()?.catch(() => {});
       }
       drag = null;
@@ -171,15 +186,23 @@ export default function InteractiveLobby({ fighter, rank, onBack, children, onli
     const { signal } = launch.current;
     if (window.crossOriginIsolated) { setNotice(''); setUnreal(true); return; }
     setNotice('Preparing Unreal Engine…');
-    try { await enterUnreal(signal); }
+    try {
+      await account.queue?.flush();
+      if (signal.aborted) return;
+      if (account.queue?.dirty || account.queue?.error || account.syncError || !account.canResume()) {
+        setNotice('Sync your fighter before switching to Unreal. You can still explore here.');
+        return;
+      }
+      await enterUnreal(signal);
+    }
     catch { if (!signal.aborted) setNotice('This browser could not start Unreal. You can still explore the hall.'); }
   }
 
   return <dialog ref={dialog} aria-label="Interactive tournament lobby" className="hall"
     onCancel={e => { e.preventDefault(); if (desk) setDesk(false); else if (scores) setScores(false); else onBack(); }}>
-    <div ref={world} className="lobby-world" tabIndex={0} aria-label="Walk with W A S D, turn with the mouse, jump with Space"
+    <div ref={world} className="lobby-world" inert={desk || scores} tabIndex={0} aria-label="Walk with W A S D, turn with the mouse, jump with Space"
       data-engine={unreal ? 'unreal' : 'webgl'} />
-    <LobbyStandings panel={wall} expanded={scores} onExpand={() => setScores(true)} onClose={() => setScores(false)} />
+    <LobbyStandings panel={wall} expanded={scores} inactive={desk || !ready} onExpand={() => setScores(true)} onClose={() => setScores(false)} />
     <button ref={terminal} type="button" className="hall-terminal" aria-label="Join match at laptop"
       style={{ visibility: desk || scores || !ready ? 'hidden' : 'visible' }} onClick={() => setDesk(true)}>
       <span><MousePointer2 size={16} /> Join match <ChevronsDown size={26} /></span>
@@ -194,8 +217,8 @@ export default function InteractiveLobby({ fighter, rank, onBack, children, onli
           onClick={() => { input.current.focus = aimed ? 'desk' : 'board'; setAimed(!aimed); world.current.focus(); }}>
           {aimed ? <ClipboardList size={17} /> : <Trophy size={17} />} {aimed ? 'Face registration' : 'Leaderboard'}
         </button>}
-        {ready && !unreal && size && !waiting && <button type="button" className="hall-upgrade" onClick={upgrade}>
-          Unreal 5.9 <small>↓ {size} MB</small>
+        {ready && !unreal && size && canNavigate && !waiting && <button type="button" className="hall-upgrade" onClick={upgrade}>
+          Launch Unreal 5.9 <small>↓ {size} MB</small>
         </button>}
         <button type="button" aria-label="Back to tournament" onClick={onBack}>
           <ArrowLeft size={18} /> Tournament

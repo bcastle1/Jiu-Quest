@@ -1,7 +1,8 @@
+// Keep personalized cast requests available when leaving via client routing.
+import '/jiuquest-cast-worker.js';
+
 // GitHub Pages cannot set these headers. Only isolate the lobby shell and
 // its initial engine navigation. The game has its own narrower cache worker.
-self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.mode !== 'navigate' || request.method !== 'GET') return;

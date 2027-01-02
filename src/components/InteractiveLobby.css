@@ -209,7 +209,10 @@ body:has(dialog.hall[open]) { overflow: hidden; }
 .hall-rankline[data-place="1"] { background: linear-gradient(90deg, #c09b4d33,transparent); color: var(--gold-strong); }
 .hall-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .4em; padding-right: .5em; }
 .hall-name bdi { display: block; overflow: hidden; max-width: calc(100% - 1em); white-space: nowrap; text-overflow: ellipsis; }
-.hall-name small { width: 100%; color: var(--muted); }
+.hall-name small { width: 100%; font-size: .74em; color: var(--muted); }
+.hall-rankline > span:not(.hall-name) > small { display: block; font-size: .72em; color: #becddd; }
+.hall-name, .hall-name small { min-width: 0; }
+.hall-rankline > strong { white-space: nowrap; }
 .hall-name i { color: #70e8a1; height: .4em; width: .4em; }
 .hall-no-ranks { display: grid; justify-content: center; align-content: center; min-height: 9em; }
 .hall-belt { font-size: .8em; display: flex; align-items: center; gap: .4em; }

@@ -448,7 +448,8 @@ export default function Tournament(props) {
     if (match && walking) leaveHall();
   }, [match, walking]);
   if (walking && !match) return (
-    <InteractiveLobby fighter={props.fighter} rank={props.beltStatus} onBack={leaveHall}
+    <InteractiveLobby fighter={props.fighter} rank={props.beltStatus} onBack={leaveHall} account={props.account}
+      canNavigate={!props.tournament.busy && (!props.account.token || Boolean(data && !error))}
       online={data?.lobby.length} waiting={data?.lobby.some(row => row.seat === data.seat && row.status === 'open')}>
       {error && <div className="tournament-error" role="alert">{error}
         <button type="button" className="ghost-button" onClick={() => refresh()}>Retry</button>

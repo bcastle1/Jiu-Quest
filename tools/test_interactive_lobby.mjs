@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { defaultLeaderboardWeights as weights, tournamentPoints } from '../src/leaderboardWeights.js';
+import { formatWinRate } from '../src/matchRecord.js';
 
 const target = process.env.JIUQUEST_PREVIEW_URL;
 const unreal = process.argv.includes('--unreal');
@@ -73,14 +74,6 @@ async function intercept(context, origin, signedIn) {
   return { operations, leaders };
 }
 
-async function isolate(page, url) {
-  await page.evaluate(async () => { await navigator.serviceWorker.register('/lobby/isolate.js', { scope: '/lobby/' }); });
-  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration('/lobby/'))?.active?.state === 'activated');
-  url.pathname = '/lobby/';
-  await page.goto(url.href, { waitUntil: 'domcontentloaded' });
-  assert.ok(await page.evaluate(() => crossOriginIsolated), 'Unreal requires an isolated lobby page');
-}
-
 const center = async element => {
   const box = await element.boundingBox();
   assert.ok(box?.width && box.height);
@@ -141,7 +134,8 @@ async function check(browser, mobile) {
       const rows = await panel.locator('.hall-rankline[data-place]').evaluateAll(lines =>
         lines.map(line => Array.from(line.children, cell => cell.textContent)));
       assert.deepEqual(rows, leaders.slice(0, limit).map(({ character, place, counts, score }) => [
-        String(place), character, 'White Belt', '3–2', counts.tournament + '–' + counts.lossTournament,
+        String(place), character, 'White Belt', '3–2 60%', counts.tournament + '–' + counts.lossTournament + ' ' +
+          formatWinRate({ wins: counts.tournament, losses: counts.lossTournament }),
         score.toLocaleString('en-US'),
       ]));
     }
@@ -174,11 +168,15 @@ async function check(browser, mobile) {
   }
   try {
     await page.goto(url.href, { waitUntil: 'domcontentloaded' });
-    if (unreal) await isolate(page, url);
     if (signedIn) await button('Enter lobby', page).and(page.locator(':enabled')).waitFor();
     const enter = button('Interactive lobby', page);
-    if (!unreal) await press(enter);
+    await press(enter);
     await dialog.waitFor();
+    if (unreal) {
+      await press(dialog.getByRole('button', { name: /Launch Unreal 5\.9.*\d+ MB/ }));
+      await page.waitForURL(url => url.pathname === '/lobby/', { waitUntil: 'domcontentloaded' });
+      assert.ok(await page.evaluate(() => crossOriginIsolated), 'Unreal requires an isolated lobby page');
+    }
     const engine = unreal ? 'unreal' : 'webgl';
     await dialog.locator(`.lobby-world[data-ready="true"][data-engine="${engine}"]`).waitFor({ timeout: unreal ? 180000 : 60000 });
     assert.equal(await dialog.locator('.hall-identity bdi').innerText(), fighter.name);

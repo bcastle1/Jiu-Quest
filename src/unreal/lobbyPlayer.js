@@ -2,7 +2,7 @@ import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRende
   PCFShadowMap, Mesh, PlaneGeometry, MeshBasicMaterial, CanvasTexture, Vector3, Vector4, Matrix4 } from 'three';
 import { createLobbyAthlete } from './lobbyAthlete.js';
 import { createLobbyRoom } from './lobbyRoom.js';
-import { atDesk, lobbyState, lobbyView, stepLobby } from './lobbyWalk.js';
+import { atDesk, facingScreen, lobbyState, lobbyView, stepLobby } from './lobbyWalk.js';
 
 // The desk attendant is part of the scenery, never a fake online opponent.
 const host = { look: 'unreal', athleteFace: 'cameron', athleteHair: '360-waves',
@@ -181,7 +181,7 @@ export async function startHall(world, fighter, rank, input, unreal, events, sig
     terminal.style.width = (right - left) * 50 + '%';
     terminal.style.height = (top - bottom) * 50 + '%';
   }
-  let player, attendant, room, renderer, last, near = false, raf, ready = false;
+  let player, attendant, room, renderer, last, near = false, atScreen = false, raf, ready = false;
   const release = () => {
     cancelAnimationFrame(raf);
     renderer?.dispose();
@@ -211,6 +211,12 @@ export async function startHall(world, fighter, rank, input, unreal, events, sig
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     projectWall();
+    const reading = facingScreen(p);
+    if (atScreen !== reading) {
+      atScreen = reading;
+      input.atScreen = atScreen;
+      if (atScreen && document.pointerLockElement === world) document.exitPointerLock();
+    }
     if (near !== atDesk(p)) {
       near = atDesk(p);
       if (near && document.pointerLockElement === world) document.exitPointerLock();

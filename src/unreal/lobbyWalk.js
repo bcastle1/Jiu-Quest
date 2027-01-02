@@ -32,12 +32,20 @@ export function stepLobby(p, input, seconds) {
     }
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
     const speed = (p.forward < 0 ? 170 : 218) * dt;
-    let x = clamp(p.x + (s * p.forward + c * p.right) * speed, -765, 765);
-    let z = clamp(p.z + (s * p.right - c * p.forward) * speed, -715, 715);
+    const toX = p.x + (s * p.forward + c * p.right) * speed;
+    const toZ = p.z + (s * p.right - c * p.forward) * speed;
+    let x = clamp(toX, -765, 765);
+    let z = clamp(toZ, -715, 715);
     // The counter and staff area behind it are solid. Slide along an edge.
     if (Math.abs(x) < 294 && z < -486) {
       if (p.z >= -486) z = -486;
       else x = Math.sign(p.x) * 294;
+    }
+    if (x !== toX || z !== toZ) {
+      // Plant the feet at contact and retain only the motion along the edge.
+      const vx = (x - p.x) / speed, vz = (z - p.z) / speed;
+      p.forward = s * vx - c * vz;
+      p.right = c * vx + s * vz;
     }
     p.phase = (p.phase + Math.hypot(x - p.x, z - p.z) * tau / 125) % tau;
     p.x = x;
@@ -52,6 +60,11 @@ export function atDesk(p) {
   return Math.hypot(p.x, p.z + 559) < 225;
 }
 
+export function facingScreen(p) {
+  const distance = Math.hypot(838 - p.x, p.z);
+  return distance < 420 && ((838 - p.x) * Math.sin(p.yaw) + p.z * Math.cos(p.yaw)) / distance > .72;
+}
+
 // The same camera is used by WebGL and Unreal. Keep the boom inside the
 // walls and above the counter even when the player backs into a corner.
 export function lobbyView(p, aspect) {
@@ -59,7 +72,7 @@ export function lobbyView(p, aspect) {
   const reach = (origin, delta, limit) => (limit - Math.sign(delta) * origin) / Math.max(.0001, Math.abs(delta));
   const distance = Math.min(338, reach(p.x, dx, 821), reach(p.z, dz, 768));
   const lift = p.y * .44;
-  const eyeY = Math.max(190, 138 + Math.tan(p.pitch) * distance) + lift;
+  const eyeY = Math.max(190, 138 + Math.tan(p.pitch) * distance) + lift + Math.max(0, 146 - distance) * .8;
   const focus = Math.max(0, 338 - distance) * .23;
   const verticalFov = (aspect < .9 ? 64 : 55) + (338 - distance) * .096;
   const hfov = Math.atan(Math.tan(verticalFov * Math.PI / 360) * aspect) * 360 / Math.PI;
@@ -81,5 +94,15 @@ export function lobbyView(p, aspect) {
   const facing = (dx * (p.x - 838) + dz * p.z) / dist;
   const watching = blend(clamp((facing - .55) / .4, 0, 1)) * blend(clamp((940 - dist) / 780, 0, 1));
   aim[1] += watching * 96;
+  // Ease into a straight-on view as the player approaches the screen.
+  // Back up farther in portrait so the points and last update stay in frame.
+  const reading = blend(clamp((390 - dist) / 240, 0, 1)) * blend(clamp((facing - .55) / .4, 0, 1));
+  const span = clamp(224 / Math.tan(hfov * Math.PI / 360) + 60, 515, 1350);
+  eye[0] += (838 - span - eye[0]) * reading;
+  eye[1] += (311 + lift - eye[1]) * reading;
+  eye[2] *= 1 - reading;
+  aim[0] += (838 - aim[0]) * reading;
+  aim[1] += (251 + lift - aim[1]) * reading;
+  aim[2] *= 1 - reading;
   return { eye, aim, verticalFov, hfov };
 }

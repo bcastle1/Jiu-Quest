@@ -1,6 +1,6 @@
 // node unreal/ArmbarWeb/Tools/stage_lobby.mjs <lobby Shipping archive>/Wasm
-// The two 5.9 builds share the reviewed web helpers and gzip cache worker.
-// A separate worker scope keeps each project's file cache independent.
+// Copy the reviewed 5.9 helpers and gzip cache worker into the release.
+// Later technique builds must not change the lobby at runtime.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -57,7 +57,7 @@ emit('wasm-cache.json', JSON.stringify(files, null, 2) + '\n');
 for (const name of ['NOTICES.txt', 'wasm-manifest.json', 'wasm-tiers.json']) emit(name, read(name));
 const bytes = files.reduce((sum, file) => sum + (file.br || file.size), 0);
 emit('size.json', JSON.stringify({ bytes }) + '\n');
-emit('sw.js', "importScripts('/armbar/sw.js');\n");
+emit('sw.js', readFileSync(join(root, 'armbar', 'sw.js')));
 
 // On a first visit the frame inherits /lobby/isolate.js. Wait for the
 // engine cache to take control before attempting to read compressed files.
@@ -104,7 +104,7 @@ for (const [from, to] of [
 for (const name of ['strings', 'profile', 'harness', 'gate', 'compat', 'prewarm']) {
   const file = 'wasm-' + name + '.js';
   assert.equal(await minify(read(file)), readFileSync(join(root, 'armbar', file), 'utf8'), 'Unreal web helper changed: ' + file);
-  html = change(html, 'src="' + file + '"', 'src="/armbar/' + file + '"');
+  emit(file, readFileSync(join(root, 'armbar', file)));
 }
 for (const [tag, script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
   html = change(html, tag, '<script>' + await minify(script) + '</script>');
