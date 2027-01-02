@@ -215,8 +215,8 @@ body:has(dialog.hall[open]) { overflow: hidden; }
 .hall-rankline > strong { white-space: nowrap; }
 .hall-name i { color: #70e8a1; height: .4em; width: .4em; }
 .hall-no-ranks { display: grid; justify-content: center; align-content: center; min-height: 9em; }
-.hall-belt { font-size: .8em; display: flex; align-items: center; gap: .4em; }
-.hall-belt i { width: 1.2em; height: .55em; border: 1px solid #fff5; }
+.hall-rankline .leaderboard-rank { font-size: .76em; line-height: 1.12; gap: .35em; }
+.hall-rankline .leaderboard-belt { width: 2.45em; min-width: 34px; height: .65em; border: 1px solid #fff5; }
 .hall-rankline > :nth-child(4), .hall-rankline > :nth-child(5) { text-align: center; }
 .hall-rankline > :last-child { text-align: right; color: var(--gold-strong); }
 .hall-columns { color: #96b3c9; font-size: .76em; text-transform: uppercase; letter-spacing: .05em; height: 53px; }

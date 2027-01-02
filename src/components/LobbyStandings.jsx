@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Maximize2, RefreshCw, Trophy, X } from 'lucide-react';
-import { beltColors, beltLabels } from '../data/curriculum.js';
+import CurrentRank from './CurrentRank.jsx';
 import { formatWinRate } from '../matchRecord.js';
 import { displayStanding, useStandings } from './Leaderboard.jsx';
 
@@ -14,14 +14,14 @@ function Rows({ leaders, full, error }) {
       <span>#</span><span>Fighter</span><span>Belt</span><span>Academy</span><span>Tournament</span><span>Points</span>
     </span>
     {leaders.slice(0, full ? leaders.length : 5).map(row => {
-      const { place, primaryName, character, online, belt, score, records } = displayStanding(row);
+      const { place, primaryName, character, online, belt, stripes, score, records } = displayStanding(row);
       return <span className="hall-rankline" data-place={place} key={place}>
         <strong>{place}</strong>
         <span className="hall-name"><bdi>{primaryName}</bdi>
           {!error && online && <i aria-label="Online" role="img" />}
           {character && character !== primaryName && <small><bdi>{character}</bdi></small>}
         </span>
-        <span className="hall-belt"><i style={{ background: beltColors[belt] }} />{beltLabels[belt]}</span>
+        <CurrentRank belt={belt} stripes={stripes} compact />
         <span>{record(records?.academy)}</span><span>{record(records?.tournament)}</span>
         <strong>{number(score)}</strong>
       </span>;

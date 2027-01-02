@@ -53,7 +53,8 @@ async function intercept(context, origin, signedIn) {
         if (operation === 'enter') seat = 'test-seat';
         if (operation === 'join') joined = true;
         const lobby = seat ? [{ seat, fighterId: fighter.id, character: fighter.name, status: 'waiting' }] : [];
-        if (seat && !joined) lobby.push({ seat: 'opponent-seat', character: 'Robin', status: 'open' });
+        if (seat && !joined) lobby.push({ seat: 'opponent-seat', character: 'Robin', status: 'open',
+          belt: 'blue', stripes: 1, wins: 2, losses: 1, score: 1840 });
         return respond({ now: Date.now(), seat, lobby, match: null });
       }
       if (action === 'presence') return respond({ players: [], guests: 0 });
@@ -208,6 +209,7 @@ async function check(browser, mobile) {
     if (signedIn) {
       await press(button('Enter lobby', desk));
       await button('Open match', desk).waitFor();
+      await desk.getByText('1,840 skill points').waitFor();
       const join = button('Join match with Robin', desk);
       await press(join);
       await join.waitFor({ state: 'hidden' });
