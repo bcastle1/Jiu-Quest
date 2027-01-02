@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronRight, ListOrdered, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
+import { ChevronRight, ListOrdered, RefreshCw, Trophy, X } from 'lucide-react';
 import CurrentRank from './CurrentRank.jsx';
 import { leaderboardSize, leaderboardUsernameLimit, storedFighterLimit, tournamentBonuses, tournamentPoints } from '../leaderboardWeights.js';
 import { maxRivalDifficulty, minRivalDifficulty, rivalLossStep, rivalWinCredit } from '../rivalDifficulty.js';
 import { accountRequest } from '../playerApi.js';
 import { formatWinRate, leaderboardRecords } from '../matchRecord.js';
 import { presenceUpdated } from '../useOnlinePlayers.js';
-import { athleteHeadPicture } from '../unreal/athleteHeads.js';
-import { shavedCrownFace } from '../unreal/shavedCrown.js';
-import UnrealAthlete from './UnrealAthlete.jsx';
+import FighterFace from './FighterFace.jsx';
 import FighterProfileDialog from './FighterProfileDialog.jsx';
 import './Leaderboard.css';
 
@@ -30,32 +28,6 @@ function displayStanding(row) {
     secondaryName: secondaryName === primaryName ? null : secondaryName,
     scoreName: username && username !== fighter ? `${username} (${fighter})` : fighter,
   };
-}
-
-function FighterFace({ portrait }) {
-  const frame = useRef(null);
-  const [nearby, setNearby] = useState(false);
-  const picture = portrait && athleteHeadPicture(portrait);
-  const preset = picture && !picture.head && !picture.hair && !portrait.athleteSkinTone
-    && !portrait.athleteFacialHair && !shavedCrownFace(picture.key) && picture.base;
-  // A native face needs just the studio base. Defer the extra custom layers
-  // until the player scrolls near this row.
-  useEffect(() => {
-    if (!portrait || preset || nearby) return;
-    if (!window.IntersectionObserver) return setNearby(true);
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) setNearby(true);
-    }, { rootMargin: '200px' });
-    observer.observe(frame.current);
-    return () => observer.disconnect();
-  }, [portrait, preset, nearby]);
-  return (
-    <span ref={frame} className="mini-portrait leaderboard-face" aria-hidden="true">
-      <UserRound size={22} />
-      {preset ? <img src={preset} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />
-        : nearby && <UnrealAthlete fighter={portrait} />}
-    </span>
-  );
 }
 
 const scoreGroups = counts => [
