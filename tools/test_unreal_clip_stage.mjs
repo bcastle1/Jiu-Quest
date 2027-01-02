@@ -308,9 +308,14 @@ try {
   assert.equal(await stage().count(), 0, 'a settled exchange shows the settled position, not the stance clip');
   assert.equal(await page.locator('.mat-window .unreal-clip-stage[data-kind="technique"]').count(), 0, '?engine=snapshot turns technique clips off');
   assert.equal(await page.locator('.mat-window .grappling-snapshot-stage').count(), 1);
-  // Every fresh match begins with the standing sequence.
+  // Reload keeps the settled picture until the player ends the match.
+  const destination = await page.locator('.arena-outcome').getAttribute('data-end-position');
   await page.reload();
-  await nav('Arena');
+  assert.equal(await page.locator('.arena-outcome').getAttribute('data-end-position'), destination);
+  await page.locator('.mat-window .grappling-snapshot-stage').waitFor();
+  assert.equal(await greeting.count(), 0, 'a resumed match skips the greeting');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'End match', exact: true }).click();
   await stage().waitFor();
   assert.equal(await page.locator('.combat-actions').getByRole('button').count(), 1);
   await page.getByRole('button', { name: 'START', exact: true }).click();
