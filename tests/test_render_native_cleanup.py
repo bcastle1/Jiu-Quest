@@ -68,6 +68,23 @@ class NativeCleanupTest(unittest.TestCase):
             src.unlink()
             self.assertIsNone(cleanup.verified_source(self.project))
 
+    def test_unrelated_fast_forward_requires_both_project_and_hook_to_match(self):
+        first, last = "a" * 40, "b" * 40
+        hook = b"100644 blob " + b"c" * 40 + b"\ttools/prepare_output_storage.ps1\0"
+        project = b"040000 tree " + b"d" * 40 + b"\tunreal/ArmbarWeb\0"
+        tree = hook + project
+        for new, allowed in [(tree, True), (project, False), (hook, False),
+                             (tree.replace(b"c" * 40, b"e" * 40), False),
+                             (tree.replace(b"d" * 40, b"e" * 40), False)]:
+            with patch.object(cleanup.storage, "_git", side_effect=[b"", tree, new]) as git:
+                self.assertEqual(cleanup.same_build_inputs(first, last), allowed)
+                self.assertEqual(git.call_args_list[0].args, ("merge-base", "--is-ancestor", first, last))
+                self.assertEqual(git.call_args_list[1].args[2], first)
+                self.assertEqual(git.call_args_list[2].args[2], last)
+        with patch.object(cleanup.storage, "_git", side_effect=subprocess.CalledProcessError(1, "git")):
+            self.assertFalse(cleanup.same_build_inputs(first, last))
+        self.assertFalse(cleanup.same_build_inputs(first, None))
+
     def test_unavailable_github_disables_observer(self):
         with patch.object(cleanup.storage, "github_main", return_value=None), self.assertRaises(ValueError):
             cleanup.Build(self.project, [cleanup.EDITOR])

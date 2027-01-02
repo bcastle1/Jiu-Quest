@@ -81,8 +81,10 @@ def _sources(project, key):
         for ext in (".pch", ".obj"):
             pairs[stem.with_suffix(".h" + ext)] = stem.with_suffix(".cpp")
     else:
-        stem = base / "ArmbarWeb/Shipping/Engine/SharedPCH.Engine.Project.ValApi.ValExpApi.Cpp20.h"
-        pairs[stem.with_suffix(".h.gch")] = stem
+        for header in ("Engine/SharedPCH.Engine.Project.ValApi.ValExpApi.Cpp20.h",
+                       "Core/SharedPCH.Core.Cpp20.h"):
+            stem = base / "ArmbarWeb/Shipping" / header
+            pairs[stem.with_suffix(".h.gch")] = stem
     return pairs
 
 
