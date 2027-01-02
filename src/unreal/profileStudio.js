@@ -204,7 +204,7 @@ function paintHair(ctx, brush, set, look, shot) {
   let first = 3;
   while (first < data.length && data[first] < 24) first += 4;
   shadeProfileHair(data, knots, look.color);
-  matchPortraitShine(data, width, look.shine, look.scores);
+  matchPortraitShine(data, width, look.shine, look.scores, look.hair);
   brush.putImageData(image, 0, 0);
   fitHair(ctx, brush.canvas, crowns[source][shot.name], crowns[look.id][shot.name],
     Math.floor(first / (width * 4)), shot.pitch);

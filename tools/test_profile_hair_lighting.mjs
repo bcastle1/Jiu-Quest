@@ -25,6 +25,34 @@ function measure(data, width, column, row) {
   return [.03, .5, .97].map(q => bins.findIndex(n => n > q * (bins[255] - 1)));
 }
 
+// A solid slice of scalp or a missing braid can pass the tone checks.
+// Inspect the alpha that actually reaches the zoomed portrait.
+function checkCoverage(data, width, column, row, style, pitch, angle) {
+  const label = `${style} at ${pitch}°, ${angle}°`;
+  let visible = 0, partial = 0, separated = 0;
+  for (let y = 0; y < 448; y++) {
+    let last = -1, gaps = 0;
+    const start = ((row * 448 + y) * width + column * 416) * 4;
+    for (let x = 0; x < 416; x++) {
+      const alpha = data[start + x * 4 + 3];
+      if (alpha > 32) {
+        visible++;
+        if (alpha < 224) partial++;
+      }
+      if (alpha > 160) {
+        if (last >= 0 && x - last > 5) gaps++;
+        last = x;
+      }
+    }
+    if (gaps >= 7) separated++;
+  }
+  if (style === 'brush-cut') {
+    assert.ok(partial > .4 * visible && partial < .9 * visible, label + ' lost the taper');
+  } else {
+    assert.ok(separated >= 30, label + ' merged the hanging braids');
+  }
+}
+
 let views = 0;
 for (const [style, { knots }] of Object.entries(tones)) {
   for (const pitch of [0, -8, 10, 20, 30]) {
@@ -41,6 +69,10 @@ for (const [style, { knots }] of Object.entries(tones)) {
         // Grey makes both crushed shadows and white clipping easy to measure.
         shadeProfileHair(pixels, knots, 'grey');
         previous = name;
+      }
+      if ((style === 'brush-cut' && [90, 270, 285].includes(angle)) ||
+          (style === 'twisted-braids' && !pitch && angle === 225)) {
+        checkCoverage(pixels, width, column, row, style, pitch, angle);
       }
       const values = measure(pixels, width, column, row);
       for (let i = 0; i < values.length; i++) error[i] += Math.abs(values[i] - reference[i]);
