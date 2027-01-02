@@ -336,15 +336,17 @@ const advanced = [
   },
 ];
 
-// Use the guide's scissors-choke text on the animated escape. Its ID still
-// owns the film, starting positions, scoring and saved reps.
-const scissorsChoke = blueBeltGuide.techniques[blueBeltMetadata.findIndex(([id]) => id === 'headlock-scissors-choke')];
-const guide = blueBeltGuide.techniques.map((source, index) => {
+// The source guide has two headlock entries. Publish only the animated one,
+// using the other entry's wording without shifting the guide's metadata.
+const scissorsIndex = blueBeltMetadata.findIndex(([id]) => id === 'headlock-scissors-choke');
+const scissorsChoke = blueBeltGuide.techniques[scissorsIndex];
+const guide = blueBeltGuide.techniques.flatMap((source, index) => {
+  if (index === scissorsIndex) return [];
   const metadata = blueBeltMetadata[index];
   const lesson = metadata[0] === 'headlock-escape-2'
     ? { ...source, name: scissorsChoke.name, stepDetails: scissorsChoke.stepDetails }
     : source;
-  return scoredTechnique(lesson, metadata);
+  return [scoredTechnique(lesson, metadata)];
 });
 const knownIds = new Set([...starterMoves, ...guide, ...advanced].map(move => move.id));
 

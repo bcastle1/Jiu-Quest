@@ -22,20 +22,26 @@ test('approved Word guide retains all 36 techniques and 141 source steps with ex
   // Independently compared to the source DOCX. This pins wording, paragraph
   // boundaries, labels, whitespace, and per-character emphasis together.
   assert.equal(createHash('sha256').update(JSON.stringify(blueBeltGuide.techniques)).digest('hex'), '2295538eacaf35296a9af56d62a77b2438e10ae87ec88a9e36a6bcb17aa96ebc');
-  const original = blueBeltMetadata.map(([id]) => move(id));
-  assert.equal(original.length, 36);
-  assert.equal(original.reduce((count, technique) => count + technique.steps.length, 0), 141);
-  const expected = [...blueBeltGuide.techniques];
-  const escapeIndex = original.findIndex(technique => technique.id === 'headlock-escape-2');
-  const choke = expected[original.findIndex(technique => technique.id === 'headlock-scissors-choke')];
-  expected[escapeIndex] = { ...expected[escapeIndex], name: choke.name, stepDetails: choke.stepDetails };
-  assert.deepEqual(original.map(({ name, scenario, stepDetails }) => ({ name, scenario, stepDetails })), expected);
+  assert.equal(blueBeltGuide.techniques.length, 36);
+  assert.equal(blueBeltGuide.techniques.reduce((count, technique) => count + technique.stepDetails.length, 0), 141);
+  for (const [index, [id]] of blueBeltMetadata.entries()) {
+    if (id === 'headlock-scissors-choke') continue;
+    const { name, scenario, stepDetails } = move(id);
+    const source = blueBeltGuide.techniques[index];
+    if (id === 'headlock-escape-2') {
+      assert.equal(scenario, source.scenario);
+      continue;
+    }
+    assert.deepEqual({ name, scenario, stepDetails }, source, id);
+  }
 });
 
 test('the animated headlock escape uses the four bold scissors choke steps and keeps its film and progress', () => {
   const lesson = move('headlock-escape-2');
-  const choke = move('headlock-scissors-choke');
+  const retired = 'headlock-scissors-choke';
   assert.equal(lesson.name, 'Headlock Escape with Scissors Choke');
+  assert.deepEqual(allMoves.filter(item => item.name === lesson.name), [lesson]);
+  assert.equal(allMoves.some(item => item.id === retired), false);
   assert.deepEqual(lesson.steps, [
     'Turn sideways, tuck your inside elbow in, and grab your wrist to create a frame against opponents throat.',
     'Shift your hips and body away from the opponent by planting your foot and pushing off.',
@@ -44,25 +50,25 @@ test('the animated headlock escape uses the four bold scissors choke steps and k
   ]);
   assert.deepEqual(lesson.stepDetails.map(step => step.runs), lesson.steps.map(text => [{ text, bold: true }]));
   assert.equal(hasRotoEdgeAnimation(lesson), true);
-  assert.equal(hasRotoEdgeAnimation(choke), false);
   assert.equal(pairedStudies.find(row => row.slug === lesson.id).title, lesson.name);
   assert.equal(lesson.category, 'submission');
   assert.equal(lesson.isSubmission, true);
   assert.equal(lesson.phase, 'Finish');
   assert.deepEqual(lesson.starts, ['headlock', 'side-bottom']);
   assert.equal(lesson.endsIn, 'headlock');
-  const fighter = createFighter({ progress: { [lesson.id]: 8, [choke.id]: 2 }, watchedTechniques: [lesson.id] });
+  const fighter = createFighter({ progress: { [lesson.id]: 8, [retired]: 2 }, watchedTechniques: [lesson.id] });
   assert.equal(fighter.progress[lesson.id], 8);
-  assert.equal(fighter.progress[choke.id], 2);
+  assert.equal(fighter.progress[retired], 2, 'legacy history is preserved without counting it twice');
+  assert.deepEqual(getTrainingTotals(fighter), { attempts: 8, learned: 1, mastered: 0 });
   assert.ok(fighter.watchedTechniques.includes(lesson.id));
 });
 
-test('the blue-belt curriculum combines every guide lesson and authored blue study exactly once', () => {
+test('the blue-belt curriculum lists each active lesson and authored blue study once', () => {
   const extra = pairedStudies.filter(row => row.technique && (row.technique.belt ?? 'blue') === 'blue');
-  assert.equal(blue.length, 36 + extra.length);
+  assert.equal(blue.length, 35 + extra.length);
   assert.equal(beltMoveCount('blue'), blue.length);
   assert.equal(blue.reduce((count, technique) => count + technique.steps.length, 0),
-    141 + extra.reduce((count, row) => count + row.technique.steps.length, 0));
+    137 + extra.reduce((count, row) => count + row.technique.steps.length, 0));
   assert.equal(new Set(allMoves.map((technique) => technique.id)).size, allMoves.length);
   for (const technique of blue) {
     assert.doesNotMatch(JSON.stringify(technique), /Lesson\s*\d|BBQD/i);
@@ -133,7 +139,7 @@ test('source variations and irregular numbering are retained without lesson labe
   assert.match(move('take-back-guard-final-getup').name, /\(Step 2: Final Getup\)/);
   assert.match(move('standing-headlock-defense').steps[0], /\[confirm arm wording\]/);
   assert.match(move('take-back-guard-final-getup').steps[1], /tucking tucking/);
-  assert.equal(move('headlock-scissors-choke').scenario, '');
+  assert.equal(move('headlock-escape-2').scenario, 'When opponent has you in headlock on the ground.');
 });
 
 test('safe rich text renders the original emphasis for learning and shuffled sequences', () => {
@@ -188,7 +194,7 @@ test('headlocks, rear clinch, guard-side and standing-over-guard keep inverse ro
   }
   assert.equal(getArenaSnapshot('standing-headlock').key, 'standing');
   assert.equal(isArenaCounterApplicable(move('standing-headlock-defense'), 'headlock', move('protect-position')), false);
-  assert.equal(move('headlock-scissors-choke').starts.includes('standing-headlock'), false);
+  assert.equal(move('headlock-escape-2').starts.includes('standing-headlock'), false);
   assert.equal(isArenaCounterApplicable(move('guillotine-defense'), 'guard-top', move('guillotine-choke')), false);
 });
 

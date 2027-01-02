@@ -38,8 +38,7 @@ test('every finisher has a recording for every roster name and both fallback rol
       }
     }
   }
-  const distinct = submissions.filter(move => move.id !== 'headlock-escape-2');
-  assert.equal(recordings.size, (roster.length + 2) * distinct.length);
+  assert.equal(recordings.size, (roster.length + 2) * submissions.length);
 });
 
 test('a renamed fighter or rival gets their own spoken call without putting typed names into URLs', () => {

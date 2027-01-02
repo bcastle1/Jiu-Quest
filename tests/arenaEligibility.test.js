@@ -51,7 +51,7 @@ const roles = [
   ['back-defending', 'back-control', []],
   ['turtle-top', 'turtle-bottom', ['brown-crucifix']],
   ['turtle-bottom', 'turtle-top', []],
-  ['headlock', 'headlock-top', ['headlock-scissors-choke', 'headlock-escape-2']],
+  ['headlock', 'headlock-top', ['headlock-escape-2']],
   ['headlock-top', 'headlock', []],
   ['scramble', 'scramble', ['purple-darce']],
 ];

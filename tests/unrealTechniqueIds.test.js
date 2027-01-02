@@ -26,7 +26,7 @@ const CLIP_IDS = Object.freeze([
   // Blue belt.
   'trap_roll_escape', 'trap_roll_punch_block', 'americana_armlock', 'take_the_back_mount', 'rear_naked_choke', 'leg_hook_takedown',
   'establish_clinch', 'straight_armlock_mount', 'triangle_choke', 'elevator_sweep', 'elbow_escape_mount', 'elbow_escape_fish_hook',
-  'elbow_escape_heel_drag', 'side_mount_to_full_mount', 'body_fold_takedown', 'double_leg', 'headlock_scissors_choke', 'straight_armlock_guard',
+  'elbow_escape_heel_drag', 'side_mount_to_full_mount', 'body_fold_takedown', 'double_leg', 'straight_armlock_guard',
   'double_ankle_sweep', 'pull_guard', 'headlock_escape_2', 'guillotine_choke', 'kimura_guard', 'standing_headlock_defense',
   'blocking_standing_punch_from_ground', 'hook_sweep', 'rear_takedown', 'haymaker_defense', 'take_back_guard_head_arm', 'take_back_guard_final_getup',
   'guillotine_defense', 'elbow_escape_side', 'standing_armlock', 'twisting_arm_control', 'take_back_modified_mount', 'armbar_twisting_control', 'hip_toss',

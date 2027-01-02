@@ -63,7 +63,7 @@ const finishes = new Map([
   ['arena-collar-choke', 'a cross collar choke'],
 ]);
 
-// Both lessons use the same spoken scissors choke, with separate saved IDs.
+// The animated lesson uses the original scissors choke recordings.
 const commentaryId = id => id === 'headlock-escape-2' ? 'headlock-scissors-choke' : id;
 
 export function victoryCall({ name, side, moveId, technique }) {
