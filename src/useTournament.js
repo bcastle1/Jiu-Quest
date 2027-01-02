@@ -42,7 +42,8 @@ export function useTournament({ token, queue }, fighterId, shared) {
       setData(response);
       setError('');
       const game = response.match;
-      const delay = game && !game.finished ? Math.min(1000, Math.max(100, game.deadline - response.now))
+      const delay = game?.paused ? 1000
+        : game && !game.finished ? Math.min(1000, Math.max(100, game.deadline - response.now))
         : response.lobby.some(row => row.seat === response.seat && row.status === 'open') ? 1100 : 3000;
       nextCheck.current = received + delay;
       return true;
@@ -89,9 +90,14 @@ export function useTournament({ token, queue }, fighterId, shared) {
     return () => clearInterval(timer);
   }, [playing]);
 
+  // If our own connection stalls, show the same reconnect window locally.
+  // Only the server decides whether an absence has actually expired.
+  const away = playing && now - data.now > 6000;
   return {
-    data: data && { ...data, lobby: data.lobby.map(row => row.seat === data.seat
-      ? { ...row, selected: row.fighterId === fighterId } : row) },
+    data: data && { ...data,
+      match: away ? { ...match, paused: true, away: true, disconnectAt: data.now + 120000 } : match,
+      lobby: data.lobby.map(row => row.seat === data.seat
+        ? { ...row, selected: row.fighterId === fighterId } : row) },
     now, busy, error, refresh, seconds: shared.tournamentSeconds ?? defaultTournamentSeconds,
     // Bind actions to the round the player actually saw, even if a poll
     // reaches the browser at the exact moment they press Submit.

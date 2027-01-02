@@ -77,6 +77,7 @@
 .tournament-points svg, .tournament-rules svg { color: var(--gold); }
 .tournament-points strong { margin-left: .2rem; font: 700 1.25rem/1.2 var(--display); color: var(--text); }
 .tournament-points span:nth-child(2) strong { color: var(--green); }
+.tournament-points .tournament-penalty strong { color: #ff858e; }
 .tournament-roster { display: flex; flex-direction: column; min-width: 0; }
 .app-shell.jq-game .tournament-lobby :is(.tournament-roster, .tournament-rules) { padding: clamp(.85rem, 1.5vw, 1.3rem); }
 .tournament-roster .section-heading { margin: 0; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
@@ -194,7 +195,19 @@
   .tournament-seat > button { padding-inline: .6rem; }
   .tournament-clock { font-size: 1.05rem; gap: .25rem; }
   .app-shell.jq-game .combat-grid.tournament-match[data-phase="ordering"] .sequence-panel { grid-row: 2 / -1; }
-  .app-shell.jq-game .combat-grid.tournament-match .tournament-points { display: none; }
+  /* Leave room for a full row of technique buttons on short screens. */
+  .app-shell.jq-game .combat-grid.tournament-match[data-phase="selecting"]:not([data-expanded="true"]) {
+    min-height: 32rem;
+  }
+  .app-shell.jq-game .combat-grid.tournament-match .tournament-points {
+    display: flex;
+    justify-content: space-between;
+    gap: .15rem .4rem;
+    padding: .2rem .4rem;
+    font-size: .82rem;
+  }
+  .tournament-match .tournament-points span:first-child { display: none; }
+  .tournament-match .tournament-points strong { font-size: 1rem; margin-left: 0; }
   .app-shell.jq-game .combat-grid.tournament-match:has(.tournament-report) { height: auto; grid-template-rows: auto auto; }
   .app-shell.jq-game .combat-grid.tournament-match .tournament-report { gap: .65rem; padding: .65rem; }
   .app-shell.jq-game .combat-grid.tournament-match .arena-outcome { padding: .65rem; }

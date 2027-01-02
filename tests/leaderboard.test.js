@@ -63,6 +63,25 @@ test('Tournament results earn the published match and win rates once, plus their
   assert.deepEqual(statsFor({ ...gus, tournament: 50, lossTournament: 12 }), statsFor(gus));
 });
 
+test('Tournament penalties deduct a full loss at published rates without earning completion points', () => {
+  const [gus] = loadState().fighters;
+  const baseline = scoreCounts(statsFor(gus), weights, 0);
+  const penalty = { ...baseline, tournamentPenalty: 1 };
+  const custom = { ...weights, match: 10 };
+  assert.deepEqual(scoreCounts(penalty, weights, -33), penalty);
+  assert.deepEqual(scoreCounts(penalty, custom, -23), penalty);
+  assert.equal(scoreCounts(penalty, custom, 0), null, 'a negative score must stay negative');
+  assert.deepEqual(scoreCounts({ ...penalty, tournamentPenalty: 0 }, weights, 0), baseline);
+  const offset = { ...penalty, match: 1, lossTournament: 1 };
+  assert.deepEqual(scoreCounts(offset, custom, 0), offset);
+  const mixed = { ...penalty, match: 1, win: 1, tournament: 1, tournamentPenalty: 2 };
+  assert.deepEqual(scoreCounts(mixed, weights, 118 - 2 * 33), mixed);
+  for (const count of [-1, null, 1.5, '1', Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(scoreCounts({ ...penalty, tournamentPenalty: count }, weights, -33 * count), null);
+  }
+  assert.deepEqual(statsFor({ ...gus, tournamentPenalty: 99 }), statsFor(gus));
+});
+
 test('new and legacy rosters earn no leaderboard points from starter credits, even after renaming Gus', () => {
   const { fighters } = loadState();
   const [gus] = fighters;

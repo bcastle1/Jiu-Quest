@@ -53,6 +53,46 @@ test('Tournament requires a game session and accepts only the player actions', a
   }
 });
 
+test('only the penalized participant loses the exact value of a regular Tournament loss', async () => {
+  for (const loss of [23, 33]) {
+    const game = match(null, null, { finished: true, winner: 1, reason: 'completed' });
+    game.rules.points.loss = loss;
+    const actions = [];
+    const send = api((operation, fields) => {
+      actions.push({ operation, fields });
+      return status(game);
+    });
+    assert.equal((await send()).body.match.earned, loss);
+    for (const reason of ['forfeit', 'abandoned']) {
+      Object.assign(game, { reason, penalized: true, disconnected: reason === 'abandoned' });
+      const reply = await send({ operation: 'leave', matchId: id, penalized: false, earned: 100 });
+      assert.equal(reply.body.match.earned, -loss);
+      assert.equal(reply.body.match.disconnected, reason === 'abandoned');
+      assert.deepEqual(Object.keys(actions.at(-1).fields).sort(), ['hash', 'matchId']);
+      game.penalized = false;
+      assert.equal((await send({ penalized: true })).body.match.earned, 0);
+    }
+    Object.assign(game, { reason: 'draw', winner: null });
+    assert.equal((await send()).body.match.earned, 0);
+  }
+});
+
+test('an expired exchange clock cannot resolve or accept moves during the reconnect window', async () => {
+  const game = match(null, attempt('hip-toss'), { paused: true, disconnectAt: 120000 });
+  const calls = [];
+  const send = api(operation => {
+    calls.push(operation);
+    return status(game, 90000);
+  });
+  const { body } = await send();
+  assert.equal(body.match.paused, true);
+  assert.equal(body.match.disconnectAt, 120000);
+  assert.equal(body.match.opponentSubmitted, true);
+  assert.equal(body.match.earned, 0);
+  assert.equal((await send({ operation: 'submit', matchId: id, round: 1, ...attempt('basic-punch') })).status, 409);
+  assert.deepEqual(calls, ['status', 'status']);
+});
+
 test('join pins server timer and scoring while discarding client-provided rules and awards', async () => {
   for (const tournamentSeconds of [undefined, 0, 120, 12]) {
     let joined;

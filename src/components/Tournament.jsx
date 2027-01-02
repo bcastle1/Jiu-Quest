@@ -15,14 +15,16 @@ import UnrealAthlete from './UnrealAthlete.jsx';
 import './Tournament.css';
 
 const signedPoints = new Intl.NumberFormat('en-US', { signDisplay: 'exceptZero' }).format;
+const pointChange = value => `${signedPoints(value)} leaderboard ${Math.abs(value) === 1 ? 'point' : 'points'}`;
 const seatLabels = { waiting: 'Available', open: 'Open match', playing: 'Playing' };
 
-function Points({ points }) {
+function Points({ points, penaltiesEnabled = true }) {
   return (
     <div className="tournament-points">
       <span><Trophy size={16} aria-hidden="true" />Leaderboard points</span>
       <span>Win <strong>{signedPoints(points.win)}</strong></span>
       <span>Loss <strong>{signedPoints(points.loss)}</strong></span>
+      {penaltiesEnabled && <span className="tournament-penalty">Forfeit or disconnect <strong>{signedPoints(-points.loss)}</strong></span>}
     </div>
   );
 }
@@ -120,7 +122,8 @@ function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
         <div><Swords size={19} aria-hidden="true" /><h3>Up to 10 exchanges</h3>
           <p>Win by submission or win more exchanges after 10. Missing two turns in a row ends the match without points.</p></div>
         <div><Trophy size={19} aria-hidden="true" /><h3>Match results</h3>
-          <p>Leaving Tournament for 45 seconds can disconnect you. Draws, forfeits and disconnects award no points.</p></div>
+          <p>If you forfeit or leave an active match for more than two minutes, you lose {points.loss.toLocaleString('en-US')} points.
+            Your opponent’s score stays the same. Draws earn no points.</p></div>
       </section>
     </section>
   );
@@ -243,23 +246,40 @@ function Sequence({ selection, setSelection, submit, busy }) {
   );
 }
 
+function reportText(match, phase) {
+  const { result, finished, win, reason, earned, disconnected } = match;
+  if (finished) {
+    if (reason === 'forfeit' || disconnected) {
+      const action = reason === 'forfeit' ? 'forfeited' : 'disconnected';
+      if (match.penaltiesEnabled === false) return [win ? 'Your opponent forfeited' : 'You forfeited', 'No points awarded.'];
+      return earned < 0
+        ? [`You ${action}`, pointChange(earned)]
+        : [`Your opponent ${action}`, 'Your score stays the same.'];
+    }
+    if (reason === 'abandoned') return ['Match ended', 'No points awarded.'];
+    if (win === null) return ['Match drawn', 'Equal exchanges won. No points awarded.'];
+    return [win ? 'You won the match' : 'You lost the match', pointChange(earned)];
+  }
+  if (phase === 'paused') {
+    return match.away
+      ? ['Reconnecting…', 'Stay on this page. The match resumes automatically when you reconnect.']
+      : ['Waiting for your opponent', 'The match clock is paused. Play resumes automatically if your opponent returns before the countdown ends.'];
+  }
+  if (phase === 'ready') return ['Get ready', 'Choose a technique and submit before the clock runs out.'];
+  if (phase === 'waiting') {
+    return [match.submitted ? 'Move submitted' : 'Time’s up',
+      match.submitted && !match.opponentSubmitted ? 'Waiting for your opponent…' : 'Resolving this exchange…'];
+  }
+  return [result.win === null ? 'Exchange tied' : result.win ? 'You won the exchange' : 'Opponent won the exchange',
+    `Next exchange starts automatically from ${getArenaPositionLabel(match.position).toLowerCase()}.`];
+}
+
 function MatchReport({ match, phase, busy, run }) {
   const { result, finished, win, reason, opponent, earned } = match;
   const voided = reason === 'forfeit' || reason === 'abandoned';
-  const title = finished
-    ? voided ? 'Match ended' : win === null ? 'Match drawn' : win ? 'You won the match' : 'You lost the match'
-    : phase === 'ready' ? 'Get ready'
-    : phase === 'waiting' ? match.submitted ? 'Move submitted' : 'Time’s up'
-    : result.win === null ? 'Exchange tied' : result.win ? 'You won the exchange' : 'Opponent won the exchange';
-  const detail = finished
-    ? reason === 'forfeit' ? 'Match forfeited. No points awarded.'
-      : reason === 'abandoned' ? 'A player disconnected or missed two turns in a row. No points awarded.'
-      : win === null ? 'Equal exchanges won. No points awarded.'
-      : `${signedPoints(earned)} leaderboard ${Math.abs(earned) === 1 ? 'point' : 'points'}`
-    : phase === 'ready' ? 'Choose a technique and submit before the clock runs out.'
-    : phase === 'waiting' ? match.submitted && !match.opponentSubmitted ? 'Waiting for your opponent…' : 'Resolving this exchange…'
-    : `Next exchange starts automatically from ${getArenaPositionLabel(match.position).toLowerCase()}.`;
-  const outcome = finished ? (voided ? null : win) : phase === 'result' ? result.win : null;
+  const [title, detail] = reportText(match, phase);
+  const finalOutcome = voided ? (earned < 0 ? false : null) : win;
+  const outcome = finished ? finalOutcome : phase === 'result' ? result.win : null;
   return (
     <aside className="panel tournament-report" aria-label="Match status">
       <div className={`arena-outcome ${outcome == null ? 'is-tie' : outcome ? 'success' : 'is-opponent'}`} role="status">
@@ -286,11 +306,15 @@ function Match({ match, tournament }) {
   const [selection, setSelection] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const grid = useRef(null);
-  const paused = now < startsAt;
-  const phase = finished ? 'finished' : paused ? match.result ? 'result' : 'ready'
+  const beforeStart = now < startsAt;
+  const phase = finished ? 'finished' : match.paused ? 'paused' : beforeStart ? match.result ? 'result' : 'ready'
     : submitted || now >= deadline ? 'waiting' : selection?.round === round ? 'ordering' : 'selecting';
   const canPlay = phase === 'selecting' || phase === 'ordering';
-  const remaining = Math.max(0, Math.ceil(((paused ? startsAt : deadline) - now) / 1000));
+  const timerEnd = match.paused ? match.disconnectAt : beforeStart ? startsAt : deadline;
+  const remaining = Math.max(0, Math.ceil((timerEnd - now) / 1000));
+  const timerText = match.paused
+    ? `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
+    : `${beforeStart ? 'Starts in ' : ''}${remaining}s`;
   const review = phase === 'result' || (finished && (match.reason === 'completed' || match.reason === 'draw'));
   // A match can start from a request far down the lobby list.
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, []);
@@ -308,7 +332,11 @@ function Match({ match, tournament }) {
     setSelection({ round, move, order: shuffledOrder(move.steps) });
   };
   const forfeit = () => {
-    if (window.confirm('Forfeit this match? Neither player will receive points.')) run('leave');
+    const loss = match.points.loss.toLocaleString('en-US');
+    const warning = match.penaltiesEnabled === false
+      ? 'Neither player’s score will change.'
+      : `You’ll lose ${loss} leaderboard points. Your opponent’s score stays the same.`;
+    if (window.confirm(`Forfeit this match? ${warning}`)) run('leave');
   };
   const expandLabel = expanded ? 'Show match' : phase === 'ordering' ? 'Expand sequence' : 'Expand techniques';
   return <>
@@ -318,8 +346,9 @@ function Match({ match, tournament }) {
         <p>{finished ? 'Match result' : `Exchange ${round} of 10`}</p>
       </div>
       {!finished && <span className="arena-match-tools">
-        <span className="tournament-clock" data-urgent={!paused && remaining <= 5} role="timer" aria-live="off">
-          <Clock3 size={17} aria-hidden="true" />{paused && 'Starts in '}{remaining}s
+        <span className="tournament-clock" data-urgent={(match.paused || !beforeStart) && remaining <= 5} role="timer"
+          aria-label={match.paused ? 'Reconnect countdown' : undefined} aria-live="off">
+          <Clock3 size={17} aria-hidden="true" />{timerText}
         </span>
         {canPlay && <button type="button" className="ghost-button arena-expand" aria-label={expandLabel} title={expandLabel}
           aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
@@ -345,7 +374,7 @@ function Match({ match, tournament }) {
           <AthleteScore athlete={opponent} belt={opponent.belt} stripes={opponent.stripes} strikes={match.opponentStrikes} reverse />
         </div>
         <TournamentMat match={match} review={review} />
-        <Points points={match.points} />
+        <Points points={match.points} penaltiesEnabled={match.penaltiesEnabled} />
       </div>
       {phase === 'selecting' ? <Techniques key={round} match={match} choose={choose} busy={busy} />
         : phase === 'ordering' ? <Sequence selection={selection} setSelection={setSelection} submit={submit} busy={busy} />

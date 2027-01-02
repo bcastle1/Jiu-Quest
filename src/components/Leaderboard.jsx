@@ -12,7 +12,7 @@ import FighterProfileDialog from './FighterProfileDialog.jsx';
 import './Leaderboard.css';
 
 const number = new Intl.NumberFormat('en-US').format;
-const points = value => `${number(value)} ${value === 1 ? 'point' : 'points'}`;
+const points = value => `${number(value)} ${Math.abs(value) === 1 ? 'point' : 'points'}`;
 
 // The service only supplies a name where the player chose to share it.
 // Keep the fighter visible because one account can hold several places.
@@ -69,12 +69,13 @@ function CurrentRank({ belt, stripes }) {
 }
 
 const scoreGroups = counts => [
-  [counts.tournament || counts.lossTournament ? 'Matches' : 'Academy', {
+  [counts.tournament || counts.lossTournament || counts.tournamentPenalty ? 'Matches' : 'Academy', {
     match: 'Completed matches', win: 'All wins', traditional: 'Traditional wins',
     legendary: 'Legendary wins', rivalDifficulty: 'Rival bonus on wins',
     lossTraditional: 'Traditional losses', lossLegendary: 'Legendary losses', lossRival: 'Rival bonus on losses',
     ...(counts.tournament && { tournament: 'Tournament win bonus' }),
     ...(counts.lossTournament && { lossTournament: 'Tournament loss bonus' }),
+    ...(counts.tournamentPenalty && { tournamentPenalty: 'Tournament forfeits and disconnects' }),
   }],
   ['Rank', { stripe: 'Earned stripes', belt: 'Belt promotions' }],
   ['Training', { rep: 'Clean reps', learned: 'Techniques learned', mastered: 'Techniques mastered' }],
@@ -98,7 +99,7 @@ function ScoreBreakdown({ row, weights, onClose }) {
     if (!dialog.current.open) dialog.current.showModal();
   }, []);
   const { scoreName, place, portrait, counts, score } = row;
-  const rates = { ...weights, ...tournamentBonuses(weights) };
+  const rates = { ...weights, ...tournamentBonuses(weights), tournamentPenalty: -tournamentPoints(weights).loss };
   const amount = key => counts[key] * rates[key];
   return (
     <dialog ref={dialog} className="score-breakdown" aria-labelledby="score-title" onClose={onClose}
@@ -119,11 +120,11 @@ function ScoreBreakdown({ row, weights, onClose }) {
             <h3>{title}<span>{points(Object.keys(labels).reduce((sum, key) => sum + amount(key), 0))}</span></h3>
             <dl>
               {Object.entries(labels).map(([key, label]) => (
-                <div key={key} data-factor={key} className={amount(key) ? 'earned' : undefined}>
+                <div key={key} data-factor={key} className={amount(key) > 0 ? 'earned' : undefined}>
                   <dt>{label}</dt>
                   <dd>
                     <span className="score-math">{number(counts[key])} × {number(rates[key])}</span>
-                    <span className="score-value">{number(amount(key))}</span>
+                    <span className="score-value" style={amount(key) < 0 ? { color: 'var(--red)' } : undefined}>{number(amount(key))}</span>
                   </dd>
                 </div>
               ))}
@@ -131,7 +132,9 @@ function ScoreBreakdown({ row, weights, onClose }) {
           </div>
         ))}
         {(counts.tournament || counts.lossTournament) > 0 &&
-          <p>Tournament results count toward completed matches and all wins. The Tournament rows show the extra points.</p>}
+          <p>Completed Tournament matches and wins count toward the match totals. Tournament bonuses appear separately.</p>}
+        {counts.tournamentPenalty > 0 &&
+          <p>Each forfeit or disconnect costs the full point value of a Tournament loss. The match earns no completion points.</p>}
         <p>Rival bonuses count each level above {minRivalDifficulty} on a win and each full set of {rivalLossStep} levels
           above {minRivalDifficulty} on a loss. These bonuses stack with match and mode points.
           Techniques earn bonuses at 5 and 50 reps. Starter credits are excluded.</p>
@@ -273,7 +276,9 @@ function ScoringGuide({ weights: w, limit }) {
           <h3>Tournament</h3>
           <p>Against another player, a win earns <strong>{points(tournament.win)}</strong> and a loss earns
             <strong> {points(tournament.loss)}</strong>. Compared with a Legendary match against a difficulty {maxRivalDifficulty} rival,
-            you earn 5 more points for a win and 2 more for a loss. Draws and abandoned matches earn no points.</p>
+            you earn 5 more points for a win and 2 more for a loss.</p>
+          <p>If you forfeit or disconnect, you lose <strong>{points(tournament.loss)}</strong>. Staying away from Tournament
+            for more than two minutes counts as a disconnect. A draw leaves your score unchanged.</p>
         </div>
         <div>
           <h3>Rank</h3>
