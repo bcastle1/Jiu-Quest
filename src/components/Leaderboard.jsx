@@ -4,6 +4,7 @@ import { beltColors, beltLabels } from '../data/curriculum.js';
 import { leaderboardSize, leaderboardUsernameLimit, storedFighterLimit, tournamentBonuses, tournamentPoints } from '../leaderboardWeights.js';
 import { maxRivalDifficulty, minRivalDifficulty, rivalLossStep, rivalWinCredit } from '../rivalDifficulty.js';
 import { accountRequest } from '../playerApi.js';
+import { leaderboardRecords } from '../matchRecord.js';
 import { presenceUpdated } from '../useOnlinePlayers.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
 import { shavedCrownFace } from '../unreal/shavedCrown.js';
@@ -25,7 +26,7 @@ function displayStanding(row) {
   const primaryName = username || fighter;
   const secondaryName = username ? fighter : shared;
   return {
-    ...row, primaryName,
+    ...row, primaryName, records: leaderboardRecords(row),
     secondaryName: secondaryName === primaryName ? null : secondaryName,
     scoreName: username && username !== fighter ? `${username} (${fighter})` : fighter,
   };
@@ -161,9 +162,26 @@ function OnlineDot({ row }) {
     : null;
 }
 
+function ModeRecord({ mode, records, labeled = false }) {
+  const name = mode === 'academy' ? 'Academy' : 'Tournament';
+  const record = records?.[mode];
+  const won = record && number(record.wins);
+  const lost = record && number(record.losses);
+  const label = record
+    ? `${name}, ${won} ${record.wins === 1 ? 'win' : 'wins'}, ${lost} ${record.losses === 1 ? 'loss' : 'losses'}`
+    : `${name} record unavailable`;
+  return (
+    <span className="leaderboard-mode" data-mode={mode} role="img" aria-label={label} title={label}>
+      {labeled && <span className="leaderboard-mode-name">{name}</span>}
+      {record ? <span className="leaderboard-results">
+        <span>{won} W</span>{' '}<span>{lost} L</span>
+      </span> : '—'}
+    </span>
+  );
+}
+
 function Standing({ row, owned, onSelect, onProfile }) {
-  const { place, primaryName, secondaryName, portrait, belt, stripes, matches, wins } = row;
-  const losses = matches - wins;
+  const { place, primaryName, secondaryName, portrait, belt, stripes, matches, records } = row;
   return (
     <tr data-place={place} data-mine={Boolean(owned)} data-active={owned?.active}>
       <td><span className="leaderboard-place">{place ? number(place) : '—'}</span></td>
@@ -183,19 +201,21 @@ function Standing({ row, owned, onSelect, onProfile }) {
             </small>
           </span>
           <small className="leaderboard-record">
-            <span>{number(wins)} {wins === 1 ? 'win' : 'wins'}</span>
-            <span>{number(losses)} {losses === 1 ? 'loss' : 'losses'}</span>
-            <span>{number(matches)} total<span className="sr-only"> {matches === 1 ? 'match' : 'matches'}</span></span>
+            <ModeRecord mode="academy" records={records} labeled />
+            <ModeRecord mode="tournament" records={records} labeled />
           </small>
         </ProfileLink>
       </th>
       <td className="leaderboard-detail">
         <CurrentRank belt={belt} stripes={stripes} />
       </td>
-      <td className="leaderboard-detail">{number(wins)}</td>
-      <td className="leaderboard-detail">{number(losses)}</td>
-      <td className="leaderboard-detail">{number(matches)}</td>
-      <td><ScoreButton row={row} onSelect={onSelect} /></td>
+      <td className="leaderboard-detail"><ModeRecord mode="academy" records={records} /></td>
+      <td className="leaderboard-detail"><ModeRecord mode="tournament" records={records} /></td>
+      <td className="leaderboard-detail leaderboard-total">{number(matches)}</td>
+      <td>
+        <ScoreButton row={row} onSelect={onSelect} />
+        <small className="leaderboard-compact leaderboard-total">{number(matches)} {matches === 1 ? 'match' : 'matches'}</small>
+      </td>
     </tr>
   );
 }
@@ -208,8 +228,8 @@ function StandingsTable({ title, rows, owned, busy, onSelect, onProfile }) {
           <th scope="col" aria-label="Place">#</th>
           <th scope="col">Player / Fighter</th>
           <th scope="col" className="leaderboard-detail">Current rank</th>
-          <th scope="col" className="leaderboard-detail">Wins</th>
-          <th scope="col" className="leaderboard-detail">Losses</th>
+          <th scope="col" className="leaderboard-detail">Academy</th>
+          <th scope="col" className="leaderboard-detail">Tournament</th>
           <th scope="col" className="leaderboard-detail">Total matches</th>
           <th scope="col">Score</th>
         </tr>
@@ -419,6 +439,10 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
                 onClick={() => openProfile(self)}><bdi>{self.character}</bdi></button>
             : <strong><bdi>{self.character}</bdi></strong>} · {self.place ? '#' + number(self.place) : 'Unranked'} · <ScoreButton row={self} onSelect={inspect} inline /></p>
             : <p>Every fighter ranks separately.{!token && ' Log in to track your roster.'}</p>}
+          {self?.records && <div className="leaderboard-summary-record">
+            <ModeRecord mode="academy" records={self.records} labeled />
+            <ModeRecord mode="tournament" records={self.records} labeled />
+          </div>}
         </div>
         <button className="secondary-button" type="button" onClick={refresh} disabled={busy}
           aria-label="Refresh leaderboard" title="Refresh leaderboard">

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leaderboardStats, publicFighterProfile, scoreCounts, validRecord } from '../settings-service/leaderboard.js';
 import { defaultLeaderboardWeights as weights, tournamentPoints } from '../src/leaderboardWeights.js';
-import { matchRecord } from '../src/matchRecord.js';
+import { leaderboardRecords, matchRecord } from '../src/matchRecord.js';
 import { allMoves, moves } from '../src/data/curriculum.js';
 import { hasRotoEdgeAnimation } from '../src/data/rotoEdge.js';
 import { promotionChallenge } from '../src/beltProgress.js';
@@ -48,6 +48,33 @@ test('the selected fighter record adds one loss for each penalty without changin
   assert.deepEqual(matchRecord(fighter, roster), combined);
   assert.deepEqual(matchRecord(fighter), { matches: 5, wins: 2, losses: 3, tournament: { wins: 0, losses: 0 } });
   assert.equal(matchRecord(fighter, [{ fighterId: 'local', counts: { tournamentPenalty: 1 } }]).losses, 4);
+});
+
+test('leaderboard records split by mode and count every departure loss exactly once', () => {
+  const zero = { wins: 0, losses: 0 };
+  const cases = [
+    [zero, zero, 0],
+    [{ wins: 14, losses: 5 }, zero, 0],
+    [zero, { wins: 2, losses: 4 }, 4],
+    [zero, { wins: 0, losses: 1 }, 1],
+    [{ wins: 9, losses: 6 }, { wins: 4, losses: 3 }, 2],
+  ];
+  for (const [academy, tournament, penalties] of cases) {
+    const wins = academy.wins + tournament.wins;
+    const matches = wins + academy.losses + tournament.losses;
+    const counts = Object.freeze({ win: wins, match: matches - penalties,
+      ...(tournament.wins && { tournament: tournament.wins }),
+      ...(tournament.losses > penalties && { lossTournament: tournament.losses - penalties }),
+      ...(penalties && { tournamentPenalty: penalties }) });
+    assert.deepEqual(leaderboardRecords({ matches, wins, counts }), { academy, tournament });
+  }
+});
+
+test('missing or inconsistent breakdowns cannot be shown as zero or negative records', () => {
+  for (const counts of [null, {}, { win: 2, match: 3 }, { win: 1, match: 3, tournament: 2 },
+    { win: 1, match: 3, lossTournament: 3 }, { win: 1, match: 3, tournamentPenalty: 1 }]) {
+    assert.equal(leaderboardRecords({ matches: 3, wins: 1, counts }), null);
+  }
 });
 
 test('Tournament results earn the published match and win rates once, plus their own bonuses', () => {

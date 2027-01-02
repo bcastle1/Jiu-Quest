@@ -47,13 +47,13 @@
 .fighter-profile-body {
   display: grid;
   grid-template-columns: 40% minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  height: min(35rem, 68dvh);
+  grid-template-rows: auto auto minmax(7rem, 1fr);
+  height: clamp(28rem, 68dvh, 35rem);
   min-height: 0;
   overflow-y: auto;
 }
 .fighter-profile-dialog .profile-art.fighter-profile-figure {
-  grid-row: 1 / 3;
+  grid-row: 1 / -1;
   min-height: 0;
   border: none;
   border-right: 1px solid var(--line);
@@ -84,16 +84,35 @@
   background: var(--jq-rise);
   padding: .55rem .15rem;
 }
-.fighter-profile-stats dt { color: var(--muted); font-size: .91rem; }
-.fighter-profile-stats dd {
+.fighter-profile-dialog dt { color: var(--muted); font-size: .91rem; }
+.fighter-profile-dialog dd {
   margin: .12rem 0 0;
   font: 600 1.45rem / 1.1 var(--display);
   overflow-wrap: anywhere;
 }
-.fighter-profile-stats [data-stat="wins"] dd { color: var(--green); }
+.fighter-profile-dialog [data-stat$="wins" i] dd { color: var(--green); }
 .fighter-profile-stats [data-stat="mastered"] dd { color: var(--gold-strong); }
 .fighter-profile-stats [data-stat="cleanReps"] { grid-column: span 2; }
+.fighter-profile-records {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-block: .7rem;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+}
+.fighter-profile-records > div + div { border-left: 1px solid var(--line); }
+.fighter-profile-dialog .fighter-profile-records h3 {
+  margin: 0;
+  font: 600 1.15rem / 1.2 var(--display);
+  color: var(--gold);
+}
+.fighter-profile-records dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: .3rem 0 0;
+}
 .fighter-profile-skills {
+  grid-row: 3;
   padding: 1rem 1.15rem;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -135,7 +154,7 @@
   .fighter-profile-body {
     height: auto;
     grid-template-columns: 45% minmax(0, 1fr);
-    grid-template-rows: auto auto;
+    grid-template-rows: auto auto auto;
   }
   .fighter-profile-dialog .profile-art.fighter-profile-figure {
     grid-row: 1;
@@ -151,14 +170,15 @@
   }
   .fighter-profile-stats dl { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: .7rem; }
   .fighter-profile-stats dl > div { padding: .43rem .08rem; }
-  .fighter-profile-stats dt { font-size: .83rem; }
-  .fighter-profile-stats dd { font-size: 1.25rem; }
+  .fighter-profile-dialog dt { font-size: .83rem; }
+  .fighter-profile-dialog dd { font-size: 1.25rem; }
+  .fighter-profile-records { grid-column: 1 / -1; border-top: 1px solid var(--line-cool); }
   .fighter-profile-skills {
     grid-column: 1 / -1;
     padding: .9rem;
     overflow: visible;
-    border-top: 1px solid var(--line-cool);
   }
+  .fighter-profile-stats + .fighter-profile-skills { border-top: 1px solid var(--line-cool); }
 }
 
 /* In landscape the header can wrap. Size the whole fighter to the space
