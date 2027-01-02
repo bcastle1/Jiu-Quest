@@ -35,6 +35,13 @@ private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Athletes;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mat;
 
+    bool bLobby = false;
+    bool bLobbyLoaded = false;
+    TArray<FVector3f> LobbyPositions, LobbyNormals;
+    TArray<FVector> LobbyPoints, LobbyDirections;
+    void TickLobby();
+    bool LoadLobbyMesh(UProceduralMeshComponent& Mesh, int32 Part, int32 Vertices, int32 Indices);
+
     FArmbarClip Clip;
     FString Failure;
     float Frame = 0.f;

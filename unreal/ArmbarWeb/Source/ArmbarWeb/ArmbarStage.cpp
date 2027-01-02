@@ -117,6 +117,8 @@ void AArmbarStage::BuildFloor()
 void AArmbarStage::BeginPlay()
 {
     Super::BeginPlay();
+    bLobby = FParse::Param(FCommandLine::Get(), TEXT("JQLobby"));
+    if (bLobby) return;
     if (!Athletes->GetMaterial(0))
     {
         Failure = TEXT("The vertex color material was missing from the build.");
@@ -275,6 +277,11 @@ void AArmbarStage::ReadControls(APlayerController& Player, int32 Width, int32 He
 void AArmbarStage::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (bLobby)
+    {
+        TickLobby();
+        return;
+    }
     if (!Failure.IsEmpty() || !Clip.NumFrames) return;
 #if WITH_EDITOR
     static const bool bCapture = FParse::Param(FCommandLine::Get(), TEXT("JQCapture"));

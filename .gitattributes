@@ -12,3 +12,10 @@ public/armbar/**/*.pak binary
 public/armbar/**/*.ucas binary
 public/armbar/**/*.utoc binary
 public/armbar/**/*.ushaderbytecode binary
+public/lobby/engine/** -text whitespace=cr-at-eol linguist-generated=true
+public/lobby/engine/**/*.js binary
+public/lobby/engine/**/*.bin binary
+public/lobby/engine/**/*.pak binary
+public/lobby/engine/**/*.ucas binary
+public/lobby/engine/**/*.utoc binary
+public/lobby/engine/**/*.ushaderbytecode binary

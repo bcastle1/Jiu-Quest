@@ -7,11 +7,19 @@ import { standingMediaVersion } from "./tools/standing_media_version.mjs";
 import { unityModelPreload } from "./tools/unity_release.mjs";
 import { viteOutputStorage } from "./tools/output_storage.mjs";
 import { fileURLToPath } from "node:url";
+import { copyFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 
 // Pages records the same checkout and workflow run in release.json.
 const releaseMarker = {
   name: 'jiuquest-release',
   apply: 'build',
+  // The Unreal lobby needs a narrowly scoped isolation worker. Serve the
+  // same versioned app there so accounts and matchmaking stay in sync.
+  writeBundle({ dir }) {
+    mkdirSync(join(dir, 'lobby'), { recursive: true });
+    copyFileSync(join(dir, 'index.html'), join(dir, 'lobby/index.html'));
+  },
   transformIndexHtml() {
     const { VITE_JQ_BUILD: commit, GITHUB_RUN_ID: run } = process.env;
     if (commit && run) return [{ tag: 'meta', attrs: { name: 'jq-build', content: commit, 'data-run': run } }];

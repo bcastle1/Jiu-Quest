@@ -163,10 +163,10 @@ function pairedGeometry(blocks, { standing = false, stationary = false } = {}) {
 
 // Profile uses the same fitted head, skin, uniform and rank as the moving
 // fighter. Leave the sleeves in bind pose for a single static fitting.
-export async function loadProfileGeometry(look, signal) {
+export async function loadProfileGeometry(look, signal, keepStubble = false) {
   // Short stubble is already in the profile texture. Its separate triangles
   // are meant for motion and break into isolated flecks in a close-up.
-  const outfit = look.replace('.stubble.', '.none.');
+  const outfit = keepStubble ? look : look.replace('.stubble.', '.none.');
   const blocks = await Promise.all(parts(outfit, 0, false, { signal }));
   signal.throwIfAborted();
   const { geometry } = pairedGeometry(blocks, { stationary: true });
