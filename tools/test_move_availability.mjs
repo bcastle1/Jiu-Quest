@@ -35,7 +35,7 @@ let browser;
 
 const secondsField = (page, mode) => page.getByRole('spinbutton', { name: mode + ' seconds', exact: true });
 const defaultModeField = page => page.getByRole('combobox', { name: 'Default Arena mode', exact: true });
-const fighterLimitField = page => page.getByRole('spinbutton', { name: 'Maximum fighters per account in the top 25', exact: true });
+const fighterLimitField = page => page.getByRole('spinbutton', { name: 'Maximum fighters per account in the top 100', exact: true });
 const modeGroup = page => page.getByRole('group', { name: 'Arena mode', exact: true });
 const modeButton = (page, mode, seconds) => modeGroup(page).getByRole('button', { name: mode + ' ' + seconds + 's', exact: true });
 

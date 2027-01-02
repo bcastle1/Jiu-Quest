@@ -240,7 +240,7 @@ test('a published word blocks embedded usernames and fighters even if a player s
 
 test('the same player service applies additions and removals to old saves and cached standings', async () => {
   const snapshot = { blockedWords: ['spark'] };
-  const row = { name: 'Spark King', character: 'Blue Spark', score: 25, fighterId: fighter.id };
+  const row = { place: 1, name: 'Spark King', character: 'Blue Spark', score: 25, fighterId: fighter.id };
   const stored = { ...session, user: { ...user, username: row.name }, progress: { ...progress, fighters: [{ ...fighter, name: row.character }] } };
   const { send } = fixture({ session: stored, login: stored, [loginPath]: upstream,
     leaderboard: { leaders: [row], self: row, roster: [row] } }, {}, snapshot);
@@ -277,7 +277,7 @@ test('existing players can still log in, hide or replace blocked names without p
   const legacy = { ...session, user: { ...user, username: name, visibility: 'username' } };
   const responses = { login: legacy, lookup: { email }, [loginPath]: upstream, session: legacy,
     profile: { user: { ...legacy.user, visibility: 'hidden' } },
-    leaderboard: { leaders: [{ name }, { name: 'Erik Castle' }] } };
+    leaderboard: { leaders: [{ place: 1, name }, { place: 2, name: 'Erik Castle' }] } };
   const { send } = fixture(responses);
   const login = await send('login', { username: name, password });
   assert.equal(login.status, 200);
@@ -608,7 +608,7 @@ test('cloud saves reject offensive fighter names in every slot before writing sc
 test('cached standings and old account saves mask a flagged fighter without dropping its stats', async () => {
   const name = 'Guard Sh1t Pro';
   const stored = { ...session, user: { ...user, username: 'Guard Pass' }, progress: { ...progress, fighters: [{ ...fighter, name }] } };
-  const row = { name: 'Guard Pass', character: name, score: 25, wins: 1, matches: 1, fighterId: fighter.id };
+  const row = { place: 1, name: 'Guard Pass', character: name, score: 25, wins: 1, matches: 1, fighterId: fighter.id };
   const { send } = fixture({ login: stored, session: stored, [loginPath]: upstream,
     leaderboard: { leaders: [row], self: row, roster: [row] } });
   const { body: login } = await send('login', credentials);
@@ -675,14 +675,24 @@ test('saves preserve the earned belt and recompute each four-stripe rank indepen
   ]);
 });
 
-test('the leaderboard accepts 25 ranked fighters and rejects oversized results', async () => {
-  const leaders = Array.from({ length: 25 }, (_, i) => ({ place: i + 1, score: 26 - i }));
+test('the top 100 preserves sharing limits, shows verified online status and rejects oversized results', async () => {
+  const leaders = Array.from({ length: 100 }, (_, i) => ({
+    place: i + 1, score: 101 - i, name: i < 11 ? 'player@test.invalid' : 'Player',
+    online: i === 99 ? true : 'true', active: true, userId: random(), fighterId: 'private',
+  }));
   const { send } = fixture({ leaderboard: { leaders } });
   const response = await send('leaderboard');
   assert.equal(response.status, 200);
   assert.equal(response.body.maxFightersPerAccount, 2);
   assert.deepEqual(response.body.leaders.map(row => row.place), leaders.map(row => row.place));
-  leaders.push({ place: 26, score: 1 });
+  const entries = response.body.leaders;
+  assert.equal(entries[9].name, 'player@test.invalid');
+  assert.equal(entries[10].name, null);
+  assert.equal(entries[24].name, 'Player');
+  assert.ok(entries.slice(25).every(row => row.name === null));
+  assert.deepEqual(entries.filter(row => row.online).map(row => row.place), [100]);
+  assert.ok(entries.every(row => !('userId' in row || 'fighterId' in row || 'active' in row)));
+  leaders.push({ place: 101, score: 1 });
   assert.equal((await send('leaderboard')).status, 503);
 });
 
@@ -691,7 +701,7 @@ test('public standings use published weights and only the session can identify t
   const counts = { match: 1, win: 1, traditional: 0, legendary: 0, rivalDifficulty: 0,
     lossTraditional: 0, lossLegendary: 0, lossRival: 0, belt: 0, stripe: 0, rep: 0, learned: 0, mastered: 0 };
   const profile = { giTop: '#112233', giPants: '#abcdef', emblem: 'lion', cleanReps: 39, techniques: { 'hip-toss': 35 } };
-  const self = { place: 15, character: 'Gus', score: 85, name: null, matches: 1, wins: 1, belt: 'white', stripes: 1, counts, profile: null };
+  const self = { place: 15, character: 'Gus', score: 85, name: null, matches: 1, wins: 1, belt: 'white', stripes: 1, counts, profile: null, online: true };
   const leader = { ...self, place: 1, score: 333, matches: 3, wins: 2,
     counts: { ...counts, match: 3, win: 2, legendary: 1, rivalDifficulty: 63, lossLegendary: 1, lossRival: 6 }, profile };
   const roster = [{ ...leader, fighterId: 'first', active: false }, { ...self, fighterId: 'other', active: true }];

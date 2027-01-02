@@ -75,6 +75,22 @@
   border-color: var(--gold);
   box-shadow: var(--glow-gold);
 }
+.leaderboard-portrait { position: relative; display: grid; }
+.leaderboard-online {
+  display: inline-block;
+  width: .7rem;
+  height: .7rem;
+  border-radius: 50%;
+  background: #42ee93;
+  box-shadow: 0 0 0 2px var(--jq-rise), 0 0 8px #42ee9380;
+}
+.leaderboard-portrait .leaderboard-online {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+}
+.leaderboard-heading .leaderboard-online { margin-right: .5rem; }
 .leaderboard .leaderboard-face {
   display: grid;
   place-items: center;
@@ -277,6 +293,7 @@ body:has(.leaderboard-dialog[open], .score-breakdown[open], .fighter-profile-dia
 .leaderboard-place {
   display: inline-block;
   min-width: 1.9rem;
+  white-space: nowrap;
   padding: .25rem;
   border-radius: var(--jq-r-chip);
   font: 700 1.1rem / 1.1 var(--display);

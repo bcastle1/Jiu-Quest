@@ -36,7 +36,7 @@ if (standings || claimUsername || queryOnly || process.argv.includes('--username
   const pkg = JSON.parse(files[0].data);
   pkg.devDependencies = { postgres: '3.4.8' };
   files[0].data = JSON.stringify(pkg);
-  if (presence) {
+  if (presence || standings) {
     files.push({ file: 'presence.sql', data: source('supabase/migrations/202701020001_presence.sql') });
   }
   if (directory || process.argv.includes('--player-lifecycle')) {
@@ -54,7 +54,7 @@ if (standings || claimUsername || queryOnly || process.argv.includes('--username
     files.push({ file: 'portraits.sql', data: source('supabase/migrations/202612270003_leaderboard_portraits.sql') });
   }
   if (standings || queryOnly) {
-    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202701010002_leaderboard_roster_limit.sql') });
+    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202701020002_top_100_presence.sql') });
   }
   if (usernameSchema) {
     files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });

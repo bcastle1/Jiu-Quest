@@ -39,7 +39,13 @@ try {
       if (action === 'status') return respond({ enabled: true });
       if (action === 'session') return respond({ user, version: 1, progress: null });
       if (action === 'save') return respond({ version: version + 1 });
-      if (action === 'leaderboard') return respond({ leaders: [], weights });
+      if (action === 'leaderboard') {
+        const row = { character: 'Ace', name: null, matches: 1, wins: 0, belt: 'white', stripes: 0 };
+        return respond({ leaders: [
+          { ...row, place: 1, score: 21, online: [...tabs.values()].includes(true) },
+          { ...row, place: 2, score: 20, online: false },
+        ], weights });
+      }
       if (action !== 'presence') {
         errors.push(action);
         return route.abort();
@@ -75,6 +81,12 @@ try {
   assert.equal(await visitor.dialog.getByText('Active', { exact: true }).count(), 2);
   assert.equal(await visitor.dialog.getByText('You', { exact: true }).count(), 0);
   assert.ok(await visitor.dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await visitor.page.keyboard.press('Escape');
+  await visitor.page.getByRole('button', { name: 'Show top 100' }).click();
+  const rankings = visitor.page.getByRole('dialog', { name: 'Top 100 fighters' });
+  const online = rankings.locator('tr[data-place="1"] .leaderboard-online');
+  await online.waitFor();
+  assert.equal(await rankings.locator('.leaderboard-online').count(), 1);
   await player.page.clock.fastForward(16000);
   await player.dialog.getByText('1 guest', { exact: true }).waitFor();
   await player.page.keyboard.press('Escape');
@@ -86,12 +98,17 @@ try {
   assert.equal(await privacy.getByRole('checkbox', { name: /Allow play history/ }).isChecked(), true);
   await visitor.page.clock.fastForward(16000);
   await visitor.count(1);
-  assert.equal(await visitor.dialog.locator('bdi').count(), 0);
+  await online.waitFor({ state: 'detached' });
+  assert.equal(await rankings.locator('.leaderboard-online').count(), 0);
   await share.check();
   await player.count(2);
   await privacy.getByRole('button', { name: 'Done' }).click();
   await visitor.page.clock.fastForward(125000);
   await visitor.count(1);
+  await online.waitFor();
+  assert.equal(await rankings.locator('.leaderboard-online').count(), 1);
+  await visitor.page.keyboard.press('Escape');
+  await visitor.trigger.click();
   await visitor.dialog.getByText(user.username, { exact: true }).waitFor();
   await visitor.page.keyboard.press('Escape');
   await visitor.count(2);
@@ -109,10 +126,12 @@ try {
   await visitor.count(2);
   await visitor.page.context().setOffline(true);
   await visitor.page.locator('.online-players-trigger[data-status="unavailable"]').waitFor();
+  await visitor.page.locator('.leaderboard-online').waitFor({ state: 'detached' });
   await visitor.page.context().setOffline(false);
   await visitor.count(2);
+  await visitor.page.locator('.leaderboard-online').waitFor();
   assert.deepEqual(errors, []);
-  console.log('Desktop and phone passed shared roster, privacy, idle, return, hide and reconnect checks.');
+  console.log('Desktop and phone passed shared roster, leaderboard dots, privacy, idle, return, hide and reconnect checks.');
 } finally {
   await browser?.close();
   await server.close();

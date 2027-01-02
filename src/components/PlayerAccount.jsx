@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { CloudAlert, KeyRound, LogIn, LogOut, Mail, Trash2, UserRoundCheck, UserRoundPlus } from 'lucide-react';
 import { usernameHint, usernamePattern } from '../playerUsername.js';
 import { minPasswordLength, passwordError, passwordHint } from '../playerPassword.js';
-import { leaderboardSize } from '../leaderboardWeights.js';
+import { leaderboardSize, leaderboardUsernameLimit } from '../leaderboardWeights.js';
 import './PlayerAccount.css';
 
 const registrationIntro = 'Save your fighters, training progress and match records across devices.';
@@ -296,7 +296,7 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
                 {user.email && <option value="email">Fighter and email address</option>}
               </select>
             </label>
-            <small>Shared usernames appear in the top {leaderboardSize} and in Online players. Other choices show only your public fighter name in Online players. You can hide your online status in Privacy. Your fighter’s rank, stats, score and techniques remain public.</small>
+            <small>Shared usernames appear in the top {leaderboardUsernameLimit} and in Online players. Other choices show only your public fighter name in Online players. You can hide your online status in Privacy. Your fighter’s rank, stats, score and techniques remain public.</small>
             {showEmail && <>
               <p className="account-public-warning">Anyone visiting JiuQuest will see {user.email} alongside each of your fighters in the top 10.</p>
               {user.visibility !== 'email' && <label className="account-public-confirm">

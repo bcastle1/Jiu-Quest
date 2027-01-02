@@ -16,7 +16,7 @@ const portraits = [
   ...['omari', 'bruce', 'vivian', 'aoi', 'mateo', 'celeste', 'orlando', 'trey', 'cameron'].map(athleteFace => ({ athleteFace })),
 ];
 const fighters = ['Mina', 'Gus', 'Leon', 'Marco', 'Rhea', 'Kira', 'Gus', 'Sora', 'Noah', 'Jay', 'Gus',
-  ...Array.from({ length: 14 }, (_, index) => 'Challenger ' + (index + 12))];
+  ...Array.from({ length: 89 }, (_, index) => 'Challenger ' + (index + 12))];
 const zero = Object.fromEntries(Object.keys(weights).map(key => [key, 0]));
 const countsByFighter = [
   // Two wins and three losses (at 83, 90 and 20) have a recorded difficulty.
@@ -31,6 +31,8 @@ const countsByFighter = [
     ...zero, stripe: 2, match: 47 - index, win: 24 - index, traditional: 8, legendary: 4, rep: 90, learned: 18,
   })),
   ...Array.from({ length: 14 }, (_, index) => ({ ...zero, match: 65 - index })),
+  // Keep positive, distinct scores down to place 100 without changing the first 25.
+  ...Array.from({ length: 75 }, (_, index) => ({ ...zero, match: 51 - Math.floor(index / 2), win: 1 - index % 2 })),
 ];
 
 // Match the training counts on each standing. The starter's actual training
@@ -77,7 +79,7 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => localStorage.setItem('jiuquest:v1',
       JSON.stringify({ adminSettings: { music: { enabled: false } } })));
-    let registered = false, accepted = false, mail = false, rankedCount = 25;
+    let registered = false, accepted = false, mail = false, rankedCount = 100;
     let settings = { version: 1, availability: {}, leaderboardWeights: weights };
     let duplicate = false;
     let pendingEmail;
@@ -101,7 +103,9 @@ try {
         const weights = settings.leaderboardWeights;
         const unscored = rankedCount === 0;
         const rows = countsByFighter.map((counts, index) => ({
-          place: index + 1, character: fighters[index], name: 'challenger' + (index + 1),
+          place: index + 1, character: fighters[index], online: [0, 6, 10, 24, 99].includes(index),
+          // Deliberately over-share in this fixture to test the display limits independently of the API.
+          name: index === 10 ? 'private11@example.invalid' : index >= 25 ? 'PrivateAlias' + (index + 1) : 'challenger' + (index + 1),
           portrait: portraits[index % portraits.length], belt: counts.belt ? 'blue' : 'white', stripes: index === 1 ? 2 : counts.stripe - 3 * counts.belt,
           matches: counts.match, wins: counts.win, counts, profile: profiles[index],
           score: Object.keys(weights).reduce((sum, key) => sum + counts[key] * weights[key], 0),
@@ -188,12 +192,20 @@ try {
     const top = board.locator('.leaderboard-leaders');
     const mine = top.locator('tr[data-mine="true"]');
     const outside = page.locator('.leaderboard-roster');
-    const viewAll = board.getByRole('button', { name: 'Show top 25', exact: true });
-    const rankings = page.getByRole('dialog', { name: 'Top 25 fighters', exact: true });
+    const viewAll = board.getByRole('button', { name: 'Show top 100', exact: true });
+    const rankings = page.getByRole('dialog', { name: 'Top 100 fighters', exact: true });
     const allRows = rankings.locator('.leaderboard-leaders tr');
     const ownedRows = rankings.locator('tr[data-mine="true"]');
     const ownedFighters = ['Mina', 'Gus', 'Gus', 'Challenger 25'];
     const places = count => Array.from({ length: count }, (_, i) => String(i + 1));
+    async function checkOnlineDots(rows, expectedPlaces) {
+      const dots = rows.locator('.leaderboard-fighter .leaderboard-online:visible');
+      assert.deepEqual(await dots.evaluateAll(nodes => nodes.map(dot => dot.closest('tr').dataset.place)), expectedPlaces);
+      assert.ok(await dots.evaluateAll(nodes => nodes.every(dot => {
+        const [red, green, blue] = getComputedStyle(dot).backgroundColor.match(/\d+/g).map(Number);
+        return green > red && green > blue && dot.getAttribute('aria-label') === 'Player online';
+      })), 'Online players have a green dot with an accessible label');
+    }
     async function checkMatchRecord(table, place, wins, losses, matches) {
       const row = table.locator('tr[data-place="' + place + '"]');
       if (width === 390) {
@@ -219,7 +231,8 @@ try {
       assert.equal(await mine.locator('.leaderboard-name').textContent(), username);
       assert.equal(await mine.locator('.leaderboard-player').textContent(), 'Mina');
       assert.equal(await top.getByText(username, { exact: true }).count(), 1);
-      assert.equal(await board.locator('.leaderboard-heading strong:first-child bdi').textContent(), username);
+      assert.equal(await board.locator('.leaderboard-heading strong:first-of-type bdi').textContent(), username);
+      assert.ok(await board.locator('.leaderboard-heading .leaderboard-online').isVisible());
     }
     async function openRankings() {
       await viewAll.click();
@@ -236,7 +249,7 @@ try {
       else await rankings.getByRole('button', { name: 'Close leaderboard' }).click();
       // Escape hides the native dialog before React removes the second table.
       await board.locator('dialog.leaderboard-dialog').waitFor({ state: 'detached' });
-      assert.ok(await viewAll.evaluate(button => button === document.activeElement), 'Focus returns to Show top 25');
+      assert.ok(await viewAll.evaluate(button => button === document.activeElement), 'Focus returns to Show top 100');
     }
     async function checkDialogFit(dialog) {
       assert.ok(await dialog.evaluate(node => {
@@ -275,6 +288,7 @@ try {
         .map(([id, n]) => id + (n >= 50 ? '/mastered' : '/learned')).sort();
       assert.deepEqual(shown, expected, 'Each learned or mastered technique appears exactly once');
       assert.ok(!await dialog.evaluate(node => node.outerHTML.includes('private-fighter-')));
+      assert.doesNotMatch(await dialog.innerHTML(), /PrivateAlias|private11@example\.invalid/);
       if (target === 'face') await page.keyboard.press('Escape');
       else await dialog.getByRole('button', { name: 'Close fighter profile' }).click();
       await dialog.waitFor({ state: 'hidden' });
@@ -285,6 +299,7 @@ try {
       await score.click();
       const dialog = page.locator('dialog.score-breakdown[open]');
       await dialog.waitFor();
+      assert.doesNotMatch(await dialog.innerHTML(), /PrivateAlias|private11@example\.invalid/);
       await checkDialogFit(dialog);
       const factors = dialog.locator('[data-factor]');
       assert.equal(await factors.count(), 13);
@@ -311,6 +326,7 @@ try {
     assert.equal(await page.locator('.rank-card .belt-rank').getAttribute('aria-label'), 'White Belt, 2 stripes');
     assert.equal(await page.locator('.rank-card .belt-rank-bar b').count(), 2);
     assert.deepEqual(await board.locator('tbody .leaderboard-place').allTextContents(), places(5));
+    await checkOnlineDots(top, ['1']);
     await checkMatchRecord(board, 3, 22, 18, 40);
     assert.equal(await outside.count(), 0);
     assert.equal(await mine.count(), 0);
@@ -362,15 +378,26 @@ try {
     }
     await openRankings();
     assert.ok(await rankings.getByText(/Up to 4 fighters per account/).isVisible());
+    await checkOnlineDots(allRows, ['1', '7', '11', '25', '100']);
     await checkMatchRecord(rankings, 12, 0, 65, 65);
-    assert.deepEqual(await allRows.locator('.leaderboard-name').allTextContents(), places(25).map(n => 'challenger' + n));
+    assert.deepEqual(await allRows.locator('.leaderboard-name').allTextContents(),
+      fighters.map((fighter, index) => index < 25 && index !== 10 ? 'challenger' + (index + 1) : fighter));
+    assert.doesNotMatch(await rankings.innerHTML(), /PrivateAlias|private11@example\.invalid/);
     if (process.env.JQ_LEADERBOARD_SHOTS) {
-      await rankings.screenshot({ path: 'tmp/top25-' + width + '.png', animations: 'disabled' });
+      await rankings.screenshot({ path: 'tmp/top100-' + width + '.png', animations: 'disabled' });
     }
+    await checkFighterProfile(allRows.nth(24), 24, 'name');
+    await checkBreakdown(allRows.nth(24), countsByFighter[24], '1,040', true);
     const last = allRows.last();
     await last.scrollIntoViewIfNeeded();
-    await checkFighterProfile(last, 24, 'name');
-    await checkBreakdown(last, countsByFighter[24], '1,040', true);
+    assert.equal(await last.getAttribute('data-place'), '100');
+    assert.ok(await last.evaluate(row => {
+      const pane = row.closest('.leaderboard-scroll');
+      const box = row.getBoundingClientRect();
+      return pane.scrollTop > 0 && box.top >= pane.getBoundingClientRect().top && box.bottom <= pane.getBoundingClientRect().bottom + 1;
+    }), 'Place 100 is visible after scrolling the expanded list');
+    await checkFighterProfile(last, 99, 'name');
+    await checkBreakdown(last, countsByFighter[99], '285', true);
 
     // The visible page has no event stream. Leave all three dialogs open
     // while the next settings revision re-ranks the board.
@@ -386,7 +413,7 @@ try {
     assert.equal(await liveProfile.locator('.fighter-profile-score button').textContent(), '1,000 points');
     assert.match(await liveProfile.locator('#fighter-profile-title').textContent(), /#11challenger2/);
     // A tie that makes two public records indistinguishable must close
-    // the details instead of switching fighters. Keep the Top 25 open.
+    // the details instead of switching fighters. Keep the Top 100 open.
     duplicate = true;
     settings = { ...settings, version: 3, leaderboardWeights: weights };
     await liveScore.waitFor({ state: 'detached', timeout: 5500 });
@@ -404,7 +431,7 @@ try {
     assert.deepEqual(await top.locator('.leaderboard-place').allTextContents(), places(3));
     await openRankings();
     await closeRankings();
-    rankedCount = 25;
+    rankedCount = 100;
     await refresh.click();
     await top.locator('tr[data-place="5"]').waitFor();
     if (process.env.JQ_LEADERBOARD_SHOTS) {
@@ -468,7 +495,7 @@ try {
     await checkFighterProfile(summary, place - 1, 'summary', true);
     await checkBreakdown(summary, zero, '0', true);
     assert.ok(!(await board.innerText()).includes('#0'));
-    rankedCount = 25;
+    rankedCount = 100;
     await refresh.click();
     await top.waitFor();
     await bar.getByRole('button', { name: 'Account', exact: true }).click();

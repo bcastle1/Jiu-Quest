@@ -3,7 +3,7 @@ import { starterCreditFor, starterCredits } from '../src/starterCredits.js';
 import { getBeltStatus, migrateEarnedBelt } from '../src/beltProgress.js';
 import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
-import { defaultLeaderboardWeights } from '../src/leaderboardWeights.js';
+import { defaultLeaderboardWeights, leaderboardUsernameLimit } from '../src/leaderboardWeights.js';
 import { maxRivalDifficulty, minRivalDifficulty, rivalLossCredit } from '../src/rivalDifficulty.js';
 import { emblemAssets, safeHexColor } from '../src/unreal/athlete.js';
 import { defaultNameFilter } from '../src/nameModeration.js';
@@ -52,10 +52,11 @@ export function publicFighterProfile(profile) {
 }
 
 // Keep private roster keys and account IDs out of public standings.
-export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait, counts, profile }, weights, filter = defaultNameFilter) {
+export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait, counts, profile, online }, weights, filter = defaultNameFilter) {
   // Keep older accounts accessible while hiding inappropriate public usernames.
-  if (name && !name.includes('@') && filter.containsProfanity(name)) name = null;
-  return { place, character: filter.safeFighterName(character), name, score, matches, wins, belt, stripes,
+  if (name && (!Number.isInteger(place) || place < 1 ||
+      (name.includes('@') ? place > 10 : place > leaderboardUsernameLimit || filter.containsProfanity(name)))) name = null;
+  return { place, character: filter.safeFighterName(character), name, score, matches, wins, belt, stripes, online: online === true,
     counts: scoreCounts(counts, weights, score),
     profile: publicFighterProfile(profile),
     portrait: savedAthleteAppearance(portrait ?? gusAppearance) };
