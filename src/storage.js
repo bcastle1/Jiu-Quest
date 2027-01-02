@@ -5,6 +5,7 @@ import { matchFighterToUsername } from "./accountFighter.js";
 import { clampStripes, getBeltStatus, migrateEarnedBelt, qualifiesForBelt } from "./beltProgress.js";
 export { getBeltStatus } from "./beltProgress.js";
 import { arenaModes, validArenaMode } from "./arenaModes.js";
+import { savedArenaStreak } from "./arena/attempts.js";
 import { maxRivalDifficulty, rivalLossCredit, rivalWinCredit } from "./rivalDifficulty.js";
 import { starterCreditFor, starterCredits } from "./starterCredits.js";
 import { palette, savedAthleteAppearance, gusAppearance } from "./athleteAppearance.js";
@@ -168,8 +169,20 @@ export function withMatchResult(fighter, result, mode, timestamp, challenge, opp
   };
 }
 
+// Only fighter records travel with an account. Keep one streak for the whole
+// player on the last fighter used, even when the next match switches fighters.
+export function withArenaStreak(state, fighterId, streak) {
+  if (state.fighters.some(item => item.id === fighterId && item.arenaStreak === streak)) return state;
+  const fighters = state.fighters.map(item => {
+    if (item.id === fighterId) return { ...item, arenaStreak: streak };
+    return item.arenaStreak ? { ...item, arenaStreak: null } : item;
+  });
+  return { ...state, fighters };
+}
+
 export function clearedProgress() {
   return {
+    arenaStreak: null,
     progress: defaultProgress(), watchedTechniques: [], earnedBelt: "white", matches: 0, wins: 0, losses: 0,
     ...savedMatchBonuses(), starterCredit: "cleared",
   };
@@ -196,6 +209,7 @@ export function createFighter(overrides = {}, filter = defaultNameFilter) {
     startPose: "standing",
     progress: { ...defaultProgress(), ...(overrides.progress ?? {}) },
     watchedTechniques: savedWatches(overrides.watchedTechniques),
+    arenaStreak: savedArenaStreak(overrides.arenaStreak),
     earnedBelt: overrides.earnedBelt ?? "white",
     matches: overrides.matches ?? 0,
     wins: overrides.wins ?? 0,

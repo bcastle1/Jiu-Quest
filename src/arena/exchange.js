@@ -1,6 +1,7 @@
 import { canExecuteArenaMove, createArenaState, getArenaPositionLabel, getPositionForSide, isStandUpCounter, moveAtStart, normalizeArenaState } from './outcome.js';
 import { exchangePoses } from './continuity.js';
 import { arenaRoutes } from './positionActions.js';
+import { nextArenaStreak, repeatLimitReached } from './attempts.js';
 import { matchPoints, submissionSpeedLimits, trainingPoints } from './bonuses.js';
 import { describeSubmission, fighterSlot, matchNames, namedResult, opponentSlot } from './matchText.js';
 import { npcBaseDifficulty } from '../rivalDifficulty.js';
@@ -99,6 +100,10 @@ function applySubmissionSpeed(rate, timing, weight, perfect) {
 export function scoreMove({ move, current, opposingMove, fighter, settings, belt, submittedAt }) {
   const timed = move && move.type !== 'position';
   const timing = timed && current ? submissionTiming(current, submittedAt) : null;
+  // Ineligible also rules out a defense winning a 0–0 tie or a fixed-odds roll.
+  if (move && repeatLimitReached(current?.arenaStreak, move.id)) {
+    return { total: 0, eligible: false, repeatLimit: true, timing, speedBonus: 0 };
+  }
   if (!canExecuteArenaMove(move, current, 'fighter', opposingMove)) return { total: 0, eligible: false, timing, speedBonus: 0 };
   if (move.successChance != null) {
     return { total: move.successChance * 100, eligible: true, ratio: 0, trainingBonus: 0, matchBonus: 0, rankBonus: 0, scenario: 0 };
@@ -169,10 +174,11 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const start = normalizeArenaState(current);
   const { end: next, move: winnerMove, headlineParts, finished, startedFrom, defense, strikesLanded, knockdown } =
     resolveTechniques(current, { start, choice, replyRoute, playerWins, playerScore, npcScore });
-  const feedback = playerScore.eligible ? '' : `${move.name} needed a different attack. `;
+  const feedback = playerScore.repeatLimit ? 'Repeat limit reached. Try a different move first. '
+    : playerScore.eligible ? '' : `${move.name} needed a different attack. `;
   const reply = npcMove?.name ?? 'resistance';
   const lineParts = move.successChance != null
-    ? `${move.name} · ${move.successChance * 100}% chance · ${playerWins ? 'Succeeded' : 'Failed'} against ${reply}.`
+    ? `${feedback}${move.name} · ${playerRate}% chance · ${playerWins ? 'Succeeded' : 'Failed'} against ${reply}.`
     : [feedback, fighterSlot, ` · ${move.name} ${playerRate}% vs. `, opponentSlot, ` · ${reply} ${npcRate}%.`];
   if (tied && playerWins !== null) lineParts.push(' Defense wins the tie.');
   if (playerScore.takedownBonus || npcScore.takedownBonus) lineParts.push(' Takedown vs. strike +50% (max 100%).');
@@ -199,6 +205,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     : [...headlineParts, ' · ', positionLabel];
   return {
     ...current, ...cleared, ...next, result, strikesLanded,
+    arenaStreak: nextArenaStreak(current.arenaStreak, move.id),
     phase: finished ? 'finished' : 'result',
     active: !finished,
     round: finished ? current.round : current.round + 1,

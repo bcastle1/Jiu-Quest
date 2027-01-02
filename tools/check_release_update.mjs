@@ -81,6 +81,9 @@ async function checkMatch(page, player, publish, savedRoster, events) {
   await timer.waitFor({ timeout: 5000 });
   assert.deepEqual(await match(), active, player + ' match, mode, position, score and history');
   assert.deepEqual(await steps(), order, player + ' partial sequence');
+  const midMatch = await savedRoster();
+  assert.deepEqual(midMatch.fighters.find(row => row.id === midMatch.selectedFighterId).arenaStreak,
+    { moveId: 'arena-mount', count: 1 });
   const resumed = await remaining();
   assert.ok(resumed <= left && resumed >= left - 5, player + ' timer ' + left + ' -> ' + resumed);
   await timer.filter({ hasNotText: resumed + 's' }).waitFor({ timeout: 3000 });
@@ -103,6 +106,7 @@ async function checkMatch(page, player, publish, savedRoster, events) {
   const saved = await savedRoster();
   const fighter = saved.fighters.find(fighter => fighter.id === saved.selectedFighterId);
   assert.deepEqual([fighter.name, fighter.matches, fighter.wins, fighter.losses], [player, 1, 1, 0]);
+  assert.deepEqual(fighter.arenaStreak, { moveId: finish.id, count: 1 });
   assert.deepEqual(events.slice(before), [
     ['match_start', first.receipt.commit], ['match_complete', second.receipt.commit],
   ]);
