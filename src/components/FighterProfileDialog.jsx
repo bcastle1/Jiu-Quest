@@ -6,6 +6,18 @@ import './FighterProfileDialog.css';
 
 const number = new Intl.NumberFormat('en-US').format;
 
+function ModeRecord({ mode, label, record }) {
+  return (
+    <div>
+      <h3>{label}</h3>
+      <dl aria-label={`${label} record`}>
+        <div data-stat={`${mode}Wins`}><dt>Wins</dt><dd>{number(record.wins)}</dd></div>
+        <div data-stat={`${mode}Losses`}><dt>Losses</dt><dd>{number(record.losses)}</dd></div>
+      </dl>
+    </div>
+  );
+}
+
 function Techniques({ moves, mastered = false }) {
   if (!moves.length) return null;
   const Icon = mastered ? Award : BookOpen;
@@ -32,7 +44,7 @@ export default function FighterProfileDialog({ row, rank, score, onClose }) {
     if (!dialog.current.open) dialog.current.showModal();
   }, []);
 
-  const { character, place, primaryName, secondaryName, portrait, belt, matches, wins, profile } = row;
+  const { character, place, primaryName, secondaryName, portrait, belt, matches, wins, profile, records } = row;
   const { giTop, giPants, emblem, cleanReps, techniques } = profile;
   const fighter = { ...portrait, name: character, giTop, giPants, emblem };
   // Use the curriculum for display names. A mastered move counts toward
@@ -68,12 +80,16 @@ export default function FighterProfileDialog({ row, rank, score, onClose }) {
           <div className="fighter-profile-rank">
             {rank}<span className="fighter-profile-score">{score}</span>
           </div>
-          <dl>
+          <dl aria-label="Overall stats">
             {stats.map(([key, label, value]) => (
               <div key={key} data-stat={key}><dt>{label}</dt><dd>{value}</dd></div>
             ))}
           </dl>
         </div>
+        {records && <div className="fighter-profile-records">
+          <ModeRecord mode="academy" label="Academy" record={records.academy} />
+          <ModeRecord mode="tournament" label="Tournament" record={records.tournament} />
+        </div>}
         <div className="fighter-profile-skills" role="region" aria-label="Techniques" tabIndex={0}>
           <Techniques moves={mastered} mastered />
           <Techniques moves={skills.filter(move => move.reps < 50)} />

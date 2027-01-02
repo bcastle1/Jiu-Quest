@@ -25,7 +25,8 @@ const countsByFighter = [
     rep: 275, learned: 36, mastered: 2 },
   // Gus starts with two displayed stripes, but no points for the starter credit.
   { ...zero, match: 80, win: 40 },
-  { ...zero, stripe: 3, match: 40, win: 22, rep: 140, learned: 27 },
+  // Academy 21–17 and Tournament 1–3. Two exits count as losses without completion credit.
+  { ...zero, stripe: 3, match: 40, win: 22, tournament: 1, lossTournament: 1, tournamentPenalty: 2, rep: 140, learned: 27 },
   { ...zero, stripe: 3, match: 39, win: 21, rep: 135, learned: 27 },
   ...Array.from({ length: 7 }, (_, index) => ({
     ...zero, stripe: 2, match: 47 - index, win: 24 - index, traditional: 8, legendary: 4, rep: 90, learned: 18,
@@ -109,7 +110,7 @@ try {
           // Deliberately over-share in this fixture to test the display limits independently of the API.
           name: index === 10 ? 'private11@example.invalid' : index >= 25 ? 'PrivateAlias' + (index + 1) : 'challenger' + (index + 1),
           portrait: portraits[index % portraits.length], belt: counts.belt ? 'blue' : 'white', stripes: index === 1 ? 2 : counts.stripe - 3 * counts.belt,
-          matches: counts.match, wins: counts.win, counts, profile: profiles[index],
+          matches: counts.match + (counts.tournamentPenalty ?? 0), wins: counts.win, counts, profile: profiles[index],
           score: Object.keys(weights).reduce((sum, key) => sum + counts[key] * weights[key], 0)
             + (counts.tournament ?? 0) * (weights.legendary + 78 * weights.rivalDifficulty + 5)
             + (counts.lossTournament ?? 0) * (weights.lossLegendary + 7 * weights.lossRival + 2)
@@ -130,7 +131,7 @@ try {
             profile: { ...row.profile, cleanReps: 0, techniques: {} } }),
         })) : [];
         const current = roster.find(row => row.active);
-        if (current && penalized) Object.assign(current, { score: -33, counts: { ...zero, tournamentPenalty: 1 } });
+        if (current && penalized) Object.assign(current, { score: -33, matches: 1, counts: { ...zero, tournamentPenalty: 1 } });
         const self = current && { ...current };
         if (self) { delete self.fighterId; delete self.active; }
         return respond({ leaders: rows.slice(0, rankedCount), self: self ?? null, roster, weights, maxFightersPerAccount: 4 });
@@ -212,18 +213,21 @@ try {
         return green > red && green > blue && dot.getAttribute('aria-label') === 'Player online';
       })), 'Online players have a green dot with an accessible label');
     }
-    async function checkMatchRecord(table, place, wins, losses, matches) {
+    async function checkMatchRecord(table, place, academy, tournament, matches) {
       const row = table.locator('tr[data-place="' + place + '"]');
-      if (width === 390) {
-        const record = row.locator('.leaderboard-record:visible');
-        assert.deepEqual(await record.locator(':scope > span').allTextContents(),
-          [wins + ' wins', losses + ' losses', matches + ' total matches']);
-      } else {
+      if (width === 1280) {
         assert.deepEqual(await table.locator('thead th:visible').allTextContents(),
-          ['#', 'Player / Fighter', 'Current rank', 'Wins', 'Losses', 'Total matches', 'Score']);
-        const details = await row.locator('td.leaderboard-detail:visible').allTextContents();
-        assert.deepEqual(details.slice(1), [wins, losses, matches].map(String));
+          ['#', 'Player / Fighter', 'Current rank', 'Academy', 'Tournament', 'Total matches', 'Score']);
       }
+      for (const [mode, [wins, losses]] of [['Academy', academy], ['Tournament', tournament]]) {
+        const record = row.locator('[data-mode="' + mode.toLowerCase() + '"]:visible');
+        const label = mode + ', ' + wins + (wins === 1 ? ' win' : ' wins') + ', ' + losses + (losses === 1 ? ' loss' : ' losses');
+        assert.equal(await record.getAttribute('aria-label'), label);
+        const text = await record.innerText();
+        assert.match(text, /W.*L/s);
+        assert.deepEqual(text.match(/\d+/g), [String(wins), String(losses)], label);
+      }
+      assert.deepEqual((await row.locator('.leaderboard-total:visible').innerText()).match(/\d+/g), [String(matches)]);
     }
     async function checkRankedUsername(username) {
       assert.deepEqual(await ownedRows.locator('.leaderboard-place').allTextContents(), ['1', '7', '11', '25']);
@@ -285,17 +289,21 @@ try {
       await dialog.getByText(fighters[index], { exact: true }).waitFor();
       assert.ok((await dialog.locator('.fighter-profile-score').innerText()).includes(score + ' points'));
       await checkDialogFit(dialog);
-      const counts = empty ? zero : countsByFighter[index];
+      const counts = empty ? { ...zero, tournamentPenalty: penalized ? 1 : 0 } : countsByFighter[index];
       const techniques = empty ? {} : profiles[index].techniques;
       const reps = Object.values(techniques);
+      const { tournament = 0, lossTournament = 0, tournamentPenalty = 0 } = counts;
+      const matches = counts.match + tournamentPenalty;
       const stats = {
-        matches: counts.match, wins: counts.win, losses: counts.match - counts.win,
+        matches, wins: counts.win, losses: matches - counts.win,
+        academyWins: counts.win - tournament, academyLosses: counts.match - counts.win - lossTournament,
+        tournamentWins: tournament, tournamentLosses: lossTournament + tournamentPenalty,
         cleanReps: empty ? 0 : profiles[index].cleanReps,
         learned: reps.filter(n => n >= 5).length, mastered: reps.filter(n => n >= 50).length,
       };
       const stat = key => dialog.locator('[data-stat="' + key + '"] dd').innerText();
       for (const [key, value] of Object.entries(stats)) assert.equal(await stat(key), String(value), key);
-      if (counts.match) assert.ok(Math.abs(parseFloat(await stat('winRate')) - counts.win * 100 / counts.match) <= .5);
+      if (matches) assert.ok(Math.abs(parseFloat(await stat('winRate')) - counts.win * 100 / matches) <= .5);
       const shown = await dialog.locator('[data-technique]').evaluateAll(nodes =>
         nodes.map(node => node.dataset.technique + '/' + node.dataset.level).sort());
       const expected = Object.entries(techniques).filter(([, n]) => n >= 5)
@@ -343,7 +351,8 @@ try {
     assert.equal(await page.locator('.rank-card .belt-rank-bar b').count(), 2);
     assert.deepEqual(await board.locator('tbody .leaderboard-place').allTextContents(), places(5));
     await checkOnlineDots(top, ['1']);
-    await checkMatchRecord(board, 3, 22, 18, 40);
+    await checkMatchRecord(board, 2, [40, 40], [0, 0], 80);
+    await checkMatchRecord(board, 3, [21, 17], [1, 3], 42);
     assert.equal(await outside.count(), 0);
     assert.equal(await mine.count(), 0);
     await page.evaluate(() => document.fonts.ready);
@@ -384,6 +393,7 @@ try {
     for (const place of [1, 2, 4]) await checkBeltTip(rank(place).locator('.leaderboard-belt > span'));
     await checkFighterProfile(top.locator('tr[data-place="1"]'), 0, 'face');
     await checkFighterProfile(top.locator('tr[data-place="2"]'), 1, 'name');
+    await checkFighterProfile(top.locator('tr[data-place="3"]'), 2, 'name');
     await checkBreakdown(top.locator('tr[data-place="1"]'), countsByFighter[0], '3,777', true);
     await checkBreakdown(top.locator('tr[data-place="2"]'), countsByFighter[1], '1,800');
     const guide = board.getByText('How points work');
@@ -409,7 +419,9 @@ try {
     await openRankings();
     assert.ok(await rankings.getByText(/Up to 4 fighters per account/).isVisible());
     await checkOnlineDots(allRows, ['1', '7', '11', '25', '100']);
-    await checkMatchRecord(rankings, 12, 0, 65, 65);
+    await checkMatchRecord(rankings, 3, [21, 17], [1, 3], 42);
+    await checkMatchRecord(rankings, 12, [0, 65], [0, 0], 65);
+    await checkMatchRecord(rankings, 100, [0, 0], [1, 2], 3);
     assert.deepEqual(await allRows.locator('.leaderboard-name').allTextContents(),
       fighters.map((fighter, index) => index < 25 && index !== 10 ? 'challenger' + (index + 1) : fighter));
     assert.doesNotMatch(await rankings.innerHTML(), /PrivateAlias|private11@example\.invalid/);
@@ -528,6 +540,7 @@ try {
     penalized = true;
     await refresh.click();
     await summary.getByText('-33 points', { exact: true }).waitFor();
+    await checkFighterProfile(summary, place - 1, 'summary', true);
     await checkBreakdown(summary, { ...zero, tournamentPenalty: 1 }, '-33', true);
     assert.equal(await top.count(), 0);
     penalized = false;
