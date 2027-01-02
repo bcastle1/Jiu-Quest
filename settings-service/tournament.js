@@ -13,7 +13,7 @@ import { getBeltStatus, migrateEarnedBelt } from '../src/beltProgress.js';
 import { savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { createNameFilter, storedBlockedWords } from '../src/nameModeration.js';
 import { usernamePattern } from '../src/playerUsername.js';
-import { lobbySkill, uniform } from './leaderboard.js';
+import { lobbySkill, publicPortrait, uniform } from './leaderboard.js';
 
 const sides = [0, 1];
 const actor = side => side === 0 ? 'fighter' : 'opponent';
@@ -232,7 +232,7 @@ export async function tournament({ input, hash, uuid, call, reply, denied, readS
   const { filter, weights } = lobby.length || match ? await lobbySettings(readSettings, snapshot) : {};
   return reply(200, { now, seat: data.seat, lobby: lobby.map(row => ({
     seat: row.seat, status: row.status, ...labels(row.player, filter), ...lobbyRecord(row.player ?? {}),
-    ...lobbySkill(row.player ?? {}, weights),
+    portrait: publicPortrait(row.player?.portrait), ...lobbySkill(row.player ?? {}, weights),
     ...(row.seat === data.seat && { fighterId: row.player?.fighter?.id }),
   })), match: match && publicMatch(match, filter) });
 }

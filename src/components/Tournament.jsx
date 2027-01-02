@@ -11,6 +11,7 @@ import { resolveArenaClipPlayback } from '../unreal/techniqueIds.js';
 import { arenaStrikeClip, usesIllustrations } from '../unreal/gameplayClips.js';
 import { AthleteScore } from './CombatArenaView.jsx';
 import CurrentRank from './CurrentRank.jsx';
+import FighterFace from './FighterFace.jsx';
 import { TechniqueStep } from './TechniqueText.js';
 import GrapplingSnapshotStage from './GrapplingSnapshotStage.jsx';
 import GrapplingStage from './GrapplingStage.jsx';
@@ -120,7 +121,10 @@ function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
             const name = player.name || player.character;
             return (
               <li key={player.seat} className="tournament-seat" data-status={player.status}>
-                <span>
+                <span className="tournament-seat-portrait">
+                  <FighterFace key={JSON.stringify(player.portrait)} portrait={player.portrait} />
+                </span>
+                <span className="tournament-seat-info">
                   <span className="tournament-seat-name">
                     <span><bdi>{name}</bdi>{you && <strong> You</strong>}</span>
                     <TournamentRecord wins={player.wins} losses={player.losses} />

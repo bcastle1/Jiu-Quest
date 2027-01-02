@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { playerHandler } from '../settings-service/players.js';
+import { publicStanding } from '../settings-service/leaderboard.js';
+import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { resolveRound, tournamentRules } from '../settings-service/tournament.js';
 import { allMoves } from '../src/data/curriculum.js';
 import { createArenaState } from '../src/arena/outcome.js';
@@ -15,6 +17,7 @@ const fighter = {
   watchedTechniques: allMoves.map(move => move.id), matches: 20,
 };
 const players = ['One', 'Two'].map(character => ({ fighter, character, username: null }));
+const starterPortrait = savedAthleteAppearance(gusAppearance);
 const attempt = (moveId, elapsedMs = 5000) => ({
   moveId, elapsedMs, order: allMoves.find(move => move.id === moveId)?.steps.map((_, i) => i) ?? [],
 });
@@ -64,8 +67,8 @@ test('lobby records before joining show only the registered fighter’s Tourname
   const send = api(() => data);
   const before = await send({ wins: 999, losses: 999 });
   assert.deepEqual(before.body.lobby, [
-    { seat, name: null, character: 'One', status: 'open', wins: 12, losses: 4 },
-    { seat: id, name: null, character: 'Two', status: 'waiting', wins: 0, losses: 0 },
+    { seat, name: null, character: 'One', status: 'open', wins: 12, losses: 4, portrait: starterPortrait },
+    { seat: id, name: null, character: 'Two', status: 'waiting', wins: 0, losses: 0, portrait: starterPortrait },
   ]);
   assert.deepEqual(before.body.lobby.map(formatWinRate), ['75%', '—']);
   data.seat = id;
@@ -80,6 +83,32 @@ test('lobby records before joining show only the registered fighter’s Tourname
     const row = (await send()).body.lobby[0];
     assert.ok(!('wins' in row) && !('losses' in row));
   }
+});
+
+test('lobby portraits use the registered fighter’s public leaderboard appearance for every viewer', async () => {
+  const native = savedAthleteAppearance({ athleteFace: 'tuya' });
+  const custom = savedAthleteAppearance({ ...gusAppearance, athleteHairColor: 'blond' });
+  const card = { ...players[0], portrait: { ...native, email: 'private@example.invalid',
+    url: 'https://example.invalid/private', id: fighter.id, progress: fighter.progress } };
+  const data = { now: 250, seat: null, match: null, lobby: [
+    { seat, status: 'open', player: card },
+    { seat: id, status: 'waiting', player: { ...players[1], portrait: custom } },
+  ] };
+  const send = api(() => data);
+  const before = await send({ portrait: custom });
+  assert.deepEqual(before.body.lobby.map(row => row.portrait), [native, custom]);
+  for (const row of before.body.lobby) {
+    const player = data.lobby.find(item => item.seat === row.seat).player;
+    assert.deepEqual(row.portrait, publicStanding(player, defaultLeaderboardWeights).portrait);
+  }
+  assert.doesNotMatch(JSON.stringify(before.body), /example\.invalid|private-key|progress/);
+  data.seat = id;
+  data.lobby[0].status = 'playing';
+  card.portrait = { ...custom, athleteFace: 'https://example.invalid/image', athleteSkinTone: { id: 'private-key' } };
+  const after = await send();
+  assert.deepEqual(after.body.lobby[0].portrait, publicStanding(card, defaultLeaderboardWeights).portrait);
+  assert.doesNotMatch(JSON.stringify(after.body.lobby[0]), /example\.invalid|private-key/);
+  assert.deepEqual(after.body.lobby[1].portrait, custom);
 });
 
 test('before entry the lobby shares belt, stripes and full skill points using published weights', async () => {
@@ -99,9 +128,9 @@ test('before entry the lobby shares belt, stripes and full skill points using pu
   const { win, loss } = tournamentPoints(weights);
   assert.deepEqual(before.body.lobby, [
     { seat, name: null, character: 'One', status: 'open', wins: 2, losses: 3,
-      belt: 'purple', stripes: 2, score: base + 2 * win - loss },
+      belt: 'purple', stripes: 2, score: base + 2 * win - loss, portrait: starterPortrait },
     { seat: id, name: null, character: 'Two', status: 'waiting', wins: 0, losses: 0,
-      belt: 'white', stripes: 2, score: 0 },
+      belt: 'white', stripes: 2, score: 0, portrait: starterPortrait },
   ]);
   other.losses = other.penalties = 1;
   card.wins++;

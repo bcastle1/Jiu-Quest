@@ -85,6 +85,11 @@ export function publicFighterProfile(profile) {
   return { ...uniform(profile), cleanReps, techniques: learned };
 }
 
+// Use the same normalized appearance and legacy fallback on both surfaces.
+export function publicPortrait(portrait) {
+  return savedAthleteAppearance(portrait ?? gusAppearance);
+}
+
 // Keep private roster keys and account IDs out of public standings.
 export function publicStanding({ place, character, name, score, matches, wins, belt, stripes, portrait, counts, profile, online }, weights, filter = defaultNameFilter) {
   // Keep older accounts accessible while hiding inappropriate public usernames.
@@ -93,7 +98,7 @@ export function publicStanding({ place, character, name, score, matches, wins, b
   return { place, character: filter.safeFighterName(character), name, score, matches, wins, belt, stripes, online: online === true,
     counts: scoreCounts(counts, weights, score),
     profile: publicFighterProfile(profile),
-    portrait: savedAthleteAppearance(portrait ?? gusAppearance) };
+    portrait: publicPortrait(portrait) };
 }
 
 function baseline(fighter) {

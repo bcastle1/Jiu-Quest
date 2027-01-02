@@ -109,17 +109,21 @@
   padding-block: .45rem;
   border-bottom: 1px solid var(--line);
 }
-.tournament-seat::before {
+.tournament-seat-portrait { position: relative; display: grid; flex: none; }
+.tournament-seat-portrait::after {
   content: '';
-  width: .55rem;
-  height: .55rem;
-  flex: none;
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  right: 0;
+  width: .7rem;
+  height: .7rem;
   border-radius: 50%;
   background: var(--green);
-  box-shadow: 0 0 8px #6fdcae77;
+  box-shadow: 0 0 0 2px var(--jq-rise), 0 0 8px #6fdcae77;
 }
-.tournament-seat[data-status="playing"]::before { background: var(--jq-steel); box-shadow: none; }
-.tournament-seat > span:first-child { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.tournament-seat[data-status="playing"] .tournament-seat-portrait::after { background: var(--jq-steel); box-shadow: 0 0 0 2px var(--jq-rise); }
+.tournament-seat-info { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .tournament-seat-name { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .55rem; }
 .tournament-seat-skill {
   display: flex;
@@ -218,6 +222,7 @@
   .tournament-entry-buttons > button { padding-inline: .6rem; }
   .tournament-points { gap: .25rem .6rem; font-size: .9rem; }
   .tournament-roster ul { max-height: 50dvh; }
+  .tournament-seat-portrait .leaderboard-face { width: 3rem; height: 3rem; }
   .tournament-seat > button { padding-inline: .6rem; }
   .tournament-clock { font-size: 1.05rem; gap: .25rem; }
   .app-shell.jq-game .combat-grid.tournament-match[data-phase="ordering"] .sequence-panel { grid-row: 2 / -1; }

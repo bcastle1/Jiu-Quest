@@ -92,25 +92,7 @@
   z-index: 1;
 }
 .leaderboard-heading .leaderboard-online { margin-right: .5rem; }
-.leaderboard .leaderboard-face {
-  display: grid;
-  place-items: center;
-  width: 3.6rem;
-  height: 3.6rem;
-  border: 1px solid var(--line-cool);
-  border-radius: var(--jq-r-row);
-  color: var(--subtle);
-  background: var(--jq-well);
-}
 .leaderboard [data-place="1"] .leaderboard-face { border-color: var(--gold); }
-.leaderboard-face > img {
-  max-width: none;
-  height: auto;
-}
-.leaderboard-face .unreal-athlete:not(.is-ready) { visibility: hidden; }
-.leaderboard-face .unreal-athlete:not(.unreal-preset-portrait) {
-  filter: none !important;
-}
 .leaderboard-player {
   display: block;
   max-width: 42ch;
