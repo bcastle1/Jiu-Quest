@@ -475,8 +475,45 @@ async function portraitShine(url, dyed, signal) {
   return measurePortraitShine(pixels.data, pixels.width, dyed);
 }
 
+// The orbit and the moving fighters use the same camera passes, including
+// native grooms and an explicitly shaved replacement for a preset beard.
+async function headLayers(look, pitch, angle, sheet) {
+  const { nativeTake, baseTake, face, hair, beard, id } = look;
+  const cell = sheetFor(pitch, angle);
+  if (nativeTake) return { face: await sheet(cell.name, 'native', nativeTake), cell };
+  const frames = await Promise.all([
+    baseTake ? sheet(cell.name, 'native', baseTake) : sheet(cell.name, 'heads', face),
+    !baseTake && hair !== 'shaved' && sheet(cell.name, 'styles', hair),
+    beard !== 'none' && sheet(cell.name, 'beards', id + '/' + beard),
+  ]);
+  return { face: frames[0], hair: frames[1], beard: frames[2], cell };
+}
+
+// The 10-degree ring is nearly level with the eyes. Its first sheet
+// contains front, side and rear cameras, so no turn needs a download.
+export async function profileHeadViews(fighter, look, signal) {
+  const hair = !look.nativeTake && !look.baseTake && athleteHeadPicture(fighter).hair;
+  const [set, shine] = await Promise.all([
+    headLayers(look, 10, 0, (key, group, style) =>
+      image(profileAsset(group + '/' + style + '/' + key + '.webp'), signal)),
+    hair ? portraitShine(hair.url, Boolean(look.color), signal).catch(() => null) : null,
+  ]);
+  signal.throwIfAborted();
+  const views = buffer(3 * 416, 448), brush = buffer(416, 448);
+  const portrait = look.nativeTake || look.baseTake ? buffer(260, 280) : buffer(416, 448);
+  const scores = shine && new Uint16Array(416 * 448);
+  const options = { ...look, shine, scores, transform: portraitSkin(fighter) };
+  for (const [index, angle] of [0, 90, 165].entries()) {
+    const shot = { pitch: 10, angle, name: '10-' + String(angle).padStart(3, '0') };
+    set.cell = sheetFor(shot.pitch, angle);
+    paintHead(portrait, brush, set, options, shot);
+    views.drawImage(portrait.canvas, index * 416, 0, 416, 448);
+  }
+  return { id: look.id, canvas: views.canvas, crown: crowns[look.id]['10-000'][0] };
+}
+
 export async function profileStudio(fighter, look, artwork, signal, hairUrl) {
-  const { id, face, hair, beard, jacket, pants, belt, stripes, emblem, capturedHead } = look;
+  const { id, jacket, pants, belt, stripes, emblem, capturedHead } = look;
   const [photo, badge, shine, projection] = await Promise.all([
     artwork(), emblem !== 'none' && image(emblemAssets[emblem], signal),
     hairUrl && !look.nativeTake && !look.baseTake && !capturedHead
@@ -509,23 +546,13 @@ export async function profileStudio(fighter, look, artwork, signal, hairUrl) {
   return {
     async load(name) {
       const pitch = Number(name.slice(0, -4));
-      const cell = sheetFor(pitch, Number(name.slice(-3)));
       const plate = image(profileAsset('cloth/' + name + '.webp'), signal);
       if (capturedHead) {
         const [base, original] = await Promise.all([plate, image(root + 'cameron/' + name + '.webp', signal)]);
         return { plate: base, original };
       }
-      if (look.nativeTake) {
-        const [base, head] = await Promise.all([plate, sheet(cell.name, 'native', look.nativeTake)]);
-        return { plate: base, face: head, cell };
-      }
-      const frames = await Promise.all([
-        plate,
-        look.baseTake ? sheet(cell.name, 'native', look.baseTake) : sheet(cell.name, 'heads', face),
-        !look.baseTake && hair !== 'shaved' && sheet(cell.name, 'styles', hair),
-        beard !== 'none' && sheet(cell.name, 'beards', id + '/' + beard),
-      ]);
-      return { plate: frames[0], face: frames[1], hair: frames[2], beard: frames[3], cell };
+      const [base, head] = await Promise.all([plate, headLayers(look, pitch, Number(name.slice(-3)), sheet)]);
+      return { plate: base, ...head };
     },
     compose(set, shot) {
       const crop = crops[shot.pitch];

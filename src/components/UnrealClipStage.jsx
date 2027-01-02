@@ -12,7 +12,7 @@ import { hasFeminineBody } from '../unreal/athleteBody.js';
 import { selectedAthleteSkinTone } from '../unreal/athleteSkin.js';
 import { selectedFacialHair } from '../unreal/facialHair.js';
 import { clipFaceTrack, selectedAnimationFace } from '../unreal/clipFace.js';
-import { studyRank } from '../unreal/studyCast.js';
+import { studyProfiles, studyRank } from '../unreal/studyCast.js';
 import { CLIP_SPEEDS, PASSING_MOMENT_PATIENCE, clipFrameAt, clipFrameTime, initialPlayback, keepsMoment, nextViewAfterFailure, playbackReducer, scrubberText, shouldPlay, speedLabel, techniqueNote, transportFace, watchedTrainingFilm } from '../unreal/clipPlayback.js';
 import './UnrealClipStage.css';
 
@@ -81,7 +81,8 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
   const player = studyRank(fighter, 'fighter', fighterBelt);
   const rival = studyRank(opponent, 'opponent', opponentBelt);
   const cast = clip?.appearance?.(fighter, opponent, player, rival);
-  const scene = cast ? clip.video + cast.fragment : null;
+  const profiles = cast && studyProfiles(fighter, opponent);
+  const scene = cast ? clip.video + cast.fragment + JSON.stringify(profiles) : null;
   const canvasRef = useRef(null);
   const [rendered, setRendered] = useState(null);
   const status = !scene ? 'fallback' : rendered?.scene === scene ? rendered.status : 'loading';
@@ -102,7 +103,7 @@ function TechniqueClip({ moveId, performerSide = 'fighter', trainingClip, moveLa
     const load = async () => {
       const { mountStudy } = await clip.loadPlayer();
       if (signal.aborted) return;
-      await mountStudy({ canvas, video, slug: clip.slug, cast: cast.pair, opponentWins: performerSide === 'opponent', signal, openingPose });
+      await mountStudy({ canvas, video, slug: clip.slug, cast: cast.pair, profiles, opponentWins: performerSide === 'opponent', signal, openingPose });
       clearTimeout(timer);
       if (!signal.aborted) setRendered({ scene, status: 'ready' });
     };

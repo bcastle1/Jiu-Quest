@@ -29,6 +29,8 @@ async function run(mobile) {
     const request = route.request();
     const url = new URL(request.url());
     if (request.method() !== 'GET') return route.abort();
+    if (request.url().startsWith('https://raw.githubusercontent.com/bcastle1/Jiu-Quest/') &&
+        url.pathname.includes('/public/assets/profile-orbit/')) return route.continue();
     if (url.pathname.endsWith('/move-availability')) return route.fulfill({ json: { version: 0, availability } });
     if (url.origin !== new URL(origin).origin || /\.(?:mp3|wav|ogg|m4a|jqm)$/i.test(url.pathname)) return route.abort();
     return route.continue();
@@ -37,8 +39,11 @@ async function run(mobile) {
     if (location.hostname === '127.0.0.1') window.__jqMoveAvailabilityForTests = availability;
     localStorage.setItem('jiuquest:v1', JSON.stringify({
       selectedFighterId: 'test', fighters: [{ id: 'test', name: 'Test', watchedTechniques: ids,
+        look: 'unreal', athleteFace: 'cameron', athleteHairStyled: true, athleteHair: '360-waves',
+        athleteHairColor: 'brown', athleteFacialHair: 'stubble', athleteSkinTone: '#a86b4d',
         progress: Object.fromEntries(ids.map(id => [id, id === 'hip-toss' ? 5 : 50])) }],
-      npcs: [{ id: 'rival', name: 'Rival', difficulty }], adminSettings: { algorithm: { npcVariance: 0 } },
+      npcs: [{ id: 'rival', name: 'Rival', difficulty, look: 'unreal', athleteFace: 'tuya' }],
+      adminSettings: { algorithm: { npcVariance: 0 } },
     }));
   }, { ids, availability, difficulty: mobile ? 42 : 55 });
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
@@ -79,6 +84,9 @@ async function run(mobile) {
   }
   async function sample(node, name, compare) {
     await node.waitFor();
+    const { lead, other, profileHeads } = await node.evaluate(el => ({ ...el.dataset }));
+    assert.deepEqual([lead, other].sort(), ['cameron', 'tuya'], name);
+    assert.equal(profileHeads, [lead, other].join('|'), name + ' keeps both profile heads');
     if (process.env.JIUQUEST_MAP_SCREENSHOTS) await node.screenshot({ path: 'tmp/continuity-' + name + '.png' });
     const delta = await node.evaluate((canvas, compare) => {
       const buffer = document.createElement('canvas');

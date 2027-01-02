@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ImageOff, LoaderCircle, RotateCcw } from 'lucide-react';
 import { getArenaPositionLabel, getArenaSnapshot } from '../arena/outcome.js';
 import { positionPose } from '../arena/continuity.js';
-import { studyPair, studyRank } from '../unreal/studyCast.js';
+import { studyPair, studyProfiles, studyRank } from '../unreal/studyCast.js';
 import { getArenaAppearanceKey, renderArenaAppearance } from '../arena/appearance.js';
 import { usesUnrealAthlete } from '../unreal/athlete.js';
 import { athleteFace } from '../unreal/athleteHeadOptions.js';
@@ -39,11 +39,12 @@ export default function GrapplingSnapshotStage({ arenaPair = false, ...input }) 
   };
   if (!pose) return <PositionPicture {...props} />;
   const pair = studyPair(fighter, opponent, props.fighterBelt, props.opponentBelt);
-  const key = [pose.slug, pose.end, pose.seated, pose.opponentWins, ...pair].join('|');
-  return <ArenaPair key={key} pose={pose} pair={pair} {...props} />;
+  const profiles = studyProfiles(fighter, opponent);
+  const key = [pose.slug, pose.end, pose.seated, pose.opponentWins, ...pair, JSON.stringify(profiles)].join('|');
+  return <ArenaPair key={key} pose={pose} pair={pair} profiles={profiles} {...props} />;
 }
 
-function ArenaPair({ pose, pair, heldFrame, ...props }) {
+function ArenaPair({ pose, pair, profiles, heldFrame, ...props }) {
   const { state, fighter, opponent } = props;
   const canvas = useRef(null);
   const [status, setStatus] = useState('loading');
@@ -65,7 +66,7 @@ function ArenaPair({ pose, pair, heldFrame, ...props }) {
       const { mountStudy } = await import('../unreal/studyPlayer.js');
       if (signal.aborted) return;
       await mountStudy({
-        canvas: canvas.current, cast: pair, signal, slug: pose.slug, opponentWins: pose.opponentWins,
+        canvas: canvas.current, cast: pair, profiles, signal, slug: pose.slug, opponentWins: pose.opponentWins,
         fixedPose: pose.seated ? 'seated' : pose.end ? 'last' : 'first',
       });
       clearTimeout(timer);

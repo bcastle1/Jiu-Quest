@@ -68,3 +68,9 @@ export function studyLook(fighter, side = 'fighter', displayRank) {
 export function studyPair(fighter, opponent, fighterBelt, opponentBelt) {
   return [studyLook(fighter, 'fighter', fighterBelt), studyLook(opponent, 'opponent', opponentBelt)];
 }
+
+// Native and shaved plates can share a wardrobe code. Keep the Profile
+// choices separate from the standalone viewer's fixed eleven fields.
+export function studyProfiles(fighter, opponent) {
+  return [fighter ?? pilot.fighter, opponent ?? pilot.opponent].map(savedAthleteAppearance);
+}

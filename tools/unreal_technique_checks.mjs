@@ -90,6 +90,7 @@ export async function checkStudyFrame(page, scope, pair, performer, frame) {
   await canvas.waitFor({ state: 'visible', timeout: 45000 });
   const rendered = await canvas.evaluate(element => ({
     lead: element.dataset.lead, other: element.dataset.other, frame: Number(element.dataset.frame),
+    heads: element.dataset.profileHeads,
     displayed: element.width > 0 && element.height > 0 && Number(getComputedStyle(element).opacity) > 0,
   }));
   assert.equal(rendered.displayed, true, 'The live 3D canvas is visible over the fallback film');
@@ -98,6 +99,7 @@ export async function checkStudyFrame(page, scope, pair, performer, frame) {
   const faces = pair.map(look => look.split('.')[0]);
   assert.deepEqual([rendered.lead, rendered.other], performer === 'opponent' ? faces.reverse() : faces,
     'The winner performs the technique and the partner receives it');
+  assert.equal(rendered.heads, [rendered.lead, rendered.other].join('|'), 'Both Profile heads follow their roles');
   const state = await clipState(page, scope);
   for (const [index, line] of [state.fighterLine, state.opponentLine].entries()) {
     const jacket = jacketColors.get(pair[index].split('.')[8]) ?? 'custom';
