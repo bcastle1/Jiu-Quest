@@ -256,7 +256,7 @@ async function run(mobile, strongRival = false) {
     await submit('americana-armlock', true);
     assert.match(await outcome.innerText(), /Ryu Tanaka defends Americana Armlock\. No tap\./);
     assert.ok(await outcome.evaluate(node => node.classList.contains('is-opponent')));
-    assert.equal(await page.locator('.result-card.danger').count(), 1);
+    assert.equal(await page.getByRole('status', { name: 'Settled exchange' }).getAttribute('data-end-position'), 'mount-top');
     await hear('defenses/ryu-tanaka', 'defenses/gus/americana-armlock');
     await prepare();
     await submit('americana-armlock');
