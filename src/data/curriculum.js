@@ -336,9 +336,16 @@ const advanced = [
   },
 ];
 
-// Extra lessons travel with the film. A guide entry always keeps its original
-// ID, wording, positions, scoring and saved reps, even if the film title differs.
-const guide = blueBeltGuide.techniques.map((technique, index) => scoredTechnique(technique, blueBeltMetadata[index]));
+// Use the guide's scissors-choke text on the animated escape. Its ID still
+// owns the film, starting positions, scoring and saved reps.
+const scissorsChoke = blueBeltGuide.techniques[blueBeltMetadata.findIndex(([id]) => id === 'headlock-scissors-choke')];
+const guide = blueBeltGuide.techniques.map((source, index) => {
+  const metadata = blueBeltMetadata[index];
+  const lesson = metadata[0] === 'headlock-escape-2'
+    ? { ...source, name: scissorsChoke.name, stepDetails: scissorsChoke.stepDetails }
+    : source;
+  return scoredTechnique(lesson, metadata);
+});
 const knownIds = new Set([...starterMoves, ...guide, ...advanced].map(move => move.id));
 
 function studyTechnique({ slug, title, technique }) {
