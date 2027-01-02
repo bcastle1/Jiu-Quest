@@ -53,12 +53,14 @@ async function checkTimer(page, seconds) {
 }
 
 const expectedOrder = (moves, films = playable) => [...moves].sort((a, b) => Number(films.has(b.id)) - Number(films.has(a.id)));
+const expectedLabel = move => move.name + (move.id === 'headlock-escape-2' ? ' · Animated'
+  : move.id === 'headlock-scissors-choke' ? ' · No animation' : '');
 
 async function checkAnimationBadges(page, moves = allMoves) {
   const ordered = expectedOrder(moves, arenaFilms);
   const training = page.locator('.availability-scroll tbody [role="switch"][aria-label$=" in Training"]');
   assert.deepEqual(await training.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))),
-    ordered.map(move => move.name + ' in Training'), 'animated moves first, in curriculum order within each group');
+    ordered.map(move => expectedLabel(move) + ' in Training'), 'animated moves first, in curriculum order within each group');
   const badges = page.locator('.availability-scroll tbody .move-animation:visible');
   assert.deepEqual(await badges.allTextContents(),
     ordered.map(move => playable.has(move.id) ? 'Animated' : arenaFilms.has(move.id) ? 'Academy film' : 'No animation'));
@@ -257,8 +259,11 @@ async function checkChartParity() {
   }
   await checkArenaChain({ difficulty: 55, reps: 5, turns: [
     { ...toss, winner: 'opponent', next: 'side-bottom', timeout: true },
-    { fighter: 'headlock-escape-2', opponent: 'side-mount-to-full-mount', winner: 'fighter', next: 'mount-top' },
-    chokeFromMount,
+    { fighter: 'headlock-escape-2', opponent: 'side-mount-to-full-mount', winner: 'fighter' },
+  ] });
+  await checkArenaChain({ difficulty: 55, reps: 5, turns: [
+    { ...toss, winner: 'fighter', next: 'side-top' },
+    { fighter: 'side-mount-to-full-mount', opponent: 'headlock-escape-2', winner: 'opponent', timeout: true },
   ] });
   await checkArenaChain({ difficulty: 42, turns: [
     { ...toss, winner: 'fighter', next: 'side-top' },
@@ -804,7 +809,7 @@ async function checkAvailability() {
   ));
   assert.equal(Object.keys(defaults).length, allMoves.length * 3);
   for (const move of allMoves) for (const area of ['Training', 'Academy', 'Insights']) {
-    const label = move.name + ' in ' + area;
+    const label = expectedLabel(move) + ' in ' + area;
     assert.equal(defaults[label], String((area === 'Academy' ? arenaFilms : playable).has(move.id)), label);
   }
   assert.deepEqual(await page.locator('.availability-scroll thead th:not(:first-child) small').allTextContents(),

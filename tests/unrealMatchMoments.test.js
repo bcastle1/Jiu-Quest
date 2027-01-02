@@ -1103,7 +1103,7 @@ test('the next selection and order keep the winning position for either performe
   const { default: Arena } = await loadArena();
   const fighter = { name: 'Clipper', belt: 'blue' };
   for (const side of ['fighter', 'opponent']) {
-    for (const id of ['hip-toss', 'headlock-escape-2', 'double-leg-takedown', 'hook-sweep', 'trap-roll-escape', 'side-mount-to-full-mount']) {
+    for (const id of ['hip-toss', 'double-leg-takedown', 'hook-sweep', 'trap-roll-escape', 'side-mount-to-full-mount']) {
       const move = allMoves.find(item => item.id === id);
       const state = createArenaState(move.endsIn, side);
       const result = { move, techniqueName: move.name, startedFrom: move.starts[0], actorIsPlayer: side === 'fighter',
@@ -1113,7 +1113,7 @@ test('the next selection and order keep the winning position for either performe
         const combat = { ...state, npc: RIVAL, active: true, phase, round: 2, startPosition: move.starts[0], result, order: [], log: [] };
         const tree = runner.render(Arena, { fighter, beltStatus: fighter, combat, npcs: [RIVAL], unlockedMoves: [], fittingMoves: [], canStartMatch: true });
         const stage = findElement(tree, named('GrapplingStage')).props;
-        const pin = phase !== 'result' && ['hip-toss', 'headlock-escape-2'].includes(id);
+        const pin = phase !== 'result' && id === 'hip-toss';
         assert.equal(stage.signal, result.animationSignal);
         assert.equal(stage.idleStanding, false);
         assert.equal(stage.settledPosition, phase === 'result' ? null : getArenaPositionLabel(state));

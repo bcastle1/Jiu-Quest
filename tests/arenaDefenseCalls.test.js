@@ -55,15 +55,13 @@ test('low kicks use the correct local commentary without replaying an older kick
   }
 });
 
-test('the animated headlock escape and its defense use the new name without the numbered recording', () => {
-  const escape = exchangeCall(resolve('side-bottom', 'headlock-escape-2', ['side-mount-to-full-mount'], 1));
+test('the scissors choke uses victory commentary on a tap and its own defense call when stopped', () => {
+  const finish = resolve('side-bottom', 'headlock-escape-2', ['side-mount-to-full-mount'], 1);
+  assert.equal(finish.finished, true);
+  assert.equal(exchangeCall(finish), null);
   const defense = exchangeCall(resolve('side-bottom', 'headlock-escape-2', ['side-mount-to-full-mount'], 100));
-  assert.match(escape.text, /Gus executes a headlock escape with scissors choke\./);
-  assert.match(defense.text, /Ryu Tanaka defends Gus's headlock escape with scissors choke\./);
-  for (const call of [escape, defense]) {
-    assert.equal(call.useDevice, true);
-    assert.ok([call.src, ...call.following].every(src => !src.endsWith('/headlock-escape-2.mp3')));
-  }
+  assert.match(defense.text, /Ryu Tanaka defends Gus's scissors choke from a headlock escape\./);
+  assert.ok(defense.following.includes('/assets/arena/defenses/gus/headlock-scissors-choke.mp3'));
 });
 
 test('on a defended submission the lower scorer stops the attempt and no counter plays', () => {

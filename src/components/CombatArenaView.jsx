@@ -32,7 +32,7 @@ const counters = {
 const setupCues = {
   'rear-takedown': 'Get behind your opponent and take them down.',
   'standing-headlock-defense': 'Escape a standing headlock and move to mount.',
-  'headlock-escape-2': 'Escape the headlock from underneath side control.',
+  'headlock-escape-2': 'Escape from underneath side control and win by submission.',
   'rear-naked-choke': 'Take the back from mount and finish the choke.',
 };
 

@@ -46,9 +46,11 @@ test('the animated headlock escape uses the four bold scissors choke steps and k
   assert.equal(hasRotoEdgeAnimation(lesson), true);
   assert.equal(hasRotoEdgeAnimation(choke), false);
   assert.equal(pairedStudies.find(row => row.slug === lesson.id).title, lesson.name);
-  assert.equal(lesson.category, 'escape');
+  assert.equal(lesson.category, 'submission');
+  assert.equal(lesson.isSubmission, true);
+  assert.equal(lesson.phase, 'Finish');
   assert.deepEqual(lesson.starts, ['headlock', 'side-bottom']);
-  assert.equal(lesson.endsIn, 'mount-top');
+  assert.equal(lesson.endsIn, 'headlock');
   const fighter = createFighter({ progress: { [lesson.id]: 8, [choke.id]: 2 }, watchedTechniques: [lesson.id] });
   assert.equal(fighter.progress[lesson.id], 8);
   assert.equal(fighter.progress[choke.id], 2);
