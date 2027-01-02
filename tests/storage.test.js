@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import {
-  arenaOpponents, clearedProgress, createFighter, getBeltStatus, getStorageStatus, getTrainingTotals, guestFighterSaved, isMoveUnlocked,
+  arenaOpponents, arenaStreaksFor, clearedProgress, createFighter, getBeltStatus, getStorageStatus, getTrainingTotals, guestFighterSaved, isMoveUnlocked,
   loadState, MAX_FIGHTERS, moderatedRoster, needsTechniqueVideo, pendingNameFilter, playerProgress, playerState, saveState, withArenaStreak, withMatchResult,
 } from "../src/storage.js";
 import { createNameFilter, defaultBlockedWords, normalizeBlockedWord } from "../src/nameModeration.js";
@@ -60,6 +60,30 @@ test("one Arena streak follows the player through guest and account saves and fi
   assert.equal(clearedProgress().arenaStreak, null);
   assert.equal(createFighter({ arenaStreak: { ...streak, count: -1 } }).arenaStreak, null);
   assert.equal(createFighter({ arenaStreak: { ...streak, count: 900 } }).arenaStreak.count, 3);
+});
+
+test("each opponent keeps a separate streak across fighter switches and guest and account saves", () => {
+  const state = loadState();
+  const [first, second] = state.fighters;
+  const player = { moveId: "hip-toss", count: 3 };
+  const punch = { moveId: "basic-punch", count: 3 };
+  const kick = { moveId: "basic-kick", count: 1 };
+  const ready = withArenaStreak(state, first.id, player, "rival-a", punch);
+  assert.equal(withArenaStreak(ready, first.id, player, "rival-a", punch), ready);
+  assert.equal(arenaStreaksFor(ready, "rival-b").opponentStreak, undefined);
+  const switched = withArenaStreak(ready, second.id, player, "rival-b", kick);
+  assert.ok(saveState(switched).ok);
+  for (const roster of [loadState(), playerState(playerProgress(switched), state)]) {
+    assert.deepEqual(arenaStreaksFor(roster, "rival-a"), { arenaStreak: player, opponentStreak: punch });
+    assert.deepEqual(arenaStreaksFor(roster, "rival-b").opponentStreak, kick);
+    const next = withArenaStreak(roster, second.id, roster.fighters[1].arenaStreak, "rival-a", kick);
+    assert.deepEqual(arenaStreaksFor(next, "rival-a").opponentStreak, kick, "a capped player streak still saves a new reply");
+    assert.deepEqual(arenaStreaksFor(roster, "rival-a").opponentStreak, punch);
+  }
+  assert.equal(arenaStreaksFor(playerState(null, loadState()), "rival-a").opponentStreak, undefined);
+  assert.deepEqual(clearedProgress().opponentStreaks, {});
+  const invalid = createFighter({ opponentStreaks: { "bad id": punch, constructor: punch, bad: { count: -1 } } });
+  assert.deepEqual(invalid.opponentStreaks, {});
 });
 
 test("legacy fighter and rival names are moderated without changing selections, records or accepted spellings", () => {

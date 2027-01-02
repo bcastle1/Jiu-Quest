@@ -5,7 +5,7 @@ import { matchFighterToUsername } from "./accountFighter.js";
 import { clampStripes, getBeltStatus, migrateEarnedBelt, qualifiesForBelt } from "./beltProgress.js";
 export { getBeltStatus } from "./beltProgress.js";
 import { arenaModes, validArenaMode } from "./arenaModes.js";
-import { savedArenaStreak } from "./arena/attempts.js";
+import { savedArenaStreak, savedOpponentStreaks } from "./arena/attempts.js";
 import { maxRivalDifficulty, rivalLossCredit, rivalWinCredit } from "./rivalDifficulty.js";
 import { starterCreditFor, starterCredits } from "./starterCredits.js";
 import { palette, savedAthleteAppearance, gusAppearance } from "./athleteAppearance.js";
@@ -169,20 +169,32 @@ export function withMatchResult(fighter, result, mode, timestamp, challenge, opp
   };
 }
 
-// Only fighter records travel with an account. Keep one streak for the whole
-// player on the last fighter used, even when the next match switches fighters.
-export function withArenaStreak(state, fighterId, streak) {
-  if (state.fighters.some(item => item.id === fighterId && item.arenaStreak === streak)) return state;
+// Keep the player's streak and each rival's streak together on the last
+// fighter used. Only fighter records travel with an account.
+export function arenaStreaksFor(state, opponentId) {
+  const last = state.fighters.find(item => item.arenaStreak);
+  return { arenaStreak: last?.arenaStreak, opponentStreak: last?.opponentStreaks?.[opponentId] };
+}
+
+export function withArenaStreak(state, fighterId, streak, opponentId, opponentStreak) {
+  const last = state.fighters.find(item => item.arenaStreak);
+  let opponentStreaks = last?.opponentStreaks ?? {};
+  const previous = opponentStreaks[opponentId];
+  if (opponentStreak && (previous?.moveId !== opponentStreak.moveId || previous?.count !== opponentStreak.count)) {
+    const others = { ...opponentStreaks };
+    delete others[opponentId];
+    opponentStreaks = savedOpponentStreaks({ ...others, [opponentId]: opponentStreak });
+  } else if (last?.id === fighterId && last.arenaStreak === streak) return state;
   const fighters = state.fighters.map(item => {
-    if (item.id === fighterId) return { ...item, arenaStreak: streak };
-    return item.arenaStreak ? { ...item, arenaStreak: null } : item;
+    if (item.id === fighterId) return { ...item, arenaStreak: streak, opponentStreaks };
+    return item.arenaStreak ? { ...item, arenaStreak: null, opponentStreaks: {} } : item;
   });
   return { ...state, fighters };
 }
 
 export function clearedProgress() {
   return {
-    arenaStreak: null,
+    arenaStreak: null, opponentStreaks: {},
     progress: defaultProgress(), watchedTechniques: [], earnedBelt: "white", matches: 0, wins: 0, losses: 0,
     ...savedMatchBonuses(), starterCredit: "cleared",
   };
@@ -210,6 +222,7 @@ export function createFighter(overrides = {}, filter = defaultNameFilter) {
     progress: { ...defaultProgress(), ...(overrides.progress ?? {}) },
     watchedTechniques: savedWatches(overrides.watchedTechniques),
     arenaStreak: savedArenaStreak(overrides.arenaStreak),
+    opponentStreaks: savedOpponentStreaks(overrides.opponentStreaks),
     earnedBelt: overrides.earnedBelt ?? "white",
     matches: overrides.matches ?? 0,
     wins: overrides.wins ?? 0,
