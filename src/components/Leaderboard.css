@@ -341,6 +341,16 @@ body:has(.leaderboard-dialog[open], .score-breakdown[open], .fighter-profile-dia
 }
 .leaderboard-results > span { white-space: nowrap; }
 .leaderboard-results > span:first-child { color: var(--green); }
+.leaderboard-win-rate {
+  color: var(--gold-strong);
+  font-variant-numeric: tabular-nums;
+}
+.leaderboard-detail .leaderboard-results {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+}
+.leaderboard-detail .leaderboard-win-rate { grid-column: 1 / -1; }
 .leaderboard-summary-record .leaderboard-mode { justify-content: flex-start; }
 
 .leaderboard-footer {
@@ -408,10 +418,11 @@ body:has(.leaderboard-dialog[open], .score-breakdown[open], .fighter-profile-dia
     justify-content: flex-start;
     gap: .1rem;
   }
-  .leaderboard-record .leaderboard-results { justify-content: flex-start; }
+  .leaderboard-record .leaderboard-results { justify-content: flex-start; column-gap: .4rem; }
   .leaderboard-compact.leaderboard-total { font-size: .83rem; }
 }
 @container (width < 23rem) {
+  .leaderboard-record .leaderboard-win-rate { flex-basis: 100%; }
   .leaderboard-expand { width: 100%; }
   .leaderboard .leaderboard-face { width: 3rem; height: 3rem; }
   .leaderboard :is(th, td) { padding-inline: .2rem; }

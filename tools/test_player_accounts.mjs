@@ -18,6 +18,7 @@ const portraits = [
 const fighters = ['Mina', 'Gus', 'Leon', 'Marco', 'Rhea', 'Kira', 'Gus', 'Sora', 'Noah', 'Jay', 'Gus',
   ...Array.from({ length: 89 }, (_, index) => 'Challenger ' + (index + 12))];
 const zero = Object.fromEntries(Object.keys(weights).map(key => [key, 0]));
+const expectedRate = (wins, losses) => wins + losses ? Math.round(1000 * wins / (wins + losses)) / 10 + '%' : '—';
 const countsByFighter = [
   // Two wins and three losses (at 83, 90 and 20) have a recorded difficulty.
   { belt: 1, stripe: 3, match: 80, win: 40, traditional: 12, legendary: 8,
@@ -222,10 +223,11 @@ try {
       for (const [mode, [wins, losses]] of [['Academy', academy], ['Tournament', tournament]]) {
         const record = row.locator('[data-mode="' + mode.toLowerCase() + '"]:visible');
         const label = mode + ', ' + wins + (wins === 1 ? ' win' : ' wins') + ', ' + losses + (losses === 1 ? ' loss' : ' losses');
-        assert.equal(await record.getAttribute('aria-label'), label);
-        const text = await record.innerText();
-        assert.match(text, /W.*L/s);
-        assert.deepEqual(text.match(/\d+/g), [String(wins), String(losses)], label);
+        const rate = expectedRate(wins, losses);
+        assert.equal(await record.getAttribute('aria-label'), label + (wins + losses ? ', ' + rate + ' win rate' : ', no matches'));
+        assert.equal(await record.locator('.leaderboard-win-rate:visible').innerText(), rate);
+        assert.deepEqual(await record.locator('.leaderboard-results > span').allTextContents(),
+          [wins + ' W', losses + ' L', rate], label);
       }
       assert.deepEqual((await row.locator('.leaderboard-total:visible').innerText()).match(/\d+/g), [String(matches)]);
     }
@@ -303,6 +305,8 @@ try {
       };
       const stat = key => dialog.locator('[data-stat="' + key + '"] dd').innerText();
       for (const [key, value] of Object.entries(stats)) assert.equal(await stat(key), String(value), key);
+      assert.equal(await stat('academyWinRate'), expectedRate(stats.academyWins, stats.academyLosses));
+      assert.equal(await stat('tournamentWinRate'), expectedRate(stats.tournamentWins, stats.tournamentLosses));
       if (matches) assert.ok(Math.abs(parseFloat(await stat('winRate')) - counts.win * 100 / matches) <= .5);
       const shown = await dialog.locator('[data-technique]').evaluateAll(nodes =>
         nodes.map(node => node.dataset.technique + '/' + node.dataset.level).sort());
@@ -540,6 +544,7 @@ try {
     penalized = true;
     await refresh.click();
     await summary.getByText('-33 points', { exact: true }).waitFor();
+    assert.deepEqual(await summary.locator('.leaderboard-win-rate:visible').allTextContents(), ['—', '0%']);
     await checkFighterProfile(summary, place - 1, 'summary', true);
     await checkBreakdown(summary, { ...zero, tournamentPenalty: 1 }, '-33', true);
     assert.equal(await top.count(), 0);

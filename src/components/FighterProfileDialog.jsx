@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Award, BookOpen, X } from 'lucide-react';
 import { allMoves } from '../data/curriculum.js';
+import { formatWinRate } from '../matchRecord.js';
 import { UnrealAthleteStage } from './UnrealAthlete.jsx';
 import './FighterProfileDialog.css';
 
@@ -13,6 +14,7 @@ function ModeRecord({ mode, label, record }) {
       <dl aria-label={`${label} record`}>
         <div data-stat={`${mode}Wins`}><dt>Wins</dt><dd>{number(record.wins)}</dd></div>
         <div data-stat={`${mode}Losses`}><dt>Losses</dt><dd>{number(record.losses)}</dd></div>
+        <div data-stat={`${mode}WinRate`}><dt>Win rate</dt><dd>{formatWinRate(record)}</dd></div>
       </dl>
     </div>
   );

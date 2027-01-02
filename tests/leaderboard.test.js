@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leaderboardStats, publicFighterProfile, scoreCounts, validRecord } from '../settings-service/leaderboard.js';
 import { defaultLeaderboardWeights as weights, tournamentPoints } from '../src/leaderboardWeights.js';
-import { leaderboardRecords, matchRecord } from '../src/matchRecord.js';
+import { formatWinRate, leaderboardRecords, matchRecord } from '../src/matchRecord.js';
 import { allMoves, moves } from '../src/data/curriculum.js';
 import { hasRotoEdgeAnimation } from '../src/data/rotoEdge.js';
 import { promotionChallenge } from '../src/beltProgress.js';
@@ -68,6 +68,22 @@ test('leaderboard records split by mode and count every departure loss exactly o
       ...(penalties && { tournamentPenalty: penalties }) });
     assert.deepEqual(leaderboardRecords({ matches, wins, counts }), { academy, tournament });
   }
+});
+
+test('Academy and Tournament win rates use only their own decisions, including Tournament exits', () => {
+  const { academy, tournament } = leaderboardRecords({
+    matches: 42, wins: 22,
+    counts: { match: 40, win: 22, tournament: 1, lossTournament: 1, tournamentPenalty: 2 },
+  });
+  assert.equal(formatWinRate(academy), '55.3%');
+  assert.equal(formatWinRate(tournament), '25%');
+  assert.equal(formatWinRate({ wins: 2, losses: 1 }), '66.7%');
+});
+
+test('a fighter with no decisions has no percentage, distinct from a winless record', () => {
+  assert.equal(formatWinRate({ wins: 0, losses: 0 }), '—');
+  assert.equal(formatWinRate({ wins: 0, losses: 1 }), '0%');
+  assert.equal(formatWinRate({ wins: 5, losses: 0 }), '100%');
 });
 
 test('missing or inconsistent breakdowns cannot be shown as zero or negative records', () => {

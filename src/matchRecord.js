@@ -1,3 +1,10 @@
+const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
+
+export function formatWinRate({ wins, losses }) {
+  const decisions = wins + losses;
+  return decisions ? percent.format(wins / decisions) : '—';
+}
+
 function tournamentRecord(counts) {
   return {
     wins: counts?.tournament ?? 0,

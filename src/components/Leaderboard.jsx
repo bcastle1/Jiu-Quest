@@ -4,7 +4,7 @@ import { beltColors, beltLabels } from '../data/curriculum.js';
 import { leaderboardSize, leaderboardUsernameLimit, storedFighterLimit, tournamentBonuses, tournamentPoints } from '../leaderboardWeights.js';
 import { maxRivalDifficulty, minRivalDifficulty, rivalLossStep, rivalWinCredit } from '../rivalDifficulty.js';
 import { accountRequest } from '../playerApi.js';
-import { leaderboardRecords } from '../matchRecord.js';
+import { formatWinRate, leaderboardRecords } from '../matchRecord.js';
 import { presenceUpdated } from '../useOnlinePlayers.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
 import { shavedCrownFace } from '../unreal/shavedCrown.js';
@@ -167,14 +167,17 @@ function ModeRecord({ mode, records, labeled = false }) {
   const record = records?.[mode];
   const won = record && number(record.wins);
   const lost = record && number(record.losses);
+  const rate = record && formatWinRate(record);
+  const rateLabel = record && (record.wins || record.losses) ? `${rate} win rate` : 'no matches';
   const label = record
-    ? `${name}, ${won} ${record.wins === 1 ? 'win' : 'wins'}, ${lost} ${record.losses === 1 ? 'loss' : 'losses'}`
+    ? `${name}, ${won} ${record.wins === 1 ? 'win' : 'wins'}, ${lost} ${record.losses === 1 ? 'loss' : 'losses'}, ${rateLabel}`
     : `${name} record unavailable`;
   return (
     <span className="leaderboard-mode" data-mode={mode} role="img" aria-label={label} title={label}>
       {labeled && <span className="leaderboard-mode-name">{name}</span>}
       {record ? <span className="leaderboard-results">
         <span>{won} W</span>{' '}<span>{lost} L</span>
+        <span className="leaderboard-win-rate">{rate}</span>
       </span> : '—'}
     </span>
   );
@@ -278,6 +281,7 @@ function ScoringGuide({ weights: w, limit }) {
       <summary>How points work</summary>
       <p>Each fighter earns points independently. {rankingRule(limit)}
         Fighters need at least one point to rank.</p>
+      <p>Each win rate uses only that mode’s wins and losses. A dash means there’s no win rate to show yet.</p>
       <div className="leaderboard-guide">
         <div>
           <h3>Academy</h3>
