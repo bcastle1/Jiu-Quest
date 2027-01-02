@@ -1,4 +1,4 @@
-// Check the Straight Arm Lock film through the normal Training and Arena UI: the
+// Check the Straight Arm Lock film through the normal Training and Academy UI: the
 // whole Rotoedge performance, with the real published media for both winners.
 // Run after release:build, or set JIUQUEST_PREVIEW_URL to a host serving the same commit.
 // Failure checks deliberately take away the opening model or film. All other
@@ -45,7 +45,7 @@ const openingWinnerPictures = {};
 const pageErrors = [], consoleErrors = [], failedResponses = [];
 const report = {
   startedAtUtc: new Date().toISOString(), status: 'running', moveId: MOVE,
-  scope: 'The personalized 3D cast, 321-frame fallback film and interactive opening in desktop Chromium and emulated phone layouts. Arena uses local test progress and seeded random draws. The game resolves every exchange.',
+  scope: 'The personalized 3D cast, 321-frame fallback film and interactive opening in desktop Chromium and emulated phone layouts. Academy uses local test progress and seeded random draws. The game resolves every exchange.',
 };
 let expectedMissingPath, modelRequests, fullViewRequests;
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.glb': 'model/gltf-binary' };
@@ -522,7 +522,7 @@ async function opponentArena(base, unity, layout, fallback = false) {
   const start = getPositionForSide(createArenaState(move.starts[0]), 'opponent');
   assert.equal(start, 'mount-bottom');
   await page.goto(`${base}/${fallback ? '?studies=off' : ''}`);
-  await page.getByRole('button', { name: 'Arena', exact: true }).click();
+  await page.getByRole('button', { name: 'Academy', exact: true }).click();
   page.on('dialog', (dialog) => dialog.accept());
   const headlines = [];
   for (let attempt = 1; attempt <= 150; attempt += 1) {
@@ -573,7 +573,7 @@ async function checkWinner(side, name, headline, fallback = false) {
   assert.deepEqual(pair.map(look => look.split('.')[0]), ['aera', 'tuya']);
   assert.deepEqual(pair.map(look => look.split('.')[8]), ['b61f2b', '7d52ff']);
   await checkStudyFrame(page, MAT, pair, side);
-  // The Arena has no slider. Seek the real video clock to inspect the live
+  // The Academy has no slider. Seek the real video clock to inspect the live
   // canvas at the same instants as the face-track fallback below.
   const frame = side === 'fighter' ? 24 : 100;
   await stage.locator('video').evaluate(async (video, time) => {
@@ -709,7 +709,7 @@ try {
   await checkOpeningRecovery();
   await context.close();
 
-  // Arena: the winner's own film, from its first frame, for the player and for the rival.
+  // Academy: the winner's own film, from its first frame, for the player and for the rival.
   report.arena = {};
   for (const [layout, options] of [['desktop', {}], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
     context = await open(options, 'fighter');
@@ -750,10 +750,10 @@ try {
     await context.close();
     report.arena[layout] = { fighter, opponent, fallbackFighter, fallbackOpponent };
   }
-  checks.push('Both desktop and phone Arena show the full frame on two separate fighter wins and a rival win. Each playback starts from its first frame.');
+  checks.push('Both desktop and phone Academy show the full frame on two separate fighter wins and a rival win. Each playback starts from its first frame.');
   checks.push('Both winner assignments use the saved 3D cast and their own jackets. With studies disabled both original films preserve the registered player face.');
   assert.ok(pictureDifference(openingWinnerPictures.fighter, openingWinnerPictures.opponent) > 1, 'Switching the winner changes the rendered athletes at the identical pose');
-  checks.push('The Arena opens the 3D scene for either winner, displays their different uniform assignments at the same pose, and returns to their film.');
+  checks.push('The Academy opens the 3D scene for either winner, displays their different uniform assignments at the same pose, and returns to their film.');
 
   context = await open();
   await verifyFailureFallback(base);

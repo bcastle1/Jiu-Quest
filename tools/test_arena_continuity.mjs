@@ -104,7 +104,7 @@ async function run(mobile) {
     await checkClearView();
   }
 
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Academy' }).click();
   await checkClearView();
   if (mobile) {
     await press('START');

@@ -104,7 +104,7 @@ async function device(label, width, fresh = false) {
 
 const rivalCard = page => page.locator('.arena-top .fighter-card.reverse');
 async function arena(page) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Academy', exact: true }).click();
   await opponentChooser(page).waitFor();
 }
 async function openAdmin(page) {
@@ -190,7 +190,7 @@ try {
   const secondPose = await rivalPreview(rivals.nth(1));
   assert.ok(firstPose.first !== secondPose.first, 'The same stance shows different opponents in their respective menus');
   assert.ok(firstPose.selected === playerPictures[0] && secondPose.selected === playerPictures[1],
-    'Arena pictures match the two opponents’ selected poses in Admin');
+    'Academy pictures match the two opponents’ selected poses in Admin');
   const timer = admin.getByRole('spinbutton', { name: 'Easy seconds' });
   await timer.fill('41');
   assert.equal(writes.length, 0);
@@ -211,7 +211,7 @@ try {
   await rivalCard(player).getByText('Kai Rivera', { exact: true }).waitFor({ state: 'attached' });
 
   const difficulty = card => card.getByRole('slider', { name: 'NPC difficulty' });
-  // This fixture has no EventSource. Even without the stream an open Arena
+  // This fixture has no EventSource. Even without the stream an open Academy
   // must receive edits without a focus, visibility, or navigation event.
   await player.bringToFront();
   const openedAt = await player.evaluate(() => performance.timeOrigin);

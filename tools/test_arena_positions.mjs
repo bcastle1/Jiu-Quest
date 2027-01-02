@@ -79,8 +79,8 @@ async function checkPositions(browser, mobile) {
     await publish.locator('[data-state="published"]').waitFor();
   }
   async function edit(item, starts = item.starts, end = '', byStart = {}) {
-    await press(button('Edit Arena positions for ' + item.name));
-    await page.getByRole('dialog', { name: 'Arena positions for ' + item.name, exact: true }).waitFor();
+    await press(button('Edit Academy positions for ' + item.name));
+    await page.getByRole('dialog', { name: 'Academy positions for ' + item.name, exact: true }).waitFor();
     assert.deepEqual(await selected(), [...starts].sort(), item.name);
     assert.equal(await ending.inputValue(), end, item.name + ' ending position');
     assert.deepEqual(await endings(), Object.fromEntries(starts.map(id => [id, byStart[id] ?? ''])), item.name + ' endings by start');
@@ -208,7 +208,7 @@ async function checkPositions(browser, mobile) {
   await press(page.locator('.belt-tabs [data-belt="blue"]'));
   await press(page.locator('.move-row').getByText(toss.name, { exact: true }));
   await page.locator('.technique-head').getByText('5/50', { exact: true }).waitFor();
-  await page.getByText('Arena unlocked', { exact: true }).waitFor();
+  await page.getByText('Academy unlocked', { exact: true }).waitFor();
   assert.equal(await page.locator('.scenario-box p').textContent(), toss.scenario);
 
   const choice = id => page.locator('.combat-moves button:enabled[data-move-id="' + id + '"]');
@@ -230,7 +230,7 @@ async function checkPositions(browser, mobile) {
     assert.equal(await outcome.getAttribute('data-start-position'), start);
     assert.equal(await outcome.getAttribute('data-end-position'), end);
   }
-  await go('Arena');
+  await go('Academy');
   await press(button('START'));
   assert.equal(await choice(toss.id).count(), 0);
   await play(move('rear-takedown'), 'standing');
@@ -286,7 +286,7 @@ try {
   });
   await checkPositions(browser, false);
   await checkPositions(browser, true);
-  console.log('Arena position editing, publication and play passed in desktop Chromium and phone touch emulation.');
+  console.log('Academy position editing, publication and play passed in desktop Chromium and phone touch emulation.');
 } finally {
   await browser?.close();
   await server.close();

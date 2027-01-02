@@ -1,4 +1,4 @@
-// Verifies the Arena's starting-stance picker in the built site in a real
+// Verifies the Academy's starting-stance picker in the built site in a real
 // browser: the five stances are offered as pictures while both athletes are on
 // their feet (also while the match greeting plays, which a new stance ends),
 // choosing one changes the fighter's stance and is remembered, the clip above
@@ -128,7 +128,7 @@ async function shows(stance, label) {
     assert.equal(await note.count(), 0, `${label}: nothing to explain when the clip shows the stance`);
   } else {
     assert.equal(await note.innerText(), notReady(stance));
-    assert.equal(await note.getAttribute('role'), null, 'the note is plain text; the change is announced once, by the Arena');
+    assert.equal(await note.getAttribute('role'), null, 'the note is plain text; the change is announced once, by the Academy');
   }
   // Camera buttons are there exactly when the loop has more than one published view, in view order.
   const views = unrealClipViews(choice.moveId, choice.performerSide);
@@ -163,7 +163,7 @@ try {
     const phone = viewport.width < 600;
     const live = await open({ viewport, isMobile:phone, hasTouch:phone, reducedMotion:'reduce' }, 'sambo crouch');
     await page.goto(base + '/');
-    await nav('Arena');
+    await nav('Academy');
     await picker().waitFor();
     assert.equal(await page.locator('.mat-window .mat-window-header, .mat-window .mat-view-toggle').count(), 0,
       'standing combat has no view switch or empty header');
@@ -215,7 +215,7 @@ try {
   // A rival saved with the retired stance must be able to open a normal match.
   const opener = await open({viewport:{width:1440,height:900}}, 'sumo base');
   await page.goto(base + '/');
-  await nav('Arena');
+  await nav('Academy');
   await page.locator('.is-standing-pair canvas[data-player-stance="wrestling"][data-opponent-stance="wrestling"]').waitFor();
   await page.getByRole('button',{name:'START',exact:true}).click();
   await page.locator('.is-standing-pair canvas[data-player-stance="greeting"]').waitFor();
@@ -226,7 +226,7 @@ try {
   // ---- Desktop ----
   const desktop = await open({ viewport: { width: 1440, height: 900 } });
   await page.goto(`${base}/?stancePlayer=legacy`);
-  await nav('Arena');
+  await nav('Academy');
   await picker().waitFor();
   assert.deepEqual(await group().getByRole('radio').evaluateAll((inputs) => inputs.map((input) => input.getAttribute('aria-label'))), LABELS);
   assert.deepEqual(LABELS, ['Wrestling Stance', 'Boxer Shell', 'Karate Stance', 'Muay Thai Guard', 'Sambo Crouch']);
@@ -243,7 +243,7 @@ try {
   const [stageBox, pickerBox, start] = [await box(stage()), await box(picker()), await box(page.getByRole('button', { name: 'START', exact: true }))];
   assert.ok(pickerBox.y >= stageBox.bottom - 1 && pickerBox.bottom <= start.y + 1, 'the picker is under the stage and above the start buttons');
   assert.ok(start.bottom <= 900, `START is visible without scrolling (${Math.round(start.bottom)})`);
-  checks.push('The Arena offers the five stances as pictures under the stage, with the fighter\'s own stance chosen.');
+  checks.push('The Academy offers the five stances as pictures under the stage, with the fighter\'s own stance chosen.');
 
   await radio('Karate Stance').check();
   assert.equal(await chosen(), 'Karate Stance');
@@ -261,7 +261,7 @@ try {
   await nav('Profile');
   assert.match(await page.locator('.profile-preview, .profile-card, main').first().innerText(), /karate stance/i);
   await page.reload();
-  await nav('Arena');
+  await nav('Academy');
   await picker().waitFor();
   assert.equal(await chosen(), 'Karate Stance', 'the stance survives a reload');
   checks.push('The choice is the fighter\'s stance: the Profile shows it and a reload keeps it.');
@@ -333,7 +333,7 @@ try {
   // ---- A match: the picker stays through the first sequence, then leaves ----
   const match = await open({ viewport: { width: 1440, height: 900 } });
   await page.goto(`${base}/?engine=snapshot&stancePlayer=legacy`);
-  await nav('Arena');
+  await nav('Academy');
   await picker().waitFor();
   await page.getByRole('button', { name: 'START', exact: true }).click();
   // A match that starts on the feet opens with the match greeting in the stance clip's place
@@ -365,14 +365,14 @@ try {
 
   const edited = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }, 'muay thai guard');
   await page.goto(`${base}/?stancePlayer=legacy`);
-  await nav('Arena');
+  await nav('Academy');
   const rivalGuard = loopStage().locator('[data-stance-role="opponent"][data-move="stance_muay_thai"]');
   const boxer = loopStage().locator('[data-stance-role="fighter"][data-move="stance_boxing"]');
   await radio('Boxer Shell').check();
   await boxer.and(page.locator('[data-ready="true"]')).waitFor();
   await rivalGuard.and(page.locator('[data-ready="true"]')).waitFor();
   await page.reload();
-  await nav('Arena');
+  await nav('Academy');
   await page.getByRole('button', { name: 'START', exact: true }).click();
   await boxer.and(page.locator('[data-ready="true"]')).waitFor();
   await rivalGuard.and(page.locator('[data-ready="true"]')).waitFor();
@@ -389,9 +389,9 @@ try {
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
     const phone = await open({ viewport, isMobile: true, hasTouch: true });
     await page.goto(`${base}/?stancePlayer=legacy`);
-    await nav('Arena');
+    await nav('Academy');
     await picker().waitFor();
-    assert.equal(await fits(), true, `${viewport.width}-pixel Arena must not scroll sideways`);
+    assert.equal(await fits(), true, `${viewport.width}-pixel Academy must not scroll sideways`);
     const pickerBox = await box(picker());
     await checkStanceFrames();
     assert.ok(pickerBox.x >= 0 && pickerBox.right <= viewport.width + 1, 'the picker stays inside the screen');
@@ -418,13 +418,13 @@ try {
   }
   checks.push('At 390 and 320 pixels every stance is a full-size tap target and nothing scrolls sideways.');
 
-  // ---- In-between widths: the Arena panel is at its narrowest beside the technique list ----
+  // ---- In-between widths: the Academy panel is at its narrowest beside the technique list ----
   for (const viewport of [{ width: 768, height: 1024 }, { width: 1000, height: 800 }]) {
     const tablet = await open({ viewport });
     await page.goto(`${base}/?stancePlayer=legacy`);
-    await nav('Arena');
+    await nav('Academy');
     await picker().waitFor();
-    assert.equal(await fits(), true, `${viewport.width}-pixel Arena must not scroll sideways`);
+    assert.equal(await fits(), true, `${viewport.width}-pixel Academy must not scroll sideways`);
     const [pickerBox, rowBox] = [await box(picker()), await box(group())];
     await checkStanceFrames();
     for (const label of await group().locator('label').all()) {

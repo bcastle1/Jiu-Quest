@@ -75,6 +75,7 @@ export function availableDemos(trainingMoves) {
 }
 
 export function linkedPage(hash) {
+  if (hash === '#tournament') return 'tournament';
   if (hash === '#definitions') return 'definitions';
   if (hash === '#lab') return 'grappling';
   if (/^#(lab|training)\/[a-z0-9-]+$/.test(hash)) return hash.slice(1);

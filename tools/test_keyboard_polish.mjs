@@ -2,7 +2,7 @@
 // presses, mouse clicks and touch taps: the music track menu in the header
 // closes on Escape and on a press outside it; keyboard focus stays inside the
 // Admin access dialog while it is open and goes back to the Admin button when
-// it closes; starting an Arena match or preparing the next action leaves focus
+// it closes; starting an Academy match or preparing the next action leaves focus
 // on the technique heading instead of dropping it on the page, without
 // scrolling (a match that starts on the feet opens with the match greeting
 // meanwhile, and one Tab still reaches the first technique); and the heading
@@ -27,7 +27,7 @@ const checks = [], images = [], errors = [], consoleErrors = [], failedResponses
 const runner = runnerNetwork('keyboard-polish');
 const browserOptions = { headless: true, args: ['--enable-unsafe-swiftshader'], ...(process.env.JIUQUEST_BROWSER_CHANNEL ? { channel: process.env.JIUQUEST_BROWSER_CHANNEL } : {}), ...(process.env.JIUQUEST_BROWSER_EXECUTABLE ? { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE } : {}) };
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
-const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'The track menu, the Admin access dialog, Arena focus and font preloading in desktop Chromium, with phone viewport and touch emulation. No physical device, screen reader or other browser.' };
+const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'The track menu, the Admin access dialog, Academy focus and font preloading in desktop Chromium, with phone viewport and touch emulation. No physical device, screen reader or other browser.' };
 // A wide screen with a mouse, and a phone with touch. Keys are pressed on both.
 const SIZES = [
   { name: 'desktop', touch: false, options: { viewport: { width: 1440, height: 900 } } },
@@ -317,7 +317,7 @@ async function adminDialog() {
   await context.close();
 }
 
-// ---- The Arena ----
+// ---- The Academy ----
 const HEADING = 'the heading block: Choose a technique';
 const startButton = (name) => page.getByRole('button', { name, exact: true });
 const techniquePanel = () => page.locator('aside[aria-label="Technique selection"]');
@@ -335,7 +335,7 @@ const notScrolledByFocus = (before, after) => after.scrollY === before.scrollY |
 const openArena = async () => {
   // Position snapshots: the match runs the same and no Unity player is loaded.
   await page.goto(`${base}/?engine=snapshot`);
-  await press(navButton('Arena'));
+  await press(navButton('Academy'));
   await startButton('START').waitFor();
 };
 
@@ -452,28 +452,28 @@ async function arenaReturn() {
   await press(navButton('Training'));
   await techniquePanel().waitFor({ state: 'detached' });
   assert.equal(await currentView(), 'Training');
-  await press(navButton('Arena'));
+  await press(navButton('Academy'));
   // The match is still waiting for a technique. Coming back is not a start.
   await hint('Select your response from standing.');
   await painted();
-  assert.notEqual(await focused(), HEADING, 'opening the Arena during a match must not move focus to the heading');
-  assert.equal(await focused(), 'menu: Arena', 'focus stays on the menu button that was pressed');
+  assert.notEqual(await focused(), HEADING, 'opening the Academy during a match must not move focus to the heading');
+  assert.equal(await focused(), 'menu: Academy', 'focus stays on the menu button that was pressed');
   await context.close();
 }
 
-// The Overview's Open Arena button starts a match and opens the Arena in one
+// The Overview's Open Academy button starts a match and opens the Academy in one
 // press, and the pressed button goes away with the Overview. That is a start
 // too: focus goes to the heading, not to the page.
 async function arenaFromOverview() {
   const context = await open(size.options);
   await page.goto(`${base}/?engine=snapshot`);
-  const openButton = startButton('Open Arena');
+  const openButton = startButton('Open Academy');
   await openButton.waitFor();
   await openButton.focus();
   await page.keyboard.press('Enter');
   await hint('Select your response from');
   await painted();
-  assert.equal(await focused(), HEADING, 'the Overview\'s Open Arena button leaves focus on the technique heading, not on the page');
+  assert.equal(await focused(), HEADING, 'the Overview\'s Open Academy button leaves focus on the technique heading, not on the page');
   await context.close();
 }
 
@@ -560,7 +560,7 @@ try {
   for (size of SIZES) { await arenaByKeyboard(); await arenaByPointer(); await arenaReturn(); await arenaFromOverview(); }
   checks.push('START and Prepare Next Action by keyboard leave focus on the Choose a technique heading without scrolling to it, and one Tab reaches the first technique (after START, past the match greeting playing in the stance clip\'s place).');
   checks.push('START by mouse or touch focuses the technique heading. Restart match and returning to an active match preserve focus.');
-  checks.push('The Overview\'s Open Arena button, which starts a match and opens the Arena together, leaves focus on the heading.');
+  checks.push('The Overview\'s Open Academy button, which starts a match and opens the Academy together, leaves focus on the heading.');
 
   const fonts = await fontLinks();
   for (size of SIZES) await fontsLoadOnce(fonts);

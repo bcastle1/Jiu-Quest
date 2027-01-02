@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, ListOrdered, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
 import { beltColors, beltLabels } from '../data/curriculum.js';
-import { leaderboardSize, leaderboardUsernameLimit, storedFighterLimit } from '../leaderboardWeights.js';
-import { minRivalDifficulty, rivalLossStep, rivalWinCredit } from '../rivalDifficulty.js';
+import { leaderboardSize, leaderboardUsernameLimit, storedFighterLimit, tournamentBonuses, tournamentPoints } from '../leaderboardWeights.js';
+import { maxRivalDifficulty, minRivalDifficulty, rivalLossStep, rivalWinCredit } from '../rivalDifficulty.js';
 import { accountRequest } from '../playerApi.js';
 import { presenceUpdated } from '../useOnlinePlayers.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
@@ -68,11 +68,13 @@ function CurrentRank({ belt, stripes }) {
   );
 }
 
-const scoreGroups = [
-  ['Arena', {
+const scoreGroups = counts => [
+  [counts.tournament || counts.lossTournament ? 'Matches' : 'Academy', {
     match: 'Completed matches', win: 'All wins', traditional: 'Traditional wins',
     legendary: 'Legendary wins', rivalDifficulty: 'Rival bonus on wins',
     lossTraditional: 'Traditional losses', lossLegendary: 'Legendary losses', lossRival: 'Rival bonus on losses',
+    ...(counts.tournament && { tournament: 'Tournament win bonus' }),
+    ...(counts.lossTournament && { lossTournament: 'Tournament loss bonus' }),
   }],
   ['Rank', { stripe: 'Earned stripes', belt: 'Belt promotions' }],
   ['Training', { rep: 'Clean reps', learned: 'Techniques learned', mastered: 'Techniques mastered' }],
@@ -96,7 +98,8 @@ function ScoreBreakdown({ row, weights, onClose }) {
     if (!dialog.current.open) dialog.current.showModal();
   }, []);
   const { scoreName, place, portrait, counts, score } = row;
-  const amount = key => counts[key] * weights[key];
+  const rates = { ...weights, ...tournamentBonuses(weights) };
+  const amount = key => counts[key] * rates[key];
   return (
     <dialog ref={dialog} className="score-breakdown" aria-labelledby="score-title" onClose={onClose}
       onClick={event => { if (event.target === event.currentTarget) dialog.current.close(); }}>
@@ -111,7 +114,7 @@ function ScoreBreakdown({ row, weights, onClose }) {
         </button>
       </div>
       <div className="score-groups">
-        {scoreGroups.map(([title, labels]) => (
+        {scoreGroups(counts).map(([title, labels]) => (
           <div className="score-group" key={title}>
             <h3>{title}<span>{points(Object.keys(labels).reduce((sum, key) => sum + amount(key), 0))}</span></h3>
             <dl>
@@ -119,7 +122,7 @@ function ScoreBreakdown({ row, weights, onClose }) {
                 <div key={key} data-factor={key} className={amount(key) ? 'earned' : undefined}>
                   <dt>{label}</dt>
                   <dd>
-                    <span className="score-math">{number(counts[key])} × {number(weights[key])}</span>
+                    <span className="score-math">{number(counts[key])} × {number(rates[key])}</span>
                     <span className="score-value">{number(amount(key))}</span>
                   </dd>
                 </div>
@@ -127,6 +130,8 @@ function ScoreBreakdown({ row, weights, onClose }) {
             </dl>
           </div>
         ))}
+        {(counts.tournament || counts.lossTournament) > 0 &&
+          <p>Tournament results count toward completed matches and all wins. The Tournament rows show the extra points.</p>}
         <p>Rival bonuses count each level above {minRivalDifficulty} on a win and each full set of {rivalLossStep} levels
           above {minRivalDifficulty} on a loss. These bonuses stack with match and mode points.
           Techniques earn bonuses at 5 and 50 reps. Starter credits are excluded.</p>
@@ -244,6 +249,7 @@ function LeaderboardDialog({ rows, limit, onClose, ...tableProps }) {
 }
 
 function ScoringGuide({ weights: w, limit }) {
+  const tournament = tournamentPoints(w);
   return (
     <details>
       <summary>How points work</summary>
@@ -251,7 +257,7 @@ function ScoringGuide({ weights: w, limit }) {
         Fighters need at least one point to rank.</p>
       <div className="leaderboard-guide">
         <div>
-          <h3>Arena</h3>
+          <h3>Academy</h3>
           <p>Each completed match earns that fighter <strong>{points(w.match)}</strong>.
             A win adds <strong>{number(w.win)}</strong> on Easy, <strong>{number(w.win + w.traditional)}</strong> on Traditional
             or <strong>{number(w.win + w.legendary)}</strong> on Legendary. Older wins without a recorded mode get the Easy bonus.</p>
@@ -262,6 +268,12 @@ function ScoringGuide({ weights: w, limit }) {
             or <strong>{points(w.lossLegendary)}</strong> on Legendary. In any mode, a loss also earns
             <strong> {points(w.lossRival)}</strong> for every full {rivalLossStep} difficulty levels above {minRivalDifficulty}.
             Older losses without these details earn only the match points.</p>
+        </div>
+        <div>
+          <h3>Tournament</h3>
+          <p>Against another player, a win earns <strong>{points(tournament.win)}</strong> and a loss earns
+            <strong> {points(tournament.loss)}</strong>. Compared with a Legendary match against a difficulty {maxRivalDifficulty} rival,
+            you earn 5 more points for a win and 2 more for a loss. Draws and abandoned matches earn no points.</p>
         </div>
         <div>
           <h3>Rank</h3>
@@ -397,7 +409,7 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
       </div>
       {error && <p role="status">{board ? 'Showing the last available scores.' : 'Leaderboard unavailable.'} Try refreshing in a moment.</p>}
       {!board && busy && <p role="status">Loading scores…</p>}
-      {board && !leaders.length && <p role="status">No ranked fighters yet. Train or finish an Arena match to earn points.</p>}
+      {board && !leaders.length && <p role="status">No ranked fighters yet. Train or finish a match in the Academy or Tournament to earn points.</p>}
       {leaders.length > 0 && <StandingsTable title="leaderboard-title" rows={leaders.slice(0, 5)} {...tableProps} />}
       <div className="leaderboard-footer">
         {leaders.length > 0 && (

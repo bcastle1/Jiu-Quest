@@ -1,0 +1,367 @@
+import { memo, useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Check, Clock3, Flag, LogIn, Maximize2, Minimize2, RefreshCw, Swords, Trophy, UsersRound } from 'lucide-react';
+import { allMoves, beltLabels } from '../data/curriculum.js';
+import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
+import { createArenaState, getArenaPositionLabel, getPositionForSide } from '../arena/outcome.js';
+import { exchangePoses } from '../arena/continuity.js';
+import { repeatLimitReached } from '../arena/attempts.js';
+import { resolveArenaClipPlayback } from '../unreal/techniqueIds.js';
+import { arenaStrikeClip, usesIllustrations } from '../unreal/gameplayClips.js';
+import { AthleteScore } from './CombatArenaView.jsx';
+import { TechniqueStep } from './TechniqueText.js';
+import GrapplingSnapshotStage from './GrapplingSnapshotStage.jsx';
+import GrapplingStage from './GrapplingStage.jsx';
+import UnrealAthlete from './UnrealAthlete.jsx';
+import './Tournament.css';
+
+const signedPoints = new Intl.NumberFormat('en-US', { signDisplay: 'exceptZero' }).format;
+const seatLabels = { waiting: 'Available', open: 'Open match', playing: 'Playing' };
+
+function Points({ points }) {
+  return (
+    <div className="tournament-points">
+      <span><Trophy size={16} aria-hidden="true" />Leaderboard points</span>
+      <span>Win <strong>{signedPoints(points.win)}</strong></span>
+      <span>Loss <strong>{signedPoints(points.loss)}</strong></span>
+    </div>
+  );
+}
+
+function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
+  const { data, busy, run, refresh, seconds, points } = tournament;
+  const players = data?.lobby ?? [];
+  const mine = players.find(player => player.seat === data.seat);
+  const open = mine?.status === 'open';
+  const switched = mine?.selected === false;
+  const openCount = players.filter(player => player.status === 'open').length;
+  const loggedIn = Boolean(account.token);
+  const tip = !loggedIn ? 'Log in to play against another person using your saved fighter.'
+    : !data?.seat ? 'Enter the lobby to join an open match or open one for everyone.'
+    : switched ? 'You switched fighters. Leave the lobby and re-enter to use your new fighter.'
+    : open ? 'Waiting for a challenger. Your match starts as soon as someone joins.'
+    : 'Join an open match, or open your own for anyone in the lobby to join.';
+
+  return (
+    <section className="tournament-lobby" aria-labelledby="tournament-title">
+      <div className="tournament-intro panel">
+        <div className="tournament-banner">
+          <div className="tournament-athlete" aria-hidden="true">
+            <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} handsOnHips transparent />
+          </div>
+          <div className="tournament-bio">
+            <span className="dashboard-kicker">Player vs player</span>
+            <h1 id="tournament-title">JiuQuest <span>Tournament</span></h1>
+            <bdi>{fighter.name}</bdi>
+            <small>{beltLabels[beltStatus.belt]}{beltStatus.stripes > 0 && ` · ${beltStatus.stripes} ${beltStatus.stripes === 1 ? 'stripe' : 'stripes'}`}</small>
+          </div>
+        </div>
+        <div className="tournament-entry">
+          <p role="status">{tip}</p>
+          <div className="tournament-entry-buttons">
+            {!loggedIn ? <button type="button" className="primary-button" onClick={onLogin}><LogIn size={17} />Log in</button>
+              : !data?.seat ? <button type="button" className="primary-button" disabled={busy || !data} onClick={() => run('enter')}>
+                <UsersRound size={18} />Enter lobby
+              </button>
+              : <>
+                <button type="button" className={open ? 'secondary-button' : 'primary-button'} disabled={busy || (switched && !open)}
+                  onClick={() => run(open ? 'cancel' : 'open')}>
+                  <Swords size={18} />{open ? 'Cancel request' : 'Open match'}
+                </button>
+                <button type="button" className="ghost-button" disabled={busy} onClick={() => run('leave')}>Leave lobby</button>
+              </>}
+          </div>
+        </div>
+        <Points points={points} />
+      </div>
+
+      <section className="panel tournament-roster" aria-labelledby="tournament-roster-title">
+        <div className="section-heading">
+          <div>
+            <h2 id="tournament-roster-title">Tournament lobby</h2>
+            {loggedIn && <p aria-live="polite">{data ? `${players.length} online · ${openCount} open ${openCount === 1 ? 'match' : 'matches'}` : 'Checking the lobby…'}</p>}
+          </div>
+          {loggedIn && <button type="button" className="icon-button" aria-label="Refresh lobby" disabled={busy} onClick={() => refresh()}>
+            <RefreshCw size={17} />
+          </button>}
+        </div>
+        {!loggedIn ? <div className="tournament-empty">
+          <Swords size={34} aria-hidden="true" />
+          <h3>Challenge a live opponent</h3>
+          <p>Log in to see available players, open a match or join one. The match starts when two players pair up.</p>
+        </div> : data && !players.length && <div className="tournament-empty">
+          <UsersRound size={34} aria-hidden="true" />
+          <h3>No players in the lobby yet</h3>
+          <p>Open the first match to let others join you.</p>
+        </div>}
+        <ul aria-label="Players in the lobby">
+          {players.map(player => {
+            const you = player.seat === data.seat;
+            const available = player.status === 'open' && !you && loggedIn && data.seat && !switched;
+            const name = player.name || player.character;
+            return (
+              <li key={player.seat} className="tournament-seat" data-status={player.status}>
+                <span>
+                  <bdi>{name}</bdi>{you && <strong> You</strong>}
+                  {player.character && player.character !== name && <small><bdi>{player.character}</bdi></small>}
+                </span>
+                {available ? <button type="button" className="secondary-button" disabled={busy}
+                  aria-label={`Join match with ${name}`} onClick={() => run('join', { seat: player.seat })}>
+                  <Swords size={16} />Join match
+                </button> : <span className="tournament-seat-status">{seatLabels[player.status]}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className="panel tournament-rules" aria-label="Match rules">
+        <div><Clock3 size={19} aria-hidden="true" /><h3>{seconds}s per exchange</h3>
+          <p>Both players choose and submit before the same timer runs out. Position changes submit immediately.</p></div>
+        <div><Swords size={19} aria-hidden="true" /><h3>Up to 10 exchanges</h3>
+          <p>Win by submission or win more exchanges after 10. Missing two turns in a row ends the match without points.</p></div>
+        <div><Trophy size={19} aria-hidden="true" /><h3>Match results</h3>
+          <p>Leaving Tournament for 45 seconds can disconnect you. Draws, forfeits and disconnects award no points.</p></div>
+      </section>
+    </section>
+  );
+}
+
+// The clock ticks faster than the match changes. Keep the Academy renderer
+// and its captured frame stable between server updates.
+const TournamentMat = memo(function TournamentMat({ match, review }) {
+  const heldFrame = useRef(null);
+  const { fighter, opponent, position, result } = match;
+  const state = createArenaState(position);
+  const move = result?.moveId && (allMoves.find(item => item.id === result.moveId) ?? { id: result.moveId, type: 'position' });
+  const scene = result && {
+    start: result.start, end: result.end, move, knockdown: result.knockdown,
+    startedFrom: getPositionForSide(result.start, result.win ? 'fighter' : 'opponent'),
+    actorIsPlayer: result.win, animationSucceeded: Boolean(move && move.type !== 'position' && typeof result.win === 'boolean'),
+    finished: match.finished && move?.isSubmission,
+  };
+  if (scene) {
+    Object.assign(scene, exchangePoses(null, scene));
+    state.result = scene;
+  }
+  const clip = review && resolveArenaClipPlayback(scene);
+  const standing = position === 'standing' && !clip;
+  return (
+    <div className="mat-window cinematic-mode">
+      <GrapplingStage idleStanding={standing} illustrated fighter={fighter} fighterBelt={fighter} opponent={opponent}
+        clipMoveId={clip?.clipMoveId ?? null} clipPerformerSide={clip?.performerSide}
+        trainingClip={clip ? arenaStrikeClip(scene, clip) : undefined}
+        moveLabel={result?.name} signal={result?.round}
+        continuity={scene && { heldFrame, openingPose: scene.openingPose, endPose: scene.endPose, pinCorrection: needsControlPose(move) }}
+        fallback={<GrapplingSnapshotStage arenaPair={usesIllustrations()} heldFrame={heldFrame} standingCast={standing}
+          state={state} fighter={fighter} fighterBelt={fighter} opponent={opponent} />} />
+    </div>
+  );
+});
+
+function shuffledOrder(steps) {
+  const order = steps.map((_, index) => index);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  if (order.length > 1 && order.every((value, index) => value === index)) order.push(order.shift());
+  return order;
+}
+
+function Techniques({ match, choose, busy }) {
+  const { position, opponent, options, streak } = match;
+  return (
+    <aside className="panel move-command" aria-label="Technique selection">
+      <div className="section-heading">
+        <div>
+          <h2 tabIndex={-1}>Choose a technique</h2>
+          <p>{match.opponentSubmitted ? 'Opponent ready. Submit before time runs out.' : 'Order the steps and submit before time runs out.'}</p>
+        </div>
+        <Swords size={20} aria-hidden="true" />
+      </div>
+      <dl className="arena-roles" aria-label="Current positions">
+        <div><dt>You</dt><dd>{getArenaPositionLabel(position)}</dd></div>
+        <div><dt><bdi>{opponent.name}</bdi></dt><dd>{getArenaPositionLabel(position, 'opponent')}</dd></div>
+      </dl>
+      <div className="combat-moves">
+        <div className="combat-group">
+          {!options.length && <p className="arena-help">No techniques available from this position.</p>}
+          {rotoEdgeFirst(options).map(move => {
+            const repeated = repeatLimitReached(streak, move.id);
+            return (
+              <button key={move.id} type="button" data-move-id={move.id} data-category={move.category}
+                disabled={busy} onClick={() => choose(move)}>
+                <span>{move.name}</span>
+                {repeated ? <small className="arena-repeat-warning">0% after three in a row. Choose another move.</small>
+                  : <small>{move.isSubmission ? 'Submission' : move.category} · {move.type === 'position' ? 'Immediate' : `${move.steps.length} steps`}</small>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function Sequence({ selection, setSelection, submit, busy }) {
+  const [announcement, setAnnouncement] = useState('');
+  const { move, order } = selection;
+  function shift(index, direction) {
+    const target = index + direction;
+    const updated = order.slice();
+    [updated[index], updated[target]] = [updated[target], updated[index]];
+    setSelection({ ...selection, order: updated });
+    setAnnouncement(`Step ${index + 1} moved to position ${target + 1}.`);
+  }
+  return (
+    <section className="panel sequence-panel" aria-label="Technique sequence">
+      <div className="section-heading">
+        <div><h2 tabIndex={-1}>{move.name}</h2><p>Use the arrows to put the steps in order.</p></div>
+        <span className="sr-only" role="status">{announcement}</span>
+      </div>
+      <div className="order-stack" role="list" aria-label={`${move.name} step order`}>
+        {order.map((step, index) => (
+          <div key={step} className="order-card" role="listitem">
+            <span aria-label={`Step ${index + 1}`}>{index + 1}</span>
+            <p><TechniqueStep move={move} step={move.steps[step]} /></p>
+            <div>
+              <button type="button" aria-label={`Move step ${index + 1} up`} disabled={busy || !index}
+                onClick={() => shift(index, -1)}><ArrowUp size={16} /></button>
+              <button type="button" aria-label={`Move step ${index + 1} down`} disabled={busy || index === order.length - 1}
+                onClick={() => shift(index, 1)}><ArrowDown size={16} /></button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="sequence-actions">
+        <button type="button" className="ghost-button" disabled={busy} onClick={() => setSelection(null)}>Change move</button>
+        <button type="button" className="primary-button" disabled={busy} onClick={() => submit(move.id, order)}>
+          <Check size={16} />Submit sequence
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function MatchReport({ match, phase, busy, run }) {
+  const { result, finished, win, reason, opponent, earned } = match;
+  const voided = reason === 'forfeit' || reason === 'abandoned';
+  const title = finished
+    ? voided ? 'Match ended' : win === null ? 'Match drawn' : win ? 'You won the match' : 'You lost the match'
+    : phase === 'ready' ? 'Get ready'
+    : phase === 'waiting' ? match.submitted ? 'Move submitted' : 'Time’s up'
+    : result.win === null ? 'Exchange tied' : result.win ? 'You won the exchange' : 'Opponent won the exchange';
+  const detail = finished
+    ? reason === 'forfeit' ? 'Match forfeited. No points awarded.'
+      : reason === 'abandoned' ? 'A player disconnected or missed two turns in a row. No points awarded.'
+      : win === null ? 'Equal exchanges won. No points awarded.'
+      : `${signedPoints(earned)} leaderboard ${Math.abs(earned) === 1 ? 'point' : 'points'}`
+    : phase === 'ready' ? 'Choose a technique and submit before the clock runs out.'
+    : phase === 'waiting' ? match.submitted && !match.opponentSubmitted ? 'Waiting for your opponent…' : 'Resolving this exchange…'
+    : `Next exchange starts automatically from ${getArenaPositionLabel(match.position).toLowerCase()}.`;
+  const outcome = finished ? (voided ? null : win) : phase === 'result' ? result.win : null;
+  return (
+    <aside className="panel tournament-report" aria-label="Match status">
+      <div className={`arena-outcome ${outcome == null ? 'is-tie' : outcome ? 'success' : 'is-opponent'}`} role="status">
+        <span>{title}</span>
+        <p>{detail}</p>
+      </div>
+      {result && !voided && (finished || phase === 'result') && (
+        <div className="tournament-recap">
+          <h3>Exchange {result.round}</h3>
+          <dl>
+            <div><dt>You</dt><dd>{result.yourMove || 'No move'} <strong>{result.yourRate}%</strong></dd></div>
+            <div><dt><bdi>{opponent.name}</bdi></dt><dd>{result.opponentMove || 'No move'} <strong>{result.opponentRate}%</strong></dd></div>
+          </dl>
+        </div>
+      )}
+      {finished && <button type="button" className="primary-button" disabled={busy} onClick={() => run('dismiss')}>Return to lobby</button>}
+    </aside>
+  );
+}
+
+function Match({ match, tournament }) {
+  const { now, run, busy } = tournament;
+  const { fighter, opponent, round, startsAt, deadline, submitted, finished } = match;
+  const [selection, setSelection] = useState(null);
+  const [expanded, setExpanded] = useState(false);
+  const grid = useRef(null);
+  const paused = now < startsAt;
+  const phase = finished ? 'finished' : paused ? match.result ? 'result' : 'ready'
+    : submitted || now >= deadline ? 'waiting' : selection?.round === round ? 'ordering' : 'selecting';
+  const canPlay = phase === 'selecting' || phase === 'ordering';
+  const remaining = Math.max(0, Math.ceil(((paused ? startsAt : deadline) - now) / 1000));
+  const review = phase === 'result' || (finished && (match.reason === 'completed' || match.reason === 'draw'));
+  // A match can start from a request far down the lobby list.
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, []);
+  useEffect(() => {
+    setExpanded(phase === 'ordering' && window.matchMedia('(max-width: 760px) and (max-height: 765px)').matches);
+    if (canPlay && document.activeElement === document.body) {
+      grid.current?.querySelector('.section-heading h2')?.focus({ preventScroll: true });
+    }
+  }, [phase, round]);
+  const submit = (moveId, order) => {
+    if (canPlay && !busy) run('submit', { moveId, order });
+  };
+  const choose = move => {
+    if (move.type === 'position') return submit(move.id, []);
+    setSelection({ round, move, order: shuffledOrder(move.steps) });
+  };
+  const forfeit = () => {
+    if (window.confirm('Forfeit this match? Neither player will receive points.')) run('leave');
+  };
+  const expandLabel = expanded ? 'Show match' : phase === 'ordering' ? 'Expand sequence' : 'Expand techniques';
+  return <>
+    <div className="arena-page-heading tournament-heading">
+      <div>
+        <h1>JiuQuest Tournament</h1>
+        <p>{finished ? 'Match result' : `Exchange ${round} of 10`}</p>
+      </div>
+      {!finished && <span className="arena-match-tools">
+        <span className="tournament-clock" data-urgent={!paused && remaining <= 5} role="timer" aria-live="off">
+          <Clock3 size={17} aria-hidden="true" />{paused && 'Starts in '}{remaining}s
+        </span>
+        {canPlay && <button type="button" className="ghost-button arena-expand" aria-label={expandLabel} title={expandLabel}
+          aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+        </button>}
+        <button type="button" className="ghost-button" disabled={busy} onClick={forfeit} title="Forfeit match" aria-label="Forfeit match">
+          <Flag size={16} />Forfeit match
+        </button>
+      </span>}
+    </div>
+    <section ref={grid} className="combat-grid tournament-match" data-phase={phase} data-expanded={expanded && canPlay}
+      aria-label="Tournament match">
+      <div className="panel arena-panel">
+        <div className="arena-top" aria-label="Match scoreboard">
+          <AthleteScore athlete={fighter} belt={fighter.belt} stripes={fighter.stripes} strikes={match.yourStrikes} />
+          <div className="round-core">
+            <span>{finished ? 'Match over' : `Exchange ${round}/10`}</span>
+            <strong aria-label={`You won ${match.yourScore} exchanges. ${opponent.name} won ${match.opponentScore}.`}>
+              {match.yourScore}<span aria-hidden="true"> : </span>{match.opponentScore}
+            </strong>
+            <small>Exchanges won</small>
+          </div>
+          <AthleteScore athlete={opponent} belt={opponent.belt} stripes={opponent.stripes} strikes={match.opponentStrikes} reverse />
+        </div>
+        <TournamentMat match={match} review={review} />
+        <Points points={match.points} />
+      </div>
+      {phase === 'selecting' ? <Techniques key={round} match={match} choose={choose} busy={busy} />
+        : phase === 'ordering' ? <Sequence selection={selection} setSelection={setSelection} submit={submit} busy={busy} />
+        : <MatchReport match={match} phase={phase} run={run} busy={busy} />}
+    </section>
+  </>;
+}
+
+export default function Tournament(props) {
+  const { data, error, refresh } = props.tournament;
+  const match = data?.match;
+  return <>
+    {error && <div className="tournament-error" role="alert">
+      <span>{error}</span>
+      <button type="button" className="ghost-button" onClick={() => refresh()}>Retry</button>
+    </div>}
+    {match ? <Match key={match.id} match={match} tournament={props.tournament} /> : <Lobby {...props} />}
+  </>;
+}

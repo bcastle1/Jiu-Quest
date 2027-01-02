@@ -52,7 +52,7 @@
       "endsIn": "side-top",
       "weight": 79,
       "scenario": "You and your opponent are standing close together with upper-body grips.",
-      "description": "The animation ends with you standing beside your opponent. In the Arena, you follow the throw down into side control.",
+      "description": "The animation ends with you standing beside your opponent. In the Academy, you follow the throw down into side control.",
       "steps": [
         [
           "Control one arm",

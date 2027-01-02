@@ -39,6 +39,7 @@ import {
   Undo2,
   Unlink,
   User,
+  UsersRound,
   Volume2,
   X,
 } from "lucide-react";
@@ -55,6 +56,8 @@ import { musicLimits } from './platformSettings.js';
 import PublishMoves from './components/PublishMoves.jsx';
 import BlockedWords from './components/BlockedWords.jsx';
 import PlayerAccount from './components/PlayerAccount.jsx';
+import Tournament from './components/Tournament.jsx';
+import { useTournament } from './useTournament.js';
 import PlayerAdmin from './components/PlayerAdmin.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
 import OnlinePlayers from './components/OnlinePlayers.jsx';
@@ -180,7 +183,8 @@ const navItems = [
   { id: "dashboard", label: "Overview", icon: Home },
   { id: "profile", label: "Profile", icon: User },
   { id: "training", label: "Training", icon: BookOpen },
-  { id: "combat", label: "Arena", icon: Swords },
+  { id: "combat", label: "Academy", icon: Swords },
+  { id: "tournament", label: "Tournament", icon: UsersRound },
   { id: "grappling", label: "Lab", icon: Activity },
   { id: "progress", label: "Insights", icon: Trophy },
 ];
@@ -393,7 +397,7 @@ function App({ account }) {
     setAdminExpired(true);
     setAdminGateOpen(true);
   }, []);
-  const shared = useMoveAvailability(adminToken, renewAdmin, view === 'combat');
+  const shared = useMoveAvailability(adminToken, renewAdmin, view === 'combat' || view === 'tournament');
   const availability = shared.snapshot?.availability;
   const arenaStarts = shared.snapshot?.arenaStarts;
   const arenaEnds = shared.snapshot?.arenaEnds;
@@ -477,7 +481,7 @@ function App({ account }) {
   const matchConflict = account.queue?.error?.status === 409 && (combat.active || account.queue.matchChanged);
   const arenaMode = combat.arenaMode ?? shared.defaultArenaMode;
 
-  // Leaving an idle Arena clears the player's mode selection.
+  // Leaving an idle Academy clears the player's mode selection.
   useEffect(() => {
     if (view !== "combat" && !combat.active && combat.arenaMode) {
       setCombat(current => ({ ...current, arenaMode: null }));
@@ -590,7 +594,7 @@ function App({ account }) {
     const move = fittingMoves.find(item => item.id === combat.selectedMoveId);
     if (move && sameSteps(combat.order, move.steps)) return;
     setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [], orderDeadline: null, orderDurationMs: 0, secondsLeft: 0 }));
-    notify('Arena availability changed. Choose another technique.', 'info');
+    notify('Academy availability changed. Choose another technique.', 'info');
   }, [shared.snapshot, switching, away, fittingMoves, combat.phase, combat.selectedMoveId, combat.order, notify]);
   const musicTracks = library.tracks;
   const playerMusicTracks = useMemo(
@@ -667,6 +671,9 @@ function App({ account }) {
   useEffect(() => {
     // Selecting a different tab or lesson leaves the bookmarked demonstration.
     const linked = linkedPage(window.location.hash);
+    if (page === 'tournament' && !window.location.hash) {
+      window.history.replaceState(window.history.state, "", "#tournament");
+    }
     if (linked && linked !== page) {
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     }
@@ -676,7 +683,7 @@ function App({ account }) {
     if (page !== 'progress') window.scrollTo(0, page === 'definitions' ? glossaryVisit.current?.scrollY ?? 0 : 0);
   }, [page, demoId, fromInsights]);
 
-  // The greeting belongs to the moment a match starts. Leaving the Arena ends
+  // The greeting belongs to the moment a match starts. Leaving the Academy ends
   // it, so coming back to a running match never plays it again.
   useEffect(() => {
     if (view !== "combat") setCombat((current) => (current.greeting ? { ...current, greeting: false } : current));
@@ -856,7 +863,7 @@ function App({ account }) {
     if (!needsTechniqueVideo(fighter, selectedMove)) return;
     updateFighter({ watchedTechniques: [...fighter.watchedTechniques, selectedMove.id] });
     if (selectedInArena && fighter.progress[selectedMove.id] >= 5) {
-      notify(`${selectedMove.name} unlocked for the Arena.`, "success");
+      notify(`${selectedMove.name} unlocked for the Academy.`, "success");
     }
   };
 
@@ -1088,7 +1095,7 @@ function App({ account }) {
       view: section, combat, account,
       ready: settingsReady && saveStatus.ok && lastSavedStore.current?.store === savedStore &&
         (!combat.result || recordedCombatSignalRef.current === combat.result.animationSignal),
-      saving: rivalSync.dirty || shared.isPublishing(),
+      saving: rivalSync.dirty || shared.isPublishing() || Boolean(document.querySelector('.tournament-match:not([data-phase="finished"])')),
       adminOpen: adminGateOpen || Boolean(adminCheckRef.current),
     }) && !promotions.length && !fighterRename &&
       (account.user || guestFighterSaved(fighter.id)) ? {
@@ -1103,6 +1110,7 @@ function App({ account }) {
     setSwitching(hold);
   }), []);
   const updateMessage = view === 'admin' ? 'Update ready. It will load automatically when you leave Admin.'
+    : view === 'tournament' ? 'Update ready. It will load after your match.'
     : combat.active ? 'Update ready. Your match will resume automatically.'
     : null;
   return (
@@ -1247,6 +1255,9 @@ function App({ account }) {
           />
         )}
 
+        {view === "tournament" && (
+          <TournamentPage key={account.generation} account={account} fighter={fighter} beltStatus={beltStatus} shared={shared} />
+        )}
         {view === "combat" && matchConflict && (
           <section className="panel" role="status">
             <h2>Your match is paused</h2>
@@ -1600,7 +1611,7 @@ function Dashboard({
                 <em>{trainingTotals.attempts}</em>
               </span>
               <span>
-                <small>Arena moves</small>
+                <small>Academy moves</small>
                 <em>{arenaMoveCount}</em>
               </span>
               <span>
@@ -1664,13 +1675,13 @@ function Dashboard({
             }}
           >
             <Swords size={20} />
-            Open Arena
+            Open Academy
           </button>
         </div>
 
         <div className="stats-strip">
           <Stat icon={Dumbbell} label="Clean Reps" value={trainingTotals.attempts} className="stat-in-hero" />
-          <Stat icon={BookOpen} label="Arena moves" value={arenaMoveCount} className="stat-in-hero" />
+          <Stat icon={BookOpen} label="Academy moves" value={arenaMoveCount} className="stat-in-hero" />
           <Stat icon={Trophy} label="Wins" value={fighter.wins} />
         </div>
       </aside>
@@ -1678,7 +1689,7 @@ function Dashboard({
   );
 }
 
-// Keep unfinished text out of the roster, cloud sync and Arena announcements.
+// Keep unfinished text out of the roster, cloud sync and Academy announcements.
 function FighterNameInput({ name, onSave, readOnly, maxLength, nameFilter, signedIn = false, rival = false }) {
   const errorId = useId();
   const [draft, setDraft] = useState(null);
@@ -1701,7 +1712,7 @@ function FighterNameInput({ name, onSave, readOnly, maxLength, nameFilter, signe
       }}
       onBlur={() => {
         // Invalid rival names stay in the unsaved editor for correction.
-        // Roster validation blocks publishing them to the Arena.
+        // Roster validation blocks publishing them to the Academy.
         if (value !== null && (!error || rival) && value !== name) onSave(value);
         setDraft(null);
       }} />
@@ -1904,8 +1915,8 @@ function Training({
   // another technique forgets it, so coming back tries the clip again.
   const [clipGaveWay, setClipGaveWay] = useState(null);
   useEffect(() => { setClipGaveWay(null); }, [clipMoveId]);
-  const progressLabel = !arenaEnabled ? "Training only · Hidden in Arena"
-    : isMoveUnlocked(fighter, selectedMove) ? "Arena unlocked"
+  const progressLabel = !arenaEnabled ? "Training only · Hidden in Academy"
+    : isMoveUnlocked(fighter, selectedMove) ? "Academy unlocked"
     : watchToUnlock ? (clipGaveWay === clipMoveId ? "Retry video" : "Watch to unlock")
     : needsVideo ? `${repsLeft} + full video`
     : hasRotoEdgeAnimation(selectedMove) ? `Video ✓ · ${repsLeft} left`
@@ -1945,7 +1956,7 @@ function Training({
     <section className={fromDefinitions || fromInsights ? "training-grid linked-training" : "training-grid"} data-test-focused={testFocused}>
       <div className="panel training-sidebar" data-browsing={browsing}>
         <h1>Skill Development</h1>
-        <p>Earn five clean reps and watch the full video once to unlock a move in the Arena. Efficiency increases up to 50 reps.</p>
+        <p>Earn five clean reps and watch the full video once to unlock a move in the Academy. Efficiency increases up to 50 reps.</p>
         <div className="belt-tabs" role="group" aria-label="Belt">
           {trainingBelts.map((belt) => (
             <button key={belt} type="button" className={selectedBelt === belt ? "active" : ""} aria-pressed={selectedBelt === belt} data-belt={belt} onClick={() => selectedBelt !== belt && setSelectedBelt(belt, matchesFilters)}>
@@ -2143,9 +2154,9 @@ function Training({
         </div>
       </div>
       {reminderOpen && (
-        <Modal title="One more step for the Arena" className="training-reminder" onClose={() => setReminderFor(null)}>
+        <Modal title="One more step for the Academy" className="training-reminder" onClose={() => setReminderFor(null)}>
           <p>You earned five clean reps for <strong>{selectedMove.name}</strong>. Your reps are saved.</p>
-          <p>Watch the full video once in Training before you can use this technique in the Arena.</p>
+          <p>Watch the full video once in Training before you can use this technique in the Academy.</p>
           <div className="training-reminder-actions">
             <button type="button" className="primary-button" autoFocus onClick={watchNow}>
               <Play size={16} aria-hidden="true" />Watch now
@@ -2258,7 +2269,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, trainingMoves, algori
           >
             Rank &amp; match details <ChevronDown size={17} aria-hidden="true" />
           </button>
-          <p id="insights-promotion">Learn each move with five clean reps. Earn stripes at 25%, 50%, 75% and 100%. After stripe four, beat the next belt or higher in a new Arena match to advance.</p>
+          <p id="insights-promotion">Learn each move with five clean reps. Earn stripes at 25%, 50%, 75% and 100%. After stripe four, beat the next belt or higher in a new Academy match to advance.</p>
         </div>
       </div>
       <div className="panel combat-bonus" id="insights-record">
@@ -2275,7 +2286,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, trainingMoves, algori
           value={fighter.matches / 10}
           label={`${Math.min(fighter.matches, 1000)}/1,000 matches · +${matchPoints(fighter.matches, algorithm).toFixed(2)} match pts`}
         />
-        <p>Your first 1,000 matches and every five clean reps add points before the Arena scales your score to 100.</p>
+        <p>Your first 1,000 matches and every five clean reps add points before the Academy scales your score to 100.</p>
       </div>
       <div className="insights-catalog" ref={catalog}>
         <div className="panel belt-roadmap" role="group" aria-label="Filter techniques by belt">
@@ -2343,7 +2354,7 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, trainingMoves, algori
 
 function RivalSyncStatus({ sync }) {
   const messages = {
-    loading: 'Loading Arena rivals…',
+    loading: 'Loading Academy rivals…',
     reloading: 'Reloading the shared roster…',
     local: 'This roster is still on this device. Share it now or make an edit to share it automatically.',
     shared: 'Rivals and difficulty saved for all players.',
@@ -2504,7 +2515,7 @@ function AdminPanel({ setView, shared, rivalSync, accountToken, onExpired, expir
           </button>
         </div>
         <RivalSyncStatus sync={rivalSync} />
-        <fieldset className="rival-roster" aria-label="Arena rivals" disabled={rivalSync.disabled}>
+        <fieldset className="rival-roster" aria-label="Academy rivals" disabled={rivalSync.disabled}>
         {rivalSync.rows.map((npc) => (
           <div className="npc-editor" key={npc.id}>
             <div className="npc-preview-card">
@@ -2802,7 +2813,7 @@ function createCombatState(npc) {
     result: null,
     greeting: false,
     // The picture chosen for a finished match that has a match moment clip:
-    // the Arena's "Match result" or "Final exchange", for one result. It is
+    // the Academy's "Match result" or "Final exchange", for one result. It is
     // kept with the match, so it is still the player's choice after a visit to
     // another screen or an automatic release switch.
     resultView: null,
@@ -3138,6 +3149,12 @@ function FighterCard({ fighter, beltStatus, reverse = false }) {
   );
 }
 
+function TournamentPage({ account, fighter, beltStatus, shared }) {
+  const tournament = useTournament(account, fighter.id, shared);
+  return <Tournament account={account} fighter={fighter} beltStatus={beltStatus} tournament={tournament}
+    onLogin={() => document.querySelector('.player-account-trigger[data-state="guest"]')?.click()} />;
+}
+
 function BottomNav({ view, setView }) {
   return (
     <nav className="bottom-nav" aria-label="Main">
@@ -3151,6 +3168,7 @@ function BottomNav({ view, setView }) {
         >
           <Icon size={20} />
           <span>{label}</span>
+          {id === 'tournament' && <span className="nav-pvp" aria-hidden="true">PvP</span>}
         </button>
       ))}
     </nav>
@@ -3402,7 +3420,7 @@ function Modal({ title, children, onClose, className = "", hideTitle = false }) 
     };
   }, [opener]);
 
-  // The page can also move focus by itself, without a Tab press: the Arena does it when
+  // The page can also move focus by itself, without a Tab press: the Academy does it when
   // its sequence timer runs out. While the dialog is open, any focus that lands outside
   // it is sent back to the control inside the dialog that had it last.
   useEffect(() => {

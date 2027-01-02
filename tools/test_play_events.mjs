@@ -119,7 +119,7 @@ try {
     if (account) assert.deepEqual(events[0], events[1], 'transient retry keeps the original event identity');
     assert.equal(events.at(-1).result, 'pass');
     assert.equal(events.at(-1).technique, hip.id);
-    await go('Arena');
+    await go('Academy');
     const start = waitForEvent('match_start');
     await button('START').click();
     await start;

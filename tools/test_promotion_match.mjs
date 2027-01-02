@@ -141,7 +141,7 @@ async function run(mobile, opponent) {
     await dialog.waitFor({ state: 'hidden' });
   }
   async function win(npc, promotes = false) {
-    await go('Arena');
+    await go('Academy');
     await chooseOpponent(page, npc.id);
     assert.match(await text(opponentChooser(page)),new RegExp(npc.belt+' belt','i'));
     const lines = { match: [1, 20], win: [1, 5], mode: [1, 0], rival: [npc.difficulty - 20, 1] };

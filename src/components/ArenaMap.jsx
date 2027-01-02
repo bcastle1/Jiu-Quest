@@ -111,7 +111,7 @@ export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, ar
           }}><ArrowUp size={15} aria-hidden="true" /> Back to chart</button>
         </div>
         <p>Choose a move to follow its result. Switch roles to see the other fighter’s options.
-          {' '}{draft ? 'Arena labels reflect your unpublished draft.' : 'Arena labels reflect the current settings.'}</p>
+          {' '}{draft ? 'Academy labels reflect your unpublished draft.' : 'Academy labels reflect the current settings.'}</p>
         <div className="map-controls">
           <label>Starting role
             <select aria-label="Map position" value={position} onChange={event => {
@@ -131,7 +131,7 @@ export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, ar
           </label>
           <label className="map-filter">
             <input type="checkbox" checked={enabledOnly} onChange={event => setFilter(event.target.checked)} />
-            Arena only
+            Academy only
           </label>
         </div>
         {selected && <div className="map-inspection" aria-live="polite">
@@ -139,8 +139,8 @@ export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, ar
           {inspected && selected.scenario && !inspected.move.arenaEnd && (!inspected.move.lessonStarts || inspected.move.lessonStarts.includes(position))
             && <p><em>{selected.scenario}</em></p>}
           {!selectedStarts.length ? <p>{configured(selected).length
-            ? 'No matching Arena route. Check the required attack and Arena availability.'
-            : 'No Arena positions selected.'}</p> : <div className="map-starts">
+            ? 'No matching Academy route. Check the required attack and Academy availability.'
+            : 'No Academy positions selected.'}</p> : <div className="map-starts">
             <span>Works from</span>
             {selectedStarts.map(start => <button key={start} type="button" aria-pressed={position === start}
               onClick={() => setPath(opening(start))}>{label(start)}</button>)}
@@ -180,7 +180,7 @@ export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, ar
         {!finish && <ul className="map-branches">{rows.map(branch)}</ul>}
         <p className="map-legend">The chart assumes all enabled techniques are unlocked. Players need five clean reps and one full viewing of the Training video when available.
           “Player choice” marks an immediate defensive change that costs one exchange and requires no training.
-          “If needed” marks an Arena basic that fills a gap in either fighter’s learned moves after the first exchange. Counters need the matching attack. Only a successful submission ends the match.</p>
+          “If needed” marks an Academy basic that fills a gap in either fighter’s learned moves after the first exchange. Counters need the matching attack. Only a successful submission ends the match.</p>
       </div>}
     </details>
   );

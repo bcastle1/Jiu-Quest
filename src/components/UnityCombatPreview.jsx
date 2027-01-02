@@ -34,7 +34,7 @@ export default function UnityCombatPreview() {
         <label htmlFor="unity-preview-hair">Your hairstyle<select id="unity-preview-hair" value={hairStyle} onChange={(event) => setHairStyle(event.target.value)}><option value="shadow spikes">Swept spikes</option><option value="short fade">Short crop</option><option value="slicked back">Slicked back</option><option value="long hair">Long tied hair</option><option value="mohawk">Mohawk</option><option value="bald">Shaved</option></select></label>
         </div></details>
         <p>Armbar shows a finish draft. Guard pass shows a generic pass. Neither is labeled as a complete, named curriculum lesson.</p>
-        <p className="unity-preview-safe">Preview only. Your saved fighters, training repetitions, unlocks, and arena results stay unchanged.</p>
+        <p className="unity-preview-safe">Preview only. Your saved fighters, training repetitions, unlocks, and Academy results stay unchanged.</p>
       </aside>
     </div>
   </main>;

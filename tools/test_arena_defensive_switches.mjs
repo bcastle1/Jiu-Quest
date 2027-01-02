@@ -90,7 +90,7 @@ async function openArena(mobile, progress, earnedBelt = 'white') {
     assert.ok(await page.locator('.combat-moves button:enabled').count(), 'follow-up available from ' + to);
   }
 
-  await press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena', exact: true }));
+  await press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Academy', exact: true }));
   return { page, press, button, move, record, capture, verifyPosition, play, errors };
 }
 
@@ -235,7 +235,7 @@ async function checkStandingOverGuard(mobile) {
   assert.equal(await move('kimura-guard').count(), 0);
   await press(button('Train Kimura Armlock'));
   await page.getByRole('heading', { name: 'Kimura Armlock (Shoulder Lock)', exact: true }).waitFor();
-  await press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena', exact: true }));
+  await press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Academy', exact: true }));
   await verifyPosition('guard-top');
   assert.equal(await panels.count(), 0, 'seated guard marks leave with the reference picture');
   assert.ok(await move('arena-half-top').isEnabled());
@@ -314,7 +314,7 @@ try {
     await checkGroundSwitches(mobile);
     await checkSeatedGuard(mobile);
     await checkStandingOverGuard(mobile);
-    console.log('Lab belts, Arena defensive switches, both roles in seated guard, standing back up and Hook Sweep passed on ' + (mobile ? 'touch emulation.' : 'desktop.'));
+    console.log('Lab belts, Academy defensive switches, both roles in seated guard, standing back up and Hook Sweep passed on ' + (mobile ? 'touch emulation.' : 'desktop.'));
   }
 } finally {
   await browser?.close();

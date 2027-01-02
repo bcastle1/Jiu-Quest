@@ -266,7 +266,7 @@ async function openArena(search = '') {
   const query = new URLSearchParams(search);
   query.set('stancePlayer', 'legacy');
   await page.goto(`${base}/?${query}`);
-  await press(navButton('Arena'));
+  await press(navButton('Academy'));
   await stanceStage().waitFor();
   await waitForMovingStance(page,IDLE_CLIP);
 }
@@ -357,7 +357,7 @@ async function personalizedGreeting() {
 async function greetingScopes() {
   const context = await open({release:true,reducedMotion:'reduce'});
   try {
-    await page.goto(base+'/?stancePlayer=legacy'); await press(navButton('Arena'));
+    await page.goto(base+'/?stancePlayer=legacy'); await press(navButton('Academy'));
     const canvas = stanceStage().locator('canvas[data-ready="true"]');
     await canvas.waitFor();
     await press(button('START'));
@@ -658,7 +658,7 @@ async function finishedMatch({ id, saved, techniqueName, rival, search = '?studi
 async function finishedReducedMotion() {
   const context = await open({ saved: WINNER, reducedMotion: 'reduce' });
   await page.goto(`${base}/?studies=off&stancePlayer=legacy`);
-  await press(navButton('Arena'));
+  await press(navButton('Academy'));
   await stanceStage().waitFor();
   const result = await playToTheEnd({ techniqueName: WINNING_TECHNIQUE, expectToggle: true });
   assert.equal(result.playerWins, true, result.headline);
@@ -692,7 +692,7 @@ async function finishedReducedMotion() {
 }
 
 // The picture chosen for a finished match belongs to the match, not to the
-// Arena screen: it is still the one showing after a visit to Training.
+// Academy screen: it is still the one showing after a visit to Training.
 async function resultChoiceIsKept() {
   const context = await open({ saved: WINNER });
   await openArena('?studies=off');
@@ -711,7 +711,7 @@ async function resultChoiceIsKept() {
   const visitTraining = async (leave) => {
     await press(leave);
     await techniquePanel().waitFor({ state: 'detached' });
-    await press(navButton('Arena'));
+    await press(navButton('Academy'));
     await group.waitFor();
   };
   await stage.waitFor();
@@ -719,7 +719,7 @@ async function resultChoiceIsKept() {
   await untilEnded();
   const firstPass = await completedPass();
 
-  // The player chooses the final exchange, then leaves by the Arena's own "Open training" button
+  // The player chooses the final exchange, then leaves by the Academy's own "Open training" button
   // ("Your current match stays available.") and comes back.
   await press(group.getByRole('button', { name: 'Final exchange', exact: true }));
   await stage.waitFor({ state: 'detached' });
@@ -727,7 +727,7 @@ async function resultChoiceIsKept() {
   await painted();
   const chosen = await matPicture();
   await visitTraining(techniquePanel().getByRole('button', { name: 'Open training', exact: true }));
-  assert.deepEqual(await pressed(), ['false', 'true'], 'back in the Arena, "Final exchange" is still the pressed choice');
+  assert.deepEqual(await pressed(), ['false', 'true'], 'back in the Academy, "Final exchange" is still the pressed choice');
   await pictureReady();
   await painted();
   await page.waitForTimeout(700);
@@ -740,7 +740,7 @@ async function resultChoiceIsKept() {
   await press(group.getByRole('button', { name: 'Match result', exact: true }));
   await stage.waitFor();
   await visitTraining(navButton('Training'));
-  assert.deepEqual(await pressed(), ['true', 'false'], 'back in the Arena, "Match result" is still the pressed choice');
+  assert.deepEqual(await pressed(), ['true', 'false'], 'back in the Academy, "Match result" is still the pressed choice');
   await stage.waitFor();
   await stage.scrollIntoViewIfNeeded();
   await untilEnded();

@@ -89,7 +89,7 @@ test('opening the still preview never selects an Unreal or Unity combat renderer
 });
 
 test('the status lists keep live Unreal gameplay under work still ahead', () => {
-  assert.ok(UNREAL_PREVIEW_AHEAD.some((item) => /Arena and Training/.test(item)));
+  assert.ok(UNREAL_PREVIEW_AHEAD.some((item) => /Academy and Training/.test(item)));
   assert.ok(UNREAL_PREVIEW_AHEAD.some((item) => /stream/i.test(item)));
   assert.ok(UNREAL_PREVIEW_AHEAD.some((item) => /grappling/i.test(item)));
   for (const item of UNREAL_PREVIEW_SHOWN) assert.doesNotMatch(item, /stream|arena|training|grappl|live|gameplay/i);

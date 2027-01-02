@@ -119,7 +119,7 @@ export async function assertPlayerPixels(stage, { face, frame, center, radius, p
 }
 
 export async function seekPausedFrame(stage, frame, fps) {
-  // Arena deliberately omits the study scrubber. A paused HTML video still
+  // Academy deliberately omits the study scrubber. A paused HTML video still
   // allows exact, decoded single-frame inspection in either mode.
   const video = stage.locator('video');
   await video.evaluate(async (el, { frame, fps }) => {

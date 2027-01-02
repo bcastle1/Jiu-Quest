@@ -184,7 +184,7 @@ export async function verifyDeanKarateBoundary(browser, base, sharp, folder, sho
       {fighters:[fighter],npcs:[opponent],selectedFighterId:fighter.id,selectedOpponentId:opponent.id});
     const page=await context.newPage();
     await page.goto(base+'/?stancePlayer=legacy');
-    await page.getByRole('button',{name:'Arena',exact:true}).click();
+    await page.getByRole('button',{name:'Academy',exact:true}).click();
     await page.getByRole('radio',{name:'Karate Stance',exact:true}).check();
     const stage=page.locator('.mat-window [data-kind="stance"][data-move="stance_karate"]');
     await stage.locator('canvas[data-ready="true"]').waitFor();
@@ -227,7 +227,7 @@ export async function verifyBoxerNeck(browser, base, sharp, folder) {
       await page.addInitScript(save=>localStorage.setItem('jiuquest:v1',JSON.stringify(save)),
         {fighters:[fighter],npcs:[opponent],selectedFighterId:fighter.id,selectedOpponentId:opponent.id});
       await page.goto(base+'/?stancePlayer=legacy');
-      await page.getByRole('button',{name:'Arena',exact:true}).click();
+      await page.getByRole('button',{name:'Academy',exact:true}).click();
       await page.locator('.mat-window [data-move="stance_boxing"]').getByRole('button',{name:'Front',exact:true}).click();
       const frame=await canvasFrame(page,'.mat-window','front',0);
       await writeFile(join(folder,'dean-boxer-front-'+color.slice(1)+'.png'),frame);
@@ -332,7 +332,7 @@ export async function verifyRosterGreetingNecks(browser, base, sharp, folder) {
           route=>route.fulfill({contentType:'image/webp',body:green}));
       }
       await page.goto(base+'/?stancePlayer=legacy');
-      await page.getByRole('button',{name:'Arena',exact:true}).click();
+      await page.getByRole('button',{name:'Academy',exact:true}).click();
       await canvasFrame(page,'.mat-window','side',0);
       await page.emulateMedia({reducedMotion:'no-preference'});
       const frames=await greetingFrames(page,phases,undefined,[1280,720]);
@@ -469,7 +469,7 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
       page.on('pageerror',error=>errors.push(name+': '+error.message));
       await page.goto(base + '/?studies=off&stancePlayer=legacy');
       const nav = name => page.getByRole('button',{name,exact:true}).click();
-      await nav('Arena');
+      await nav('Academy');
       const active = page.locator('.mat-window '+stanceStage);
       const button = name => active.getByRole('button',{name,exact:true});
       const capture = async (scope,camera,frame) => {
@@ -482,7 +482,7 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
       assert.equal(await page.getByRole('group',{name:'Standing view',exact:true}).count(),0);
       pictures[name] = {};
       for (const camera of cameras) {
-        if (camera === 'front') { await nav('Profile'); await nav('Arena'); }
+        if (camera === 'front') { await nav('Profile'); await nav('Academy'); }
         await button(camera === 'side' ? 'Side' : 'Front').click();
         const rest = await capture('.mat-window',camera,0);
         assert.equal(await button('Play').count(),1,'reduced motion initially holds the personalized pose');
@@ -534,9 +534,9 @@ export async function verifyStandingAppearance({ browser, base, artifacts }) {
       if (['saved','leadHair','otherHair','otherPants','classic','classicHair','classicRival','classicRivalHair','classicRivalFace'].includes(name)) {
         await nav('Profile');
         // Starting the greeting also starts a match. Return to a fresh idle
-        // Arena for the separate selection of each saved rival's own stance.
+        // Academy for the separate selection of each saved rival's own stance.
         await page.reload();
-        await nav('Arena');
+        await nav('Academy');
         const pair = await savedPair(page,[fighter,opponent]);
         pictures[name].named = await namedFrames(page,sharp,pair,name.startsWith('classic'),receipts);
       }

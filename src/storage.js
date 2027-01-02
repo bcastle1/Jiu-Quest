@@ -529,14 +529,7 @@ export function getTrainingTotals(fighter) {
   return { learned, mastered, attempts };
 }
 
-export function needsTechniqueVideo(fighter, move) {
-  return move.type !== "basic" && hasRotoEdgeAnimation(move)
-    && !(Array.isArray(fighter.watchedTechniques) && fighter.watchedTechniques.includes(move.id));
-}
-
-export function isMoveUnlocked(fighter, move) {
-  return move.type === "basic" || ((fighter.progress?.[move.id] ?? 0) >= 5 && !needsTechniqueVideo(fighter, move));
-}
+export { needsTechniqueVideo, isMoveUnlocked } from './arena/unlocks.js';
 
 export function clampProgress(value) {
   return Math.max(0, Math.min(50, Number(value) || 0));

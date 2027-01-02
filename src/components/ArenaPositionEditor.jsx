@@ -101,11 +101,11 @@ export default function ArenaPositionEditor({ move, starts, end = '', endsByStar
   }
 
   return (
-    <dialog ref={dialog} className="position-editor" aria-label={`Arena positions for ${move.name}`}
+    <dialog ref={dialog} className="position-editor" aria-label={`Academy positions for ${move.name}`}
       aria-describedby="position-help" onClose={onClose}>
       <header>
         <div>
-          <strong>Arena positions</strong>
+          <strong>Academy positions</strong>
           <h2>{move.name}</h2>
         </div>
         <button type="button" aria-label="Close position editor" onClick={() => dialog.current.close()}>
@@ -129,7 +129,7 @@ export default function ArenaPositionEditor({ move, starts, end = '', endsByStar
         {move.category === 'strike' && selected.includes('standing') && <p className="position-notice">
           Every third strike a fighter lands from standing knocks the opponent into open guard, even with a custom ending.
         </p>}
-        {!enabled && <p className="position-notice">Turn on the Arena switch for this move to appear in matches.</p>}
+        {!enabled && <p className="position-notice">Turn on the Academy switch for this move to appear in matches.</p>}
         <div className="position-actions">
           <strong>Starting positions</strong>
           <button type="button" onClick={() => setSelected(positions)}>Select all</button>
@@ -146,7 +146,7 @@ export default function ArenaPositionEditor({ move, starts, end = '', endsByStar
       <footer>
         <div role="status">
           {stale || disabled ? 'Settings changed. Close and reopen the editor.'
-            : !selected.length ? 'No positions selected. This move will be unavailable in the Arena.'
+            : !selected.length ? 'No positions selected. This move will be unavailable in the Academy.'
             : `${selected.length} of ${positions.length} starts · ${custom.length
               ? `${custom.length} custom ${custom.length === 1 ? 'ending' : 'endings'}`
               : ending ? endingLabel(ending) : 'Default ending'}`}

@@ -63,8 +63,8 @@ async function checkMatch(page, player, publish, savedRoster, events) {
   const remaining = async () => parseInt(await timer.textContent(), 10);
   const match = () => page.locator('.arena-top, .arena-roles dd, .arena-mode p, [role="log"] p, .sequence-panel h2').allTextContents();
   const before = events.length;
-  await press('Arena');
-  await page.getByRole('group', { name: 'Arena mode' }).getByRole('button', { name: /^Traditional / }).click();
+  await press('Academy');
+  await page.getByRole('group', { name: 'Academy mode' }).getByRole('button', { name: /^Traditional / }).click();
   await press('START');
   await playToMount(page, true);
   // Use keyboard activation for controls below the mobile sticky navigation.
@@ -267,7 +267,7 @@ async function check(engine, options, device) {
         () => signed ? progress : page.evaluate(() => JSON.parse(localStorage.getItem('jiuquest:v1'))), events);
     }
     assert.deepEqual(errors, []);
-    console.log(engine.name(), 'passed automatic updates, dialog deferral, stale shell recovery, URL, guest progress, signed-in sections, timed Arena matches and exactly-once results.');
+    console.log(engine.name(), 'passed automatic updates, dialog deferral, stale shell recovery, URL, guest progress, signed-in sections, timed Academy matches and exactly-once results.');
   } finally {
     await browser.close();
   }

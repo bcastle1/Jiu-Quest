@@ -23,7 +23,7 @@ async function run(mobile, playerWins, reduced = false) {
   const finish = allMoves.find(move => move.id === (gusExample ? 'straight-armlock-mount' : 'americana-armlock'));
   const ids = ['hip-toss', finish.id, escape.id];
   const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: ids.includes(move.id) }]));
-  // A connected Arena uses published weights, including the fixed resistance
+  // A connected Academy uses published weights, including the fixed resistance
   // needed to reproduce this exact path to the victory screen.
   const { algorithm, categoryWeights } = defaultAdminSettings;
   const outcomeSettings = { algorithm: { ...algorithm, npcVariance: 0 }, categoryWeights };
@@ -102,8 +102,8 @@ async function run(mobile, playerWins, reduced = false) {
       JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f => f.id === id);
     return [matches, wins, losses, lossesByMode, rivalDifficultyLost];
   }, fighter.id);
-  await click(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena' }));
-  if (mode !== 'easy') await click(page.getByRole('group', { name: 'Arena mode' })
+  await click(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Academy' }));
+  if (mode !== 'easy') await click(page.getByRole('group', { name: 'Academy mode' })
     .getByRole('button', { name: new RegExp('^' + mode + ' ', 'i') }));
   const points = page.locator(playerWins ? '.arena-win-points' : '.arena-loss-points');
   const projected = playerWins ? '+47' : { easy: '+27', traditional: '+29', legendary: '+31' }[mode];
@@ -216,7 +216,7 @@ async function run(mobile, playerWins, reduced = false) {
   // Changing the next mode must not rewrite the calculation for this result.
   const nextMode = mode === 'legendary' ? 'Easy' : 'Legendary';
   if (mobile) await press('Match setup');
-  const next = page.getByRole('group', { name: 'Arena mode' }).getByRole('button', { name: new RegExp('^' + nextMode + ' ') });
+  const next = page.getByRole('group', { name: 'Academy mode' }).getByRole('button', { name: new RegExp('^' + nextMode + ' ') });
   await click(next);
   assert.equal(await next.getAttribute('aria-pressed'), 'true');
   if (mobile) await press('Show result');

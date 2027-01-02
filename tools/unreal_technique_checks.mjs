@@ -25,7 +25,7 @@ export function curriculumMove(moveId) {
 }
 
 // Training lists the techniques of the blue, purple, brown and black belts. The
-// white-belt starters (allMoves less moves) are offered in the Arena only.
+// white-belt starters (allMoves less moves) are offered in the Academy only.
 export const inTraining = (move) => moves.includes(move);
 
 // Opens one technique in Training, which is already on screen: its belt tab,
@@ -71,7 +71,7 @@ export async function checkStudyViewer(page, scope, path, { sizeMB, personalized
   assert.match(await link.getAttribute('rel'), /\bnoopener\b/);
   if (sizeMB !== undefined) assert.ok((await dialog.innerText()).includes(`${sizeMB} MB`));
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-  // Wait for React to handle the native close event and resume the Arena film
+  // Wait for React to handle the native close event and resume the Academy film
   // before the frame checks pause and seek it.
   await dialog.waitFor({ state: 'detached' });
   if (scope === MAT) await untilPlaying(page, scope);
@@ -415,7 +415,7 @@ export async function playArena(page, { base, search = '', moveId, cap = 150, wa
   const move = curriculumMove(moveId);
   page.on('dialog', (dialog) => dialog.accept());
   await page.goto(`${base}/${search}`);
-  await page.getByRole('button', { name: 'Arena', exact: true }).click();
+  await page.getByRole('button', { name: 'Academy', exact: true }).click();
   const seen = { fighter: 0, opponent: 0, exchanges: 0, headlines: [] };
   while (seen.exchanges < cap && !want(seen)) {
     const result = await exchange(page, move, unity, playerTries(seen), setup);
@@ -425,7 +425,7 @@ export async function playArena(page, { base, search = '', moveId, cap = 150, wa
     seen.headlines.push(`${seen.exchanges}: ${result.headline}`);
     await onWin({ ...result, count: seen[result.performer], seen });
   }
-  assert.ok(want(seen), `within ${cap} exchanges the Arena showed ${moveId} won by each athlete (${JSON.stringify(seen)})`);
+  assert.ok(want(seen), `within ${cap} exchanges the Academy showed ${moveId} won by each athlete (${JSON.stringify(seen)})`);
   return seen;
 }
 

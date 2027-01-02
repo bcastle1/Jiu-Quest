@@ -1,5 +1,5 @@
 // Run with node tools/check_cross_device_match.mjs. Each device has its own
-// login token and empty Arena storage. Only the loopback account is shared.
+// login token and empty Academy storage. Only the loopback account is shared.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -53,7 +53,7 @@ async function check(desktop, phone) {
 
   // The desktop still has the old timed submission. It must not come back.
   await desktop.open();
-  await desktop.press('Arena');
+  await desktop.press('Academy');
   await desktop.page.locator('.combat-grid[data-phase="idle"]').waitFor();
   await desktop.press('START');
   await desktop.choose('hip-toss');
@@ -73,7 +73,7 @@ async function check(desktop, phone) {
   // End match does not increment the record. Even with identical match
   // counts, the old result on the desktop must stay discarded.
   await desktop.open();
-  await desktop.press('Arena');
+  await desktop.press('Academy');
   await desktop.page.locator('.combat-grid[data-phase="idle"]').waitFor();
 
   // Leave both devices signed in. Returning to the phone should pick up

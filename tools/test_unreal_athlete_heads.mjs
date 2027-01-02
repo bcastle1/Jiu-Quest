@@ -3,7 +3,7 @@
 // beards; each choice paints its own Unreal picture over the athlete; gi colors
 // still repaint only the gi; the choices are saved, and they show on the
 // player's athlete in the top bar, the Overview, Training position stills
-// and the Arena scoreboard portrait and stance animation; the classic
+// and the Academy scoreboard portrait and stance animation; the classic
 // position picture follows the chosen hair; a picture that cannot load never
 // leaves a head painted in part, and is tried again. The browser draws these
 // scenes without running Unreal or a stream.
@@ -611,7 +611,7 @@ try {
   await selectStandingStill(page);
   assert.match(await page.locator('main .snapshot-position small').innerText(),
     chosenPreset.standing ? /your face, hair, gi and belt colors/i : /demonstration athletes/i);
-  await nav('Arena');
+  await nav('Academy');
   await page.locator(`.arena-top .fighter-card.has-portrait .mini-portrait img[src^="${presetSrc}"]`).evaluate((image) => image.decode());
   await openProfileChoices();
   await faceChoice('original').click();
@@ -794,8 +794,8 @@ try {
   await athleteShows(page.locator('.progress-profile-art .unreal-athlete'), chosen);
   checks.push('The top bar portrait, Overview hero, Lab header, Training figure and standing picture, and Insights rank path show the chosen head. Scenario Readiness keeps the faceoff video.');
 
-  // The Arena shows both portraits and animates the standing start.
-  await nav('Arena');
+  // The Academy shows both portraits and animates the standing start.
+  await nav('Academy');
   const scoreboard = page.locator('.arena-top');
   await athleteShows(scoreboard.locator('.fighter-card.has-portrait:not(.reverse) .mini-portrait .unreal-athlete'), chosen);
   const portrait = await scoreboard.locator('.mini-portrait').evaluateAll((portraits) => portraits.map((element) => { const box = element.getBoundingClientRect(); return { width: box.width, height: box.height, radius: getComputedStyle(element).borderRadius, hidden: element.getAttribute('aria-hidden'), reverse: element.closest('.fighter-card').classList.contains('reverse') }; }));
@@ -837,7 +837,7 @@ try {
   await checkStandingHair('main', 'lead', mobileFighter, mobileRival);
   const rivalBelt = page.locator('main .unreal-position-still [data-layer="otherBelt"]');
   assert.equal(await rivalBelt.evaluate((layer) => getComputedStyle(layer).backgroundColor), rgb(beltColors.blue));
-  await nav('Arena');
+  await nav('Academy');
   async function mobileOpening() {
     await page.getByRole('button', { name: 'START', exact: true }).click();
     await page.locator('.mat-window [data-move="match_greeting"]').getByRole('button', { name: 'Skip', exact: true }).click();
@@ -877,16 +877,16 @@ try {
   await choice('Hair', 'Shaved').click();
   await stageFigure().and(page.locator('.is-ready[data-head="celeste/shaved"]')).waitFor();
   await page.goto(`${base}/?studies=off&stancePlayer=legacy`);
-  await nav('Arena');
+  await nav('Academy');
   assert.notDeepEqual(await mobileOpening(), updo, 'the newly shaved head repaints the stance after reload');
   await styledPhone.close();
-  checks.push('Saved hairstyles appear in both Training roles and the Arena opener. Switching fighters preserves each look, and a shaved selection survives reload.');
+  checks.push('Saved hairstyles appear in both Training roles and the Academy opener. Switching fighters preserves each look, and a shaved selection survives reload.');
 
   const savedRyu = { ...mobileRival, id: 'npc-ryu' };
   const orderedRivals = [{ ...savedRyu, id: 'first-rival', name: 'First rival', athleteHair: 'shaved' }, savedRyu];
   const trainingWithRyu = await open({ viewport: { width: 390, height: 844 } }, { ...edited, selectedOpponentId: 'removed-rival', npcs: orderedRivals });
   await page.goto(`${base}/?studies=off&stancePlayer=legacy`);
-  await nav('Arena');
+  await nav('Academy');
   assert.equal(await selectedOpponentId(page), 'first-rival', 'a retired opponent falls back to the first available rival');
   const firstPair = await canvasFrame(page,'.mat-window','side',0);
   await chooseOpponent(page, savedRyu.id);
@@ -895,14 +895,14 @@ try {
   assert.notDeepEqual(firstPair, selectedPair, 'selecting the second rival changes the painted standing scene');
   await nav('Training');
   await technique('Guillotine choke');
-  assert.deepEqual(await canvasFrame(page,'main','side',0), selectedPair, 'Training animates the pair selected in Arena');
+  assert.deepEqual(await canvasFrame(page,'main','side',0), selectedPair, 'Training animates the pair selected in Academy');
   await page.reload();
   await nav('Training');
   await technique('Guillotine choke');
   assert.deepEqual(await canvasFrame(page,'main','side',0), selectedPair, 'Training restores that opponent after reload');
   await checkStandingHair('main', 'lead', mobileFighter, savedRyu);
   await trainingWithRyu.close();
-  checks.push('Choosing the second rival in Arena changes the rendered pair and persists into Training after reload. A removed rival falls back to the first remaining opponent.');
+  checks.push('Choosing the second rival in Academy changes the rendered pair and persists into Training after reload. A removed rival falls back to the first remaining opponent.');
 
   const oldPlayer = { id: 'classic-player', name: 'Returning player', look: 'classic', gender: 'girl', hairStyle: 'braided top' };
   async function migratedOpeningWith(rival) {
@@ -910,7 +910,7 @@ try {
       { ...edited, selectedFighterId: oldPlayer.id, fighters: [oldPlayer], npcs: [rival] });
     try {
       await page.goto(`${base}/`);
-      await nav('Arena');
+      await nav('Academy');
       const [player] = (await savedState()).fighters;
       assert.deepEqual([player.id, player.look, player.athleteFace], [oldPlayer.id, 'unreal', 'tuya']);
       await page.getByRole('button', { name: 'START', exact: true }).click();
@@ -1186,8 +1186,8 @@ try {
     await nav('Training');
     await athleteShows(page.locator('.belt-mini .unreal-athlete.mini-fighter'), 'dean/coil-buzz/blond/stubble');
     assert.equal(await fits(), true, `${viewport.width}-pixel Training must not scroll sideways`);
-    // The Arena scoreboard: the portrait stands above the name, and both names end on the same line.
-    await nav('Arena');
+    // The Academy scoreboard: the portrait stands above the name, and both names end on the same line.
+    await nav('Academy');
     await athleteShows(page.locator('.arena-top .fighter-card.has-portrait:not(.reverse) .mini-portrait .unreal-athlete'), 'dean/coil-buzz/blond/stubble');
     const cards = await page.locator('.arena-top .fighter-card').evaluateAll((all) => all.map((card) => {
       const name = card.querySelector('strong'), belt = card.querySelector('small'), picture = card.querySelector('.mini-portrait');
@@ -1197,16 +1197,16 @@ try {
     assert.ok(cards[0].portrait >= 32 && cards[0].portraitAbove === true, `the portrait stands above the player's name (${JSON.stringify(cards[0])})`);
     assert.ok(Math.abs(cards[0].beltBottom - cards[1].beltBottom) < 1, `both sides end on the same line (${cards[0].beltBottom} and ${cards[1].beltBottom})`);
     for (const card of cards) assert.ok(card.nameFits && card.left >= 0 && card.right <= viewport.width + 0.5, `a name in the scoreboard is on screen and not cut (${JSON.stringify(card)})`);
-    assert.equal(await fits(), true, `${viewport.width}-pixel Arena must not scroll sideways`);
+    assert.equal(await fits(), true, `${viewport.width}-pixel Academy must not scroll sideways`);
     await page.locator('.arena-top').scrollIntoViewIfNeeded();
     await capture(`phone-${viewport.width}-arena`, { fullPage: false });
     await phone.close();
   }
   checks.push('Face, Hair and Facial hair start collapsed on every Profile visit. At 390 and 320 pixels their 34px portraits follow hair color changes, open independently and retain the selected styles.');
-  checks.push('At 390 and 320 pixels every head button is at least 44 pixels each way and on screen, a tap changes the athlete and the head preview beside hair color and beard, the hair colors keep one line, the Arena scoreboard shows the portrait above the name, and nothing scrolls sideways.');
+  checks.push('At 390 and 320 pixels every head button is at least 44 pixels each way and on screen, a tap changes the athlete and the head preview beside hair color and beard, the hair colors keep one line, the Academy scoreboard shows the portrait above the name, and nothing scrolls sideways.');
 
   // ---- Windows between a phone and a desktop ----
-  // From 761 pixels the Arena has two columns, and from 981 pixels it stands beside the technique list: in both
+  // From 761 pixels the Academy has two columns, and from 981 pixels it stands beside the technique list: in both
   // its scoreboard is narrower than on a wide phone. 600 pixels is a wide phone or a small tablet.
   for (const width of [600, 768, 820, 1000]) {
     const tablet = await open({ viewport: { width, height: 1024 } }, savedFighter(fields('dean', 'skin-fade', 'brown', 'stubble'), { name: 'New Challenger' }));
@@ -1217,16 +1217,16 @@ try {
     await expandFacialHair();
     const beardLines = await group('Facial hair').locator('button strong').evaluateAll((all) => all.map((label) => Math.round(label.getBoundingClientRect().height / parseFloat(getComputedStyle(label).lineHeight))));
     assert.deepEqual(beardLines, FACIAL_HAIR_STYLES.map(() => 1), 'each beard name is on one line');
-    await nav('Arena');
+    await nav('Academy');
     await athleteShows(page.locator('.arena-top .fighter-card.has-portrait:not(.reverse) .mini-portrait .unreal-athlete'), 'dean/skin-fade/brown/stubble');
     const names = await page.locator('.arena-top .fighter-card strong').evaluateAll((all) => all.map((name) => ({ text: name.textContent.trim(), lines: Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)) })));
     // a name may take one line per word; more lines than words means a word broke inside
     for (const name of names) assert.ok(name.lines <= name.text.split(/\s+/).length, `at ${width} pixels "${name.text}" breaks between words, not inside one (${name.lines} lines)`);
-    assert.equal(await fits(), true, `${width}-pixel Arena must not scroll sideways`);
+    assert.equal(await fits(), true, `${width}-pixel Academy must not scroll sideways`);
     if (width === 768) { await page.locator('.arena-top').scrollIntoViewIfNeeded(); await capture('tablet-768-arena', { fullPage: false }); }
     await tablet.close();
   }
-  checks.push('At 600, 768, 820 and 1000 pixels a two-word name in the Arena scoreboard breaks between its words, and the four hair colors and both beard names keep one line.');
+  checks.push('At 600, 768, 820 and 1000 pixels a two-word name in the Academy scoreboard breaks between its words, and the four hair colors and both beard names keep one line.');
 
   assert.deepEqual(errors, []);
   report.standingAnimation = await verifyStandingAppearance({ browser, base, artifacts });

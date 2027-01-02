@@ -155,8 +155,8 @@ export async function matchDevice(browser, device, signed, fixture) {
   }
 
   async function playToSubmission() {
-    await press('Arena');
-    await page.getByRole('group', { name: 'Arena mode' }).getByRole('button', { name: /^Traditional / }).press('Enter');
+    await press('Academy');
+    await page.getByRole('group', { name: 'Academy mode' }).getByRole('button', { name: /^Traditional / }).press('Enter');
     await press('START');
     await choose('hip-toss');
     await submit(allMoves.find(move => move.id === 'hip-toss'));
@@ -213,7 +213,7 @@ async function check(browser, device, signed) {
   await page.waitForTimeout(800);
   await reload();
   if (signed) await page.locator('.player-account-trigger[data-state="signed-in"]').waitFor();
-  await press('Arena');
+  await press('Academy');
   await page.locator('.combat-grid[data-phase="idle"]').waitFor();
   // Cancel the prompt once. The new match should still resume after a refresh.
   await press('START');
@@ -226,7 +226,7 @@ async function check(browser, device, signed) {
   await page.locator('.combat-grid[data-phase="idle"]').waitFor();
   await reload();
   if (signed) await page.locator('.player-account-trigger[data-state="signed-in"]').waitFor();
-  await press('Arena');
+  await press('Academy');
   await page.locator('.combat-grid[data-phase="idle"]').waitFor();
   const saved = signed ? account.progress : await page.evaluate(() => JSON.parse(localStorage.getItem('jiuquest:v1')));
   const fighter = saved.fighters.find(row => row.id === saved.selectedFighterId);

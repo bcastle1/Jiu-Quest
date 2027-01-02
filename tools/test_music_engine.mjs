@@ -114,7 +114,7 @@ async function staticSite() {
 // <audio> to do. `licensed` is the index the app should believe this build carries;
 // undefined leaves the build's own.
 function watchAudio(licensed) {
-  // Isolate the music player from the Arena's separate announcement player.
+  // Isolate the music player from the Academy's separate announcement player.
   localStorage.setItem('jiuquest:announcer', 'off');
   if (licensed !== undefined) window.__jqLicensedMusicForTests = licensed;
   const seen = { sources: [], contexts: 0, elements: [], reachSpeakers: 0 };
@@ -296,7 +296,7 @@ async function savedTrackKeepsPlaying() {
   await closeMenu();
   await soon(page.waitForFunction(() => window.__music.elements.length === 1 && !window.__music.elements[0].element.paused && window.__music.elements[0].element.currentTime > 0.2), 'the track starts playing');
   const [{ plays }] = await elements();
-  for (const view of ['Arena', 'Training', 'Lab', 'Profile', 'Overview']) await goTo(view);
+  for (const view of ['Academy', 'Training', 'Lab', 'Profile', 'Overview']) await goTo(view);
   await page.waitForTimeout(400);
   const [playing, ...others] = await elements();
   assert.equal(others.length, 0, 'moving between screens does not start another player');
@@ -352,13 +352,13 @@ async function soundtrackFollowsTheScreens() {
   assertVoice(voices[3], SONGS['clutch-kick'], 1, clocks, 'Lab: Clutch Kick, low');
   await shows('Clutch Kick', 'the Lab');
 
-  await goTo('Arena');
-  voices = await started(5, 'the Arena song starts');
-  assertVoice(voices[4], SONGS['time-crunch'], 1, clocks, 'Arena: Time Crunch, low');
-  await shows('Time Crunch', 'the Arena');
+  await goTo('Academy');
+  voices = await started(5, 'the Academy song starts');
+  assertVoice(voices[4], SONGS['time-crunch'], 1, clocks, 'Academy: Time Crunch, low');
+  await shows('Time Crunch', 'the Academy');
   await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.waitForTimeout(350);
-  assert.equal((await sources()).length, 5, 'starting a match does not touch the Arena song');
+  assert.equal((await sources()).length, 5, 'starting a match does not touch the Academy song');
 
   // Home again, after the home song has had time to go round at least once: Fist Fight is
   // where it would have been had it played all along.
@@ -399,7 +399,7 @@ async function pickedSongFollowsTheOption() {
   assertVoice(voices[1], SONGS.binder, 1, clocks, 'Binder plays at low intensity');
   await shows('Binder', 'picked');
   assert.deepEqual(await savedMusic(), { selected: 'licensed-binder', keep: undefined });
-  for (const view of ['Profile', 'Training', 'Lab', 'Arena', 'Insights']) {
+  for (const view of ['Profile', 'Training', 'Lab', 'Academy', 'Insights']) {
     await goTo(view);
     await shows('Binder', view);
     await page.waitForTimeout(300);
@@ -434,9 +434,9 @@ async function pickedSongFollowsTheOption() {
   assertVoice(voices[2], SONGS['sneak-attack'], 1, clocks, 'picked on the profile screen, low');
   assert.deepEqual(await savedMusic(), { selected: 'soundtrack', keep: false });
   assert.deepEqual((await menuEntries()).filter((entry) => entry.startsWith('*')), ['*Sneak Attack']);
-  await goTo('Arena');
-  voices = await started(4, 'the Arena song takes over');
-  assertVoice(voices[3], SONGS['time-crunch'], 1, clocks, 'the Arena, back on the soundtrack');
+  await goTo('Academy');
+  voices = await started(4, 'the Academy song takes over');
+  assertVoice(voices[3], SONGS['time-crunch'], 1, clocks, 'the Academy, back on the soundtrack');
   // Coming back to the screen where the pick was made does not bring it back.
   await goTo('Profile');
   voices = await started(5, 'the profile song plays');
@@ -464,9 +464,9 @@ async function pickedSongFollowsTheOption() {
   await soon(page.waitForFunction(() => window.__music.elements.length === 1 && !window.__music.elements[0].element.paused), 'the saved track starts');
   voices = await sources();
   assert.ok(voices.every((voice) => voice.stop != null), 'every licensed voice was stopped');
-  await goTo('Arena');
+  await goTo('Academy');
   await page.waitForTimeout(300);
-  assert.deepEqual((await elements()).map((entry) => [entry.plays, entry.paused]), [[1, false]], 'it keeps playing in the Arena');
+  assert.deepEqual((await elements()).map((entry) => [entry.plays, entry.paused]), [[1, false]], 'it keeps playing in the Academy');
   await reload();
   assert.equal(await trackShown(), SAVED_TRACKS[0], 'a saved track the player chose stays chosen');
   // A blocked first press now starts playback. Mute only after it is running.
@@ -647,7 +647,7 @@ async function shippedSongsLoad() {
   fits(voices[0], home.track, home.track.title);
   assert.ok(close(voices[0].start.offset, home.track.prerollSeconds));
   let previous = home;
-  for (const [view, music] of [['Lab', lab], ['Arena', arena], ['Insights', insights]]) {
+  for (const [view, music] of [['Lab', lab], ['Academy', arena], ['Insights', insights]]) {
     await goTo(view);
     await shows(music.track.title, view);
     // A partial build may use the same fallback song on consecutive screens.
@@ -660,7 +660,7 @@ async function shippedSongsLoad() {
   measurements.push({ check: 'shipped songs', home: home.track.title, lab: lab.track.title, arena: arena.track.title, insights: insights.track.title, decodedSeconds: voices.map((voice) => Number(voice.start.seconds.toFixed(3))) });
   await musicToggle().click();
   await context.close();
-  return `The shipped songs loop over their indexed regions. Home plays ${home.track.title}, the Lab plays ${lab.track.title}, the Arena plays ${arena.track.title} and Insights plays ${insights.track.title}.`;
+  return `The shipped songs loop over their indexed regions. Home plays ${home.track.title}, the Lab plays ${lab.track.title}, the Academy plays ${arena.track.title} and Insights plays ${insights.track.title}.`;
 }
 
 try {
@@ -675,7 +675,7 @@ try {
   checks.push('Music defaults on, continues across screens and remembers both switch positions after a reload. A saved mute prevents playback on navigation.');
 
   await soundtrackFollowsTheScreens();
-  checks.push('Home plays Fist Fight at low, Profile plays In The Storm at medium, Training plays Sneak Attack at low, the Lab plays Clutch Kick at low, the Arena plays Time Crunch at low and Insights plays Working at full. Each song crossfades in on one audio context and keeps its place when the player returns.');
+  checks.push('Home plays Fist Fight at low, Profile plays In The Storm at medium, Training plays Sneak Attack at low, the Lab plays Clutch Kick at low, the Academy plays Time Crunch at low and Insights plays Working at full. Each song crossfades in on one audio context and keeps its place when the player returns.');
 
   await pickedSongFollowsTheOption();
   checks.push('A picked song keeps its mix on every screen and survives a reload. With the option switched off it lasts until the screen changes. Switching the option carries the playing song over. Players can also choose the soundtrack or a saved track.');

@@ -1,5 +1,5 @@
 // Exercise the shipped Unity WebGL player with real character assets through both Training
-// and Arena. The rival's win comes from a normal exchange resolved by the game.
+// and Academy. The rival's win comes from a normal exchange resolved by the game.
 import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import { chooseFighter } from './active_fighter.mjs';
 import assert from 'node:assert/strict';
@@ -172,7 +172,7 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(badAssets, []);
-  console.log('Unity rendered two saved faces, a migrated player with both opponent fits, and two fitted fighters in a reversed Arena exchange.');
+  console.log('Unity rendered two saved faces, a migrated player with both opponent fits, and two fitted fighters in a reversed Academy exchange.');
 } finally {
   await browser.close();
   await server?.close();

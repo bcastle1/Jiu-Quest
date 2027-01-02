@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   isMoveVisible, sameEndings, samePositions, updateArenaEnd, updateArenaEndsByStart, updateArenaStarts, updateAvailability,
 } from '../moveAvailability.js';
-import { arenaModes, arenaModeLabels, maxArenaSeconds, validArenaSeconds } from '../arenaModes.js';
+import { arenaModes, arenaModeLabels, maxArenaSeconds, validArenaSeconds, validTechniqueSeconds } from '../arenaModes.js';
 import {
   maxFighterLimit, maxLeaderboardWeight, storedFighterLimit, validFighterLimit, validLeaderboardWeights,
 } from '../leaderboardWeights.js';
@@ -17,13 +17,27 @@ const messages = {
   conflict: 'Someone published newer settings. Discard your draft and reload to review them.',
   expired: 'Your session expired. Reopen Admin to sign in. Reloading this page discards unpublished changes.',
   failed: 'Couldn’t confirm publication. Your draft is still here. Try publishing again.',
-  invalidTime: `Enter a whole number from 1 to ${maxArenaSeconds} seconds for each mode.`,
+  invalidTime: `Enter a whole number from 1 to ${maxArenaSeconds} seconds for each timer.`,
   invalidLimit: `Enter a whole number from 1 to ${maxFighterLimit} for fighters per account.`,
   invalidWeights: `Use whole points from 0 to ${maxLeaderboardWeight}. For wins, Traditional needs at least 1 extra point and Legendary needs more. For losses, Legendary must be at least as high as Traditional.`,
 };
 
+function TimerField({ label, seconds, disabled, description, onChange }) {
+  return (
+    <label>
+      {label}
+      <span>
+        <input type="number" inputMode="numeric" min="1" max={maxArenaSeconds} step="1" required
+          aria-label={label + ' seconds'} aria-describedby={description} disabled={disabled} value={seconds}
+          onChange={event => onChange(event.target.value === '' ? '' : Number(event.target.value))} />
+        sec
+      </span>
+    </label>
+  );
+}
+
 export default function PublishMoves({ shared }) {
-  const { snapshot, arenaSeconds, defaultArenaMode, leaderboardWeights, error, refresh, publish } = shared;
+  const { snapshot, arenaSeconds, tournamentSeconds, defaultArenaMode, leaderboardWeights, error, refresh, publish } = shared;
   const maxFightersPerAccount = storedFighterLimit(snapshot);
   const arenaStarts = snapshot?.arenaStarts ?? {};
   const arenaEnds = snapshot?.arenaEnds ?? {};
@@ -33,14 +47,15 @@ export default function PublishMoves({ shared }) {
   const busy = status === 'saving' || status === 'loading';
   // A word-list save advances the shared version without touching this draft.
   const source = JSON.stringify([snapshot?.availability, arenaStarts, arenaEnds, arenaEndsByStart,
-    arenaSeconds, defaultArenaMode, leaderboardWeights, maxFightersPerAccount]);
+    arenaSeconds, tournamentSeconds, defaultArenaMode, leaderboardWeights, maxFightersPerAccount]);
   const conflict = status === 'conflict' || (draft && draft.source !== source);
   const unavailable = error || status === 'unavailable';
   const disabled = busy || !snapshot || unavailable || conflict;
   const times = draft?.arenaSeconds ?? arenaSeconds;
+  const tournamentTime = draft?.tournamentSeconds ?? tournamentSeconds;
   const weights = draft?.leaderboardWeights ?? leaderboardWeights;
   const limit = draft?.maxFightersPerAccount ?? maxFightersPerAccount;
-  const invalid = !validArenaSeconds(times) ? messages.invalidTime
+  const invalid = !validArenaSeconds(times) || !validTechniqueSeconds(tournamentTime) ? messages.invalidTime
     : !validFighterLimit(limit) ? messages.invalidLimit
     : !validLeaderboardWeights(weights) ? messages.invalidWeights : '';
 
@@ -53,7 +68,7 @@ export default function PublishMoves({ shared }) {
       if (!changes.size) return null;
       const base = current ?? {
         source, availability: snapshot.availability, arenaStarts, arenaEnds, arenaEndsByStart,
-        arenaSeconds, defaultArenaMode, leaderboardWeights, maxFightersPerAccount,
+        arenaSeconds, tournamentSeconds, defaultArenaMode, leaderboardWeights, maxFightersPerAccount,
       };
       return { ...base, ...update(base), changes };
     });
@@ -75,10 +90,13 @@ export default function PublishMoves({ shared }) {
     }));
   }
 
-  function editTime(mode, value) {
-    const seconds = value === '' ? '' : Number(value);
+  function editTime(mode, seconds) {
     updateDraft('timer:' + mode, seconds !== arenaSeconds[mode],
       base => ({ arenaSeconds: { ...base.arenaSeconds, [mode]: seconds } }));
+  }
+
+  function editTournamentTime(seconds) {
+    updateDraft('tournamentSeconds', seconds !== tournamentSeconds, () => ({ tournamentSeconds: seconds }));
   }
 
   function editDefault(mode) {
@@ -101,7 +119,7 @@ export default function PublishMoves({ shared }) {
       await publish({
         version: snapshot.version, availability: draft.availability,
         arenaStarts: draft.arenaStarts, arenaEnds: draft.arenaEnds, arenaEndsByStart: draft.arenaEndsByStart,
-        arenaSeconds: times, defaultArenaMode: draft.defaultArenaMode, leaderboardWeights: weights,
+        arenaSeconds: times, tournamentSeconds: tournamentTime, defaultArenaMode: draft.defaultArenaMode, leaderboardWeights: weights,
         maxFightersPerAccount: limit,
       });
       setDraft(null);
@@ -161,29 +179,25 @@ export default function PublishMoves({ shared }) {
   return (
     <section className="panel move-availability" aria-label="Shared game settings">
       <div>
-        <h2 id="arena-timers">Arena mode and timers</h2>
-        <p>Changing the default switches active matches to that mode. Timer changes count time already spent. If time runs out, the current sequence submits immediately.</p>
+        <h2 id="arena-timers">Academy mode and timers</h2>
+        <p>Changing the default switches active Academy matches to that mode. Academy timer changes count time already spent. If time runs out, the current sequence submits immediately.</p>
       </div>
       <div className="arena-timer-fields" role="group" aria-labelledby="arena-timers">
         <label className="arena-default-mode">
-          Default Arena mode
+          Default Academy mode
           <select disabled={disabled} value={draft?.defaultArenaMode ?? defaultArenaMode}
             onChange={event => editDefault(event.target.value)}>
             {arenaModes.map(mode => <option key={mode} value={mode}>{arenaModeLabels[mode]}</option>)}
           </select>
         </label>
         {arenaModes.map(mode => (
-          <label key={mode}>
-            {arenaModeLabels[mode]}
-            <span>
-              <input type="number" inputMode="numeric" min="1" max={maxArenaSeconds} step="1" required
-                aria-label={arenaModeLabels[mode] + ' seconds'} disabled={disabled} value={times[mode]}
-                onChange={event => editTime(mode, event.target.value)} />
-              sec
-            </span>
-          </label>
+          <TimerField key={mode} label={arenaModeLabels[mode]} seconds={times[mode]} disabled={disabled}
+            onChange={seconds => editTime(mode, seconds)} />
         ))}
+        <TimerField label="Tournament" seconds={tournamentTime} disabled={disabled}
+          description="tournament-timer-help" onChange={editTournamentTime} />
       </div>
+      <p id="tournament-timer-help">Tournament sets the time per technique for player vs. player matches. Changes apply only to new matches.</p>
       <LeaderboardSettings weights={weights} disabled={disabled} onChange={editWeight}
         maxFightersPerAccount={limit} onLimitChange={editLimit} />
       {controls}

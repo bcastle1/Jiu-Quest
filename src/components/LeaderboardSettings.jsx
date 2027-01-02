@@ -42,7 +42,7 @@ export default function LeaderboardSettings({ weights, disabled, onChange, maxFi
       <div className="leaderboard-settings-heading">
         <div>
           <h2 id="leaderboard-scoring">Leaderboard scoring</h2>
-          <p>Publishing recalculates each fighter’s score separately. Arena match outcomes stay the same.</p>
+          <p>Publishing recalculates each fighter’s score separately. Academy match outcomes stay the same.</p>
         </div>
         <button type="button" className="secondary-button" disabled={disabled} onClick={restore}>
           Restore scoring defaults

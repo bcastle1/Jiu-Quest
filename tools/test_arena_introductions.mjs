@@ -65,7 +65,7 @@ async function run(mobile) {
   const go = name => click(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }));
   const inView = async selectors => {
     assert.ok(await page.evaluate(() => !window.scrollY && document.documentElement.scrollHeight <= innerHeight + 1),
-      'the Arena stays on one screen');
+      'the Academy stays on one screen');
     const outside = await page.evaluate(({ selectors, mobile }) => {
       const bottom = mobile ? document.querySelector('.bottom-nav').getBoundingClientRect().top : innerHeight;
       return selectors.filter(selector => {
@@ -73,7 +73,7 @@ async function run(mobile) {
         return !box.width || !box.height || box.top < 0 || box.bottom > bottom + 1 || box.left < 0 || box.right > innerWidth;
       });
     }, { selectors, mobile });
-    assert.deepEqual(outside, [], 'the active Arena controls fit above navigation');
+    assert.deepEqual(outside, [], 'the active Academy controls fit above navigation');
   };
   const checkSequence = async () => {
     await page.locator('.sequence-actions').waitFor();
@@ -121,7 +121,7 @@ async function run(mobile) {
   }
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
-  await go('Arena');
+  await go('Academy');
   await button('START').waitFor();
   assert.equal(await page.locator('.combat-actions').getByRole('button').count(), 1);
   assert.equal(await page.locator('.combat-actions').getByRole('combobox').count(), 1);
@@ -149,10 +149,10 @@ async function run(mobile) {
   await inView(['.arena-top', '.mat-window', '.arena-mode-options', '#arena-opponent', '.combat-actions .primary-button']);
   assert.equal(await opponentChooser(page).getAttribute('id'), 'arena-opponent');
   assert.equal(await selectedOpponentId(page), 'npc-ryu');
-  assert.deepEqual(await plays(), [], 'Visiting the Arena does not start a match');
+  assert.deepEqual(await plays(), [], 'Visiting the Academy does not start a match');
   if (mobile) {
     await go('Overview');
-    await press('Open Arena');
+    await press('Open Academy');
     await checkStanding();
     await checkIntro(ryu);
     await press('Match announcer');
@@ -190,7 +190,7 @@ async function run(mobile) {
     await inView(['.arena-outcome', '.combat-actions .primary-button']);
     await press('Prepare Next Action');
     await go('Overview');
-    await press('Open Arena');
+    await press('Open Academy');
     await page.locator('.round-core').getByText('Exchange 2', { exact: true }).waitFor();
     assert.deepEqual(await plays(), [ryu, ryu], 'Exchanges and resuming a match never repeat its introduction');
 

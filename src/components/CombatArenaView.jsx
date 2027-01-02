@@ -50,7 +50,7 @@ function requiredPosition(move, position) {
 }
 
 // The visible name beside each portrait also identifies it to screen readers.
-function AthleteScore({ athlete, belt, stripes = 0, strikes = 0, reverse = false }) {
+export function AthleteScore({ athlete, belt, stripes = 0, strikes = 0, reverse = false }) {
   return (
     <div data-strikes-landed={strikes} className={reverse ? "fighter-card reverse has-portrait" : "fighter-card has-portrait"}>
       <span className="mini-portrait" aria-hidden="true">
@@ -192,7 +192,7 @@ export default function CombatArenaView({
   const tied = combat.result?.outcome === 'tie';
   const canSetMode = canStart || (canChoose && combat.round === 1);
   const nextStep = !unlockedMoves.length && !combat.active
-    ? (arenaTrainingMoves.length ? "Complete 5 clean reps and watch the full video in Training to unlock a technique." : "No unlocked techniques are available. Check Arena availability in Admin.")
+    ? (arenaTrainingMoves.length ? "Complete 5 clean reps and watch the full video in Training to unlock a technique." : "No unlocked techniques are available. Check Academy availability in Admin.")
     : canStart ? "Start your match, then choose a move for the current position."
     : isOrdering ? "Arrange the selected technique below, then execute."
     : combat.phase === "result" ? "Prepare your next action to continue from the settled position."
@@ -426,7 +426,7 @@ export default function CombatArenaView({
       {move === repeatedMove ? (
         <small className="arena-repeat-warning">0% success after 3 in a row. Try another move first.</small>
       ) : <small>{available
-        ? [moveHint(move), move.voluntary ? 'Immediate' : move.type === 'position' ? 'Arena basic' : move.steps.length + ' steps'].join(' · ')
+        ? [moveHint(move), move.voluntary ? 'Immediate' : move.type === 'position' ? 'Academy basic' : move.steps.length + ' steps'].join(' · ')
         : requiredPosition(move, position)}</small>}
     </button>
   );
@@ -444,7 +444,7 @@ export default function CombatArenaView({
       )}
       <div className="arena-page-heading">
         <div>
-          <h1>Grappling arena</h1>
+          <h1>JiuQuest Academy</h1>
           <p className={beltStatus.ready ? 'promotion-goal' : undefined}>{matchGoal}</p>
           {combat.active && nextOpponent.id !== opponent.id && (
             <small role="status">Rival removed from the roster. You can finish this match.</small>
@@ -622,8 +622,8 @@ export default function CombatArenaView({
           <div className="arena-mode">
             {canSetMode ? (
               <>
-                <h2>Arena mode</h2>
-                <div className="segmented arena-mode-options" role="group" aria-label="Arena mode">
+                <h2>Academy mode</h2>
+                <div className="segmented arena-mode-options" role="group" aria-label="Academy mode">
                   {arenaModes.map(mode => (
                     <button key={mode} type="button" className={mode === arenaMode ? "active" : undefined}
                       aria-pressed={mode === arenaMode} onClick={() => onModeChange(mode)}>
@@ -657,7 +657,7 @@ export default function CombatArenaView({
               )}
               {rotoEdgeFirst(techniques).map((move) => renderTechnique(move, true))}
               {techniques.some(move => move.type === 'position' && !move.voluntary) && (
-                <p className="arena-help">An Arena basic plays immediately when you choose it.</p>
+                <p className="arena-help">An Academy basic plays immediately when you choose it.</p>
               )}
               {!fittingMoves.length && unlockedMoves.length > 0 && <p className="arena-help">{combat.active
                 ? "Train a technique for this position to continue."

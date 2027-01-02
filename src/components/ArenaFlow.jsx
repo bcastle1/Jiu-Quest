@@ -103,9 +103,9 @@ export default function ArenaFlow({ graph, enabledOnly, setFilter, position, sel
     <div className="flow-toolbar">
       <div className="flow-legend">
         <span><Trophy size={15} aria-hidden="true" /> Submission</span>
-        {!enabledOnly && <span><i aria-hidden="true" /> Arena off</span>}
+        {!enabledOnly && <span><i aria-hidden="true" /> Academy off</span>}
       </div>
-      <label><input type="checkbox" checked={enabledOnly} onChange={e => setFilter(e.target.checked)} /> Arena only</label>
+      <label><input type="checkbox" checked={enabledOnly} onChange={e => setFilter(e.target.checked)} /> Academy only</label>
       <label><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Full chart</label>
       <button type="button" className="ghost-button" onClick={onExplore}>Find a technique <ArrowDown size={15} aria-hidden="true" /></button>
     </div>

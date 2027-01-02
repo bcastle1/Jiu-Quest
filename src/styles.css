@@ -6576,7 +6576,7 @@ main {
     top: auto;
     bottom: 0;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 0;
     width: 100%;
     padding: 0.35rem 0.5rem max(0.35rem, env(safe-area-inset-bottom));

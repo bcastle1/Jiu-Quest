@@ -47,7 +47,7 @@ export default function UnrealCharacterPreview() {
         <div>
           <span className="unreal-preview-eyebrow">UNREAL CHARACTER PREVIEW</span>
           <h1>A first look at the new fighter.</h1>
-          <p>Explore the original Unreal Engine fighter captures and a two-character studio study. The first athlete also appears in the Fighter Creator and the Arena's opening stance.</p>
+          <p>Explore the original Unreal Engine fighter captures and a two-character studio study. The first athlete also appears in the Fighter Creator and the Academy's opening stance.</p>
         </div>
         <span className="unreal-preview-mode">UNREAL ENGINE<span>Stills and video</span></span>
       </header>
@@ -119,9 +119,9 @@ export default function UnrealCharacterPreview() {
             <ul>
               {UNREAL_PREVIEW_AHEAD.map((item) => <li key={item}>{item}</li>)}
             </ul>
-            <p>Technique animations in Arena and Training move to Unreal clips one technique at a time. Each technique keeps the current characters until its clips are ready.</p>
+            <p>Technique animations in Academy and Training move to Unreal clips one technique at a time. Each technique keeps the current characters until its clips are ready.</p>
           </div>
-          <p className="unreal-preview-safe">Preview only. Your saved fighters, training repetitions, unlocks, and arena results stay unchanged.</p>
+          <p className="unreal-preview-safe">Preview only. Your saved fighters, training repetitions, unlocks, and Academy results stay unchanged.</p>
         </aside>
       </div>
     </main>

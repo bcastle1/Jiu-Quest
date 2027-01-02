@@ -88,7 +88,7 @@ async function run(mobile) {
     assert.equal(storedName, before);
     await name.fill(after);
     if (finished) await name.press('Enter');
-    await go('Arena');
+    await go('Academy');
     await board.waitFor();
     assert.deepEqual(await board.locator('.fighter-card strong').allTextContents(), [after, rival]);
     assert.equal(await board.locator('.round-core > span').textContent(), finished ? 'Match over' : 'Exchange 3');
@@ -121,7 +121,7 @@ async function run(mobile) {
       [after, 50, 50, Number(finished), Number(finished)]);
   }
   await page.goto(address.href, { waitUntil: 'domcontentloaded' });
-  await go('Arena');
+  await go('Academy');
   await press(button('START'));
   assert.equal(await history.first().textContent(), intro(initial));
   await execute(toss);

@@ -32,7 +32,8 @@ const countsByFighter = [
   })),
   ...Array.from({ length: 14 }, (_, index) => ({ ...zero, match: 65 - index })),
   // Keep positive, distinct scores down to place 100 without changing the first 25.
-  ...Array.from({ length: 75 }, (_, index) => ({ ...zero, match: 51 - Math.floor(index / 2), win: 1 - index % 2 })),
+  ...Array.from({ length: 74 }, (_, index) => ({ ...zero, match: 51 - Math.floor(index / 2), win: 1 - index % 2 })),
+  { ...zero, match: 2, win: 1, tournament: 1, lossTournament: 1 },
 ];
 
 // Match the training counts on each standing. The starter's actual training
@@ -108,7 +109,9 @@ try {
           name: index === 10 ? 'private11@example.invalid' : index >= 25 ? 'PrivateAlias' + (index + 1) : 'challenger' + (index + 1),
           portrait: portraits[index % portraits.length], belt: counts.belt ? 'blue' : 'white', stripes: index === 1 ? 2 : counts.stripe - 3 * counts.belt,
           matches: counts.match, wins: counts.win, counts, profile: profiles[index],
-          score: Object.keys(weights).reduce((sum, key) => sum + counts[key] * weights[key], 0),
+          score: Object.keys(weights).reduce((sum, key) => sum + counts[key] * weights[key], 0)
+            + (counts.tournament ?? 0) * (weights.legendary + 78 * weights.rivalDifficulty + 5)
+            + (counts.lossTournament ?? 0) * (weights.lossLegendary + 7 * weights.lossRival + 2),
         }));
         if (duplicate) rows[2] = { ...rows[1] };
         rows.sort((a, b) => b.score - a.score).forEach((row, i) => { row.place = i + 1; });
@@ -310,15 +313,16 @@ try {
       assert.doesNotMatch(await dialog.innerHTML(), /PrivateAlias|private11@example\.invalid/);
       await checkDialogFit(dialog);
       const factors = dialog.locator('[data-factor]');
-      assert.equal(await factors.count(), 13);
+      const expected = { ...weights, ...(counts.tournament && { tournament: 93 }), ...(counts.lossTournament && { lossTournament: 13 }) };
+      assert.equal(await factors.count(), Object.keys(expected).length);
       const rivalLabel = dialog.locator('[data-factor="rivalDifficulty"] dt');
       assert.ok(await rivalLabel.isVisible());
       assert.match(await rivalLabel.innerText(), /rival/i);
-      const arena = ['match', 'win', 'traditional', 'legendary', 'rivalDifficulty', 'lossTraditional', 'lossLegendary', 'lossRival']
-        .reduce((sum, key) => sum + counts[key] * weights[key], 0);
+      const arena = ['match', 'win', 'traditional', 'legendary', 'rivalDifficulty', 'lossTraditional', 'lossLegendary', 'lossRival',
+        'tournament', 'lossTournament'].reduce((sum, key) => sum + (counts[key] ?? 0) * (expected[key] ?? 0), 0);
       assert.equal(await dialog.locator('.score-group:has([data-factor="match"]) h3 span').textContent(),
         arena.toLocaleString('en-US') + ' points');
-      for (const [key, weight] of Object.entries(weights)) {
+      for (const [key, weight] of Object.entries(expected)) {
         const line = dialog.locator('[data-factor="' + key + '"]');
         assert.ok(await line.locator('dt').isVisible(), 'Show score label for ' + key);
         assert.equal(await line.locator('.score-math').innerText(), counts[key] + ' × ' + weight);
@@ -385,6 +389,8 @@ try {
     assert.match(rules, /A win adds 5 on Easy, 10 on Traditional or 15 on Legendary/);
     assert.match(rules, /A loss adds 2 points on Traditional or 4 points on Legendary/);
     assert.match(rules, /1 point for every full 10 difficulty levels above 20/);
+    assert.match(rules, /a win earns 118 points and a loss earns 33 points/);
+    assert.match(rules, /Legendary match against a difficulty 98 rival/);
     assert.ok(await board.evaluate(node => node.scrollWidth <= node.clientWidth));
     await guide.click();
     if (process.argv.includes('--rival-bonus-only')) {
@@ -414,7 +420,7 @@ try {
       return pane.scrollTop > 0 && box.top >= pane.getBoundingClientRect().top && box.bottom <= pane.getBoundingClientRect().bottom + 1;
     }), 'Place 100 is visible after scrolling the expanded list');
     await checkFighterProfile(last, 99, 'name');
-    await checkBreakdown(last, countsByFighter[99], '285', true);
+    await checkBreakdown(last, countsByFighter[99], '151', true);
 
     // The visible page has no event stream. Leave all three dialogs open
     // while the next settings revision re-ranks the board.

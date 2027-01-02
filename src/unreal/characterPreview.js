@@ -72,7 +72,7 @@ export const UNREAL_PREVIEW_SHOWN = Object.freeze([
 export const UNREAL_PREVIEW_AHEAD = Object.freeze([
   'Paired grappling movement for two fighters',
   'Live Unreal gameplay streamed to your browser',
-  'Unreal technique animations in Arena and Training',
+  'Unreal technique animations in Academy and Training',
 ]);
 
 export function unrealRenderUrl(render) {
