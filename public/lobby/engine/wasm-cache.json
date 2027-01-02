@@ -1,0 +1,99 @@
+[
+  {
+    "url": "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.js",
+    "size": 279048,
+    "sha1": "221b2b0ddb7437beb5b0bbaed32cf035d4aa96ef",
+    "br": 0
+  },
+  {
+    "url": "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.wasm",
+    "size": 146303565,
+    "sha1": "b5e0780da3bcabcbe5e90589fea2bb71673f8cfa",
+    "br": 40893565,
+    "code": "63d38b9f82aad99356559635684557f8b6cb56ff",
+    "parts": [
+      {
+        "url": "ArmbarWeb/Binaries/Wasm/ArmbarWeb-Wasm-Shipping.wasm.gz.bin",
+        "sha1": "9f7115e75914797b2ebda3b651c8be77162db572",
+        "size": 40893565
+      }
+    ]
+  },
+  {
+    "url": "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.pak",
+    "size": 9288722,
+    "sha1": "5a8d6ece5bccf44f42b778244f2d72cc4d5f2cf9",
+    "br": 0
+  },
+  {
+    "url": "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.ucas",
+    "size": 16003376,
+    "sha1": "8439df4debbbf055edf9fd2407f179defe4358be",
+    "br": 0
+  },
+  {
+    "url": "ArmbarWeb/Content/Paks/ArmbarWeb-Wasm.utoc",
+    "size": 90544,
+    "sha1": "2165e9078b09e169cc2546bf8a9d75e75e31e6a9",
+    "br": 0
+  },
+  {
+    "url": "ArmbarWeb/Content/Paks/global.ucas",
+    "size": 16,
+    "sha1": "e129f27c5103bc5cc44bcdf0a15e160d445066ff",
+    "br": 0
+  },
+  {
+    "url": "ArmbarWeb/Content/Paks/global.utoc",
+    "size": 206,
+    "sha1": "feefe947075479c18ecefc4229e5e36a5e043313",
+    "br": 0
+  },
+  {
+    "url": "ArmbarWeb/Content/ShaderArchive-ArmbarWeb-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode",
+    "size": 1758075,
+    "sha1": "4c5b89e6a072840f8dfbba728e68e724491b3e7f",
+    "br": 0,
+    "tier": "deferred"
+  },
+  {
+    "url": "ArmbarWeb/Content/ShaderArchive-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode",
+    "size": 5542677,
+    "sha1": "aa0911fa6ec12ca31dd8827f6dd8f3461e2a4e00",
+    "br": 0,
+    "tier": "deferred"
+  },
+  {
+    "url": "ArmbarWeb/Content/ShaderTypeInfo-ArmbarWeb-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo",
+    "size": 7452,
+    "sha1": "f2d8c9628934f9f9ed6bc5b75eb3c36d20018e93",
+    "br": 0,
+    "tier": "deferred"
+  },
+  {
+    "url": "ArmbarWeb/Content/ShaderTypeInfo-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo",
+    "size": 22676,
+    "sha1": "ff99cee944d80672fc47acbb2249cc638ffbc548",
+    "br": 0,
+    "tier": "deferred"
+  },
+  {
+    "url": "Engine/Config/StagedBuild_ArmbarWeb.ini",
+    "size": 3,
+    "sha1": "57218c316b6921e2cd61027a2387edc31a2d9471",
+    "br": 0
+  },
+  {
+    "url": "Engine/Content/Renderer/TessellationTable.bin",
+    "size": 259568,
+    "sha1": "3a3402ca2d3531ab8352c818ea1181288bd78c72",
+    "br": 0
+  },
+  {
+    "url": "Engine/GlobalShaderCache-SP_WEBGPU_ES3_1_DEFERRED.bin",
+    "size": 826187,
+    "sha1": "a98682f0bc85f3fd589a27d7438e770c060f087f",
+    "br": 0,
+    "tier": "deferred"
+  }
+]
