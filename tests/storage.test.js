@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import {
-  arenaOpponents, clearedProgress, createFighter, getBeltStatus, getStorageStatus, getTrainingTotals, isMoveUnlocked,
+  arenaOpponents, clearedProgress, createFighter, getBeltStatus, getStorageStatus, getTrainingTotals, guestFighterSaved, isMoveUnlocked,
   loadState, MAX_FIGHTERS, moderatedRoster, needsTechniqueVideo, pendingNameFilter, playerProgress, playerState, saveState, withMatchResult,
 } from "../src/storage.js";
 import { createNameFilter, defaultBlockedWords, normalizeBlockedWord } from "../src/nameModeration.js";
@@ -26,6 +26,18 @@ beforeEach(() => {
 afterEach(() => {
   if (originalWindow === undefined) delete globalThis.window;
   else globalThis.window = originalWindow;
+});
+
+test("a guest match can only switch builds on the same saved fighter", () => {
+  const saved = loadState();
+  assert.ok(saveState(saved).ok);
+  assert.equal(guestFighterSaved(saved.selectedFighterId), true);
+  const other = { ...saved, selectedFighterId: saved.fighters[1].id };
+  assert.ok(saveState(other).ok);
+  assert.equal(guestFighterSaved(saved.selectedFighterId), false);
+  assert.equal(loadState().selectedFighterId, other.selectedFighterId);
+  values.set("jiuquest:v1", "{");
+  assert.equal(guestFighterSaved(saved.selectedFighterId), false);
 });
 
 test("legacy fighter and rival names are moderated without changing selections, records or accepted spellings", () => {

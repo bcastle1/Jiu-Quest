@@ -17,8 +17,10 @@
         if (!event.target?.matches?.('script[type="module"][src^="/assets/index-"]')) return;
         const build = document.querySelector('meta[name="jq-build"]');
         const url = new URL(location.href);
-        if (!build || url.searchParams.has('jq-release')) return;
-        url.searchParams.set('jq-release', build.dataset.run + '.' + Date.now());
+        if (!build || url.searchParams.has('jq-retry')) return;
+        // Keep the original game ticket if the CDN handed back a stale shell.
+        if (!url.searchParams.has('jq-release')) url.searchParams.set('jq-release', build.dataset.run + '.' + Date.now());
+        url.searchParams.set('jq-retry', Date.now());
         location.replace(url.href);
       }, true);
     </script>

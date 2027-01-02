@@ -69,6 +69,7 @@ import { clampStripes, MAX_STRIPES, promotionAwards, promotionChallenge } from '
 import { adminSession, useMoveAvailability } from './useMoveAvailability.js';
 import { useSharedRivals } from './useSharedRivals.js';
 import { canResumeGame, readRelease, watchReleases } from './releaseUpdate.js';
+import { gameForPlayer, resumeClock, sameSteps } from './releaseGame.js';
 import { maxRivalNameLength, maxRivals } from './rivals.js';
 import { minRivalDifficulty, maxRivalDifficulty } from './rivalDifficulty.js';
 import {
@@ -82,6 +83,7 @@ import {
   defaultNpcs,
   getBeltStatus,
   getTrainingTotals,
+  guestFighterSaved,
   isMoveUnlocked,
   needsTechniqueVideo,
   isOnlyGus,
@@ -341,6 +343,12 @@ function App({ account }) {
     if (!patch) return initial;
     return { ...initial, adminSettings: { ...adminSettings, music: { ...adminSettings.music, ...patch } } };
   });
+  const [resumed] = useState(() => gameForPlayer(release?.game, account.user, savedStore.selectedFighterId));
+  // A later sign-in or roster refresh must never replay this handoff.
+  useLayoutEffect(() => {
+    if (release?.game && (account.user || release.game.userId === null)) delete release.game;
+  }, [account.user]);
+  const [switching, setSwitching] = useState(false);
   const [localStatus, setLocalStatus] = useState(getStorageStatus);
   const previousStorageOkRef = useRef(localStatus.ok);
   const saveStatus = account.user
@@ -406,7 +414,11 @@ function App({ account }) {
     };
   }, [availability, arenaStarts, arenaEnds, arenaEndsByStart]);
   const { training: trainingMoves, arena: arenaMoves, insights: insightsMoves } = visibleMoves;
-  const [trainingSession, setTrainingSession] = useState(null);
+  const [trainingSession, setTrainingSession] = useState(() => {
+    const session = resumed?.training;
+    const move = session && allMoves.find(item => item.id === session.moveId);
+    return move && sameSteps(session.order, move.steps) ? session : null;
+  });
   const [promotions, setPromotions] = useState([]);
   const lastMove = allMoves.find(move => move.id === trainingSession?.moveId);
   const trainingLink = view === 'training' && Boolean(demoId);
@@ -430,9 +442,10 @@ function App({ account }) {
     chooseLesson(lessons.find(matchesFilters) ?? lessons[0]);
   };
   useEffect(() => {
+    if (!shared.snapshot) return;
     if (!selectedMove) setTrainingSession(null);
     else if (trainingSession?.moveId !== selectedMove.id) selectMove(selectedMove);
-  }, [selectedMove, trainingSession?.moveId]);
+  }, [shared.snapshot, selectedMove, trainingSession?.moveId]);
   const trainingOrder = trainingSession?.order ?? [];
   const trainingResult = trainingSession?.result;
   const setTrainingOrder = (update) => {
@@ -448,7 +461,7 @@ function App({ account }) {
   const [failedMusicKey, setFailedMusicKey] = useState(null);
   const [musicWaiting, setMusicWaiting] = useState(false);
   const selectedOpponent = npcs.find(npc => npc.id === store.selectedOpponentId) ?? npcs[0];
-  const [combat, setCombat] = useState(() => createCombatState(selectedOpponent));
+  const [combat, setCombat] = useState(() => resumed?.combat ?? createCombatState(selectedOpponent));
   const arenaMode = combat.arenaMode ?? shared.defaultArenaMode;
 
   // Leaving an idle Arena clears the player's mode selection.
@@ -463,7 +476,8 @@ function App({ account }) {
     if (!musicEngineRef.current) musicEngineRef.current = createMusicEngine({ onWaitingChange: setMusicWaiting });
     return musicEngineRef.current;
   };
-  const recordedCombatSignalRef = useRef(null);
+  // A restored finish has already awarded its result and recorded activity.
+  const recordedCombatSignalRef = useRef(resumed?.combat.result?.animationSignal);
   const activeFighterRef = useRef(store.selectedFighterId);
   const [fighterRename, setFighterRename] = useState(null);
 
@@ -481,8 +495,13 @@ function App({ account }) {
     [store.fighters, store.selectedFighterId],
   );
   const rival = npcs.find(row => row.id === combat.npc.id) ?? combat.npc;
-  const updatedCombat = applyArenaSettings(combat, shared, rival, fighter, performance.now());
-  if (updatedCombat !== combat) setCombat(updatedCombat);
+  // Never apply placeholder settings or run down a restored clock while
+  // waiting for the published rules, opponent and available techniques.
+  if (shared.snapshot && !switching) {
+    const now = performance.now();
+    const updatedCombat = applyArenaSettings(resumeClock(combat, now), shared, rival, fighter, now);
+    if (updatedCombat !== combat) setCombat(updatedCombat);
+  }
   const displayCombat = useMemo(() => {
     const name = nameFilter.safeFighterName(rival.name);
     return presentCombat(combat, fighter.name, name === rival.name ? rival : { ...rival, name });
@@ -509,12 +528,12 @@ function App({ account }) {
   const fittingMoves = useMemo(() => fittingRoutes.map(edge => edge.move), [fittingRoutes]);
   const canStartMatch = playerOptions({ ...createArenaState("standing"), npc: combat.npc }, unlockedMoves, arenaMoves).length > 0;
   useEffect(() => {
-    if (combat.phase !== 'ordering') return;
+    if (!shared.snapshot || switching || combat.phase !== 'ordering') return;
     const move = fittingMoves.find(item => item.id === combat.selectedMoveId);
-    if (move) return;
+    if (move && sameSteps(combat.order, move.steps)) return;
     setCombat(current => ({ ...current, phase: 'selecting', selectedMoveId: null, order: [], orderDeadline: null, orderDurationMs: 0, secondsLeft: 0 }));
     notify('Arena availability changed. Choose another technique.', 'info');
-  }, [fittingMoves, combat.phase, combat.selectedMoveId, notify]);
+  }, [shared.snapshot, switching, fittingMoves, combat.phase, combat.selectedMoveId, combat.order, notify]);
   const musicTracks = library.tracks;
   const playerMusicTracks = useMemo(
     () => playerTrackList(licensedMusicTracks, musicTracks),
@@ -701,7 +720,7 @@ function App({ account }) {
   }, [playerMusicTracks, personalTrackId, shared.snapshot]);
 
   useEffect(() => {
-    if (!combat.active || combat.phase !== "ordering") return;
+    if (switching || !combat.active || combat.phase !== "ordering" || combat.orderDeadline === null) return;
     if (combat.secondsLeft <= 0) {
       resolveCombatTurn();
       return;
@@ -721,7 +740,7 @@ function App({ account }) {
     };
     tick();
     return () => window.clearTimeout(timer);
-  }, [combat.active, combat.phase, combat.orderDeadline, combat.secondsLeft]);
+  }, [switching, combat.active, combat.phase, combat.orderDeadline, combat.secondsLeft]);
 
   const updateFighter = (patch) => {
     setStore((current) => ({
@@ -996,24 +1015,31 @@ function App({ account }) {
 
   const adminButton = <button className="corner-admin" onClick={openAdmin}>Admin</button>;
   const [updatePending, setUpdatePending] = useState(false);
-  const safeView = useRef(null);
+  const safeGame = useRef(null);
   useLayoutEffect(() => {
     // A form can open or a match can begin while a release check is in flight.
-    safeView.current = () => canResumeGame({
-      view, combat, account,
+    const section = fromInsights ? 'insights-training' : view;
+    safeGame.current = () => canResumeGame({
+      view: section, combat, account,
       ready: settingsReady && saveStatus.ok && lastSavedStore.current?.store === savedStore,
       saving: rivalSync.dirty || shared.isPublishing(),
       adminOpen: adminGateOpen || Boolean(adminCheckRef.current),
-    }) && !promotions.length && !fighterRename ? view : null;
+    }) && !promotions.length && !fighterRename &&
+      (account.user || guestFighterSaved(fighter.id)) ? {
+      view: section, userId: account.user?.id ?? null, fighterId: fighter.id, combat, training: trainingSession,
+    } : null;
   });
-  useEffect(() => watchReleases(window, release, () => safeView.current(), setUpdatePending), []);
+  useEffect(() => watchReleases(window, release, () => safeGame.current(), setUpdatePending, (hold, pausedMs) => {
+    // A cancelled navigation must return the same time to the current match.
+    if (!hold) setCombat(current => current.phase === 'ordering'
+      ? { ...current, orderDeadline: current.orderDeadline + pausedMs } : current);
+    setSwitching(hold);
+  }), []);
   const updateMessage = view === 'admin' ? 'Update ready. It will load automatically when you leave Admin.'
-    : combat.active ? 'Update ready. Your current match will continue uninterrupted.'
-    : view === 'training' ? 'Update ready. It will load automatically when you leave Training.'
-    : view === 'combat' && combat.result?.finished ? 'Update ready. It will load automatically when you leave Arena.'
+    : combat.active ? 'Update ready. Your match will resume automatically.'
     : null;
   return (
-    <div className={`app-shell jq-game view-${view}`}>
+    <div className={`app-shell jq-game view-${view}`} inert={switching}>
       <div className="energy-field" aria-hidden="true" />
       {notice && <div className={`app-feedback ${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"} aria-live={notice.tone === "error" ? "assertive" : "polite"}>
         <span>{notice.message}</span><button aria-label="Dismiss notification" onClick={() => setNotice(null)}><X size={16} /></button>
@@ -2702,7 +2728,7 @@ function createCombatState(npc) {
     // The picture chosen for a finished match that has a match moment clip:
     // the Arena's "Match result" or "Final exchange", for one result. It is
     // kept with the match, so it is still the player's choice after a visit to
-    // another screen, and like the rest of the match it is never saved.
+    // another screen or an automatic release switch.
     resultView: null,
     log: ["Choose an opponent and press START to begin your match."],
   };
@@ -3334,6 +3360,9 @@ function Modal({ title, children, onClose, className = "", hideTitle = false }) 
 
 function PlayerGame() {
   const account = usePlayerAccount();
+  if (release?.game && account.restoring) {
+    return <main className="app-shell jq-game"><p role="status">Restoring your game…</p></main>;
+  }
   // Remount the game when the account changes so no game state crosses users.
   return <App key={account.generation ?? 'guest'} account={account} />;
 }

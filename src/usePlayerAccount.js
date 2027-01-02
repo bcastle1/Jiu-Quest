@@ -46,6 +46,7 @@ export function usePlayerAccount() {
   const [emailDelivery, setEmailDelivery] = useState(false);
   const [recovery, setRecovery] = useState(recoveryKey);
   const [session, setSession] = useState(null);
+  const [restoring, setRestoring] = useState(() => Boolean(canUseAccounts && !recoveryKey && remembered()));
   const [sync, setSync] = useState({});
   const [notice, setNotice] = useState('');
   const active = useRef(null);
@@ -103,7 +104,7 @@ export function usePlayerAccount() {
         setEnabled(true);
         setNotice(token ? 'Playing as a guest. Log in again to resume your saved progress.' : error.message);
       }
-    });
+    }).finally(() => { if (!canceled) setRestoring(false); });
     return () => { canceled = true; };
   }, []);
 
@@ -171,7 +172,8 @@ export function usePlayerAccount() {
 
   return {
     enabled, token: session?.token, user: session?.user, initial: session?.initial, queue: session?.queue, generation: session?.generation,
-    canResume: () => !session || remembered() === session.token,
+    restoring,
+    canResume: () => !restoring && (session ? remembered() === session.token : !remembered()),
     profileRevision: session?.profileRevision ?? 0, profileTime: session?.profileTime,
     recovery: Boolean(recovery), invitation: Boolean(invitation && recovery), signup: Boolean(signup && recovery),
     signupUsername, emailPaused, emailDelivery, notice, ...sync, retry,
