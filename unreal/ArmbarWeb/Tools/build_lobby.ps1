@@ -26,7 +26,7 @@ $env:EMSDK = $sdk
 $env:Path = "$(Split-Path -Parent $env:EMSDK_PYTHON);$env:Path"
 & "$engine\Build\BatchFiles\Build.bat" ArmbarWebEditor Win64 Development "-Project=$game" -NoHotReloadFromIDE -WaitMutex -MaxParallelActions=4
 if ($LASTEXITCODE -ne 0) { throw 'Unreal Editor build failed.' }
-& "$engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$game" -platform=Wasm -clientconfig=Shipping -build -cook -stage -pak -iostore -package -archive "-archivedirectory=$archive" -unattended -noP4 -nocompileeditor -WasmNoBrotli '-UbtArgs=-MaxParallelActions=4'
+& "$engine\Build\BatchFiles\RunUAT.bat" -WaitForUATMutex BuildCookRun "-project=$game" -platform=Wasm -clientconfig=Shipping -build -cook -stage -pak -iostore -package -archive "-archivedirectory=$archive" -unattended -noP4 -nocompileeditor -WasmNoBrotli '-UbtArgs=-MaxParallelActions=4'
 if ($LASTEXITCODE -ne 0) { throw 'Unreal lobby packaging failed.' }
 & node "$PSScriptRoot\stage_lobby.mjs" "$archive\Wasm"
 if ($LASTEXITCODE -ne 0) { throw 'Lobby staging failed.' }
