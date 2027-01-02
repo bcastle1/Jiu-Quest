@@ -215,7 +215,7 @@ test('no navigation if the checkpoint fails or a move is due to settle', async t
 test('only a matching account and fighter can resume a signed-in match, with no tokens or roster stored', () => {
   const win = tab();
   const ticket = '123.400';
-  const source = { combat: match, training, userId: 'player', fighterId: 'fighter', token: 'fixture', fighters: [] };
+  const source = { combat: match, training, userId: 'player', fighterId: 'fighter', accountVersion: 4, token: 'fixture', fighters: [] };
   assert.ok(saveReleaseGame(win, ticket, source));
   const game = takeReleaseGame(win, ticket);
   assert.equal(game.token, undefined);
@@ -224,6 +224,8 @@ test('only a matching account and fighter can resume a signed-in match, with no 
   assert.equal(gameForPlayer(game, { id: 'other' }, 'fighter'), undefined);
   assert.equal(gameForPlayer(game, { id: 'player' }, 'another'), undefined);
   assert.equal(gameForPlayer(game, { id: 'player' }, 'fighter'), game);
+  assert.equal(gameForPlayer(game, { id: 'player' }, 'fighter', { version: 4 }), game);
+  assert.equal(gameForPlayer(game, { id: 'player' }, 'fighter', { version: 5 }), undefined);
   assert.equal(takeReleaseGame(tab(), ticket), undefined);
 });
 

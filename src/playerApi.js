@@ -7,13 +7,17 @@ export async function accountRequest(action, body = {}, token) {
   const unavailable = 'Player accounts are unavailable. Please try again shortly.';
   if (!endpoint) throw new Error(unavailable);
   let response;
+  const payload = JSON.stringify({ ...body, action });
+  // Finish the last action even if the user closes this tab. Larger
+  // rosters must use an ordinary request above the fetch keepalive limit.
+  const keepSave = action === 'save' && new TextEncoder().encode(payload).length < 60 * 1024;
   try {
     response = await fetch(endpoint, {
       method: 'POST', cache: 'no-store', credentials: 'omit', redirect: 'error',
-      ...((action === 'play-event' || (action === 'presence' && body.mode === 'leave')) && { keepalive: true }),
+      ...((keepSave || action === 'play-event' || (action === 'presence' && body.mode === 'leave')) && { keepalive: true }),
       referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(25000),
       headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
-      body: JSON.stringify({ ...body, action }),
+      body: payload,
     });
   } catch {
     throw new Error(unavailable);

@@ -653,6 +653,36 @@ test('only the session hash identifies the owner on read, versioned save and log
   assert.equal((await send('session', {}, token)).status, 401);
 });
 
+test('a private Arena match follows the account version without changing or appearing in standings', async () => {
+  const arenaMatch = {
+    writer: randomUUID(), fighterId: fighter.id, matches: fighter.matches,
+    combat: { active: true, phase: 'ordering', round: 2, position: 'standing', selectedMoveId: 'hip-toss',
+      order: ['Second', 'First'], remainingMs: 12540, playerExchanges: 1, npcExchanges: 0 },
+  };
+  const roster = { ...progress, fighters: [{ ...fighter, arenaMatch }] };
+  const responses = { save: { version: 5 } };
+  const { send, calls } = fixture(responses);
+  const saved = await send('save', { version: 4, progress: roster }, random());
+  assert.deepEqual(saved.body, { version: 5 });
+  const payload = calls.at(-1).input;
+  assert.equal(payload.version, 4);
+  assert.deepEqual(payload.stats, leaderboardStats(progress));
+
+  // A different authenticated session reads the exact roster sent to storage.
+  responses.session = { user, progress: payload.progress, version: saved.body.version };
+  const resumed = await send('session', {}, random());
+  assert.equal(resumed.body.version, 5);
+  assert.deepEqual(resumed.body.progress, roster);
+
+  const row = { place: 1, character: fighter.name, profile: payload.stats.fighters[0].profile };
+  responses.leaderboard = { leaders: [row] };
+  const baseline = await send('leaderboard');
+  responses.leaderboard.leaders = [{ ...row, arenaMatch, profile: { ...row.profile, arenaMatch } }];
+  const publicBoard = await send('leaderboard');
+  assert.equal(publicBoard.status, 200);
+  assert.deepEqual(publicBoard.body, baseline.body);
+});
+
 test('saves preserve the earned belt and recompute each four-stripe rank independently of client totals', async () => {
   const { send, calls } = fixture({ save: { version: 5 } });
   const techniques = Object.fromEntries(promotionPaths.blue.map(id => [id, 5]));
