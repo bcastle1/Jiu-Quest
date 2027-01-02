@@ -62,8 +62,8 @@ if (standings || claimUsername || queryOnly || process.argv.includes('--username
     files.push({ file: 'portraits.sql', data: source('supabase/migrations/202612270003_leaderboard_portraits.sql') });
   }
   if (standings || queryOnly) {
-    files.push({ file: 'tournament.sql', data: source('supabase/migrations/202701020003_tournament.sql') });
-    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202701020004_tournament_standings.sql') });
+    files.push({ file: 'tournament.sql', data: source('supabase/migrations/202701020004_tournament.sql') });
+    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202701020005_tournament_standings.sql') });
   }
   if (usernameSchema) {
     files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });
