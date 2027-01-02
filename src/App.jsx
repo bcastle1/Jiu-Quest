@@ -57,6 +57,7 @@ import BlockedWords from './components/BlockedWords.jsx';
 import PlayerAccount from './components/PlayerAccount.jsx';
 import PlayerAdmin from './components/PlayerAdmin.jsx';
 import { Leaderboard } from './components/Leaderboard.jsx';
+import OnlinePlayers from './components/OnlinePlayers.jsx';
 import { usePlayerAccount } from './usePlayerAccount.js';
 import { recordPlay } from './playActivity.js';
 import ActivityPrivacy from './components/ActivityPrivacy.jsx';
@@ -1086,6 +1087,7 @@ function App({ account }) {
               <ArrowLeft size={16} aria-hidden="true" />Back to Insights
             </button>
           )}
+          {account.enabled && <OnlinePlayers account={account} />}
           <ActivityPrivacy Modal={Modal} />
           {view === "combat" && adminButton}
           {updatePending && updateMessage && <span role="status">{updateMessage}</span>}

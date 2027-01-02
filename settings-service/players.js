@@ -228,6 +228,34 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
 
     try {
       const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization)?.[1];
+      if (action === 'presence') {
+        const { mode, tab } = input;
+        if (req.headers.authorization && !token) return denied();
+        if (!['join', 'leave', 'list'].includes(mode) ||
+            (mode === 'list' ? Object.hasOwn(input, 'tab') : !uuid(tab)) ||
+            Object.keys(input).some(key => key !== 'mode' && key !== 'tab')) return reply(400);
+        await limited(action, ip, 200, 60);
+        // Privacy signals still permit reading the public list and withdrawing a tab.
+        const privateView = req.headers['sec-gpc'] === '1' || req.headers.dnt === '1';
+        const operation = privateView && mode === 'join' ? 'list' : mode;
+        const { ok, data } = await call('/rest/v1/rpc/jq_presence', {
+          action: operation, payload: {
+            ...(operation !== 'list' && { tab }), ...(token && { hash: digest(token) }),
+          },
+        });
+        if (!ok || !isObject(data)) return reply(503);
+        if (data.denied) return denied();
+        if (operation === 'leave') return data.ok === true ? reply(200, { ok: true }) : reply(503);
+        if (!Array.isArray(data.players) || !Number.isSafeInteger(data.guests) || data.guests < 0) return reply(503);
+        const filter = data.players.length && await nameFilter();
+        const players = data.players.map(row => {
+          const label = typeof row.name === 'string' ? row.name.trim() : '';
+          const name = label && label.length <= 100 && !/[@\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(label)
+            ? filter.safeFighterName(label) : 'Challenger';
+          return { name, mine: Boolean(token && row.mine === true) };
+        });
+        return reply(200, { players, guests: data.guests });
+      }
       if (activityActions.has(action)) {
         return await playActivity({ action, input, token, headers: req.headers,
           env, digest, ip, limited, call, uuid, reply, denied });

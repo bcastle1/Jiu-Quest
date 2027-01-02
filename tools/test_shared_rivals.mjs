@@ -77,7 +77,8 @@ async function device(label, width, fresh = false) {
       return route.fulfill(await invoke(request.method(), body, session && auth === 'Bearer local' ? 'Bearer ' + session : auth));
     }
     if (url.pathname.endsWith('/api/players')) {
-      const { action } = request.postDataJSON();
+      const { action, mode } = request.postDataJSON();
+      if (action === 'presence') return route.fulfill({ json: mode === 'leave' ? { ok: true } : { players: [], guests: 0 } });
       if (action === 'session' && label === 'Player') return route.fulfill({
         json: { version: 1, user: { id: 'test-player', username: 'member' }, progress },
       });

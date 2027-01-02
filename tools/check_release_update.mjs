@@ -134,6 +134,7 @@ async function check(engine, options, device) {
         if (url.pathname === '/api/players' && request.method() === 'POST') {
           const body = request.postDataJSON();
           if (body.action === 'status') return route.fulfill({ headers, json: { enabled: false } });
+          if (body.action === 'presence') return route.fulfill({ headers, json: body.mode === 'leave' ? { ok: true } : { players: [], guests: 0 } });
           if (body.action === 'leaderboard') return route.fulfill({ headers, json: { leaders: [], weights } });
           if (body.action === 'session') {
             sessions++;

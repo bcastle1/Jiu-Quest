@@ -45,7 +45,8 @@ async function checkArena(width) {
       return route.fulfill({ json: settings });
     }
     if (url.pathname.endsWith('/api/players')) {
-      const { action, kind, test, guestId } = request.postDataJSON();
+      const { action, mode, kind, test, guestId } = request.postDataJSON();
+      if (action === 'presence') return route.fulfill({ json: mode === 'leave' ? { ok: true } : { players: [], guests: 0 } });
       // START and Restart each record a test match in this isolated session.
       if (action === 'leaderboard') return route.fulfill({ json: { leaders: [], roster: [], weights: settings.leaderboardWeights } });
       if (action === 'play-event' && kind === 'match_start' && test === true) {

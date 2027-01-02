@@ -93,6 +93,7 @@ try {
       const respond = json => route.fulfill({ json });
       const signedIn = registered && req.headers().authorization === 'Bearer ' + session.token;
       if (body.action === 'status') return respond({ enabled: true, emailPaused: !mail, emailDelivery: mail });
+      if (body.action === 'presence') return respond(body.mode === 'leave' ? { ok: true } : { players: [], guests: 0 });
       if (body.action === 'session' && signedIn) return respond({
         user: session.user, version: session.version, progress: session.progress, emailPaused: !mail, emailDelivery: mail,
       });

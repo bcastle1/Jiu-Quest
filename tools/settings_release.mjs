@@ -30,11 +30,15 @@ const usernameSchema = (standings && !rebuild) || process.argv.includes('--usern
 const claimUsername = usernameSchema || process.argv.includes('--claim-username');
 const playActivity = process.argv.includes('--play-activity');
 const directory = process.argv.includes('--player-directory');
+const presence = process.argv.includes('--presence');
 const config = { functions: { 'api/settings-events.js': { maxDuration: 300, supportsCancellation: true } } };
-if (standings || claimUsername || queryOnly || process.argv.includes('--username-default') || playActivity || directory) {
+if (standings || claimUsername || queryOnly || process.argv.includes('--username-default') || playActivity || directory || presence) {
   const pkg = JSON.parse(files[0].data);
   pkg.devDependencies = { postgres: '3.4.8' };
   files[0].data = JSON.stringify(pkg);
+  if (presence) {
+    files.push({ file: 'presence.sql', data: source('supabase/migrations/202701020001_presence.sql') });
+  }
   if (directory || process.argv.includes('--player-lifecycle')) {
     files.push({ file: 'player-directory.sql', data: source('supabase/migrations/202701010001_player_directory.sql') });
   }

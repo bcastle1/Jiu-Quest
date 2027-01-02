@@ -50,6 +50,7 @@ try {
       const url = new URL(req.url());
       if (url.href === api && req.method() === 'POST') {
         const data = req.postDataJSON();
+        if (data.action === 'presence') return route.fulfill({ json: data.mode === 'leave' ? { ok: true } : { players: [], guests: 0 } });
         if (data.action === 'play-event') {
           events.push(data);
           if (data.test !== true || data.build !== revision || (account
@@ -87,7 +88,7 @@ try {
       const popup = page.getByRole('dialog', { name: 'Play history & privacy' });
       await popup.waitFor();
       assert.ok(await popup.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-      await popup.getByRole('checkbox').click();
+      await popup.getByRole('checkbox', { name: 'Allow play history on this browser', exact: true }).click();
       await popup.getByRole('button', { name: 'Done' }).click();
     };
     const order = async move => {

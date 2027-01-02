@@ -296,7 +296,7 @@ export default function PlayerAccount({ account, Modal, fighterRename, clearRena
                 {user.email && <option value="email">Fighter and email address</option>}
               </select>
             </label>
-            <small>Shared usernames appear in the top {leaderboardSize}. If you hide your username, a fighter renamed through Account keeps a separate public name. Your fighter’s rank, stats, score and techniques remain public.</small>
+            <small>Shared usernames appear in the top {leaderboardSize} and in Online players. Other choices show only your public fighter name in Online players. You can hide your online status in Privacy. Your fighter’s rank, stats, score and techniques remain public.</small>
             {showEmail && <>
               <p className="account-public-warning">Anyone visiting JiuQuest will see {user.email} alongside each of your fighters in the top 10.</p>
               {user.visibility !== 'email' && <label className="account-public-confirm">
