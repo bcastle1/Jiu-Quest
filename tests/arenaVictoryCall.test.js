@@ -12,6 +12,7 @@ test('calls use natural articles, the winner’s name and the actual submission 
   assert.equal(call('Gus', 'straight-armlock-guard').text, 'Gus wins by submission with a straight arm lock from guard.');
   assert.equal(call('Ryu   Tanaka', 'americana-armlock').text, 'Ryu Tanaka wins by submission with an Americana arm lock.');
   assert.equal(call('Ryon Gracie', 'rear-naked-choke').text, 'Ryon Gracie wins by submission with a rear naked choke.');
+  assert.equal(call('Gus', 'headlock-escape-2').text, 'Gus wins by submission with a scissors choke from a headlock escape.');
   assert.equal(call('  LUANA rocha ', 'triangle-choke').src, '/assets/arena/calls/luana-rocha/triangle-choke.mp3');
 });
 
@@ -26,7 +27,8 @@ test('every finisher has a recording for every roster name and both fallback rol
         const call = victoryCall({ name, side, moveId: move.id, technique: move.name });
         assert.equal(call.useDevice, false);
         const speaker = name ? name.toLowerCase().replaceAll(' ', '-') : side === 'fighter' ? 'player' : 'opponent';
-        assert.equal(call.src, '/assets/arena/calls/' + speaker + '/' + move.id + '.mp3');
+        const recording = move.id === 'headlock-escape-2' ? 'headlock-scissors-choke' : move.id;
+        assert.equal(call.src, '/assets/arena/calls/' + speaker + '/' + recording + '.mp3');
         if (!recordings.has(call.src)) {
           const data = readFileSync(new URL('../public' + call.src, import.meta.url));
           assert.ok(data.length > 12000, call.src);
@@ -36,7 +38,8 @@ test('every finisher has a recording for every roster name and both fallback rol
       }
     }
   }
-  assert.equal(recordings.size, (roster.length + 2) * submissions.length);
+  const distinct = submissions.filter(move => move.id !== 'headlock-escape-2');
+  assert.equal(recordings.size, (roster.length + 2) * distinct.length);
 });
 
 test('a renamed fighter or rival gets their own spoken call without putting typed names into URLs', () => {

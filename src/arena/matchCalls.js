@@ -63,15 +63,19 @@ const finishes = new Map([
   ['arena-collar-choke', 'a cross collar choke'],
 ]);
 
+// Both lessons use the same spoken scissors choke, with separate saved IDs.
+const commentaryId = id => id === 'headlock-escape-2' ? 'headlock-scissors-choke' : id;
+
 export function victoryCall({ name, side, moveId, technique }) {
   const named = cleanName(name);
   const winner = named || (side === 'fighter' ? 'Your fighter' : 'Your opponent');
   const voice = voices.get(winner.toLowerCase());
-  const finish = finishes.get(moveId);
+  const recording = commentaryId(moveId);
+  const finish = finishes.get(recording);
   const role = side === 'fighter' ? 'player' : 'opponent';
   const text = winner + ' wins by submission with ' + (finish ?? technique) + '.';
   // Only catalogue keys enter a URL. Never request a file using a typed name.
-  const src = finish ? '/assets/arena/calls/' + (voice ?? role) + '/' + moveId + '.mp3'
+  const src = finish ? '/assets/arena/calls/' + (voice ?? role) + '/' + recording + '.mp3'
     : '/assets/arena/victory-' + role + '.mp3';
   return { winner, text, src, useDevice: Boolean(named && (!voice || !finish)) };
 }
@@ -97,7 +101,6 @@ const actions = new Map([
   ['double-leg-takedown', 'executes a double leg takedown'],
   ['double-ankle-sweep', 'executes a double ankle sweep from guard'],
   ['pull-guard', 'pulls guard from standing'],
-  ['headlock-escape-2', 'executes a headlock escape with scissors choke'],
   ['standing-headlock-defense', 'executes a standing headlock defense'],
   ['blocking-standing-punch-from-ground', 'blocks a standing punch from the ground'],
   ['hook-sweep', 'executes a hook sweep takedown'],
@@ -177,7 +180,8 @@ const attempts = new Map([
 export function defenseCall(result) {
   const defense = result?.defense;
   if (result?.outcome !== 'exchange' || result.finished || typeof defense?.defenderIsPlayer !== 'boolean') return null;
-  const { moveId, defenderIsPlayer } = defense;
+  const { defenderIsPlayer } = defense;
+  const moveId = commentaryId(defense.moveId);
   const technique = attempts.get(moveId)
     ?? finishes.get(moveId)?.replace(/^an? /, '')
     ?? actions.get(moveId)?.match(/^executes (?:an? )?(.+)$/)?.[1];
@@ -254,15 +258,13 @@ export function positionCall(result) {
   };
 }
 
-// These recordings use retired names. Read their current names locally
-// and keep only the other calls as the recorded fallback.
-const renamedMoves = new Set(['basic-kick', 'headlock-escape-2']);
-
 export function exchangeCall(result) {
   const defense = defenseCall(result), move = moveCall(result);
   const calls = [defense, move, positionCall(result)].filter(Boolean);
-  const recordings = calls.filter(call => !(call === defense && renamedMoves.has(result.defense.moveId))
-    && !(call === move && renamedMoves.has(result.move.id)));
+  // The old kick recordings describe a different strike. Read the whole
+  // exchange locally, falling back to the remaining calls on other devices.
+  const recordings = calls.filter(call => !(call === defense && result.defense.moveId === 'basic-kick')
+    && !(call === move && result.move.id === 'basic-kick'));
   if (!recordings.length) return null;
   if (calls.length < 2) return calls[0] ?? null;
   const [src, ...following] = recordings.flatMap(call => [call.src, ...(call.following ?? [])]);

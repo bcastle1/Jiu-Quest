@@ -1,9 +1,18 @@
 import { allMoves, positionLabels } from '../data/curriculum.js';
-import { configuredArenaMoves, isMoveVisible } from '../moveAvailability.js';
+import { configuredArenaMoves, hasArenaAnimation, isMoveVisible } from '../moveAvailability.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide, moveAtStart } from './outcome.js';
 import { arenaRoutes } from './positionActions.js';
 
 export const mapPositions = Object.keys(positionLabels);
+const alphabetic = [...allMoves].sort((a, b) => a.name.localeCompare(b.name));
+const sharedNames = new Set(alphabetic.filter((move, i) => move.name === alphabetic[i - 1]?.name).map(move => move.name));
+export const moveOptions = alphabetic.map(move => ({ id: move.id, label: adminMoveLabel(move) }));
+
+export function adminMoveLabel(move) {
+  if (!sharedNames.has(move.name)) return move.name;
+  return move.name + (hasArenaAnimation(move) ? ' · Animated' : ' · No animation');
+}
+
 const stateAt = position => ({ ...createArenaState(position), npc: { belt: 'black' }, active: true, round: 2 });
 
 export function routeResult({ move, from, position }) {

@@ -184,6 +184,18 @@ test('both sides receive the same exchange with opposing roles, then a submissio
   assert.equal(reverse.state.arena.position, 'side-bottom');
 });
 
+test('a successful animated scissors choke ends the round and awards the match to either side', () => {
+  for (const start of ['headlock', 'side-bottom']) for (const side of [0, 1]) {
+    const arena = createArenaState(start, side === 0 ? 'fighter' : 'opponent');
+    const moves = [attempt('protect-position'), attempt('protect-position')];
+    moves[side] = attempt('headlock-escape-2', 1000);
+    const finish = resolveRound(match(...moves, { round: 2, state: { arena } }));
+    assert.equal(finish.result.moveId, 'headlock-escape-2');
+    assert.equal(finish.winner, side);
+    assert.equal(finish.state.arena.position, arena.position);
+  }
+});
+
 test('the server compares speed, counter eligibility, repeat limits, knockdowns and draws', () => {
   const punch = attempt('basic-punch');
   const fast = attempt('basic-punch', 50);

@@ -79,7 +79,7 @@ async function checkPositions(browser, mobile) {
     await publish.locator('[data-state="published"]').waitFor();
   }
   async function edit(item, starts = item.starts, end = '', byStart = {}) {
-    await press(button('Edit Academy positions for ' + item.name).and(page.locator(`[data-position-editor="${item.id}"]`)));
+    await press(page.locator(`[data-position-editor="${item.id}"]`));
     await page.getByRole('dialog', { name: 'Academy positions for ' + item.name, exact: true }).waitFor();
     assert.deepEqual(await selected(), [...starts].sort(), item.name);
     assert.equal(await ending.inputValue(), end, item.name + ' ending position');
@@ -180,8 +180,8 @@ async function checkPositions(browser, mobile) {
   assert.ok(await button('Publish changes', publish).isEnabled(), 'ending edits alone produce a draft');
   await position.selectOption('side-bottom');
   const held = map.locator('.map-branches button[data-move-id="headlock-escape-2"]');
-  assert.equal(await held.getAttribute('data-end-position'), 'side-bottom');
-  assert.equal(await held.locator('.map-destination').innerText(), 'Hold position');
+  assert.equal(await held.getAttribute('data-end-position'), 'finish');
+  assert.equal(await held.locator('.map-destination').textContent(), 'Submission win · ' + getArenaPositionLabel('side-bottom'));
   await changeToss();
   await edit(move('purple-omoplata'));
   await action('Clear all');
@@ -214,7 +214,7 @@ async function checkPositions(browser, mobile) {
   const choice = id => page.locator('.combat-moves button:enabled[data-move-id="' + id + '"]');
   async function play(item, start, end = item.endsIn) {
     const hint = await choice(item.id).locator('small').textContent();
-    assert.ok(hint.includes(start === end ? 'Hold position' : getArenaPositionLabel(end)), hint);
+    assert.ok(hint.includes(item.isSubmission ? 'Win by tap' : start === end ? 'Hold position' : getArenaPositionLabel(end)), hint);
     await press(choice(item.id));
     const cards = page.locator('.order-stack .order-card');
     await cards.first().waitFor();
@@ -229,19 +229,24 @@ async function checkPositions(browser, mobile) {
     assert.equal(await outcome.getAttribute('data-fighter-move'), item.id);
     assert.equal(await outcome.getAttribute('data-start-position'), start);
     assert.equal(await outcome.getAttribute('data-end-position'), end);
+    assert.equal(await outcome.getAttribute('data-finished'), item.isSubmission ? 'true' : null);
+  }
+  async function startUnderSideControl() {
+    await press(button('START'));
+    assert.equal(await choice(toss.id).count(), 0);
+    await play(move('rear-takedown'), 'standing');
+    await press(button('Prepare Next Action'));
+    assert.equal(await choice('rear-naked-choke').count(), 0, 'four reps do not unlock a submission');
+    await play(toss, 'mount-top', 'side-bottom');
+    await press(button('Prepare Next Action'));
+    assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(),
+      [getArenaPositionLabel('side-bottom'), getArenaPositionLabel('side-top')]);
   }
   await go('Academy');
-  await press(button('START'));
-  assert.equal(await choice(toss.id).count(), 0);
-  await play(move('rear-takedown'), 'standing');
-  await press(button('Prepare Next Action'));
-  assert.equal(await choice('rear-naked-choke').count(), 0, 'four reps do not unlock a submission');
-  await play(toss, 'mount-top', 'side-bottom');
-  await press(button('Prepare Next Action'));
-  assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(),
-    [getArenaPositionLabel('side-bottom'), getArenaPositionLabel('side-top')]);
+  await startUnderSideControl();
   await play(escape, 'side-bottom', 'side-bottom');
-  await press(button('Prepare Next Action'));
+  assert.equal(await button('Prepare Next Action').count(), 0, 'holding the final position still ends the match');
+  await startUnderSideControl();
   await play(toss, 'side-bottom', 'guard-top');
   await press(button('Prepare Next Action'));
   assert.deepEqual(await page.locator('.arena-roles dd').allTextContents(),

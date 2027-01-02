@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import ArenaMap from './ArenaMap.jsx';
+import { adminMoveLabel } from '../arena/techniqueMap.js';
 import ArenaPositionEditor, { endingLabel } from './ArenaPositionEditor.jsx';
 import { Search, Video, VideoOff } from 'lucide-react';
 import { allMoves, BELTS, beltColors, beltLabels } from '../data/curriculum.js';
@@ -84,14 +85,14 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
                 <th scope="row">
                   <div className="availability-move">
                     <div>
-                      <button type="button" className="trace-move" aria-label={`Show ${move.name} in technique flow chart`}
+                      <button type="button" className="trace-move" aria-label={`Show ${adminMoveLabel(move)} in technique flow chart`}
                         onClick={() => map.current.show(move)}>{move.name}</button>
                       <small>
                         <i style={{ background: beltColors[move.belt] }} aria-hidden="true" />
                         {beltLabels[move.belt]}<span> · {move.category}</span>
                       </small>
                       <button type="button" className="edit-positions" aria-haspopup="dialog"
-                        aria-label={`Edit Academy positions for ${move.name}`}
+                        aria-label={`Edit Academy positions for ${adminMoveLabel(move)}`}
                         aria-describedby={`position-count-${move.id}`}
                         data-position-editor={move.id} disabled={disabled}
                         onClick={event => setEditing({ move, trigger: event.currentTarget })}>
@@ -111,7 +112,7 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
                   const enabled = isMoveVisible(availability, move, surface);
                   return (
                     <td key={surface}>
-                      <button type="button" role="switch" aria-label={`${move.name} in ${surfaceLabels[surface]}`}
+                      <button type="button" role="switch" aria-label={`${adminMoveLabel(move)} in ${surfaceLabels[surface]}`}
                         aria-checked={enabled} disabled={disabled} onClick={() => onChange(move, surface, !enabled)}>
                         <i aria-hidden="true" />
                         <span aria-hidden="true">{enabled ? 'On' : 'Off'}</span>

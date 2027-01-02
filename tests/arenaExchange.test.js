@@ -536,11 +536,47 @@ test('limited training still allows a continuous positional chain to submission 
   }
 });
 
-test('trained standing entries and bottom side escape lead to a mounted Lion Killer finish', () => {
+test('the animated scissors choke ends the match from either setup for either fighter', () => {
+  const choke = byId('headlock-escape-2');
+  const protect = byId('protect-position');
+  for (const position of choke.starts) for (const playerWins of [true, false]) {
+    const performerSide = playerWins ? 'fighter' : 'opponent';
+    const current = { ...start(position), ...createArenaState(position, performerSide),
+      npc: { ...npc, difficulty: playerWins ? 1 : 100 }, round: 2 };
+    const choice = playerWins ? choke : protect;
+    const options = { arenaMoves: [choke, protect], unlockedMoves: [choice] };
+    const finish = submit(current, choice, options);
+    assert.equal(finish.active, false);
+    assert.equal(finish.phase, 'finished');
+    assert.equal(finish.round, current.round);
+    assert.equal(finish.position, current.position);
+    assert.equal(finish.result.startedFrom, position);
+    assert.equal(finish.result.outcome, 'submission');
+    assert.equal(finish.result.matchPlayerWins, playerWins);
+    assert.equal(finish.result.winnerName, playerWins ? fighter.name : npc.name);
+    assert.equal(finish.result.winningTechniqueName, choke.name);
+    assert.deepEqual(resolveArenaClipPlayback(finish.result), { clipMoveId: 'headlock_escape_2', performerSide });
+    assert.equal(settleExchange(finish, turn), finish);
+  }
+});
+
+test('a defended scissors choke keeps the match open without a tap or a move to mount', () => {
+  const choke = byId('headlock-escape-2');
+  const current = { ...start('side-bottom'), npc: { ...npc, difficulty: 1 } };
+  const weak = { ...settings, algorithm: { ...settings.algorithm, baseTechnique: 0, stepAccuracy: 0 } };
+  const next = submit(current, choke, { settings: weak, arenaMoves: [choke], unlockedMoves: [choke] });
+  assert.equal(next.active, true);
+  assert.equal(next.position, current.position);
+  assert.equal(next.result.finished, false);
+  assert.equal(next.result.matchPlayerWins, null);
+  assert.equal(next.result.move, null);
+  assert.match(next.result.headline, /defends Headlock Escape with Scissors Choke\. No tap/);
+});
+
+test('trained standing entries lead to a mounted Lion Killer finish', () => {
   const choke = byId('rear-naked-choke');
-  for (const [position, id] of [
-    ['standing', 'rear-takedown'], ['standing', 'standing-headlock-defense'], ['side-bottom', 'headlock-escape-2'],
-  ]) {
+  const position = 'standing';
+  for (const id of ['rear-takedown', 'standing-headlock-defense']) {
     const entry = byId(id);
     const current = start(position);
     const options = { unlockedMoves: [entry, choke] };
@@ -550,7 +586,7 @@ test('trained standing entries and bottom side escape lead to a mounted Lion Kil
     const mounted = submit(current, entry, options);
     assert.equal(mounted.result.startedFrom, position);
     assert.equal(mounted.position, 'mount-top');
-    assert.equal(mounted.result.endPose.slug, id === 'headlock-escape-2' ? 'trap-roll-escape' : id);
+    assert.equal(mounted.result.endPose.slug, id);
     assert.deepEqual(resolveArenaClipPlayback(mounted.result), { clipMoveId: id.replaceAll('-', '_'), performerSide: 'fighter' });
     assert.ok(playerOptions(mounted, options.unlockedMoves, published).includes(choke));
     const finish = submit(mounted, choke, options);

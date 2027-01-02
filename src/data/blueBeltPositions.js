@@ -41,7 +41,7 @@ export const blueBeltMetadata = [
   ['straight-armlock-guard', 'guard-bottom', 'submission', ['guard-bottom'], 'guard-bottom', 83],
   ['double-ankle-sweep', 'open-guard-bottom', 'sweep', ['open-guard-bottom'], 'mount-top', 76],
   ['pull-guard', 'front-clinch', 'transition', ['clinch'], 'guard-bottom', 66],
-  ['headlock-escape-2', 'headlock', 'escape', ['headlock'], 'mount-top', 74, 'side-bottom'],
+  ['headlock-escape-2', 'headlock', 'submission', ['headlock'], 'headlock', 74, 'side-bottom'],
   ['guillotine-choke', 'standing', 'submission', ['standing', 'clinch'], null, 84],
   ['kimura-guard', 'guard-bottom', 'submission', ['guard-bottom', 'guard-top', 'side-top'], 'guard-bottom', 84],
   ['standing-headlock-defense', 'standing-headlock', 'defense', ['standing-headlock'], 'mount-top', 70, 'standing'],

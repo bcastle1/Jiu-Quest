@@ -98,5 +98,6 @@ test('every lesson and fallback position action has a recording for every name a
       }
     }
   }
-  assert.equal(recordings.size, (names.length + 1) * moves.size);
+  // The two scissors choke entries share the same victory recording.
+  assert.equal(recordings.size, (names.length + 1) * (moves.size - 1));
 });

@@ -31,7 +31,7 @@ export function hasRotoEdgeAnimation(move) {
 // These films can end somewhere other than the settled position. Custom
 // endings also use the selected role instead of the lesson's last frame.
 export function needsControlPose(move) {
-  return Boolean(move?.arenaEnd) || move?.id === 'hip-toss' || move?.id === 'headlock-escape-2';
+  return Boolean(move?.arenaEnd) || move?.id === 'hip-toss';
 }
 
 // Keep the source order and move objects intact for scoring and opponent selection.

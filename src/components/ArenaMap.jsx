@@ -2,12 +2,10 @@ import { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ArrowUp, ArrowLeft, ArrowRight, ArrowLeftRight, ChevronDown, GitFork, Trophy } from 'lucide-react';
 import { allMoves } from '../data/curriculum.js';
 import { getArenaPositionLabel as label, getPositionForSide } from '../arena/outcome.js';
-import { mapPositions as positions, routeResult, techniqueMap, tracePath } from '../arena/techniqueMap.js';
+import { adminMoveLabel, mapPositions as positions, moveOptions, routeResult, techniqueMap, tracePath } from '../arena/techniqueMap.js';
 import ArenaFlow from './ArenaFlow.jsx';
 import '../game/arenaMap.css';
 
-const alphabetic = [...allMoves].sort((a, b) => a.name.localeCompare(b.name));
-const sharedNames = new Set(alphabetic.filter((move, i) => move.name === alphabetic[i - 1]?.name).map(move => move.name));
 const opening = position => [{ position }];
 
 export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, arenaEndsByStart, draft }) {
@@ -80,7 +78,7 @@ export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, ar
           data-enabled={enabled} data-highlight={selected?.id === move.id}
           className="map-branch" onClick={() => follow(edge)}>
           <span className="map-branch-info">
-            <strong>{move.name}</strong>
+            <strong>{adminMoveLabel(move)}</strong>
             <small>{status} · {threat ? `Counters ${threat.name}` : move.category}</small>
           </span>
           <ArrowRight size={18} aria-hidden="true" />
@@ -127,9 +125,7 @@ export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, ar
               onChange={event => inspect(allMoves.find(move => move.id === event.target.value))}>
               <option value="">All techniques</option>
               {selected?.type === 'position' && <option value={selected.id}>{selected.name}</option>}
-              {alphabetic.map(move => <option key={move.id} value={move.id}>
-                {move.name}{sharedNames.has(move.name) ? ' · ' + move.category : ''}
-              </option>)}
+              {moveOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
             </select>
           </label>
           <label className="map-filter">
@@ -138,7 +134,7 @@ export default function ArenaMap({ ref, availability, arenaStarts, arenaEnds, ar
           </label>
         </div>
         {selected && <div className="map-inspection" aria-live="polite">
-          <strong>{selected.name}</strong>
+          <strong>{adminMoveLabel(selected)}</strong>
           {inspected && selected.scenario && !inspected.move.arenaEnd && (!inspected.move.lessonStarts || inspected.move.lessonStarts.includes(position))
             && <p><em>{selected.scenario}</em></p>}
           {!selectedStarts.length ? <p>{configured(selected).length

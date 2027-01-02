@@ -233,8 +233,17 @@ async function checkMap(browser, mobile) {
   assert.equal(await branch('standing-headlock-defense').getAttribute('data-end-position'), 'mount-top');
   await follow('rear-takedown', 'mount-top');
   assert.equal(await branch('rear-naked-choke').getAttribute('data-end-position'), 'finish');
-  await position.selectOption('side-bottom');
-  await follow('headlock-escape-2', 'mount-top');
+  for (const start of ['headlock', 'side-bottom']) {
+    await position.selectOption(start);
+    const scissors = branch('headlock-escape-2');
+    assert.equal(await scissors.getAttribute('data-end-position'), 'finish');
+    assert.equal(await scissors.locator('.map-destination').textContent(), 'Submission win');
+    await press(scissors);
+    await navigation.getByText('Match complete', { exact: true }).waitFor();
+    assert.equal(await branches.count(), 0);
+    await press(back);
+    await at(start);
+  }
   assert.ok(await publish.isDisabled(), 'exploring the map creates no unpublished changes');
 
   // A table shortcut opens the matching branch even when the chart is collapsed.

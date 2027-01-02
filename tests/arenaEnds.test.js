@@ -99,6 +99,8 @@ test('only the winner changes roles, including the follow-up options and the pos
   assert.equal(tied.result.outcome, 'tie');
   assert.equal(tied.position, 'standing');
   const held = play('side-bottom', 'headlock-escape-2', { 'headlock-escape-2': 'hold' });
+  assert.equal(held.result.outcome, 'submission');
+  assert.equal(held.active, false);
   assert.equal(held.position, 'side-bottom');
   assert.equal(held.result.endPose, held.result.openingPose);
 });
