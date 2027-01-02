@@ -4,7 +4,7 @@ import { playerHandler } from '../settings-service/players.js';
 import { resolveRound, tournamentRules } from '../settings-service/tournament.js';
 import { allMoves } from '../src/data/curriculum.js';
 import { createArenaState } from '../src/arena/outcome.js';
-import { tournamentPoints } from '../src/leaderboardWeights.js';
+import { defaultLeaderboardWeights, tournamentPoints } from '../src/leaderboardWeights.js';
 import { formatWinRate } from '../src/matchRecord.js';
 
 const id = '00000000-0000-4000-8000-000000000001';
@@ -79,6 +79,40 @@ test('lobby records before joining show only the registered fighter’s Tourname
     card.wins = invalid;
     const row = (await send()).body.lobby[0];
     assert.ok(!('wins' in row) && !('losses' in row));
+  }
+});
+
+test('before entry the lobby shares belt, stripes and full skill points using published weights', async () => {
+  const weights = { ...defaultLeaderboardWeights, win: 7, lossRival: 2, rep: 3 };
+  const zero = Object.fromEntries(Object.keys(weights).map(key => [key, 0]));
+  const stats = { ...zero, rank: 12, belt: 1, stripe: 3, match: 6, win: 4, rep: 175, learned: 7,
+    profile: { privateName: 'Hidden' }, fighterId: 'private-key', tournament: 800 };
+  const card = { ...players[0], stats, wins: 2, losses: 3, penalties: 2 };
+  const other = { ...players[1], stats: { ...zero, rank: 2 }, wins: 0, losses: 0, penalties: 0 };
+  const data = { now: 250, seat: null, match: null, lobby: [
+    { seat, status: 'open', player: card },
+    { seat: id, status: 'waiting', player: other },
+  ] };
+  const send = api(() => data, { availability, leaderboardWeights: weights });
+  const before = await send({ score: 999999, belt: 'black', penalties: 0, stats: zero });
+  const base = 500 + 300 + 6 * 20 + 4 * 7 + 175 * 3 + 7 * 15;
+  const { win, loss } = tournamentPoints(weights);
+  assert.deepEqual(before.body.lobby, [
+    { seat, name: null, character: 'One', status: 'open', wins: 2, losses: 3,
+      belt: 'purple', stripes: 2, score: base + 2 * win - loss },
+    { seat: id, name: null, character: 'Two', status: 'waiting', wins: 0, losses: 0,
+      belt: 'white', stripes: 2, score: 0 },
+  ]);
+  other.losses = other.penalties = 1;
+  card.wins++;
+  const after = await send();
+  assert.equal(after.body.lobby[0].score, before.body.lobby[0].score + win);
+  assert.equal(after.body.lobby[1].score, -loss);
+  for (const invalid of [{ rank: 25 }, { rank: -1 }, { match: '6' }, { rep: 1.2 }]) {
+    card.stats = { ...stats, ...invalid };
+    const row = (await send()).body.lobby[0];
+    assert.ok(!('score' in row) && !('belt' in row) && !('stats' in row));
+    assert.equal(row.wins, 3);
   }
 });
 

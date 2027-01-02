@@ -16,6 +16,9 @@ declare
   rates jsonb := '{"weights":{"match":20,"win":5,"legendary":10,"rivalDifficulty":1,"lossLegendary":4,"lossRival":1}}';
   custom_rates jsonb := '{"weights":{"match":10,"win":3,"legendary":20,"rivalDifficulty":2,"lossLegendary":9,"lossRival":3}}';
   expected_wins integer := 1;
+  zero_stats jsonb := '{"rank":0,"belt":0,"stripe":0,"match":0,"win":0,"traditional":0,"legendary":0,
+    "rivalDifficulty":0,"lossTraditional":0,"lossLegendary":0,"lossRival":0,"rep":0,"learned":0,"mastered":0}';
+  first_stats jsonb := zero_stats || '{"rank":6,"learned":4}'::jsonb;
   move jsonb := '{"moveId":"hip-toss","order":[2,0,1],"elapsedMs":999999}';
   resolve_round jsonb := '{"state":{"exchange":1},"result":{"message":"exchange"}}';
   denied jsonb := '{"denied":true}';
@@ -49,7 +52,9 @@ begin
     values (a,'Hidden One','hidden',
         '{"selectedFighterId":"one","fighters":[{"id":"one","name":"Hidden One","privateName":"Secret",
             "progress":{"hip-toss":12}},{"id":"two","name":"Other"}]}',
-        '{"fighters":[{"fighterId":"one","character":"Hidden One"},{"fighterId":"two","character":"Other"}]}'),
+        '{"fighters":[{"fighterId":"two","character":"Other","rank":14,"rep":35},
+          {"fighterId":"one","character":"Hidden One","rank":6,"learned":4,"profile":{"private":"Secret"},
+           "portrait":{"id":"Secret"},"tournament":10,"tournamentPenalty":8}]}'),
       (b,'Player Two','username',
         '{"selectedFighterId":"one","fighters":[{"id":"one","name":"Player Two","progress":{"hip-toss":5}}]}',
         '{"fighters":[{"fighterId":"one","character":"Player Two"}]}'),
@@ -76,12 +81,15 @@ begin
   assert public.jq_tournament('join',guest || host_seat || settings) = '{"error":"missing"}';
   other := public.jq_tournament('status',spectator);
   assert other->'seat' = 'null' and other#>>'{lobby,0,status}' = 'open';
-  assert other#>'{lobby,0,player}' = '{"username":null,"character":"Challenger","wins":0,"losses":0}';
+  assert other#>'{lobby,0,player}' =
+    '{"username":null,"character":"Challenger","wins":0,"losses":0,"penalties":0}'::jsonb
+    || jsonb_build_object('stats',first_stats);
   assert public.jq_tournament('cancel',host)#>>'{lobby,0,status}' = 'waiting';
   perform public.jq_tournament('enter',guest || fighter);
   result := public.jq_tournament('enter',spectator || fighter);
   -- The viewer's own record is Tournament-only, even with Academy matches.
-  assert result->'lobby' @> '[{"player":{"character":"Third","fighter":{"id":"one"},"wins":0,"losses":0}}]';
+  assert result->'lobby' @> '[{"player":{"character":"Third","fighter":{"id":"one"},"wins":0,"losses":0,
+    "penalties":0,"stats":{"match":2,"win":1}}}]';
   assert public.jq_tournament('join',guest || host_seat || settings) = busy;
   result := public.jq_tournament('open',host);
   assert public.jq_tournament('join',guest || host_seat || settings) = busy, 'Canceled offers cannot be replayed';
@@ -101,7 +109,7 @@ begin
   assert result#>>'{match,players,0,character}' = 'Challenger';
   assert result#>>'{match,players,1,username}' = 'Player Two';
   assert not exists (select from jsonb_array_elements(result#>'{match,players}') p
-    where p ?| array['wins','losses']);
+    where p ?| array['wins','losses','penalties','stats']);
   assert (select count(*) from jsonb_array_elements(result->'lobby') l where l->>'status' = 'playing') = 2;
 
   -- A rival or a different tab cannot take an occupied seat or address a
@@ -119,7 +127,7 @@ begin
     {"status":"playing","player":{"username":"Player Two","character":"Player Two","wins":0,"losses":0}},
     {"status":"playing","player":{"username":null,"character":"Challenger","wins":0,"losses":0}}]';
   assert not exists (select from jsonb_array_elements(other->'lobby') l
-    where l->'seat' <> other->'seat' and (l->'player') - array['username','character','wins','losses'] <> '{}');
+    where l->'seat' <> other->'seat' and (l->'player') - array['username','character','wins','losses','penalties','stats'] <> '{}');
   assert public.jq_tournament('status',reconnected)#>'{match,side}' = '0';
   assert public.jq_tournament('submit',host || turn || move) = conflict;
   assert public.jq_tournament('resolve',guest || turn || resolve_round) = conflict;
@@ -166,7 +174,8 @@ begin
   -- The seat stays with the fighter who played until the result is dismissed.
   other := public.jq_tournament('status',spectator);
   assert (select l->'player' from jsonb_array_elements(other->'lobby') l where l->'seat' = host_seat->'seat') =
-    '{"username":null,"character":"Challenger","wins":1,"losses":0}';
+    '{"username":null,"character":"Challenger","wins":1,"losses":0,"penalties":0}'::jsonb
+    || jsonb_build_object('stats',first_stats);
   assert other->'lobby' @> '[{"player":{"username":null,"character":"Challenger","wins":0,"losses":1}}]';
   assert position('Player Two' in other::text) = 0 and position('Hidden One' in other::text) = 0;
   assert public.jq_tournament('dismiss',host || match_ref)->'match' = 'null';
@@ -174,7 +183,7 @@ begin
   perform public.jq_tournament('dismiss',guest || match_ref);
   perform public.jq_tournament('enter',host || '{"fighterId":"two"}');
   assert public.jq_tournament('status',spectator)->'lobby' @>
-    '[{"status":"waiting","player":{"character":"Other","wins":0,"losses":0}}]';
+    '[{"status":"waiting","player":{"character":"Other","wins":0,"losses":0,"stats":{"rank":14,"rep":35}}}]';
 
   foreach scenario in array array['draw','void','timeout','legacy','legacy-disconnect',
                                   'forfeit','disconnect','both','host-forfeit','host-disconnect'] loop
@@ -321,15 +330,15 @@ begin
     if scenario = 'forfeit' then
       assert public.jq_tournament('status',spectator)->'lobby' @> '[
         {"player":{"character":"Other","wins":1,"losses":0}},
-        {"player":{"character":"Challenger","wins":0,"losses":2}}]';
+        {"player":{"character":"Challenger","wins":0,"losses":2,"penalties":1}}]';
     elsif scenario = 'disconnect' then
       assert public.jq_tournament('status',spectator)->'lobby' @> '[
         {"player":{"character":"Other","wins":2,"losses":0}},
         {"player":{"character":"Challenger","wins":0,"losses":3}}]';
     elsif scenario = 'both' then
       assert public.jq_tournament('status',spectator)->'lobby' @> '[
-        {"player":{"character":"Other","wins":2,"losses":1}},
-        {"player":{"character":"Challenger","wins":0,"losses":4}}]';
+        {"player":{"character":"Other","wins":2,"losses":1,"penalties":1}},
+        {"player":{"character":"Challenger","wins":0,"losses":4,"penalties":3}}]';
     end if;
     if scenario in ('forfeit','disconnect','host-forfeit','host-disconnect') then
       expected_wins := expected_wins + 1;
@@ -366,10 +375,12 @@ begin
   -- Returning to fighter one restores its own record, even during play.
   other := public.jq_tournament('status',spectator);
   assert (select l->'player' from jsonb_array_elements(other->'lobby') l where l->'seat' = host_seat->'seat') =
-    '{"username":null,"character":"Challenger","wins":1,"losses":0}';
-  assert other->'lobby' @> '[{"status":"playing","player":{"username":null,"character":"Challenger","wins":2,"losses":4}}]';
+    '{"username":null,"character":"Challenger","wins":1,"losses":0,"penalties":0}'::jsonb
+    || jsonb_build_object('stats',first_stats);
+  assert other->'lobby' @> '[{"status":"playing","player":{"username":null,"character":"Challenger",
+    "wins":2,"losses":4,"penalties":3,"stats":{"rank":0,"learned":0}}}]';
   assert not exists (select from jsonb_array_elements(result#>'{match,players}') p
-    where p ?| array['wins','losses']);
+    where p ?| array['wins','losses','penalties','stats']);
   match_ref := jsonb_build_object('matchId',result#>'{match,id}');
   update jq.players set progress = '{"selectedFighterId":"two","fighters":[{"id":"two","name":"Other"}]}'
     where user_id = a;
@@ -398,6 +409,21 @@ begin
   assert result#>'{leaders,1}' @> '{"score":137,"matches":7,"wins":2,
     "counts":{"match":3,"tournament":2,"lossTournament":1,"tournamentPenalty":4}}';
 
+  -- All and only the service scoring inputs survive. Nested or malformed
+  -- counts cannot smuggle private fields into the lobby.
+  first_stats := '{"rank":17,"belt":3,"stripe":14,"match":55,"win":28,"traditional":5,"legendary":4,
+    "rivalDifficulty":7,"lossTraditional":8,"lossLegendary":9,"lossRival":11,"rep":300,"learned":25,"mastered":2}';
+  update jq.players set score_stats = jsonb_build_object('fighters',jsonb_build_array(
+    first_stats || '{"fighterId":"one","character":"Third","profile":{"id":"Secret"},"penalties":7}'::jsonb))
+    where user_id = c;
+  assert jq.tournament_player(c,'one',false) =
+    '{"username":null,"character":"Third","wins":0,"losses":0,"penalties":0}'::jsonb
+    || jsonb_build_object('stats',first_stats);
+  update jq.players set score_stats = '{"fighters":[{"fighterId":"one","character":"Third",
+    "rank":{"id":"Secret"},"win":-1,"rep":2.5,"match":"3","learned":null}]}' where user_id = c;
+  assert jq.tournament_player(c,'one',false)->'stats' = zero_stats;
+  update jq.players set score_stats = null where user_id = c;
+  assert jq.tournament_player(c,'one',false)->'stats' = zero_stats;
   update jq.tournament_lobby set seen_at = clock_timestamp() - interval '121 seconds' where user_id = c;
   assert public.jq_tournament('status',spectator)->'seat' = 'null';
   delete from auth.users where id = a;

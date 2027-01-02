@@ -1,6 +1,6 @@
 import { allMoves, BELTS } from '../src/data/curriculum.js';
 import { starterCreditFor, starterCredits } from '../src/starterCredits.js';
-import { getBeltStatus, migrateEarnedBelt } from '../src/beltProgress.js';
+import { getBeltStatus, MAX_STRIPES, migrateEarnedBelt } from '../src/beltProgress.js';
 import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { defaultLeaderboardWeights, leaderboardUsernameLimit, tournamentBonuses, tournamentPoints } from '../src/leaderboardWeights.js';
@@ -10,9 +10,7 @@ import { defaultNameFilter } from '../src/nameModeration.js';
 
 const factors = Object.keys(defaultLeaderboardWeights);
 
-// Only return the scoring counters. Check them against the same published
-// weights and total used to rank this response, including unranked rows.
-export function scoreCounts(counts, weights, score) {
+function scoredRecord(counts, weights) {
   const result = {};
   let total = 0;
   for (const key of factors) {
@@ -37,7 +35,27 @@ export function scoreCounts(counts, weights, score) {
     if (count) result.tournamentPenalty = count;
     total -= count * tournamentPoints(weights).loss;
   }
-  return Number.isSafeInteger(total) && total === score ? result : null;
+  return Number.isSafeInteger(total) ? { counts: result, score: total } : null;
+}
+
+// Check the breakdown against the total used to rank this response.
+export function scoreCounts(counts, weights, score) {
+  const record = scoredRecord(counts, weights);
+  return record && record.score === score ? record.counts : null;
+}
+
+// Lobby losses include penalties. Only completed matches earn base points.
+// Use the registered fighter's cached rank, which includes starter progress.
+export function lobbySkill({ stats, wins, losses, penalties }, weights) {
+  if (!stats || ![stats.rank, stats.match, stats.win, wins, losses, penalties].every(n => Number.isSafeInteger(n) && n >= 0)
+      || penalties > losses || stats.win > stats.match) return {};
+  const belt = BELTS[Math.floor(stats.rank / (MAX_STRIPES + 1))];
+  if (!belt) return {};
+  const record = scoredRecord({
+    ...stats, match: stats.match + wins + (losses - penalties), win: stats.win + wins,
+    tournament: wins, lossTournament: losses - penalties, tournamentPenalty: penalties,
+  }, weights);
+  return record ? { belt, stripes: stats.rank % (MAX_STRIPES + 1), score: record.score } : {};
 }
 
 export function uniform({ giTop, giPants, emblem }) {

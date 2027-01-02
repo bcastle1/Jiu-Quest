@@ -133,14 +133,15 @@ async function upgrade() {
       stage = 'tournament lobby records';
       await sql.unsafe(readFileSync('tournament-lobby.sql', 'utf8')).simple();
       const [checks] = await sql`select
-        position('tournament_losses' in pg_get_functiondef('jq.tournament_player(uuid,text,boolean,jsonb)'::regprocedure)) > 0 and
+        position('''stats''' in pg_get_functiondef('jq.tournament_player(uuid,text,boolean,jsonb)'::regprocedure)) > 0 and
+        position('''penalties''' in pg_get_functiondef('jq.tournament_player(uuid,text,boolean,jsonb)'::regprocedure)) > 0 and
         not has_function_privilege('anon','jq.tournament_player(uuid,text,boolean,jsonb)','EXECUTE') and
         not has_function_privilege('authenticated','jq.tournament_player(uuid,text,boolean,jsonb)','EXECUTE') and
         not has_function_privilege('service_role','jq.tournament_player(uuid,text,boolean,jsonb)','EXECUTE') and
         not has_table_privilege('service_role','jq.tournament_records','SELECT') and
         (public.jq_tournament('status','{}'::jsonb)->>'denied')::boolean as ready`;
       check(checks?.ready);
-      console.log('Tournament lobby records and access controls verified.');
+      console.log('Tournament lobby records, rank, scoring inputs and access controls verified.');
     }
     if (!standings) return;
     // Switch the scoring query and derived counts together. The saved

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronRight, ListOrdered, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
-import { beltColors, beltLabels } from '../data/curriculum.js';
+import CurrentRank from './CurrentRank.jsx';
 import { leaderboardSize, leaderboardUsernameLimit, storedFighterLimit, tournamentBonuses, tournamentPoints } from '../leaderboardWeights.js';
 import { maxRivalDifficulty, minRivalDifficulty, rivalLossStep, rivalWinCredit } from '../rivalDifficulty.js';
 import { accountRequest } from '../playerApi.js';
@@ -54,17 +54,6 @@ function FighterFace({ portrait }) {
       <UserRound size={22} />
       {preset ? <img src={preset} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />
         : nearby && <UnrealAthlete fighter={portrait} />}
-    </span>
-  );
-}
-
-function CurrentRank({ belt, stripes }) {
-  return (
-    <span className="leaderboard-rank">
-      <span className="leaderboard-belt" aria-hidden="true" style={{ '--belt-color': beltColors[belt] }}>
-        <span>{Array.from({ length: stripes }, (_, n) => <i key={n} />)}</span>
-      </span>
-      <span>{beltLabels[belt]} · {stripes} {stripes === 1 ? 'stripe' : 'stripes'}</span>
     </span>
   );
 }

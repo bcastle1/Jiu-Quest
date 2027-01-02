@@ -254,37 +254,6 @@ body:has(.leaderboard-dialog[open], .score-breakdown[open], .fighter-profile-dia
   .score-group dd { column-gap: .5rem; }
   .score-value { min-width: 2.9rem; }
 }
-.leaderboard-rank {
-  display: flex;
-  align-items: center;
-  gap: .55rem;
-}
-.leaderboard-belt {
-  display: flex;
-  flex: none;
-  overflow: hidden;
-  width: 3.5rem;
-  height: .85rem;
-  border-radius: 2px;
-  box-shadow: 0 1px 2px #0008;
-}
-.leaderboard-belt::before {
-  content: "";
-  flex: 1;
-  background: linear-gradient(#fff3, transparent 36%, #0004), var(--belt-color);
-  box-shadow: inset 0 1px #fff3;
-}
-.leaderboard-belt > span {
-  display: flex;
-  flex: none;
-  align-items: stretch;
-  justify-content: flex-end;
-  width: 20px;
-  padding-inline: 2px;
-  gap: 2px;
-  background: #0b0c10;
-}
-.leaderboard-belt i { width: 2px; background: white; }
 .leaderboard-place {
   display: inline-block;
   min-width: 1.9rem;

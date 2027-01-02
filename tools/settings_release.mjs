@@ -78,7 +78,7 @@ if (standings || claimUsername || queryOnly || exitWins || recordLosses || lobby
     files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202701020009_tournament_record_losses.sql') });
   }
   if (standings || queryOnly || lobbyRecords) {
-    files.push({ file: 'tournament-lobby.sql', data: source('supabase/migrations/202701020010_tournament_lobby_records.sql') });
+    files.push({ file: 'tournament-lobby.sql', data: source('supabase/migrations/202701020011_tournament_lobby_skills.sql') });
   }
   if (usernameSchema) {
     files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });
