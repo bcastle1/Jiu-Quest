@@ -65,7 +65,18 @@ try {
       let l = 450, r = 450;
       while (l > 0 && row[4*l+3] >= 128) l--;
       while (r < coat.canvas.width && row[4*r+3] >= 128) r++;
-      return { waist: r-l-1, panel: patch(496, 332) - patch(496, 405) };
+      // On both sides of the portrait, scan a strip across the compressed
+      // sleeve folds. The bright ridges should surround a darker valley.
+      const folds = [235, 700].map(x => {
+        const band = coat.getImageData(x - 3, 395, 7, 75).data;
+        const rows = Array.from({ length: 75 }, (_, y) => {
+          let sum = 0;
+          for (let dx = 0; dx < 7; dx++) sum += band[4 * (7 * y + dx) + 1];
+          return sum / 7;
+        });
+        return Math.max(...rows.slice(10, -10).map((v, i) => Math.min(rows[i], rows[i+20]) - v));
+      });
+      return { waist: r-l-1, panel: patch(496, 332) - patch(496, 405), folds };
     }
     const standard = jacket(await frame('bruce', 0, 5));
     const fitted = [];
@@ -73,13 +84,19 @@ try {
       const style = face === 'tuya' ? { athleteHairStyled: true, athleteHair: 'twisted-braids' } : {};
       fitted.push({ face, ...jacket(await frame(face, 0, 5, style)) });
     }
-    return { top, strand, air, reverseAir, left, right, standard, fitted };
+    const reverse = jacket(await frame('aera', 0, 355));
+    const dark = jacket(await frame('tuya', 0, 5, { giTop: '#151922' }));
+    return { top, strand, air, reverseAir, left, right, standard, fitted, reverse, dark };
   });
-  console.log(result);
+  console.log(JSON.stringify(result));
   assert.ok(result.top < 40, 'Topknot must clear the frame');
   assert.ok(result.strand > 80, 'Keep the loose strand below the back of the bun');
   assert.ok(result.air < 40 && result.reverseAir < 40, 'Preserve air between hair and shoulders on both sides');
   assert.ok(result.left >= 128 && result.right >= 128, 'The background must not show through the collar');
+  for (const fit of [...result.fitted, result.reverse]) {
+    assert.ok(fit.folds.every(contrast => contrast > 27), 'a white sleeve lost its elbow folds');
+  }
+  assert.ok(result.dark.folds.every(contrast => contrast > 2), 'a dark sleeve lost its elbow folds');
   for (const fit of result.fitted) {
     assert.ok(fit.waist > 180 && fit.waist < result.standard.waist * .82, fit.face + ' lost the fitted waist');
     assert.ok(fit.panel > result.standard.panel + 20, fit.face + ' lost the fitted panel lighting');

@@ -2,7 +2,8 @@
 // exposed skin. The two small top corners encode the patch UVs and rank bar.
 // Separate 4x3 sheets keep face and groom downloads local to the current arc.
 import { emblemAssets, patchEdge } from './athlete.js';
-import { fitJacket } from './profileJacket.js';
+import { athleteHeadPicture } from './athleteHeads.js';
+import { fitJacket, grid } from './profileJacket.js';
 import { hasFeminineBody } from './athleteBody.js';
 import crowns from './profileCrowns.json' with { type: 'json' };
 import { matchPortraitShine, measurePortraitShine } from './profileHighlights.js';
@@ -79,9 +80,13 @@ function dress(ctx, plate, shot, colors, fit) {
   const tape = ctx.getImageData(width - 128, 0, 128, 128).data;
   const rank = bx >= 0 && ctx.getImageData(bx, by, 128, 128).data;
   const { jacket, pants, belt, skin, badge, stripes } = colors;
+  const cloth = fit?.cloth;
+  if (cloth) cloth.fill(0);
   for (let i = 0; i < data.length; i += 4) {
     if (!data[i + 3]) continue;
     const r = data[i], g = data[i + 1], b = data[i + 2];
+    // Only the jacket has red material coverage in the Unreal plate.
+    if (cloth) cloth[i >> 2] = 255 * clamp((r - Math.max(g, b) - 2) / 15);
     const common = Math.min(r, g, b);
     const glow = common <= 39 && Math.max(r, g, b) - common > 60;
     const top = (r - common) / 255, legs = (g - common) / 255, band = (b - common) / 255;
@@ -97,6 +102,7 @@ function dress(ctx, plate, shot, colors, fit) {
         const i = ((py + y) * width + px + x) * 4;
         const j = (Math.round(patch[k + 1] * 150 / 255) * 128 + Math.round(patch[k] * 127 / 255)) * 4;
         const alpha = badge[j + 3] / 255;
+        if (cloth) cloth[i >> 2] *= 1 - alpha;
         for (let c = 0; c < 3; c++) data[i + c] += (badge[j + c] * .91 - data[i + c]) * alpha;
       }
       if (bx >= 0 && tape[k + 2] > 128) {
@@ -402,11 +408,63 @@ function positionHead(ctx, head, pitch, height) {
 }
 
 // Only fitted bodies need the projected panel geometry and cloth lighting.
-async function jacketFit(signal) {
-  const source = await image(new URL('./profileJacketFit.webp', import.meta.url).href, signal);
-  const ctx = buffer(source.naturalWidth, source.naturalHeight);
-  ctx.drawImage(source, 0, 0);
-  return ctx;
+async function jacketFit(fighter, signal) {
+  const [source, light, arms] = await Promise.all([
+    image(new URL('./profileJacketFit.webp', import.meta.url).href, signal),
+    image(athleteHeadPicture(fighter).jacket, signal),
+    image('/assets/unreal-athlete/profile/hips-fitted.webp', signal),
+  ]);
+  // Read only the two tiles in view. A full-size canvas would keep a second
+  // copy of every camera's projection in memory on the phone.
+  const ctx = buffer(grid, grid);
+  function tile(x, y) {
+    ctx.drawImage(source, x, y, grid, grid, 0, 0, grid, grid);
+    return ctx.getImageData(0, 0, grid, grid).data;
+  }
+  return { tile, light, arms };
+}
+
+// Never project the edge of the front silhouette onto a visible side.
+// Distance to the nearest opening, including between sleeve and torso,
+// provides a soft transition to the original fabric around each seam.
+function featherCloth(fabric) {
+  const step = 900 * 4;
+  for (let i = step + 3; i < fabric.length; i += 4) {
+    fabric[i] = Math.min(fabric[i], 1 + Math.min(fabric[i - 4], fabric[i - step]));
+  }
+  for (let i = fabric.length - step - 1; i > 0; i -= 4) {
+    fabric[i] = Math.min(fabric[i], 1 + Math.min(fabric[i + 4], fabric[i + step]));
+  }
+  for (let i = 3; i < fabric.length; i += 4) {
+    const t = clamp((fabric[i] - 4) / 24);
+    fabric[i] = 255 * t * t * (3 - 2 * t);
+  }
+}
+
+// Rebuild only the cloth in portrait rows 280–1019. Match the additive
+// jacket layer and the bent sleeve pass in ProfileArms, without hands,
+// hair or embroidery. Camera-specific occlusion is applied in fitJacket.
+function portraitCloth({ tile, light, arms }, photo, jacket) {
+  const ctx = buffer(900, 740);
+  function pixels(source, y) {
+    ctx.clearRect(0, 0, 900, 740);
+    ctx.drawImage(source, 0, y);
+    return ctx.getImageData(0, 0, 900, 740).data;
+  }
+  const fabric = pixels(photo, -280), tint = pixels(light, -280), pose = pixels(arms, 0);
+  for (let i = 0; i < fabric.length; i += 4) {
+    const arm = pose[i+3] / 255;
+    const coverage = (1 - arm) * tint[i+1] + arm * pose[i];
+    const opaque = coverage > 39 && arm * pose[i+1] < 3;
+    for (let c = 0; c < 3; c++) {
+      const panel = fabric[i+c] + tint[i+c] * jacket[c] / 255;
+      const sleeve = pose[i] * jacket[c] / 255 + pose[i+2];
+      fabric[i+c] = (1 - arm) * panel + arm * sleeve;
+    }
+    fabric[i+3] = 255 * opaque;
+  }
+  featherCloth(fabric);
+  return { tile, fabric, cloth: new Uint8ClampedArray(1024 * 1440) };
 }
 
 async function portraitShine(url, dyed, signal) {
@@ -419,17 +477,18 @@ async function portraitShine(url, dyed, signal) {
 
 export async function profileStudio(fighter, look, artwork, signal, hairUrl) {
   const { id, face, hair, beard, jacket, pants, belt, stripes, emblem, capturedHead } = look;
-  const [photo, badge, shine, fit] = await Promise.all([
+  const [photo, badge, shine, projection] = await Promise.all([
     artwork(), emblem !== 'none' && image(emblemAssets[emblem], signal),
     hairUrl && !look.nativeTake && !look.baseTake && !capturedHead
       ? portraitShine(hairUrl, Boolean(look.color), signal).catch(() => null) : null,
-    hasFeminineBody(id) ? jacketFit(signal) : null,
+    hasFeminineBody(id) ? jacketFit(fighter, signal) : null,
   ]);
   signal.throwIfAborted();
   const colors = {
     jacket: rgb(jacket), pants: rgb(pants), belt: rgb(belt), stripes,
     skin: wrist(photo), badge: badgePixels(badge, jacket),
   };
+  const fit = projection && portraitCloth(projection, photo, colors.jacket);
   const plate = buffer(1, 1440);
   const portrait = look.nativeTake || look.baseTake ? buffer(260, 280) : buffer(416, 448);
   const brush = buffer(416, 448);
