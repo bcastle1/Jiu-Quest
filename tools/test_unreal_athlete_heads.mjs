@@ -2,7 +2,7 @@
 // browser: the Fighter Creator offers the faces, hairstyles, hair colours and
 // beards; each choice paints its own Unreal picture over the athlete; gi colors
 // still repaint only the gi; the choices are saved, and they show on the
-// player's athlete in the top bar, the Overview, Training position stills
+// player's athlete in the top bar, the Overview, Training reference portraits
 // and the Academy scoreboard portrait and stance animation; the classic
 // position picture follows the chosen hair; a picture that cannot load never
 // leaves a head painted in part, and is tried again. The browser draws these
@@ -22,10 +22,10 @@ import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
 import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import { ATHLETE_FACES, PRESET_FACES, ATHLETE_HAIRS, ATHLETE_HAIR_COLORS, athleteFace, athleteHeadKey } from '../src/unreal/athleteHeadOptions.js';
 import { FACIAL_HAIR_STYLES } from '../src/unreal/facialHair.js';
-import { ATHLETE_HEADS, athleteBaseUrl, athleteHairThumb, athleteHeadThumb, athleteHeadPicture, athleteHeadUrl, athleteJacketUrl, standingBaseUrl, standingHeadPictures, standingHeadUrl, standingJacketUrl } from '../src/unreal/athleteHeads.js';
-import { findUnrealPositionStill } from '../src/unreal/positionStills.js';
+import { ATHLETE_HEADS, athleteBaseUrl, athleteHairThumb, athleteHeadThumb, athleteHeadPicture, athleteHeadUrl, athleteJacketUrl, standingHeadUrl } from '../src/unreal/athleteHeads.js';
+import { standingAnimationAppearance } from '../src/unreal/standingAnimationAppearance.js';
 import { runnerNetwork } from './runner_network.mjs';
-import { canvasFrame, selectStandingStill, stanceStage, waitForMovingStance } from './standing_animation_browser.mjs';
+import { canvasFrame, stanceStage, waitForMovingStance } from './standing_animation_browser.mjs';
 import { verifyStandingAppearance } from './verify_standing_appearance.mjs';
 
 const root = resolve('dist');
@@ -38,15 +38,13 @@ const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': '
 const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Portraits, position stills and stance animations in desktop Chromium, with phone viewport emulation. No Unreal runtime, stream or physical device.' };
 const STORAGE_KEY = 'jiuquest:v1';
 const NAVY = '#112a58', BLACK = '#151922';
-const STILL = findUnrealPositionStill('standing');
-const { athlete: FRONT, standing: STANDING } = ATHLETE_HEADS;
+const { athlete: FRONT } = ATHLETE_HEADS;
 const PUBLISHED_KEY = 'original/fringe/black/none';
 const femaleOnly = new Set(['curly-bob', 'layered-bob', 'messy-bob', 'straight-bangs', 'braided-updo']);
 const sharedHair = ATHLETE_HAIRS.filter(({ id }) => !femaleOnly.has(id));
 // Walter's original portrait has a layered bob. His default must use the fitted fringe instead.
 const defaultPresetKey = (face) => face.id === 'walter' ? 'walter/fringe/black' : face.id;
 const feminineFront = '/assets/unreal-athlete/feminine';
-const feminineStanding = '/assets/unreal-positions/standing/feminine';
 // Places on the front-view figure, as fractions of its width and height.
 // Both jacket cuts share these sample points in the 900 × 1760 Profile camera.
 const frontPoint = (x, y) => [x / FRONT.width, y / FRONT.height];
@@ -294,110 +292,34 @@ function checkProfilePose(white, navy, face) {
   }
 }
 
-// The standing still shows the player's head in the player's place: on the
-// athlete that wears the player's pants color (`playerPants`, which the rival
-// does not wear).
-async function stillShows(scope, key, playerPants, playerJacket) {
-  if (scope === 'main') await selectStandingStill(page);
-  assert.equal(await page.locator('.standing-idle-filter').count(),0,'the native still holds the selected pose');
-  await page.waitForFunction((selector) => {
-    const element = document.querySelector(selector);
-    return element?.dataset.ready === 'ready' && element.dataset.picture === 'unreal';
-  }, `${scope} .grappling-snapshot-stage`, { timeout: 30000 });
-  const [face] = key.split('/');
-  const isBase = key === athleteHeadKey({ face, ...athleteFace(face).base });
-  const state = await page.locator(`${scope} .unreal-position-still`).evaluate(async (element) => {
-    const base = element.querySelector(':scope > img:not(.unreal-position-head)');
-    const heads = [...element.querySelectorAll(':scope > img.unreal-position-head')];
-    await Promise.all([base, ...heads].map((image) => image.decode()));
-    const box = element.getBoundingClientRect();
-    return {
-      base: [new URL(base.currentSrc).pathname, base.naturalWidth, base.naturalHeight],
-      heads: heads.map((head) => { const r = head.getBoundingClientRect(); return { role: head.dataset.head, src: new URL(head.currentSrc).pathname, natural: [head.naturalWidth, head.naturalHeight], place: [(r.x - box.x) / box.width, (r.y - box.y) / box.height, r.width / box.width, r.height / box.height] }; }),
-      order: [...element.children].map((child) => (child.tagName === 'IMG' ? (child.classList.contains('unreal-position-head') ? 'head' : 'base') : 'layer')),
-      layers: Object.fromEntries([...element.querySelectorAll('.unreal-position-layer')].map((layer) => [layer.dataset.layer, new URL(getComputedStyle(layer).backgroundImage.replace(/^url\(["']?|["']?\)$/g, '')).pathname])),
-      colors: Object.fromEntries([...element.querySelectorAll('.unreal-position-layer')].map((layer) => [layer.dataset.layer, getComputedStyle(layer).backgroundColor])),
-    };
-  });
-  // The player's place is where a head is laid, or, for a face with a base of its own, which base is shown.
-  const roles = ['lead', 'other'];
-  const baseOf = (role) => {
-    if (face === 'walter') return `/assets/unreal-positions/standing/hair-bases/walter/${role}-base.webp`;
-    if (hasFeminineBody(face)) return `${feminineStanding}/presets/${face}/${role}-base.webp`;
-    return standingBaseUrl(STILL, role, face);
-  };
-  const role = isBase ? roles.find((candidate) => state.base[0] === baseOf(candidate)) : state.heads[0]?.role;
-  assert.ok(roles.includes(role), `${key}: the player's athlete was found in the still (${JSON.stringify(state)})`);
-  // The chosen head is on the player's athlete, not on the rival's.
-  const wearsPlayerPants = roles.filter((candidate) => state.colors[`${candidate}Pants`] === rgb(playerPants));
-  assert.deepEqual(wearsPlayerPants, [role], `${key}: the head is on the athlete in the player's gi (${JSON.stringify(state.colors)})`);
-  if (playerJacket) {
-    assert.equal(state.colors[`${role}Jacket`], rgb(playerJacket));
-    assert.notEqual(state.colors[`${role}Jacket`], state.colors[`${role}Pants`]);
-    assert.ok(state.colors[`${role}Belt`]);
+// The drawing approximates hair and skin. Its two captions keep the actual
+// saved portraits and kit colors, including when the rival holds the headlock.
+async function checkStandingReference(key, { headlock = false, gi, rivalKey = PUBLISHED_KEY } = {}) {
+  const stage = page.locator('main .grappling-snapshot-stage[data-position="standing"][data-picture="classic"][data-ready="ready"]');
+  await stage.locator('canvas.snapshot-canvas.is-ready').waitFor();
+  assert.equal(await page.locator('main .unreal-position-still').count(), 0);
+  assert.equal(await page.getByRole('group', { name: 'Standing view', exact: true }).count(), 0);
+  assert.equal(await stage.getAttribute('data-control-side'), headlock ? 'opponent' : 'neutral');
+  assert.doesNotMatch(await stage.locator('canvas').getAttribute('aria-label'), sourceNames);
+  const athletes = stage.locator('figcaption .snapshot-athlete');
+  assert.deepEqual(await athletes.locator('small').allTextContents(), headlock
+    ? ['Defending a standing headlock', 'Standing headlock control'] : ['Standing', 'Standing']);
+  const player = athletes.first();
+  assert.match(await player.innerText(), /^You\b/);
+  await athleteShows(player.locator('.unreal-athlete'), key);
+  await athleteShows(athletes.last().locator('.unreal-athlete'), rivalKey);
+  if (gi) {
+    const colors = await player.locator('.snapshot-kit i').evaluateAll(parts => parts.map(part => getComputedStyle(part).backgroundColor));
+    assert.deepEqual(colors, gi.map(rgb), 'the selected jacket and pants identify the player');
   }
-  assert.deepEqual(state.base, [baseOf(role), STANDING.width, STANDING.height], `${key}: base of the still`);
-  // Each athlete keeps the clothes that fit their own silhouette.
-  const jacketLayer = role === 'lead' ? 'leadJacket' : 'otherJacket';
-  const wantLayers = Object.fromEntries(Object.entries(STILL.layers).filter(([name]) => name !== 'base').map(([name, url]) => [name, name === jacketLayer ? standingJacketUrl(STILL, role, face) : url]));
-  if (face === 'walter') {
-    wantLayers[jacketLayer] = `/assets/unreal-positions/standing/hair-bases/walter/${role}-jacket.webp`;
-    await page.locator(`${scope} .unreal-position-hair[data-hair="${role}"][src*="fringe-black.webp"]`).evaluate(image => image.decode());
-  }
-  if (hasFeminineBody(face)) {
-    wantLayers[jacketLayer] = `${feminineStanding}/presets/${face}/${role}-jacket.webp`;
-    wantLayers[`${role}Pants`] = `${feminineStanding}/${role}-pants.webp`;
-    wantLayers[`${role}Belt`] = `${feminineStanding}/${role}-belt.webp`;
-  }
-  assert.deepEqual(state.layers, wantLayers, `${key}: gi layers of the still`);
-  if (isBase) assert.deepEqual(state.heads, []);
-  else {
-    assert.equal(state.heads.length, 1, 'only the player has a chosen head');
-    const [left, top, width, height] = STANDING[role].headBox;
-    assert.deepEqual([state.heads[0].src, state.heads[0].natural], [standingHeadUrl(role, key), [width, height]]);
-    const want = [left / STANDING.width, top / STANDING.height, width / STANDING.width, height / STANDING.height];
-    assert.ok(state.heads[0].place.every((value, index) => Math.abs(value - want[index]) < 0.004), `${key}: the head lies on the ${role} athlete's head`);
-    assert.deepEqual(state.order.slice(0, 3), ['base', 'head', 'layer'], 'the head lies under the gi layers');
-  }
-  return role;
+  return stage;
 }
 
-async function checkStandingHair(scope, role, fighter, partner) {
-  if (scope === 'main') await selectStandingStill(page);
-  const opposite = role === 'lead' ? 'other' : 'lead';
-  const expected = standingHeadPictures(STILL, { [role]: fighter, [opposite]: partner });
-  const figure = page.locator(`${scope} .unreal-position-still.is-ready`);
-  await figure.locator(`:scope > img[src^="${expected.base}?v="]`).evaluate((image) => image.decode());
-  if (expected.otherBase) {
-    await figure.locator(`img.unreal-position-other-base[src^="${expected.otherBase}?v="]`).evaluate((image) => image.decode());
-  }
-  for (const [place, athlete] of [[role, fighter], [opposite, partner]]) {
-    if (!hasFeminineBody(athlete?.athleteFace)) continue;
-    const prefix = `${feminineStanding}/hair-bases/${athlete.athleteFace}/${place}`;
-    await figure.locator(`:scope > img[src^="${prefix}-base.webp?v="]`).evaluate((image) => image.decode());
-    for (const [layer, url] of [['Jacket', `${prefix}-jacket.webp`], ['Pants', `${feminineStanding}/${place}-pants.webp`], ['Belt', `${feminineStanding}/${place}-belt.webp`]]) {
-      const background = await figure.locator(`[data-layer="${place}${layer}"]`).evaluate((part) => part.style.backgroundImage);
-      assert.ok(background.includes(`${url}?v=`), `${athlete.athleteFace} wears its fitted ${layer} in the ${place} role`);
-    }
-  }
-  const versions = await figure.evaluate((element) => Array.from(element.children, (part) => {
-    const url = part.tagName === 'IMG' ? part.src : getComputedStyle(part).backgroundImage.match(/url\("([^"]+)"\)/)?.[1];
-    return new URL(url).searchParams.get('v');
-  }));
-  assert.equal(new Set(versions).size, 1, 'all standing images and wardrobe layers load from the same release');
-  assert.match(versions[0], /^[a-f0-9]{16}$/);
-  const dismiss = page.getByRole('button', { name: 'Dismiss notification', exact: true });
-  if (await dismiss.isVisible()) await dismiss.click();
-  await figure.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  for (const sprite of expected.hairs) {
-    const groom = figure.locator(`.unreal-position-hair[data-hair="${sprite.role}"][src^="${sprite.url}?v="]`);
-    await groom.evaluate((image) => image.decode());
-    const visible = await figure.screenshot();
-    const withoutGroom = await figure.screenshot({ style: `.unreal-position-hair[data-hair="${sprite.role}"] { visibility: hidden !important; }` });
-    assert.ok(!visible.equals(withoutGroom), `the ${sprite.role} hairstyle visibly paints over the standing figure`);
-  }
-  assert.equal(await figure.locator(`.unreal-position-hair[data-hair="${role}"]`).count(), fighter.athleteHair === 'shaved' ? 0 : 1);
-  assert.equal(await figure.locator(`.unreal-position-hair[data-hair="${opposite}"]`).count(), partner ? 1 : 0);
+async function trainingStanceFrame() {
+  const frame = await canvasFrame(page, 'main', 'side', 0);
+  assert.equal(await page.getByRole('group', { name: 'Standing view', exact: true }).count(), 0);
+  assert.equal(await page.locator('main .grappling-snapshot-stage').count(), 0);
+  return frame;
 }
 
 // Exercise the real protected editor in a loopback-only component fixture.
@@ -608,9 +530,7 @@ try {
   await nav('Training');
   await page.locator(`.belt-mini .mini-fighter img[src^="${presetSrc}"]`).evaluate((image) => image.decode());
   await technique('Guillotine choke');
-  await selectStandingStill(page);
-  assert.match(await page.locator('main .snapshot-position small').innerText(),
-    chosenPreset.standing ? /your face, hair, gi and belt colors/i : /demonstration athletes/i);
+  await checkStandingReference(defaultPresetKey(chosenPreset));
   await nav('Academy');
   await page.locator(`.arena-top .fighter-card.has-portrait .mini-portrait img[src^="${presetSrc}"]`).evaluate((image) => image.decode());
   await openProfileChoices();
@@ -668,8 +588,8 @@ try {
   await nav('Training');
   await technique('Guillotine choke');
   const styledJelena = { ...fields('jelena', '360-waves', 'grey', 'none'), athleteHairStyled: true };
-  await checkStandingHair('main', 'lead', styledJelena);
-  await capture('desktop-standing-jelena-waves', { element: page.locator('main .unreal-position-still') });
+  const wavesReference = await checkStandingReference('jelena/360-waves/grey');
+  await capture('desktop-standing-jelena-waves', { element: wavesReference });
   await openProfileChoices();
   await colorChoice('Original').click();
   await stageFigure().and(page.locator('[data-head="jelena/360-waves/groom"]')).locator('.unreal-athlete-hair').evaluate(image => image.decode());
@@ -778,21 +698,18 @@ try {
   await nav('Training');
   await athleteShows(page.locator('.belt-mini .unreal-athlete.mini-fighter'), chosen);
   await technique('Guillotine choke');
-  const trainingRole = await stillShows('main', chosen, BLACK);
-  assert.equal(trainingRole, 'lead', 'the player leads the guillotine reference');
-  const trainingStage = page.locator('main .grappling-snapshot-stage');
-  assert.match(await trainingStage.locator('.snapshot-position').innerText(), /^Standing\s+Unreal Engine · your face, hair, gi and belt colors$/);
+  const trainingStage = await checkStandingReference(chosen, { gi: [NAVY, BLACK] });
+  assert.match(await trainingStage.locator('.snapshot-position').innerText(), /^Standing\s+Classic art/);
   await trainingStage.scrollIntoViewIfNeeded();
   await capture('desktop-training-standing', { fullPage: false });
   await technique('Standing headlock defense');
-  const headlockRole = await stillShows('main', chosen, BLACK);
-  assert.equal(headlockRole, 'other', 'the player defends the standing headlock');
-  await trainingStage.scrollIntoViewIfNeeded();
+  const headlock = await checkStandingReference(chosen, { headlock: true, gi: [NAVY, BLACK] });
+  await headlock.scrollIntoViewIfNeeded();
   await capture('desktop-training-standing-headlock', { fullPage: false });
-  report.training = { playerPlaceInStandingHeadlock: headlockRole };
+  report.training = { playerRole: await headlock.locator('.snapshot-athlete small').first().innerText() };
   await nav('Insights');
   await athleteShows(page.locator('.progress-profile-art .unreal-athlete'), chosen);
-  checks.push('The top bar portrait, Overview hero, Lab header, Training figure and standing picture, and Insights rank path show the chosen head. Scenario Readiness keeps the faceoff video.');
+  checks.push('The top bar, Overview hero, Lab header, Training reference portraits and Insights rank path show the chosen head. Scenario Readiness keeps the faceoff video.');
 
   // The Academy shows both portraits and animates the standing start.
   await nav('Academy');
@@ -834,10 +751,10 @@ try {
   await page.goto(`${base}/?studies=off&stancePlayer=legacy`);
   await nav('Training');
   await technique('Guillotine choke');
-  await checkStandingHair('main', 'lead', mobileFighter, mobileRival);
-  const rivalBelt = page.locator('main .unreal-position-still [data-layer="otherBelt"]');
-  assert.equal(await rivalBelt.evaluate((layer) => getComputedStyle(layer).backgroundColor), rgb(beltColors.blue));
+  const trainingUpdo = await trainingStanceFrame();
   await nav('Academy');
+  const rivalBelt = page.locator('.arena-top .fighter-card.reverse .unreal-athlete.is-ready [data-layer="belt"]');
+  assert.equal(await rivalBelt.evaluate((layer) => getComputedStyle(layer).backgroundColor), rgb(beltColors.blue));
   async function mobileOpening() {
     await page.getByRole('button', { name: 'START', exact: true }).click();
     await page.locator('.mat-window [data-move="match_greeting"]').getByRole('button', { name: 'Skip', exact: true }).click();
@@ -845,6 +762,7 @@ try {
     return canvasFrame(page, '.mat-window', 'side', 0);
   }
   const updo = await mobileOpening();
+  assert.deepEqual(updo, trainingUpdo, 'Training and Academy animate the same saved pair');
   await chooseFighter(page, 'original-athlete');
   const original = await mobileOpening();
   assert.notDeepEqual(original, updo, 'switching fighters changes the same frame of the stance');
@@ -870,9 +788,11 @@ try {
   await page.goto(`${base}/?engine=snapshot`);
   await nav('Training');
   await technique('Standing headlock defense');
-  await checkStandingHair('main', 'other', mobileFighter, mobileRival);
+  const mobileHeadlock = await checkStandingReference('celeste/braided-updo/brown', {
+    headlock: true, rivalKey: 'isaiah/twisted-braids/blond',
+  });
   assert.ok(await fits());
-  await capture('phone-standing-celeste-updo', { element: page.locator('main .unreal-position-still') });
+  await capture('phone-standing-celeste-updo', { element: mobileHeadlock });
   await openProfileChoices();
   await choice('Hair', 'Shaved').click();
   await stageFigure().and(page.locator('.is-ready[data-head="celeste/shaved"]')).waitFor();
@@ -895,12 +815,11 @@ try {
   assert.notDeepEqual(firstPair, selectedPair, 'selecting the second rival changes the painted standing scene');
   await nav('Training');
   await technique('Guillotine choke');
-  assert.deepEqual(await canvasFrame(page,'main','side',0), selectedPair, 'Training animates the pair selected in Academy');
+  assert.deepEqual(await trainingStanceFrame(), selectedPair, 'Training animates the pair selected in Academy');
   await page.reload();
   await nav('Training');
   await technique('Guillotine choke');
-  assert.deepEqual(await canvasFrame(page,'main','side',0), selectedPair, 'Training restores that opponent after reload');
-  await checkStandingHair('main', 'lead', mobileFighter, savedRyu);
+  assert.deepEqual(await trainingStanceFrame(), selectedPair, 'Training restores that opponent after reload');
   await trainingWithRyu.close();
   checks.push('Choosing the second rival in Academy changes the rendered pair and persists into Training after reload. A removed rival falls back to the first remaining opponent.');
 
@@ -932,11 +851,8 @@ try {
     await page.goto(`${base}/?engine=snapshot`);
     await nav('Training');
     await technique('Guillotine choke');
-    assert.equal(await stillShows('main', face.id, BLACK, NAVY), 'lead');
-    const caption = await page.locator('main .snapshot-position small').innerText();
-    assert.equal(caption, 'Unreal Engine · your face, hair, gi and belt colors');
-    assert.doesNotMatch(caption, sourceNames);
-    assert.doesNotMatch(await page.locator('main .unreal-position-still').getAttribute('aria-label'), sourceNames);
+    const reference = await checkStandingReference(defaultPresetKey(face), { gi: [NAVY, BLACK] });
+    assert.doesNotMatch(await reference.locator('.snapshot-position small').innerText(), sourceNames);
     if (face === standingFaces[0]) {
       await capture(`desktop-standing-${face.id}-lead`, { element: page.locator('main .grappling-snapshot-stage') });
     }
@@ -947,7 +863,7 @@ try {
     await page.goto(`${base}/?engine=snapshot`);
     await nav('Training');
     await technique('Standing headlock defense');
-    assert.equal(await stillShows('main', face.id, BLACK, NAVY), 'other');
+    await checkStandingReference(defaultPresetKey(face), { headlock: true, gi: [NAVY, BLACK] });
     assert.ok(await fits());
     if (face === standingFaces.at(-1)) {
       const dismiss = page.getByRole('button', { name: 'Dismiss notification', exact: true });
@@ -957,7 +873,7 @@ try {
     await otherProfile.close();
     report.standingPresets.push(face.id);
   }
-  if (standingFaces.length) checks.push(`All ${standingFaces.length} fitted standing faces display in both Training roles on desktop and mobile with independent gi and rank belt layers.`);
+  if (standingFaces.length) checks.push(`All ${standingFaces.length} standing presets keep their selected portraits and gi colors in desktop and mobile Training references.`);
 
   if (fitted) {
     blocked = athleteJacketUrl(fitted.id);
@@ -1045,32 +961,32 @@ try {
   assert.ok(await stageFigure().locator(':scope > img:not(.unreal-athlete-head)').evaluate((image) => image.complete && image.naturalWidth === 900), 'the body is painted again under the chosen head');
   checks.push('A base picture that failed in the page is painted again by the next try that succeeds, so a head never stays over a blank body.');
   await noBody.close();
-  blocked = standingHeadUrl('lead', 'original/skin-fade/brown/stubble');
-  const brokenStill = await open({ viewport: { width: 1440, height: 1000 } }, savedFighter(fields('original', 'skin-fade', 'brown', 'stubble')));
-  await page.goto(`${base}/?studies=off`);
-  await nav('Training');
-  await technique('Guillotine choke');
-  await selectStandingStill(page);
-  await page.waitForFunction(() => { const element = document.querySelector('main .grappling-snapshot-stage'); return element?.dataset.ready === 'ready' && element.dataset.picture === 'classic'; }, null, { timeout: 30000 });
-  checks.push('If the head of the standing picture cannot load, the stage shows the classic picture, never another face.');
-  await brokenStill.close();
-  blocked = null;
-
-  blocked = standingHeadPictures(STILL, { lead: styledJelena }).hairs[0].url;
-  const missingGroom = await open({ viewport: { width: 390, height: 844 } }, savedFighter(styledJelena));
-  await page.goto(`${base}/?engine=snapshot`);
-  await nav('Training');
-  await technique('Guillotine choke');
-  await selectStandingStill(page);
-  await page.locator('main .grappling-snapshot-stage[data-ready="ready"][data-picture="classic"]').waitFor();
-  await page.unroute(isBlockedAsset);
-  blocked = null;
-  await nav('Profile');
-  await nav('Training');
-  await technique('Guillotine choke');
-  await checkStandingHair('main', 'lead', styledJelena);
-  await missingGroom.close();
-  checks.push('A missing standing groom falls back to classic art. Returning to the stage retries it and restores the selected haircut.');
+  // Exercise the animated fallback renderer directly, without the WebGL player.
+  // Losing one clothing or head asset must never expose its studio source frame.
+  const damagedStance = async (head, missing, key, viewport) => {
+    blocked = missing;
+    const saved = savedFighter(head);
+    saved.npcs = [{ ...nativeRoster[0], stance: 'wrestling stance' }];
+    const context = await open({ viewport }, saved);
+    await page.goto(`${base}/?studies=off&stancePlayer=legacy`);
+    await nav('Training');
+    await technique('Guillotine choke');
+    const retry = page.getByRole('button', { name: 'Retry stance animation', exact: true });
+    await retry.waitFor();
+    await checkStandingReference(key);
+    await page.unroute(isBlockedAsset);
+    blocked = null;
+    await retry.click();
+    await trainingStanceFrame();
+    assert.equal(await retry.count(), 0);
+    await context.close();
+  };
+  const customHead = fields('original', 'skin-fade', 'brown', 'stubble');
+  await damagedStance(customHead, standingHeadUrl('lead', 'original/skin-fade/brown/stubble'),
+    'original/skin-fade/brown/stubble', { width: 1440, height: 1000 });
+  const groom = standingAnimationAppearance('side', styledJelena, nativeRoster[0]).picture.hairs[0];
+  await damagedStance(styledJelena, groom.url, 'jelena/360-waves/grey', { width: 390, height: 844 });
+  checks.push('Missing stance head or hair artwork shows a classic reference with the saved portraits. Retry restores the animated pair.');
 
   // ---- A fighter saved before the choices existed is the published athlete ----
   const older = await open({ viewport: { width: 1440, height: 1000 } }, savedFighter({}, { giTop: '#b61f2b' }));

@@ -4,7 +4,7 @@ import { allMoves, beltLabels } from '../data/curriculum.js';
 import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from '../arena/outcome.js';
 import { exchangePoses } from '../arena/continuity.js';
-import { consecutiveAttempts, repeatLimitReached } from '../arena/attempts.js';
+import { consecutiveAttempts, isPositionHold, repeatLimitReached } from '../arena/attempts.js';
 import { defendPosition, strikeBonusHint } from '../arena/positionActions.js';
 import { resolveArenaClipPlayback } from '../unreal/techniqueIds.js';
 import { arenaStrikeClip, usesIllustrations } from '../unreal/gameplayClips.js';
@@ -148,7 +148,7 @@ const TournamentMat = memo(function TournamentMat({ match, review }) {
     state.result = scene;
   }
   const clip = review && resolveArenaClipPlayback(scene);
-  const standing = position === 'standing' && !clip;
+  const standing = position === 'standing' && (!clip || isPositionHold(move?.id));
   return (
     <div className="mat-window cinematic-mode">
       <GrapplingStage idleStanding={standing} illustrated fighter={fighter} fighterBelt={fighter} opponent={opponent}
@@ -156,7 +156,7 @@ const TournamentMat = memo(function TournamentMat({ match, review }) {
         trainingClip={clip ? arenaStrikeClip(scene, clip) : undefined}
         moveLabel={result?.name} signal={result?.round}
         continuity={scene && { heldFrame, openingPose: scene.openingPose, endPose: scene.endPose, pinCorrection: needsControlPose(move) }}
-        fallback={<GrapplingSnapshotStage arenaPair={usesIllustrations()} heldFrame={heldFrame} standingCast={standing}
+        fallback={<GrapplingSnapshotStage arenaPair={usesIllustrations()} heldFrame={heldFrame}
           state={state} fighter={fighter} fighterBelt={fighter} opponent={opponent} />} />
     </div>
   );

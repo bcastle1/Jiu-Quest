@@ -24,16 +24,9 @@ export function findUnrealPositionStill(key) {
   return stills.find((still) => still.position === key) ?? null;
 }
 
-// Stills that are published but not shown to players: every player sees the
-// classic picture of a position listed here, and no layer of its still is
-// downloaded. Nothing is held now. The crouched standing still was held while
-// the lead athlete's belt tail poked through the back of his thigh, and is
-// shown since Unreal's repair renders of November 13, 2026 (15:34) were built
-// into its layers; every later render of its passes keeps that repair. To hold
-// a still again, put its position key in this list,
-// for example Object.freeze(['standing']), and update the hold-back test in
-// tests/unrealPositionStills.test.js with it.
-export const HELD_UNREAL_POSITION_STILLS = Object.freeze([]);
+// The standing layers supply clothing for the animated dojo. Never display
+// their black-background source frame, even as a general clinch reference.
+export const HELD_UNREAL_POSITION_STILLS = Object.freeze(['standing']);
 
 // The still for one settled position, or null when the classic picture is the
 // better one or the still is held back. A still that shows the exact position

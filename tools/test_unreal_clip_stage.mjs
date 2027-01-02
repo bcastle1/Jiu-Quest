@@ -1,6 +1,6 @@
 // Verifies the pre-rendered Unreal clips in the built site in a real browser.
 // The stance: the Academy shows the standing-stance clip while both athletes are
-// on their feet and nothing has settled (a match that starts on the feet first
+// on their feet with no technique to play (a match that starts on the feet first
 // plays the match greeting in its place, and the clip is back after it), it
 // plays, loops, pauses and changes camera, people who ask for reduced motion
 // start paused, a clip that cannot load gives way to the usual picture, and the
@@ -34,7 +34,7 @@ import legHookTakedownTrainingClip from '../src/unreal/legHookTakedownTrainingCl
 import { isOwnerPublishedDraft, techniqueClipReady } from '../src/unreal/techniquePicture.js';
 import { CARD, MAT, TECHNIQUE_IDS, arenaStart, checkArenaWin, checkStudyFrame, checkStudyViewer, checkTraining, curriculumMove, inTraining, openTrainingTechnique, playArena, techniqueStage, watchUnity } from './unreal_technique_checks.mjs';
 import { runnerNetwork } from './runner_network.mjs';
-import { seedRivalStance, selectStandingStill, waitForMovingStance, watchStandingLoop } from './standing_animation_browser.mjs';
+import { seedRivalStance, stanceStage, waitForMovingStance, watchStandingLoop } from './standing_animation_browser.mjs';
 
 const root = resolve('dist');
 const artifacts = resolve(process.env.JIUQUEST_BROWSER_ARTIFACTS || 'tmp/browser', 'unreal-clip-stage');
@@ -176,6 +176,12 @@ async function illustratedTechnique(scope, move, winner = 'fighter') {
 }
 
 async function settledArenaPosition(move, winner) {
+  if (move.id === 'protect-position') {
+    assert.equal(await page.locator('.arena-outcome').getAttribute('data-end-position'), 'standing');
+    await page.locator(`${MAT} ${stanceStage}[data-setting="indoor-dojo"] canvas[data-ready="true"]`).first().waitFor();
+    assert.equal(await page.locator(`${MAT} .grappling-snapshot-stage`).count(), 0);
+    return;
+  }
   const strike = { 'basic-punch': 'right-rib-punch', 'basic-kick': 'front-kick' }[move.id];
   if (strike) {
     const film = techniqueStage(page, MAT);
@@ -252,13 +258,13 @@ try {
   assert.doesNotMatch(legend,/fixed in this clip/i);
   checks.push('The legend identifies both saved fighters.');
 
-  // Wide stage: the words sit on the picture, so the start buttons stay in view.
+  // Wide stage: the labels and controls occupy their own column beside the mat.
   const [stageBox, pictureBox] = [await box(stage()), await box(stage().locator('.unreal-clip-viewport'))];
   assert.ok(Math.abs(stageBox.height - pictureBox.height) <= 1, 'on a wide stage nothing adds to the picture\'s height');
   assert.ok(Math.abs(pictureBox.width / pictureBox.height - 2) < 0.02, 'the wide picture is trimmed to two to one');
   for (const part of ['.unreal-clip-heading', '.unreal-clip-controls', '.unreal-clip-legend']) {
     const partBox = await box(stage().locator(part));
-    assert.ok(partBox.x >= pictureBox.x - 1 && partBox.right <= pictureBox.right + 1 && partBox.y >= pictureBox.y - 1 && partBox.bottom <= pictureBox.bottom + 1, `${part} sits on the picture`);
+    assert.ok(partBox.x >= pictureBox.right - 1 && partBox.right <= stageBox.right + 1 && partBox.y >= stageBox.y - 1 && partBox.bottom <= stageBox.bottom + 1, `${part} sits beside the picture`);
   }
   const start = await box(page.getByRole('button', { name: 'START', exact: true }));
   assert.ok(start.bottom <= 900, `START is visible without scrolling (${Math.round(start.bottom)})`);
@@ -286,8 +292,8 @@ try {
   checks.push('Side and Front switch the clip, and Pause and Play work by keyboard and pointer.');
   await desktop.close();
 
-  // ---- A match: the clip gives way once an exchange settles ----
-  const match = await open({ viewport: { width: 1440, height: 900 } });
+  // ---- A match: a tackle takes the fighters to guard, a tie or defense keeps them standing ----
+  const match = await open({ viewport: { width: 1440, height: 900 } }, { arena: ['basic-tackle'] });
   await page.goto(`${base}/?engine=snapshot&stancePlayer=legacy`);
   await nav('Academy');
   await playing(SIDE, 'position snapshots renderer');
@@ -300,19 +306,20 @@ try {
   assert.equal(await stage().count(), 0, 'the greeting is in the stance clip\'s place');
   await greeting.waitFor({ state: 'detached', timeout: 30000 });
   await playing(SIDE, 'after the match greeting');
-  await page.locator('.combat-moves .combat-group').first().locator('button:not([disabled])').first().click();
+  await page.locator('.combat-moves button[data-move-id="basic-tackle"]').click();
   await page.locator('.sequence-panel .order-stack').waitFor();
   assert.equal(await stage().count(), 1, 'the stance stays while the sequence is arranged');
   await page.getByRole('button', { name: 'Submit sequence', exact: true }).click();
   await page.locator('.arena-outcome').waitFor();
-  assert.equal(await stage().count(), 0, 'a settled exchange shows the settled position, not the stance clip');
   assert.equal(await page.locator('.mat-window .unreal-clip-stage[data-kind="technique"]').count(), 0, '?engine=snapshot turns technique clips off');
-  assert.equal(await page.locator('.mat-window .grappling-snapshot-stage').count(), 1);
-  // Reload keeps the settled picture until the player ends the match.
   const destination = await page.locator('.arena-outcome').getAttribute('data-end-position');
+  const settled = destination === 'standing' ? canvas() : page.locator('.mat-window .grappling-snapshot-stage[data-position="guard"][data-picture="classic"][data-ready="ready"]');
+  await settled.waitFor();
+  assert.equal(await stage().count(), destination === 'standing' ? 1 : 0);
+  // Reload keeps the settled picture until the player ends the match.
   await page.reload();
   assert.equal(await page.locator('.arena-outcome').getAttribute('data-end-position'), destination);
-  await page.locator('.mat-window .grappling-snapshot-stage').waitFor();
+  await settled.waitFor();
   assert.equal(await greeting.count(), 0, 'a resumed match skips the greeting');
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'End match', exact: true }).click();
@@ -341,8 +348,8 @@ try {
   const broken = await open({ viewport: { width: 1440, height: 900 } }, { abortClips: true });
   await page.goto(`${base}/?engine=snapshot&stancePlayer=legacy`);
   await nav('Academy');
-  await page.locator('.mat-window .grappling-snapshot-stage').waitFor();
-  assert.equal(await stage().count(), 0, 'a clip that cannot load gives way to the usual picture');
+  await page.locator('.mat-window .grappling-snapshot-stage[data-position="standing"][data-picture="classic"][data-ready="ready"]').waitFor();
+  assert.equal(await stage().count(), 0, 'a clip that cannot load gives way to the illustration');
   assert.match(await page.locator('.snapshot-position').innerText(), /Standing/);
   await page.getByRole('button', { name: 'START', exact: true }).click();
   assert.equal(await page.locator('.combat-moves .combat-group button:not([disabled])').count() > 0, true, 'the match still starts');
@@ -364,10 +371,9 @@ try {
     const [stageBox, pictureBox] = [await box(stage()), await box(stage().locator('.unreal-clip-viewport'))];
     assert.ok(stageBox.width >= viewport.width - 48, `the stage uses the phone's width (${Math.round(stageBox.width)})`);
     assert.ok(Math.abs(pictureBox.width / pictureBox.height - 16 / 9) < 0.02, 'a narrow stage shows the whole picture');
-    for (const part of ['.unreal-clip-heading', '.unreal-clip-controls', '.unreal-clip-legend']) {
-      const partBox = await box(stage().locator(part));
-      assert.ok(partBox.bottom <= pictureBox.y + 1 || partBox.y >= pictureBox.bottom - 1, `${part} is stacked clear of the picture`);
-    }
+    const controls = await box(stage().locator('.unreal-clip-controls'));
+    assert.ok(controls.x >= pictureBox.right - 1 && controls.right <= stageBox.right + 1, 'controls stay beside the picture');
+    assert.equal(await stage().locator('.unreal-clip-heading:visible, .unreal-clip-legend:visible').count(), 0, 'narrow mats hide the heading and legend');
     for (const button of await stage().getByRole('button').all()) assert.ok((await button.boundingBox()).height >= 44, 'controls are easy to tap');
     await page.getByRole('group', { name: 'Camera view', exact: true }).getByRole('button', { name: 'Front' }).tap();
     await playing(FRONT, `${viewport.width}px front`);
@@ -377,7 +383,7 @@ try {
     await capture(`phone-${viewport.width}`);
     await phone.close();
   }
-  checks.push('At 390 and 320 pixels the clip plays at full width with its controls stacked below, and nothing scrolls sideways.');
+  checks.push('At 390 and 320 pixels controls stay alongside the stance and nothing scrolls sideways.');
 
   // ---- Techniques: each one switches itself on once every performer it needs has clips ----
   // Every curriculum technique has a clip id, so any of them can be ready.
@@ -560,8 +566,9 @@ try {
       if (!inTraining(move)) { shown.arenaOnly.push(moveId); continue; }
       const unity = resolveUnityMove(move.id) !== null;
       await openTrainingTechnique(page, move);
-      if (!unity) await selectStandingStill(page);
-      await (unity ? unityStage(CARD) : positionPicture(CARD)).waitFor({ timeout: 15000 });
+      const reference = move.starts[0] === 'standing' ? page.locator(`${CARD} ${stanceStage} canvas[data-ready="true"]`).first() : positionPicture(CARD);
+      await (unity ? unityStage(CARD) : reference).waitFor({ timeout: 15000 });
+      assert.equal(await page.locator(`${CARD} [aria-label="Standing view"], ${CARD} .unreal-position-still`).count(), 0, moveId);
       assert.equal(await techniqueStage(page, CARD).count(), 0, `${moveId} has no Unreal clips of every performer it needs, so it shows none`);
       if (!unity) assert.equal(await page.locator(`${CARD} .unity-stage`).count(), 0, `Unity has no animation of ${moveId}, so it shows the position picture`);
       assert.equal(await page.locator(`${CARD} .training-animation-head h3`).textContent(), unity ? 'Movement preview' : 'Position reference', moveId);
@@ -574,25 +581,27 @@ try {
   // Training does not list the white-belt starters; the Academy offers them to
   // every player. The player chooses one until both the player and the rival
   // have won an exchange with it, and each of those wins shows the Unity stage
-  // only if Unity animates the technique (it animates no starter), otherwise the
-  // position picture.
+  // only if Unity animates the technique (it animates no starter). A hold
+  // keeps the stance, and other moves use the position picture.
   for (const moveId of shown.arenaOnly) {
     const move = curriculumMove(moveId);
     const unity = resolveUnityMove(move.id) !== null;
+    const hold = move.id === 'protect-position';
     const fight = await seededFight(move);
     const seen = await playArena(page, {
       base, search: preview, moveId,
       want: (counts) => counts.fighter >= 1 && counts.opponent >= 1,
       onWin: async (win) => {
-        await (unity ? unityStage(MAT) : positionPicture(MAT)).waitFor({ timeout: 15000 });
+        if (hold) await settledArenaPosition(move, win.performer);
+        else await (unity ? unityStage(MAT) : positionPicture(MAT)).waitFor({ timeout: 15000 });
         assert.equal(await techniqueStage(page, MAT).count(), 0, `${moveId} has no Unreal clips of every performer it needs, so the Academy shows none (${win.headline})`);
-        if (!unity) assert.equal(await page.locator(`${MAT} .unity-stage`).count(), 0, `Unity has no animation of ${moveId}, so the Academy shows the position picture (${win.headline})`);
+        if (!unity) assert.equal(await page.locator(`${MAT} .unity-stage`).count(), 0, `Unity has no animation of ${moveId} (${win.headline})`);
       },
     });
     assert.equal(new URL(page.url()).search, preview, 'the preview retains the configured engine');
     await fight.close();
     console.log('Academy fallback passed for both winners:', moveId);
-    checks.push(`Training does not list ${move.name}. In the Academy, the wins with it by the player and by the rival (${seen.headlines.join('; ')}) show the ${unity ? 'Unity stage' : 'position picture'} and no clip.`);
+    checks.push(`Training does not list ${move.name}. In the Academy, the wins with it by the player and by the rival (${seen.headlines.join('; ')}) show the ${unity ? 'Unity stage' : hold ? 'standing animation' : 'position picture'} and no technique clip.`);
   }
   report.techniqueClips.shown = shown;
   quietUnity = false;

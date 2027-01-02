@@ -4,7 +4,7 @@ import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { previewArenaPoints } from '../arena/leaderboardPoints.js';
 import { opponentSlot } from '../arena/matchText.js';
-import { consecutiveAttempts, repeatLimitReached } from '../arena/attempts.js';
+import { consecutiveAttempts, isPositionHold, repeatLimitReached } from '../arena/attempts.js';
 import { defendPosition, strikeBonusHint } from '../arena/positionActions.js';
 import { studyPair } from '../unreal/studyCast.js';
 import { defaultLeaderboardWeights } from '../leaderboardWeights.js';
@@ -208,8 +208,10 @@ export default function CombatArenaView({
   const settledPosition = combat.result && (canChoose || isOrdering) ? positionLabel : null;
   const pinCorrection = !combat.result?.knockdown && needsControlPose(combat.result?.move);
   const needsPinSnapshot = settledPosition && pinCorrection;
-  const idleStanding = combat.position === 'standing' && (!combat.result || tied
-    || combat.result.move?.id === 'arena-stand-up' || Boolean(settledPosition && (combat.result.move?.arenaEnd || combat.result.move?.category === 'strike')));
+  // Keep the same dojo and camera when a defense leaves both fighters on
+  // their feet. Only a playable exchange or a match finish interrupts it.
+  const idleStanding = combat.position === 'standing' && !isFinished
+    && (!clipPlayback || isPositionHold(combat.result.move?.id) || Boolean(settledPosition));
   // A match that starts on the feet asks for the greeting (startCombat in
   // src/App.jsx). It plays in the stance loop's place, once, and only there.
   const greeting = combat.greeting === true && idleStanding;
@@ -548,7 +550,7 @@ export default function CombatArenaView({
                 unavailableReason={!combat.result ? 'The settled position is shown until a supported exchange succeeds.' : 'This exchange has no matching successful Unity animation yet.'}
                 settledPosition={settledPosition}
                 illustrated={Boolean(settledPosition) || usesIllustrations()}
-                fallback={<GrapplingSnapshotStage heldFrame={heldFrame} arenaPair={(combat.active || isFinished) && usesIllustrations()} standingCast={idleStanding} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={isOrdering ? null : combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
+                fallback={<GrapplingSnapshotStage heldFrame={heldFrame} arenaPair={(combat.active || isFinished) && usesIllustrations()} state={combat} fighter={fighter} fighterBelt={beltStatus} opponent={opponent} result={isOrdering ? null : combat.result} onReplay={() => announce(`Reviewing the settled position: ${positionLabel.toLowerCase()}.`)} />}
               />
             )}
           </div>

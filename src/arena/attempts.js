@@ -21,10 +21,10 @@ export function savedOpponentStreaks(value) {
 
 // The optional three-step Protect Your Position lesson and the immediate
 // defense must not let either player alternate buttons to bypass the limit.
-const hold = id => id === 'arena-defend' || id === 'protect-position';
+export const isPositionHold = id => id === 'arena-defend' || id === 'protect-position';
 export function consecutiveAttempts(streak, moveId) {
   if (!streak) return 0;
-  return streak.moveId === moveId || (hold(streak.moveId) && hold(moveId)) ? streak.count : 0;
+  return streak.moveId === moveId || (isPositionHold(streak.moveId) && isPositionHold(moveId)) ? streak.count : 0;
 }
 
 export function repeatLimitReached(streak, moveId) {

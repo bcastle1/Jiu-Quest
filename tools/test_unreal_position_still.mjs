@@ -8,9 +8,8 @@
 //
 // While a still is held back (HELD_UNREAL_POSITION_STILLS in
 // src/unreal/positionStills.js) there is no still on the page to inspect. The
-// suite then checks the other side of the same rule: a player with the Unreal
-// look gets the classic picture in every one of those places and downloads no
-// still file. The full checks run again as soon as the still is shown again.
+// suite checks the animated dojo and the classic illustrations used in its
+// place. The stance animation can reuse individual wardrobe layers.
 import { enableFullCurriculum } from './full_curriculum_fixture.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -579,18 +578,20 @@ async function stillShown(base) {
   checks.push('At 390 and 320 pixels the picture fills the width, keeps its colors, and nothing scrolls sideways.');
 }
 
-// While the still is held back: the classic picture in the same places, for the
-// same player, and no still file on the wire.
+// The standing animation and the classic illustrations must never offer the
+// black-background standing picture, even when snapshots are requested.
 async function stillHeldBack(base) {
   const desktop = await open({ viewport: { width: 1440, height: 900 } }, PLAYER);
   await page.goto(`${base}/?studies=off`);
   await nav('Training');
   await technique('Guillotine choke');
-  let stage = await settled('main', 'classic');
-  assert.match(await stage.locator('.snapshot-position').innerText(), /^Standing\s+Classic art · your gi colors, hair color and a similar haircut$/);
-  layouts.push({ viewport: page.viewportSize(), where: 'training', picture: await box(stage.locator('canvas.snapshot-canvas')) });
+  let stage = page.locator('main [data-kind="stance"][data-setting="indoor-dojo"]');
+  await stage.locator('canvas[data-ready="true"]').first().waitFor();
+  assert.equal(await page.locator('main [aria-label="Standing view"], main .grappling-snapshot-stage').count(), 0);
+  layouts.push({ viewport: page.viewportSize(), where: 'training', picture: await box(stage) });
   await stage.scrollIntoViewIfNeeded();
   await capture('desktop-training-standing');
+  stillRequests.length = 0;
   // A rear clinch, where the still would have stood in as a general reference.
   await technique('Rear Takedown');
   stage = await settled('main', 'classic');
@@ -598,34 +599,43 @@ async function stillHeldBack(base) {
   await nav('Overview');
   await overviewFaceoff();
   await labStudioPictures();
-  checks.push('With the standing still held back, Training shows the classic picture, the Lab loads its own artwork and Scenario Readiness offers the faceoff video.');
+  checks.push('Training shows the dojo without a standing view switch, the Lab loads its own artwork and Scenario Readiness offers the faceoff video.');
 
   await page.goto(`${base}/?engine=snapshot`);
   await nav('Training');
+  await technique('Guillotine choke');
+  stage = await settled('main', 'classic');
+  assert.match(await stage.locator('.snapshot-position').innerText(), /^Standing\s+Classic art · your gi colors, hair color and a similar haircut$/);
   await technique('Standing headlock defense');
   stage = await settled('main', 'classic');
   assert.match(await stage.locator('.snapshot-position').innerText(), /General reference · exact setup not pictured$/);
+  assert.deepEqual(stillRequests, [], 'classic references do not download standing layers');
   await page.reload();
   await nav('Academy');
   await page.getByRole('button', { name: 'START', exact: true }).click();
-  await page.locator('.combat-moves .combat-group').first().locator('button:not([disabled])').first().click();
-  await page.locator('.sequence-panel .order-stack').waitFor();
-  await page.getByRole('button', { name: 'Submit sequence', exact: true }).click();
-  await page.locator('.arena-outcome').waitFor();
-  // Wherever the exchange settles, the picture is the classic one.
-  await page.locator('.mat-window .snapshot-position > span').first().waitFor();
-  const settledLabel = (await page.locator('.mat-window .snapshot-position > span').first().innerText()).trim();
-  stage = await settled('.mat-window', 'classic');
+  // The last reply is Defend Position. Both fighters stay on their feet.
+  await page.evaluate(() => {
+    const random = Math.random;
+    Math.random = () => { Math.random = random; return 0.999999; };
+  });
+  await page.locator('.combat-moves button[data-move-id="arena-defend"]').click();
+  const result = page.locator('.arena-outcome');
+  assert.equal(await result.getAttribute('data-opponent-move'), 'arena-defend');
+  assert.equal(await result.getAttribute('data-end-position'), 'standing');
+  stage = page.locator('.mat-window [data-kind="stance"][data-setting="indoor-dojo"]');
+  await stage.locator('canvas[data-ready="true"]').first().waitFor();
+  assert.equal(await page.locator('.mat-window .grappling-snapshot-stage').count(), 0);
   await stage.scrollIntoViewIfNeeded();
   await capture('desktop-arena-settled');
-  report.arenaSettled = { label: settledLabel, stillChecked: false };
-  checks.push('The standing headlock lesson and a settled Academy exchange both show the classic picture.');
+  report.arenaSettled = { label: 'Standing', picture: 'dojo' };
+  checks.push('Explicit snapshots use classic lesson illustrations. A mutual defense keeps the standing animation in Academy.');
   await desktop.close();
+  stillRequests.length = 0;
 
   // ---- Phones ----
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
     const phone = await open({ viewport, isMobile: true, hasTouch: true }, PLAYER);
-    await page.goto(`${base}/?studies=off`);
+    await page.goto(`${base}/?engine=snapshot`);
     await nav('Training');
     await technique('Guillotine choke');
     stage = await settled('main', 'classic');
@@ -639,8 +649,8 @@ async function stillHeldBack(base) {
     await phone.close();
   }
   checks.push('At 390 and 320 pixels the classic picture fills the width and nothing scrolls sideways.');
-  assert.deepEqual(stillRequests, [], 'no still layer is downloaded while the still is held back');
-  checks.push('No still file is requested anywhere while the still is held back.');
+  assert.deepEqual(stillRequests, [], 'phone illustrations do not download standing layers');
+  checks.push('Classic illustrations request no standing layers on desktop or phone.');
 }
 
 try {

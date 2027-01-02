@@ -93,20 +93,15 @@ test('a still replaces the classic picture only where it is at least as exact', 
   assert.equal(choose(null), null);
 });
 
-test('the personalized standing scene uses the revised native stance and verified dojo wardrobe passes', () => {
-  // The five wardrobe passes pin both athletes to the same frame of the reviewed Unreal sequence.
-  // To hold a still back again, list it in HELD_UNREAL_POSITION_STILLS and change this test with it.
-  assert.deepEqual(HELD_UNREAL_POSITION_STILLS, []);
-  assert.throws(() => { HELD_UNREAL_POSITION_STILLS.push('standing'); }, TypeError);
+test('the standing source frame is available for wardrobe composition but never a visible position picture', () => {
+  assert.ok(HELD_UNREAL_POSITION_STILLS.includes('standing'));
+  assert.throws(() => { HELD_UNREAL_POSITION_STILLS.pop(); }, TypeError);
   const standing = findUnrealPositionStill('standing');
-  // The rule as players get it: the exact stance, and a general reference for setups neither picture shows.
-  assert.deepEqual(chooseUnrealPositionStill(snapshotOf('standing')), { still: standing, exact: true });
-  for (const position of ['rear-clinch', 'standing-headlock']) assert.deepEqual(chooseUnrealPositionStill(snapshotOf(position)), { still: standing, exact: false }, position);
-  assert.equal(chooseUnrealPositionStill(snapshotOf('clinch')), null);
+  for (const position of ['standing', 'clinch', 'rear-clinch', 'rear-clinch-defending', 'standing-headlock', 'standing-headlock-top']) {
+    assert.equal(chooseUnrealPositionStill(snapshotOf(position)), null, position);
+  }
   assert.equal(chooseUnrealPositionStill(null), null);
-  // Holding a still back still works.
-  assert.equal(chooseUnrealPositionStill(snapshotOf('standing'), ['standing']), null);
-  // The same native sequence supplies the personalized still and the side-view stance loop.
+  // The side-view stance loop still uses the original registered clothing layers.
   assert.deepEqual([standing.sourceClip, standing.sourceFrame, standing.sourceSequence], [
     'standing_stance/fighter-side.mp4', 0, '/Game/StandingPortrait_20261206_v4a/LS_StandingReference',
   ]);
@@ -140,18 +135,18 @@ test('each layer takes its own athlete\'s color, and only a safe color', () => {
 
 test('the snapshot stage asks the selection rule for Unreal-look players and keeps the classic picture as the fallback', () => {
   const stage = repoFile('src/components/GrapplingSnapshotStage.jsx').toString('utf8');
-  assert.match(stage, /const unreal = unrealStills && !mixedStanding && usesUnrealAthlete\(fighter\) \? chooseUnrealPositionStill\(snapshot\) : null;/);
-  assert.match(stage, /composedStanding\s*\? drawNeutral\('side', JSON\.parse\(castKey\)\)/);
+  assert.match(stage, /const unreal = unrealStills && usesUnrealAthlete\(fighter\) \? chooseUnrealPositionStill\(snapshot\) : null;/);
+  assert.doesNotMatch(stage, /drawNeutral|standingCast|Your fighters · standing stance/, 'customized fighters must not bypass the still selector');
   // The Lab describes a grip exchange for Standing, which the classic picture shows and the still does not.
   assert.match(repoFile('src/components/GrapplingPositionLab.jsx').toString('utf8'), /<GrapplingSnapshotStage [^>]*unrealStills=\{false\} \/>/);
-  assert.match(stage, /const showStill = !composedStanding && Boolean\(unreal\) && stillStatus !== 'error';/);
+  assert.match(stage, /const showStill = Boolean\(unreal\) && stillStatus !== 'error';/);
   assert.match(stage, /if \(showStill\) return undefined;/, 'the classic picture is not rendered behind a still');
   assert.match(stage, /\{showStill\s*\? <UnrealPositionStill still=\{unreal\.still\}[^>]*lead=\{lead\} other=\{other\} leadBelt=\{leadBelt\} otherBelt=\{otherBelt\}[^>]*\/>\s*: <canvas /);
   const component = repoFile('src/components/UnrealPositionStill.jsx').toString('utf8');
   assert.match(component, /if \(!complete\) loads\.delete\(key\);/, 'a failed load is tried again next time');
   // The heads the two athletes chose are part of the picture: the stage waits for their files with the layers,
   // and a head that cannot load is an error like a missing layer (the classic picture stands in).
-  assert.match(stage, /const stillStatus = useUnrealPositionStill\(composedStanding \? null : unreal\?\.still \?\? null, lead, other\);/);
+  assert.match(stage, /const stillStatus = useUnrealPositionStill\(unreal\?\.still \?\? null, lead, other\);/);
   assert.match(component, /const overlays = \[\.\.\.heads\.heads, \.\.\.heads\.hairs, \.\.\.eyes\]\.map\(\(part\) => part\.url\);/);
   assert.match(component, /return \[heads\.base, heads\.otherBase, \.\.\.overlays, \.\.\.layers, \.\.\.fit\.flatMap\(patch => \[patch\.url, patch\.waistUrl\]\)\]\.filter\(Boolean\);/);
   // an athlete with another face has a jacket layer of its own: loaded and painted in the published one's place
