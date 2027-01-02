@@ -15,7 +15,7 @@ const points = value => `${number(value)} ${Math.abs(value) === 1 ? 'point' : 'p
 
 // The service only supplies a name where the player chose to share it.
 // Keep the fighter visible because one account can hold several places.
-function displayStanding(row) {
+export function displayStanding(row) {
   const fighter = row.character || 'No fighter selected';
   const isEmail = row.name?.includes('@');
   const limit = isEmail ? 10 : leaderboardUsernameLimit;
@@ -307,7 +307,7 @@ export function useStandings({ token, syncStatus, version, enabled = true }, onU
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(true);
   const [request, setRequest] = useState(0);
-  const refresh = () => setRequest(value => value + 1);
+  const refresh = useCallback(() => setRequest(value => value + 1), []);
 
   useEffect(() => {
     if (!enabled) return;

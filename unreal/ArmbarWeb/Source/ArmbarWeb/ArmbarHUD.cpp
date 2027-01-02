@@ -13,7 +13,7 @@ void AArmbarHUD::DrawHUD()
     Super::DrawHUD();
     if (!Canvas || !PlayerOwner || Canvas->SizeX <= 0 || Canvas->SizeY <= 0) return;
     const auto* Stage = Cast<AArmbarStage>(PlayerOwner->GetPawn());
-    if (!Stage) return;
+    if (!Stage || Stage->bLobby) return;
 
     const double Now = FPlatformTime::Seconds();
     if (WindowStarted == 0) WindowStarted = Now;

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, Clock3, Flag, LogIn, Maximize2, Minimize2, RefreshCw, Swords, Trophy, UsersRound } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronRight, Clock3, Flag, Gamepad2, LogIn, Maximize2, Minimize2, RefreshCw, Swords, Trophy, UsersRound } from 'lucide-react';
 import { allMoves, beltLabels } from '../data/curriculum.js';
 import { formatWinRate } from '../matchRecord.js';
 import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
@@ -16,6 +16,7 @@ import { TechniqueStep } from './TechniqueText.js';
 import GrapplingSnapshotStage from './GrapplingSnapshotStage.jsx';
 import GrapplingStage from './GrapplingStage.jsx';
 import UnrealAthlete from './UnrealAthlete.jsx';
+import InteractiveLobby from './InteractiveLobby.jsx';
 import './Tournament.css';
 
 const signedPoints = new Intl.NumberFormat('en-US', { signDisplay: 'exceptZero' }).format;
@@ -48,7 +49,7 @@ function TournamentRecord({ wins, losses }) {
   );
 }
 
-function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
+function Lobby({ account, fighter, beltStatus, tournament, onLogin, explore }) {
   const { data, busy, run, refresh, seconds, points } = tournament;
   const players = data?.lobby ?? [];
   const mine = players.find(player => player.seat === data.seat);
@@ -63,9 +64,9 @@ function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
     : 'Join an open match, or open your own for anyone in the lobby to join.';
 
   return (
-    <section className="tournament-lobby" aria-labelledby="tournament-title">
+    <section className="tournament-lobby" aria-labelledby={explore ? 'tournament-title' : 'tournament-roster-title'}>
       <div className="tournament-intro panel">
-        <div className="tournament-banner">
+        {explore && <div className="tournament-banner">
           <div className="tournament-athlete" aria-hidden="true">
             <UnrealAthlete fighter={fighter} belt={beltStatus.belt} stripes={beltStatus.stripes} handsOnHips transparent />
           </div>
@@ -75,7 +76,7 @@ function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
             <bdi>{fighter.name}</bdi>
             <small>{beltLabels[beltStatus.belt]}{beltStatus.stripes > 0 && ` · ${beltStatus.stripes} ${beltStatus.stripes === 1 ? 'stripe' : 'stripes'}`}</small>
           </div>
-        </div>
+        </div>}
         <div className="tournament-entry">
           <p role="status">{tip}</p>
           <div className="tournament-entry-buttons">
@@ -105,6 +106,11 @@ function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
             <RefreshCw size={17} />
           </button>}
         </div>
+        {explore && <button type="button" className="walk-in" aria-label="Interactive lobby" onClick={explore}>
+          <Gamepad2 size={28} aria-hidden="true" />
+          <span>Interactive lobby<small>Explore the hall with your fighter</small></span>
+          <ChevronRight size={23} aria-hidden="true" />
+        </button>}
         {!loggedIn ? <div className="tournament-empty">
           <Swords size={34} aria-hidden="true" />
           <h3>Challenge a live opponent</h3>
@@ -147,7 +153,7 @@ function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
         </ul>
       </section>
 
-      <section className="panel tournament-rules" aria-label="Match rules">
+      {explore && <section className="panel tournament-rules" aria-label="Match rules">
         <div><Clock3 size={19} aria-hidden="true" /><h3>{seconds}s per exchange</h3>
           <p>Both players share the same timer. Position moves submit immediately. Defend Position can hold your spot, but a fourth attempt in a row loses the exchange.</p></div>
         <div><Swords size={19} aria-hidden="true" /><h3>Up to 10 exchanges</h3>
@@ -155,7 +161,7 @@ function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
         <div><Trophy size={19} aria-hidden="true" /><h3>Match results</h3>
           <p>If you forfeit or leave an active match for more than two minutes, the match counts as a loss and you lose {points.loss.toLocaleString('en-US')} points.
             The player who stays earns all {points.win.toLocaleString('en-US')} points for the win. Draws earn no points.</p></div>
-      </section>
+      </section>}
     </section>
   );
 }
@@ -433,11 +439,29 @@ function Match({ match, tournament }) {
 export default function Tournament(props) {
   const { data, error, refresh } = props.tournament;
   const match = data?.match;
+  const [walking, setWalking] = useState(() => location.pathname === '/lobby/');
+  function leaveHall() {
+    if (location.pathname === '/lobby/') history.replaceState(history.state, '', '/#tournament');
+    setWalking(false);
+  }
+  useEffect(() => {
+    if (match && walking) leaveHall();
+  }, [match, walking]);
+  if (walking && !match) return (
+    <InteractiveLobby fighter={props.fighter} rank={props.beltStatus} onBack={leaveHall} account={props.account}
+      canNavigate={!props.tournament.busy && (!props.account.token || Boolean(data && !error))}
+      online={data?.lobby.length} waiting={data?.lobby.some(row => row.seat === data.seat && row.status === 'open')}>
+      {error && <div className="tournament-error" role="alert">{error}
+        <button type="button" className="ghost-button" onClick={() => refresh()}>Retry</button>
+      </div>}
+      <Lobby {...props} onLogin={() => { leaveHall(); requestAnimationFrame(props.onLogin); }} />
+    </InteractiveLobby>
+  );
   return <>
     {error && <div className="tournament-error" role="alert">
       <span>{error}</span>
       <button type="button" className="ghost-button" onClick={() => refresh()}>Retry</button>
     </div>}
-    {match ? <Match key={match.id} match={match} tournament={props.tournament} /> : <Lobby {...props} />}
+    {match ? <Match key={match.id} match={match} tournament={props.tournament} /> : <Lobby {...props} explore={() => setWalking(true)} />}
   </>;
 }

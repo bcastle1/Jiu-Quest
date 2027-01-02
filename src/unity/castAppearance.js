@@ -2,7 +2,7 @@ import { animationMediaUrl } from '../unreal/animationCast.js';
 
 const script = '/jiuquest-cast-worker.js';
 let takeover;
-const owns = worker => worker && new URL(worker.scriptURL).pathname === script;
+const owns = worker => worker && [script, '/lobby/isolate.js'].includes(new URL(worker.scriptURL).pathname);
 
 async function controlCastRequests() {
   const services = navigator.serviceWorker;

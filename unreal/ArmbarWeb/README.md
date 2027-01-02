@@ -2,6 +2,14 @@
 
 Unreal Engine 5.9 and the inline Three.js player share the same paired techniques, each recorded at 24 fps. The mounted armbar runs for 321 frames.
 
+## Tournament hall
+
+The **Interactive lobby** button on Tournament opens a WebGL hall. On a compatible browser, **Launch Unreal 5.9** starts the separately packaged Wasm renderer. Both use the selected fighter, character animation, room and camera in `src/unreal/lobby*.js`. The isolated page hosts the engine on the same origin. Only the parent page uses the account service. Sign-in uses the existing tournament lobby and the wall display reads public leaderboard data while in view.
+
+To refresh the browser package after a native change, run `Tools/build_lobby.ps1 -EngineRoot <UE_5.9> -EmsdkRoot <emsdk> -BuildDirectory <new-local-directory>` with Emscripten 6.0.10 and the Wasm platform installed. The script creates a project with no playback takes and stages only its web output in `public/lobby/engine`. Keep debug symbols and the rest of the archive out of Git. The lobby uses the reviewed cache worker and 5.9 helpers from the technique player at staging time.
+
+Run `node --test tests/lobbyWalk.test.js tests/tournament.test.js tests/leaderboard.test.js` at the repository root. Run `node tools/test_interactive_lobby.mjs --screenshots` for the desktop and phone layouts. Add `--unreal` for Edge with hardware WebGPU. The browser checks isolate all account writes with fixtures. Inspect the wall display and the laptop at the counter in both renderers.
+
 ## Register a technique
 
 Add one entry to [Tools/rotoedge.json](Tools/rotoedge.json) before importing a delivery. Key it by the exact curriculum ID. Set `folder` to the delivery folder without its version suffix, `performer` to the active character number (1 or 2) and `title` to the viewer title. The mounted Straight Arm Lock keeps its separate import.
