@@ -1,4 +1,4 @@
-import { BELTS } from '../data/curriculum.js';
+import { BELTS, positionLabels } from '../data/curriculum.js';
 import { canExecuteArenaMove, getPositionForSide, isStandUpCounter, resolveArenaOutcome, startsFrom } from './outcome.js';
 
 // A player can reach a position before learning any of its follow-ups.
@@ -9,6 +9,9 @@ function action(id, name, starts, category, endsIn) {
     type: 'position', good: starts, poor: [], weight: 88, isSubmission: category === 'submission',
   };
 }
+
+// A null destination holds the exact position and controller for either side.
+export const defendPosition = action('defend', 'Defend Position', Object.keys(positionLabels), 'defense', null);
 
 const pass = action('pass', 'Pass to Side Control', ['guard-top', 'open-guard-top', 'half-guard-top', 'guard-side-top'], 'pass', 'side-top');
 const openGuardPass = {
@@ -147,6 +150,8 @@ export function arenaRoutes(current, side, arenaMoves, {
       if (startsFrom(move, from)) append(move, null);
     }
   }
+  // Never displace a fallback or open a match with only a hold available.
+  if (current.active && routes.length) append(defendPosition, null);
   return routes;
 }
 

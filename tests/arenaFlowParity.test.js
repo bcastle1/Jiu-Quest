@@ -137,6 +137,14 @@ for (const [name, availability] of Object.entries(configurations)) {
             if (rival.threat) assert.equal(rival.threat.id, move.id);
             const draw = drawFor(current, move, arenaMoves, replies, index);
             const after = play(current, move, reply, unlocked, arenaMoves, draw, true);
+            if (move.id === 'arena-defend' && reply.id === 'arena-defend') {
+              for (const held of [after, play(current, move, reply, unlocked, arenaMoves, draw, false)]) {
+                assert.equal(held.result.outcome, 'tie');
+                assert.deepEqual(held.result.start, held.result.end);
+                assert.equal(held.round, current.round + 1);
+              }
+              continue;
+            }
             if (player.threat && player.threat.id !== reply.id) {
               assert.equal(after.result.playerScore.total, 0);
               assert.equal(after.result.actorIsPlayer, false);

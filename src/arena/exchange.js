@@ -1,6 +1,6 @@
 import { canExecuteArenaMove, createArenaState, getArenaPositionLabel, getPositionForSide, isStandUpCounter, moveAtStart, normalizeArenaState } from './outcome.js';
 import { exchangePoses } from './continuity.js';
-import { arenaRoutes } from './positionActions.js';
+import { arenaRoutes, defendPosition } from './positionActions.js';
 import { nextArenaStreak, repeatLimitReached } from './attempts.js';
 import { matchPoints, submissionSpeedLimits, trainingPoints } from './bonuses.js';
 import { describeSubmission, fighterSlot, matchNames, namedResult, opponentSlot } from './matchText.js';
@@ -60,7 +60,9 @@ function chooseReply(current, move, arenaMoves, settings, roll) {
   const weights = replies.map(({ move: reply }) => {
     const fit = positionBonus(reply, position, move) * settings.algorithm.scenarioBonus;
     const counter = canExecuteArenaMove(reply, current, 'opponent') ? 1 : 2;
-    return Math.max(1, reply.weight * categoryWeight(reply, settings) + fit) * counter;
+    // Favor active replies over stalling, without weakening a defense once chosen.
+    const preference = reply === defendPosition ? 0.1 : counter;
+    return Math.max(1, reply.weight * categoryWeight(reply, settings) + fit) * preference;
   });
   let draw = roll * weights.reduce((sum, weight) => sum + weight, 0);
   return replies.find((_, index) => (draw -= weights[index]) < 0) ?? replies.at(-1) ?? null;
@@ -152,6 +154,15 @@ export function tieWinner(move, reply) {
   return playerDefends === defensive(reply) ? null : playerDefends;
 }
 
+// Both modes separate a conceded exchange from a successful technique.
+// A missed turn, failed roll or ineligible counter still cannot land.
+export function defenseDecision(moves, scores) {
+  const defending = moves.map(move => move?.id === defendPosition.id);
+  const forfeits = defending.map((hold, side) => hold && scores[side].repeatLimit === true);
+  const concededTo = forfeits[0] === forfeits[1] ? null : forfeits[0] ? 1 : 0;
+  return { forfeits, concededTo, mutualHold: defending.every(Boolean) && concededTo === null };
+}
+
 // Draws are supplied before the React update so a replay resolves identically.
 export function settleExchange(current, { fighter, belt, settings, arenaMoves, unlockedMoves, draw, variance, chanceRoll, timestamp, submittedAt, action }) {
   if (!current.active || current.phase !== (action ? 'selecting' : 'ordering')) return current;
@@ -171,21 +182,26 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   // use their own roll, and a counter without its required threat cannot tie.
   const playerRate = Math.round(playerScore.total);
   const npcRate = Math.round(npcScore.total);
+  const { forfeits: [playerForfeit, npcForfeit], mutualHold, concededTo } =
+    defenseDecision([move, npcMove], [playerScore, npcScore]);
   const tied = move.successChance == null && playerScore.eligible && npcScore.eligible && playerRate === npcRate;
-  let playerWins = tied ? tieWinner(move, npcMove)
+  let moveWins = tied ? tieWinner(move, npcMove)
     : playerScore.eligible && (move.successChance != null ? chanceRoll < move.successChance : playerRate > npcRate);
-  // A failed counter or guard-break roll cannot give a blocked reply a win.
-  if (playerWins === false && npcScore.repeatLimit) playerWins = null;
+  if (mutualHold || (moveWins === false && npcScore.repeatLimit)) moveWins = null;
+  const playerWins = concededTo === null ? moveWins : concededTo === 0;
   const start = normalizeArenaState(current);
   const { end: next, move: winnerMove, headlineParts, finished, startedFrom, defense, strikesLanded, knockdown } =
-    resolveTechniques(current, { start, choice, replyRoute, playerWins, playerScore, npcScore });
-  const feedback = playerScore.repeatLimit ? 'Repeat limit reached. Try a different move first. '
+    resolveTechniques(current, { start, choice, replyRoute, playerWins: moveWins, playerScore, npcScore });
+  const feedback = playerForfeit && npcForfeit ? 'Both fighters exceeded the defense limit. '
+    : playerForfeit ? 'You defended more than three times in a row and lost the exchange. '
+    : playerScore.repeatLimit ? 'Repeat limit reached. Try a different move first. '
     : playerScore.eligible ? '' : `${move.name} needed a different attack. `;
   const reply = npcMove?.name ?? 'resistance';
   const lineParts = move.successChance != null
-    ? [`${feedback}${move.name} · ${playerRate}% chance · ${playerWins ? 'Succeeded' : 'Failed'} against ${reply}${npcScore.repeatLimit ? ' 0%' : ''}.`]
+    ? [`${feedback}${move.name} · ${playerRate}% chance · ${moveWins ? 'Succeeded' : 'Failed'} against ${reply}${npcScore.repeatLimit ? ' 0%' : ''}.`]
     : [feedback, fighterSlot, ` · ${move.name} ${playerRate}% vs. `, opponentSlot, ` · ${reply} ${npcRate}%.`];
-  if (npcScore.repeatLimit) lineParts.push(' ', opponentSlot, ' reached the repeat limit.');
+  if (npcForfeit && !playerForfeit) lineParts.push(' ', opponentSlot, ' exceeded the defense limit and lost the exchange.');
+  else if (npcScore.repeatLimit && !npcForfeit) lineParts.push(' ', opponentSlot, ' reached the repeat limit.');
   if (tied && playerWins !== null) lineParts.push(' Defense wins the tie.');
   if (playerScore.takedownBonus || npcScore.takedownBonus) lineParts.push(' Takedown vs. strike +50% (max 100%).');
   const submission = describeSubmission(playerScore);
@@ -225,10 +241,12 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
 function resolveTechniques(current, { start, choice, replyRoute, playerWins, playerScore, npcScore }) {
   const strikesLanded = { fighter: 0, opponent: 0, ...current.strikesLanded };
   if (playerWins === null) {
+    const held = choice.move === defendPosition && replyRoute?.move === defendPosition;
     return {
       move: null, startedFrom: null, defense: null, finished: false, end: start,
       strikesLanded, knockdown: false,
-      headlineParts: [npcScore.repeatLimit ? 'Both moves failed. Both fighters hold position.' : 'Exchange tied. Both fighters hold position.'],
+      headlineParts: [held ? 'Both fighters defend. Position unchanged.'
+        : npcScore.repeatLimit ? 'Both moves failed. Both fighters hold position.' : 'Exchange tied. Both fighters hold position.'],
     };
   }
   const move = choice.move;
@@ -270,6 +288,7 @@ function resolveTechniques(current, { start, choice, replyRoute, playerWins, pla
   const techniqueName = winnerMove?.name ?? null;
   const headlineParts = finished ? [actorSlot, ` wins by submission with ${techniqueName}`]
     : defended ? [otherSlot, ` defends ${attack.name}. No tap.`]
+    : winnerMove === defendPosition ? [actorSlot, ' defends and holds position']
     : winnerMove?.id === 'arena-break-guard' ? [actorSlot, ' breaks guard and stands up. ', otherSlot, ' stays seated.']
     : winnerMove?.id === 'arena-stand-up' ? [actorSlot, ' stands back up']
     : isStandUpCounter(winnerMove, getPositionForSide(current, actor), stopped)

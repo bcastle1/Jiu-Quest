@@ -209,6 +209,80 @@ test('the server compares speed, counter eligibility, repeat limits, knockdowns 
   assert.equal(resolveRound(match(punch, punch, { round: 10, state: { scores: [3,4] } })).winner, 1);
 });
 
+test('Defend Position is immediate for either player and preserves both roles and strike counts', async () => {
+  for (const side of [0, 1]) {
+    const state = { arena: createArenaState('mount-bottom'), strikes: [2, 1] };
+    const game = match(null, null, { side, round: 2, state });
+    const send = api(() => status(game));
+    const { options } = (await send()).body.match;
+    assert.equal(options.find(move => move.id === 'arena-defend')?.type, 'position');
+    const submit = { operation: 'submit', matchId: id, round: 2, moveId: 'arena-defend' };
+    assert.equal((await send({ ...submit, order: [0] })).status, 400);
+    assert.equal((await send({ ...submit, order: [] })).status, 200);
+    game.moves[side] = attempt('arena-defend');
+    const held = resolveRound(game);
+    assert.equal(held.result.winner, side);
+    assert.equal(held.result.moveId, 'arena-defend');
+    assert.deepEqual(held.state.arena, state.arena);
+    assert.deepEqual(held.state.strikes, state.strikes);
+    assert.equal(held.winner, null);
+  }
+});
+
+test('three mutual defenses tie, the fourth concedes to a different move, and switching resets the streak', async () => {
+  const defend = attempt('arena-defend');
+  let state = {};
+  for (let round = 1; round <= 3; round++) {
+    const held = resolveRound(match(defend, defend, { round, state }));
+    assert.equal(held.result.winner, null);
+    assert.equal(held.result.defenseLimit, false);
+    assert.deepEqual(held.state.scores, [0, 0]);
+    assert.deepEqual(held.state.streaks.map(streak => streak.count), [round, round]);
+    state = held.state;
+  }
+  const both = resolveRound(match(defend, defend, { round: 4, state }));
+  assert.equal(both.result.winner, null);
+  assert.equal(both.result.defenseLimit, true);
+  assert.deepEqual(both.state.scores, [0, 0]);
+  for (const side of [0, 1]) {
+    const moves = [defend, defend];
+    moves[side] = attempt('hip-toss');
+    const fourth = resolveRound(match(...moves, { round: 4, state }));
+    assert.equal(fourth.result.winner, side);
+    assert.equal(fourth.result.moveId, 'hip-toss');
+    assert.equal(fourth.state.arena.position, side === 0 ? 'side-top' : 'side-bottom');
+    assert.equal(fourth.winner, null);
+    const next = match(null, null, { ...fourth, round: 5, side: 1 - side });
+    const { body } = await api(() => status(next))();
+    assert.equal(body.match.result.defenseLimit, true);
+    assert.equal(body.match.result.win, false);
+    assert.equal(body.match.result.yourRate, 0);
+    const fifth = resolveRound({ ...next, moves: [defend, defend] });
+    assert.equal(fifth.result.winner, side);
+    assert.equal(fifth.state.streaks[side].count, 1);
+    assert.deepEqual(fifth.state.arena, fourth.state.arena);
+  }
+});
+
+test('a fourth defense loses even if the other side misses or cannot execute its move', () => {
+  for (const side of [0, 1]) {
+    const streaks = [null, null];
+    streaks[side] = { moveId: 'arena-defend', count: 3 };
+    for (const reply of [null, attempt('haymaker-defense'), attempt('arena-break-guard')]) {
+      const arena = reply?.moveId === 'arena-break-guard'
+        ? createArenaState(side === 0 ? 'guard-bottom' : 'guard-top') : createArenaState();
+      const moves = [reply, reply];
+      moves[side] = attempt('arena-defend');
+      const fourth = resolveRound(match(...moves, { round: 4, state: { arena, streaks } }));
+      assert.equal(fourth.result.winner, 1 - side);
+      assert.equal(fourth.state.scores[1 - side], 1);
+      assert.equal(fourth.winner, null);
+      if (!fourth.result.moveId) assert.deepEqual(fourth.state.arena, arena);
+      else assert.equal(fourth.result.moveId, 'arena-break-guard');
+    }
+  }
+});
+
 test('one timeout can be recovered and two consecutive misses stop a match without awards', async () => {
   const game = match(attempt('basic-punch'), null);
   const resolved = [];

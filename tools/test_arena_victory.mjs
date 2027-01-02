@@ -69,6 +69,8 @@ async function run(mobile, playerWins, reduced = false) {
   } });
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
+  // Keep the scripted throw and submission ahead of the optional hold.
+  await page.evaluate(() => { Math.random = () => 0.05; });
   const click = button => mobile ? button.tap() : button.click();
   const press = name => click(page.getByRole('button', { name, exact: true }));
   const picture = page.getByRole('group', { name: 'Match picture' });

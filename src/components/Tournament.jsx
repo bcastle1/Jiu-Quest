@@ -4,7 +4,8 @@ import { allMoves, beltLabels } from '../data/curriculum.js';
 import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from '../arena/outcome.js';
 import { exchangePoses } from '../arena/continuity.js';
-import { repeatLimitReached } from '../arena/attempts.js';
+import { consecutiveAttempts, repeatLimitReached } from '../arena/attempts.js';
+import { defendPosition } from '../arena/positionActions.js';
 import { resolveArenaClipPlayback } from '../unreal/techniqueIds.js';
 import { arenaStrikeClip, usesIllustrations } from '../unreal/gameplayClips.js';
 import { AthleteScore } from './CombatArenaView.jsx';
@@ -118,7 +119,7 @@ function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
 
       <section className="panel tournament-rules" aria-label="Match rules">
         <div><Clock3 size={19} aria-hidden="true" /><h3>{seconds}s per exchange</h3>
-          <p>Both players choose and submit before the same timer runs out. Position changes submit immediately.</p></div>
+          <p>Both players share the same timer. Position moves submit immediately. Defend Position can hold your spot, but a fourth attempt in a row loses the exchange.</p></div>
         <div><Swords size={19} aria-hidden="true" /><h3>Up to 10 exchanges</h3>
           <p>Win by submission or win more exchanges after 10. Missing two turns in a row ends the match without points.</p></div>
         <div><Trophy size={19} aria-hidden="true" /><h3>Match results</h3>
@@ -191,11 +192,15 @@ function Techniques({ match, choose, busy }) {
           {!options.length && <p className="arena-help">No techniques available from this position.</p>}
           {rotoEdgeFirst(options).map(move => {
             const repeated = repeatLimitReached(streak, move.id);
+            const defending = move.id === defendPosition.id;
             return (
               <button key={move.id} type="button" data-move-id={move.id} data-category={move.category}
                 disabled={busy} onClick={() => choose(move)}>
                 <span>{move.name}</span>
-                {repeated ? <small className="arena-repeat-warning">0% after three in a row. Choose another move.</small>
+                {repeated ? <small className="arena-repeat-warning">{defending
+                  ? '3/3 in a row. Defending again automatically loses this exchange.'
+                  : '0% after three in a row. Choose another move.'}</small>
+                  : defending ? <small>Immediate · {consecutiveAttempts(streak, move.id)}/3 in a row</small>
                   : <small>{move.isSubmission ? 'Submission' : move.category} · {move.type === 'position' ? 'Immediate' : `${move.steps.length} steps`}</small>}
               </button>
             );
@@ -290,6 +295,12 @@ function MatchReport({ match, phase, busy, run }) {
       {result && !endedEarly && (finished || phase === 'result') && (
         <div className="tournament-recap">
           <h3>Exchange {result.round}</h3>
+          {result.defenseLimit && <p>{result.win === null
+            ? 'Both players defended more than three times in a row. Neither wins the exchange.'
+            : `${result.win ? 'Your opponent' : 'You'} defended more than three times in a row and automatically lost this exchange.`}</p>}
+          {result.moveId === defendPosition.id && !result.defenseLimit && (
+            <p>{result.win ? 'You held your position.' : 'Your opponent held position.'}</p>
+          )}
           <dl>
             <div><dt>You</dt><dd>{result.yourMove || 'No move'} <strong>{result.yourRate}%</strong></dd></div>
             <div><dt><bdi>{opponent.name}</bdi></dt><dd>{result.opponentMove || 'No move'} <strong>{result.opponentRate}%</strong></dd></div>

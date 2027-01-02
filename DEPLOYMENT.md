@@ -102,6 +102,10 @@ The settings endpoint stores the roster with a separate `rivalVersion`. An authe
 
 ## Defensive position changes
 
+**Defend Position** is a one-tap choice in Academy and Tournament. A success keeps the position, roles and strike counts for the next exchange. The usual defensive scoring applies. When both fighters defend, the exchange is tied unless only one has exceeded the limit.
+
+Each fighter gets three consecutive attempts, including misses. Attempt four and further consecutive attempts concede the exchange. Playing a different move resets the count. The optional three-step **Protect Your Position** shares this count. Academy rivals can also defend. Run `node tools/test_arena_defend.mjs` for desktop and phone checks. Deploy the standard settings package for Tournament and the Pages build for Academy and the player controls.
+
 Rear Takedown and Standing Headlock Defense can start from standing. Headlock Escape 2 is available underneath side control. All three lead to top mount on success. From top mount, Lion Killer or Rear Naked Choke can finish the match. Each technique retains its original Training setup, film, five-rep unlock and Admin availability switch.
 
 Every new Academy match begins with both fighters standing. **START**, **Restart match** and **Open Academy** use the same opening. **Open Academy** resumes an active match in its current position. Saved fighting stances still apply. A fighter who has only unlocked ground techniques can use **Drag to Guard** to try to reach the ground in the first exchange.

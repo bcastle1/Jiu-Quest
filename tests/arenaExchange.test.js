@@ -6,7 +6,7 @@ import { createFighter, defaultAdminSettings as settings, withMatchResult } from
 import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
 import { exchangeCall, moveCall } from '../src/arena/matchCalls.js';
 import { matchIntroduction, presentCombat } from '../src/arena/matchText.js';
-import { npcResponses, playerOptions } from '../src/arena/positionActions.js';
+import { defendPosition, npcResponses, playerOptions } from '../src/arena/positionActions.js';
 import { scoreMove, scoreNpc, settleExchange } from '../src/arena/exchange.js';
 import { applyArenaSettings } from '../src/arena/liveMatch.js';
 import { resolveArenaClipPlayback } from '../src/unreal/techniqueIds.js';
@@ -27,6 +27,87 @@ const continueWithBasic = (current, id, options) => {
   assert.equal(action.steps, undefined);
   return settleExchange({ ...current, phase: 'selecting' }, { ...turn, ...options, action });
 };
+
+test('Defend Position works for either athlete in every role without advancing or replacing a fallback', () => {
+  for (const position of Object.keys(positionLabels)) {
+    const current = { ...start(position), round: 2, strikesLanded: { fighter: 2, opponent: 1 } };
+    const choices = playerOptions(current, [], []);
+    assert.ok(choices.includes(defendPosition));
+    const advance = choices.find(move => move !== defendPosition);
+    assert.ok(advance);
+    for (const playerWins of [true, false]) {
+      const action = playerWins ? defendPosition : advance;
+      const after = settleExchange({ ...current, npc: { ...npc, difficulty: playerWins ? 1 : 100 } },
+        { ...turn, arenaMoves: [], unlockedMoves: [], action, draw: playerWins ? 0 : 0.999 });
+      assert.equal(after.result.playerWins, playerWins, position);
+      assert.equal(after.result.move, defendPosition);
+      assert.deepEqual(after.result.start, after.result.end);
+      assert.equal(after.result.endPose, after.result.openingPose);
+      assert.deepEqual(after.strikesLanded, current.strikesLanded);
+      assert.equal(after.result.animationSucceeded, false);
+      assert.equal(after.round, 3);
+      assert.equal(after.phase, 'result');
+      assert.match(after.result.headline, /holds position/);
+    }
+  }
+});
+
+test('defense attempts count through misses and role changes, lose on the fourth, and reset with a new move', () => {
+  const punch = byId('basic-punch');
+  const options = { ...turn, arenaMoves: [punch], unlockedMoves: [punch] };
+  const defend = (current, difficulty) => settleExchange({
+    ...current, phase: 'selecting', npc: { ...npc, difficulty },
+  }, { ...options, action: defendPosition });
+  let match = start('standing');
+  for (const count of [1, 2, 3]) {
+    match = defend(match, count === 2 ? 100 : 1);
+    assert.equal(match.result.playerWins, count !== 2);
+    assert.deepEqual(match.arenaStreak, { moveId: defendPosition.id, count });
+  }
+  // Even a fourth punch cannot rescue the defender, or land another strike.
+  const fourth = defend(match, 1);
+  assert.equal(fourth.result.playerWins, false);
+  assert.equal(fourth.result.playerScore.total, 0);
+  assert.equal(fourth.result.move, null);
+  assert.equal(fourth.npcExchanges, match.npcExchanges + 1);
+  assert.deepEqual(fourth.strikesLanded, match.strikesLanded);
+  assert.match(fourth.result.line, /lost the exchange/);
+  const changed = submit(fourth, punch, options);
+  assert.equal(defend(changed, 1).arenaStreak.count, 1);
+  const guard = { ...match, ...createArenaState('guard-top') };
+  const swept = defend(guard, 1);
+  assert.equal(swept.result.playerWins, false);
+  assert.equal(swept.position, 'guard-bottom');
+  assert.equal(defend(swept, 1).result.playerWins, false);
+});
+
+test('a fourth rival defense costs the exchange but cannot make a failed guard break succeed', () => {
+  const streak = { moveId: defendPosition.id, count: 3 };
+  const current = { ...start('guard-top'), round: 4, opponentStreak: streak };
+  const action = playerOptions(current, [], []).find(move => move.id === 'arena-break-guard');
+  const options = { ...turn, arenaMoves: [], unlockedMoves: [], draw: 0.999 };
+  const after = settleExchange(current, { ...options, action, chanceRoll: 0.9 });
+  assert.equal(after.result.opponentMoveId, defendPosition.id);
+  assert.equal(after.result.playerWins, true);
+  assert.equal(after.result.move, null);
+  assert.equal(after.position, current.position);
+  assert.match(after.result.line, /Failed.*lost the exchange/);
+  const both = settleExchange({ ...current, arenaStreak: streak }, { ...options, action: defendPosition });
+  assert.equal(both.result.playerWins, null);
+  assert.deepEqual([both.playerExchanges, both.npcExchanges], [0, 0]);
+  assert.equal(both.position, current.position);
+});
+
+test('the optional Protect Your Position lesson cannot reset immediate defense attempts', () => {
+  const lesson = byId('protect-position');
+  const options = { ...turn, arenaMoves: [byId('basic-punch'), lesson], unlockedMoves: [lesson] };
+  const before = { ...start('standing'), arenaStreak: { moveId: defendPosition.id, count: 2 } };
+  const third = submit(before, lesson, options);
+  assert.equal(third.arenaStreak.count, 3);
+  const fourth = settleExchange({ ...third, phase: 'selecting' }, { ...options, action: defendPosition });
+  assert.equal(fourth.result.playerWins, false);
+  assert.equal(fourth.result.playerScore.repeatLimit, true);
+});
 
 test('the fourth consecutive attempt fails even after a miss, until a different attempt settles', () => {
   const hold = byId('protect-position');
@@ -758,13 +839,13 @@ test('sitting defends the standing exchange and opens only the sweeps the player
   assert.ok(seated.result.playerScore.total > 90);
   assert.equal(seated.result.endPose.seated, true);
   const choices = unlocked => playerOptions(seated, unlocked, arenaMoves).map(m => m.id);
-  assert.deepEqual(choices([toss]), ['arena-sweep', 'arena-stand-up']);
-  assert.deepEqual(choices([toss, ankles]), [ankles.id, 'arena-stand-up']);
+  assert.deepEqual(choices([toss]), ['arena-sweep', 'arena-stand-up', 'arena-defend']);
+  assert.deepEqual(choices([toss, ankles]), [ankles.id, 'arena-stand-up', 'arena-defend']);
   const unlockedMoves = [toss, hook, ankles];
-  assert.deepEqual(choices(unlockedMoves), [hook.id, ankles.id, 'arena-stand-up']);
+  assert.deepEqual(choices(unlockedMoves), [hook.id, ankles.id, 'arena-stand-up', 'arena-defend']);
   const sweep = submit(seated, hook, { ...options, unlockedMoves });
   assert.equal(sweep.position, 'open-guard-top');
-  assert.deepEqual(playerOptions(sweep, unlockedMoves, arenaMoves).map(m => m.id), ['arena-pass', 'arena-yield-guard']);
+  assert.deepEqual(playerOptions(sweep, unlockedMoves, arenaMoves).map(m => m.id), ['arena-pass', 'arena-yield-guard', 'arena-defend']);
   assert.deepEqual(sweep.result.openingPose, seated.result.endPose);
   assert.equal(sweep.result.finished, false);
 });
@@ -777,7 +858,7 @@ test('a standing player can enter or pass seated guard even with a learned pass'
   const [pass, enter] = playerOptions(current, unlockedMoves, arenaMoves);
   assert.equal(pass.id, 'arena-pass');
   assert.equal(enter.id, 'arena-yield-guard');
-  assert.deepEqual(playerOptions(current, [drag], arenaMoves), [drag, pass, enter]);
+  assert.deepEqual(playerOptions(current, [drag], arenaMoves), [drag, pass, enter, defendPosition]);
   assert.deepEqual(playerOptions(current, [toss], [hook]), [], 'disabled lessons cannot start a new match');
   const play = (action, difficulty) => settleExchange({ ...current, npc: { ...npc, difficulty } },
     { ...turn, arenaMoves, unlockedMoves, action });
@@ -816,7 +897,7 @@ test('standing up uses normal transition scoring and reopens standing moves with
   assert.equal(stood.round, 3);
   assert.equal(stood.playerExchanges, 2);
   assert.equal(stood.greeting, false);
-  assert.deepEqual(playerOptions(stood, options.unlockedMoves, published).map(m => m.id), ['hip-toss', 'arena-sit-guard']);
+  assert.deepEqual(playerOptions(stood, options.unlockedMoves, published).map(m => m.id), ['hip-toss', 'arena-sit-guard', 'arena-defend']);
 });
 
 test('only the rise exposes the legs to enabled shots and a successful counter keeps the opponent on top', () => {
@@ -825,14 +906,14 @@ test('only the rise exposes the legs to enabled shots and a successful counter k
   const [sweep, action] = playerOptions(seated, [hook], [hook]);
   assert.equal(action.id, 'arena-stand-up');
   const responses = (attempt, moves) => npcResponses(seated, attempt, moves).map(m => m.id);
-  assert.deepEqual(responses(action, [byId('hip-toss')]), ['arena-pass']);
+  assert.deepEqual(responses(action, [byId('hip-toss')]), ['arena-pass', 'arena-defend']);
   for (const [id, end] of [['double-leg-takedown', 'side-bottom'], ['basic-tackle', 'guard-bottom']]) {
     const arenaMoves = [hook, byId(id)];
-    assert.deepEqual(responses(sweep, arenaMoves), ['arena-pass']);
-    assert.deepEqual(responses(null, arenaMoves), ['arena-pass']);
-    assert.deepEqual(responses(action, arenaMoves), ['arena-pass', id]);
+    assert.deepEqual(responses(sweep, arenaMoves), ['arena-pass', 'arena-defend']);
+    assert.deepEqual(responses(null, arenaMoves), ['arena-pass', 'arena-defend']);
+    assert.deepEqual(responses(action, arenaMoves), ['arena-pass', id, 'arena-defend']);
     const rise = variance => settleExchange(seated, {
-      ...turn, fighter: { name: 'Rookie' }, action, arenaMoves, unlockedMoves: [hook], draw: 0.99, variance,
+      ...turn, fighter: { name: 'Rookie' }, action, arenaMoves, unlockedMoves: [hook], draw: 0.8, variance,
     });
     assert.equal(rise(0).position, 'standing');
     const caught = rise(0.99);
@@ -878,7 +959,7 @@ test('guard break has a flat 50% chance and seats the opponent for either follow
   assert.equal(win.result.finished, false);
   assert.equal(win.result.playerScore.matchBonus, 0);
   assert.match(win.result.line, /50% chance · Succeeded/);
-  assert.deepEqual(playerOptions(win, [], []).map(m => m.id), ['arena-pass', 'arena-yield-guard']);
+  assert.deepEqual(playerOptions(win, [], []).map(m => m.id), ['arena-pass', 'arena-yield-guard', 'arena-defend']);
   assert.deepEqual(win, play(0.499999), 'replaying a turn cannot reroll it');
   const miss = play(0.5);
   assert.equal(miss.result.matchPlayerWins, false);

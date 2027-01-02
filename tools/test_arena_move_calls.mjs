@@ -197,6 +197,8 @@ async function run(mobile, strongRival = false) {
   }
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
+  // The expected calls require an active reply rather than Defend Position.
+  await page.evaluate(() => { Math.random = () => 0.05; });
   await menu('Academy');
   await press('START');
   await page.waitForFunction(() => window.arenaCalls[0]?.audible);
