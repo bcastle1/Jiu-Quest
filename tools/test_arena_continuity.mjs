@@ -49,6 +49,18 @@ async function run(mobile) {
   const film = clip.locator('canvas.study-cast-canvas[data-ready="true"][data-setting="indoor-dojo"]');
   const pose = page.locator('.mat-window .arena-pair-canvas[data-ready="true"][data-setting="indoor-dojo"]');
   const outcome = page.locator('.arena-outcome');
+  async function checkClearView() {
+    const overlap = await page.locator('.mat-window .unreal-clip-viewport').evaluate(viewport => {
+      const mat = viewport.getBoundingClientRect();
+      const labels = viewport.parentNode.querySelectorAll('.unreal-clip-heading, .unreal-clip-legend, button');
+      return [...labels].filter(label => {
+        const box = label.getBoundingClientRect();
+        return Math.min(box.right, mat.right) - Math.max(box.left, mat.left) > .5
+          && Math.min(box.bottom, mat.bottom) - Math.max(box.top, mat.top) > .5;
+      }).map(label => label.className);
+    });
+    assert.deepEqual(overlap, [], 'both fighters have the full picture clear of controls');
+  }
   async function execute(id, correct = true) {
     const { name, steps } = allMoves.find(move => move.id === id);
     await choose(name);
@@ -89,9 +101,11 @@ async function run(mobile) {
     assert.equal(await clip.getAttribute('data-opening-pose'), previous);
     await sample(film, name, true);
     assert.equal(await film.getAttribute('data-frame'), '0');
+    await checkClearView();
   }
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena' }).click();
+  await checkClearView();
   if (mobile) {
     await press('START');
     await execute('hip-toss');

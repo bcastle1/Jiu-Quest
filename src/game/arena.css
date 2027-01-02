@@ -770,6 +770,38 @@
 /* On narrow mats the playback controls sit beside a proportional picture.
    Keep the image and all its canvases on the same frame. */
 .combat-grid .mat-window { container: arena-mat / inline-size; }
+/* Keep the full mat clear even when a sweep reaches a corner. The live
+   standing camera sizes itself to the viewport. Films retain their recorded
+   aspect ratio. Both use the same control column as the greeting. */
+@container arena-mat (min-width: 620px) {
+  .combat-grid .mat-window .unreal-clip-stage:has(> .unreal-clip-viewport),
+  .combat-grid .mat-window .unreal-clip-frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(9rem, 21cqw, 12rem);
+    grid-template-rows: auto 1fr auto;
+    align-items: center;
+    background: #0d141e;
+  }
+  .combat-grid .mat-window .unreal-clip-viewport { grid-area: 1 / 1 / -1 / 2; }
+  .combat-grid .mat-window :is(.unreal-clip-heading, .unreal-clip-legend, .unreal-clip-controls) {
+    position: static;
+    grid-column: 2;
+    min-width: 0;
+    max-width: none;
+    padding: .55rem;
+    overflow-wrap: anywhere;
+    background: none;
+    text-align: left;
+    align-items: flex-start;
+  }
+  .combat-grid .mat-window .unreal-clip-heading { grid-row: 1; padding-bottom: .25rem; }
+  .combat-grid .mat-window .unreal-clip-legend { grid-row: 2; align-self: start; gap: .4rem; }
+  .combat-grid .mat-window .unreal-clip-controls { grid-row: 3; display: grid; gap: .35rem; justify-content: stretch; }
+  .combat-grid .mat-window .unreal-clip-cameras { display: grid; grid-template-columns: 1fr 1fr; }
+  .app-shell.jq-game .combat-grid .mat-window .unreal-clip-controls button { min-width: 0; padding: .35rem; }
+  .combat-grid .mat-window .unreal-clip-full-view { flex-wrap: wrap; gap: .25rem; }
+  .combat-grid .mat-window .unreal-clip-full-view .clip-viewer-engine { display: none; }
+}
 @container arena-mat (max-width: 619.99px) {
   .combat-grid .mat-window .unreal-clip-stage,
   .combat-grid .mat-window .unreal-clip-stage:has(> .unreal-clip-viewport),
