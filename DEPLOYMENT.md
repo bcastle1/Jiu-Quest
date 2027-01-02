@@ -102,11 +102,11 @@ Sitting down and giving up control use one exchange immediately and leave the ri
 
 ## Online players
 
-Select the online count beside Privacy to see all active players, including unranked accounts. Signed-in players appear once across tabs and devices. The list uses a shared username or the selected fighter’s public name. It never shows email addresses. Guests count as anonymous tabs after their first interaction. Privacy → Show me in Online players controls this browser separately from play history. A previous history opt-out initially hides presence. Browser privacy signals and test mode also hide presence without blocking the list.
+Select the online count beside Privacy to see players with JiuQuest open, including unranked accounts. Signed-in players appear once across tabs and devices. The list uses a shared username or the selected fighter’s public name. It never shows email addresses. Each guest tab counts anonymously when it opens. Privacy → Show me in Online players controls this browser separately from play history. A previous history opt-out initially hides presence. Browser privacy signals and test mode also hide presence without blocking the list.
 
-Visible tabs refresh every 15 seconds. They stop sharing after two minutes without input, when hidden or on exit. A missed departure expires 45 seconds after the last heartbeat. Signing out revokes that session’s entries. The service stores transient tab IDs and expiry separately from play history, with no public identifiers or last-seen times.
+JiuQuest checks in every 15 seconds while visible and requests a check-in every 30 seconds in the background. No input is required. Leaving the page removes the tab and signing out revokes that session’s entries. If the browser suspends the tab, loses its connection or misses the departure, the entry expires 150 seconds after the last successful check-in. It renews when the tab can connect again. The service stores transient tab IDs and expiry separately from play history, with no public identifiers or last-seen times.
 
-For an existing account service, deploy the files from `node tools/settings_release.mjs --presence` once to install the [presence migration](supabase/migrations/202701020001_presence.sql) and verify access. Deploy the standard package next, then Pages. Run `node --test tests/presence.test.js`, `node tools/test_presence.mjs` and the [isolated database checks](supabase/tests/presence.sql).
+For an existing account service, deploy the files from `node tools/settings_release.mjs --presence` once to install the [presence migration](supabase/migrations/202701020001_presence.sql) and [background expiry update](supabase/migrations/202701020003_open_tab_presence.sql) and verify access. Deploy the standard package next, then Pages. Run `node --test tests/presence.test.js`, `node tools/test_presence.mjs` and the [isolated database checks](supabase/tests/presence.sql).
 
 ## Fighter leaderboard
 
