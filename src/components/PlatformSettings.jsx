@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { submissionSpeedLimits } from '../arena/bonuses.js';
-import { validMusic, validOutcome } from '../platformSettings.js';
+import { defendPositionScore } from '../arena/exchange.js';
+import { matchupDefaults, validMusic, validOutcome } from '../platformSettings.js';
 
 // Use the same settings revision for independent sections. A change to another
 // section can advance that revision without displacing an open draft.
@@ -93,14 +94,26 @@ export function useMusicEditor(shared, active, defaults) {
   return editor;
 }
 
-export function ArenaWeights({ editor }) {
+export function ArenaWeights({ editor, fighter, belt }) {
   const { value, edit, disabled, controls } = editor;
   const { maxBonus, baseCap } = submissionSpeedLimits(value.algorithm.submissionSpeed);
+  function percentSlider(key, label, max, help) {
+    const percent = value.algorithm[key];
+    return (
+      <div className="matchup-weight">
+        <label htmlFor={key}>{label} <strong>{percent}%</strong></label>
+        <input type="range" id={key} aria-label={label} aria-valuetext={percent + '%'}
+          aria-describedby={key + '-help'} min={0} max={max} step={1} disabled={disabled} value={percent}
+          onChange={event => edit({ ...value, algorithm: { ...value.algorithm, [key]: Number(event.target.value) } })} />
+        <p id={key + '-help'}>{help}</p>
+      </div>
+    );
+  }
   function sliders(field) {
     const category = field === 'categoryWeights';
     return (
       <div className="slider-grid">
-        {Object.entries(value[field]).map(([key, weight]) => (
+        {Object.entries(value[field]).filter(([key]) => !Object.hasOwn(matchupDefaults, key)).map(([key, weight]) => (
           <label key={key}>
             <span>{key}</span>
             <input type="range" aria-label={key} disabled={disabled}
@@ -129,8 +142,23 @@ export function ArenaWeights({ editor }) {
       </div>
       <div className="arena-weights">
         <h2>Move Category Multipliers</h2>
-        <p>Save both sets of weights together for all players. Insights uses the same training and match bonuses.</p>
+        <p>Saving updates the Academy for all players. Tournament matches keep the settings they started with.</p>
         {sliders('categoryWeights')}
+      </div>
+      <div className="arena-weights matchup-weights">
+        <h2>Defense and Strikes</h2>
+        <p>The game compares the two move scores to decide the exchange. Scores cap at 100%.</p>
+        {percentSlider('defendPositionPercent', 'Defend Position strength', 200, <>
+          100% keeps normal strength. Players score from base technique, defense, position, belt and matches.
+          Computer rivals use difficulty, defense, position, stripes and variance. With these settings,{' '}
+          <bdi>{fighter.name}</bdi> scores <strong>{defendPositionScore(fighter, belt, value)}%</strong>.
+          A fourth defense in a row still loses the exchange.
+        </>)}
+        {percentSlider('takedownVsStrikePercent', 'Takedown bonus vs. strikes', 100, <>
+          When someone punches or kicks from standing, the opposing takedown gets this bonus.
+          A 40% score becomes <strong>{Math.round(40 * (1 + value.algorithm.takedownVsStrikePercent / 100))}%</strong> before speed bonuses.
+          Set to 0% to turn it off.
+        </>)}
       </div>
       {controls}
     </section>

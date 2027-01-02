@@ -4,7 +4,7 @@ import { allMoves } from '../src/data/curriculum.js';
 import { defaultAdminSettings, defaultNpcs, isMoveUnlocked } from '../src/storage.js';
 import { configuredArenaMoves, isMoveVisible } from '../src/moveAvailability.js';
 import { createArenaState, getPositionForSide } from '../src/arena/outcome.js';
-import { playerOptions } from '../src/arena/positionActions.js';
+import { defendPosition, playerOptions } from '../src/arena/positionActions.js';
 import { scoreMove, scoreNpc, settleExchange } from '../src/arena/exchange.js';
 import { presentCombat } from '../src/arena/matchText.js';
 
@@ -150,6 +150,52 @@ test('the standing takedown rate gains 50% before rounding on either side of the
     assert.equal(after.result.knockdown, false);
     assert.equal(after.result.finished, false);
     assert.equal(presentCombat(after, fighter.name).log[1], after.result.line);
+  }
+});
+
+test('the published takedown bonus applies to either strike and either side, including zero and older settings', () => {
+  const legacy = { ...rates, algorithm: { ...rates.algorithm } };
+  delete legacy.algorithm.takedownVsStrikePercent;
+  const bonus = percent => ({ ...rates, algorithm: { ...rates.algorithm, takedownVsStrikePercent: percent } });
+  for (const strike of [punch, kick]) {
+    const player = play(start(), shot, strike, 45, bonus(25));
+    const rival = play(start(), strike, tackle, 36, bonus(25));
+    assert.match(player.result.line, /51% vs\..*45%.*\+25%/);
+    assert.match(rival.result.line, /40% vs\..*45%.*\+25%/);
+    assert.equal(player.result.playerWins, true);
+    assert.equal(rival.result.playerWins, false);
+    const disabled = play(start(), shot, strike, 45, bonus(0));
+    assert.equal(disabled.result.playerWins, false);
+    assert.doesNotMatch(disabled.result.line, /Takedown vs\. strike|\+\d+%/);
+    assert.equal(play(start(), strike, tackle, 36, bonus(0)).result.npcScore.total, 36);
+    assert.match(play(start(), shot, strike, 45, legacy).result.line, /61% vs\..*45%.*\+50%/);
+  }
+  assert.equal(play(start(), kick, shot, 60, bonus(100)).result.npcScore.total, 100);
+});
+
+test('Defend Position strength scales the full score before capping, without changing other defenses or repeat limits', () => {
+  const current = { ...start(), round: 2 };
+  current.npc.difficulty = 90;
+  const sit = playerOptions(current, [], []).find(move => move.id === 'arena-sit-guard');
+  const legacy = { ...defaultAdminSettings, algorithm: { ...defaultAdminSettings.algorithm } };
+  delete legacy.algorithm.defendPositionPercent;
+  const streak = { moveId: defendPosition.id, count: 3 };
+  for (const [score, normal, half] of [[scoreMove, 76, 58], [scoreNpc, 91, 77]]) {
+    const rate = (settings, move = defendPosition, match = current) => score({
+      move, current: match, fighter: { matches: 1000 }, belt: 'black', variance: 0, settings,
+    }).total;
+    // Raising the category weight puts both raw scores above 100 before scaling.
+    const boosted = percent => ({
+      ...legacy, algorithm: { ...legacy.algorithm, defendPositionPercent: percent },
+      categoryWeights: { ...legacy.categoryWeights, defense: 1.6 },
+    });
+    assert.equal(Math.round(rate(legacy)), normal);
+    assert.equal(rate(legacy), rate(defaultAdminSettings));
+    assert.equal(rate(boosted(100)), 100);
+    assert.equal(Math.round(rate(boosted(50))), half);
+    assert.equal(rate(boosted(0)), 0);
+    assert.equal(rate(boosted(0), sit), rate(boosted(100), sit));
+    assert.equal(rate(boosted(200), defendPosition, { ...current, arenaStreak: streak, opponentStreak: streak }), 0);
   }
 });
 

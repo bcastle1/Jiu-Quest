@@ -6,7 +6,7 @@ import {
 import { positionLabels } from '../src/data/curriculum.js';
 import { completeLeaderboardWeights, storedFighterLimit, storedLeaderboardWeights, validFighterLimit, validLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { createNameFilter, storedBlockedWords, validBlockedWords } from '../src/nameModeration.js';
-import { publicMusic, validMusic, validOutcome } from '../src/platformSettings.js';
+import { completeOutcome, publicMusic, validMusic, validOutcome } from '../src/platformSettings.js';
 import { normalizeRivals } from '../src/rivals.js';
 
 const derive = promisify(pbkdf2);
@@ -196,7 +196,8 @@ export function settingsHandler({ read, write, notify, catalog, loadMoveIds, env
         if (Object.keys(req.body).length !== 2 || !validate(req.body[field])) return reply(400);
         const current = await read();
         if (current.snapshot.version !== version) return reply(409);
-        const updated = { ...current.snapshot, [field]: req.body[field], version: version + 1 };
+        const value = field === 'outcome' ? completeOutcome(req.body.outcome, current.snapshot.outcome) : req.body[field];
+        const updated = { ...current.snapshot, [field]: value, version: version + 1 };
         if (!(await commit(updated, current.etag))) return reply(409);
         // Older clients cache each save response. Only the music editor
         // understands the private fields and can exclude them from storage.
