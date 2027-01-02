@@ -114,8 +114,27 @@ function dress(ctx, plate, name, colors) {
   ctx.clearRect(width - 128, 0, 128, 128);
 }
 
-function paintCell(ctx, sheet, cell) {
+function paintCell(ctx, sheet, cell, bun) {
   const w = sheet.naturalWidth / 4, h = sheet.naturalHeight / 3;
+  // A baked topknot can reach above the camera used for the jacket.
+  // Reframe only the rows above the scalp, leaving the face registered.
+  if (bun) {
+    const { crown, pitch, strip } = bun;
+    const safe = Math.ceil(headProjection(pitch)(5 / 1440).row / 1.6);
+    const top = Math.round(crown[0]);
+    const x = cell.column * w, y = cell.row * h;
+    strip.clearRect(0, 0, w, top);
+    strip.drawImage(sheet, x, y, w, top, 0, 0, w, top);
+    const ink = strip.getImageData(0, 0, w, top).data;
+    let first = 3;
+    while (first < ink.length && ink[first] < 24) first += 4;
+    const start = Math.floor(first / (w * 4));
+    if (start < safe && safe < top) {
+      ctx.drawImage(sheet, x, y + start, w, top - start, 0, safe, w, top - safe);
+      ctx.drawImage(sheet, x, y + top, w, h - top, 0, top, w, h - top);
+      return;
+    }
+  }
   ctx.drawImage(sheet, cell.column * w, cell.row * h, w, h, 0, 0, ctx.canvas.width, ctx.canvas.height);
 }
 
@@ -276,11 +295,12 @@ function clipToCollar(ctx, edges, yaw) {
 
 function paintHead(ctx, brush, set, look, shot) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  paintCell(ctx, set.face, set.cell);
+  const bun = look.nativeTake && look.hair === 'updo-buns';
+  paintCell(ctx, set.face, set.cell, bun && { crown: crowns[look.id][shot.name], pitch: shot.pitch, strip: brush });
   const yaw = shot.angle * Math.PI / 180;
   // Some donor necks extend through the back of the gi. The collar
   // profile follows the Unreal depth capture in the same camera.
-  if (!look.nativeTake || !/bob|bangs|braids/.test(look.hair)) {
+  if (!look.nativeTake || !/bob|bangs|braids|buns/.test(look.hair)) {
     ctx.save();
     ctx.scale(ctx.canvas.width / 260, ctx.canvas.height / 280);
     clipToCollar(ctx, collars[shot.name], yaw);
@@ -292,6 +312,52 @@ function paintHead(ctx, brush, set, look, shot) {
   // Hair goes over the beard, as in the front portrait.
   if (set.beard) paintCell(ctx, set.beard, set.cell);
   if (set.hair) paintHair(ctx, brush, set, look, shot);
+}
+
+// Different jaw widths can expose the background between the chin and
+// lapels. Test only that small opening in the registered 1440px view. Leave
+// air connected to the outside untouched, including between hair and shoulders.
+function collarLining(coat, portrait, brush, shot) {
+  const width = 224, top = 214, rows = 96, left = -124;
+  const x = brush.canvas.width / 2 + left;
+  brush.clearRect(0, 0, brush.canvas.width, rows);
+  brush.save();
+  brush.translate(0, -top);
+  positionHead(brush, portrait, shot.pitch, 1440);
+  brush.drawImage(coat.canvas, (brush.canvas.width - coat.canvas.width) / 2, 0);
+  brush.restore();
+  const data = brush.getImageData(x, 0, width, rows).data;
+  const queue = new Uint16Array(width * rows);
+  let count = 0;
+  function visit(i) {
+    if (data[i * 4 + 3] >= 128) return;
+    data[i * 4 + 3] = 255;
+    queue[count++] = i;
+  }
+  for (let i = 0; i < width; i++) {
+    visit(i);
+    visit(i + width * (rows - 1));
+  }
+  for (let y = 0; y < rows; y++) {
+    visit(y * width);
+    visit((y + 1) * width - 1);
+  }
+  for (let n = 0; n < count; n++) {
+    const i = queue[n];
+    if (i % width) visit(i - 1);
+    if ((i + 1) % width) visit(i + 1);
+    if (i >= width) visit(i - width);
+    if (i + width < queue.length) visit(i + width);
+  }
+  let path;
+  for (let i = 0; i < queue.length; i++) {
+    if (data[i * 4 + 3] >= 128) continue;
+    // Overlap the adjacent opaque pixels by one so zooming does not
+    // introduce a translucent seam along the dark shirt.
+    path ??= new Path2D();
+    path.rect(left + i % width - 1, top + Math.floor(i / width) - 1, 3, 3);
+  }
+  return path;
 }
 
 // The orbit lens points at 162.5 cm, the gi lens at 88 cm. Match the
@@ -378,6 +444,7 @@ export async function profileStudio(fighter, look, artwork, signal, hairUrl) {
   const scores = shine && new Uint16Array(brush.canvas.width * brush.canvas.height);
   const options = { ...look, shine, scores, transform: portraitSkin(fighter) };
   const fitted = hasFeminineBody(id) ? buffer(1, 1440) : null;
+  let lining;
   const cache = new Map();
   function sheet(key, group, style) {
     const url = profileAsset(group + '/' + style + '/' + key + '.webp');
@@ -423,11 +490,21 @@ export async function profileStudio(fighter, look, artwork, signal, hairUrl) {
         target.globalCompositeOperation = 'source-over';
       } else {
         paintHead(portrait, brush, set, options, shot);
+        lining = collarLining(target, portrait.canvas, brush, shot);
       }
       return target.canvas;
     },
     drawHead(ctx, shot, height) {
-      if (!capturedHead) positionHead(ctx, portrait.canvas, shot.pitch, height);
+      if (capturedHead) return;
+      if (lining) {
+        ctx.save();
+        ctx.translate(ctx.canvas.width / 2, 0);
+        ctx.scale(height / 1440, height / 1440);
+        ctx.fillStyle = '#19191b';
+        ctx.fill(lining);
+        ctx.restore();
+      }
+      positionHead(ctx, portrait.canvas, shot.pitch, height);
     },
   };
 }

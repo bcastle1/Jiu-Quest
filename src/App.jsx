@@ -1643,9 +1643,7 @@ function ProfileBuilder({ fighter, nameFilter, signedIn, renameFighter, beltStat
   return (
     <section className="profile-grid">
       <div className="profile-stage panel">
-        <FighterProfileArt fighter={fighter} beltStatus={beltStatus} handsOnHips>
-          <ProfileOrbit key={fighter.id} fighter={fighter} beltStatus={beltStatus} />
-        </FighterProfileArt>
+        <ProfileOrbit key={fighter.id} fighter={fighter} beltStatus={beltStatus} auraColor={auraColors[fighter.aura]} />
         <div className="profile-rank">
           <Belt belt={beltStatus.belt} stripes={beltStatus.stripes} />
           <div>

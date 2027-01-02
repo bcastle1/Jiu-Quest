@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { UNREAL_ATHLETE } from '../src/unreal/athlete.js';
 import { UNREAL_ATHLETE_FLOOR, UNREAL_ATHLETE_FLOOR_STYLE } from '../src/unreal/athleteFloor.js';
+import { clearPortraitFootprints } from '../src/unreal/profileCapture.js';
 import { FLOOR, athleteSilhouette, floorHeightShare, renderDataFile, renderFloor } from '../tools/build_unreal_athlete_floor.mjs';
 
 const repoPath = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -133,4 +134,26 @@ test('the renderer lights the mat under the lamp, leaves the far ground and the 
   for (let row = 0; row < small.rows; row += 20) { assert.deepEqual(at(0, row), [0, 0, 0]); assert.deepEqual(at(small.width - 1, row), [0, 0, 0]); }
   // The same surface again renders the same bytes.
   assert.ok(pixels.equals(renderFloor(straw, flat, small)));
+});
+
+test('the orbit mat retains the body shade without the two stationary portrait footprints', () => {
+  const width = 1600, height = 260;
+  const data = new Uint8ClampedArray(width * height * 4);
+  const { camera, shadows } = FLOOR;
+  const encode = light => Math.round(255 * (1.055 * light ** (1 / 2.4) - .055));
+  const samples = [...shadows, { x: .55, z: 3.8 }].map(({ x, z }) => {
+    const col = Math.floor(width / 2 + camera.focal * x / z);
+    const row = Math.floor(camera.horizonY + camera.focal * camera.height / z - UNREAL_ATHLETE.height + height);
+    const i = (row * width + col) * 4;
+    const [front, rear, body] = shadows.map(s => 1 - s.dark * Math.exp(-.5 * (
+      ((x - s.x) / s.reachX) ** 2 + ((z - s.z) / s.reachZ) ** 2)));
+    const mat = [.21, .13, .07].map(light => light * body);
+    data.set([...mat.map(light => encode(light * front * rear)), 255], i);
+    return { i, expected: mat.map(encode) };
+  });
+  clearPortraitFootprints({ width, height, data });
+  for (const { i, expected } of samples) {
+    expected.forEach((value, c) => assert.ok(Math.abs(data[i + c] - value) <= 2));
+    assert.equal(data[i + 3], 255);
+  }
 });
