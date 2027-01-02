@@ -5,11 +5,10 @@ import { allMoves } from '../src/data/curriculum.js';
 // variance. Play both exchanges through the UI so the engine owns the result.
 export async function playToMount(page, top) {
   const button = name => page.getByRole('button', { name, exact: true });
-  const choose = async id => {
+  const choose = id => {
     const move = page.locator('.combat-moves button:enabled[data-move-id="' + id + '"]');
-    // Keep the target above the phone's sticky navigation during the tap.
-    await move.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await move.click();
+    // Match the release fixture's keyboard activation below the mobile nav.
+    return page.viewportSize()?.width <= 760 ? move.press('Enter') : move.click();
   };
   const prepare = async position => {
     await button('Prepare Next Action').waitFor();
