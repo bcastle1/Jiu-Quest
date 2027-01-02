@@ -53,14 +53,12 @@ async function checkTimer(page, seconds) {
 }
 
 const expectedOrder = (moves, films = playable) => [...moves].sort((a, b) => Number(films.has(b.id)) - Number(films.has(a.id)));
-const expectedLabel = move => move.name + (move.id === 'headlock-escape-2' ? ' · Animated'
-  : move.id === 'headlock-scissors-choke' ? ' · No animation' : '');
 
 async function checkAnimationBadges(page, moves = allMoves) {
   const ordered = expectedOrder(moves, arenaFilms);
   const training = page.locator('.availability-scroll tbody [role="switch"][aria-label$=" in Training"]');
   assert.deepEqual(await training.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))),
-    ordered.map(move => expectedLabel(move) + ' in Training'), 'animated moves first, in curriculum order within each group');
+    ordered.map(move => move.name + ' in Training'), 'animated moves first, in curriculum order within each group');
   const badges = page.locator('.availability-scroll tbody .move-animation:visible');
   assert.deepEqual(await badges.allTextContents(),
     ordered.map(move => playable.has(move.id) ? 'Animated' : arenaFilms.has(move.id) ? 'Academy film' : 'No animation'));
@@ -802,6 +800,10 @@ async function checkAvailability() {
   assert.ok(await toggle(choke, 'Training').isChecked());
   assert.ok(await publishButton.isDisabled());
   await checkAnimationBadges(page);
+  const scissors = page.locator('.availability-scroll tbody tr').filter({ hasText: 'Headlock Escape with Scissors Choke' });
+  assert.equal(await scissors.count(), 1);
+  assert.equal(await scissors.locator('.move-animation').textContent(), 'Animated');
+  assert.equal(await scissors.locator('.edit-positions').getAttribute('data-position-editor'), 'headlock-escape-2');
   assert.deepEqual(allMoves.filter(move => playable.has(move.id)).map(move => move.id).sort(), [...playable].sort());
   assert.equal(new Set(allMoves.map(move => move.id)).size, allMoves.length);
   const defaults = await page.getByRole('switch').evaluateAll(nodes => Object.fromEntries(
@@ -809,7 +811,7 @@ async function checkAvailability() {
   ));
   assert.equal(Object.keys(defaults).length, allMoves.length * 3);
   for (const move of allMoves) for (const area of ['Training', 'Academy', 'Insights']) {
-    const label = expectedLabel(move) + ' in ' + area;
+    const label = move.name + ' in ' + area;
     assert.equal(defaults[label], String((area === 'Academy' ? arenaFilms : playable).has(move.id)), label);
   }
   assert.deepEqual(await page.locator('.availability-scroll thead th:not(:first-child) small').allTextContents(),

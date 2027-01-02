@@ -794,7 +794,7 @@ test('every clip ends on the finish its approved steps describe, a submission\'s
   assert.ok(!sheet.markdown.includes('must end'));
   // Check every start, including the setup for Rear Naked Choke from mount.
   const submissions = allMoves.filter((move) => move.isSubmission || move.category === 'submission');
-  assert.equal(submissions.length, 14);
+  assert.equal(submissions.length, 13);
   assert.ok(submissions.some(move => move.id === 'headlock-escape-2'));
   assert.deepEqual(submissions, allMoves.filter((move) => move.isSubmission === true));
   for (const move of submissions) {

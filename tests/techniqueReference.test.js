@@ -32,7 +32,7 @@ const references = [
   ['half-guard', 'performer', ['brown-knee-cut']],
   ['half-guard', 'partner', ['take-back-guard-final-getup']],
   ['side-control', 'performer', ['side-mount-to-full-mount', 'purple-darce']],
-  ['side-control', 'partner', ['headlock-scissors-choke', 'headlock-escape-2', 'elbow-escape-side']],
+  ['side-control', 'partner', ['headlock-escape-2', 'elbow-escape-side']],
   ['back-control', 'performer', ['rear-naked-choke', 'black-bow-arrow']],
   ['turtle', 'performer', ['take-back-modified-mount', 'brown-crucifix']],
 ];
