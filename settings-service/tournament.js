@@ -125,7 +125,10 @@ function publicMatch(game, filter) {
   const { points } = game.rules;
   return {
     id, round, startsAt, deadline, seconds, finished, reason, win: won(game.winner), points,
-    earned: reason === 'completed' ? (won(game.winner) ? points.win : points.loss) : 0,
+    paused: game.paused === true, disconnectAt: game.paused ? game.disconnectAt : null,
+    disconnected: game.disconnected === true, penaltiesEnabled: game.penaltiesEnabled !== false,
+    earned: reason === 'completed' ? (won(game.winner) ? points.win : points.loss)
+      : game.penalized && (reason === 'forfeit' || reason === 'abandoned') ? -points.loss : 0,
     fighter: avatar(players[side], filter), opponent: avatar(players[other], filter),
     position: view(state.arena, side).position,
     yourScore: state.scores?.[side] ?? 0, opponentScore: state.scores?.[other] ?? 0,
@@ -185,7 +188,7 @@ export async function tournament({ input, hash, uuid, call, reply, denied, readS
     const check = await act('status');
     if (check.denied || check.error) return failed(check);
     const game = check.match;
-    if (!game || game.id !== matchId || game.round !== round || game.finished || game.moves[game.side]) {
+    if (!game || game.id !== matchId || game.round !== round || game.finished || game.paused || game.moves[game.side]) {
       return failed({ error: 'conflict' });
     }
     if (!validChoice(game, input)) return invalid();
@@ -197,7 +200,7 @@ export async function tournament({ input, hash, uuid, call, reply, denied, readS
 
   let data = await act(operation, payload);
   const game = data.match;
-  if (game && !game.finished && (game.moves.every(Boolean) || data.now >= game.deadline)) {
+  if (game && !game.finished && !game.paused && (game.moves.every(Boolean) || data.now >= game.deadline)) {
     data = await act('resolve', resolveRound(game));
     // Both browsers can observe the same deadline. The transaction accepts
     // just the first resolution. Read the committed result in the other tab.

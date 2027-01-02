@@ -22,7 +22,7 @@ begin
                     {"fighterId":"second","character":"Bear","rep":155},
                     {"fighterId":"third","character":"Cat"}]}'),
     (b, 'Other', 'username', '{"selectedFighterId":"shared-id"}',
-      '{"fighters":[{"fighterId":"shared-id","character":"Drake","rep":156,"tournament":99},
+      '{"fighters":[{"fighterId":"shared-id","character":"Drake","rep":156,"tournament":99,"tournamentPenalty":99},
                     {"fighterId":"second","character":"Eagle","rep":116}]}');
   insert into jq.sessions(token_hash, user_id) values (own_hash, a);
   board := jq.standings(weights, own_hash);
@@ -67,6 +67,32 @@ begin
   assert board#>'{leaders,2}' @> '{"character":"Eagle","score":154}'::jsonb;
   assert board#>'{leaders,3}' @> '{"character":"Cat","score":126}'::jsonb;
   assert (select score_stats#>>'{fighters,0,match}' from jq.players where user_id = a) = '2';
+
+  -- A penalty offsets the complete loss amount, including its match points.
+  -- No score, roster ID or account other than this fighter is charged.
+  assert not (board#>'{self,counts}' ? 'tournamentPenalty');
+  update jq.tournament_records set penalties = 1 where user_id = a and fighter_id = 'shared-id';
+  weights := weights || '{"match":20,"win":5,"traditional":5,"legendary":10,"lossLegendary":4,
+                          "rivalDifficulty":1,"lossRival":1,"tournamentPenalty":10000}';
+  board := jq.standings(weights, own_hash);
+  assert board#>'{self}' @> '{"score":286,"matches":5,"wins":3,
+    "counts":{"match":5,"win":3,"tournament":2,"lossTournament":1,"tournamentPenalty":1}}'::jsonb;
+  assert board#>'{leaders,2}' @> '{"character":"Cat","score":198}'::jsonb;
+  assert board#>'{leaders,3}' @> '{"character":"Drake","score":156}'::jsonb;
+  assert not (board#>'{leaders,3,counts}' ? 'tournamentPenalty');
+
+  -- A fighter with no completed matches can have a negative score. Only the
+  -- owner sees that score until it becomes positive enough to rank.
+  insert into jq.tournament_records (user_id, fighter_id, penalties) values (a, 'second', 5);
+  update jq.players set progress = '{"selectedFighterId":"second"}' where user_id = a;
+  board := jq.standings(weights, own_hash);
+  assert board#>'{self}' @> '{"place":null,"score":-10,"wins":0,"matches":0,
+    "counts":{"match":0,"win":0,"tournamentPenalty":5}}'::jsonb;
+  assert board#>>'{roster,2,score}' = '-10' and jsonb_array_length(board->'leaders') = 4;
+  assert not (board#>'{self,counts}' ?| array['tournament','lossTournament']);
+  board := jq.standings(weights || '{"match":10}', own_hash);
+  assert board#>'{self}' @> '{"place":5,"score":40,"matches":0,"counts":{"tournamentPenalty":5}}'::jsonb;
+  assert board#>'{leaders,4}' = board->'self';
 end;
 $test$;
 rollback;

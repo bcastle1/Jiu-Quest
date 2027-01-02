@@ -3,7 +3,7 @@ import { starterCreditFor, starterCredits } from '../src/starterCredits.js';
 import { getBeltStatus, migrateEarnedBelt } from '../src/beltProgress.js';
 import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
-import { defaultLeaderboardWeights, leaderboardUsernameLimit, tournamentBonuses } from '../src/leaderboardWeights.js';
+import { defaultLeaderboardWeights, leaderboardUsernameLimit, tournamentBonuses, tournamentPoints } from '../src/leaderboardWeights.js';
 import { maxRivalDifficulty, minRivalDifficulty, rivalLossCredit } from '../src/rivalDifficulty.js';
 import { emblemAssets, safeHexColor } from '../src/unreal/athlete.js';
 import { defaultNameFilter } from '../src/nameModeration.js';
@@ -11,7 +11,7 @@ import { defaultNameFilter } from '../src/nameModeration.js';
 const factors = Object.keys(defaultLeaderboardWeights);
 
 // Only return the scoring counters. Check them against the same published
-// weights and total used to rank this response, including zero-point rows.
+// weights and total used to rank this response, including unranked rows.
 export function scoreCounts(counts, weights, score) {
   const result = {};
   let total = 0;
@@ -28,6 +28,14 @@ export function scoreCounts(counts, weights, score) {
     if (!Number.isSafeInteger(count) || count < 0 || count > limit) return null;
     if (count) result[key] = count;
     total += count * bonus;
+  }
+  // A forfeited or disconnected match earns no completion credit. Its
+  // penalty can be the fighter's only score and can put them below zero.
+  if (Object.hasOwn(counts, 'tournamentPenalty')) {
+    const count = counts.tournamentPenalty;
+    if (!Number.isSafeInteger(count) || count < 0) return null;
+    if (count) result.tournamentPenalty = count;
+    total -= count * tournamentPoints(weights).loss;
   }
   return Number.isSafeInteger(total) && total === score ? result : null;
 }

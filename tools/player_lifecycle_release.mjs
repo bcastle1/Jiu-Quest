@@ -117,11 +117,16 @@ async function upgrade() {
         not has_function_privilege('anon','public.jq_tournament(text,jsonb)','EXECUTE') and
         not has_function_privilege('authenticated','public.jq_tournament(text,jsonb)','EXECUTE') and
         has_function_privilege('service_role','public.jq_tournament(text,jsonb)','EXECUTE') and
+        not has_function_privilege('service_role','jq.tournament_exit(uuid,boolean,boolean,boolean,timestamptz)','EXECUTE') and
+        not has_function_privilege('service_role','jq.expire_tournaments()','EXECUTE') and
+        position('2 minutes' in pg_get_functiondef('public.jq_tournament(text,jsonb)'::regprocedure)) > 0 and
+        exists (select from information_schema.columns where table_schema='jq' and table_name='tournament_records'
+          and column_name='penalties' and is_nullable='NO') and
         not has_table_privilege('service_role','jq.tournament_matches','SELECT') and
         not has_table_privilege('service_role','jq.tournament_records','UPDATE') and
         (public.jq_tournament('status','{}'::jsonb)->>'denied')::boolean as ready`;
       check(checks?.ready);
-      console.log('Tournament permissions and session checks verified.');
+      console.log('Tournament permissions, two-minute reconnect window and penalty records verified.');
     }
     if (!standings) return;
     // Switch the scoring query and derived counts together. The saved
