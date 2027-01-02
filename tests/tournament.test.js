@@ -5,6 +5,7 @@ import { resolveRound, tournamentRules } from '../settings-service/tournament.js
 import { allMoves } from '../src/data/curriculum.js';
 import { createArenaState } from '../src/arena/outcome.js';
 import { tournamentPoints } from '../src/leaderboardWeights.js';
+import { formatWinRate } from '../src/matchRecord.js';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const seat = '00000000-0000-4000-8000-000000000002';
@@ -66,11 +67,13 @@ test('lobby records before joining show only the registered fighter’s Tourname
     { seat, name: null, character: 'One', status: 'open', wins: 12, losses: 4 },
     { seat: id, name: null, character: 'Two', status: 'waiting', wins: 0, losses: 0 },
   ]);
+  assert.deepEqual(before.body.lobby.map(formatWinRate), ['75%', '—']);
   data.seat = id;
   data.lobby[0].status = 'playing';
   card.losses++;
   const next = await send();
   assert.deepEqual(next.body.lobby[0], { ...before.body.lobby[0], status: 'playing', losses: 5 });
+  assert.equal(formatWinRate(next.body.lobby[0]), '70.6%');
   assert.equal(next.body.lobby[1].fighterId, fighter.id);
   for (const invalid of [undefined, null, '7', -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
     card.wins = invalid;

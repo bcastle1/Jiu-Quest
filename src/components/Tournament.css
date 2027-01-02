@@ -133,6 +133,7 @@
   font-variant-numeric: tabular-nums;
 }
 .tournament-record span:first-child { color: var(--green); }
+.tournament-record .tournament-win-rate { color: var(--gold-strong); }
 .tournament-seat strong { color: var(--gold-strong); font-size: .9rem; margin-left: .25rem; }
 .tournament-seat small { display: block; color: var(--muted); font-size: .9rem; font-weight: 400; }
 .tournament-seat-status { color: var(--green); font-size: .94rem; }

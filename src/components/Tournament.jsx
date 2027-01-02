@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Clock3, Flag, LogIn, Maximize2, Minimize2, RefreshCw, Swords, Trophy, UsersRound } from 'lucide-react';
 import { allMoves, beltLabels } from '../data/curriculum.js';
+import { formatWinRate } from '../matchRecord.js';
 import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from '../arena/outcome.js';
 import { exchangePoses } from '../arena/continuity.js';
@@ -34,10 +35,13 @@ function TournamentRecord({ wins, losses }) {
   if (![wins, losses].every(value => Number.isSafeInteger(value) && value >= 0)) return null;
   const won = wins.toLocaleString('en-US');
   const lost = losses.toLocaleString('en-US');
-  const label = `Tournament record, ${won} ${wins === 1 ? 'win' : 'wins'}, ${lost} ${losses === 1 ? 'loss' : 'losses'}`;
+  const rate = formatWinRate({ wins, losses });
+  const rateLabel = wins || losses ? `${rate} win rate` : 'no matches';
+  const label = `Tournament record, ${won} ${wins === 1 ? 'win' : 'wins'}, ${lost} ${losses === 1 ? 'loss' : 'losses'}, ${rateLabel}`;
   return (
     <span className="tournament-record" role="img" aria-label={label} title={label}>
       <span>{won} W</span>{' '}<span>{lost} L</span>
+      <span className="tournament-win-rate">{rate}</span>
     </span>
   );
 }
