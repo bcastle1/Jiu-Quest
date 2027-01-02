@@ -5,7 +5,7 @@ import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } fr
 import { previewArenaPoints } from '../arena/leaderboardPoints.js';
 import { opponentSlot } from '../arena/matchText.js';
 import { consecutiveAttempts, repeatLimitReached } from '../arena/attempts.js';
-import { defendPosition } from '../arena/positionActions.js';
+import { defendPosition, strikeBonusHint } from '../arena/positionActions.js';
 import { studyPair } from '../unreal/studyCast.js';
 import { defaultLeaderboardWeights } from '../leaderboardWeights.js';
 import { beltLabels } from "../data/curriculum.js";
@@ -121,6 +121,8 @@ export default function CombatArenaView({
   arenaMode = defaultArenaMode,
   arenaSeconds = defaultArenaSeconds,
   speedEnabled,
+  defenseScore,
+  takedownVsStrikePercent,
   leaderboardWeights = defaultLeaderboardWeights,
   onModeChange,
   npcs,
@@ -655,7 +657,7 @@ export default function CombatArenaView({
             <div className="combat-group">
               <h3>Available from this position · {techniques.length}</h3>
               {position === 'standing' && techniques.some(move => move.category === 'strike') && (
-                <p className="arena-help">A takedown against a strike gets a 50% bonus, up to 100%.</p>
+                <p className="arena-help">{strikeBonusHint(takedownVsStrikePercent)}</p>
               )}
               {rotoEdgeFirst(techniques).map((move) => renderTechnique(move, true))}
               {techniques.some(move => move.type === 'position' && !move.voluntary) && (
@@ -672,7 +674,7 @@ export default function CombatArenaView({
                   <span><Shield size={16} aria-hidden="true" />{defendPosition.name}</span>
                   {repeatLimitReached(combat.arenaStreak, defendPosition.id)
                     ? <small className="arena-repeat-warning">3/3 in a row. Defend again and you lose this exchange. Choose another move to reset.</small>
-                    : <small>Immediate → Hold position on success · {defenseCount}/3 in a row</small>}
+                    : <small>Immediate → Hold position on success · {defenseScore}% score · {defenseCount}/3 in a row</small>}
                 </button>
               </div>
             )}

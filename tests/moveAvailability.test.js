@@ -232,6 +232,30 @@ test('outcome weights reach players and survive unrelated publications without s
   assert.deepEqual((await send('GET')).body, roster.body);
 });
 
+test('combat percentages validate, publish and survive saves from older Admin clients', async () => {
+  const { code, send } = settingsFixture();
+  const { token } = (await send('POST', { code })).body;
+  const { categoryWeights } = defaultAdminSettings;
+  const old = { ...defaultAdminSettings.algorithm };
+  delete old.defendPositionPercent;
+  delete old.takedownVsStrikePercent;
+  const save = (version, patch) => send('PUT', { version, outcome: { algorithm: { ...old, ...patch }, categoryWeights } }, token);
+  assert.equal(validOutcome({ algorithm: old, categoryWeights }), true);
+  for (const [key, max] of [['defendPositionPercent', 200], ['takedownVsStrikePercent', 100]]) {
+    for (const bad of [null, '50', false, -1, 9.5, max + 1]) {
+      assert.equal((await save(0, { [key]: bad })).status, 400);
+    }
+  }
+  assert.deepEqual((await save(0, {})).body.outcome.algorithm, defaultAdminSettings.algorithm);
+  for (const [version, defendPositionPercent, takedownVsStrikePercent] of [[1, 200, 0], [2, 0, 100], [3, 80, 25]]) {
+    const patch = { defendPositionPercent, takedownVsStrikePercent };
+    assert.equal((await save(version, patch)).status, 200);
+    assert.deepEqual((await send('GET')).body.outcome.algorithm, { ...old, ...patch });
+  }
+  const legacy = await save(4, { stepAccuracy: 2 });
+  assert.deepEqual(legacy.body.outcome.algorithm, { ...old, stepAccuracy: 2, defendPositionPercent: 80, takedownVsStrikePercent: 25 });
+});
+
 test('music publication sends only enabled tracks and player fields to the public', async () => {
   const { code, send } = settingsFixture();
   const { token } = (await send('POST', { code })).body;

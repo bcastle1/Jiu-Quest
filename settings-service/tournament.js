@@ -1,12 +1,12 @@
 import { randomInt } from 'node:crypto';
 import { allMoves } from '../src/data/curriculum.js';
 import { createArenaState, getPositionForSide, resolveArenaOutcome } from '../src/arena/outcome.js';
-import { defenseDecision, scoreMove, tieWinner } from '../src/arena/exchange.js';
+import { defendPositionScore, defenseDecision, scoreMove, tieWinner } from '../src/arena/exchange.js';
 import { nextArenaStreak } from '../src/arena/attempts.js';
 import { playerOptions } from '../src/arena/positionActions.js';
 import { isMoveUnlocked } from '../src/arena/unlocks.js';
 import { configuredArenaMoves, isMoveVisible } from '../src/moveAvailability.js';
-import { defaultAdminSettings } from '../src/platformSettings.js';
+import { defaultAdminSettings, matchupDefaults } from '../src/platformSettings.js';
 import { storedTournamentSeconds } from '../src/arenaModes.js';
 import { tournamentPoints, storedLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { getBeltStatus, migrateEarnedBelt } from '../src/beltProgress.js';
@@ -98,6 +98,7 @@ export function resolveRound(game) {
     matchId: game.id, round, state: { arena: end, scores: totals, strikes, streaks, misses },
     result: { round, winner, moveId: succeeded ? attack.id : null, name: succeeded ? attack.name : null,
       names: moves.map(move => move?.name ?? 'Time expired'), rates, start, end, knockdown,
+      takedownBonus: scores[0].takedownBonus || scores[1].takedownBonus || 0,
       defenseLimit: forfeits.some(Boolean) },
     winner: victor, draw: victor === null && (round >= 10 || abandoned), void: abandoned,
   };
@@ -125,7 +126,8 @@ function publicMatch(game, filter) {
   const { id, round, startsAt, deadline, seconds, side, players, state, moves, result, finished, reason } = game;
   const other = 1 - side;
   const won = winner => winner == null ? null : winner === side;
-  const { points } = game.rules;
+  const { points, outcome } = game.rules;
+  const fighter = avatar(players[side], filter);
   // Older forfeits could name a winner without recording a win.
   const exitWin = finished && state.exitWin === true && won(game.winner) && !game.penalized
     && (reason === 'forfeit' || (reason === 'abandoned' && game.disconnected));
@@ -136,7 +138,9 @@ function publicMatch(game, filter) {
     earned: reason === 'completed' ? (won(game.winner) ? points.win : points.loss)
       : exitWin ? points.win
       : game.penalized && (reason === 'forfeit' || reason === 'abandoned') ? -points.loss : 0,
-    fighter: avatar(players[side], filter), opponent: avatar(players[other], filter),
+    fighter, opponent: avatar(players[other], filter),
+    defenseScore: defendPositionScore(players[side].fighter, fighter.belt, outcome),
+    takedownVsStrikePercent: outcome.algorithm.takedownVsStrikePercent ?? matchupDefaults.takedownVsStrikePercent,
     position: view(state.arena, side).position,
     yourScore: state.scores?.[side] ?? 0, opponentScore: state.scores?.[other] ?? 0,
     yourStrikes: state.strikes?.[side] ?? 0, opponentStrikes: state.strikes?.[other] ?? 0,
@@ -148,6 +152,7 @@ function publicMatch(game, filter) {
       yourRate: result.rates[side], opponentRate: result.rates[other],
       start: view(result.start, side), end: view(result.end, side), knockdown: result.knockdown,
       defenseLimit: result.defenseLimit === true,
+      takedownBonus: result.takedownBonus ?? 0,
     },
   };
 }

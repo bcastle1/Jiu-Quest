@@ -53,6 +53,26 @@
   container-type: inline-size;
 }
 .platform-save { grid-column: 1 / -1; }
+.matchup-weights { min-width: 0; }
+.matchup-weight + .matchup-weight { margin-top: 1.5rem; }
+.matchup-weight {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.matchup-weight label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-weight: 700;
+}
+.matchup-weight strong { color: var(--gold); font-variant-numeric: tabular-nums; }
+.matchup-weight input[type="range"] { width: 100%; margin: 0; min-width: 0; }
+.matchup-weight p { margin: 0; overflow-wrap: anywhere; }
 .music-editor {
   display: grid;
   gap: 1rem;

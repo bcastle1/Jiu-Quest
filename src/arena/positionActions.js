@@ -13,6 +13,11 @@ function action(id, name, starts, category, endsIn) {
 // A null destination holds the exact position and controller for either side.
 export const defendPosition = action('defend', 'Defend Position', Object.keys(positionLabels), 'defense', null);
 
+export function strikeBonusHint(percent) {
+  return percent ? `A takedown against a punch or kick gets a ${percent}% bonus, up to 100%.`
+    : 'No takedown bonus against punches or kicks.';
+}
+
 const pass = action('pass', 'Pass to Side Control', ['guard-top', 'open-guard-top', 'half-guard-top', 'guard-side-top'], 'pass', 'side-top');
 const openGuardPass = {
   ...pass, name: 'Pass Guard to Side Mount',

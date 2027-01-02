@@ -5,7 +5,7 @@ import { needsControlPose, rotoEdgeFirst } from '../data/rotoEdge.js';
 import { createArenaState, getArenaPositionLabel, getPositionForSide } from '../arena/outcome.js';
 import { exchangePoses } from '../arena/continuity.js';
 import { consecutiveAttempts, repeatLimitReached } from '../arena/attempts.js';
-import { defendPosition } from '../arena/positionActions.js';
+import { defendPosition, strikeBonusHint } from '../arena/positionActions.js';
 import { resolveArenaClipPlayback } from '../unreal/techniqueIds.js';
 import { arenaStrikeClip, usesIllustrations } from '../unreal/gameplayClips.js';
 import { AthleteScore } from './CombatArenaView.jsx';
@@ -190,6 +190,9 @@ function Techniques({ match, choose, busy }) {
       <div className="combat-moves">
         <div className="combat-group">
           {!options.length && <p className="arena-help">No techniques available from this position.</p>}
+          {position === 'standing' && match.takedownVsStrikePercent != null && options.some(move => move.category === 'strike') && (
+            <p className="arena-help">{strikeBonusHint(match.takedownVsStrikePercent)}</p>
+          )}
           {rotoEdgeFirst(options).map(move => {
             const repeated = repeatLimitReached(streak, move.id);
             const defending = move.id === defendPosition.id;
@@ -200,7 +203,7 @@ function Techniques({ match, choose, busy }) {
                 {repeated ? <small className="arena-repeat-warning">{defending
                   ? '3/3 in a row. Defending again automatically loses this exchange.'
                   : '0% after three in a row. Choose another move.'}</small>
-                  : defending ? <small>Immediate · {consecutiveAttempts(streak, move.id)}/3 in a row</small>
+                  : defending ? <small>Immediate · {match.defenseScore != null && `${match.defenseScore}% score · `}{consecutiveAttempts(streak, move.id)}/3 in a row</small>
                   : <small>{move.isSubmission ? 'Submission' : move.category} · {move.type === 'position' ? 'Immediate' : `${move.steps.length} steps`}</small>}
               </button>
             );
@@ -295,6 +298,7 @@ function MatchReport({ match, phase, busy, run }) {
       {result && !endedEarly && (finished || phase === 'result') && (
         <div className="tournament-recap">
           <h3>Exchange {result.round}</h3>
+          {result.takedownBonus > 0 && <p>Takedown vs. strike +{result.takedownBonus}% (max 100%).</p>}
           {result.defenseLimit && <p>{result.win === null
             ? 'Both players defended more than three times in a row. Neither wins the exchange.'
             : `${result.win ? 'Your opponent' : 'You'} defended more than three times in a row and automatically lost this exchange.`}</p>}

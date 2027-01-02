@@ -11,6 +11,8 @@ export const defaultMusicTracks = [
   },
 ];
 
+export const matchupDefaults = { defendPositionPercent: 100, takedownVsStrikePercent: 50 };
+
 export const defaultAdminSettings = {
   algorithm: {
     baseTechnique: 1,
@@ -22,6 +24,7 @@ export const defaultAdminSettings = {
     scenarioBonus: 1,
     basicMovePenalty: 0.7,
     npcVariance: 18,
+    ...matchupDefaults,
   },
   categoryWeights: {
     strike: 0.74,
@@ -48,11 +51,23 @@ const within = (value, min, max) => Number.isFinite(value) && value >= min && va
 const algorithmKeys = Object.keys(defaultAdminSettings.algorithm);
 const categoryKeys = Object.keys(defaultAdminSettings.categoryWeights);
 
+// Older snapshots and editors omit these percentages. Preserve published
+// values on legacy writes and leave explicit zeros intact.
+export function completeOutcome(outcome, previous) {
+  const algorithm = { ...outcome.algorithm };
+  for (const [key, fallback] of Object.entries(matchupDefaults)) {
+    if (!Object.hasOwn(algorithm, key)) algorithm[key] = previous?.algorithm?.[key] ?? fallback;
+  }
+  return { ...outcome, algorithm };
+}
+
 export function validOutcome(outcome) {
   if (!exactFields(outcome, ["algorithm", "categoryWeights"])) return false;
-  const { algorithm, categoryWeights } = outcome;
+  const { algorithm, categoryWeights } = completeOutcome(outcome);
   return exactFields(algorithm, algorithmKeys) && algorithmKeys.every(key => {
     const value = algorithm[key];
+    if (key === "defendPositionPercent") return Number.isInteger(value) && within(value, 0, 200);
+    if (key === "takedownVsStrikePercent") return Number.isInteger(value) && within(value, 0, 100);
     if (key === "npcVariance") return Number.isInteger(value) && within(value, 0, 35);
     return within(value, key === "submissionSpeed" ? 0 : 0.1, 2);
   }) && exactFields(categoryWeights, categoryKeys)

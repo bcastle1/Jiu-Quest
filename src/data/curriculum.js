@@ -91,7 +91,7 @@ const kickSteps = [
   ] },
 ];
 
-const strikeDescription = "Three landed strikes from standing knock your opponent down into open guard. A takedown against a strike gets a 50% bonus.";
+const strikeDescription = "Three landed strikes from standing knock your opponent down into open guard. Standing takedowns can earn a bonus against punches and kicks.";
 
 export const starterMoves = [
   {
