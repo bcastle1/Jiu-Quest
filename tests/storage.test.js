@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import {
   arenaOpponents, clearedProgress, createFighter, getBeltStatus, getStorageStatus, getTrainingTotals, isMoveUnlocked,
-  loadState, MAX_FIGHTERS, moderatedRoster, needsTechniqueVideo, pendingNameFilter, playerProgress, playerState, saveState, withMatchResult,
+  loadState, MAX_FIGHTERS, moderatedRoster, needsTechniqueVideo, pendingNameFilter, playerProgress, playerState, saveState, withArenaStreak, withMatchResult,
 } from "../src/storage.js";
 import { createNameFilter, defaultBlockedWords, normalizeBlockedWord } from "../src/nameModeration.js";
 import { starterCreditFor, starterCredits } from "../src/starterCredits.js";
@@ -26,6 +26,28 @@ beforeEach(() => {
 afterEach(() => {
   if (originalWindow === undefined) delete globalThis.window;
   else globalThis.window = originalWindow;
+});
+
+test("one Arena streak follows the player through guest and account saves and fighter switches", () => {
+  const state = loadState();
+  const [first, second] = state.fighters;
+  const streak = { moveId: "basic-kick", count: 3 };
+  const saved = withArenaStreak(state, first.id, streak);
+  assert.ok(saveState({ ...saved, selectedFighterId: second.id }).ok);
+  const guest = loadState();
+  const signedIn = playerState(playerProgress(guest), state);
+  for (const roster of [guest, signedIn]) {
+    assert.equal(roster.selectedFighterId, second.id);
+    assert.deepEqual(roster.fighters.find(item => item.arenaStreak).arenaStreak, streak);
+    const next = withArenaStreak(roster, second.id, { moveId: "hip-toss", count: 1 });
+    assert.equal(next.fighters[0].arenaStreak, null);
+    assert.equal(next.fighters[1].arenaStreak.count, 1);
+    assert.deepEqual(next.fighters[1].progress, second.progress);
+  }
+  assert.ok(playerState(null, guest).fighters.every(item => !item.arenaStreak), "fresh account is independent");
+  assert.equal(clearedProgress().arenaStreak, null);
+  assert.equal(createFighter({ arenaStreak: { ...streak, count: -1 } }).arenaStreak, null);
+  assert.equal(createFighter({ arenaStreak: { ...streak, count: 900 } }).arenaStreak.count, 3);
 });
 
 test("legacy fighter and rival names are moderated without changing selections, records or accepted spellings", () => {

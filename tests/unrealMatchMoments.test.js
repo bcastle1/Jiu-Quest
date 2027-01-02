@@ -1040,6 +1040,7 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
   '../arenaModes.js': repoModule('src/arenaModes.js'),
   '../arena/leaderboardPoints.js': repoModule('src/arena/leaderboardPoints.js'),
   '../arena/matchText.js': repoModule('src/arena/matchText.js'),
+  '../arena/attempts.js': repoModule('src/arena/attempts.js'),
   '../unreal/studyCast.js': repoModule('src/unreal/studyCast.js'),
   '../leaderboardWeights.js': repoModule('src/leaderboardWeights.js'),
   '../data/rotoEdge.js': repoModule('src/data/rotoEdge.js'),

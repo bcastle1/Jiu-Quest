@@ -440,6 +440,7 @@
   line-height: 1.2;
 }
 .app-shell.jq-game .combat-group button small { color: #8797a5; font-size: 0.86rem; }
+.app-shell.jq-game .combat-group button .arena-repeat-warning { color: #f6d999; }
 /* Category: a small square in the category colour before the category word
    (the same mark Insights uses). The left edge is kept for selection only. */
 .app-shell.jq-game .combat-group button small::before {
