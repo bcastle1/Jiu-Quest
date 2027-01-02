@@ -77,6 +77,32 @@ test('only the penalized participant loses the exact value of a regular Tourname
   }
 });
 
+test('the remaining player earns the full pinned win on forfeit or confirmed disconnect', async () => {
+  for (const winner of [0, 1]) {
+    for (const reason of ['forfeit', 'abandoned']) {
+      const points = winner === 0 ? { win: 118, loss: 33 } : { win: 108, loss: 23 };
+      const game = match(null, null, { finished: true, reason, winner, side: winner,
+        disconnected: reason === 'abandoned', penalized: false });
+      game.rules.points = points;
+      const send = api(() => status(game));
+      // Previously settled forfeits named a winner but gave no credit.
+      assert.equal((await send({ state: { exitWin: true }, earned: points.win })).body.match.earned, 0);
+      game.state.exitWin = true;
+      const { body } = await send();
+      assert.equal(body.match.earned, points.win);
+      assert.equal(body.match.win, true);
+      assert.equal('state' in body.match, false);
+      assert.equal((await send()).body.match.earned, points.win);
+      Object.assign(game, { side: 1 - winner, penalized: true });
+      assert.equal((await send()).body.match.earned, -points.loss);
+      Object.assign(game, { winner: null, reason: 'abandoned', disconnected: true });
+      assert.equal((await send()).body.match.earned, -points.loss);
+      Object.assign(game, { penalized: false, disconnected: false });
+      assert.equal((await send()).body.match.earned, 0);
+    }
+  }
+});
+
 test('an expired exchange clock cannot resolve or accept moves during the reconnect window', async () => {
   const game = match(null, attempt('hip-toss'), { paused: true, disconnectAt: 120000 });
   const calls = [];

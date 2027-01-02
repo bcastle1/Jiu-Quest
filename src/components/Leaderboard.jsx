@@ -134,7 +134,7 @@ function ScoreBreakdown({ row, weights, onClose }) {
         {(counts.tournament || counts.lossTournament) > 0 &&
           <p>Completed Tournament matches and wins count toward the match totals. Tournament bonuses appear separately.</p>}
         {counts.tournamentPenalty > 0 &&
-          <p>Each forfeit or disconnect costs the full point value of a Tournament loss. The match earns no completion points.</p>}
+          <p>Each forfeit or disconnect costs the full point value of a Tournament loss. Only the fighter who stays earns match points.</p>}
         <p>Rival bonuses count each level above {minRivalDifficulty} on a win and each full set of {rivalLossStep} levels
           above {minRivalDifficulty} on a loss. These bonuses stack with match and mode points.
           Techniques earn bonuses at 5 and 50 reps. Starter credits are excluded.</p>
@@ -278,7 +278,8 @@ function ScoringGuide({ weights: w, limit }) {
             <strong> {points(tournament.loss)}</strong>. Compared with a Legendary match against a difficulty {maxRivalDifficulty} rival,
             you earn 5 more points for a win and 2 more for a loss.</p>
           <p>If you forfeit or disconnect, you lose <strong>{points(tournament.loss)}</strong>. Staying away from Tournament
-            for more than two minutes counts as a disconnect. A draw leaves your score unchanged.</p>
+            for more than two minutes counts as a disconnect. If your opponent forfeits or disconnects and you stay,
+            you earn all <strong>{points(tournament.win)}</strong> for the win. A draw leaves your score unchanged.</p>
         </div>
         <div>
           <h3>Rank</h3>
