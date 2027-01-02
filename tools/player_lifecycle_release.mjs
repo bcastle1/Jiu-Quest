@@ -105,9 +105,10 @@ async function upgrade() {
         not has_function_privilege('authenticated','public.jq_presence(text,jsonb)','EXECUTE') and
         has_function_privilege('service_role','public.jq_presence(text,jsonb)','EXECUTE') and
         not has_table_privilege('service_role','jq.presence','SELECT') and
+        position('150 seconds' in pg_get_functiondef('public.jq_presence(text,jsonb)'::regprocedure)) > 0 and
         jsonb_typeof(public.jq_presence('list','{}'::jsonb)->'players') = 'array' as ready`;
       check(checks?.ready);
-      console.log('Online player query and access controls verified.');
+      console.log('Online player query, 150-second expiry and access controls verified.');
     }
     if (existsSync('tournament.sql')) {
       stage = 'tournament';

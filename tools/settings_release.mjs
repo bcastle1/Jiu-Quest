@@ -42,7 +42,10 @@ if (standings || claimUsername || queryOnly || process.argv.includes('--username
   pkg.devDependencies = { postgres: '3.4.8' };
   files[0].data = JSON.stringify(pkg);
   if (presence || standings) {
-    files.push({ file: 'presence.sql', data: source('supabase/migrations/202701020001_presence.sql') });
+    files.push({ file: 'presence.sql', data: [
+      source('supabase/migrations/202701020001_presence.sql'),
+      source('supabase/migrations/202701020003_open_tab_presence.sql'),
+    ].join('\n') });
   }
   if (directory || process.argv.includes('--player-lifecycle')) {
     files.push({ file: 'player-directory.sql', data: source('supabase/migrations/202701010001_player_directory.sql') });

@@ -44,7 +44,16 @@ begin
   assert public.jq_presence('join', same_player) =
     '{"players":[{"name":"Player One","mine":true}],"guests":1}';
   assert (select count(*) from jq.presence) = 3;
-  assert (select bool_and(expires_at = statement_timestamp() + interval '45 seconds') from jq.presence);
+  assert (select bool_and(expires_at = statement_timestamp() + interval '150 seconds') from jq.presence);
+  -- Background timers can run more than a minute apart. A delayed renewal
+  -- should keep the same tab online without counting the player twice.
+  update jq.presence set expires_at = expires_at - interval '70 seconds';
+  assert public.jq_presence('list', '{}') =
+    '{"players":[{"name":"Player One","mine":false}],"guests":1}';
+  perform public.jq_presence('join', first_tab);
+  assert (select expires_at = statement_timestamp() + interval '150 seconds'
+    from jq.presence where tab_id = (first_tab->>'tab')::uuid);
+  assert (select count(*) from jq.presence) = 3;
 
   -- A different session cannot take over or remove another tab.
   assert public.jq_presence('join', first_tab - 'hash') = denied;

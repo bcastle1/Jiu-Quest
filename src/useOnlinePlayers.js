@@ -3,7 +3,7 @@ import { accountRequest } from './playerApi.js';
 import { isTestTab, observeActivityPreferences, presenceAllowed } from './playActivity.js';
 
 const refresh = 15000;
-const idleAfter = 120000;
+const backgroundRefresh = 30000;
 const empty = { players: [], guests: 0 };
 const sharePresence = () => presenceAllowed() && !isTestTab();
 export const presenceUpdated = 'jiuquest:presence-updated';
@@ -12,13 +12,10 @@ export function useOnlinePlayers({ token, user, recovery, profileRevision }) {
   const [state, setState] = useState({ ...empty, status: 'loading' });
   const sharing = useSyncExternalStore(observeActivityPreferences, sharePresence);
   const eligible = !recovery && !user?.mustChangePassword;
-  // A restored player is online on entry. Guests must interact first so
-  // visitors who only load the landing page don't inflate the count.
-  const lastInput = useRef(token ? Date.now() : 0);
   const hadPlayers = useRef(false);
 
   useEffect(() => {
-    let tab, timer, pending, disposed = false;
+    let tab, timer, pending, suspended = false;
     let session = eligible ? token : undefined;
     const leave = id => accountRequest('presence', { mode: 'leave', tab: id }, session).then(() => {
       if (session && !document.hidden) window.dispatchEvent(new Event(presenceUpdated));
@@ -31,11 +28,7 @@ export function useOnlinePlayers({ token, user, recovery, profileRevision }) {
 
     async function poll() {
       clearTimeout(timer);
-      if (disposed || document.hidden) {
-        withdraw();
-        if (!disposed) setState({ ...empty, status: 'loading' });
-        return;
-      }
+      if (suspended) return;
       if (!navigator.onLine) {
         // A departure cannot reach the server offline. Reuse this tab on
         // reconnect so a brief network interruption never adds a guest.
@@ -43,11 +36,11 @@ export function useOnlinePlayers({ token, user, recovery, profileRevision }) {
         setState({ ...empty, status: 'unavailable' });
         return;
       }
-      const active = sharing && eligible && (!token || session) && Date.now() - lastInput.current < idleAfter;
-      if (!active && tab) withdraw();
-      if (active && !tab) tab = crypto.randomUUID();
-      // Only one request for this tab at a time. A visible tab gets a fresh
-      // ID on return, so a late departure cannot remove its new heartbeat.
+      // A background tab still represents the same player. Only a page exit
+      // or a change of identity or sharing preference withdraws this tab.
+      const participating = sharing && eligible && (!token || session);
+      if (document.hidden && !participating) return;
+      if (participating && !tab) tab = crypto.randomUUID();
       if (pending && pending.tab === tab) return;
       const request = tab ? { mode: 'join', tab } : { mode: 'list' };
       pending = request;
@@ -78,35 +71,31 @@ export function useOnlinePlayers({ token, user, recovery, profileRevision }) {
       } finally {
         if (pending === request) {
           pending = null;
-          timer = setTimeout(poll, refresh);
+          timer = setTimeout(poll, document.hidden ? backgroundRefresh : refresh);
         }
       }
     }
 
-    function interact() {
-      const wasIdle = Date.now() - lastInput.current >= idleAfter;
-      lastInput.current = Date.now();
-      if (wasIdle && sharing && eligible) poll();
-    }
     function suspend() {
+      suspended = true;
       clearTimeout(timer);
       withdraw();
     }
-    const inputs = ['pointerdown', 'keydown', 'wheel'];
-    inputs.forEach(type => window.addEventListener(type, interact, { passive: true, capture: true }));
+    function resume() {
+      suspended = false;
+      poll();
+    }
     document.addEventListener('visibilitychange', poll);
     window.addEventListener('pagehide', suspend);
-    window.addEventListener('pageshow', poll);
+    window.addEventListener('pageshow', resume);
     window.addEventListener('online', poll);
     window.addEventListener('offline', poll);
     timer = setTimeout(poll, 0);
     return () => {
-      disposed = true;
       suspend();
-      inputs.forEach(type => window.removeEventListener(type, interact, true));
       document.removeEventListener('visibilitychange', poll);
       window.removeEventListener('pagehide', suspend);
-      window.removeEventListener('pageshow', poll);
+      window.removeEventListener('pageshow', resume);
       window.removeEventListener('online', poll);
       window.removeEventListener('offline', poll);
     };
