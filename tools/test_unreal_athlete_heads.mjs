@@ -497,8 +497,9 @@ try {
   assert.deepEqual(thumbs.map(([url]) => url), [...ATHLETE_FACES.map((face) => athleteHeadThumb(face.id)), ...sharedHair.map((hair) => athleteHairThumb('original', hair.id))]);
   assert.ok(thumbs.every(([, width, height]) => width === height && width >= 128));
   assert.deepEqual(thumbs.slice(0, ATHLETE_FACES.length).map(([, width]) => width),
-    ATHLETE_FACES.map(face => face.id === 'walter' ? 144 : 234), 'each face uses its expected portrait size');
+    ATHLETE_FACES.map(face => ['walter', 'aoi'].includes(face.id) ? 144 : 234), 'each face uses its expected portrait size');
   assert.equal(athleteHeadThumb('walter'), athleteHairThumb('walter', 'fringe'));
+  assert.equal(athleteHeadThumb('aoi'), athleteHairThumb('aoi', 'updo-buns'));
   for (const face of PRESET_FACES) {
     await faceChoice(face.id).click();
     const picture = athleteHeadPicture({ athleteFace: face.id });
@@ -532,6 +533,11 @@ try {
     return new Uint8Array(await crypto.subtle.digest('SHA-256', cheekAndJaw.data)).join(',');
   });
   await composite().waitFor();
+  for (const preview of [...portraits, beardPreview]) {
+    const top = await preview.evaluate(el => el.querySelector('.unreal-athlete').getBoundingClientRect().top
+      - el.getBoundingClientRect().top);
+    assert.ok(top >= 0, 'the tall groom is fully inside the Face, Hair and Facial hair previews');
+  }
   const deep = await painted(stageFigure(), 'Selected skin and original beard');
   const jaws = new Set();
   for (const style of FACIAL_HAIR_STYLES) {

@@ -144,6 +144,18 @@ test('the two base faces use the same registered portrait crop as the preset fac
   }
 });
 
+test('face and hairstyle choices keep the top of every cut inside the frame', async () => {
+  const sharp = loadSharp();
+  for (const { id } of ATHLETE_FACES) {
+    const choices = [athleteHeadThumb(id), ...athleteHairsForFace(id).map(hair => athleteHairThumb(id, hair.id))];
+    for (const url of choices) {
+      const { data, info } = await sharp(repoFile(`public${url}`)).greyscale().raw().toBuffer({ resolveWithObject: true });
+      // Allow faint WebP noise on the black background.
+      assert.ok(data.subarray(0, info.width).every(value => value < 12), url);
+    }
+  }
+});
+
 test('all selected MetaHuman identities save independently and display their own portrait', () => {
   const labels = ['Mateo', 'Omari', 'Orlando', 'Trey', 'Tuya', 'Victor', 'Vivian', 'Walter', 'Aera', 'Aoi', 'Cameron', 'Bruce', 'Celeste', 'Etta', 'Isaiah', 'Jelena', 'Kelvin'];
   assert.deepEqual(ATHLETE_FACES.map(({ label }) => label), ['Standard', 'Dean', ...labels]);

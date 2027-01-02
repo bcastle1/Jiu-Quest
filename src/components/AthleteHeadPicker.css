@@ -203,10 +203,11 @@
   background: #000;
 }
 
-/* Crop the 900 × 1760 fighter portrait to the head and collar. */
+/* The tallest styles start within five pixels of the top of the 900 × 1760
+   portrait. Keep the whole crown in the 300 px head and collar crop. */
 .app-shell :is(.head-choice-preview, .athlete-head-preview) .unreal-athlete:not(.unreal-preset-portrait) {
   position: absolute;
-  top: -6%;
+  top: 0;
   left: -93.33%;
   width: 300%;
 }

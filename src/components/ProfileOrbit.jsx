@@ -3,12 +3,13 @@ import { Orbit, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { capturedCamera, matchesProfileTake, studioLook } from '../unreal/profileTake.js';
 import { athleteHeadPicture } from '../unreal/athleteHeads.js';
 import { frontArtwork } from './FrontAppearance.jsx';
+import { UnrealAthleteStage } from './UnrealAthlete.jsx';
 import './ProfileOrbit.css';
 
 const front = { yaw: 0, tilt: 0, zoom: 1 };
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-export default function ProfileOrbit({ fighter, beltStatus }) {
+export default function ProfileOrbit({ fighter, beltStatus, auraColor }) {
   const look = studioLook(fighter, beltStatus);
   const baked = matchesProfileTake(fighter, beltStatus);
   const picture = athleteHeadPicture(fighter);
@@ -125,15 +126,25 @@ export default function ProfileOrbit({ fighter, beltStatus }) {
   }
 
   return (
-    <div className="profile-orbit" data-state={state} data-renderer="unreal" data-source={baked ? 'finished' : 'layers'} onKeyDown={keyDown}>
-      <canvas key={attempt} ref={canvas} className="profile-orbit-canvas" tabIndex={0} role="application"
-        aria-label="Rotate fighter in 3D" aria-describedby={instructions}
-        onPointerDown={start} onPointerMove={turn}
-        onLostPointerCapture={event => pointers.current.delete(event.pointerId)} />
-      <span className="profile-orbit-help" id={instructions}>
-        Drag or use arrow keys to rotate and tilt. Pinch or use plus and minus to zoom. Home returns to the portrait.
-      </span>
-      <div className="profile-orbit-controls">
+    <>
+      <UnrealAthleteStage fighter={fighter} beltStatus={beltStatus} handsOnHips auraColor={auraColor}>
+        <div className="profile-orbit" data-state={state} data-renderer="unreal" data-source={baked ? 'finished' : 'layers'} onKeyDown={keyDown}>
+          <canvas key={attempt} ref={canvas} className="profile-orbit-canvas" tabIndex={0} role="application"
+            aria-label="Rotate fighter in 3D" aria-describedby={instructions}
+            onPointerDown={start} onPointerMove={turn}
+            onLostPointerCapture={event => pointers.current.delete(event.pointerId)} />
+          <span className="profile-orbit-help" id={instructions}>
+            Drag or use arrow keys to rotate and tilt. Pinch or use plus and minus to zoom. Home returns to the portrait.
+          </span>
+        </div>
+      </UnrealAthleteStage>
+      <div className="profile-orbit-controls" onKeyDown={keyDown}>
+        {state === 'loading' ? <span role="status">Loading 3D…</span>
+          : failed ? <span role="status">3D unavailable</span> : <span>Drag to rotate</span>}
+        {ready && <>
+          <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => move(0, 0, view.current.zoom - .5)}><ZoomOut size={18} /></button>
+          <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => move(0, 0, view.current.zoom + .5)}><ZoomIn size={18} /></button>
+        </>}
         {active ? (
           <button type="button" onClick={reset} aria-label="Front view" title="Front view">
             <RotateCcw size={17} /> Front
@@ -143,13 +154,7 @@ export default function ProfileOrbit({ fighter, beltStatus }) {
             <Orbit size={18} /> 3D
           </button>
         )}
-        {ready && <>
-          <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => move(0, 0, view.current.zoom + .5)}><ZoomIn size={18} /></button>
-          <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => move(0, 0, view.current.zoom - .5)}><ZoomOut size={18} /></button>
-        </>}
       </div>
-      {state === 'loading' && <span className="profile-orbit-status" role="status">Loading 3D…</span>}
-      {failed && <span className="profile-orbit-status" role="status">3D unavailable</span>}
-    </div>
+    </>
   );
 }

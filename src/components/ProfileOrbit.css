@@ -48,15 +48,22 @@
   pointer-events: none;
 }
 
+/* Both the foot at full length and the crown at maximum zoom can
+   reach the corners. Reserve a row outside the picture at every scale. */
 .profile-orbit-controls {
-  position: absolute;
-  z-index: 2;
-  bottom: .75rem;
-  right: .75rem;
   display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-end;
+  align-items: center;
   gap: .4rem;
+  padding: .4rem .6rem;
+  background: #0d141e;
+  border-top: 1px solid #273141;
+}
+
+.profile-orbit-controls > span {
+  margin-right: auto;
+  color: #b9c4cf;
+  font-size: .86rem;
+  line-height: 1.2;
 }
 
 .profile-orbit-help {
@@ -67,8 +74,7 @@
   clip-path: inset(50%);
 }
 
-.app-shell .profile-orbit-controls button,
-.profile-orbit-status {
+.app-shell .profile-orbit-controls button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -89,13 +95,4 @@
 .app-shell .profile-orbit-controls button:focus-visible {
   color: #ffdfab;
   border-color: #e8c27a;
-}
-.profile-orbit-status {
-  position: absolute;
-  z-index: 2;
-  left: .75rem;
-  bottom: .75rem;
-  pointer-events: none;
-  color: #f8fbff;
-  font-size: .78rem;
 }
