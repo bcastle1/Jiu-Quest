@@ -103,17 +103,11 @@
 }
 .leaderboard [data-place="1"] .leaderboard-face { border-color: var(--gold); }
 .leaderboard-face > img {
-  position: absolute;
   max-width: none;
   height: auto;
 }
 .leaderboard-face .unreal-athlete:not(.is-ready) { visibility: hidden; }
-/* Crop the 900 × 1760 studio image around the face, including tall hair. */
-.leaderboard-face > img,
 .leaderboard-face .unreal-athlete:not(.unreal-preset-portrait) {
-  left: -115%;
-  top: 0;
-  width: 350%;
   filter: none !important;
 }
 .leaderboard-player {

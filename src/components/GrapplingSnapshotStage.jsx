@@ -23,12 +23,10 @@ const needsStandingLayers = athlete => usesUnrealAthlete(athlete) && Boolean(
 );
 
 function AthleteKey({ athlete, role, player }) {
-  const unreal = usesUnrealAthlete(athlete);
-  const portrait = unreal && athleteFace(athlete.athleteFace).portrait;
   return <div className="snapshot-athlete">
-    {unreal && (!portrait || athlete.athleteHairStyled || needsStandingLayers(athlete)
-      ? <span className="mini-portrait snapshot-preset-portrait" aria-hidden="true"><UnrealAthlete fighter={athlete} /></span>
-      : <img className="snapshot-preset-portrait" src={portrait} alt="" />)}
+    {usesUnrealAthlete(athlete) && (
+      <span className="mini-portrait snapshot-preset-portrait" aria-hidden="true"><UnrealAthlete fighter={athlete} /></span>
+    )}
     <span className="snapshot-kit" aria-hidden="true"><i style={{ background: athlete.giTop }} /><i style={{ background: athlete.giPants }} /></span>
     <span><span>{player ? 'You' : athlete.name}</span><small>{role}</small></span>
   </div>;

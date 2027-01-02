@@ -267,6 +267,14 @@ try {
       await athlete.waitFor();
       const box = await athlete.boundingBox();
       assert.ok(box.height > box.width * 1.5, 'Full athlete is visible');
+      if (width === 390 && target === 'face') {
+        await page.setViewportSize({ width: 844, height: 390 });
+        const body = await dialog.locator('.fighter-profile-body').boundingBox();
+        const figure = await athlete.boundingBox();
+        assert.ok(figure.y >= body.y - 1 && figure.y + figure.height <= body.y + body.height + 1,
+          'The profile opens with the whole fighter in view in landscape');
+        await page.setViewportSize({ width, height: 800 });
+      }
       assert.equal((await athlete.getAttribute('data-head')).split('/')[0], portraits[index % portraits.length].athleteFace);
       await dialog.getByText(fighters[index], { exact: true }).waitFor();
       assert.ok((await dialog.locator('.fighter-profile-score').innerText()).includes(score + ' points'));
@@ -352,6 +360,15 @@ try {
     assert.ok((await preset.boundingBox()).width >= 40);
     await custom.locator('.unreal-athlete.is-ready[data-head^="dean/"] .athlete-front-appearance[data-ready="true"]').waitFor();
     assert.ok((await custom.boundingBox()).width >= 40);
+    for (const portrait of [preset, custom.locator('.unreal-athlete')]) {
+      assert.ok(await portrait.evaluate(node => {
+        const frame = node.parentElement;
+        const box = node.getBoundingClientRect();
+        const top = frame.getBoundingClientRect().top + frame.clientTop;
+        // The full head and collar occupy the first 300 rows of the 1760px studio shot.
+        return box.top >= top - 1 && box.top + box.height * 300 / 1760 <= top + frame.clientHeight + 1;
+      }), 'Both native and layered leaderboard portraits keep the crown and chin');
+    }
     const rank = number => board.locator('tr[data-place="' + number + '"] .leaderboard-rank:visible');
     assert.equal(await rank(1).innerText(), 'Blue Belt · 0 stripes');
     assert.equal(await rank(2).innerText(), 'White Belt · 2 stripes');

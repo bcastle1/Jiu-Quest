@@ -160,3 +160,16 @@
     border-top: 1px solid var(--line-cool);
   }
 }
+
+/* In landscape the header can wrap. Size the whole fighter to the space
+   left below it, even if the adjacent stats need to scroll. */
+@media (max-height: 510px) {
+  .fighter-profile-body {
+    height: 92dvh;
+    container-type: size;
+  }
+  .fighter-profile-dialog .profile-art.fighter-profile-figure {
+    height: min(82vw, 24rem, 100cqh);
+    align-self: start;
+  }
+}

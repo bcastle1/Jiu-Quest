@@ -4,7 +4,7 @@ import {
   ATHLETE_FACES, ATHLETE_HAIR_COLORS,
   athleteFace, athleteHairsForFace, athleteHeadFields, athleteHeadOf, canUsePresetHair, hasRenderedHair, usesPresetHair,
 } from '../unreal/athleteHeadOptions.js';
-import { athleteHairThumb, athleteHeadThumb } from '../unreal/athleteHeads.js';
+import { athleteBaseUrl, athleteHairThumb, athleteHeadThumb } from '../unreal/athleteHeads.js';
 import { shavedCrownBottom, shavedCrownFace, shavedThumbnailField } from '../unreal/shavedCrown.js';
 import UnrealAthlete from './UnrealAthlete.jsx';
 import { hasFeminineBody } from '../unreal/athleteBody.js';
@@ -24,6 +24,17 @@ function HeadSection({ label, part, startCollapsed, thumbnail, selection, childr
       {children}
     </details>
   );
+}
+
+// The original two faces have only tight square crops. Use the front camera
+// for those and for the preset whose authored fade differs from the shared cut.
+function FacePicture({ option, thumbnail }) {
+  const [failed, setFailed] = useState(false);
+  const studio = !failed && (option.base || option.id === 'omari') && athleteBaseUrl(option.id);
+  if (!studio) return <img src={thumbnail} alt="" width="144" height="144" loading="lazy" draggable={false} />;
+  return <span className="face-choice-frame">
+    <img src={studio} alt="" width="900" height="1760" loading="lazy" draggable={false} onError={() => setFailed(true)} />
+  </span>;
 }
 
 // A row of buttons with a small picture each: the faces, or the hairstyles.
@@ -56,7 +67,7 @@ function PictureChoice({ label, part, options, value, thumb, thumbnail, onChoose
               data-option={option.id}
               onClick={() => onChoose(part, option.id)}
             >
-              {picture && <img src={picture} alt="" width="128" height="128" loading="lazy" draggable={false}
+              {part === 'face' ? <FacePicture option={option} thumbnail={picture} /> : picture && <img src={picture} alt="" width="128" height="128" loading="lazy" draggable={false}
                 style={crown && option.id === 'shaved' ? { filter: `url("#${filterId}")` } : undefined} />}
               {part === 'hair' && <strong>{option.label}</strong>}
             </button>

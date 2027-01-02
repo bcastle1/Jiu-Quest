@@ -64,6 +64,8 @@ test('the layer tool and the page pin the same three Unreal renders and the same
 test('the portrait rule in the stylesheet matches the portrait square', () => {
   const css = repoFile('src/components/UnrealAthlete.css').toString('utf8');
   const { left, top, size } = UNREAL_ATHLETE.portrait;
+  assert.equal(top, 0, 'keep the crown in frame');
+  assert.ok(size >= 300, 'include the chin and collar even with a beard');
   const rule = css.match(/\.mini-portrait \.unreal-athlete \{([^}]+)\}/)[1];
   const percent = (property) => Number(rule.match(new RegExp(`${property}:\\s*(-?[\\d.]+)%`))[1]);
   // The figure is scaled so the square fills the circle; offsets are in circle widths.

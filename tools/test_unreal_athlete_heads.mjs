@@ -494,10 +494,16 @@ try {
   await page.locator('.athlete-head-options img').evaluateAll((images) => images.forEach((image) => { image.loading = 'eager'; }));
   await page.waitForFunction(() => [...document.querySelectorAll('.athlete-head-options img')].every((image) => image.complete && image.naturalWidth > 0));
   const thumbs = await page.locator('.athlete-head-options img').evaluateAll((pictures) => pictures.map((picture) => [new URL(picture.currentSrc || picture.src).pathname, picture.naturalWidth, picture.naturalHeight]));
-  assert.deepEqual(thumbs.map(([url]) => url), [...ATHLETE_FACES.map((face) => athleteHeadThumb(face.id)), ...sharedHair.map((hair) => athleteHairThumb('original', hair.id))]);
-  assert.ok(thumbs.every(([, width, height]) => width === height && width >= 128));
-  assert.deepEqual(thumbs.slice(0, ATHLETE_FACES.length).map(([, width]) => width),
-    ATHLETE_FACES.map(face => ['walter', 'aoi'].includes(face.id) ? 144 : 234), 'each face uses its expected portrait size');
+  const faceSources = ATHLETE_FACES.map(face => face.base || face.id === 'omari' ? athleteBaseUrl(face.id) : athleteHeadThumb(face.id));
+  assert.deepEqual(thumbs.map(([url]) => url), [...faceSources, ...sharedHair.map((hair) => athleteHairThumb('original', hair.id))]);
+  assert.ok(thumbs.slice(ATHLETE_FACES.length).every(([, width, height]) => width === height && width >= 128));
+  const crops = await group('Face').locator('img').evaluateAll(images => images.map(image => {
+    const rect = image.getBoundingClientRect(), parent = image.parentElement.getBoundingClientRect();
+    return image.naturalHeight === image.naturalWidth
+      ? image.naturalWidth === 144
+      : Math.abs(rect.top - parent.top) < 1 && Math.abs(rect.width - 3 * parent.width) < 1;
+  }));
+  assert.ok(crops.every(Boolean), 'the face choices include both the crown and the chin');
   assert.equal(athleteHeadThumb('walter'), athleteHairThumb('walter', 'fringe'));
   assert.equal(athleteHeadThumb('aoi'), athleteHairThumb('aoi', 'updo-buns'));
   for (const face of PRESET_FACES) {
@@ -685,7 +691,7 @@ try {
   await choice('Hair', 'Shaved').click();
   await athleteShows(stageFigure(), 'original/shaved/black/none');
   assert.deepEqual(await group('Face').locator('img').evaluateAll(images => images.map(image => image.getAttribute('src'))),
-    ATHLETE_FACES.map(face => athleteHeadThumb(face.id)), 'face portraits keep their native framing after a hair change');
+    faceSources, 'face portraits keep their native framing after a hair change');
   const shaved = await painted(stageFigure(), 'shaved');
   assert.ok(shaved.crown[0] > start.crown[0] + 60, `a shaved head shows skin where the hair was (${shaved.crown} against ${start.crown})`);
   assert.ok(near(shaved.chest, start.chest, 6) && near(shaved.thigh, start.thigh, 6) && near(shaved.hand, start.hand, 6), 'a hairstyle changes nothing below the head');
