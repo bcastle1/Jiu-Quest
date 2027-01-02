@@ -278,3 +278,39 @@ test('a missing, sparse or flat swatch leaves the original Unreal shading intact
     assert.deepEqual(blank, before);
   }
 });
+
+for (const style of ['brush-cut', 'twisted-braids', 'layered-bob']) {
+  test(`side light follows both portrait directions on dyed and natural ${style} hair`, () => {
+    const scores = new Uint16Array(32 * 24);
+    for (const reverse of [false, true]) {
+      for (const dyed of [false, true]) {
+        const target = measurePortraitShine(hairPatch(reverse), 32, dyed);
+        const frame = hairPatch(!reverse);
+        matchPortraitShine(frame, 32, target, scores, style);
+        const result = measurePortraitShine(frame, 32);
+        assert.ok(Math.abs(result.focusX - target.focusX) * 32 < .5, 'horizontal reflection within a half pixel');
+        assert.ok(Math.abs(result.focusY - target.focusY) * 24 < .5, 'vertical reflection within a half pixel');
+        assert.ok(result.strength > .5 * target.strength, 'keep a visible highlight');
+      }
+    }
+  });
+}
+
+test('glints preserve hair coverage and do not depend on the previous angle', () => {
+  const target = measurePortraitShine(hairPatch(), 32, true);
+  const original = hairPatch(true);
+  const scores = new Uint16Array(32 * 24);
+  for (const style of ['braided-updo', 'twisted-braids', 'short-casual', 'swept-up', 'brush-cut']) {
+    const frame = original.slice();
+    matchPortraitShine(frame, 32, target, scores, style);
+    for (let i = 0; i < frame.length; i += 4) {
+      assert.equal(frame[i + 3], original[i + 3], style + ' coverage');
+      if (!original[i + 3]) assert.deepEqual(frame.slice(i, i + 3), original.slice(i, i + 3));
+      else assert.ok(frame[i] > frame[i + 1] && frame[i + 1] > frame[i + 2], style + ' hue');
+    }
+    matchPortraitShine(hairPatch(), 32, target, scores, style);
+    const revisit = original.slice();
+    matchPortraitShine(revisit, 32, target, scores, style);
+    assert.deepEqual(revisit, frame, style + ' changed after rotation');
+  }
+});
