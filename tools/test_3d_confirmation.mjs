@@ -68,7 +68,7 @@ async function check(engine, options, device) {
     await activate(proceed);
     const popup = await opened;
     await popup.waitForLoadState('domcontentloaded');
-    assert.match(popup.url(), /\/armbar\/#cast=.+~.+$/);
+    assert.match(popup.url(), /\/armbar\/#cast=[^&~]+~[^&~]+&heads=[^&~]+~[^&~]+$/);
     assert.deepEqual(requests, ['/armbar/']);
     await popup.close();
     await dialog.waitFor({ state: 'hidden' });

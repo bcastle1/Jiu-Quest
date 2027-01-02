@@ -112,6 +112,10 @@ Training and Arena use the film clock for playback controls and render the selec
 
 Full 3D opens [the Unreal viewer](https://jiuquest.com/armbar/) in a new tab. The link contains the technique, winning side and a fragment carrying two cosmetic selections. It omits names, roster IDs and progress. The player comes first in the pair even when the opponent performs the technique. Both players swap the complete outfits and faces together when the rival wins. A standalone link without a pair uses Standard and Tuya. The viewer offers the corresponding fallback film if WebGPU is unavailable.
 
+The `heads` field in the fragment preserves each fighter’s Profile choices where the wardrobe alone is ambiguous. Older links infer these choices from the wardrobe. During fitting, Unreal samples the same front, side and rear views as inline playback onto the vertices of each head and hairstyle. The eyes keep their independent motion. If a view cannot load, that fighter keeps the packaged 3D appearance.
+
+Rebuild Shipping Wasm after changes to the native fitting code. For changes confined to the web shell or Profile artwork code, `node Tools/stage_pages.mjs --viewer-only` regenerates the viewer script and inventory using the existing native package.
+
 After rebuilding locally, run `node Tools/stage_pages.mjs` from this directory to refresh the browser files in `public/armbar` and the SHA-256 inventory in `pages.json`. Pass the path to a different Shipping Wasm directory as the first argument if needed. Keep the source motion, GLB, debugging and editor files private. Stage only the browser distribution. The worker is scoped to the viewer and enables cross-origin isolation on its first reload. It decompresses the module from one gzip part before the loader's integrity check. This keeps the module small enough for Git and works on Pages without custom response headers.
 
 Run `pnpm test` and `pnpm release:build` at the repository root. With `pnpm preview --port 8963` serving the build, run these checks in this directory with WebGPU-capable Edge. For a release check, substitute the published URL, including the trailing slash.

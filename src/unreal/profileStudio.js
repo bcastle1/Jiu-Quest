@@ -491,11 +491,11 @@ async function headLayers(look, pitch, angle, sheet) {
 
 // The 10-degree ring is nearly level with the eyes. Its first sheet
 // contains front, side and rear cameras, so no turn needs a download.
-export async function profileHeadViews(fighter, look, signal) {
+export async function profileHeadViews(fighter, look, signal, revision) {
   const hair = !look.nativeTake && !look.baseTake && athleteHeadPicture(fighter).hair;
   const [set, shine] = await Promise.all([
     headLayers(look, 10, 0, (key, group, style) =>
-      image(profileAsset(group + '/' + style + '/' + key + '.webp'), signal)),
+      image(profileAsset(group + '/' + style + '/' + key + '.webp', revision), signal)),
     hair ? portraitShine(hair.url, Boolean(look.color), signal).catch(() => null) : null,
   ]);
   signal.throwIfAborted();

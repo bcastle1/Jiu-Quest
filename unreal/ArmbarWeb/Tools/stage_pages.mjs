@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { transformWithEsbuild } from 'vite';
+import { build, transformWithEsbuild } from 'vite';
 import { viewerWardrobe } from './repack_wardrobe.mjs';
 
 const viewerOnly = process.argv.includes('--viewer-only');
@@ -156,6 +156,7 @@ const selectTake = `
   const cast = new URLSearchParams(location.hash.slice(1)).get('cast')?.split('~');
   const spec = /^(?:[a-z0-9-]{1,32}\\.){4}[a-f0-9]{6}\\.[0-4](?:\\.[a-f0-9]{6}){5}$/;
   if (cast?.length === 2 && cast.every(look => spec.test(look))) {
+    window.jqProfilePair = cast;
     const pair = cast.map(look => look.split('.')[1] === 'shaved' ? 'shaved-' + look : look);
     window.ueExtraArgs.push('-JQPlayer=' + pair[0], '-JQRival=' + pair[1]);
   }
@@ -182,6 +183,18 @@ const exitViewer = `
 })();
 `;
 const meter = readFileSync(new URL('./download_meter.js', import.meta.url), 'utf8');
+// Bundle the actual Profile compositor for the standalone page. It also
+// runs from a strict static server without the React app or Vite dev server.
+const profile = await build({
+  root: repo, configFile: false, publicDir: false, envFile: false, logLevel: 'error',
+  build: {
+    write: false, target: 'es2022', minify: 'esbuild',
+    lib: { entry: fileURLToPath(new URL('./profile_shell.js', import.meta.url)), name: 'JQProfile', formats: ['iife'] },
+  },
+});
+const [shell] = profile[0].output;
+assert.equal(profile[0].output.length, 1);
+emit('profile-heads.js', shell.code);
 let html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
 for (const [from, to] of [
   // Keep the portrait rotation prompt off the controls while scripts load.
@@ -203,7 +216,7 @@ for (const [from, to] of [
         <p id="download-cache" hidden></p>
         <button id="cancel-3d" class="exit-3d" type="button">Cancel download</button>
       </div><div id="loader">`],
-  ['<script src="wasm-strings.js"></script>', '<button id="close-3d" class="exit-3d" type="button">Close 3D</button>\n<script>' + exitViewer + '</script><script>' + meter + '</script><script>' + selectTake + '</script><script src="wasm-strings.js"></script>'],
+  ['<script src="wasm-strings.js"></script>', '<button id="close-3d" class="exit-3d" type="button">Close 3D</button>\n<script>' + exitViewer + '</script><script>' + meter + '</script><script>' + selectTake + '</script><script src="profile-heads.js"></script><script src="wasm-strings.js"></script>'],
   ['</head>', `<style>
     :root{--cover-top:#192733;--cover-bottom:#090d12;--title:#fff8e9;--accent:#f6d999;--paint:#e8c27a}
     #art h1{font-size:min(8cqh,6.6cqw);line-height:1.08;text-wrap:balance}

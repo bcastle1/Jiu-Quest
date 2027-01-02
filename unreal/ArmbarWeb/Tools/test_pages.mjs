@@ -3,7 +3,8 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { studyPair } from '../../../src/unreal/studyCast.js';
+import { studyPair, studyProfiles } from '../../../src/unreal/studyCast.js';
+import { viewerFragment } from '../../../src/unreal/viewerProfiles.js';
 
 const url = new URL(process.argv[2] || 'http://127.0.0.1:8963/armbar/');
 const dir = fileURLToPath(new URL('../Local/', import.meta.url));
@@ -40,15 +41,19 @@ try {
     requests.length = 0;
     const viewer = new URL(url);
     const bald = { look: 'unreal', athleteHair: 'shaved', athleteHairStyled: true };
-    const pair = studyPair(
+    const fighters = [
       { ...bald, athleteFace: 'omari', athleteSkinTone: '#f1c6a8', athleteFacialHair: 'goatee', stripes: 3 },
       { ...bald, athleteFace: 'bruce', athleteSkinTone: '#120805', athleteHairStyled: visit === 'return' },
-    );
+    ];
+    const pair = studyPair(...fighters);
+    viewer.searchParams.set('technique', visit === 'cold' ? 'rear-naked-choke' : 'trap-roll-escape');
     viewer.searchParams.set('performer', visit === 'cold' ? 'fighter' : 'opponent');
-    viewer.hash = 'cast=' + pair.join('~');
+    viewer.hash = visit === 'cold' ? 'cast=' + pair.join('~') : viewerFragment(pair, studyProfiles(...fighters));
     const playing = page.waitForEvent('console', { predicate: m => /JQ_HUD \d+ [\d.]+ [1-9]\d+ 1/.test(m.text()), timeout: 120000 });
     await page.goto(viewer.href, { waitUntil: 'commit' });
     await playing;
+    assert.equal(await page.locator('#canvas').getAttribute('data-profile-heads'), 'omari|bruce',
+      'Unreal sampled both roster profiles onto the fitted heads before playback');
     const args = await page.evaluate(() => window.ueExtraArgs);
     assert.ok(args.includes('-JQPlayer=shaved-' + pair[0]));
     assert.ok(args.includes('-JQRival=' + (visit === 'return' ? 'shaved-' : '') + pair[1]));
