@@ -40,6 +40,7 @@ async function run(page, address, importGuest = false) {
       const authorized = request.headers().authorization === 'Bearer ' + account.token;
       const credentials = body.username === account.user.username && body.password === password;
       if (body.action === 'status') return reply({ enabled: true, emailPaused: true });
+      if (body.action === 'presence') return reply(body.mode === 'leave' ? { ok: true } : { players: [], guests: 0 });
       if (body.action === 'leaderboard') return reply({ leaders: [], roster: [], self: null });
       if (body.action === 'register' && credentials && !registered) {
         registered = true;

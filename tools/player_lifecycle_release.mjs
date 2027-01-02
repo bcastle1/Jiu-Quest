@@ -97,6 +97,18 @@ async function upgrade() {
       check(checks?.ready);
       console.log('Play history and access controls verified.');
     }
+    if (existsSync('presence.sql')) {
+      stage = 'online players';
+      await sql.unsafe(readFileSync('presence.sql', 'utf8')).simple();
+      const [checks] = await sql`select
+        not has_function_privilege('anon','public.jq_presence(text,jsonb)','EXECUTE') and
+        not has_function_privilege('authenticated','public.jq_presence(text,jsonb)','EXECUTE') and
+        has_function_privilege('service_role','public.jq_presence(text,jsonb)','EXECUTE') and
+        not has_table_privilege('service_role','jq.presence','SELECT') and
+        jsonb_typeof(public.jq_presence('list','{}'::jsonb)->'players') = 'array' as ready`;
+      check(checks?.ready);
+      console.log('Online player query and access controls verified.');
+    }
     if (!standings) return;
     // Switch the scoring query and derived counts together. The saved
     // fighters, selection, account settings and save versions stay intact.

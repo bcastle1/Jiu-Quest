@@ -2,12 +2,13 @@ import { useSyncExternalStore, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ShieldCheck } from 'lucide-react';
 import { canUseAccounts } from '../playerApi.js';
-import { activityAllowed, allowActivity, privacySignal, observeActivityPreferences, isTestTab } from '../playActivity.js';
+import { activityAllowed, allowActivity, presenceAllowed, allowPresence, privacySignal, observeActivityPreferences, isTestTab } from '../playActivity.js';
 import './ActivityPrivacy.css';
 
 export default function ActivityPrivacy({ Modal }) {
   const [open, setOpen] = useState(false);
   const enabled = useSyncExternalStore(observeActivityPreferences, activityAllowed);
+  const visible = useSyncExternalStore(observeActivityPreferences, presenceAllowed);
   const testing = useSyncExternalStore(observeActivityPreferences, isTestTab);
   if (!canUseAccounts) return null;
   return <>
@@ -18,10 +19,15 @@ export default function ActivityPrivacy({ Modal }) {
     {open && createPortal(
       <Modal title="Play history & privacy" onClose={() => setOpen(false)}>
         <div className="gate-form activity-consent">
+          {!privacySignal() && <label className="play-permission">
+            <input type="checkbox" checked={visible} onChange={event => allowPresence(event.target.checked)} />
+            Show me in Online players
+          </label>}
+          <p>While you’re active, everyone can see your public username or, if you keep it private, your fighter’s public name. Guests appear as a count. You can hide on this browser and still see who’s online.</p>
           <p>JiuQuest uses private play history to measure game use and separate internal testing from player activity.</p>
           <p>When enabled, we record match starts and results, training attempts, the time received, game version and estimated country and state or region. Network estimates can be wrong. We don’t request GPS or store IP addresses in this history.</p>
           <p>Signed-in events use your account. Guest events use a random session ID that resets after 30 minutes of inactivity. Admins can review up to 365 days of activity. Older events are removed on the next recorded play.</p>
-          {privacySignal() ? <p role="status">Your browser’s privacy signal has turned play history off.</p> :
+          {privacySignal() ? <p role="status">Your browser’s privacy signal hides you from Online players and turns play history off.</p> :
             <label className="play-permission">
               <input type="checkbox" checked={enabled} onChange={event => allowActivity(event.target.checked)} />
               Allow play history on this browser

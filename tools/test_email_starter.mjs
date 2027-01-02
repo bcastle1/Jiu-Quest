@@ -44,6 +44,7 @@ async function run(address, width) {
         const body = request.postDataJSON();
         const authorized = request.headers().authorization === 'Bearer ' + account.token;
         if (body.action === 'status') return reply({ enabled: true, emailDelivery: true });
+        if (body.action === 'presence') return reply(body.mode === 'leave' ? { ok: true } : { players: [], guests: 0 });
         if (body.action === 'leaderboard') return reply({ leaders: [], roster: [], self: null });
         if (body.action === 'register' && body.email === email && !('password' in body) && !registered) {
           if (body.username === 'Taken Name') return reply({ message: taken }, 409);

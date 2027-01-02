@@ -3,12 +3,14 @@ import { accountRequest, canUseAccounts } from './playerApi.js';
 const testKey = 'jiuquest:qa-tab:v1';
 const guestKey = 'jiuquest:play-guest:v1';
 const privacyKey = 'jiuquest:play-privacy:v1';
+const presenceKey = 'jiuquest:show-online:v1';
 const idleLimit = 30 * 60 * 1000;
 const build = import.meta.env.VITE_JQ_BUILD || (import.meta.env.DEV ? 'development' : 'unknown');
 const changes = 'jiuquest:activity-preferences';
 let sessionGuest;
 let testTab;
 let localPreference;
+let onlinePreference;
 
 function load(scope, key) {
   try { return window[scope].getItem(key); } catch { return null; }
@@ -46,7 +48,20 @@ export function activityAllowed() {
   return !privacySignal() && (localPreference ?? load('localStorage', privacyKey)) !== 'off';
 }
 
+export function presenceAllowed() {
+  // Respect an earlier opt-out until the player makes a separate choice.
+  const choice = onlinePreference ?? load('localStorage', presenceKey);
+  return !privacySignal() && (choice == null ? activityAllowed() : choice === 'on');
+}
+
+export function allowPresence(allowed) {
+  onlinePreference = allowed ? 'on' : 'off';
+  save('localStorage', presenceKey, onlinePreference);
+  window.dispatchEvent(new Event(changes));
+}
+
 export function allowActivity(allowed) {
+  if (onlinePreference == null && load('localStorage', presenceKey) == null) allowPresence(presenceAllowed());
   localPreference = allowed ? 'on' : 'off';
   save('localStorage', privacyKey, localPreference);
   if (!allowed) forgetGuest();
@@ -55,8 +70,9 @@ export function allowActivity(allowed) {
 
 export function observeActivityPreferences(listener) {
   function storage(event) {
-    if (event.key && event.key !== privacyKey) return;
+    if (event.key && event.key !== privacyKey && event.key !== presenceKey) return;
     localPreference = undefined;
+    onlinePreference = undefined;
     if (!activityAllowed()) forgetGuest();
     listener();
   }

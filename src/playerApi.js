@@ -10,7 +10,7 @@ export async function accountRequest(action, body = {}, token) {
   try {
     response = await fetch(endpoint, {
       method: 'POST', cache: 'no-store', credentials: 'omit', redirect: 'error',
-      ...(action === 'play-event' && { keepalive: true }),
+      ...((action === 'play-event' || (action === 'presence' && body.mode === 'leave')) && { keepalive: true }),
       referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(25000),
       headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
       body: JSON.stringify({ ...body, action }),

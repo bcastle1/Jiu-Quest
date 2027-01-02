@@ -41,6 +41,7 @@ function mockPlayers(route) {
   const request = route.request();
   const reply = (json, status = 200) => route.fulfill({ status, json });
   const body = request.postDataJSON();
+  if (body.action === 'presence') return reply(body.mode === 'leave' ? { ok: true } : { players: [], guests: 0 });
   if (body.action === 'leaderboard') {
     const { character } = leaderboardStats(account.progress).fighters[0];
     const row = { place: 1, character, name: account.user.visibility === 'username' ? account.user.username : null,
