@@ -28,6 +28,80 @@ const continueWithBasic = (current, id, options) => {
   return settleExchange({ ...current, phase: 'selecting' }, { ...turn, ...options, action });
 };
 
+test('the fourth consecutive attempt fails even after a miss, until a different attempt settles', () => {
+  const hold = byId('protect-position');
+  const punch = byId('basic-punch');
+  const options = { arenaMoves: [hold, punch], unlockedMoves: [hold, punch] };
+  let match = start('standing');
+  for (const count of [1, 2, 3]) {
+    match = submit({ ...match, npc: { ...npc, difficulty: count === 2 ? 100 : 0 } }, hold, options);
+    assert.equal(match.result.playerWins, count !== 2);
+    assert.ok(match.result.playerScore.total > 0);
+    assert.deepEqual(match.arenaStreak, { moveId: hold.id, count });
+  }
+  const timed = { ...match, orderDeadline: 30000, orderDurationMs: 30000 };
+  const fourth = submit(timed, hold, { ...options, submittedAt: 0 });
+  assert.equal(fourth.result.playerWins, false);
+  assert.equal(fourth.result.playerScore.total, 0);
+  assert.equal(fourth.result.submission.rate, '0%');
+  assert.equal(fourth.playerExchanges, match.playerExchanges);
+  assert.match(fourth.result.line, /Repeat limit reached.*0%/);
+  assert.match(presentCombat(fourth, fighter.name).log[1], /Repeat limit reached/);
+  assert.equal(settleExchange(fourth, turn), fourth, 'duplicate submission is ignored');
+  assert.equal(submit(fourth, hold, options).result.playerScore.total, 0);
+  const invalid = submit(fourth, byId('hip-toss'), options);
+  assert.deepEqual(invalid.arenaStreak, fourth.arenaStreak, 'unavailable selection does not reset the count');
+  const different = submit({ ...invalid, npc: { ...npc, difficulty: 100 } }, punch, options);
+  assert.equal(different.result.playerWins, false);
+  assert.deepEqual(different.arenaStreak, { moveId: punch.id, count: 1 });
+  assert.ok(submit(different, hold, options).result.playerScore.total > 0);
+});
+
+test('a submission cannot win a fourth match in a row even with a perfect order and maximum bonuses', () => {
+  const choke = byId('guillotine-choke');
+  const options = {
+    arenaMoves: [choke], unlockedMoves: [choke], submittedAt: 0, belt: 'black',
+    fighter: { ...fighter, matches: 1000, progress: { [choke.id]: 50 } },
+  };
+  let arenaStreak;
+  for (const attempt of [1, 2, 3, 4]) {
+    const match = submit({
+      ...start('standing'), npc: { ...npc, id: 'rival-' + attempt, difficulty: 1 },
+      arenaStreak, orderDeadline: 30000, orderDurationMs: 30000,
+    }, choke, options);
+    arenaStreak = match.arenaStreak;
+    if (attempt < 4) {
+      assert.equal(match.result.matchPlayerWins, true);
+    } else {
+      assert.equal(match.result.playerScore.total, 0);
+      assert.equal(match.result.playerWins, false);
+      assert.equal(match.result.finished, false);
+      assert.equal(match.result.winningTechniqueName, null);
+      assert.equal(match.result.animationSucceeded, false);
+    }
+  }
+});
+
+test('the repeat limit overrides both defensive tie wins and fixed odds', () => {
+  const defense = byId('protect-position');
+  const punch = byId('basic-punch');
+  const stopped = submit({
+    ...start('standing'), npc: { ...npc, difficulty: 0 }, arenaStreak: { moveId: defense.id, count: 3 },
+  }, defense, {
+    arenaMoves: [punch, defense], unlockedMoves: [defense],
+    settings: { ...settings, algorithm: { ...settings.algorithm, scenarioBonus: 0 } },
+  });
+  assert.equal(stopped.result.npcScore.total, 0);
+  assert.equal(stopped.result.playerWins, false);
+  assert.equal(stopped.result.move.id, punch.id);
+  const guard = { ...start('guard-top'), round: 2, arenaStreak: { moveId: 'arena-break-guard', count: 3 } };
+  const action = playerOptions(guard, [], []).find(move => move.id === 'arena-break-guard');
+  const blocked = settleExchange(guard, { ...turn, action, chanceRoll: 0, arenaMoves: [], unlockedMoves: [] });
+  assert.equal(blocked.result.playerWins, false);
+  assert.match(blocked.result.line, /Repeat limit reached.*0% chance · Failed/);
+  assert.doesNotMatch(blocked.result.line, /50%/);
+});
+
 test('Arena resistance retains its original belt defaults and explicit ratings, independent of leaderboard limits', () => {
   const resistance = rival => scoreNpc({ current: { npc: rival }, settings, variance: 0 }).total;
   for (const [belt, base] of Object.entries({ white: 42, blue: 58, purple: 70, brown: 80, black: 90 })) {
@@ -443,9 +517,13 @@ test('the first successful submission wins even after losing more than eight exc
   const choke = byId('americana-armlock');
   const escape = byId('trap-roll-escape');
   let current = start('mount-top');
-  const controlTurn = { unlockedMoves: [control, choke], arenaMoves: [control, choke, escape] };
+  const hold = byId('protect-position');
+  const controlTurn = {
+    unlockedMoves: [control, choke, hold], arenaMoves: [control, choke, escape, hold],
+    fighter: { ...fighter, progress: { ...fighter.progress, [hold.id]: 50 } },
+  };
   for (let round = 1; round <= 12; round++) {
-    current = submit(current, control, controlTurn);
+    current = submit(current, round % 2 ? control : hold, controlTurn);
     assert.equal(current.position, 'mount-top');
     assert.equal(current.round, round + 1);
     assert.equal(current.active, true);

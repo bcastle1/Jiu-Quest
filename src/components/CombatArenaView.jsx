@@ -4,6 +4,7 @@ import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { previewArenaPoints } from '../arena/leaderboardPoints.js';
 import { opponentSlot } from '../arena/matchText.js';
+import { repeatLimitReached } from '../arena/attempts.js';
 import { studyPair } from '../unreal/studyCast.js';
 import { defaultLeaderboardWeights } from '../leaderboardWeights.js';
 import { beltLabels } from "../data/curriculum.js";
@@ -177,6 +178,7 @@ export default function CombatArenaView({
   const unavailableMoves = unlockedMoves.filter(move => !fittingMoves.includes(move));
   const isOrdering = combat.active && combat.phase === "ordering";
   const canChoose = combat.active && combat.phase === "selecting";
+  const repeatedMove = (canChoose || isOrdering) && fittingMoves.find(move => repeatLimitReached(combat.arenaStreak, move.id));
   const lesson = guardLessons[position];
   const offerLesson = canChoose && lesson && arenaTrainingMoves.some(move =>
     move.id === lesson.id && move.starts.includes(position) && !unlockedMoves.includes(move));
@@ -185,7 +187,8 @@ export default function CombatArenaView({
   const isFinished = combat.phase === "finished" || combat.result?.finished === true;
   const canStart = !combat.active || isFinished;
   // On a no-tap result the defender can have the lower score.
-  const playerSucceeded = combat.result?.defense?.defenderIsPlayer ?? combat.result?.playerWins;
+  const playerSucceeded = !combat.result?.playerScore?.repeatLimit
+    && (combat.result?.defense?.defenderIsPlayer ?? combat.result?.playerWins);
   const tied = combat.result?.outcome === 'tie';
   const canSetMode = canStart || (canChoose && combat.round === 1);
   const nextStep = !unlockedMoves.length && !combat.active
@@ -417,12 +420,14 @@ export default function CombatArenaView({
       }}
     >
       <span>{move.name}</span>
-      {available && move.scenario && canChoose && !arenaEndFrom(move, position) && (!move.lessonStarts || move.lessonStarts.includes(position)) && (
+      {available && move !== repeatedMove && move.scenario && canChoose && !arenaEndFrom(move, position) && (!move.lessonStarts || move.lessonStarts.includes(position)) && (
         <em className="arena-cue">{move.arenaSetupFrom === position ? setupCues[move.id] : move.scenario}</em>
       )}
-      <small>{available
+      {move === repeatedMove ? (
+        <small className="arena-repeat-warning">0% success after 3 in a row. Try another move first.</small>
+      ) : <small>{available
         ? [moveHint(move), move.voluntary ? 'Immediate' : move.type === 'position' ? 'Arena basic' : move.steps.length + ' steps'].join(' · ')
-        : requiredPosition(move, position)}</small>
+        : requiredPosition(move, position)}</small>}
     </button>
   );
 

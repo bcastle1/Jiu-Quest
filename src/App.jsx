@@ -95,6 +95,7 @@ import {
   saveState,
   getStorageStatus,
   withMatchResult,
+  withArenaStreak,
 } from "./storage";
 import TrainingPositionReference from "./components/TrainingPositionReference.jsx";
 import ArenaFaceoff from "./components/ArenaFaceoff.jsx";
@@ -866,6 +867,7 @@ function App({ account }) {
     setCombat({
       ...createCombatState(npc),
       active: true,
+      arenaStreak: store.fighters.find(item => item.arenaStreak)?.arenaStreak,
       startingRank: beltStatus,
       challenge: promotionChallenge(fighter, npc, beltStatus),
       arenaMode: mode,
@@ -941,9 +943,10 @@ function App({ account }) {
 
   useEffect(() => {
     const result = combat.result;
-    if (!result?.finished || typeof result.matchPlayerWins !== 'boolean' || !result.animationSignal ||
-      recordedCombatSignalRef.current === result.animationSignal) return;
+    if (!result?.animationSignal || recordedCombatSignalRef.current === result.animationSignal) return;
     recordedCombatSignalRef.current = result.animationSignal;
+    setStore(current => withArenaStreak(current, fighter.id, combat.arenaStreak));
+    if (!result.finished || typeof result.matchPlayerWins !== 'boolean') return;
     recordCombatResult(result);
     recordPlay({ kind: 'match_complete', mode: combat.arenaMode, result: result.matchPlayerWins ? 'win' : 'loss' }, account.token);
   }, [combat.result?.animationSignal]);
