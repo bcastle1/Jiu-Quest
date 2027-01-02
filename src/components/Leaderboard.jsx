@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronRight, ListOrdered, RefreshCw, Trophy, UserRound, X } from 'lucide-react';
 import { beltColors, beltLabels } from '../data/curriculum.js';
 import { leaderboardSize, leaderboardUsernameLimit, storedFighterLimit, tournamentBonuses, tournamentPoints } from '../leaderboardWeights.js';
@@ -134,7 +134,7 @@ function ScoreBreakdown({ row, weights, onClose }) {
         {(counts.tournament || counts.lossTournament) > 0 &&
           <p>Completed Tournament matches and wins count toward the match totals. Tournament bonuses appear separately.</p>}
         {counts.tournamentPenalty > 0 &&
-          <p>Each forfeit or disconnect costs the full point value of a Tournament loss. Only the fighter who stays earns match points.</p>}
+          <p>Each forfeit or disconnect counts as a loss and deducts the full point value of a Tournament loss. Only the fighter who stays earns match points.</p>}
         <p>Rival bonuses count each level above {minRivalDifficulty} on a win and each full set of {rivalLossStep} levels
           above {minRivalDifficulty} on a loss. These bonuses stack with match and mode points.
           Techniques earn bonuses at 5 and 50 reps. Starter credits are excluded.</p>
@@ -277,7 +277,7 @@ function ScoringGuide({ weights: w, limit }) {
           <p>Against another player, a win earns <strong>{points(tournament.win)}</strong> and a loss earns
             <strong> {points(tournament.loss)}</strong>. Compared with a Legendary match against a difficulty {maxRivalDifficulty} rival,
             you earn 5 more points for a win and 2 more for a loss.</p>
-          <p>If you forfeit or disconnect, you lose <strong>{points(tournament.loss)}</strong>. Staying away from Tournament
+          <p>If you forfeit or disconnect, you lose <strong>{points(tournament.loss)}</strong> and the match counts as a loss. Staying away from Tournament
             for more than two minutes counts as a disconnect. If your opponent forfeits or disconnects and you stay,
             you earn all <strong>{points(tournament.win)}</strong> for the win. A draw leaves your score unchanged.</p>
         </div>
@@ -317,16 +317,15 @@ function refreshDetail(detail, board) {
   return { ...detail, row };
 }
 
-export function Leaderboard({ token, username, syncStatus, version, fighters = [] }) {
+export function useStandings({ token, syncStatus, version, enabled = true }, onUpdate) {
   const [board, setBoard] = useState(null);
-  const [expanded, setExpanded] = useState(false);
-  const [detail, setDetail] = useState(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(true);
   const [request, setRequest] = useState(0);
   const refresh = () => setRequest(value => value + 1);
 
   useEffect(() => {
+    if (!enabled) return;
     // Follow signed-in presence heartbeats. Keep a slower refresh for
     // guest-only traffic and when the online list is unavailable.
     let timer;
@@ -351,23 +350,36 @@ export function Leaderboard({ token, username, syncStatus, version, fighters = [
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('online', resume);
     };
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     setBusy(true);
     accountRequest('leaderboard', {}, token).then(result => {
       if (cancelled) return;
       setError(!navigator.onLine);
       setBoard(result);
-      setDetail(current => refreshDetail(current, result));
+      onUpdate?.(result);
     }).catch(() => {
       if (!cancelled) setError(true);
     }).finally(() => {
       if (!cancelled) setBusy(false);
     });
     return () => { cancelled = true; };
-  }, [token, syncStatus, version, request]);
+  }, [enabled, token, syncStatus, version, request, onUpdate]);
+
+  return { board, busy, error, refresh };
+}
+
+export function Leaderboard({ token, username, syncStatus, version, fighters = [], onRoster }) {
+  const [expanded, setExpanded] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const update = useCallback(result => {
+    setDetail(current => refreshDetail(current, result));
+    if (token) onRoster?.(result.roster);
+  }, [token, onRoster]);
+  const { board, busy, error, refresh } = useStandings({ token, syncStatus, version }, update);
 
   const { weights } = board ?? {};
   const limit = storedFighterLimit(board);

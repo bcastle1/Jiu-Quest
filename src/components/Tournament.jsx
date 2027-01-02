@@ -122,7 +122,7 @@ function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
         <div><Swords size={19} aria-hidden="true" /><h3>Up to 10 exchanges</h3>
           <p>Win by submission or win more exchanges after 10. Missing two turns in a row ends the match without points.</p></div>
         <div><Trophy size={19} aria-hidden="true" /><h3>Match results</h3>
-          <p>If you forfeit or leave an active match for more than two minutes, you lose {points.loss.toLocaleString('en-US')} points.
+          <p>If you forfeit or leave an active match for more than two minutes, the match counts as a loss and you lose {points.loss.toLocaleString('en-US')} points.
             The player who stays earns all {points.win.toLocaleString('en-US')} points for the win. Draws earn no points.</p></div>
       </section>
     </section>
@@ -254,7 +254,7 @@ function reportText(match, phase) {
       if (match.penaltiesEnabled === false) return [win ? 'Your opponent forfeited' : 'You forfeited', 'No points awarded.'];
       if (win && earned > 0) return ['You won the match', `Your opponent ${action}. ${pointChange(earned)}.`];
       return earned < 0
-        ? [`You ${action}`, pointChange(earned)]
+        ? [`You ${action}`, `Loss recorded. ${pointChange(earned)}.`]
         : [`Your opponent ${action}`, 'Your score stays the same.'];
     }
     if (reason === 'abandoned') return ['Match ended', 'No points awarded.'];
@@ -337,7 +337,7 @@ function Match({ match, tournament }) {
     const win = match.points.win.toLocaleString('en-US');
     const warning = match.penaltiesEnabled === false
       ? 'Neither player’s score will change.'
-      : `You’ll lose ${loss} leaderboard points. Your opponent will earn all ${win} points for the win.`;
+      : `This counts as a loss. You’ll lose ${loss} leaderboard points. Your opponent will earn all ${win} points for the win.`;
     if (window.confirm(`Forfeit this match? ${warning}`)) run('leave');
   };
   const expandLabel = expanded ? 'Show match' : phase === 'ordering' ? 'Expand sequence' : 'Expand techniques';

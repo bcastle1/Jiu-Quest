@@ -75,8 +75,11 @@ begin
   weights := weights || '{"match":20,"win":5,"traditional":5,"legendary":10,"lossLegendary":4,
                           "rivalDifficulty":1,"lossRival":1,"tournamentPenalty":10000}';
   board := jq.standings(weights, own_hash);
-  assert board#>'{self}' @> '{"score":286,"matches":5,"wins":3,
+  assert board#>'{self}' @> '{"score":286,"matches":6,"wins":3,
     "counts":{"match":5,"win":3,"tournament":2,"lossTournament":1,"tournamentPenalty":1}}'::jsonb;
+  assert (board#>>'{self,matches}')::int - (board#>>'{self,wins}')::int = 3;
+  assert board#>'{leaders,0}' = board->'self';
+  assert board#>'{roster,0}' @> (board->'self');
   assert board#>'{leaders,2}' @> '{"character":"Cat","score":198}'::jsonb;
   assert board#>'{leaders,3}' @> '{"character":"Drake","score":156}'::jsonb;
   assert not (board#>'{leaders,3,counts}' ? 'tournamentPenalty');
@@ -86,13 +89,34 @@ begin
   insert into jq.tournament_records (user_id, fighter_id, penalties) values (a, 'second', 5);
   update jq.players set progress = '{"selectedFighterId":"second"}' where user_id = a;
   board := jq.standings(weights, own_hash);
-  assert board#>'{self}' @> '{"place":null,"score":-10,"wins":0,"matches":0,
+  assert board#>'{self}' @> '{"place":null,"score":-10,"wins":0,"matches":5,
     "counts":{"match":0,"win":0,"tournamentPenalty":5}}'::jsonb;
-  assert board#>>'{roster,2,score}' = '-10' and jsonb_array_length(board->'leaders') = 4;
+  assert board#>'{roster,2}' @> (board->'self') and jsonb_array_length(board->'leaders') = 4;
   assert not (board#>'{self,counts}' ?| array['tournament','lossTournament']);
   board := jq.standings(weights || '{"match":10}', own_hash);
-  assert board#>'{self}' @> '{"place":5,"score":40,"matches":0,"counts":{"tournamentPenalty":5}}'::jsonb;
+  assert board#>'{self}' @> '{"place":5,"score":40,"wins":0,"matches":5,"counts":{"match":0,"tournamentPenalty":5}}'::jsonb;
   assert board#>'{leaders,4}' = board->'self';
+  assert board#>'{roster,2}' @> (board->'self');
+
+  -- A forfeit can be the first and only entry in a fighter's history.
+  -- The exact negative loss amount applies once, even after re-pricing.
+  update jq.players set score_stats = jsonb_set(score_stats,'{fighters,1,rep}','0') where user_id = a;
+  update jq.tournament_records set penalties = 1 where user_id = a and fighter_id = 'second';
+  board := jq.standings(weights, own_hash);
+  assert board->'self' @> '{"score":-33,"place":null,"wins":0,"matches":1,
+    "counts":{"win":0,"match":0,"tournamentPenalty":1}}';
+  assert board#>'{roster,2}' @> (board->'self');
+  assert not (board#>'{self,counts}' ?| array['tournament','lossTournament']);
+  board := jq.standings(weights || '{"match":10}', own_hash);
+  assert board->'self' @> '{"score":-23,"wins":0,"matches":1,"counts":{"match":0,"tournamentPenalty":1}}';
+  assert (select wins = 0 and losses = 0 and penalties = 1 from jq.tournament_records where user_id = a and fighter_id = 'second');
+
+  -- Neither tied fighter has completed a match. A penalty may add a record
+  -- loss, but the older account still wins this tie by creation date.
+  update jq.players set score_stats = jsonb_set(score_stats,'{fighters,1,rep}','189') where user_id = a;
+  board := jq.standings(weights, own_hash);
+  assert board#>'{leaders,3}' @> '{"character":"Drake","score":156,"matches":0}';
+  assert board#>'{leaders,4}' @> '{"character":"Bear","score":156,"matches":1,"wins":0,"counts":{"match":0}}';
 end;
 $test$;
 rollback;

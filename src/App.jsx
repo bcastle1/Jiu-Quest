@@ -59,7 +59,8 @@ import PlayerAccount from './components/PlayerAccount.jsx';
 import Tournament from './components/Tournament.jsx';
 import { useTournament } from './useTournament.js';
 import PlayerAdmin from './components/PlayerAdmin.jsx';
-import { Leaderboard } from './components/Leaderboard.jsx';
+import { Leaderboard, useStandings } from './components/Leaderboard.jsx';
+import { matchRecord } from './matchRecord.js';
 import OnlinePlayers from './components/OnlinePlayers.jsx';
 import { usePlayerAccount } from './usePlayerAccount.js';
 import { recordPlay } from './playActivity.js';
@@ -1315,6 +1316,7 @@ function App({ account }) {
 
         {view === "progress" && shared.snapshot && (
           <ProgressLab
+            token={account.token}
             fighter={fighter}
             beltStatus={beltStatus}
             insightsMoves={insightsMoves}
@@ -1536,6 +1538,8 @@ function Dashboard({
   startCombat,
   matchActive,
 }) {
+  const [standings, setStandings] = useState([]);
+  const record = matchRecord(fighter, standings);
   const featured = ["take-the-back-mount", "rear-naked-choke", "guillotine-choke", "double-leg-takedown"];
   const featuredMoves = featured.map(id => trainingMoves.find(move => move.id === id)).filter(Boolean).slice(0, 3);
 
@@ -1621,7 +1625,7 @@ function Dashboard({
             </div>
           </div>
         </div>
-        {account.enabled && <Leaderboard key={account.profileRevision} token={account.token} fighters={fighters}
+        {account.enabled && <Leaderboard key={account.profileRevision} token={account.token} fighters={fighters} onRoster={setStandings}
           username={account.user?.username} syncStatus={account.queue?.version} version={settingsVersion} />}
       </section>
 
@@ -1682,7 +1686,7 @@ function Dashboard({
         <div className="stats-strip">
           <Stat icon={Dumbbell} label="Clean Reps" value={trainingTotals.attempts} className="stat-in-hero" />
           <Stat icon={BookOpen} label="Academy moves" value={arenaMoveCount} className="stat-in-hero" />
-          <Stat icon={Trophy} label="Wins" value={fighter.wins} />
+          <Stat icon={Trophy} label="Wins" value={record.wins} />
         </div>
       </aside>
     </section>
@@ -2211,7 +2215,10 @@ function RankProgress({ status }) {
   );
 }
 
-function ProgressLab({ fighter, beltStatus, insightsMoves, trainingMoves, algorithm, visit, onTrain }) {
+function ProgressLab({ token, fighter, beltStatus, insightsMoves, trainingMoves, algorithm, visit, onTrain }) {
+  const { board, error } = useStandings({ token, enabled: Boolean(token) });
+  const record = matchRecord(fighter, board?.roster);
+  const { wins, losses } = record.tournament;
   const [saved] = useState(() => visit.current);
   const [selectedBelt, setSelectedBelt] = useState(saved?.selectedBelt ?? "all");
   const [detailsOpen, setDetailsOpen] = useState(saved?.detailsOpen ?? false);
@@ -2275,18 +2282,20 @@ function ProgressLab({ fighter, beltStatus, insightsMoves, trainingMoves, algori
       <div className="panel combat-bonus" id="insights-record">
         <div className="combat-heading">
           <h2>Combat Instinct</h2>
-          {fighter.matches > 0 && <strong>{(fighter.wins / fighter.matches * 100).toFixed(1)}% win rate</strong>}
+          {record.matches > 0 && <strong>{(record.wins / record.matches * 100).toFixed(1)}% win rate</strong>}
         </div>
         <div className="stats-strip">
-          <Stat icon={Swords} label="Matches" value={fighter.matches} />
-          <Stat icon={Trophy} label="Wins" value={fighter.wins} />
-          <Stat icon={X} label="Losses" value={fighter.losses} />
+          <Stat icon={Swords} label="Matches" value={record.matches} />
+          <Stat icon={Trophy} label="Wins" value={record.wins} />
+          <Stat icon={X} label="Losses" value={record.losses} />
         </div>
+        {token && error && <p role="status">{board ? 'Showing the last available Tournament record.' : 'Tournament record unavailable. Showing Academy only.'}</p>}
+        {wins + losses > 0 && <p>Includes Tournament · {wins} {wins === 1 ? 'win' : 'wins'} · {losses} {losses === 1 ? 'loss' : 'losses'}</p>}
         <ProgressBar
           value={fighter.matches / 10}
           label={`${Math.min(fighter.matches, 1000)}/1,000 matches · +${matchPoints(fighter.matches, algorithm).toFixed(2)} match pts`}
         />
-        <p>Your first 1,000 matches and every five clean reps add points before the Academy scales your score to 100.</p>
+        <p>Your first 1,000 Academy matches and every five clean reps add points before the Academy scales your score to 100.</p>
       </div>
       <div className="insights-catalog" ref={catalog}>
         <div className="panel belt-roadmap" role="group" aria-label="Filter techniques by belt">

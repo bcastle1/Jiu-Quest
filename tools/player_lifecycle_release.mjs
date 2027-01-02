@@ -135,6 +135,11 @@ async function upgrade() {
     await sql.begin(async tx => {
       stage = 'individual fighter standings';
       await tx.unsafe(readFileSync('fighter-standings.sql', 'utf8')).simple();
+      const [records] = await tx`select
+        position('completed_count + coalesce(tournament_penalties, 0)' in
+          pg_get_functiondef('jq.standings(jsonb,text)'::regprocedure)) > 0 and
+        not has_function_privilege('service_role','jq.standings(jsonb,text)','EXECUTE') as ready`;
+      check(records.ready);
       if (!queryOnly) {
         stage = 'historical fighter scores';
         let cursor = '00000000-0000-0000-0000-000000000000';
@@ -156,6 +161,8 @@ async function upgrade() {
         test.board.leaders.every(row => row.score > 0 && !('fighterId' in row) && !('userId' in row) &&
           typeof row.online === 'boolean' && (row.place <= leaderboardUsernameLimit || !row.name) && (row.place <= 10 || !row.name?.includes('@'))
           && scoreCounts(row.counts, defaultLeaderboardWeights, row.score)
+          && row.matches === row.counts.match + (row.counts.tournamentPenalty ?? 0)
+          && row.wins === row.counts.win
           && publicFighterProfile(row.profile)));
     });
     stage = 'leaderboard checks';
@@ -167,7 +174,7 @@ async function upgrade() {
     check(test.restricted && test.board.self === null && test.board.roster.length === 0 && test.board.leaders.length <= leaderboardSize &&
       test.board.leaders.every((row, i) => row.place === i + 1 && Number.isSafeInteger(row.score) &&
         !row.name?.endsWith('@players.jiuquest.invalid')));
-    console.log('Fighter standings, score breakdowns and public profiles verified.');
+    console.log('Fighter standings, Tournament loss records, score breakdowns and public profiles verified.');
   } finally {
     await sql.end({ timeout: 2 });
   }
