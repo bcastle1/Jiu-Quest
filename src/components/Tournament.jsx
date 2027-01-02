@@ -30,6 +30,18 @@ function Points({ points, penaltiesEnabled = true }) {
   );
 }
 
+function TournamentRecord({ wins, losses }) {
+  if (![wins, losses].every(value => Number.isSafeInteger(value) && value >= 0)) return null;
+  const won = wins.toLocaleString('en-US');
+  const lost = losses.toLocaleString('en-US');
+  const label = `Tournament record, ${won} ${wins === 1 ? 'win' : 'wins'}, ${lost} ${losses === 1 ? 'loss' : 'losses'}`;
+  return (
+    <span className="tournament-record" role="img" aria-label={label} title={label}>
+      <span>{won} W</span>{' '}<span>{lost} L</span>
+    </span>
+  );
+}
+
 function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
   const { data, busy, run, refresh, seconds, points } = tournament;
   const players = data?.lobby ?? [];
@@ -104,7 +116,10 @@ function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
             return (
               <li key={player.seat} className="tournament-seat" data-status={player.status}>
                 <span>
-                  <bdi>{name}</bdi>{you && <strong> You</strong>}
+                  <span className="tournament-seat-name">
+                    <span><bdi>{name}</bdi>{you && <strong> You</strong>}</span>
+                    <TournamentRecord wins={player.wins} losses={player.losses} />
+                  </span>
                   {player.character && player.character !== name && <small><bdi>{player.character}</bdi></small>}
                 </span>
                 {available ? <button type="button" className="secondary-button" disabled={busy}

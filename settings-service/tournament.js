@@ -113,6 +113,13 @@ function labels(player, filter) {
   return { name, character };
 }
 
+// These two counters come from the fighter's Tournament record. An older
+// database may omit them, so don't substitute the fighter's Academy stats.
+function lobbyRecord({ wins, losses } = {}) {
+  return Number.isSafeInteger(wins) && wins >= 0 && Number.isSafeInteger(losses) && losses >= 0
+    ? { wins, losses } : {};
+}
+
 function avatar(player, filter) {
   const { name, character } = labels(player, filter);
   const { fighter } = player;
@@ -224,7 +231,7 @@ export async function tournament({ input, hash, uuid, call, reply, denied, readS
   if (!Number.isSafeInteger(now) || !Array.isArray(lobby)) return reply(503);
   const filter = (lobby.length || match) && await moderation(readSettings, snapshot);
   return reply(200, { now, seat: data.seat, lobby: lobby.map(row => ({
-    seat: row.seat, status: row.status, ...labels(row.player, filter),
+    seat: row.seat, status: row.status, ...labels(row.player, filter), ...lobbyRecord(row.player ?? {}),
     ...(row.seat === data.seat && { fighterId: row.player?.fighter?.id }),
   })), match: match && publicMatch(match, filter) });
 }
