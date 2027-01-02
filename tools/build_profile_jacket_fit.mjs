@@ -32,12 +32,17 @@ function jacket(X, Y, Z) {
   const waist = bell(Z, 110, 12);
   const shoulder = bell(Z, 140, 10) * ease(side, 8, 22);
   const upper = ease(Z, 92, 104) * ease(Z, 154, 145);
-  const dx = -upper * ((.95 + waist) * torso + (X - 2) * (.189 * waist * torso + .04 * shoulder)
+  // Register the upper sleeves to the bent elbows of hips-fitted.webp.
+  // Release the fit before the cuffs so the fingers stay on the belt.
+  const sleeve = 2.9 * area(724, 468, 95, 81) - 1.65 * area(170, 431, 72, 83)
+    - 1.8 * area(158, 643, 99, 67);
+  const elbow = bell(X, 28, 5.8) * bell(Z, 122, 6.4);
+  const dx = upper * sleeve + 4.1 * elbow - upper * ((.95 + waist) * torso + (X - 2) * (.189 * waist * torso + .04 * shoulder)
     + 2.55 * ease(X, -14, -24) * bell(Z, 132, 17))
     + front * (right - left) * .87;
   const dy = front * (3.8 * bell(Z, 131, 9) * (.46 + .54 * bell(side, 8, 8)))
     - upper * (Y + 1) * .09 * waist * torso;
-  const dz = front * (1.65 * left + 2 * right) - upper * (1.15 + .95 * ease(X, 5, 19)) * shoulder;
+  const dz = 1.55 * elbow + front * (1.65 * left + 2 * right) - upper * (1.15 + .95 * ease(X, 5, 19)) * shoulder;
 
   const l = x - 352, r = x - 507;
   const lapel = bell(x, 432 - .31 * (y - 330), 18);
@@ -66,7 +71,12 @@ function smooth(values, passes) {
   return values;
 }
 
-async function camera(pitch, angle) {
+function depthAt(data, x, y) {
+  const p = 3 * (Math.floor(y) * 1600 + Math.floor(x));
+  return 10 / (1 - data[p]/255 - data[p+1]/65025 - data[p+2]/16581375);
+}
+
+async function camera(pitch, angle, front) {
   const { left, top, width, height, outWidth, outHeight } = crops[pitch];
   const scale = outHeight / height;
   const id = pitches.indexOf(pitch) * 1000 + angle;
@@ -88,8 +98,7 @@ async function camera(pitch, angle) {
     const k = j * grid + i;
     const x = Math.floor(left + (i * stride - margin + .5) * width / outWidth);
     const y = Math.floor(top + (j * stride + .5) / scale);
-    const p = 3 * (y * 1600 + x);
-    const depth = 10 / (1 - data[p]/255 - data[p+1]/65025 - data[p+2]/16581375);
+    const depth = depthAt(data, x, y);
     if (depth < 250 || depth > 415) continue;
     const u = x + .5 - 800, v = 999.5 - y;
     const lateral = u * depth / lens, vertical = v * depth / lens;
@@ -132,6 +141,42 @@ async function camera(pitch, angle) {
     return (channel[p] * (1-fx) + channel[p+1] * fx) * (1-fy)
       + (channel[q] * (1-fx) + channel[q+1] * fx) * fy;
   }
+  // The first view is the registered front. Map the visible material in
+  // every other view back through that camera, including its own fit.
+  if (!front) {
+    assert.ok(!pitch && !angle);
+    front = { data, mx, my, margin, scale };
+  }
+  function folds(k, u, v) {
+    if (c <= -.25 || v < 150 || v > 830) return;
+    const x = left + (u - margin + .5) * width / outWidth;
+    const y = top + (v + .5) / scale;
+    const d = depthAt(data, x, y);
+    if (d < 250 || d > 415) return;
+    const lateral = (x - 800) * d / lens, vertical = (1000 - y) * d / lens;
+    const radial = (D - d) * cp - vertical * sp;
+    const X = radial * s + lateral * c, Y = radial * c - lateral * s;
+    const Z = 88 + (D - d) * sp + vertical * cp;
+
+    // A point hidden behind another panel in the front camera has no
+    // portrait sample. Keep the Unreal cloth on the newly exposed surface.
+    const depth = 325 - Y;
+    const fx = 800 + X * lens / depth, fy = 1000 - (Z - 88) * lens / depth;
+    const visible = ease(Math.abs(depthAt(front.data, fx, fy) - depth), 2.1, .32);
+    const weight = visible * ease(c, -.25, .83) * ease(Z, 99, 105) * ease(Z, 150, 143);
+    if (!(weight > 0)) return;
+    const tx = front.margin + (fx - crops[0].left) * crops[0].outWidth / crops[0].width - .5;
+    const ty = (fy - crops[0].top) * front.scale - .5;
+    const px = 449.5 + (tx + sample(front.mx, tx, ty) + .5 - grid * stride / 2) * 1760 / 1440;
+    const py = (ty + sample(front.my, tx, ty) + .5) * 1760 / 1440 - 280.5;
+    if (px < 1 || px > 898 || py < 1 || py > 738) return;
+    // Two 10-bit portrait coordinates and four bits of visibility, packed
+    // in a second lossless RGB tile. Alpha conversion would lose precision.
+    const a = Math.round(px), b = Math.round(py);
+    atlas[k] = a >> 2;
+    atlas[k+1] = b >> 2;
+    atlas[k+2] = (Math.round(15 * weight) << 4) | ((b & 3) << 2) | (a & 3);
+  }
   const tile = jacketTile(pitch, angle);
   for (let j = 0; j < grid; j++) for (let i = 0; i < grid; i++) {
     const x = i * stride, y = j * stride;
@@ -146,13 +191,39 @@ async function camera(pitch, angle) {
     atlas[k] = 128 + offsetScale * (u - x);
     atlas[k+1] = 128 + offsetScale * (v - y);
     atlas[k+2] = 128 + lightScale * sample(gain, u, v);
+    folds(k + 3 * grid * columns, u, v);
   }
+  // A camera cell straddling an arm and the ribs can span two unrelated
+  // pieces of the portrait. Fall back to the captured light along that edge
+  // instead of interpolating the gap between the two pieces.
+  const confidence = new Float32Array(count).fill(1);
+  const offset = i => 3 * ((tile.y + Math.floor(i / grid)) * atlasWidth + tile.x + columns * grid + i % grid);
+  for (let i = 0; i < count - grid; i++) {
+    const k = offset(i);
+    if (atlas[k+2] < 16) continue;
+    for (const j of [i+1, i+grid]) {
+      const p = offset(j);
+      if (atlas[p+2] < 16) continue;
+      const separation = 4 * Math.hypot(atlas[k] - atlas[p], atlas[k+1] - atlas[p+1]);
+      const keep = ease(separation, 35, 17);
+      confidence[i] = Math.min(confidence[i], keep);
+      confidence[j] = Math.min(confidence[j], keep);
+    }
+  }
+  const soft = smooth(confidence.slice(), 1);
+  for (let i = 0; i < count; i++) {
+    const k = offset(i) + 2;
+    const keep = Math.min(confidence[i], soft[i] ** 2);
+    atlas[k] = (Math.round((atlas[k] >> 4) * keep) << 4) | (atlas[k] & 15);
+  }
+  return front;
 }
 
-const atlasWidth = grid * columns, atlasHeight = grid * ((72 + 24 * (pitches.length - 1)) / columns);
+const atlasWidth = 2 * grid * columns, atlasHeight = grid * ((72 + 24 * (pitches.length - 1)) / columns);
 const atlas = new Uint8ClampedArray(atlasWidth * atlasHeight * 3);
+let front;
 for (const pitch of pitches) {
-  for (let angle = 0; angle < 360; angle += pitch ? 15 : 5) await camera(pitch, angle);
+  for (let angle = 0; angle < 360; angle += pitch ? 15 : 5) front = await camera(pitch, angle, front);
 }
 const output = fileURLToPath(new URL('../src/unreal/profileJacketFit.webp', import.meta.url));
 const info = await sharp(Buffer.from(atlas.buffer), { raw: { width: atlasWidth, height: atlasHeight, channels: 3 } })
