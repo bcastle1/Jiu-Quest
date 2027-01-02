@@ -145,7 +145,7 @@ async function openAdmin(page) {
   await page.locator('.corner-admin').click();
   await page.getByLabel('Access code').fill(code);
   await button(page, 'Open Admin').click();
-  await button(page, 'Save Arena weights').waitFor();
+  await button(page, 'Save Academy weights').waitFor();
 }
 
 async function save(page, name, field, status = 200) {
@@ -165,7 +165,7 @@ async function save(page, name, field, status = 200) {
 }
 
 async function waitForVersion(page) {
-  // No reload, focus, online or visibility events. Allow less than even the Arena polling interval.
+  // No reload, focus, online or visibility events. Allow less than even the Academy polling interval.
   await page.waitForFunction(({ version, rivalVersion }) => {
     const saved = JSON.parse(localStorage.getItem('jiuquest:published-moves:v1'));
     return saved?.version === version && saved.rivalVersion === rivalVersion;
@@ -189,10 +189,10 @@ try {
   await slider(admin, 'submissionSpeed').fill('0');
   await slider(admin, 'pass').fill('1.17');
   failNextWrite = true;
-  await save(admin, 'Save Arena weights', 'outcome', 503);
+  await save(admin, 'Save Academy weights', 'outcome', 503);
   assert.equal(await slider(admin, 'trainingBonus').inputValue(), '1.5', 'Failed save retains the draft');
   assert.equal((await cache(admin)).outcome, undefined, 'Failed save never reaches the confirmed cache');
-  await save(admin, 'Save Arena weights', 'outcome');
+  await save(admin, 'Save Academy weights', 'outcome');
   assert.equal(published.outcome.algorithm.submissionSpeed, 0);
   assert.equal(published.outcome.categoryWeights.pass, 1.17);
   await waitForVersion(player);
@@ -302,8 +302,8 @@ try {
 
   // Hold the timer read until the browser receives a roster-only update.
   // The older response must not strand the player on the old opponent.
-  await button(player.getByRole('navigation', { name: 'Main' }), 'Arena').click();
-  const modes = player.getByRole('group', { name: 'Arena mode' });
+  await button(player.getByRole('navigation', { name: 'Main' }), 'Academy').click();
+  const modes = player.getByRole('group', { name: 'Academy mode' });
   await button(modes, 'Easy 30s').waitFor();
   holdPlayerRead = { version: published.version + 1, release: Promise.withResolvers() };
   const held = within('held');
@@ -320,7 +320,7 @@ try {
   await player.locator('.arena-win-preview').filter({ hasText: 'Difficulty 83' }).waitFor({ timeout: 4000 });
   assert.equal((await cache(player)).rivals[0].name, 'Kai Rivera');
   // No listener can see this save. A reconnect must cover the gap without
-  // relying on navigation or the Arena's periodic background refresh.
+  // relying on navigation or the Academy's periodic background refresh.
   for (const stream of streams) stream.end();
   streams.clear();
   const missed = { ...timer, version: published.version, arenaSeconds: { ...defaultArenaSeconds, easy: 51 } };
@@ -395,7 +395,7 @@ try {
   assert.equal(await easy.inputValue(), '49', 'Saving a character preserves the unrelated timer draft');
 
   // Keep the selected rival on screen. Check the rendered portrait as well
-  // as the name, first on the idle Arena and then during a timed exchange.
+  // as the name, first on the idle Academy and then during a timed exchange.
   const openedAt = await player.evaluate(() => performance.timeOrigin);
   const rivalId = published.rivals.at(-1).id;
   await chooseOpponent(player, rivalId);
@@ -457,7 +457,7 @@ try {
     await waitForVersion(player);
   }
   const traditional = admin.getByRole('spinbutton', { name: 'Traditional seconds', exact: true });
-  await admin.getByRole('combobox', { name: 'Default Arena mode' }).selectOption('traditional');
+  await admin.getByRole('combobox', { name: 'Default Academy mode' }).selectOption('traditional');
   await traditional.fill('81');
   await admin.getByRole('spinbutton', { name: 'Completed match', exact: true }).fill('30');
   await publishChanges();
@@ -471,7 +471,7 @@ try {
   // The first two reads after this event still return the prior publication.
   staleReads = { remaining: 2, snapshot: await cache(player) };
   await slider(admin, 'submissionSpeed').fill('1');
-  await save(admin, 'Save Arena weights', 'outcome');
+  await save(admin, 'Save Academy weights', 'outcome');
   await player.locator('.sequence-panel').getByText(/Perfect early submissions/).waitFor({ timeout: 4000 });
   assert.equal(staleReads.remaining, 0);
   await traditional.fill('1');

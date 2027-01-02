@@ -41,13 +41,13 @@ export function usePlatformDraft(shared, field, published, onSaved) {
     : conflict ? 'Another admin changed these settings. Discard your edits to review the latest version.'
     : invalid ? (field === 'music'
       ? 'Check track titles, BPM (90–180) and audio links. Use a site path or HTTPS audio file without a query or fragment.'
-      : 'Check the Arena weights before saving.')
+      : 'Check the Academy weights before saving.')
     : status === 'expired' ? 'Sign in again, then retry your save.'
     : status === 'changed' ? 'Settings changed during the save. Review your edits and try again.'
     : status === 'failed' ? 'Couldn’t confirm the save. Your edits are still here. Try again.'
     : status === 'saved' ? 'Changes saved for all players.'
     : draft ? 'Unsaved changes. Leaving Admin discards them.' : 'No unsaved changes.';
-  const label = field === 'music' ? 'music settings' : 'Arena weights';
+  const label = field === 'music' ? 'music settings' : 'Academy weights';
   const controls = (
     <div className="platform-save">
       <p role="status" data-state={shared.error || conflict || invalid ? 'failed' :
@@ -117,9 +117,9 @@ export function ArenaWeights({ editor }) {
     );
   }
   return (
-    <section className="panel platform-outcome" aria-label="Shared Arena weights">
+    <section className="panel platform-outcome" aria-label="Shared Academy weights">
       <div className="arena-weights">
-        <h2>Arena Outcome Weights</h2>
+        <h2>Academy Outcome Weights</h2>
         <p id="submission-speed-help">
           {maxBonus > 0
             ? `A perfect order in 10 of 30 seconds adds up to ${Number((maxBonus * 2 / 3).toFixed(1))} percentage points. Timed moves can reach ${Number(baseCap.toFixed(1))}% before the speed bonus and 100% with it.`

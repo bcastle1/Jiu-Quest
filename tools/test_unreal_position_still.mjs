@@ -1,5 +1,5 @@
 // Verifies the Unreal position still in the built site in a real browser: where
-// it appears (Training and Arena), where the classic picture stays, that
+// it appears (Training and Academy), where the classic picture stays, that
 // each athlete is painted in their own gi and belt colors exactly as the layer
 // arithmetic says, that a missing layer falls back to the classic picture, and
 // that the page fits phones. It checks still images composited by the browser
@@ -503,7 +503,7 @@ async function stillShown(base) {
   stage = await settled('main', 'unreal');
   assert.match(await stage.locator('.snapshot-position').innerText(), /General reference · exact setup not pictured$/);
   await page.reload();
-  await nav('Arena');
+  await nav('Academy');
   await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.locator('.combat-moves .combat-group').first().locator('button:not([disabled])').first().click();
   await page.locator('.sequence-panel .order-stack').waitFor();
@@ -523,7 +523,7 @@ async function stillShown(base) {
     await capture('desktop-arena-settled');
   }
   report.arenaSettled = { label: settledLabel, stillChecked: settledLabel === 'Standing' };
-  checks.push('The standing headlock lesson uses the general reference. A standing Arena outcome uses the still and Review repaints it.');
+  checks.push('The standing headlock lesson uses the general reference. A standing Academy outcome uses the still and Review repaints it.');
   await desktop.close();
   for (const url of Object.values(STILL.layers)) assert.ok(stillRequests.includes(url),'the personalized standing picture requested '+url);
 
@@ -606,7 +606,7 @@ async function stillHeldBack(base) {
   stage = await settled('main', 'classic');
   assert.match(await stage.locator('.snapshot-position').innerText(), /General reference · exact setup not pictured$/);
   await page.reload();
-  await nav('Arena');
+  await nav('Academy');
   await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.locator('.combat-moves .combat-group').first().locator('button:not([disabled])').first().click();
   await page.locator('.sequence-panel .order-stack').waitFor();
@@ -619,7 +619,7 @@ async function stillHeldBack(base) {
   await stage.scrollIntoViewIfNeeded();
   await capture('desktop-arena-settled');
   report.arenaSettled = { label: settledLabel, stillChecked: false };
-  checks.push('The standing headlock lesson and a settled Arena exchange both show the classic picture.');
+  checks.push('The standing headlock lesson and a settled Academy exchange both show the classic picture.');
   await desktop.close();
 
   // ---- Phones ----

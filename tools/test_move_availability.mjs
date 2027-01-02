@@ -29,20 +29,20 @@ const kick = allMoves.find(move => move.id === 'basic-kick').name;
 const playable = new Set(pairedStudies.map(study => study.slug));
 const arenaFilms = new Set([...playable, 'basic-punch', 'basic-kick']);
 const errors = [];
-// Start with a snapshot from before the Arena timers were published.
+// Start with a snapshot from before the Academy timers were published.
 let published = { availability: {}, version: 0 };
 let browser;
 
 const secondsField = (page, mode) => page.getByRole('spinbutton', { name: mode + ' seconds', exact: true });
-const defaultModeField = page => page.getByRole('combobox', { name: 'Default Arena mode', exact: true });
+const defaultModeField = page => page.getByRole('combobox', { name: 'Default Academy mode', exact: true });
 const fighterLimitField = page => page.getByRole('spinbutton', { name: 'Maximum fighters per account in the top 100', exact: true });
-const modeGroup = page => page.getByRole('group', { name: 'Arena mode', exact: true });
+const modeGroup = page => page.getByRole('group', { name: 'Academy mode', exact: true });
 const modeButton = (page, mode, seconds) => modeGroup(page).getByRole('button', { name: mode + ' ' + seconds + 's', exact: true });
 
 async function checkMode(page, mode, seconds) {
   const selected = modeGroup(page).getByRole('button', { pressed: true });
   await selected.and(modeButton(page, mode, seconds)).waitFor({ timeout: 5000 });
-  assert.equal(await selected.count(), 1, 'only one Arena mode is selected');
+  assert.equal(await selected.count(), 1, 'only one Academy mode is selected');
 }
 
 async function checkTimer(page, seconds) {
@@ -61,7 +61,7 @@ async function checkAnimationBadges(page, moves = allMoves) {
     ordered.map(move => move.name + ' in Training'), 'animated moves first, in curriculum order within each group');
   const badges = page.locator('.availability-scroll tbody .move-animation:visible');
   assert.deepEqual(await badges.allTextContents(),
-    ordered.map(move => playable.has(move.id) ? 'Animated' : arenaFilms.has(move.id) ? 'Arena film' : 'No animation'));
+    ordered.map(move => playable.has(move.id) ? 'Animated' : arenaFilms.has(move.id) ? 'Academy film' : 'No animation'));
   assert.equal(await page.locator('.availability-heading span').innerText(),
     `${arenaFilms.size} with animation · ${allMoves.length - arenaFilms.size} without`);
   const fits = await badges.evaluateAll(nodes => nodes.every(node =>
@@ -108,7 +108,7 @@ async function checkTrainingUnlocks({ page, go }) {
       await page.getByRole('button', { name: 'Perform Technique', exact: true }).click();
       await page.locator('.technique-head').getByText(rep + '/50', { exact: true }).waitFor();
       if (rep === 4) {
-        await go('Arena');
+        await go('Academy');
         await page.locator('.combat-moves').waitFor();
         assert.equal(await arena(move).count(), 0, 'four reps do not unlock ' + move.name);
         await go('Training');
@@ -119,7 +119,7 @@ async function checkTrainingUnlocks({ page, go }) {
   for (const move of [toss, chain]) {
     await page.locator('.progress-row').filter({ hasText: move.name }).getByText('5/50').waitFor();
   }
-  await go('Arena');
+  await go('Academy');
   await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await arena(toss).click();
@@ -136,7 +136,7 @@ async function checkTrainingUnlocks({ page, go }) {
   assert.equal(await stage.getAttribute('data-position'), 'side-control');
   assert.equal(await stage.getAttribute('data-top-side'), 'fighter');
   await go('Overview');
-  await page.getByRole('button', { name: 'Open Arena', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Academy', exact: true }).click();
   assert.equal(await stage.getAttribute('data-position'), 'side-control', 'Overview resumes the existing match');
   assert.ok(await advance.isEnabled());
   await page.locator('button[data-move-id="arena-pull-guard"]').click();
@@ -170,7 +170,7 @@ async function checkArenaChain({ start = 'standing', difficulty, reps = 50, lock
     const { matches, wins, losses } = JSON.parse(localStorage.getItem('jiuquest:v1')).fighters.find(f => f.id === 'test');
     return [matches, wins, losses];
   });
-  await go('Arena');
+  await go('Academy');
   await press('START');
   if (start === 'mount-bottom') await playToMount(page, false);
 
@@ -240,7 +240,7 @@ async function checkArenaChain({ start = 'standing', difficulty, reps = 50, lock
   const expected = turns.at(-1).winner === 'fighter' ? [1, 1, 0] : [1, 0, 1];
   await go('Insights');
   assert.deepEqual(await record(), expected);
-  await go('Arena');
+  await go('Academy');
   await outcome.waitFor();
   assert.deepEqual(await record(), expected, 'reviewing the finish does not count a second match');
   await page.close();
@@ -485,7 +485,7 @@ async function checkPlayerOrder(mobile) {
       if (!mobile && belt === 'all') await page.setViewportSize(viewport);
     }
   }
-  await go('Arena');
+  await go('Academy');
   await page.getByRole('button', { name: 'START', exact: true }).click();
   const unlocked = allMoves.filter(move => (arenaFilms.has(move.id) || extras.includes(move.id))
     && (move.type === 'basic' || learned.includes(move.id)));
@@ -526,9 +526,10 @@ async function device(mobile = false, fixture) {
     }
     if (request.method() === 'PUT') {
       const { availability, arenaSeconds = published.arenaSeconds, defaultArenaMode = published.defaultArenaMode,
+        tournamentSeconds = published.tournamentSeconds,
         leaderboardWeights = published.leaderboardWeights, maxFightersPerAccount, version } = request.postDataJSON();
       if (version !== published.version) return route.fulfill({ status: 409 });
-      published = { availability, arenaSeconds, defaultArenaMode, leaderboardWeights, maxFightersPerAccount, version: version + 1 };
+      published = { availability, arenaSeconds, tournamentSeconds, defaultArenaMode, leaderboardWeights, maxFightersPerAccount, version: version + 1 };
     }
     return route.fulfill({ json: published });
   });
@@ -583,7 +584,7 @@ async function checkSubmissionSpeed() {
   await page.setViewportSize({ width: 1440, height: 900 });
 
   async function attempt(seconds, bonus, submitButton = 'Submit sequence') {
-    await go('Arena');
+    await go('Academy');
     await checkMode(page, 'Easy', 30);
     await press('START');
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
@@ -622,7 +623,7 @@ async function checkSubmissionSpeed() {
   await endMatch(page);
   await admin();
   await speed.press('Home');
-  await press('Save Arena weights');
+  await press('Save Academy weights');
   await page.locator('.platform-save [data-state="published"]').waitFor();
   await page.reload();
   await admin();
@@ -740,7 +741,7 @@ async function checkAvailability() {
   await starter.page.evaluate(() => document.fonts.ready);
   assert.ok(await starter.page.evaluate(() => document.documentElement.scrollHeight <= innerHeight),
     'the starter Insights catalog fits a laptop screen without scrolling');
-  await starter.go('Arena');
+  await starter.go('Academy');
   await starter.page.getByRole('button', { name: 'START', exact: true }).click();
   assert.equal(await starter.page.locator('.combat-moves button').count(), 3, 'starter reps do not count as watching a film');
   assert.equal(await starter.page.locator('.combat-moves button[data-move-id="hip-toss"]').count(), 0);
@@ -762,7 +763,15 @@ async function checkAvailability() {
   await admin();
   const publishButton = page.getByRole('button', { name: 'Publish changes' });
   const easy = secondsField(page, 'Easy');
+  const tournament = secondsField(page, 'Tournament');
   const defaultMode = defaultModeField(page);
+  assert.deepEqual(await defaultMode.locator('option').allTextContents(), ['Easy', 'Traditional', 'Legendary']);
+  assert.equal(await tournament.inputValue(), '30');
+  assert.match(await page.locator('#tournament-timer-help').innerText(), /player vs\. player.*only to new matches/);
+  await tournament.fill('45');
+  assert.ok(await publishButton.isEnabled(), 'the Tournament timer can be published on its own');
+  await tournament.fill('30');
+  assert.ok(await publishButton.isDisabled(), 'restoring the timer clears the draft');
   assert.equal(await defaultMode.inputValue(), 'easy');
   await defaultMode.selectOption('legendary');
   assert.ok(await publishButton.isEnabled(), 'changing only the default mode enables publishing');
@@ -775,9 +784,15 @@ async function checkAvailability() {
     assert.ok(await publishButton.isDisabled(), 'reject invalid time even with a move change: ' + invalid);
   }
   await easy.fill('120');
+  for (const invalid of ['', '0', '1.5', '121']) {
+    await tournament.fill(invalid);
+    assert.ok(await publishButton.isDisabled(), 'reject invalid Tournament timer: ' + invalid);
+  }
+  await tournament.fill('1');
   assert.ok(await publishButton.isEnabled());
   await page.getByRole('button', { name: 'Discard', exact: true }).click();
   assert.equal(await defaultMode.inputValue(), 'easy', 'discard restores the published default');
+  assert.equal(await tournament.inputValue(), '30');
   assert.equal(await easy.inputValue(), '30');
   assert.ok(await toggle(choke, 'Training').isChecked());
   assert.ok(await publishButton.isDisabled());
@@ -788,21 +803,21 @@ async function checkAvailability() {
     nodes.map(node => [node.getAttribute('aria-label'), node.getAttribute('aria-checked')]),
   ));
   assert.equal(Object.keys(defaults).length, allMoves.length * 3);
-  for (const move of allMoves) for (const area of ['Training', 'Arena', 'Insights']) {
+  for (const move of allMoves) for (const area of ['Training', 'Academy', 'Insights']) {
     const label = move.name + ' in ' + area;
-    assert.equal(defaults[label], String((area === 'Arena' ? arenaFilms : playable).has(move.id)), label);
+    assert.equal(defaults[label], String((area === 'Academy' ? arenaFilms : playable).has(move.id)), label);
   }
   assert.deepEqual(await page.locator('.availability-scroll thead th:not(:first-child) small').allTextContents(),
     [playable.size + ' on', arenaFilms.size + ' on', playable.size + ' on']);
   const animation = page.getByRole('combobox', { name: 'Filter moves by animation' });
   await animation.selectOption('animated');
   assert.equal(await page.locator('.availability-scroll tbody tr').count(), arenaFilms.size);
-  assert.ok(await toggle(punch, 'Arena').isChecked());
-  assert.ok(await toggle(kick, 'Arena').isChecked());
+  assert.ok(await toggle(punch, 'Academy').isChecked());
+  assert.ok(await toggle(kick, 'Academy').isChecked());
   await animation.selectOption('none');
   assert.equal(await page.locator('.availability-scroll tbody tr').count(), allMoves.length - arenaFilms.size);
-  assert.equal(await toggle(punch, 'Arena').count(), 0);
-  assert.equal(await toggle(kick, 'Arena').count(), 0);
+  assert.equal(await toggle(punch, 'Academy').count(), 0);
+  assert.equal(await toggle(kick, 'Academy').count(), 0);
   await animation.selectOption('');
   const belt = page.getByRole('combobox', { name: 'Filter moves by belt' });
   const search = page.getByRole('searchbox', { name: 'Search moves' });
@@ -824,7 +839,7 @@ async function checkAvailability() {
   assert.equal(await page.locator('.belt-tabs [data-belt="white"]').count(), 0);
   assert.equal(await page.locator('.training-grid').getByText(choke, { exact: true }).count(), 0);
   await page.getByRole('list', { name: fallback + ' step order' }).waitFor();
-  await go('Arena');
+  await go('Academy');
   await checkMode(page, 'Easy', 30);
   await page.getByRole('button', { name: 'START', exact: true }).click();
   assert.ok(await arena.isDisabled(), 'a learned ground move is unavailable on the feet');
@@ -859,7 +874,9 @@ async function checkAvailability() {
   await easy.fill('48');
   await secondsField(page, 'Traditional').fill('24');
   await secondsField(page, 'Legendary').fill('6');
+  await tournament.fill('37');
   await publish();
+  assert.equal(published.tournamentSeconds, 37);
   assert.deepEqual(published.arenaSeconds, custom);
   assert.deepEqual(published.availability, previousMoves, 'publishing timers alone preserves moves');
   await defaultMode.selectOption('legendary');
@@ -867,10 +884,10 @@ async function checkAvailability() {
   assert.equal(published.defaultArenaMode, 'legendary');
   assert.deepEqual(published.arenaSeconds, custom, 'publishing the default alone preserves timers');
   assert.deepEqual(published.availability, previousMoves, 'publishing the default alone preserves moves');
-  for (const area of ['Training', 'Arena', 'Insights']) await toggle(choke, area).click();
+  for (const area of ['Training', 'Academy', 'Insights']) await toggle(choke, area).click();
   for (const strike of [punch, kick]) {
-    assert.ok(await toggle(strike, 'Arena').isChecked());
-    await toggle(strike, 'Arena').click();
+    assert.ok(await toggle(strike, 'Academy').isChecked());
+    await toggle(strike, 'Academy').click();
   }
   for (const area of ['Training', 'Insights']) {
     assert.equal(await toggle(punch, area).isChecked(), false);
@@ -880,8 +897,9 @@ async function checkAvailability() {
   assert.deepEqual(published.availability['basic-punch'], { arena: false, training: true, insights: true });
   assert.deepEqual(published.availability['basic-kick'], { arena: false });
   assert.deepEqual(published.arenaSeconds, custom, 'publishing moves alone preserves timers');
+  assert.equal(published.tournamentSeconds, 37);
   assert.equal(published.defaultArenaMode, 'legendary', 'publishing moves alone preserves the default');
-  await go('Arena');
+  await go('Academy');
   await page.locator('.combat-moves').waitFor();
   assert.equal(await arena.count(), 0);
   await go('Insights');
@@ -896,12 +914,12 @@ async function checkAvailability() {
   assert.deepEqual(await page.locator('.step-line > span').allTextContents(), ['1', '2']);
 
   const phone = await device(true);
-  await phone.go('Arena');
+  await phone.go('Academy');
   await phone.page.locator('.move-command').getByText(/5 clean reps/).first().waitFor();
   await modeButton(phone.page, 'Easy', 48).waitFor();
   await modeButton(phone.page, 'Traditional', 24).waitFor();
   await checkMode(phone.page, 'Legendary', 6);
-  assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone Arena fits the viewport');
+  assert.ok(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone Academy fits the viewport');
   assert.equal(await phone.page.locator('.combat-moves button').count(), 0);
   await phone.go('Insights');
   await phone.page.locator('.progress-row').getByText(punch).waitFor();
@@ -914,9 +932,11 @@ async function checkAvailability() {
   assert.equal(await defaultModeField(phone.page).inputValue(), 'legendary');
   await defaultModeField(phone.page).selectOption('traditional');
   assert.equal(await secondsField(phone.page, 'Legendary').inputValue(), '6');
+  assert.equal(await secondsField(phone.page, 'Tournament').inputValue(), '37');
+  await secondsField(phone.page, 'Tournament').fill('42');
   for (const strike of [punch, kick]) {
-    assert.equal(await phone.toggle(strike, 'Arena').isChecked(), false);
-    await phone.toggle(strike, 'Arena').tap();
+    assert.equal(await phone.toggle(strike, 'Academy').isChecked(), false);
+    await phone.toggle(strike, 'Academy').tap();
   }
   await secondsField(phone.page, 'Legendary').fill('4');
   await phone.page.getByRole('searchbox', { name: 'Search moves' }).fill('rear naked');
@@ -937,19 +957,20 @@ async function checkAvailability() {
   assert.equal(published.maxFightersPerAccount, 4);
   assert.equal(published.defaultArenaMode, 'traditional');
   assert.deepEqual(published.arenaSeconds, { ...custom, legendary: 4 });
+  assert.equal(published.tournamentSeconds, 42);
 
-  // Leaving an idle Arena ends a manual choice. The next visit takes the current shared default.
-  await go('Arena');
+  // Leaving an idle Academy ends a manual choice. The next visit takes the current shared default.
+  await go('Academy');
   await checkMode(page, 'Traditional', 24);
   await modeButton(page, 'Easy', 48).click();
   await checkMode(page, 'Easy', 48);
   await go('Insights');
-  await go('Arena');
+  await go('Academy');
   await checkMode(page, 'Traditional', 24);
 
   // Overview starts the match immediately. The player can still choose a mode before picking a move.
   await go('Overview');
-  await page.getByRole('button', { name: 'Open Arena', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Academy', exact: true }).click();
   await checkMode(page, 'Traditional', 24);
   await modeButton(page, 'Legendary', 4).click();
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
@@ -959,7 +980,7 @@ async function checkAvailability() {
   await steps.nth(1).getByRole('button', { name: /^Move step 2 up:/ }).click();
   const order = await steps.locator('p').allTextContents();
   const openedAt = await page.evaluate(() => performance.timeOrigin);
-  // This device has no event stream. Let the normal Arena poll pick up each
+  // This device has no event stream. Let the normal Academy poll pick up each
   // phone publication without a reload, focus change or simulated reconnect.
   async function publishDuringMatch() {
     await phone.publish();
@@ -982,7 +1003,7 @@ async function checkAvailability() {
   assert.deepEqual(await steps.locator('p').allTextContents(), order);
   assert.equal(await page.evaluate(() => performance.timeOrigin), openedAt);
   await go('Insights');
-  await go('Arena');
+  await go('Academy');
   await checkTimer(page, 44);
   await secondsField(phone.page, 'Easy').fill('9');
   await publishDuringMatch();
@@ -1008,7 +1029,7 @@ async function checkAvailability() {
   await checkTimer(page, 10);
   await page.locator('.arena-mode').getByText('Legendary mode', { exact: true }).waitFor();
   await phone.page.getByRole('searchbox', { name: 'Search moves' }).clear();
-  await phone.toggle(kick, 'Arena').tap();
+  await phone.toggle(kick, 'Academy').tap();
   await publishDuringMatch();
   await page.locator('.combat-grid[data-phase="selecting"]').waitFor({ timeout: 5000 });
   assert.equal(await page.getByRole('timer').count(), 0);
@@ -1019,7 +1040,7 @@ async function checkAvailability() {
   await page.close();
   await phone.page.close();
   assert.deepEqual(errors, []);
-  console.log('Arena chains, submissions, move availability, defaults and timers passed using a local publisher, desktop Chromium and touch emulation.');
+  console.log('Academy chains, submissions, move availability, defaults and timers passed using a local publisher, desktop Chromium and touch emulation.');
 }
 
 try {

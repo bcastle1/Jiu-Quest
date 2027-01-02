@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leaderboardStats, publicFighterProfile, scoreCounts, validRecord } from '../settings-service/leaderboard.js';
-import { defaultLeaderboardWeights as weights } from '../src/leaderboardWeights.js';
+import { defaultLeaderboardWeights as weights, tournamentPoints } from '../src/leaderboardWeights.js';
 import { allMoves, moves } from '../src/data/curriculum.js';
 import { hasRotoEdgeAnimation } from '../src/data/rotoEdge.js';
 import { promotionChallenge } from '../src/beltProgress.js';
@@ -34,6 +34,33 @@ test('breakdowns reconcile with the published weights, including starters and ze
   for (const count of [-1, null, undefined, 1.5, '1', Number.MAX_SAFE_INTEGER + 1]) {
     assert.equal(scoreCounts({ ...played, win: count }, { ...weights, win: 0 }, 30), null);
   }
+});
+
+test('Tournament results earn the published match and win rates once, plus their own bonuses', () => {
+  assert.deepEqual(tournamentPoints(weights), { win: 118, loss: 33 });
+  const custom = { ...weights, match: 10, win: 3, traditional: 4, legendary: 20, lossLegendary: 9, rivalDifficulty: 2, lossRival: 3 };
+  assert.deepEqual(tournamentPoints(custom), { win: 194, loss: 42 });
+  const [gus] = loadState().fighters;
+  for (const rates of [weights, custom, { ...weights, rivalDifficulty: 0, lossRival: 0 }]) {
+    const legendary = previewArenaPoints(rates, gus, { ...blueRival, difficulty: 98 }, 'legendary');
+    assert.deepEqual(tournamentPoints(rates), { win: legendary.win + 5, loss: legendary.loss + 2 });
+  }
+  const baseline = scoreCounts(statsFor(gus), weights, 0);
+  const combined = { ...baseline, match: 5, win: 3, traditional: 1, tournament: 2, lossTournament: 1 };
+  // One Traditional win and one old loss, then two Tournament wins and a loss.
+  assert.deepEqual(scoreCounts(combined, weights, 319), combined);
+  assert.deepEqual(scoreCounts(combined, custom, 457), combined);
+  assert.equal(scoreCounts(combined, weights, 319 + 3 * weights.match), null);
+  assert.deepEqual(scoreCounts({ ...baseline, tournament: 0, lossTournament: 0 }, weights, 0), baseline);
+  for (const key of ['tournament', 'lossTournament']) {
+    for (const count of [-1, null, '1', 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+      assert.equal(scoreCounts({ ...combined, [key]: count }, weights, 319), null);
+    }
+    const bonus = key === 'tournament' ? 93 : 13;
+    assert.equal(scoreCounts({ ...baseline, [key]: 1 }, weights, bonus), null, 'requires a matching result');
+  }
+  // A local save cannot supply Tournament credits.
+  assert.deepEqual(statsFor({ ...gus, tournament: 50, lossTournament: 12 }), statsFor(gus));
 });
 
 test('new and legacy rosters earn no leaderboard points from starter credits, even after renaming Gus', () => {
@@ -124,7 +151,7 @@ test('loss counters must fit within the non-starter record, even when win counte
   }
 });
 
-test('Arena previews match the change in each fighter’s leaderboard score on a win and on a loss', () => {
+test('Academy previews match the change in each fighter’s leaderboard score on a win and on a loss', () => {
   const [gus] = loadState().fighters;
   const ready = createFighter({ earnedBelt: 'white', progress: learned([...blue, 'purple-omoplata']) });
   const rated = { ...blueRival, difficulty: 83 };

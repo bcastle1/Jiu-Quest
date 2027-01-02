@@ -6,18 +6,23 @@ import { moveSurfaces } from '../src/moveAvailability.js';
 const catalog = Object.fromEntries(allMoves.map(move => [move.id, moveSurfaces]));
 const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const files = ['package.json', 'api/move-availability.js', 'api/players.js', 'players.js', 'playerMail.js',
-  'handler.js', 'leaderboard.js', 'settingsStore.js', 'playActivity.js',
+  'handler.js', 'leaderboard.js', 'settingsStore.js', 'playActivity.js', 'tournament.js',
   'api/settings-events.js', 'settingsEvents.js', 'settingsBroadcast.js'].map(file => ({
   file, data: source('settings-service/' + file).replaceAll('../src/', './'),
 }));
 for (const file of ['arenaModes.js', 'platformSettings.js', 'beltProgress.js', 'starterCredits.js', 'leaderboardWeights.js', 'athleteAppearance.js', 'playerUsername.js',
   'accountFighter.js', 'nameModeration.js', 'playerPassword.js', 'customizationOptions.js', 'rivals.js', 'rivalDifficulty.js',
+  'moveAvailability.js', 'arena/unlocks.js', 'arena/exchange.js', 'arena/positionActions.js', 'arena/continuity.js',
+  'arena/bonuses.js', 'arena/outcome.js', 'arena/attempts.js', 'arena/matchText.js', 'data/rotoEdge.js',
+  'unreal/techniqueIds.js', 'unity/bridge.js', 'unreal/techniqueStudies.json', 'unreal/mountedStudy.json',
   'unreal/athlete.js', 'unreal/athleteHeadOptions.js', 'unreal/athleteBody.js', 'unreal/athleteSkin.js', 'unreal/facialHair.js',
   'unreal/athletePresetFronts.json', 'unreal/athletePresetStanding.json', 'unreal/feminineBodyFaces.json',
   'unreal/animationSkinColors.json', 'unreal/shavedCrown.js', 'unreal/athleteScalps.json']) {
   files.push({ file, data: source('src/' + file) });
 }
-const techniques = allMoves.map(({ id, belt, preview }) => ({ id, belt, preview }));
+const techniques = allMoves.map(({ id, belt, preview, name, category, type, starts, good, poor, endsIn,
+  weight, isSubmission, steps, scenario, phase }) => ({ id, belt, preview, name, category, type, starts,
+  good, poor, endsIn, weight, isSubmission, steps, scenario, phase }));
 files.push({ file: 'data/curriculum.js', data: Object.entries({ allMoves: techniques, BELTS, positionLabels, promotionPaths })
   .map(([name, value]) => 'export const ' + name + ' = ' + JSON.stringify(value) + ';\n').join('') });
 files.push({ file: 'catalog.js', data: 'export default ' + JSON.stringify(catalog) + ';\n' });
@@ -25,7 +30,7 @@ files.push({ file: 'catalog.js', data: 'export default ' + JSON.stringify(catalo
 // need a database driver. The build fails closed before the API is published.
 const rebuild = process.argv.includes('--rebuild-standings');
 const standings = rebuild || ['--player-lifecycle', '--leaderboard', '--check-leaderboard'].some(flag => process.argv.includes(flag));
-const queryOnly = !standings && process.argv.includes('--standings-query');
+const queryOnly = !standings && (process.argv.includes('--standings-query') || process.argv.includes('--tournament'));
 const usernameSchema = (standings && !rebuild) || process.argv.includes('--username-spaces');
 const claimUsername = usernameSchema || process.argv.includes('--claim-username');
 const playActivity = process.argv.includes('--play-activity');
@@ -54,7 +59,8 @@ if (standings || claimUsername || queryOnly || process.argv.includes('--username
     files.push({ file: 'portraits.sql', data: source('supabase/migrations/202612270003_leaderboard_portraits.sql') });
   }
   if (standings || queryOnly) {
-    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202701020002_top_100_presence.sql') });
+    files.push({ file: 'tournament.sql', data: source('supabase/migrations/202701020003_tournament.sql') });
+    files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202701020004_tournament_standings.sql') });
   }
   if (usernameSchema) {
     files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });

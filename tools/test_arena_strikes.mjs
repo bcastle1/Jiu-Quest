@@ -129,7 +129,7 @@ async function run(mobile) {
     const lessons = await page.locator('.move-row strong').allTextContents();
     for (const strike of [punch, kick]) assert.ok(!lessons.includes(strike.name));
   }
-  await press(nav.getByRole('button', { name: 'Arena', exact: true }));
+  await press(nav.getByRole('button', { name: 'Academy', exact: true }));
   await press(button('START'));
   await verifyState('standing', 0);
   // Restart with a nonzero count. A reset checked only after the knockdown

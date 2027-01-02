@@ -509,16 +509,16 @@ try {
   await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) ?? '{}').fighters?.[0]?.look === 'unreal', STORAGE_KEY);
   const first = (await savedState()).fighters[0];
   assert.deepEqual([first.look, first.giTop, first.giPants, first.emblem], ['unreal', NAVY, BLACK, 'none']);
-  await nav('Arena');
+  await nav('Academy');
   const arenaStances = page.getByRole('radiogroup', { name: 'Starting stance' });
   await arenaStances.getByRole('radio', { name: 'Karate Stance', checked: true }).waitFor();
   const arenaCards = await arenaStances.locator('label').all();
   assert.equal(arenaCards.length, portraits.length);
   for (const card of arenaCards) {
     const stance = await card.locator('input').inputValue();
-    assert.ok((await stancePortrait(card)).pixels === portraitFor(stance).pixels, `Arena matches the Profile picture for ${stance}`);
+    assert.ok((await stancePortrait(card)).pixels === portraitFor(stance).pixels, `Academy matches the Profile picture for ${stance}`);
   }
-  checks.push('All five Arena pictures match the current fighter in Profile.');
+  checks.push('All five Academy pictures match the current fighter in Profile.');
   await page.reload();
   await nav('Profile');
   await athleteReady(stageFigure());

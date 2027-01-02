@@ -2,7 +2,7 @@ import { saveReleaseGame, takeReleaseGame } from './releaseGame.js';
 
 const sha = /^[a-f0-9]{40}$/;
 const runId = /^[1-9]\d{0,15}$/;
-const views = new Set(['dashboard', 'profile', 'combat', 'grappling', 'progress', 'training', 'insights-training']);
+const views = new Set(['dashboard', 'profile', 'combat', 'tournament', 'grappling', 'progress', 'training', 'insights-training']);
 const interval = 2_000;
 
 function marker(doc) {

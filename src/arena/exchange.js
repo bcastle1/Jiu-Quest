@@ -146,7 +146,7 @@ export function scoreNpc({ current, move, opposingMove, settings, variance }) {
 
 // A single defense or escape wins a tie. With no unique defender, neither
 // fighter earns the exchange or gets to apply a technique.
-function tieWinner(move, reply) {
+export function tieWinner(move, reply) {
   const defensive = technique => technique?.category === 'defense' || technique?.category === 'escape';
   const playerDefends = defensive(move);
   return playerDefends === defensive(reply) ? null : playerDefends;

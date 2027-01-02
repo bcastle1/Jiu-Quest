@@ -157,7 +157,7 @@ export const starterMoves = [
     isSubmission: false,
     steps: ["Step into range", "Grab the opponent", "Force the opponent to the ground"],
     scenario: "A simple way to reach the mat, outclassed by clean takedown technique.",
-    description: "Rough pressure can work on a beginner, but sharper takedowns score higher in the arena.",
+    description: "Rough pressure can work on a beginner, but sharper takedowns score higher in the Academy.",
   },
 ];
 

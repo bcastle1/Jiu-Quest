@@ -109,6 +109,19 @@ async function upgrade() {
       check(checks?.ready);
       console.log('Online player query and access controls verified.');
     }
+    if (existsSync('tournament.sql')) {
+      stage = 'tournament';
+      await sql.unsafe(readFileSync('tournament.sql', 'utf8')).simple();
+      const [checks] = await sql`select
+        not has_function_privilege('anon','public.jq_tournament(text,jsonb)','EXECUTE') and
+        not has_function_privilege('authenticated','public.jq_tournament(text,jsonb)','EXECUTE') and
+        has_function_privilege('service_role','public.jq_tournament(text,jsonb)','EXECUTE') and
+        not has_table_privilege('service_role','jq.tournament_matches','SELECT') and
+        not has_table_privilege('service_role','jq.tournament_records','UPDATE') and
+        (public.jq_tournament('status','{}'::jsonb)->>'denied')::boolean as ready`;
+      check(checks?.ready);
+      console.log('Tournament permissions and session checks verified.');
+    }
     if (!standings) return;
     // Switch the scoring query and derived counts together. The saved
     // fighters, selection, account settings and save versions stay intact.

@@ -43,8 +43,8 @@ export function techniqueMap(availability, arenaStarts, arenaEnds, arenaEndsBySt
     return [from, [...enabled, ...missing].map(edge => {
       const { move, conditional } = edge;
       const on = enabled.includes(edge);
-      const status = conditional && !edge.threat ? 'If needed' : move.voluntary ? 'Player choice' : move.type === 'position' ? 'Arena basic'
-        : on ? 'Arena on' : available.includes(move) ? 'Attack off' : 'Arena off';
+      const status = conditional && !edge.threat ? 'If needed' : move.voluntary ? 'Player choice' : move.type === 'position' ? 'Academy basic'
+        : on ? 'Academy on' : available.includes(move) ? 'Attack off' : 'Academy off';
       return { ...edge, move: moveAtStart(move, from), enabled: on, status };
     })];
   }));

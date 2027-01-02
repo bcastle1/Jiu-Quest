@@ -3,7 +3,7 @@ import { starterCreditFor, starterCredits } from '../src/starterCredits.js';
 import { getBeltStatus, migrateEarnedBelt } from '../src/beltProgress.js';
 import { arenaModes } from '../src/arenaModes.js';
 import { gusAppearance, savedAthleteAppearance } from '../src/athleteAppearance.js';
-import { defaultLeaderboardWeights, leaderboardUsernameLimit } from '../src/leaderboardWeights.js';
+import { defaultLeaderboardWeights, leaderboardUsernameLimit, tournamentBonuses } from '../src/leaderboardWeights.js';
 import { maxRivalDifficulty, minRivalDifficulty, rivalLossCredit } from '../src/rivalDifficulty.js';
 import { emblemAssets, safeHexColor } from '../src/unreal/athlete.js';
 import { defaultNameFilter } from '../src/nameModeration.js';
@@ -21,10 +21,18 @@ export function scoreCounts(counts, weights, score) {
     result[key] = count;
     total += count * weights[key];
   }
+  for (const [key, bonus] of Object.entries(tournamentBonuses(weights))) {
+    if (!Object.hasOwn(counts, key)) continue;
+    const count = counts[key];
+    const limit = key === 'tournament' ? result.win : result.match - result.win;
+    if (!Number.isSafeInteger(count) || count < 0 || count > limit) return null;
+    if (count) result[key] = count;
+    total += count * bonus;
+  }
   return Number.isSafeInteger(total) && total === score ? result : null;
 }
 
-function uniform({ giTop, giPants, emblem }) {
+export function uniform({ giTop, giPants, emblem }) {
   return {
     giTop: safeHexColor(giTop), giPants: safeHexColor(giPants),
     emblem: typeof emblem === 'string' && Object.hasOwn(emblemAssets, emblem) ? emblem : 'none',

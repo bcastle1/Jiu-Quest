@@ -106,7 +106,7 @@ try {
   finally { clearTimeout(timer); }
   const starting = await page.evaluate(() => window.__canvasLifetimes[1]);
   assert.ok(starting && !starting.factoryCompleted, 'second real factory must still be initializing');
-  await page.getByRole('button', { name: 'Arena', exact: true }).click();
+  await page.getByRole('button', { name: 'Academy', exact: true }).click();
   evidence.retainedDuringArena = await page.evaluate(id => {
     const canvas = document.getElementById(id);
     return { connected: canvas?.isConnected, retained: Boolean(canvas?.closest('[data-unity-retained]')), width: canvas?.getBoundingClientRect().width, visibleStages: document.querySelectorAll('.unity-stage').length };

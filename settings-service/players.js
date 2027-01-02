@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { origins, signedIn } from './handler.js';
 import { activityActions, playActivity } from './playActivity.js';
+import { tournament } from './tournament.js';
 import { hasPlayerMailer, sendAddressCode, sendPlayerMail } from './playerMail.js';
 import { leaderboardStats, validRecord, publicStanding } from './leaderboard.js';
 import { leaderboardSize, storedFighterLimit, storedLeaderboardWeights } from '../src/leaderboardWeights.js';
@@ -228,6 +229,11 @@ export function playerHandler({ env = process.env, request = fetch, readSettings
 
     try {
       const token = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization)?.[1];
+      if (action === 'tournament') {
+        if (!token) return denied();
+        await limited(action, token, 160, 60);
+        return await tournament({ input, hash: digest(token), uuid, call, reply, denied, readSettings });
+      }
       if (action === 'presence') {
         const { mode, tab } = input;
         if (req.headers.authorization && !token) return denied();

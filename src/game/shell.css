@@ -104,6 +104,17 @@
   letter-spacing: 0.05em !important;
 }
 .app-shell.jq-game .bottom-nav button svg { color: #8797a5; }
+.app-shell.jq-game .bottom-nav button .nav-pvp { display: none; }
+@media (max-width: 620px) {
+  .app-shell.jq-game .bottom-nav button:has(.nav-pvp) span:first-of-type { display: none; }
+  .app-shell.jq-game .bottom-nav button .nav-pvp { display: block; }
+}
+@media (max-width: 400px) {
+  .app-shell.jq-game .bottom-nav button span { font-size: clamp(9px, 2.6vw, 10.4px); }
+}
+@media (min-width: 981px) {
+  .app-shell.jq-game .bottom-nav { overflow-y: auto; }
+}
 .app-shell.jq-game .bottom-nav button:hover { background-color: #98bfff0d; color: #f2f5f8; }
 .app-shell.jq-game .bottom-nav button.active {
   border: 0;

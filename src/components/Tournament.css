@@ -1,0 +1,206 @@
+.tournament-lobby {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+.app-shell.jq-game .tournament-intro {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.tournament-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-height: clamp(13rem, 28vh, 20rem);
+  padding: 1.5rem;
+  container-type: inline-size;
+  background: linear-gradient(110deg, #131d29, #050811 50%, #010102 75%);
+}
+.tournament-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('../assets/enso.webp') 104% 30% / 60% auto no-repeat;
+  mask-image: linear-gradient(black, #0003 75%, transparent), linear-gradient(90deg, transparent 43%, black 60%);
+  mask-composite: intersect;
+}
+.tournament-athlete {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: -3%;
+  width: 53%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+}
+.tournament-athlete .unreal-athlete { height: min(175%, 100cqw); flex: none; }
+.tournament-athlete .unreal-preset-portrait { height: 100%; }
+.tournament-bio { max-width: 65%; }
+.app-shell.jq-game .tournament-banner .tournament-bio h1 {
+  font: italic 700 clamp(1.7rem, 10.4cqw, 4.6rem)/.98 var(--display);
+  text-transform: uppercase;
+  margin: .25rem 0 1.3rem;
+  text-shadow: 0 2px 6px #000b;
+}
+.tournament-bio h1 span { display: block; color: var(--jq-gold-hi); font: inherit; }
+.tournament-bio bdi { display: block; font: 600 1.4rem/1.2 var(--display); color: var(--jq-gold-hi); }
+.tournament-bio small { font-size: .95rem; }
+.tournament-entry { padding: 1.15rem; border-top: 1px solid var(--line); }
+.tournament-entry p, .tournament-rules p, .tournament-empty p,
+.tournament-roster .section-heading p, .tournament-report p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.tournament-entry-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.tournament-entry-buttons > button { flex: 1 1 auto; min-height: 44px; }
+.tournament-points {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .3rem 1rem;
+  padding: .75rem 1.15rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  background: var(--jq-rise);
+  font-variant-numeric: tabular-nums;
+}
+.tournament-points span:first-child { display: flex; align-items: center; gap: .4rem; margin-right: auto; }
+.tournament-points svg, .tournament-rules svg { color: var(--gold); }
+.tournament-points strong { margin-left: .2rem; font: 700 1.25rem/1.2 var(--display); color: var(--text); }
+.tournament-points span:nth-child(2) strong { color: var(--green); }
+.tournament-roster { display: flex; flex-direction: column; min-width: 0; }
+.app-shell.jq-game .tournament-lobby :is(.tournament-roster, .tournament-rules) { padding: clamp(.85rem, 1.5vw, 1.3rem); }
+.tournament-roster .section-heading { margin: 0; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
+.tournament-roster .icon-button { width: var(--jq-tap); height: var(--jq-tap); flex: none; }
+.tournament-roster ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: max(19rem, 45dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.tournament-empty {
+  flex: 1;
+  min-height: 10rem;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: .45rem;
+  padding: 1rem;
+  text-align: center;
+}
+.tournament-empty svg { color: var(--jq-steel); }
+.tournament-seat {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-height: 3.75rem;
+  padding-block: .45rem;
+  border-bottom: 1px solid var(--line);
+}
+.tournament-seat::before {
+  content: '';
+  width: .55rem;
+  height: .55rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px #6fdcae77;
+}
+.tournament-seat[data-status="playing"]::before { background: var(--jq-steel); box-shadow: none; }
+.tournament-seat > span:first-child { flex: 1; font-weight: 600; }
+.tournament-seat strong { color: var(--gold-strong); font-size: .9rem; margin-left: .25rem; }
+.tournament-seat small { display: block; color: var(--muted); font-size: .9rem; font-weight: 400; }
+.tournament-seat-status { color: var(--green); font-size: .94rem; }
+.tournament-seat[data-status="playing"] .tournament-seat-status { color: var(--jq-steel); }
+.tournament-seat > button { flex: none; margin-right: .25rem; min-height: 44px; }
+.tournament-rules { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+.tournament-rules > div { display: grid; grid-template-columns: auto 1fr; gap: .35rem .65rem; align-content: start; }
+.tournament-rules p { grid-column: 2; font-size: .94rem; }
+.tournament-rules h3, .tournament-empty h3, .tournament-roster h2 { margin: 0; }
+.tournament-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .5rem;
+  padding: .35rem .65rem;
+  color: #ffcf9b;
+  background: var(--jq-plate-hi);
+  border: 1px solid var(--gold-deep);
+  border-radius: var(--jq-r-row);
+}
+
+.tournament-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font: 600 1.3rem/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-strong);
+  margin-right: .5rem;
+}
+.tournament-clock[data-urgent="true"] { color: #ff858e; }
+.app-shell.jq-game .combat-grid.tournament-match[data-phase="ordering"] .sequence-panel { grid-row: 1 / -1; }
+.app-shell.jq-game .combat-grid.tournament-match .tournament-report {
+  display: grid;
+  align-content: safe center;
+  align-self: start;
+  padding: 1.2rem;
+  gap: 1rem;
+  overflow-y: auto;
+}
+.app-shell.jq-game .combat-grid.tournament-match .arena-outcome {
+  grid-template-columns: 1fr;
+  margin: 0;
+  gap: .3rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+.tournament-report .arena-outcome > span { font: 700 1.55rem/1.15 var(--display); }
+.tournament-recap h3 { margin: 0; }
+.tournament-recap dl { margin: .5rem 0 0; }
+.tournament-recap dl > div { padding: .5rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.tournament-recap dt { color: var(--gold); font-size: .9rem; }
+.tournament-recap div + div dt { color: var(--jq-steel); }
+.tournament-recap dd { display: flex; justify-content: space-between; gap: .5rem; margin: 0; }
+.tournament-recap strong { flex: none; font-variant-numeric: tabular-nums; }
+.app-shell.jq-game .tournament-match.combat-grid .tournament-points { font-size: .92rem; padding: .6rem; }
+.app-shell.jq-game .tournament-match .sequence-actions .ghost-button { min-height: 44px; padding: .4rem; }
+@media (min-width: 761px) {
+  .app-shell.jq-game .combat-grid.tournament-match[data-phase] .mat-window { --picture: max(10rem, var(--room) - 13rem); }
+}
+@media (max-width: 760px) {
+  .tournament-lobby { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+  .tournament-rules { grid-template-columns: 1fr; gap: .7rem; }
+  .tournament-banner { min-height: 9.5rem; padding: .85rem; }
+  .app-shell.jq-game .tournament-banner .tournament-bio h1 { margin-bottom: .65rem; font-size: clamp(1.6rem, 9.5cqw, 2.8rem); }
+  .app-shell.jq-game .tournament-heading h1 { max-width: 7em; }
+  .tournament-entry, .tournament-points { padding: .7rem; }
+  .tournament-entry-buttons { margin-top: .65rem; }
+  .tournament-entry-buttons > button { padding-inline: .6rem; }
+  .tournament-points { gap: .25rem .6rem; font-size: .9rem; }
+  .tournament-roster ul { max-height: 50dvh; }
+  .tournament-seat > button { padding-inline: .6rem; }
+  .tournament-clock { font-size: 1.05rem; gap: .25rem; }
+  .app-shell.jq-game .combat-grid.tournament-match[data-phase="ordering"] .sequence-panel { grid-row: 2 / -1; }
+  .app-shell.jq-game .combat-grid.tournament-match .tournament-points { display: none; }
+  .app-shell.jq-game .combat-grid.tournament-match:has(.tournament-report) { height: auto; grid-template-rows: auto auto; }
+  .app-shell.jq-game .combat-grid.tournament-match .tournament-report { gap: .65rem; padding: .65rem; }
+  .app-shell.jq-game .combat-grid.tournament-match .arena-outcome { padding: .65rem; }
+  .app-shell.jq-game .combat-grid.tournament-match .arena-top .fighter-card strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+@media (max-width: 365px) {
+  .tournament-clock svg { display: none; }
+  .tournament-clock { margin-right: .2rem; }
+}

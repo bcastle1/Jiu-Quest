@@ -1,6 +1,8 @@
 import { createHmac, pbkdf2, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from '../src/arenaModes.js';
+import {
+  defaultArenaMode, defaultArenaSeconds, storedTournamentSeconds, validArenaMode, validArenaSeconds, validTechniqueSeconds,
+} from '../src/arenaModes.js';
 import { positionLabels } from '../src/data/curriculum.js';
 import { completeLeaderboardWeights, storedFighterLimit, storedLeaderboardWeights, validFighterLimit, validLeaderboardWeights } from '../src/leaderboardWeights.js';
 import { createNameFilter, storedBlockedWords, validBlockedWords } from '../src/nameModeration.js';
@@ -44,7 +46,7 @@ function validArenaEndsByStart(ends, catalog) {
     && Object.entries(rules).every(([from, to]) => validPosition(from) && validEnd(to)));
 }
 
-// Existing saves and older clients may lack one or both Arena settings.
+// Existing saves and older clients may lack some Arena settings.
 function storedArenaSeconds(snapshot) {
   return validArenaSeconds(snapshot.arenaSeconds) ? snapshot.arenaSeconds : defaultArenaSeconds;
 }
@@ -57,6 +59,7 @@ function currentSettings(snapshot, admin = false) {
   const settings = {
     ...snapshot,
     arenaSeconds: storedArenaSeconds(snapshot),
+    tournamentSeconds: storedTournamentSeconds(snapshot),
     defaultArenaMode: storedDefaultArenaMode(snapshot),
     leaderboardWeights: storedLeaderboardWeights(snapshot),
     maxFightersPerAccount: storedFighterLimit(snapshot),
@@ -182,7 +185,7 @@ export function settingsHandler({ read, write, notify, catalog, loadMoveIds, env
         return reply(200, currentSettings(updated));
       }
       const {
-        availability, arenaStarts, arenaEnds, arenaEndsByStart, arenaSeconds, defaultArenaMode: mode,
+        availability, arenaStarts, arenaEnds, arenaEndsByStart, arenaSeconds, tournamentSeconds, defaultArenaMode: mode,
         leaderboardWeights, maxFightersPerAccount, version,
       } = req.body ?? {};
       if (!Number.isSafeInteger(version) || version < 0 || version === Number.MAX_SAFE_INTEGER) return reply(400);
@@ -211,6 +214,7 @@ export function settingsHandler({ read, write, notify, catalog, loadMoveIds, env
       if (!validChanges(availability, allowed) || !validArenaStarts(arenaStarts ?? {}, allowed)
         || !validArenaEnds(arenaEnds ?? {}, allowed) || !validArenaEndsByStart(arenaEndsByStart ?? {}, allowed)) return reply(400);
       if (arenaSeconds !== undefined && !validArenaSeconds(arenaSeconds)) return reply(400);
+      if (tournamentSeconds !== undefined && !validTechniqueSeconds(tournamentSeconds)) return reply(400);
       if (mode !== undefined && !validArenaMode(mode)) return reply(400);
       if (leaderboardWeights !== undefined && !validLeaderboardWeights(completeLeaderboardWeights(leaderboardWeights))) return reply(400);
       if (maxFightersPerAccount !== undefined && !validFighterLimit(maxFightersPerAccount)) return reply(400);
@@ -224,6 +228,7 @@ export function settingsHandler({ read, write, notify, catalog, loadMoveIds, env
         ...(arenaEnds !== undefined && { arenaEnds }),
         ...(arenaEndsByStart !== undefined && { arenaEndsByStart }),
         arenaSeconds: arenaSeconds ?? storedArenaSeconds(current.snapshot),
+        tournamentSeconds: tournamentSeconds ?? storedTournamentSeconds(current.snapshot),
         defaultArenaMode: mode ?? storedDefaultArenaMode(current.snapshot),
         leaderboardWeights: completeLeaderboardWeights(leaderboardWeights, priorWeights) ?? priorWeights,
         maxFightersPerAccount: maxFightersPerAccount ?? storedFighterLimit(current.snapshot),

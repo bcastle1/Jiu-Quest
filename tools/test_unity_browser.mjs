@@ -448,7 +448,7 @@ try {
     assert.deepEqual((await page.locator('.test-panel .order-card > p').allTextContents()).sort(), [...technique.steps].sort());
   }
   checks.push(`All ${blueMoves.length} blue-belt techniques render the expected steps, numbering and emphasis. All ${groups.length} starting positions and shuffled sequences match.`);
-  await page.getByRole('button', { name: 'Arena', exact: true }).click();
+  await page.getByRole('button', { name: 'Academy', exact: true }).click();
   await page.getByRole('button', { name: 'START', exact: true }).click();
   await page.locator('button[data-move-id="arena-sit-guard"]').click();
   assert.equal(await page.locator('.arena-outcome').getAttribute('data-end-position'), 'open-guard-bottom');
@@ -463,8 +463,8 @@ try {
     localStorage.setItem('jiuquest:v1', JSON.stringify(save));
   });
   await page.goto(`${base}/?engine=snapshot`);
-  await page.getByRole('button', { name: 'Arena', exact: true }).click();
-  const arenaModes = page.getByRole('group', { name: 'Arena mode', exact: true });
+  await page.getByRole('button', { name: 'Academy', exact: true }).click();
+  const arenaModes = page.getByRole('group', { name: 'Academy mode', exact: true });
   await arenaModes.getByRole('button', { name: 'Easy 30s', exact: true, pressed: true }).waitFor();
   await arenaModes.getByRole('button', { name: 'Traditional 20s', exact: true }).click();
   await page.getByRole('button', { name: 'START', exact: true }).click();
@@ -486,7 +486,7 @@ try {
   const guideMobileFile = resolve(artifacts, 'blue-belt-guide-mobile.png');
   const guideMobileImage = await page.locator('.technique-stage').screenshot({ path: guideMobileFile });
   images.push({ name: 'blue-belt-guide-mobile', path: guideMobileFile, bytes: guideMobileImage.length, sha256: createHash('sha256').update(guideMobileImage).digest('hex') });
-  checks.push('Long guide paragraphs fit a 320-pixel desktop viewport including classic scrollbar space in Training and Arena.');
+  checks.push('Long guide paragraphs fit a 320-pixel desktop viewport including classic scrollbar space in Training and Academy.');
   await closeContext(desktop, 'desktop');
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }, { width: 844, height: 390 }]) {

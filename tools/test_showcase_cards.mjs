@@ -1,4 +1,4 @@
-// Verify the Overview omits the fighter showcase and keeps the Arena faceoff on desktop and phone.
+// Verify the Overview omits the fighter showcase and keeps the Academy faceoff on desktop and phone.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -14,7 +14,7 @@ const checks = [], images = [], errors = [], consoleErrors = [], failedResponses
 const runner = runnerNetwork('showcase-cards');
 const browserOptions = { headless: true, args: ['--enable-unsafe-swiftshader'], ...(process.env.JIUQUEST_BROWSER_CHANNEL ? { channel: process.env.JIUQUEST_BROWSER_CHANNEL } : {}), ...(process.env.JIUQUEST_BROWSER_EXECUTABLE ? { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE } : {}) };
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4' };
-const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Overview without the showcase, with the Arena video in desktop Chromium with phone viewport emulation.' };
+const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Overview without the showcase, with the Academy video in desktop Chromium with phone viewport emulation.' };
 let browser, server, page;
 
 async function staticSite() {

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import {
-  arenaModes, defaultArenaMode, defaultArenaSeconds, maxArenaSeconds, validArenaMode, validArenaSeconds,
+  arenaModes, defaultArenaMode, defaultArenaSeconds, defaultTournamentSeconds, maxArenaSeconds,
+  storedTournamentSeconds, validArenaMode, validArenaSeconds,
 } from '../src/arenaModes.js';
 import {
   defaultLeaderboardWeights, leaderboardLabels, maxLeaderboardWeight, storedLeaderboardWeights, validLeaderboardWeights,
@@ -24,8 +25,12 @@ import { maxRivals, normalizeRivals } from '../src/rivals.js';
 
 const catalog = Object.fromEntries(allMoves.map(m => [m.id, moveSurfaces]));
 const visible = (settings, surface) => allMoves.filter(m => isMoveVisible(settings, m, surface));
+const defaultScoresAndTimers = {
+  arenaSeconds: defaultArenaSeconds, defaultArenaMode, tournamentSeconds: defaultTournamentSeconds,
+  leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2,
+};
 
-test('paired films define the Training and Insights defaults, with two extra strikes in Arena', () => {
+test('paired films define the Training and Insights defaults, with two extra strikes in Academy', () => {
   const registered = [...studies.map(study => study.slug), 'straight-armlock-mount'];
   const animated = allMoves.filter(move => ['fighter', 'opponent'].every(side =>
     gameplayClipViews(unrealClipMoveId(move.id), side, '').some(clip =>
@@ -59,7 +64,7 @@ test('paired films define the Training and Insights defaults, with two extra str
 });
 
 for (const id of ['basic-punch', 'basic-kick']) {
-  test(`${id} respects explicit Admin switches and defaults to Arena without requiring reps`, () => {
+  test(`${id} respects explicit Admin switches and defaults to Academy without requiring reps`, () => {
     const strike = allMoves.find(move => move.id === id);
     assert.equal(strike.belt, 'white');
     assert.deepEqual(strike.starts, ['standing']);
@@ -75,7 +80,7 @@ for (const id of ['basic-punch', 'basic-kick']) {
   });
 }
 
-test('the fish hook escape and Guillotine Defense each use their own reps in Arena and Insights', () => {
+test('the fish hook escape and Guillotine Defense each use their own reps in Academy and Insights', () => {
   for (const [id, other] of [['elbow-escape-fish-hook', 'elbow-escape-heel-drag'], ['guillotine-defense', 'guillotine-choke']]) {
     const move = visible({}, 'training').find(entry => entry.id === id);
     assert.ok(move && visible({}, 'arena').includes(move), id);
@@ -183,10 +188,10 @@ test('shared settings enforce authentication, field validation and concurrent pu
   assert.equal(fixture.writes, 0);
   const simultaneous = await Promise.all([send('PUT', draft, token), send('PUT', draft, token)]);
   assert.deepEqual(simultaneous.map(r => r.status).sort(), [200, 409]);
-  assert.deepEqual((await send('GET')).body, { ...draft, version: 1, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
+  assert.deepEqual((await send('GET')).body, { ...draft, version: 1, ...defaultScoresAndTimers });
   assert.equal((await send('PUT', draft, token)).status, 409);
   assert.equal((await send('PUT', { version: 1, availability: {} }, token)).status, 200);
-  assert.deepEqual((await send('GET')).body, { version: 2, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
+  assert.deepEqual((await send('GET')).body, { version: 2, availability: {}, ...defaultScoresAndTimers });
   assert.equal(fixture.writes, 2);
 });
 
@@ -308,7 +313,7 @@ test('shared music validates complete bounded metadata, safe asset paths and an 
   assert.deepEqual((await send('GET')).body.music, publicMusic(draft.music));
 });
 
-test('Arena start overrides validate exact technique and role IDs and preserve legacy edits', async () => {
+test('Academy start overrides validate exact technique and role IDs and preserve legacy edits', async () => {
   const fixture = settingsFixture();
   const { code, send } = fixture;
   const initial = (await send('GET')).body;
@@ -343,7 +348,7 @@ test('Arena start overrides validate exact technique and role IDs and preserve l
   assert.deepEqual((await send('GET')).body, reset.body);
 });
 
-test('Arena endings allow one exact role or hold and preserve independent edits from older clients', async () => {
+test('Academy endings allow one exact role or hold and preserve independent edits from older clients', async () => {
   const fixture = settingsFixture();
   const { code, send } = fixture;
   const initial = (await send('GET')).body;
@@ -380,7 +385,7 @@ test('Arena endings allow one exact role or hold and preserve independent edits 
   assert.deepEqual((await send('GET')).body, reset.body);
 });
 
-test('Arena endings by start validate both roles and survive concurrent and legacy edits', async () => {
+test('Academy endings by start validate both roles and survive concurrent and legacy edits', async () => {
   const fixture = settingsFixture();
   const { code, send } = fixture;
   const initial = (await send('GET')).body;
@@ -421,7 +426,7 @@ test('Arena endings by start validate both roles and survive concurrent and lega
   assert.deepEqual((await send('GET')).body, reset.body);
 });
 
-test('a full set of Arena position selections fits the bounded settings request', async () => {
+test('a full set of Academy position selections fits the bounded settings request', async () => {
   const { code, send } = settingsFixture();
   const { token } = (await send('POST', { code })).body;
   const roles = Object.keys(positionLabels);
@@ -486,7 +491,7 @@ test('only Admin can save a validated blocked list, independently of other share
   const { token } = (await send('POST', { code })).body;
   const settings = {
     version: 0, availability: { 'hip-toss': { training: false } }, defaultArenaMode: 'legendary',
-    arenaSeconds: { easy: 60, traditional: 40, legendary: 20 },
+    arenaSeconds: { easy: 60, traditional: 40, legendary: 20 }, tournamentSeconds: 15,
     leaderboardWeights: { ...defaultLeaderboardWeights, match: 7 }, maxFightersPerAccount: 3,
   };
   assert.equal((await send('PUT', settings, token)).status, 200);
@@ -552,7 +557,7 @@ test('roster saves and settings drafts preserve each other across stale copies a
   const { token } = (await send('POST', { code })).body;
   const settings = {
     version: 0, availability: { 'hip-toss': { arena: false } }, defaultArenaMode: 'legendary',
-    arenaSeconds: { easy: 46, traditional: 31, legendary: 9 },
+    arenaSeconds: { easy: 46, traditional: 31, legendary: 9 }, tournamentSeconds: 40,
     leaderboardWeights: { ...defaultLeaderboardWeights, win: 42 }, maxFightersPerAccount: 1,
   };
   const saved = await send('PUT', { ...settings, rivals: defaultNpcs, rivalVersion: 23 }, token);
@@ -636,14 +641,14 @@ test('roster writes allow up to 128 KiB and limits apply without a Content-Lengt
   assert.deepEqual(legacy.body, { ...saved.body, version: 1 });
 });
 
-test('Arena timers default on legacy saves and publish only complete, valid mode settings', async () => {
+test('Academy timers default on legacy saves and publish only complete, valid mode settings', async () => {
   assert.deepEqual(arenaModes, ['easy', 'traditional', 'legendary']);
   assert.deepEqual(defaultArenaSeconds, { easy: 30, traditional: 20, legendary: 10 });
   assert.equal(maxArenaSeconds, 120);
   const fixture = settingsFixture();
   const { code, send } = fixture;
   const initial = (await send('GET')).body;
-  assert.deepEqual(initial, { version: 0, availability: {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
+  assert.deepEqual(initial, { version: 0, availability: {}, ...defaultScoresAndTimers });
   const { token } = (await send('POST', { code })).body;
   const draft = { ...initial, arenaSeconds: { easy: 120, traditional: 27, legendary: 1 } };
   assert.equal((await send('PUT', draft)).status, 401);
@@ -664,12 +669,50 @@ test('Arena timers default on legacy saves and publish only complete, valid mode
   const legacyEdit = { version: 1, availability: { 'basic-punch': { arena: true } } };
   const response = await send('PUT', legacyEdit, token);
   assert.equal(response.status, 200);
-  assert.deepEqual(response.body, { ...legacyEdit, version: 2, arenaSeconds: draft.arenaSeconds, defaultArenaMode, leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
+  assert.deepEqual(response.body, { ...defaultScoresAndTimers, ...legacyEdit, version: 2, arenaSeconds: draft.arenaSeconds });
   assert.deepEqual((await send('GET')).body, response.body);
   assert.equal(fixture.writes, 2);
 });
 
-test('Arena starts on Easy until an admin publishes a mode, which older clients preserve', async () => {
+test('Tournament uses a separate admin timer and older Academy editors preserve its value', async () => {
+  const fixture = settingsFixture();
+  const { send, code } = fixture;
+  assert.equal(defaultTournamentSeconds, 30);
+  assert.equal(storedTournamentSeconds(null), 30);
+  assert.equal(storedTournamentSeconds({ arenaSeconds: { ...defaultArenaSeconds, easy: 7 } }), 30);
+  assert.equal(validArenaMode('tournament'), false);
+  const initial = (await send('GET')).body;
+  assert.equal(initial.tournamentSeconds, 30);
+  const { token } = (await send('POST', { code })).body;
+  assert.equal((await send('PUT', { ...initial, tournamentSeconds: 8 })).status, 401);
+  for (const tournamentSeconds of [null, false, [], {}, '', '20', -1, 0, 1.5, 121]) {
+    assert.equal(storedTournamentSeconds({ tournamentSeconds }), 30);
+    assert.equal((await send('PUT', { ...initial, tournamentSeconds }, token)).status, 400);
+  }
+  assert.equal(fixture.writes, 0);
+  let version = 0;
+  for (const tournamentSeconds of [1, 120, 37]) {
+    const saved = await send('PUT', { version, availability: {}, tournamentSeconds }, token);
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.body, { ...initial, version: ++version, tournamentSeconds });
+    assert.equal(storedTournamentSeconds(saved.body), tournamentSeconds);
+  }
+  assert.equal((await send('PUT', initial, token)).status, 409);
+  const legacy = { version, availability: {}, arenaSeconds: { ...defaultArenaSeconds, easy: 45 } };
+  const preserved = await send('PUT', legacy, token);
+  assert.deepEqual(preserved.body, { ...initial, ...legacy, tournamentSeconds: 37, version: ++version });
+  const { algorithm, categoryWeights } = defaultAdminSettings;
+  const music = { activeTrackId: 'soundtrack', volume: 0.5, tracks: defaultMusicTracks };
+  for (const fields of [{ outcome: { algorithm, categoryWeights } }, { music }]) {
+    const response = await send('PUT', { version, ...fields }, token);
+    assert.equal(response.status, 200);
+    assert.equal(response.body.tournamentSeconds, 37);
+    version++;
+  }
+  assert.equal((await send('GET')).body.tournamentSeconds, 37);
+});
+
+test('Academy starts on Easy until an admin publishes a mode, which older clients preserve', async () => {
   const fixture = settingsFixture();
   const { code, send } = fixture;
   const initial = (await send('GET')).body;
@@ -691,10 +734,10 @@ test('Arena starts on Easy until an admin publishes a mode, which older clients 
   const legacyEdit = { version: 1, availability: {}, arenaSeconds: { easy: 45, traditional: 25, legendary: 15 } };
   const preserved = await send('PUT', legacyEdit, token);
   assert.equal(preserved.status, 200);
-  assert.deepEqual(preserved.body, { ...legacyEdit, version: 2, defaultArenaMode: 'legendary', leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
+  assert.deepEqual(preserved.body, { ...defaultScoresAndTimers, ...legacyEdit, version: 2, defaultArenaMode: 'legendary' });
   const changed = await send('PUT', { version: 2, availability: {}, defaultArenaMode: 'traditional' }, token);
   assert.equal(changed.status, 200);
-  assert.deepEqual(changed.body, { ...legacyEdit, version: 3, defaultArenaMode: 'traditional', leaderboardWeights: defaultLeaderboardWeights, maxFightersPerAccount: 2 });
+  assert.deepEqual(changed.body, { ...defaultScoresAndTimers, ...legacyEdit, version: 3, defaultArenaMode: 'traditional' });
   assert.deepEqual((await send('GET')).body, changed.body);
 });
 

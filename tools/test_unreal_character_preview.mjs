@@ -130,7 +130,7 @@ try {
   await page.goto(`${base}${UNREAL_PREVIEW_PATH}`); await previewReady();
   assert.match(await page.locator('.unreal-preview-intro').innerText(), /UNREAL CHARACTER PREVIEW/);
   assert.match(await page.locator('.unreal-preview-intro').innerText(), /Stills and video/);
-  assert.match(await page.locator('.unreal-preview-notes').innerText(), /Technique animations in Arena and Training move to Unreal clips one technique at a time/);
+  assert.match(await page.locator('.unreal-preview-notes').innerText(), /Technique animations in Academy and Training move to Unreal clips one technique at a time/);
   assert.equal(await page.locator('.unreal-preview-badge').innerText(), 'Unreal Engine capture · still image');
   assert.equal(await page.title(), 'Unreal character preview · JiuQuest');
   assert.equal(await page.getByRole('link', { name: /^Return to JiuQuest/ }).getAttribute('href'), '/');
@@ -185,7 +185,7 @@ try {
     await page.locator('.dashboard-center .hero-stage').waitFor();
     assert.equal(await page.locator('.showcase-strip, .showcase-card').count(), 0);
     assert.equal(await page.locator('.mode-cards, .mode-card').count(), 0);
-    for (const name of ['Training', 'Arena']) {
+    for (const name of ['Training', 'Academy']) {
       await page.getByRole('button', { name, exact: true }).waitFor();
     }
     assert.equal(await page.locator('a[href*="preview=unreal"]').count(), 0);
@@ -193,7 +193,7 @@ try {
     assert.equal(await fits(), true, 'Overview must fit the viewport.');
     await capture(width === 320 ? 'overview-phone' : 'overview-desktop');
   }
-  checks.push('Overview keeps Training and Arena in navigation, without shortcut cards or the fighter showcase on desktop and phone.');
+  checks.push('Overview keeps Training and Academy in navigation, without shortcut cards or the fighter showcase on desktop and phone.');
   await desktop.close();
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 740 }, { width: 844, height: 390 }]) {

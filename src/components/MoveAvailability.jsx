@@ -6,7 +6,7 @@ import { allMoves, BELTS, beltColors, beltLabels } from '../data/curriculum.js';
 import { hasArenaAnimation, hasRotoEdgeAnimation, moveSurfaces, isMoveVisible } from '../moveAvailability.js';
 import '../game/moveAvailability.css';
 
-const surfaceLabels = { training: 'Training', arena: 'Arena', insights: 'Insights' };
+const surfaceLabels = { training: 'Training', arena: 'Academy', insights: 'Insights' };
 const animatedMoves = allMoves.filter(hasArenaAnimation);
 const otherMoves = allMoves.filter(move => !hasArenaAnimation(move));
 const adminMoves = [...animatedMoves, ...otherMoves];
@@ -17,7 +17,7 @@ function AnimationBadge({ move }) {
   return (
     <span className="move-animation" data-animated={animated}>
       <Icon size={15} aria-hidden="true" />
-      {hasRotoEdgeAnimation(move) ? 'Animated' : animated ? 'Arena film' : 'No animation'}
+      {hasRotoEdgeAnimation(move) ? 'Animated' : animated ? 'Academy film' : 'No animation'}
     </span>
   );
 }
@@ -47,7 +47,7 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
           <h2 id="move-availability-title">Move availability</h2>
           <span><strong>{animatedMoves.length} with animation</strong> · {otherMoves.length} without</span>
         </div>
-        <p>Moves with Training films are on by default in all three areas. Straight Punch and Low Kick are on by default only in Arena. Use Positions to choose where each move starts and set a different ending for each start. These rules apply to both fighters.</p>
+        <p>Moves with Training films are on by default in all three areas. Straight Punch and Low Kick are on by default only in Academy. Use Positions to choose where each move starts and set a different ending for each start. These rules apply to both fighters.</p>
       </div>
       <div className="availability-filters">
         <label>
@@ -91,7 +91,7 @@ export default function MoveAvailability({ availability, arenaStarts = {}, arena
                         {beltLabels[move.belt]}<span> · {move.category}</span>
                       </small>
                       <button type="button" className="edit-positions" aria-haspopup="dialog"
-                        aria-label={`Edit Arena positions for ${move.name}`}
+                        aria-label={`Edit Academy positions for ${move.name}`}
                         aria-describedby={`position-count-${move.id}`}
                         data-position-editor={move.id} disabled={disabled}
                         onClick={event => setEditing({ move, trigger: event.currentTarget })}>

@@ -1,4 +1,4 @@
-import { minRivalDifficulty, rivalLossStep } from './rivalDifficulty.js';
+import { maxRivalDifficulty, minRivalDifficulty, rivalLossCredit, rivalLossStep, rivalWinCredit } from './rivalDifficulty.js';
 
 export const leaderboardSize = 100;
 // The size of the standings is independent of existing sharing choices and roster settings.
@@ -21,6 +21,22 @@ export const defaultLeaderboardWeights = Object.freeze({
   lossTraditional: 2, lossLegendary: 4, lossRival: 1,
   rep: 1, learned: 15, mastered: 30,
 });
+
+// Tournament results already count toward completed matches and all wins.
+// Beat the highest Legendary opponent bonus on each result, even when an
+// admin adjusts the value of a difficulty level.
+const strongestRival = { difficulty: maxRivalDifficulty };
+export function tournamentBonuses(weights) {
+  return {
+    tournament: weights.legendary + rivalWinCredit(strongestRival) * weights.rivalDifficulty + 5,
+    lossTournament: weights.lossLegendary + rivalLossCredit(strongestRival) * weights.lossRival + 2,
+  };
+}
+
+export function tournamentPoints(weights = defaultLeaderboardWeights) {
+  const { tournament, lossTournament } = tournamentBonuses(weights);
+  return { win: weights.match + weights.win + tournament, loss: weights.match + lossTournament };
+}
 
 export const leaderboardLabels = Object.freeze({
   belt: 'Belt promotion',

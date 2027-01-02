@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { playerHandler } from '../settings-service/players.js';
+import { resolveRound, tournamentRules } from '../settings-service/tournament.js';
+import { allMoves } from '../src/data/curriculum.js';
+import { createArenaState } from '../src/arena/outcome.js';
+import { tournamentPoints } from '../src/leaderboardWeights.js';
+
+const id = '00000000-0000-4000-8000-000000000001';
+const seat = '00000000-0000-4000-8000-000000000002';
+const availability = Object.fromEntries(allMoves.map(move => [move.id, { arena: true }]));
+const fighter = {
+  id: 'private-key', privateName: 'Hidden', progress: Object.fromEntries(allMoves.map(move => [move.id, 50])),
+  watchedTechniques: allMoves.map(move => move.id), matches: 20,
+};
+const players = ['One', 'Two'].map(character => ({ fighter, character, username: null }));
+const attempt = (moveId, elapsedMs = 5000) => ({
+  moveId, elapsedMs, order: allMoves.find(move => move.id === moveId)?.steps.map((_, i) => i) ?? [],
+});
+function match(a, b, extra = {}) {
+  return { id, side: 0, players, seconds: 30, round: 1, startsAt: 0, deadline: 30000,
+    moves: [a, b], state: {}, rules: tournamentRules({ availability }), finished: false, ...extra };
+}
+
+function api(handler, snapshot = { availability }) {
+  const app = playerHandler({
+    env: { PLAYER_ACCOUNTS_ENABLED: 'true', SUPABASE_URL: 'https://local.supabase.co', SUPABASE_SECRET_KEY: 'fixture' },
+    readSettings: async () => ({ snapshot }),
+    request: async (url, init) => {
+      const { action, payload } = JSON.parse(init.body);
+      return Response.json(action === 'rate' ? {} : await handler(action, payload));
+    },
+  });
+  return (input = {}, loggedIn = true) => {
+    const headers = { origin: 'https://jiuquest.com', 'content-type': 'application/json',
+      ...(loggedIn && { authorization: 'Bearer ' + 'a'.repeat(64) }) };
+    return app({ method: 'POST', headers, body: { action: 'tournament', operation: 'status', ...input } }, {
+      setHeader() {}, status(status) { return { json: body => ({ status, body }) }; },
+    });
+  };
+}
+
+const status = (game, now = 6000) => ({ now, match: game, seat, lobby: [
+  { seat, status: 'playing', player: players[0] },
+  { seat: id, status: 'playing', player: { ...players[1], username: 'hidden@example.invalid' } },
+] });
+
+test('Tournament requires a game session and accepts only the player actions', async () => {
+  const send = api(() => assert.fail('unexpected RPC'));
+  assert.equal((await send({}, false)).status, 401);
+  for (const operation of ['resolve', 'invalid', 'join', 'submit', 'enter', 'dismiss']) {
+    assert.equal((await send({ operation })).status, 400);
+  }
+});
+
+test('join pins server timer and scoring while discarding client-provided rules and awards', async () => {
+  for (const tournamentSeconds of [undefined, 0, 120, 12]) {
+    let joined;
+    const send = api((op, payload) => {
+      joined = payload;
+      return status(null);
+    }, { availability, tournamentSeconds });
+    const response = await send({ operation: 'join', seat, winner: 1, rules: {}, seconds: 99, hash: 'forged' });
+    assert.equal(response.status, 200);
+    assert.equal(joined.seconds, tournamentSeconds || 30);
+    assert.deepEqual(joined.rules.points, tournamentPoints());
+    assert.notEqual(joined.hash, 'forged');
+    assert.ok(!('winner' in joined));
+  }
+});
+
+test('ready flags never reveal a live choice, hidden identity or opponent progress', async () => {
+  const game = match(null, attempt('hip-toss'));
+  const { body } = await api(() => status(game))();
+  assert.equal(body.match.opponentSubmitted, true);
+  assert.equal(body.match.submitted, false);
+  assert.equal(body.match.opponent.name, 'Two');
+  assert.ok(!('moves' in body.match) && !('rules' in body.match));
+  assert.doesNotMatch(JSON.stringify([body.lobby[1], body.match.opponent]), /private-key|Hidden|progress|@|watchedTechniques/);
+  assert.deepEqual(body.match.points, tournamentPoints());
+});
+
+test('a move must be legal, unlocked and submit an exact permutation in the current round', async () => {
+  const game = match(null, null);
+  game.players = [{ ...players[0], fighter: { ...fighter, watchedTechniques: [] } }, players[1]];
+  const calls = [];
+  const send = api((op, payload) => {
+    if (op === 'submit') calls.push(payload);
+    return status(game);
+  });
+  const base = { operation: 'submit', matchId: id, round: 1, moveId: 'basic-punch', order: [0,1] };
+  for (const change of [{ moveId: 'hip-toss', order: [0,1,2,3,4] }, { moveId: 'arena-pass', order: [] },
+    { order: [0, 0] }, { order: [2, 1] }, { order: ['0', 1] }, { order: [] }]) {
+    assert.equal((await send({ ...base, ...change })).status, 400);
+  }
+  assert.equal((await send({ ...base, round: 2 })).status, 409);
+  assert.equal((await send({ ...base, elapsedMs: 0, winner: 0 })).status, 200);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(Object.keys(calls[0]).sort(), ['hash','matchId','moveId','order','round']);
+});
+
+test('both sides receive the same exchange with opposing roles, then a submission ends play', async () => {
+  const game = match(attempt('hip-toss'), attempt('basic-punch'));
+  const first = resolveRound(game);
+  assert.equal(first.state.arena.position, 'side-top');
+  assert.equal(first.winner, null);
+  const next = match(null, null, { ...first, round: 2, startsAt: 12000, deadline: 42000 });
+  const responses = await Promise.all([0,1].map(side => api(() => status({ ...next, side }))()));
+  const [a,b] = responses.map(response => response.body.match);
+  assert.equal(a.position, 'side-top');
+  assert.equal(b.position, 'side-bottom');
+  assert.equal(b.result.end.position, b.position);
+  assert.equal(a.result.yourRate, b.result.opponentRate);
+  assert.equal(a.yourScore, b.opponentScore);
+  const final = resolveRound({ ...next, moves: [attempt('purple-darce'), attempt('protect-position')] });
+  assert.equal(final.winner, 0);
+  const reverse = resolveRound(match(attempt('basic-punch'), attempt('hip-toss')));
+  assert.equal(reverse.state.arena.position, 'side-bottom');
+});
+
+test('the server compares speed, counter eligibility, repeat limits, knockdowns and draws', () => {
+  const punch = attempt('basic-punch');
+  const fast = attempt('basic-punch', 50);
+  assert.equal(resolveRound(match(fast, punch)).result.winner, 0);
+  assert.equal(resolveRound(match(attempt('haymaker-defense'), null)).result.winner, null);
+  assert.equal(resolveRound(match(fast, punch, { state: { streaks: [{ moveId: fast.moveId, count: 3 }, null] } })).result.winner, 1);
+  const knockdown = resolveRound(match(punch, fast, { state: { strikes: [0,2] } }));
+  assert.equal(knockdown.result.knockdown, true);
+  assert.deepEqual(knockdown.state.arena, createArenaState('open-guard-bottom'));
+  assert.equal(resolveRound(match(punch, punch, { round: 10 })).draw, true);
+  assert.equal(resolveRound(match(punch, punch, { round: 10, state: { scores: [3,4] } })).winner, 1);
+});
+
+test('one timeout can be recovered and two consecutive misses stop a match without awards', async () => {
+  const game = match(attempt('basic-punch'), null);
+  const resolved = [];
+  const send = api((op, payload) => {
+    if (op === 'resolve') {
+      resolved.push(payload);
+      return { error: 'conflict' };
+    }
+    return status(game, 30000);
+  });
+  assert.equal((await send()).status, 200);
+  assert.equal(resolved.length, 1);
+  assert.equal(resolved[0].void, false);
+  const next = resolveRound({ ...game, round: 2, state: resolved[0].state });
+  assert.equal(next.void, true);
+  assert.equal(next.draw, true);
+});

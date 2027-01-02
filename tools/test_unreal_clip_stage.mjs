@@ -1,5 +1,5 @@
 // Verifies the pre-rendered Unreal clips in the built site in a real browser.
-// The stance: the Arena shows the standing-stance clip while both athletes are
+// The stance: the Academy shows the standing-stance clip while both athletes are
 // on their feet and nothing has settled (a match that starts on the feet first
 // plays the match greeting in its place, and the clip is back after it), it
 // plays, loops, pauses and changes camera, people who ask for reduced motion
@@ -8,9 +8,9 @@
 // Techniques switch themselves on: every curriculum technique that has a
 // published clip for every performer it needs (techniqueClipReady: both, or the
 // fighter alone for a technique the rival never performs from its clip start)
-// is checked in Training and in a player's Arena win against the real files,
+// is checked in Training and in a player's Academy win against the real files,
 // with its poster compared to frame 0. The one owner-published draft is checked
-// apart: Training and the player's Arena win play it, with no Front view and
+// apart: Training and the player's Academy win play it, with no Front view and
 // its poster not compared to frame 0, and a rival's win shows the Unity stage.
 // The default site uses a Position Lab illustration whenever there is no
 // fitted study. Explicit previews retain the Leg Hook clip and engine routes.
@@ -115,7 +115,7 @@ async function open(options, { abortClips = false, arena } = {}) {
   return context;
 }
 
-// A context for the Arena: a returning player who has learned `move` and the
+// A context for the Academy: a returning player who has learned `move` and the
 // four techniques Unity animates, with the matches behind them that it takes
 // to win with a white-belt starter now and then. Math.random is seeded so the
 // run repeats.
@@ -236,7 +236,7 @@ try {
   await page.goto(`${base}/?stancePlayer=legacy`);
   report.canPlayH264 = await page.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"') !== '');
   assert.equal(report.canPlayH264, true, 'This browser cannot play H.264, so the clip cannot be checked here');
-  await nav('Arena');
+  await nav('Academy');
   await stage().waitFor();
   assert.deepEqual([await stage().getAttribute('data-move'), await stage().getAttribute('data-camera')], ['standing_stance', 'side']);
   assert.match(await stage().getAttribute('aria-label'), /[Ss]tanding stance/);
@@ -244,7 +244,7 @@ try {
   // A 1.8 second loop: within a few seconds the clock must have gone back to the start.
   await watchStandingLoop(page,SIDE);
   assert.equal(await page.locator('.mat-window .grappling-snapshot-stage, .mat-window .unity-stage').count(), 0, 'the clip replaces the settled-position picture while it shows');
-  checks.push('The Arena opens on a silent canvas that paints both fighters and wraps from the end of the standing animation to its beginning.');
+  checks.push('The Academy opens on a silent canvas that paints both fighters and wraps from the end of the standing animation to its beginning.');
 
   const legend = await stage().locator('.unreal-clip-legend').innerText();
   const [fighterName, opponentName] = await page.locator('.arena-top .fighter-card strong').allTextContents();
@@ -289,7 +289,7 @@ try {
   // ---- A match: the clip gives way once an exchange settles ----
   const match = await open({ viewport: { width: 1440, height: 900 } });
   await page.goto(`${base}/?engine=snapshot&stancePlayer=legacy`);
-  await nav('Arena');
+  await nav('Academy');
   await playing(SIDE, 'position snapshots renderer');
   await page.getByRole('button', { name: 'START', exact: true }).click();
   // A match that starts on the feet opens with the published match greeting in the stance
@@ -326,7 +326,7 @@ try {
   // ---- Reduced motion: paused until asked ----
   const calm = await open({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await page.goto(`${base}/?engine=snapshot&stancePlayer=legacy`);
-  await nav('Arena');
+  await nav('Academy');
   await stage().waitFor();
   await canvas().waitFor();
   await page.waitForTimeout(600);
@@ -340,7 +340,7 @@ try {
   // ---- A clip that cannot load ----
   const broken = await open({ viewport: { width: 1440, height: 900 } }, { abortClips: true });
   await page.goto(`${base}/?engine=snapshot&stancePlayer=legacy`);
-  await nav('Arena');
+  await nav('Academy');
   await page.locator('.mat-window .grappling-snapshot-stage').waitFor();
   assert.equal(await stage().count(), 0, 'a clip that cannot load gives way to the usual picture');
   assert.match(await page.locator('.snapshot-position').innerText(), /Standing/);
@@ -358,9 +358,9 @@ try {
   for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 640 }]) {
     const phone = await open({ viewport, isMobile: true, hasTouch: true });
     await page.goto(`${base}/?stancePlayer=legacy`);
-    await nav('Arena');
+    await nav('Academy');
     await playing(SIDE, `${viewport.width}px`);
-    assert.equal(await fits(), true, `${viewport.width}-pixel Arena must not scroll sideways`);
+    assert.equal(await fits(), true, `${viewport.width}-pixel Academy must not scroll sideways`);
     const [stageBox, pictureBox] = [await box(stage()), await box(stage().locator('.unreal-clip-viewport'))];
     assert.ok(stageBox.width >= viewport.width - 48, `the stage uses the phone's width (${Math.round(stageBox.width)})`);
     assert.ok(Math.abs(pictureBox.width / pictureBox.height - 16 / 9) < 0.02, 'a narrow stage shows the whole picture');
@@ -383,7 +383,7 @@ try {
   // Every curriculum technique has a clip id, so any of them can be ready.
   const ready = TECHNIQUE_IDS.filter((moveId) => techniqueClipReady(moveId, unrealClipViews));
   // A technique shown as one film of the whole technique (src/unreal/gameplayClips.js).
-  // tools/test_mounted_armbar_clip.mjs checks its playback, study controls and Arena wins.
+  // tools/test_mounted_armbar_clip.mjs checks its playback, study controls and Academy wins.
   const films = TECHNIQUE_IDS.filter((moveId) => gameplayClipViews(moveId).some((clip) => clip.kind === 'film'));
   const ownerDrafts = TECHNIQUE_IDS.filter((moveId) => unrealClipViews(moveId, 'fighter').some(isOwnerPublishedDraft));
   const trainingOnly = legHookTakedownTrainingClip.moveId;
@@ -427,7 +427,7 @@ try {
   }
   await lesson.close();
 
-  // Cover a scored Training technique and all starters offered only in Arena.
+  // Cover a scored Training technique and all starters offered only in Academy.
   for (const move of illustrations.filter(move => move.id === 'establish-clinch' || !inTraining(move))) {
     const fight = await seededFight(move);
     const unity = watchUnity(page);
@@ -444,8 +444,8 @@ try {
     });
     assert.equal(new URL(page.url()).search, '');
     await fight.close();
-    console.log('Arena playback passed for both winners:', move.id);
-    checks.push(move.name + ' shows the resulting position for either winner on the default Arena route.');
+    console.log('Academy playback passed for both winners:', move.id);
+    checks.push(move.name + ' shows the resulting position for either winner on the default Academy route.');
   }
   for (const moveId of ready) {
     const views = { fighter: unrealClipViews(moveId, 'fighter'), opponent: unrealClipViews(moveId, 'opponent') };
@@ -479,15 +479,15 @@ try {
       const training = await open({ viewport: { width: 1440, height: 900 } });
       await checkTraining(page, { base, search: preview, moveId, views: views.fighter, unity: watchUnity(page), capture, checks });
       await training.close();
-    } else checks.push(`${title}: Training does not list this white-belt starter, so its clip is checked in the Arena only.`);
+    } else checks.push(`${title}: Training does not list this white-belt starter, so its clip is checked in the Academy only.`);
 
     // A technique that starts only from the top of the guard has no start of
-    // its own in the Arena. Its clips play by the same rule as every other's.
+    // its own in the Academy. Its clips play by the same rule as every other's.
     if (!arenaStart(move)) {
-      checks.push(`${title}: the Arena offers no start in a position it starts from, so its Arena win was not checked here.`);
+      checks.push(`${title}: the Academy offers no start in a position it starts from, so its Academy win was not checked here.`);
       continue;
     }
-    // The player, who has learned it, wins with it in the Arena.
+    // The player, who has learned it, wins with it in the Academy.
     const fight = await seededFight(move);
     const unity = watchUnity(page);
     await playArena(page, {
@@ -496,7 +496,7 @@ try {
       onWin: async (win) => { if (win.performer === 'fighter') await checkArenaWin(page, { win, moveId, views, unity, title }); },
     });
     await fight.close();
-    checks.push(`${title}: the player's Arena win plays the real clip, labelled as theirs, with no Unity request.`);
+    checks.push(`${title}: the player's Academy win plays the real clip, labelled as theirs, with no Unity request.`);
   }
 
   // A separately approved draft is exercised without treating it as accepted
@@ -543,7 +543,7 @@ try {
         });
       } finally { await phone.close(); }
     }
-    checks.push(`${move.name}: exact owner-approved draft plays in Training/player Arena with its flaw note and no Front view; rival win selects the prior Unity stage (${seen.headlines.join('; ')}). Unity is withheld in this routing suite, so this does not certify rival WebGL playback.`);
+    checks.push(`${move.name}: exact owner-approved draft plays in Training/player Academy with its flaw note and no Front view; rival win selects the prior Unity stage (${seen.headlines.join('; ')}). Unity is withheld in this routing suite, so this does not certify rival WebGL playback.`);
   }
 
   // Preserve the earlier Unity and standing reference routes in preview mode.
@@ -571,7 +571,7 @@ try {
     await training.close();
     checks.push(`In preview mode, Training shows the Unity stage for ${shown.unity.join(', ') || 'no technique'} and the position picture for the other ${shown.picture.length} techniques that do not have clips of every performer they need.`);
   }
-  // Training does not list the white-belt starters; the Arena offers them to
+  // Training does not list the white-belt starters; the Academy offers them to
   // every player. The player chooses one until both the player and the rival
   // have won an exchange with it, and each of those wins shows the Unity stage
   // only if Unity animates the technique (it animates no starter), otherwise the
@@ -585,14 +585,14 @@ try {
       want: (counts) => counts.fighter >= 1 && counts.opponent >= 1,
       onWin: async (win) => {
         await (unity ? unityStage(MAT) : positionPicture(MAT)).waitFor({ timeout: 15000 });
-        assert.equal(await techniqueStage(page, MAT).count(), 0, `${moveId} has no Unreal clips of every performer it needs, so the Arena shows none (${win.headline})`);
-        if (!unity) assert.equal(await page.locator(`${MAT} .unity-stage`).count(), 0, `Unity has no animation of ${moveId}, so the Arena shows the position picture (${win.headline})`);
+        assert.equal(await techniqueStage(page, MAT).count(), 0, `${moveId} has no Unreal clips of every performer it needs, so the Academy shows none (${win.headline})`);
+        if (!unity) assert.equal(await page.locator(`${MAT} .unity-stage`).count(), 0, `Unity has no animation of ${moveId}, so the Academy shows the position picture (${win.headline})`);
       },
     });
     assert.equal(new URL(page.url()).search, preview, 'the preview retains the configured engine');
     await fight.close();
-    console.log('Arena fallback passed for both winners:', moveId);
-    checks.push(`Training does not list ${move.name}. In the Arena, the wins with it by the player and by the rival (${seen.headlines.join('; ')}) show the ${unity ? 'Unity stage' : 'position picture'} and no clip.`);
+    console.log('Academy fallback passed for both winners:', moveId);
+    checks.push(`Training does not list ${move.name}. In the Academy, the wins with it by the player and by the rival (${seen.headlines.join('; ')}) show the ${unity ? 'Unity stage' : 'position picture'} and no clip.`);
   }
   report.techniqueClips.shown = shown;
   quietUnity = false;

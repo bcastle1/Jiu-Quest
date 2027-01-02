@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createNameFilter, storedBlockedWords } from './nameModeration.js';
 import { verifyAdminCode } from './adminCode.js';
-import { defaultArenaMode, defaultArenaSeconds, validArenaMode, validArenaSeconds } from './arenaModes.js';
+import {
+  defaultArenaMode, defaultArenaSeconds, defaultTournamentSeconds, storedTournamentSeconds, validArenaMode, validArenaSeconds,
+} from './arenaModes.js';
 import { defaultLeaderboardWeights, storedLeaderboardWeights } from './leaderboardWeights.js';
 import { normalizeRivals } from './rivals.js';
 import { publicMusic, validMusic, validOutcome, validPublicMusic } from './platformSettings.js';
@@ -18,7 +20,7 @@ const cacheKey = 'jiuquest:published-moves:v1';
 // The public site always reads settings from the shared endpoint.
 const fixture = window.location.hostname === '127.0.0.1' && window.__jqMoveAvailabilityForTests;
 const defaults = { version: 0, availability: fixture || {}, arenaSeconds: defaultArenaSeconds, defaultArenaMode,
-  leaderboardWeights: defaultLeaderboardWeights };
+  tournamentSeconds: defaultTournamentSeconds, leaderboardWeights: defaultLeaderboardWeights };
 
 async function request(method, body, token) {
   const response = await fetch(endpoint, {
@@ -167,6 +169,9 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
     try {
       const saved = await request('PUT', draft, token);
       if (draft.version !== undefined && saved.version !== draft.version + 1) throw new Error('Unconfirmed settings');
+      if (draft.tournamentSeconds !== undefined && draft.tournamentSeconds !== storedTournamentSeconds(saved)) {
+        throw new Error('Unconfirmed tournament timer');
+      }
       accept(saved, draft.music !== undefined);
       return saved;
     } catch (err) {
@@ -202,6 +207,7 @@ export function useMoveAvailability(token, onExpired, inArena = false) {
   const mode = validArenaMode(snapshot?.defaultArenaMode) ? snapshot.defaultArenaMode : defaultArenaMode;
   const blockedWords = useMemo(() => storedBlockedWords(snapshot ?? cachedSettings()), [snapshot]);
   const nameFilter = useMemo(() => createNameFilter(blockedWords), [blockedWords]);
-  return { snapshot, arenaSeconds, defaultArenaMode: mode, leaderboardWeights: storedLeaderboardWeights(snapshot), blockedWords, nameFilter,
+  return { snapshot, arenaSeconds, tournamentSeconds: storedTournamentSeconds(snapshot), defaultArenaMode: mode,
+    leaderboardWeights: storedLeaderboardWeights(snapshot), blockedWords, nameFilter,
     connected: Boolean(endpoint), error, refresh, publish, loadMusic, isPublishing: () => writes.current > 0 };
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 
 const poster = "/assets/home/faceoff-poster.webp";
-const description = "Two JiuQuest athletes face one another before entering the arena.";
+const description = "Two JiuQuest athletes face one another before their Academy match.";
 
 export default function ArenaFaceoff() {
   const videoRef = useRef(null);

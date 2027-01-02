@@ -133,13 +133,17 @@ test('Arena restrictions apply to the rival and its last-resort defense, indepen
   assert.deepEqual(rivalChoices(npc, 'guard-top', toss, [punch, toss]), []);
 });
 
-test('Training and Arena request technique clips using the actual performer', () => {
-  // Technique clips play in two places only: Training (the player performs) and
-  // the Arena (whoever won the settled exchange performs).
+test('Training, Academy and Tournament request clips using the actual performer', () => {
+  // The player always performs in Training. Both match views follow the
+  // winner of the exchange from the viewing player's perspective.
   const stages = Object.fromEntries(readdirSync(fileURLToPath(new URL('../src/components/', import.meta.url))).filter((name) => /\.jsx?$/.test(name)).map((name) => [`src/components/${name}`, source(`src/components/${name}`)]));
   stages['src/App.jsx'] = app;
   const using = Object.entries(stages).filter(([, text]) => /<GrapplingStage\b/.test(text)).map(([path, text]) => [path, text.match(/<GrapplingStage\b/g).length]).sort();
-  assert.deepEqual(using, [['src/App.jsx', 1], ['src/components/CombatArenaView.jsx', 1]]);
+  assert.deepEqual(using, [['src/App.jsx', 1], ['src/components/CombatArenaView.jsx', 1], ['src/components/Tournament.jsx', 1]]);
+  const tournament = stages['src/components/Tournament.jsx'];
+  assert.match(tournament, /actorIsPlayer: result\.win/);
+  assert.match(tournament, /resolveArenaClipPlayback\(scene\)/);
+  assert.match(tournament, /clipPerformerSide=\{clip\?\.performerSide\}/);
   assert.deepEqual(Object.entries(stages).filter(([, text]) => /kind="technique"/.test(text) && /<UnrealClipStage\b/.test(text)).map(([path]) => path), ['src/components/GrapplingStage.jsx']);
   const training = appLines.find((line) => line.includes('<GrapplingStage '));
   assert.match(training, /clipMoveId=\{clipMoveId\}/);

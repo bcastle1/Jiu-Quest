@@ -1,4 +1,4 @@
-// Verify the real sequence of Arena calls in isolated saves. The browser
+// Verify the real sequence of Academy calls in isolated saves. The browser
 // output is muted. Media playback, match scoring and timers run normally.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -197,7 +197,7 @@ async function run(mobile, strongRival = false) {
   }
 
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
-  await menu('Arena');
+  await menu('Academy');
   await press('START');
   await page.waitForFunction(() => window.arenaCalls[0]?.audible);
   await checkCalls();
@@ -219,7 +219,7 @@ async function run(mobile, strongRival = false) {
       if (action === 'mute') {
         await press('Match announcer');
       } else if (action === 'leave') {
-        await press('Open Arena');
+        await press('Open Academy');
         await outcome.waitFor();
       } else {
         await page.locator('.arena-outcome[data-fighter-move="arena-recover"]').waitFor();
@@ -237,7 +237,7 @@ async function run(mobile, strongRival = false) {
     assert.match(await outcome.innerText(), /Gus successfully executes Hip Toss/);
     await hearExchange('side-top', 'defenses/gus', 'defenses/ryu-tanaka/hip-toss', 'moves/gus/hip-toss');
     await menu('Overview');
-    await press('Open Arena');
+    await press('Open Academy');
     await outcome.waitFor();
     await checkCalls();
     await prepare();

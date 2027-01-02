@@ -63,8 +63,8 @@ async function checkArena(width) {
     adminSettings: { music: { enabled: false } },
   })));
   await page.goto(address.href, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Arena', exact: true }).click();
-  const mode = name => page.getByRole('group', { name: 'Arena mode' })
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Academy', exact: true }).click();
+  const mode = name => page.getByRole('group', { name: 'Academy mode' })
     .getByRole('button', { name: new RegExp('^' + name + ' ') }).click();
   const preview = page.locator('.arena-win-preview');
   const signed = number => '+' + number.toLocaleString('en-US');
@@ -191,7 +191,7 @@ async function checkArena(width) {
   await check(20, 'Traditional', 30, 22, true);
   assert.deepEqual(errors, []);
   await context.close();
-  console.log('Arena win and loss breakdowns, live weights, opponent changes and match restart passed at ' + width + 'px.');
+  console.log('Academy win and loss breakdowns, live weights, opponent changes and match restart passed at ' + width + 'px.');
 }
 
 try {

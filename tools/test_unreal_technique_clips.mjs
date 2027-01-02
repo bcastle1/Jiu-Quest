@@ -21,13 +21,13 @@
 // For the double leg it checks Training (plays once, Replay, speeds, scrubber,
 // camera, labels, reduced motion, phones), the fallbacks (another view, then the
 // Unity stage, still under "Movement preview"; ?engine=unity; ?engine=snapshot)
-// and the Arena (a player's and a rival's win, a second win starting from frame
+// and the Academy (a player's and a rival's win, a second win starting from frame
 // 0, the cut from the stance in the same box). For Establish the Clinch Control
 // it checks the same Training stage under "Movement preview", the still under
 // ?engine=snapshot, and the personalized standing reference under ?engine=unity.
 // It also checks the same standing reference when no technique view plays, that the
 // clip plays again once the technique is opened anew, and the player's and the
-// rival's clip in the Arena. For the Mat Tackle it checks that the Arena plays
+// rival's clip in the Academy. For the Mat Tackle it checks that the Academy plays
 // the winner's clip after a standing start. The fighter-only technique's
 // Training stage is checked under "Movement preview". It also measures every legend at 1440x900, 390x844
 // and 320x700: each colour dot sits beside its own text.
@@ -58,7 +58,7 @@ const MOVE = 'double_leg';
 const PREVIEW = '?studies=off&stancePlayer=legacy';
 // A technique Unity does not animate, which starts standing like the double leg.
 const NO_UNITY = 'establish_clinch';
-// A multi-position technique whose Arena clip starts on the feet.
+// A multi-position technique whose Academy clip starts on the feet.
 const TWO_STARTS = 'basic_tackle';
 const FIXTURE_MOVES = [MOVE, NO_UNITY, TWO_STARTS];
 // Prefer the familiar Hook Sweep fixture while the rival cannot perform it.
@@ -79,7 +79,7 @@ const checks = [], images = [], errors = [], consoleErrors = [], expectedConsole
 const runner = runnerNetwork('unreal-technique-clips');
 const browserOptions = { headless: true, args: ['--enable-unsafe-swiftshader'], ...(process.env.JIUQUEST_BROWSER_CHANNEL ? { channel: process.env.JIUQUEST_BROWSER_CHANNEL } : {}), ...(process.env.JIUQUEST_BROWSER_EXECUTABLE ? { executablePath: process.env.JIUQUEST_BROWSER_EXECUTABLE } : {}) };
 const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.wasm': 'application/wasm', '.data': 'application/octet-stream', '.glb': 'model/gltf-binary' };
-const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Fixture technique clips and personalized standing references in Training and Arena, using desktop Chromium and phone viewports.' };
+const report = { startedAtUtc: new Date().toISOString(), status: 'running', scope: 'Fixture technique clips and personalized standing references in Training and Academy, using desktop Chromium and phone viewports.' };
 const STORAGE_KEY = 'jiuquest:v1';
 // A returning player who has learned the four techniques Unity animates today,
 // and Establish the Clinch Control.
@@ -89,7 +89,7 @@ const PLAYER = { selectedFighterId: 'clipper', fighters: [{ id: 'clipper', name:
 // The same player, who has also learned the Mat Tackle, with the matches behind
 // them that it takes to win with a white-belt starter now and then.
 const TACKLER = { selectedFighterId: 'clipper', fighters: [{ ...PLAYER.fighters[0], matches: 1000, progress: { ...PLAYER.fighters[0].progress, 'basic-tackle': 50 } }] };
-// Math.random is replaced by this seeded generator in the Arena, so the run is repeatable.
+// Math.random is replaced by this seeded generator in the Academy, so the run is repeatable.
 const SEED = 20261113;
 const TITLE = curriculumMove(MOVE).name;
 const NO_UNITY_TITLE = curriculumMove(NO_UNITY).name;
@@ -370,7 +370,7 @@ try {
   await context.close();
   checks.push(`When every technique view fails, ${NO_UNITY_TITLE} returns to the same personalized standing reference as the release build. With the files back, opening the technique again plays its clip under "Movement preview".`);
 
-  // ---- Arena: both performers have clips ----
+  // ---- Academy: both performers have clips ----
   context = await open({}, { saved: PLAYER, seeded: true });
   unity = watchUnity(page);
   arena.both = await playArena(page, {
@@ -380,7 +380,7 @@ try {
     onWin: async (win) => {
       await checkArenaWin(page, { win, moveId: MOVE, views: { fighter: views(both, 'fighter'), opponent: views(both, 'opponent') }, unity, title: TITLE });
       if (win.count === 1) await capture(`arena-${win.performer}-wins`);
-      checks.push(`Arena: ${win.headline} shows the ${win.performer === 'fighter' ? "player's" : "rival's"} clip from frame 0, labelled as theirs, with no Unity request${win.stanceBox ? ', in the stance\'s picture box' : ''}.`);
+      checks.push(`Academy: ${win.headline} shows the ${win.performer === 'fighter' ? "player's" : "rival's"} clip from frame 0, labelled as theirs, with no Unity request${win.stanceBox ? ', in the stance\'s picture box' : ''}.`);
     },
   });
   await context.close();
@@ -396,7 +396,7 @@ try {
     onWin: async (win) => {
       await checkArenaWin(page, { win, moveId: NO_UNITY, views: { fighter: views(both, 'fighter', NO_UNITY), opponent: views(both, 'opponent', NO_UNITY) }, unity, title: NO_UNITY_TITLE });
       if (win.count === 1) await capture(`arena-${NO_UNITY}-${win.performer}-wins`);
-      checks.push(`Arena: ${win.headline} shows the ${win.performer === 'fighter' ? "player's" : "rival's"} ${NO_UNITY} clip from frame 0, labelled as theirs, with no Unity request${win.stanceBox ? ', in the stance\'s picture box' : ''}.`);
+      checks.push(`Academy: ${win.headline} shows the ${win.performer === 'fighter' ? "player's" : "rival's"} ${NO_UNITY} clip from frame 0, labelled as theirs, with no Unity request${win.stanceBox ? ', in the stance\'s picture box' : ''}.`);
     },
   });
   await context.close();
@@ -412,14 +412,14 @@ try {
     onWin: async (win) => {
       await checkArenaWin(page, { win, moveId: TWO_STARTS, views: twoStartsViews, unity, title: TWO_STARTS_TITLE });
       if (win.count === 1) await capture(`arena-${TWO_STARTS}-standing-${win.performer}-wins`);
-      checks.push(`Arena, START: ${win.headline} shows the ${win.performer === 'fighter' ? "player's" : "rival's"} ${TWO_STARTS} clip from frame 0, labelled as theirs, with no Unity request.`);
+      checks.push(`Academy, START: ${win.headline} shows the ${win.performer === 'fighter' ? "player's" : "rival's"} ${TWO_STARTS} clip from frame 0, labelled as theirs, with no Unity request.`);
     },
   });
   await context.close();
   // ---- Legends: each colour dot sits beside its own text ----
   // Measured in the page, at each size: the technique clip in Training, the
-  // stance clip in the Arena, and the technique clip of a player's and of a
-  // rival's Arena win.
+  // stance clip in the Academy, and the technique clip of a player's and of a
+  // rival's Academy win.
   const legends = [];
   const measureLegend = async (where, scope) => { legends.push({ where, lines: checkLegend(await legendLines(page, scope), where) }); };
   for (const viewport of LEGEND_VIEWPORTS) {
@@ -441,9 +441,9 @@ try {
 
     context = await open(device, { saved: PLAYER, seeded: true });
     await page.goto(`${base}/${PREVIEW}`);
-    await page.getByRole('button', { name: 'Arena', exact: true }).click();
+    await page.getByRole('button', { name: 'Academy', exact: true }).click();
     await page.locator(`${MAT} .unreal-clip-stage[data-kind="stance"]`).waitFor({ timeout: 15000 });
-    await measureLegend(`Arena ${size}, stance clip`, MAT);
+    await measureLegend(`Academy ${size}, stance clip`, MAT);
     await playArena(page, {
       base, search: PREVIEW, moveId: MOVE,
       want: (seen) => seen.fighter >= 1 && seen.opponent >= 1,
@@ -451,7 +451,7 @@ try {
       onWin: async (win) => {
         if (win.count > 1) return;
         await page.locator(`${MAT} .unreal-clip-stage[data-kind="technique"][data-move="${MOVE}"][data-performer="${win.performer}"]`).waitFor({ timeout: 10000 });
-        await measureLegend(`Arena ${size}, ${win.performer === 'fighter' ? "player's" : "rival's"} ${MOVE} win`, MAT);
+        await measureLegend(`Academy ${size}, ${win.performer === 'fighter' ? "player's" : "rival's"} ${MOVE} win`, MAT);
       },
     });
     await context.close();
@@ -459,9 +459,9 @@ try {
   report.legends = legends;
   const wrapped = legends.flatMap((item) => item.lines.filter((line) => line.lines > 1).map((line) => `${item.where}: "${line.text}" (${line.lines} lines)`));
   assert.ok(wrapped.length > 0, 'at least one measured label wraps, so the check covers a wrapped label');
-  checks.push(`Legends measured at ${LEGEND_VIEWPORTS.map((viewport) => `${viewport.width}x${viewport.height}`).join(', ')} (Training technique clip, Arena stance clip, Arena technique clip of a player's and a rival's win): every label starts at most 10px after its dot (largest ${Math.max(...legends.flatMap((item) => item.lines.map((line) => line.gap)))}px), level with it, and every wrapped line starts under the first. Wrapped labels: ${wrapped.join('; ')}.`);
+  checks.push(`Legends measured at ${LEGEND_VIEWPORTS.map((viewport) => `${viewport.width}x${viewport.height}`).join(', ')} (Training technique clip, Academy stance clip, Academy technique clip of a player's and a rival's win): every label starts at most 10px after its dot (largest ${Math.max(...legends.flatMap((item) => item.lines.map((line) => line.gap)))}px), level with it, and every wrapped line starts under the first. Wrapped labels: ${wrapped.join('; ')}.`);
 
-  // ---- Arena: the fighter only has clips, so the technique stays on Unity ----
+  // ---- Academy: the fighter only has clips, so the technique stays on Unity ----
   bundle = bundles.fighter;
   context = await open({}, { saved: PLAYER, seeded: true });
   arena.fighterOnly = await playArena(page, {
@@ -496,7 +496,7 @@ try {
     },
   });
   await context.close();
-  checks.push(`With clips for the fighter only, ${NO_UNITY_TITLE} shows the personalized standing reference in Training and the position picture after either athlete wins in the Arena.`);
+  checks.push(`With clips for the fighter only, ${NO_UNITY_TITLE} shows the personalized standing reference in Training and the position picture after either athlete wins in the Academy.`);
 
   // A future curriculum may let rivals perform every full positional lesson.
   if (FIGHTER_ONLY_MOVE) {

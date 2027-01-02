@@ -49,7 +49,7 @@ async function run(mobile) {
   const count = async (control = filter) => Number.parseInt(await control.locator('.training-filter-count').textContent(), 10);
   const rows = page.locator('.move-row');
   const go = name => press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }));
-  const dialog = page.getByRole('dialog', { name: 'One more step for the Arena' });
+  const dialog = page.getByRole('dialog', { name: 'One more step for the Academy' });
   const film = page.locator('.training-animation-card .is-study');
   const hip = allMoves.find(move => move.id === 'hip-toss');
   const shot = allMoves.find(move => move.id === 'double-leg-takedown');
@@ -78,8 +78,8 @@ async function run(mobile) {
     await page.locator('.technique-head').getByText('5/50', { exact: true }).waitFor({ state: 'attached' });
   }
   async function checkArena(available) {
-    await go('Arena');
-    // The compact Arena hides the roster until the match starts.
+    await go('Academy');
+    // The compact Academy hides the roster until the match starts.
     await page.locator('.combat-moves').waitFor({ state: 'attached' });
     const moves = await page.locator('.combat-moves [data-move-id]').evaluateAll(nodes => nodes.map(n => n.dataset.moveId));
     for (const move of [hip, shot]) assert.equal(moves.includes(move.id), available.includes(move), move.name);
@@ -117,7 +117,7 @@ async function run(mobile) {
     await press(button('Watch to unlock'));
   }
   await dialog.waitFor({ state: 'detached' });
-  await page.getByText('Arena unlocked', { exact: true }).waitFor();
+  await page.getByText('Academy unlocked', { exact: true }).waitFor();
   assert.deepEqual((await saved()).watchedTechniques, [hip.id]);
   await mark(hip).waitFor();
   await screenshot('unlocked');
@@ -190,7 +190,7 @@ async function run(mobile) {
   assert.equal(await rows.count(), total - 2);
   await page.locator('.technique-head').getByText(shot.name, { exact: true }).waitFor();
   assert.equal(await dialog.count(), 0);
-  await page.getByText('Arena unlocked', { exact: true }).waitFor();
+  await page.getByText('Academy unlocked', { exact: true }).waitFor();
   await chooseFighter(page, 'other');
   await row(hip).waitFor();
   assert.equal(await page.locator('.move-row .training-watch-mark').count(), 0);

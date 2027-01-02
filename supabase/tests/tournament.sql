@@ -1,0 +1,241 @@
+-- Run only in an empty, isolated database after the tournament migration.
+begin;
+set local plpgsql.check_asserts = on;
+
+do $test$
+declare
+  a uuid := gen_random_uuid();
+  b uuid := gen_random_uuid();
+  c uuid := gen_random_uuid();
+  host jsonb := jsonb_build_object('hash',repeat('a',64));
+  guest jsonb := jsonb_build_object('hash',repeat('b',64));
+  spectator jsonb := jsonb_build_object('hash',repeat('c',64));
+  reconnected jsonb := jsonb_build_object('hash',repeat('d',64));
+  fighter jsonb := '{"fighterId":"one"}';
+  settings jsonb := '{"seconds":20,"rules":{"speed":3}}';
+  move jsonb := '{"moveId":"hip-toss","order":[2,0,1],"elapsedMs":999999}';
+  resolve_round jsonb := '{"state":{"exchange":1},"result":{"message":"exchange"}}';
+  denied jsonb := '{"denied":true}';
+  conflict jsonb := '{"error":"conflict"}';
+  busy jsonb := '{"error":"busy"}';
+  host_seat jsonb;
+  match_ref jsonb;
+  turn jsonb;
+  result jsonb;
+  other jsonb;
+  game_id uuid;
+  scenario text;
+begin
+  assert not exists (select from auth.users), 'Use an empty test database';
+  assert has_function_privilege('service_role','public.jq_tournament(text,jsonb)','execute');
+  assert not has_function_privilege('anon','public.jq_tournament(text,jsonb)','execute');
+  assert not has_function_privilege('authenticated','public.jq_tournament(text,jsonb)','execute');
+  assert not has_function_privilege('service_role','jq.tournament_player(uuid,text,boolean,jsonb)','execute');
+  assert not has_table_privilege('anon','jq.tournament_matches','select');
+  assert not has_table_privilege('service_role','jq.tournament_available','select');
+  assert not has_table_privilege('authenticated','jq.tournament_lobby','select');
+  assert not has_table_privilege('service_role','jq.tournament_records','update');
+  assert (select bool_and(relrowsecurity) from pg_class where oid in
+    ('jq.tournament_matches'::regclass,'jq.tournament_lobby'::regclass,'jq.tournament_records'::regclass));
+
+  insert into auth.users(id,email,created_at,email_confirmed_at)
+    values (a,'a@test.invalid',now(),now()), (b,'b@test.invalid',now(),now()), (c,'c@test.invalid',now(),now());
+  insert into jq.players(user_id,username,visibility,progress,score_stats)
+    values (a,'Hidden One','hidden',
+        '{"selectedFighterId":"one","fighters":[{"id":"one","name":"Hidden One","privateName":"Secret",
+            "progress":{"hip-toss":12}},{"id":"two","name":"Other"}]}',
+        '{"fighters":[{"fighterId":"one","character":"Hidden One"},{"fighterId":"two","character":"Other"}]}'),
+      (b,'Player Two','username',
+        '{"selectedFighterId":"one","fighters":[{"id":"one","name":"Player Two","progress":{"hip-toss":5}}]}',
+        '{"fighters":[{"fighterId":"one","character":"Player Two"}]}'),
+      (c,'Player Three','email','{"selectedFighterId":"one","fighters":[{"id":"one","name":"Third"}]}',
+        '{"fighters":[{"fighterId":"one","character":"Third"}]}');
+  insert into jq.sessions(token_hash,user_id)
+    values (host->>'hash',a),(guest->>'hash',b),(spectator->>'hash',c),(reconnected->>'hash',a);
+
+  assert public.jq_tournament('status','{}') = denied;
+  assert public.jq_tournament('enter','{"hash":"bad"}') = denied;
+  update jq.players set locked = true where user_id = a;
+  assert public.jq_tournament('status',host) = denied;
+  update jq.players set locked = false where user_id = a;
+  assert public.jq_tournament('status',host) - 'now' = '{"seat":null,"match":null,"lobby":[]}';
+  assert public.jq_tournament('open',host) = '{"error":"missing"}';
+  assert public.jq_tournament('enter',host || '{"fighterId":"two"}') = '{"error":"fighter"}';
+  result := public.jq_tournament('enter',host || fighter);
+  host_seat := jsonb_build_object('seat',result->'seat');
+  assert result#>>'{lobby,0,status}' = 'waiting' and result->'seat' = result#>'{lobby,0,seat}';
+  assert result#>>'{lobby,0,player,fighter,id}' = 'one' and result#>>'{lobby,0,player,character}' = 'Challenger';
+  assert position('Hidden One' in result::text) = 0 and position('Secret' in result::text) = 0;
+  assert public.jq_tournament('open',host)#>>'{lobby,0,status}' = 'open';
+  assert public.jq_tournament('join',host || host_seat || settings) = busy;
+  assert public.jq_tournament('join',guest || host_seat || settings) = '{"error":"missing"}';
+  assert public.jq_tournament('status',spectator)#>'{lobby,0,player}' =
+    '{"username":null,"character":"Challenger"}';
+  assert public.jq_tournament('cancel',host)#>>'{lobby,0,status}' = 'waiting';
+  perform public.jq_tournament('enter',guest || fighter);
+  perform public.jq_tournament('enter',spectator || fighter);
+  assert public.jq_tournament('join',guest || host_seat || settings) = busy;
+  result := public.jq_tournament('open',host);
+  assert public.jq_tournament('join',guest || host_seat || settings) = busy, 'Canceled offers cannot be replayed';
+  host_seat := jsonb_build_object('seat',result->'seat');
+  perform public.jq_tournament('open',guest);
+  assert public.jq_tournament('join',guest || host_seat || settings || '{"seconds":121}') = conflict;
+  result := public.jq_tournament('join',guest || host_seat || settings);
+  game_id := (result#>>'{match,id}')::uuid;
+  match_ref := jsonb_build_object('matchId',game_id);
+  turn := match_ref || '{"round":1}';
+  assert result#>'{match,side}' = '1' and result#>'{match,moves}' = '[null,null]';
+  assert result#>'{match,rules}' = settings->'rules' and result#>'{match,round}' = '1';
+  assert (result#>>'{match,startsAt}')::bigint - (result->>'now')::bigint = 3000;
+  assert (result#>>'{match,deadline}')::bigint - (result#>>'{match,startsAt}')::bigint = 20000;
+  assert (select deadline = date_trunc('milliseconds',deadline)
+    and starts_at = date_trunc('milliseconds',starts_at) from jq.tournament_matches where id = game_id);
+  assert result#>>'{match,players,0,character}' = 'Challenger';
+  assert result#>>'{match,players,1,username}' = 'Player Two';
+  assert (select count(*) from jsonb_array_elements(result->'lobby') l where l->>'status' = 'playing') = 2;
+
+  -- A rival or a different tab cannot take an occupied seat or address a
+  -- private match by its ID. A fresh login for a participant can reconnect.
+  assert public.jq_tournament('join',spectator || host_seat || settings) = busy;
+  assert public.jq_tournament('join',reconnected || host_seat || settings) = busy;
+  assert public.jq_tournament('dismiss',host || match_ref) = busy;
+  assert public.jq_tournament('leave',host) = conflict;
+  assert public.jq_tournament('submit',spectator || turn || move) = '{"error":"missing"}';
+  assert public.jq_tournament('resolve',spectator || turn || resolve_round) = '{"error":"missing"}';
+  other := public.jq_tournament('status',spectator);
+  assert other->'match' = 'null' and position(game_id::text in other::text) = 0;
+  assert position('@' in other::text) = 0 and position(a::text in other::text) = 0;
+  assert not exists (select from jsonb_array_elements(other->'lobby') l
+    where l->'seat' <> other->'seat' and (l->'player') - array['username','character'] <> '{}');
+  assert public.jq_tournament('status',reconnected)#>'{match,side}' = '0';
+  assert public.jq_tournament('submit',host || turn || move) = conflict;
+  assert public.jq_tournament('resolve',guest || turn || resolve_round) = conflict;
+  assert (select count(*) from jq.tournament_matches) = 1;
+
+  -- Freeze the fighters, but do not keep publishing a username after opt-out.
+  update jq.players set progress = '{"selectedFighterId":"two","fighters":[{"id":"two","name":"Other"},
+    {"id":"one","name":"New","progress":{"hip-toss":1}}]}'
+    where user_id = a;
+  update jq.players set visibility = 'hidden' where user_id = b;
+  result := public.jq_tournament('status',host);
+  assert result#>>'{match,players,0,fighter,id}' = 'one' and result#>'{match,players,0,fighter,progress,hip-toss}' = '12';
+  assert position('Player Two' in result::text) = 0 and position('Hidden One' in result::text) = 0;
+  update jq.tournament_matches set starts_at = date_trunc('milliseconds',clock_timestamp()) - interval '1 second'
+    where id = game_id;
+  assert public.jq_tournament('submit',host || turn || move || '{"order":[-1]}') = conflict;
+  result := public.jq_tournament('submit',host || turn || move);
+  assert (result#>>'{match,moves,0,elapsedMs}')::integer between 1000 and 20000;
+  assert result#>'{match,moves,0,order}' = move->'order' and result#>'{match,moves,1}' = 'null';
+  assert public.jq_tournament('submit',reconnected || turn || move) = conflict;
+  assert public.jq_tournament('resolve',host || turn || resolve_round) = conflict;
+  perform public.jq_tournament('submit',guest || turn || move || '{"order":[]}');
+  result := public.jq_tournament('resolve',host || turn || resolve_round);
+  assert result#>'{match,round}' = '2' and result#>'{match,moves}' = '[null,null]';
+  assert result#>'{match,state}' = resolve_round->'state' and result#>'{match,result}' = resolve_round->'result';
+  assert (result#>>'{match,startsAt}')::bigint - (result->>'now')::bigint = 6000;
+  assert public.jq_tournament('resolve',guest || turn || resolve_round) = conflict;
+  assert public.jq_tournament('submit',host || turn || move) = conflict;
+  assert not exists (select from jq.tournament_records);
+
+  -- At the deadline a late move is rejected. Exactly one resolver can award
+  -- a win and loss, independent of the current save or selected fighter.
+  turn := match_ref || '{"round":2}';
+  update jq.tournament_matches set starts_at = clock_timestamp() - interval '21 seconds',
+    deadline = clock_timestamp() - interval '1 second' where id = game_id;
+  assert public.jq_tournament('submit',guest || turn || move) = '{"error":"late"}';
+  result := public.jq_tournament('resolve',guest || turn || resolve_round || '{"winner":0}');
+  assert result#>'{match,finished}' = 'true' and result#>>'{match,reason}' = 'completed';
+  assert result#>'{match,winner}' = '0';
+  assert public.jq_tournament('resolve',host || turn || resolve_round || '{"winner":0}') = conflict;
+  assert (select wins = 1 and losses = 0 from jq.tournament_records where user_id = a and fighter_id = 'one');
+  assert (select wins = 0 and losses = 1 from jq.tournament_records where user_id = b and fighter_id = 'one');
+  assert (select progress->>'selectedFighterId' = 'two' and version = 0 from jq.players where user_id = a);
+  assert public.jq_tournament('dismiss',host || match_ref)->'match' = 'null';
+  assert public.jq_tournament('status',guest)#>'{match,winner}' = '0';
+  perform public.jq_tournament('dismiss',guest || match_ref);
+  perform public.jq_tournament('enter',host || '{"fighterId":"two"}');
+
+  foreach scenario in array array['draw','void','timeout','forfeit','disconnect'] loop
+    result := public.jq_tournament('open',host);
+    host_seat := jsonb_build_object('seat',result->'seat');
+    result := public.jq_tournament('join',guest || host_seat || settings);
+    game_id := (result#>>'{match,id}')::uuid;
+    assert game_id is not null;
+    assert public.jq_tournament('leave',guest || match_ref) = conflict;
+    match_ref := jsonb_build_object('matchId',game_id);
+    turn := match_ref || '{"round":1}';
+    if scenario = 'forfeit' then
+      assert public.jq_tournament('leave',guest || match_ref)->'seat' = 'null';
+      result := public.jq_tournament('status',host);
+      assert result#>>'{match,reason}' = 'forfeit' and result#>'{match,winner}' = '0';
+      perform public.jq_tournament('enter',guest || fighter);
+    elsif scenario = 'disconnect' then
+      update jq.tournament_lobby set seen_at = clock_timestamp() - interval '46 seconds' where user_id = b;
+      result := public.jq_tournament('status',host);
+      assert result#>>'{match,reason}' = 'abandoned' and result#>'{match,winner}' = 'null';
+    elsif scenario = 'timeout' then
+      update jq.tournament_matches set deadline = clock_timestamp() - interval '1 second' where id = game_id;
+      result := public.jq_tournament('resolve',host || turn || resolve_round || '{"winner":1}');
+      assert result#>>'{match,reason}' = 'abandoned' and result#>'{match,winner}' = 'null';
+    else
+      update jq.tournament_matches set starts_at = clock_timestamp() - interval '1 second' where id = game_id;
+      perform public.jq_tournament('submit',host || turn || move);
+      perform public.jq_tournament('submit',guest || turn || move);
+      result := public.jq_tournament('resolve',host || turn || resolve_round ||
+        jsonb_build_object('draw',true,'void',scenario = 'void'));
+      assert result#>>'{match,reason}' = (case when scenario = 'void' then 'abandoned' else 'draw' end);
+    end if;
+    assert public.jq_tournament('dismiss',host || match_ref)->'match' = 'null';
+    if scenario <> 'forfeit' then
+      assert public.jq_tournament('dismiss',guest || match_ref)->'match' = 'null';
+    end if;
+    assert (select count(*) = 2 and sum(wins) = 1 and sum(losses) = 1 from jq.tournament_records);
+  end loop;
+
+  -- An idle or revoked host must disappear even with another account session.
+  host_seat := jsonb_build_object('seat',public.jq_tournament('open',host)->'seat');
+  update jq.tournament_lobby set seen_at = clock_timestamp() - interval '46 seconds' where user_id = a;
+  assert public.jq_tournament('join',guest || host_seat || settings) = busy;
+  assert public.jq_tournament('status',host)->'seat' = 'null';
+  perform public.jq_tournament('enter',host || '{"fighterId":"two"}');
+  host_seat := jsonb_build_object('seat',public.jq_tournament('open',host)->'seat');
+  delete from jq.sessions where token_hash = host->>'hash';
+  assert public.jq_tournament('join',guest || host_seat || settings) = busy;
+  assert public.jq_tournament('status',host) = denied;
+  host := reconnected;
+  assert public.jq_tournament('status',host)->'seat' = 'null';
+
+  -- Switching fighters before pairing cancels the old offer. Deleting a
+  -- participant mid-match voids the result and frees the obsolete seat.
+  perform public.jq_tournament('enter',host || '{"fighterId":"two"}');
+  host_seat := jsonb_build_object('seat',public.jq_tournament('open',host)->'seat');
+  update jq.players set progress = jsonb_set(progress,'{selectedFighterId}','"one"') where user_id = a;
+  assert public.jq_tournament('join',guest || host_seat || settings) = busy;
+  assert public.jq_tournament('status',host)->'seat' = 'null';
+  perform public.jq_tournament('enter',host || fighter);
+  host_seat := jsonb_build_object('seat',public.jq_tournament('open',host)->'seat');
+  result := public.jq_tournament('join',guest || host_seat || settings);
+  match_ref := jsonb_build_object('matchId',result#>'{match,id}');
+  update jq.players set progress = '{"selectedFighterId":"two","fighters":[{"id":"two","name":"Other"}]}'
+    where user_id = a;
+  assert public.jq_tournament('status',guest)#>>'{match,reason}' = 'abandoned';
+  assert public.jq_tournament('dismiss',host || match_ref)->'seat' = 'null';
+  assert public.jq_tournament('dismiss',guest || match_ref)->'match' = 'null';
+  assert public.jq_tournament('enter',host || '{"fighterId":"two"}')->>'seat' is not null;
+
+  host_seat := jsonb_build_object('seat',public.jq_tournament('open',host)->'seat');
+  result := public.jq_tournament('join',guest || host_seat || settings);
+  match_ref := jsonb_build_object('matchId',result#>'{match,id}');
+  delete from jq.sessions where token_hash = guest->>'hash';
+  assert public.jq_tournament('status',host)#>>'{match,reason}' = 'abandoned';
+  assert public.jq_tournament('dismiss',host || match_ref)->'match' = 'null';
+  assert (select count(*) = 2 and sum(wins) = 1 and sum(losses) = 1 from jq.tournament_records);
+
+  update jq.tournament_lobby set seen_at = clock_timestamp() - interval '46 seconds' where user_id = c;
+  assert public.jq_tournament('status',spectator)->'seat' = 'null';
+  delete from auth.users where id = a;
+  assert not exists (select from jq.tournament_records where user_id = a);
+  assert (select losses = 1 from jq.tournament_records where user_id = b);
+end;
+$test$;
+rollback;
