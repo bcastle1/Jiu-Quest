@@ -72,10 +72,17 @@ export function measurePortraitShine(data, width, dyed = false) {
   const scaleX = 1 / (last - first + 1), scaleY = 1 / (lower - upper + 1);
   const cut = mid + shoulder * span;
   let flux = 0, momentX = 0, momentY = 0;
+  let shadeSum = 0, shadeHeight = 0, opacity = 0;
   let sum = 0, cx = 0, cy = 0;
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] < visibleAlpha) continue;
     const value = luma(data, i);
+    // Cap the softer light at the glint threshold so a few hot tips
+    // cannot determine the exposure for the entire side of the head.
+    const soft = clamp((value - mid) / (cut - mid)) ** 2 * data[i + 3];
+    shadeSum += soft;
+    shadeHeight += soft * (Math.floor((i >> 2) / width) - upper) * scaleY;
+    opacity += data[i + 3];
     const glint = Math.max(0, value - cut) * data[i + 3];
     momentX += glint * ((i >> 2) % width - first) * scaleX;
     momentY += glint * (Math.floor((i >> 2) / width) - upper) * scaleY;
@@ -100,6 +107,7 @@ export function measurePortraitShine(data, width, dyed = false) {
   if (!sum || !flux) return null;
   return {
     first, upper, scaleX, scaleY, visible, cut,
+    shadeY: shadeHeight / shadeSum, shadeStrength: shadeSum / opacity,
     focusX: momentX / flux, focusY: momentY / flux, strength: flux / (255 * count * span),
     left, top, sx, sy, count, mid, span, tones, x: cx / sum, y: cy / sum,
     light: light.map(value => value / sum),
@@ -299,7 +307,7 @@ function refineReflection(data, width, frame, target, scores, tone, hist, fit) {
     const soft = fill.map(i => Math.min(tones[i], start - (highlight - i + 1) * (start - tones[median]) * .04));
     return curve(from, tones.slice(0, median + 1).concat(soft, start, tones[highlight], tones[peak], tones.at(-1)));
   };
-  return { light: convert(target.tones), palette: target.palette && target.palette.map(convert) };
+  return { light: convert(target.tones), palette: target.palette && target.palette.map(convert), samples };
 }
 
 // The palette, clipped RGB channels and 8-bit rounding shift narrow glints
@@ -324,10 +332,10 @@ function balanceGlints(data, width, frame, target, hist, glints) {
     momentX += x * flux;
     momentY += y * flux;
 
-    // Preserve the broad sheen and the tips to within one tone step. An
-    // equal change in each channel keeps the strand's color differences.
-    const floor = v >= tip ? tip - 1 : v >= knee ? knee - 1 : cut;
-    const ceiling = v < knee ? knee + 1 : tip + 1;
+    // Keep the soft reflection within one tone step. Give the brightest
+    // tips three levels of headroom while preserving channel differences.
+    const floor = v >= tip ? tip - 3 : v >= knee ? knee - 1 : cut;
+    const ceiling = v < knee ? knee + 1 : tip + 3;
     const down = Math.floor(Math.min(v - cut, v - floor, data[i], data[i + 1], data[i + 2]));
     const up = Math.min(ceiling - v, 255 - Math.max(data[i], data[i + 1], data[i + 2]));
     if (down < 1 || up < 1) continue;
@@ -335,17 +343,17 @@ function balanceGlints(data, width, frame, target, hist, glints) {
     points[size++] = y;
     points[size++] = alpha;
     points[size++] = i;
-    points[size++] = down * .97;
+    points[size++] = down * .995;
     points[size++] = up;
-    points[size++] = Math.min(up, down + .2 * span);
+    points[size++] = Math.min(up, down + .3 * span);
   }
   if (!size) return;
 
   // Fit a smooth adjustment with limits for each pixel. Exposure resists
   // darkening the entire lock to reach a position outside its silhouette.
   let side = 0, tilt = 0, exposure = 0;
-  const exposurePenalty = .008 * mass, tiltPenalty = .000003 * mass;
-  for (let pass = 0; pass < 24; pass++) {
+  const exposurePenalty = .007 * mass, tiltPenalty = .000001 * mass;
+  for (let pass = 0; pass < 34; pass++) {
     let dx = momentX, dy = momentY + tiltPenalty * tilt, energy = exposurePenalty * exposure;
     let xx = 0, xy = 0, yy = tiltPenalty, cx = 0, cy = 0, total = exposurePenalty;
     for (let j = 0; j < size; j += 7) {
@@ -372,10 +380,10 @@ function balanceGlints(data, width, frame, target, hist, glints) {
     xy -= cx * cy / total;
     yy -= cy * cy / total;
     if (xx < 1e-10) break;
-    const dv = pass < 12 ? bound(tilt + (xy * dx / xx - dy) / (yy - xy * xy / xx), -35, 35) - tilt : 0;
+    const dv = pass < 19 ? bound(tilt + (xy * dx / xx - dy) / (yy - xy * xy / xx), -80, 80) - tilt : 0;
     const du = bound(-(dx + xy * dv) / xx, -250, 250);
     const dg = -(energy + cx * du + cy * dv) / total;
-    const step = Math.min(.93, 1 / Math.abs(dg), 4 / Math.abs(dv));
+    const step = Math.min(.93, 1 / Math.abs(dg), 6 / Math.abs(dv));
     side += du * step;
     tilt += dv * step;
     exposure += dg * step;
@@ -392,6 +400,74 @@ function balanceGlints(data, width, frame, target, hist, glints) {
     const weight = points[j + 2] * x;
     const shift = weight ? bound(Math.round(delta + carry / weight), Math.floor(delta), Math.ceil(delta)) : Math.round(delta);
     carry += weight * (delta - shift);
+    for (let c = 0; c < 3; c++) data[i + c] += shift;
+  }
+}
+
+// A steep view can hide the temple that carries the strongest reflection
+// in the portrait. Match the height of the broader light independently,
+// keeping both the shadows and the already balanced bright tips fixed.
+function matchFill(data, width, frame, target, points) {
+  const { mid, cut, shadeY, shadeStrength } = target;
+  const range = cut - mid;
+  let size = 0, fixed = 0, moment = 0, visible = 0, original = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const alpha = data[i + 3];
+    if (alpha < visibleAlpha) continue;
+    visible += alpha;
+    const value = luma(data, i);
+    if (value <= mid) continue;
+    const y = (Math.floor((i >> 2) / width) - frame.upper) * frame.scaleY - shadeY;
+    if (value >= cut) {
+      fixed += alpha;
+      moment += y * alpha;
+      continue;
+    }
+    const u = (value - mid) / range;
+    original += u * u * alpha;
+    points[size++] = i;
+    points[size++] = y;
+    points[size++] = u;
+    points[size++] = alpha;
+  }
+  if (!size) return;
+
+  // Fit exposure and slope together. The bounded curve is monotone within
+  // each row, so a bright lock retains the original strand pattern.
+  const energy = fixed + original;
+  const desired = energy + .8 * (shadeStrength * visible - energy);
+  const biasPenalty = .007 * energy, slopePenalty = .00045 * energy;
+  let slope = 0, bias = 0;
+  for (let pass = 0; pass < 6; pass++) {
+    let difference = fixed - desired + biasPenalty * bias;
+    let offset = moment + slopePenalty * slope;
+    let weight = biasPenalty, dy = 0, yy = slopePenalty;
+    for (let j = 0; j < size; j += 4) {
+      const y = points[j + 1], u = points[j + 2], alpha = points[j + 3];
+      const gain = bias + slope * y;
+      const roll = 1 / (1 + Math.abs(gain) * (gain > 0 ? u : 1 - u));
+      const value = u + u * (1 - u) * gain * roll;
+      const light = alpha * value * value;
+      const w = 2 * alpha * value * u * (1 - u) * roll * roll;
+      difference += light;
+      offset += light * y;
+      weight += w;
+      dy += w * y;
+      yy += w * y * y;
+    }
+    const ds = bound(slope + (dy * difference / weight - offset) / (yy - dy * dy / weight), -14, 14) - slope;
+    const db = bound(bias - (difference + dy * ds) / weight, -2, 2) - bias;
+    slope += .85 * ds;
+    bias += .85 * db;
+    if (Math.max(Math.abs(ds), Math.abs(db)) < .001) break;
+  }
+  for (let j = 0; j < size; j += 4) {
+    const i = points[j], u = points[j + 2], value = luma(data, i);
+    const gain = bias + slope * points[j + 1];
+    const delta = range * u * (1 - u) * gain / (1 + Math.abs(gain) * (gain > 0 ? u : 1 - u));
+    const low = Math.max(mid + 1 - value, -data[i], -data[i + 1], -data[i + 2]);
+    const high = Math.min(Math.floor(cut) - value, 255 - Math.max(data[i], data[i + 1], data[i + 2]));
+    const shift = bound(Math.round(delta), low, high);
     for (let c = 0; c < 3; c++) data[i + c] += shift;
   }
 }
@@ -435,7 +511,7 @@ export function matchPortraitShine(data, width, target, scores, style) {
   const ranks = quantiles(hist, frame.count);
   const tone = curve(ranks, target.tones);
   const fit = style === 'twisted-braids' ? braidFit : narrowStyles.has(style) ? narrowFit : standardFit;
-  const { light, palette } = refineReflection(data, width, frame, target, scores, tone, hist, fit);
+  const { light, palette, samples } = refineReflection(data, width, frame, target, scores, tone, hist, fit);
   let glints = 0;
   if (fit !== standardFit) hist.fill(0);
   for (let i = 0; i < data.length; i += 4) {
@@ -455,5 +531,9 @@ export function matchPortraitShine(data, width, target, scores, style) {
       if (value > target.cut) glints++;
     }
   }
-  if (glints) balanceGlints(data, width, frame, target, hist, glints);
+  if (glints) {
+    balanceGlints(data, width, frame, target, hist, glints);
+    // The reflection fit no longer needs its per-strand scratch space.
+    matchFill(data, width, frame, target, samples);
+  }
 }

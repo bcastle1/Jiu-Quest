@@ -314,3 +314,31 @@ test('glints preserve hair coverage and do not depend on the previous angle', ()
     assert.deepEqual(revisit, frame, style + ' changed after rotation');
   }
 });
+
+test('the broad light can move vertically without pulling a bright lock off the temple', () => {
+  function swatch(reverse) {
+    const data = new Uint8ClampedArray(40 * 32 * 4);
+    for (let i = 0; i < data.length; i += 4) {
+      const x = (i / 4) % 40, y = Math.floor(i / 160);
+      const row = reverse ? 31 - y : y;
+      // The same bright lock stays at the temple. The softer band moves.
+      const value = x >= 36 && y >= 9 && y < 23 ? 143 + (x + y) % 11
+        : 28 + (x * 17 + row * 5) % 31 + (row > 15 ? 10 : 0);
+      data.set([value + 5, value, value - 4, 255], i);
+    }
+    return data;
+  }
+  for (const reverse of [false, true]) {
+    const portrait = measurePortraitShine(swatch(reverse), 40, true);
+    const data = swatch(!reverse);
+    const before = measurePortraitShine(data, 40);
+    matchPortraitShine(data, 40, portrait, new Uint16Array(40 * 32), 'brush-cut');
+    const after = measurePortraitShine(data, 40);
+    assert.ok(Math.abs(before.shadeY - portrait.shadeY) > .1);
+    assert.ok(Math.abs(after.shadeY - portrait.shadeY) * 32 < .5, 'fill within half a pixel');
+    assert.ok(Math.abs(after.focusY - portrait.focusY) * 32 < .1, 'glint height preserved');
+    assert.ok(Math.abs(after.focusX - portrait.focusX) * 40 < .1, 'glint width position preserved');
+    assert.equal(after.mid, portrait.mid);
+    assert.equal(after.span, portrait.span);
+  }
+});
