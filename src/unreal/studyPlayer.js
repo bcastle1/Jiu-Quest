@@ -6,6 +6,7 @@ import { prepareSleeves, sleeveContacts } from './sleeveBend.js';
 import { midtone, neckShading } from './neckShading.js';
 import { omariCrownWidth } from './shavedCrown.js';
 import { loadStudio } from './studio.js';
+import { mapPortraits, studyPortraits } from './studyPortrait.js';
 import { readStudy, seatedGuardFrame, studyFrame, studyHandoff } from './studyHandoff.js';
 import { victoryPose, VICTORY_SECONDS } from './victoryPose.js';
 import stanceAssets from './stanceAssets.json' with { type: 'json' };
@@ -250,7 +251,8 @@ function fitMat(shader) {
   `);
 }
 
-function shadeNecks(mesh, blocks, skeleton, film) {
+function shadeNecks(mesh, blocks, skeleton, film, portraits) {
+  const applyPortraits = mapPortraits(mesh.geometry, blocks, portraits, mesh.material);
   const head = [0, 1].map(() => new THREE.Matrix4());
   const tone = [0, 1].map(actor => blocks.find(b => b.actor === actor && b.skin)?.skin ?? new THREE.Color());
   mesh.onBeforeRender = (_, __, camera) => {
@@ -261,6 +263,7 @@ function shadeNecks(mesh, blocks, skeleton, film) {
   };
   mesh.material.onBeforeCompile = shader => {
     if (film) fitMat(shader);
+    applyPortraits?.(shader);
     shader.uniforms.headSpace = { value: head };
     shader.uniforms.skinTone = { value: tone };
     shader.vertexShader = 'attribute float neckRole; varying float vRole;\n' +
@@ -280,7 +283,7 @@ function shadeNecks(mesh, blocks, skeleton, film) {
 
 // Keep the stance picker on its neutral mat. Match and Training playback
 // share the studio, wardrobe, skeleton, lights and camera projection.
-function makeStage(canvas, blocks, signal, format = 'film') {
+function makeStage(canvas, blocks, signal, format = 'film', portraits) {
   const victory = format === 'victory', card = victory || format === 'card', responsive = format === 'standing';
   const { geometry, sleeves, wrists, belts } = pairedGeometry(blocks, { standing: card || responsive });
   const gl = canvas.getContext('webgl2', { antialias:true, alpha:victory, preserveDrawingBuffer:true });
@@ -311,7 +314,7 @@ function makeStage(canvas, blocks, signal, format = 'film') {
   const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.86 }));
   const skeleton = new THREE.Skeleton(Array.from({length:136}, () => new THREE.Bone()));
   mesh.bind(skeleton, new THREE.Matrix4());
-  shadeNecks(mesh, blocks, skeleton, format === 'film');
+  shadeNecks(mesh, blocks, skeleton, format === 'film', portraits);
   if (format === 'film') {
     mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     mesh.customDepthMaterial.onBeforeCompile = fitMat;
@@ -382,14 +385,16 @@ function makeStage(canvas, blocks, signal, format = 'film') {
   return { bones:skeleton.bones, aim, drape };
 }
 
-export async function mountStudy({ canvas, video, slug, cast, opponentWins, signal, openingPose, fixedPose }) {
+export async function mountStudy({ canvas, video, slug, cast, profiles, opponentWins, signal, openingPose, fixedPose }) {
   const fixed = fixedPose === 'first' || fixedPose === 'last' || fixedPose === 'seated';
   const previous = !fixed && openingPose?.slug;
-  const roles = opponentWins ? [cast[1], cast[0]] : cast;
-  const [table, grips, take, prior, ...blocks] = await Promise.all([
+  const byRole = pair => opponentWins && pair ? [pair[1], pair[0]] : pair;
+  const roles = byRole(cast);
+  const [table, grips, take, prior, portraits, ...blocks] = await Promise.all([
     import('../../unreal/ArmbarWeb/Source/ArmbarWeb/SleeveContacts.inl?raw'),
     import('../../unreal/ArmbarWeb/Source/ArmbarWeb/WristContacts.inl?raw'),
     load('take-' + slug), previous ? load('take-' + previous) : null,
+    studyPortraits(byRole(profiles), signal),
     ...parts(roles[0],0), ...parts(roles[1],1),
   ]);
   if (signal.aborted) return;
@@ -404,7 +409,7 @@ export async function mountStudy({ canvas, video, slug, cast, opponentWins, sign
       : studyFrame(before, openingPose.end ? before.count - 1 : 0, swap);
     sample = studyHandoff(opening, study);
   }
-  const { bones, aim, drape } = makeStage(canvas,blocks,signal);
+  const { bones, aim, drape } = makeStage(canvas,blocks,signal,'film',portraits);
   let frame = -1, tick;
   function draw() {
     const next = fixed ? (fixedPose === 'last' ? count - 1 : 0)
@@ -435,6 +440,7 @@ export async function mountStudy({ canvas, video, slug, cast, opponentWins, sign
   draw();
   canvas.dataset.lead = roles[0].split('.')[0];
   canvas.dataset.other = roles[1].split('.')[0];
+  if (portraits) canvas.dataset.profileHeads = portraits.map(view => view?.id ?? '-').join('|');
   canvas.dataset.ready = 'true';
   if (fixed) return;
   signal.addEventListener('abort',dispose,{ once:true });
