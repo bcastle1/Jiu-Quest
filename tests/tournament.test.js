@@ -53,6 +53,32 @@ test('Tournament requires a game session and accepts only the player actions', a
   }
 });
 
+test('lobby records before joining show only the registered fighter’s Tournament wins and losses', async () => {
+  const card = { ...players[0], wins: 12, losses: 4, penalties: 3, userId: 'private-id',
+    fighter: { ...fighter, wins: 75, losses: 45 } };
+  const data = { now: 250, seat: null, match: null, lobby: [
+    { seat, status: 'open', player: card },
+    { seat: id, status: 'waiting', player: { ...players[1], wins: 0, losses: 0 } },
+  ] };
+  const send = api(() => data);
+  const before = await send({ wins: 999, losses: 999 });
+  assert.deepEqual(before.body.lobby, [
+    { seat, name: null, character: 'One', status: 'open', wins: 12, losses: 4 },
+    { seat: id, name: null, character: 'Two', status: 'waiting', wins: 0, losses: 0 },
+  ]);
+  data.seat = id;
+  data.lobby[0].status = 'playing';
+  card.losses++;
+  const next = await send();
+  assert.deepEqual(next.body.lobby[0], { ...before.body.lobby[0], status: 'playing', losses: 5 });
+  assert.equal(next.body.lobby[1].fighterId, fighter.id);
+  for (const invalid of [undefined, null, '7', -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    card.wins = invalid;
+    const row = (await send()).body.lobby[0];
+    assert.ok(!('wins' in row) && !('losses' in row));
+  }
+});
+
 test('only the penalized participant loses the exact value of a regular Tournament loss', async () => {
   for (const loss of [23, 33]) {
     const game = match(null, null, { finished: true, winner: 1, reason: 'completed' });

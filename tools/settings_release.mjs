@@ -38,8 +38,10 @@ const directory = process.argv.includes('--player-directory');
 const presence = process.argv.includes('--presence');
 const exitWins = process.argv.includes('--tournament-exit-wins');
 const recordLosses = process.argv.includes('--tournament-record-losses');
+const lobbyRecords = process.argv.includes('--tournament-lobby-records');
 const config = { functions: { 'api/settings-events.js': { maxDuration: 300, supportsCancellation: true } } };
-if (standings || claimUsername || queryOnly || exitWins || recordLosses || process.argv.includes('--username-default') || playActivity || directory || presence) {
+if (standings || claimUsername || queryOnly || exitWins || recordLosses || lobbyRecords ||
+    process.argv.includes('--username-default') || playActivity || directory || presence) {
   const pkg = JSON.parse(files[0].data);
   pkg.devDependencies = { postgres: '3.4.8' };
   files[0].data = JSON.stringify(pkg);
@@ -74,6 +76,9 @@ if (standings || claimUsername || queryOnly || exitWins || recordLosses || proce
   }
   if (standings || queryOnly || recordLosses) {
     files.push({ file: 'fighter-standings.sql', data: source('supabase/migrations/202701020009_tournament_record_losses.sql') });
+  }
+  if (standings || queryOnly || lobbyRecords) {
+    files.push({ file: 'tournament-lobby.sql', data: source('supabase/migrations/202701020010_tournament_lobby_records.sql') });
   }
   if (usernameSchema) {
     files.push({ file: 'username-spaces.sql', data: source('supabase/migrations/202612280001_username_spaces.sql') });

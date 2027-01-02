@@ -119,7 +119,20 @@
   box-shadow: 0 0 8px #6fdcae77;
 }
 .tournament-seat[data-status="playing"]::before { background: var(--jq-steel); box-shadow: none; }
-.tournament-seat > span:first-child { flex: 1; font-weight: 600; }
+.tournament-seat > span:first-child { flex: 1; min-width: 0; font-weight: 600; }
+.tournament-seat-name { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .55rem; }
+.tournament-record {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .1rem .6rem;
+  padding: .12rem .45rem;
+  border-radius: var(--jq-r-chip);
+  background: var(--jq-rise);
+  color: var(--muted);
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+}
+.tournament-record span:first-child { color: var(--green); }
 .tournament-seat strong { color: var(--gold-strong); font-size: .9rem; margin-left: .25rem; }
 .tournament-seat small { display: block; color: var(--muted); font-size: .9rem; font-weight: 400; }
 .tournament-seat-status { color: var(--green); font-size: .94rem; }
