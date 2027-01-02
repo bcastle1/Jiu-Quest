@@ -2,6 +2,7 @@
 // exposed skin. The two small top corners encode the patch UVs and rank bar.
 // Separate 4x3 sheets keep face and groom downloads local to the current arc.
 import { emblemAssets, patchEdge } from './athlete.js';
+import { fitJacket } from './profileJacket.js';
 import { hasFeminineBody } from './athleteBody.js';
 import crowns from './profileCrowns.json' with { type: 'json' };
 import { matchPortraitShine, measurePortraitShine } from './profileHighlights.js';
@@ -66,14 +67,14 @@ function badgePixels(art, jacket) {
   return ctx.getImageData(0, 0, 128, 151).data;
 }
 
-function dress(ctx, plate, name, colors) {
+function dress(ctx, plate, shot, colors, fit) {
   const { width, height } = plate;
   if (ctx.canvas.width !== width) ctx.canvas.width = width;
   ctx.clearRect(0, 0, width, height);
   ctx.drawImage(plate, 0, 0);
   const pixels = ctx.getImageData(0, 0, width, height);
   const data = pixels.data;
-  const [px, py, bx, by] = tiles[name];
+  const [px, py, bx, by] = tiles[shot.name];
   const patch = ctx.getImageData(0, 0, 128, 128).data;
   const tape = ctx.getImageData(width - 128, 0, 128, 128).data;
   const rank = bx >= 0 && ctx.getImageData(bx, by, 128, 128).data;
@@ -109,7 +110,8 @@ function dress(ctx, plate, name, colors) {
       }
     }
   }
-  ctx.putImageData(pixels, 0, 0);
+  if (fit) fitJacket(ctx, pixels, fit, shot);
+  else ctx.putImageData(pixels, 0, 0);
   ctx.clearRect(0, 0, 128, 128);
   ctx.clearRect(width - 128, 0, 128, 128);
 }
@@ -399,22 +401,11 @@ function positionHead(ctx, head, pitch, height) {
   }
 }
 
-// Keep the same two body fits as the portrait. Taper the shoulder, waist
-// and hip adjustments to zero before the head, trouser cuffs and mat.
-function fittedGi(ctx, source, crop, angle) {
-  const { width, height } = source;
-  if (ctx.canvas.width !== width) ctx.canvas.width = width;
-  ctx.clearRect(0, 0, width, height);
-  const center = (800 - crop.left) * width / crop.width;
-  const front = Math.cos(angle * Math.PI / 180) ** 2;
-  for (let y = 0; y < height; y++) {
-    const row = (crop.top + y * crop.height / height - 107) * 1760 / 1845;
-    const shoulder = Math.exp(-(((row - 420) / 124) ** 2));
-    const waist = Math.exp(-(((row - 704) / 164) ** 2));
-    const hip = Math.exp(-(((row - 867) / 100) ** 2));
-    const m = 1 - (.095 * shoulder + .09 * waist + .068 * hip) * (.65 + .35 * front);
-    ctx.drawImage(source, 0, y, width, 1, center * (1 - m), y, width * m, 1);
-  }
+// Only fitted bodies need the projected panel geometry and cloth lighting.
+async function jacketFit(signal) {
+  const source = await image(new URL('./profileJacketFit.webp', import.meta.url).href, signal);
+  const ctx = buffer(source.naturalWidth, source.naturalHeight);
+  ctx.drawImage(source, 0, 0);
   return ctx;
 }
 
@@ -428,10 +419,11 @@ async function portraitShine(url, dyed, signal) {
 
 export async function profileStudio(fighter, look, artwork, signal, hairUrl) {
   const { id, face, hair, beard, jacket, pants, belt, stripes, emblem, capturedHead } = look;
-  const [photo, badge, shine] = await Promise.all([
+  const [photo, badge, shine, fit] = await Promise.all([
     artwork(), emblem !== 'none' && image(emblemAssets[emblem], signal),
     hairUrl && !look.nativeTake && !look.baseTake && !capturedHead
       ? portraitShine(hairUrl, Boolean(look.color), signal).catch(() => null) : null,
+    hasFeminineBody(id) ? jacketFit(signal) : null,
   ]);
   signal.throwIfAborted();
   const colors = {
@@ -443,7 +435,6 @@ export async function profileStudio(fighter, look, artwork, signal, hairUrl) {
   const brush = buffer(416, 448);
   const scores = shine && new Uint16Array(brush.canvas.width * brush.canvas.height);
   const options = { ...look, shine, scores, transform: portraitSkin(fighter) };
-  const fitted = hasFeminineBody(id) ? buffer(1, 1440) : null;
   let lining;
   const cache = new Map();
   function sheet(key, group, style) {
@@ -479,20 +470,19 @@ export async function profileStudio(fighter, look, artwork, signal, hairUrl) {
     },
     compose(set, shot) {
       const crop = crops[shot.pitch];
-      dress(plate, set.plate, shot.name, colors);
-      const target = fitted ? fittedGi(fitted, plate.canvas, crop, shot.angle) : plate;
+      dress(plate, set.plate, shot, colors, fit);
       if (set.original) {
         // Retain the original head and studio lighting through wardrobe changes.
         // The opaque collar hides the bottom of this registered camera crop.
         const { width, height } = set.original;
-        target.globalCompositeOperation = 'destination-over';
-        target.drawImage(set.original, 0, 0, width, height * .24, 0, 0, crop.outWidth, crop.outHeight * .24);
-        target.globalCompositeOperation = 'source-over';
+        plate.globalCompositeOperation = 'destination-over';
+        plate.drawImage(set.original, 0, 0, width, height * .24, 0, 0, crop.outWidth, crop.outHeight * .24);
+        plate.globalCompositeOperation = 'source-over';
       } else {
         paintHead(portrait, brush, set, options, shot);
-        lining = collarLining(target, portrait.canvas, brush, shot);
+        lining = collarLining(plate, portrait.canvas, brush, shot);
       }
-      return target.canvas;
+      return plate.canvas;
     },
     drawHead(ctx, shot, height) {
       if (capturedHead) return;

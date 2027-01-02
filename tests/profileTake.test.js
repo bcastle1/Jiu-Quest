@@ -8,6 +8,7 @@ import tiles from '../src/unreal/profileTiles.json' with { type: 'json' };
 import crops from '../src/unreal/profileCrops.json' with { type: 'json' };
 import collars from '../src/unreal/profileCollars.json' with { type: 'json' };
 import crowns from '../src/unreal/profileCrowns.json' with { type: 'json' };
+import { jacketTile, grid } from '../src/unreal/profileJacket.js';
 import { hasFeminineBody } from '../src/unreal/athleteBody.js';
 import groomTones from '../src/unreal/profileGroomTones.json' with { type: 'json' };
 import nativeTakes from '../src/unreal/profileNative.json' with { type: 'json' };
@@ -42,6 +43,22 @@ test('all studio camera positions have complete WebP files', () => {
       verifyWebP('cameron', pitch + '-' + String(yaw).padStart(3, '0'));
     }
   }
+});
+
+test('every orbit camera has a separate fitted jacket projection', () => {
+  const atlas = readFileSync(new URL('../src/unreal/profileJacketFit.webp', import.meta.url));
+  assert.equal(atlas.toString('ascii', 12, 16), 'VP8L');
+  const size = atlas.readUInt32LE(21);
+  const width = (size & 0x3fff) + 1, height = ((size >>> 14) & 0x3fff) + 1;
+  const seen = new Set();
+  for (const pitch of [-8, 0, 10, 20, 30]) {
+    for (let angle = 0; angle < 360; angle += pitch ? 15 : 5) {
+      const { x, y } = jacketTile(pitch, angle);
+      assert.ok(x >= 0 && y >= 0 && x + grid <= width && y + grid <= height);
+      seen.add(x + ',' + y);
+    }
+  }
+  assert.equal(seen.size, 168);
 });
 
 test('each Profile face, hairstyle, beard and gi swatch has a registered studio view', () => {
