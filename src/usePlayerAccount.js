@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { accountRequest, canUseAccounts } from './playerApi.js';
 import { forgetGuest } from './playActivity.js';
+import { forgetMatch } from './arena/matchSave.js';
 import { loadState, pendingNameFilter, playerProgress, playerState } from './storage.js';
 import { playerSync } from './playerSync.js';
 import { cloudRoster, renameActiveFighter, restoreRoster } from './accountFighter.js';
@@ -240,6 +241,7 @@ export function usePlayerAccount() {
       if (active.current !== session.queue) return;
       const result = await accountRequest('delete-account', { currentPassword, confirm }, session.token);
       if (result.deleted !== true) throw new Error('Couldn’t verify account deletion. Please try again.');
+      forgetMatch(window, session.user.id);
       if (active.current === session.queue) leave('Account permanently deleted. You’re playing as a guest.');
     },
     async logout() {

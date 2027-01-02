@@ -6,7 +6,7 @@ const validOrder = order => Array.isArray(order) && order.every(step => typeof s
 const validLine = line => typeof line === 'string' || (Array.isArray(line) &&
   line.every(part => typeof part === 'string' || ['fighter', 'opponent'].includes(part?.side)));
 
-function validCombat(combat) {
+export function validCombat(combat, allowExpired = false) {
   const { phase, active, npc, result, log, orderDurationMs, remainingMs } = combat;
   if (!['idle', 'selecting', 'ordering', 'result', 'finished'].includes(phase) ||
       active !== (phase !== 'idle' && phase !== 'finished') ||
@@ -23,20 +23,26 @@ function validCombat(combat) {
   if (phase === 'finished' && !combat.earnedBreakdown) return false;
   return phase !== 'ordering' || (typeof combat.selectedMoveId === 'string' &&
     orderDurationMs > 0 && orderDurationMs <= maxArenaSeconds * 1000 &&
-    Number.isFinite(remainingMs) && remainingMs > 0 && remainingMs <= orderDurationMs);
+    Number.isFinite(remainingMs) && (allowExpired ? remainingMs >= 0 : remainingMs > 0) && remainingMs <= orderDurationMs);
+}
+
+// performance.now() has a new origin in the next document. Keep the
+// precise time left for the clock and the submission speed calculation.
+export function snapshotCombat(combat, now) {
+  const match = { ...combat, greeting: false };
+  if (combat.phase === 'ordering' && combat.orderDeadline !== null) {
+    match.remainingMs = Math.max(0, combat.orderDeadline - now);
+    match.orderDeadline = null;
+  }
+  return match;
 }
 
 // Only the transient game travels between documents, never account credentials,
 // the roster or Admin data. The normal save must already have succeeded.
 export function saveReleaseGame(win, ticket, { userId, fighterId, combat, training }) {
   try {
-    const match = { ...combat, greeting: false };
-    if (combat.phase === 'ordering') {
-      // performance.now() has a new origin in the next document. Let a due
-      // exchange settle in the old game before attempting the switch again.
-      match.remainingMs = combat.orderDeadline - win.performance.now();
-      match.orderDeadline = null;
-    }
+    // Let a due exchange settle before switching builds.
+    const match = snapshotCombat(combat, win.performance.now());
     const game = { ticket, savedAt: Date.now(), userId, fighterId, combat: match, training };
     const encoded = JSON.stringify(game);
     if (!validGame(JSON.parse(encoded))) return false;

@@ -16,7 +16,15 @@ After the usual progress save, the game writes a one-use checkpoint in the tab's
 
 If the checkpoint cannot be verified, the current game stays open. Admin editing, dialogs, account recovery, unsaved changes and a required Training video in progress defer the switch. A tab running a build from before match recovery was introduced must reach its original safe update point once.
 
-Run `node --test tests/releaseUpdate.test.js` and `node tools/check_release_update.mjs` to test the handoff between two builds without contacting the live game.
+Run `node --test tests/releaseUpdate.test.js` and `node tools/check_release_update.mjs` to test switching between builds without contacting the live game.
+
+## Resuming unfinished matches
+
+Each browser keeps one unfinished Arena match per account and a separate guest match. After a refresh the Arena opens automatically. After closing the app, return in the same browser or installed app and sign back into the same account if needed. The saved match must belong to the selected fighter and match their completed match count. No sign-in token is added to device storage.
+
+The game saves each action, each countdown tick and the time left when the app is hidden. The clock pauses while away and resumes after the roster and published settings load. If two tabs open the same match, the tab that resumes it takes over. Finishing a match, confirming **End match**, clearing progress or switching fighters ends recovery for that match. Clearing site data also removes it. If the browser blocks storage or runs out of space, the game warns the player.
+
+Run `node --test tests/arenaMatchSave.test.js` and `node tools/check_match_resume.mjs` to check recovery, step order and scoring after a refresh, tab close and browser restart.
 
 Routine pushes run the Arena outcome and saved-progress tests, validate the licensed packs and build the site. The release build verifies the Unity files, entry point and production domain. The build uploads one Pages package. A newer push can replace an unfinished build while an active publication finishes. Confirm publication by matching [release.json](https://jiuquest.com/release.json) to the release commit and Actions run.
 
