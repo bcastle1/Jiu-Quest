@@ -167,6 +167,8 @@ test('all selected MetaHuman identities save independently and display their own
     const fighter = createFighter({ name: id, look: 'unreal', athleteFace: id, athleteHairColor: 'blond' });
     onDevice([fighter], () => assert.equal(loadState().fighters[0].athleteFace, id));
     assert.equal(athleteHeadThumb(id), portrait);
+    assert.equal(portrait, athleteHairThumb(id, id === 'walter' ? 'fringe' : nativeHair),
+      'a missing full-body layer falls back to a head-and-collar portrait');
     const picture = athleteHeadPicture(fighter);
     const identity = { key: id, label, portrait };
     const feminine = feminineFaces.has(id);

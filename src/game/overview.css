@@ -237,15 +237,21 @@
 .app-shell.jq-game .quest-list > .secondary-button { margin-top: 0.9rem; }
 /* The preview picture bleeds to the plate edges. The plate clips it, so a
    change in panel padding can never let it stick out. */
-.app-shell.jq-game .combat-card { overflow: hidden; }
+/* Leave the full frame clear as the camera moves in on both athletes. */
+.app-shell.jq-game .combat-card { position: relative; overflow: hidden; }
+.app-shell.jq-game .combat-card h2 {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding-right: 48px;
+}
 .app-shell.jq-game .combat-card .arena-preview {
   margin: 0.8rem -1rem;
   border: 0;
   border-radius: 0;
 }
 .arena-faceoff {
-  position: relative;
-  aspect-ratio: 3 / 2;
+  aspect-ratio: 854 / 480;
   background: #080b0e;
 }
 .arena-faceoff > video,
@@ -257,8 +263,8 @@
 }
 .arena-faceoff .faceoff-playback {
   position: absolute;
-  right: 0.4rem;
-  bottom: 0.4rem;
+  right: 0.6rem;
+  top: calc(1rem - 7px);
   display: grid;
   place-items: center;
   width: 44px;

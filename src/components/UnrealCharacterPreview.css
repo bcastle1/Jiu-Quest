@@ -166,6 +166,19 @@ body:has(.unreal-preview-page) {
 
 .unreal-preview-frame.unreal-preview-film {
   aspect-ratio: 4 / 3;
+  --film-controls: 68px;
+  margin-bottom: var(--film-controls);
+}
+
+/* The lower wrist is close to the bottom of the capture. Leave room
+   beneath the paused frame for the browser's playback controls. */
+.unreal-preview-film video:not(:fullscreen) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: calc(100% + var(--film-controls));
+  object-position: center top;
+  background: #000;
 }
 
 .unreal-preview-badge {
@@ -457,7 +470,7 @@ body:has(.unreal-preview-page) {
   .unreal-preview-frame.unreal-preview-film {
     max-width: 100%;
     width: auto;
-    margin: 0 auto;
+    margin-inline: auto;
   }
 }
 

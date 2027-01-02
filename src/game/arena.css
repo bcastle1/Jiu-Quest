@@ -632,7 +632,8 @@
 }
 .app-shell.jq-game .combat-grid .stance-picker-heading { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 .app-shell.jq-game .combat-grid .stance-picker-options { min-width: 0; display: flex; flex-wrap: nowrap; gap: 4px; padding: 2px 0 4px; }
-.app-shell.jq-game .combat-grid .stance-picker-options label { height: 48px; min-width: 44px; }
+/* Let each 4:5 picture and its border set the height so the mat clears the feet. */
+.app-shell.jq-game .combat-grid .stance-picker-options label { min-width: 44px; }
 .app-shell.jq-game .combat-grid .arena-win-preview { gap: .25rem .5rem; padding: .3rem .55rem; }
 .app-shell.jq-game .combat-grid .arena-points-pair button { min-width: 4.3rem; padding: .15rem .4rem; }
 .app-shell.jq-game .combat-grid .arena-points-pair strong { font-size: 1.32rem; }

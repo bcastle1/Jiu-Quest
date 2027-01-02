@@ -94,7 +94,8 @@
   cursor: pointer;
 }
 
-.app-shell .athlete-head-options button img {
+.app-shell .athlete-head-options button > img,
+.app-shell .face-choice-frame {
   display: block;
   width: 100%;
   max-width: 5.6rem;
@@ -103,6 +104,20 @@
   border-radius: 7px 2px 7px 2px;
   background: #000;
   object-fit: cover;
+}
+
+.app-shell .face-choice-frame {
+  position: relative;
+  overflow: hidden;
+}
+
+.app-shell .face-choice-frame img {
+  position: absolute;
+  top: 0;
+  left: -93.33%;
+  width: 300%;
+  height: auto;
+  max-width: none;
 }
 
 .app-shell .athlete-head-options button strong {

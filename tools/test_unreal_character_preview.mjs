@@ -213,7 +213,11 @@ try {
     const film = page.locator('.unreal-preview-frame video');
     assert.equal(await film.evaluate((el) => getComputedStyle(el).objectFit), 'contain');
     const box = await film.boundingBox();
-    assert.ok(Math.abs(box.width / box.height - 4 / 3) < 0.01, 'the studio capture keeps its full 4:3 frame');
+    const picture = await page.locator('.unreal-preview-film').boundingBox();
+    assert.ok(Math.abs(picture.width / picture.height - 4 / 3) < 0.01, 'the studio capture keeps its full 4:3 frame');
+    assert.ok(box.height >= picture.height + 64 && Math.abs(box.width - picture.width) < 1,
+      'the player has space below the wrist for native controls');
+    assert.ok((await page.locator('.unreal-preview-viewer figcaption').boundingBox()).y >= box.y + box.height - 1);
     if (viewport.width > viewport.height) assert.ok(box.height < viewport.height);
     if (viewport.width === 390) await playStudy();
     await capture(`phone-${viewport.width}x${viewport.height}`);

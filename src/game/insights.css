@@ -94,6 +94,16 @@
   transform: skewY(8deg);
 }
 .rank-athlete .profile-main-fighter { filter: drop-shadow(0 3px 4px #10203452); }
+/* When only a headshot loads, contain it in the card and remove the
+   full-length portrait's detached foot shadows. */
+.rank-athlete:has(.unreal-preset-portrait) {
+  inset: 0;
+  height: auto;
+  aspect-ratio: auto;
+  transform: none;
+}
+.rank-athlete:has(.unreal-preset-portrait)::before { content: none; }
+.app-shell .rank-athlete .unreal-preset-portrait { width: 100%; height: 100%; }
 .rank-portrait:not(.unreal-athlete-stage) .rank-athlete::before {
   inset: 94% 0 -2%;
   background:
@@ -418,6 +428,13 @@
 /* If the studio is unavailable, center the Classic profile without its
    stance inset. Keep the patch aligned to the figure on tall cards. */
 .progress-hero .profile-art { container-type: inline-size; }
+/* Opening Rank & match details makes the card taller without giving the
+   elbows more room. Keep the fallback figure and its floor mask aligned. */
+.app-shell .progress-hero .profile-art .unreal-athlete-stage-figure:not(.unreal-preset-portrait),
+.app-shell .progress-hero .profile-art .unreal-athlete-floor {
+  top: auto;
+  height: min(100%, 195cqw);
+}
 .progress-hero .profile-character-shell {
   bottom: 2%;
   left: 50%;

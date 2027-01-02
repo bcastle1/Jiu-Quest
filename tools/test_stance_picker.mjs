@@ -67,6 +67,15 @@ const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= d
 const nav = async (name) => { await page.getByRole('button', { name, exact: true }).click(); };
 const picker = () => page.locator('.arena-panel .stance-picker');
 const group = () => page.getByRole('radiogroup', { name: 'Starting stance', exact: true });
+async function checkStanceFrames() {
+  const frames = await group().locator('.stance-card-art').evaluateAll(cards => cards.map(card => {
+    const box = card.getBoundingClientRect();
+    const label = card.closest('label');
+    return box.width <= label.clientWidth + .5 && box.height <= label.clientHeight + .5;
+  }));
+  assert.equal(frames.length, LABELS.length);
+  assert.ok(frames.every(Boolean), 'The entire stance including the feet fits inside every label border');
+}
 const radio = (label) => group().getByRole('radio', { name: label, exact: true });
 const stage = () => page.locator('.mat-window .unreal-clip-stage');
 // The stance loop's own stage, and its camera buttons when the loop has more than one view.
@@ -225,6 +234,7 @@ try {
   await shows('wrestling stance', 'standard stance');
   // The pictures load lazily and nothing above waits for them.
   await page.waitForFunction(() => [...document.querySelectorAll('.stance-picker-options img')].every((image) => image.complete && image.naturalWidth > 0));
+  await checkStanceFrames();
   for (const image of await group().locator('img').all()) {
     assert.equal(await image.getAttribute('alt'), '', 'the radio button names the stance; its picture is decoration');
     assert.ok(await image.evaluate((element) => element.complete && element.naturalWidth === 480 && element.naturalHeight === 600), 'each picture loads at its real size');
@@ -383,6 +393,7 @@ try {
     await picker().waitFor();
     assert.equal(await fits(), true, `${viewport.width}-pixel Arena must not scroll sideways`);
     const pickerBox = await box(picker());
+    await checkStanceFrames();
     assert.ok(pickerBox.x >= 0 && pickerBox.right <= viewport.width + 1, 'the picker stays inside the screen');
     for (const label of await group().locator('label').all()) {
       const target = await label.boundingBox();
@@ -415,6 +426,7 @@ try {
     await picker().waitFor();
     assert.equal(await fits(), true, `${viewport.width}-pixel Arena must not scroll sideways`);
     const [pickerBox, rowBox] = [await box(picker()), await box(group())];
+    await checkStanceFrames();
     for (const label of await group().locator('label').all()) {
       const target = await label.boundingBox();
       assert.ok(target.x >= rowBox.x - 1 && target.x + target.width <= rowBox.right + 1, `${viewport.width}px: every stance is inside its row, none cut off at either side`);

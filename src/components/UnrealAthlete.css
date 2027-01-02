@@ -96,12 +96,9 @@
   }
 }
 
-/* Where only the head shows (the round portraits and the head beside the hair
-   colors), the picture's top edge lies outside the frame: the line runs along
-   the top of the 300-pixel square that is in view. */
+/* Keep the loading line inside the visible 300-pixel portrait square. */
 .mini-portrait .unreal-athlete.is-changing::after,
 .athlete-head-preview .unreal-athlete.is-changing::after {
-  top: 1.02%;
   left: 31.11%;
   right: 35.56%;
 }
@@ -304,10 +301,12 @@
 
 /* ---------- Round portraits ---------- */
 
-/* Scale the 900 x 1760 layer so its 300 px head-and-collar square fills the circle. */
+/* Keep the full crown, chin and collar in the first 300 rows of the studio
+   picture. Use the same framing for flat and layered portraits. */
+.leaderboard-face > img,
 .mini-portrait .unreal-athlete {
   position: absolute;
-  top: -6%;
+  top: 0%;
   left: -93.33%;
   width: 300%;
 }

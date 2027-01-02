@@ -35,10 +35,10 @@ export const PRESET_FACES = Object.freeze([
     ? Object.freeze({ base: `${prefix}/base.webp`, jacket: `${prefix}/jacket.webp` })
     : null;
   const standing = presetStanding.includes(id) ? `/assets/unreal-positions/standing/presets/${id}` : null;
-  // The wider hairstyle crop keeps Aoi's bun in frame. Walter needs the
-  // same cut as his profile, since the original portrait has a layered bob.
-  const widerCut = hairAllowed(id, nativeHair) ? (id === 'aoi' ? nativeHair : null) : DEFAULT_ATHLETE_HEAD.hair;
-  const portrait = widerCut ? `/assets/unreal-athlete/hairstyles/thumbs/${id}/${widerCut}.webp` : `${prefix}.webp`;
+  // The wider fallback includes the crown, chin and collar. Match the cut
+  // available to this fighter even when the full studio layers are offline.
+  const cut = hairAllowed(id, nativeHair) ? nativeHair : DEFAULT_ATHLETE_HEAD.hair;
+  const portrait = `/assets/unreal-athlete/hairstyles/thumbs/${id}/${cut}.webp`;
   return Object.freeze({ id, label, nativeHair, portrait, front, standing });
 }));
 

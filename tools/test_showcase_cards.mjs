@@ -64,6 +64,9 @@ async function checkTitle(width) {
 const showcaseRequests = [];
 async function checkOverview(viewport) {
   await checkTitle(viewport.width);
+  const control = await page.locator('.faceoff-playback').boundingBox();
+  const clip = await page.locator('.arena-faceoff video').boundingBox();
+  assert.ok(control.y + control.height <= clip.y, 'playback controls stay clear of both fighters');
   assert.equal(await page.locator('.showcase-strip, .showcase-card, img[src*="/assets/showcase/"]').count(), 0);
   assert.equal(await page.getByLabel('Example JiuQuest fighter styles').count(), 0);
   for (const { label } of showcaseCards) assert.equal(await page.getByText(label, { exact: true }).count(), 0);
@@ -89,6 +92,12 @@ try {
     assert.ok(await faceoff.evaluate(video => video.loop && video.muted && video.playsInline));
     await page.getByRole('button', { name: 'Pause faceoff' }).click();
     assert.ok(await faceoff.evaluate(video => video.paused));
+    await page.goto(`${base}/#definitions`);
+    const banner = page.locator('.definitions-hero img');
+    await banner.evaluate(image => image.decode());
+    assert.ok(await banner.evaluate(image =>
+      image.clientWidth <= image.clientHeight * image.naturalWidth / image.naturalHeight + 2),
+      'the Definitions banner preserves both crowns on wide screens');
     await desktop.close();
   }
   checks.push('The desktop Overview omits the fighter showcase.');
@@ -105,6 +114,19 @@ try {
     assert.equal(await faceoff.evaluate(video => getComputedStyle(video).objectFit), 'contain');
     await page.getByRole('button', { name: 'Play faceoff' }).click();
     await page.waitForFunction(() => document.querySelector('.combat-card video')?.currentTime > 0);
+    await page.getByRole('button', { name: 'Insights', exact: true }).click();
+    await page.locator('.insights-details-toggle').click();
+    await page.locator('.rank-wall').dispatchEvent('error');
+    const fallback = page.locator('.progress-profile-art.profile-art');
+    const figure = fallback.locator('.unreal-athlete-stage-figure.is-ready');
+    const floor = fallback.locator('.unreal-athlete-floor');
+    await floor.waitFor();
+    await figure.waitFor();
+    const [box, body, mat] = await Promise.all([fallback, figure, floor].map(node => node.boundingBox()));
+    assert.ok(body.x >= box.x - 1 && body.x + body.width <= box.x + box.width + 1,
+      'the fallback portrait leaves the elbows inside the expanded rank card');
+    assert.ok(Math.abs(body.height - mat.height) <= 1 && Math.abs(body.y - mat.y) <= 1,
+      'the fallback mat follows the portrait on narrow screens');
     await phone.close();
   }
   checks.push('The phone Overview omits the showcase and fits at 390 and 320 pixels.');

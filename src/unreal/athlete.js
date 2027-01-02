@@ -33,7 +33,7 @@ export const UNREAL_ATHLETE = Object.freeze({
     belt: `${ASSET_ROOT}/front-belt.webp`,
   }),
   // Head and collar inside the 900 x 1760 layer, for round portraits.
-  portrait: Object.freeze({ left: 280, top: 18, size: 300 }),
+  portrait: Object.freeze({ left: 280, top: 0, size: 300 }),
   // The published layer files. A re-encode or a swapped file fails the tests.
   files: Object.freeze({
     base: Object.freeze({ bytes: 35790, sha256: '6a9e772bc6f11c03917bbae8ffe1380dc7360b976deeeeb8d252d46ad9e7b9c4' }),
