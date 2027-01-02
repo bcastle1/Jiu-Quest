@@ -1,5 +1,6 @@
 import { animationSkinTone } from './animationCast.js';
-import { studyPair } from './studyCast.js';
+import { studyPair, studyProfiles } from './studyCast.js';
+import { viewerFragment } from './viewerProfiles.js';
 import { unrealClipViews } from './techniqueClips.js';
 import { arenaStrikeSlug, unrealClipMoveId } from './techniqueIds.js';
 import filmMedia from './straightArmLockFilm.json' with { type: 'json' };
@@ -28,7 +29,8 @@ function appearance(fighter, opponent, fighterBelt, opponentBelt) {
     return { gi: jackets.get(jacket) ?? 'custom', swatch: '#' + jacket, skin: '#' + fields[6], shaved: fields[1] === 'shaved' };
   });
   const recolor = player.skin !== animationSkinTone('original') || rival.skin !== animationSkinTone('tuya');
-  return { pair, recolor, fragment: '#cast=' + pair.join('~'), fighter: player, opponent: rival };
+  const profiles = studyProfiles(fighter, opponent);
+  return { pair, profiles, recolor, fragment: viewerFragment(pair, profiles), fighter: player, opponent: rival };
 }
 
 const loadPlayer = () => import('./studyPlayer.js');

@@ -45,6 +45,7 @@ try {
   await page.goto(url,{waitUntil:'commit'});
   await wait(s=>s?.playing && s.frame>20);
   if (new URL(url).pathname === '/armbar/') {
+    assert.equal(await page.locator('#canvas').getAttribute('data-profile-heads'), 'original|tuya');
     assert.equal(await page.evaluate(()=>crossOriginIsolated), true);
     assert.equal(await page.evaluate(async ()=>(await navigator.serviceWorker.ready).scope), url);
     assert.equal(await page.evaluate(async ()=>!!await navigator.serviceWorker.getRegistration('/')), false);

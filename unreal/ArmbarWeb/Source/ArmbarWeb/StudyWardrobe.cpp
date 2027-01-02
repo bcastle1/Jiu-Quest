@@ -4,6 +4,9 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#if defined(__EMSCRIPTEN__)
+#include <emscripten/emscripten.h>
+#endif
 
 namespace
 {
@@ -79,6 +82,22 @@ bool FArmbarClip::Dress(const FString& Folder, bool bBlue)
                             V.RGBA[K] = uint8(FMath::Min(255, FMath::RoundToInt(V.RGBA[K] * Gain[K])));
                     V.RGBA[3] = 255;
                 }
+#if defined(__EMSCRIPTEN__)
+                // Sample Profile once on the fitted rest mesh. Only the RGB
+                // changes, so the eye, jaw and hair joints keep their motion.
+                // Use the roster side even when the opponent leads the take.
+                const bool bGroom = Name.StartsWith(TEXT("hair-"));
+                if (bGroom || Name.StartsWith(TEXT("face-")) || Name.StartsWith(TEXT("beard-")))
+                {
+                    static_assert(sizeof(FVertex) == 52);
+                    MAIN_THREAD_EM_ASM({
+                        if (typeof window !== 'undefined' && window['jqProfileVertices']) {
+                            const vertices = new Uint8Array(HEAPU8.buffer, Number($0), $1 * 52);
+                            window['jqProfileVertices'](vertices, $2, UTF8ToString($3), !!$4);
+                        }
+                    }, Rest.GetData() + First, int32(NV), Side, TCHAR_TO_UTF8(*F[0]), int32(bGroom));
+                }
+#endif
                 const int32 Index = Triangles.AddUninitialized(NI);
                 FMemory::Memcpy(Triangles.GetData() + Index, Data.GetData() + 8 + NV * sizeof(FVertex), NI * 4);
                 for (int32 I = Index; I < Triangles.Num(); ++I)

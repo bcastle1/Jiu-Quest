@@ -7,7 +7,8 @@ import { allMoves, moves } from '../src/data/curriculum.js';
 import { TECHNIQUE_OPENING_CAMERA } from '../src/unreal/techniquePicture.js';
 import { unrealClipMoveId, unrealClipStart } from '../src/unreal/techniqueIds.js';
 import { techniqueNote } from '../src/unreal/clipPlayback.js';
-import { studyPair } from '../src/unreal/studyCast.js';
+import { studyPair, studyProfiles } from '../src/unreal/studyCast.js';
+import { viewerFragment } from '../src/unreal/viewerProfiles.js';
 
 export const CARD = '.training-animation-card';
 export const MAT = '.mat-window';
@@ -66,7 +67,7 @@ export async function checkStudyViewer(page, scope, path, { sizeMB, personalized
   await trigger.click();
   const dialog = page.locator('dialog.download-confirmation');
   const link = dialog.getByRole('link', { name: 'Continue', exact: true });
-  assert.equal(await link.getAttribute('href'), pair ? path + '#cast=' + pair.join('~') : path);
+  assert.equal(await link.getAttribute('href'), pair ? path + viewerFragment(pair, studyProfiles(fighter, opponent)) : path);
   assert.equal(await link.getAttribute('target'), '_blank');
   assert.match(await link.getAttribute('rel'), /\bnoopener\b/);
   if (sizeMB !== undefined) assert.ok((await dialog.innerText()).includes(`${sizeMB} MB`));

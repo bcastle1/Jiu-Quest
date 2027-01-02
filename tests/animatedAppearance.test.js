@@ -6,6 +6,7 @@ import { clearedProgress, getBeltStatus, loadState } from '../src/storage.js';
 import { pairedStudies } from '../src/data/rotoEdge.js';
 import { skinTones } from '../src/unreal/athleteSkin.js';
 import { studyLook } from '../src/unreal/studyCast.js';
+import { viewerProfiles } from '../src/unreal/viewerProfiles.js';
 import { loadShavedHead } from '../src/unreal/studyPlayer.js';
 import { gameplayClipViews } from '../src/unreal/gameplayClips.js';
 import { unrealClipMoveId } from '../src/unreal/techniqueIds.js';
@@ -29,7 +30,9 @@ test('Gus wears two stripes on load and keeps his appearance when roles swap', (
       const [face, hair, , , , stripes, skin] = look.split('.');
       return [face, hair, stripes, skin];
     }), [['victor', 'shaved', '2', '543326'], ['omari', 'shaved', '3', 'f0c3ad']], slug);
-    assert.equal(fragment, '#cast=' + pair.join('~'));
+    assert.equal(new URLSearchParams(fragment.slice(1)).get('cast'), pair.join('~'));
+    assert.deepEqual(viewerProfiles(pair, fragment).map(p => [p.athleteFace, p.athleteHair, p.athleteSkinTone]),
+      [['victor', 'shaved', '#120805'], ['omari', 'shaved', '#f1c6a8']]);
   }
 });
 
