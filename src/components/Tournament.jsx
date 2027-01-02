@@ -10,6 +10,7 @@ import { defendPosition, strikeBonusHint } from '../arena/positionActions.js';
 import { resolveArenaClipPlayback } from '../unreal/techniqueIds.js';
 import { arenaStrikeClip, usesIllustrations } from '../unreal/gameplayClips.js';
 import { AthleteScore } from './CombatArenaView.jsx';
+import CurrentRank from './CurrentRank.jsx';
 import { TechniqueStep } from './TechniqueText.js';
 import GrapplingSnapshotStage from './GrapplingSnapshotStage.jsx';
 import GrapplingStage from './GrapplingStage.jsx';
@@ -125,6 +126,12 @@ function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
                     <TournamentRecord wins={player.wins} losses={player.losses} />
                   </span>
                   {player.character && player.character !== name && <small><bdi>{player.character}</bdi></small>}
+                  {player.belt && Number.isSafeInteger(player.score) && (
+                    <span className="tournament-seat-skill">
+                      <CurrentRank belt={player.belt} stripes={player.stripes} compact />
+                      <span>{player.score.toLocaleString('en-US')} skill {Math.abs(player.score) === 1 ? 'point' : 'points'}</span>
+                    </span>
+                  )}
                 </span>
                 {available ? <button type="button" className="secondary-button" disabled={busy}
                   aria-label={`Join match with ${name}`} onClick={() => run('join', { seat: player.seat })}>

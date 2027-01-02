@@ -13,7 +13,7 @@ import { getBeltStatus, migrateEarnedBelt } from '../src/beltProgress.js';
 import { savedAthleteAppearance } from '../src/athleteAppearance.js';
 import { createNameFilter, storedBlockedWords } from '../src/nameModeration.js';
 import { usernamePattern } from '../src/playerUsername.js';
-import { uniform } from './leaderboard.js';
+import { lobbySkill, uniform } from './leaderboard.js';
 
 const sides = [0, 1];
 const actor = side => side === 0 ? 'fighter' : 'opponent';
@@ -172,17 +172,17 @@ const errors = {
   conflict: 'The match changed. Check the latest round and try again.',
 };
 
-// Polling a match only needs the moderation rules from shared settings.
-// Coalesce those reads on each warm server. A new pairing always reads fresh
-// settings so it uses the published timer, bonuses and enabled techniques.
-const filters = new WeakMap();
-async function moderation(readSettings, snapshot) {
-  const cached = filters.get(readSettings);
-  if (!snapshot && cached && cached.expires > Date.now()) return cached.filter;
+// Share one settings read across lobby polls. A new pairing always reads
+// fresh settings for the timer, bonuses and enabled techniques.
+const lobbyCache = new WeakMap();
+async function lobbySettings(readSettings, snapshot) {
+  const cached = lobbyCache.get(readSettings);
+  if (!snapshot && cached && cached.expires > Date.now()) return cached;
   const source = snapshot ?? (await readSettings()).snapshot;
-  const filter = createNameFilter(storedBlockedWords(source));
-  filters.set(readSettings, { filter, expires: Date.now() + 10000 });
-  return filter;
+  const settings = { filter: createNameFilter(storedBlockedWords(source)),
+    weights: storedLeaderboardWeights(source), expires: Date.now() + 10000 };
+  lobbyCache.set(readSettings, settings);
+  return settings;
 }
 
 export async function tournament({ input, hash, uuid, call, reply, denied, readSettings }) {
@@ -229,9 +229,10 @@ export async function tournament({ input, hash, uuid, call, reply, denied, readS
   if (data.denied || data.error) return failed(data);
   const { now, lobby, match } = data;
   if (!Number.isSafeInteger(now) || !Array.isArray(lobby)) return reply(503);
-  const filter = (lobby.length || match) && await moderation(readSettings, snapshot);
+  const { filter, weights } = lobby.length || match ? await lobbySettings(readSettings, snapshot) : {};
   return reply(200, { now, seat: data.seat, lobby: lobby.map(row => ({
     seat: row.seat, status: row.status, ...labels(row.player, filter), ...lobbyRecord(row.player ?? {}),
+    ...lobbySkill(row.player ?? {}, weights),
     ...(row.seat === data.seat && { fighterId: row.player?.fighter?.id }),
   })), match: match && publicMatch(match, filter) });
 }
