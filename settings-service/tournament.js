@@ -123,11 +123,15 @@ function publicMatch(game, filter) {
   const other = 1 - side;
   const won = winner => winner == null ? null : winner === side;
   const { points } = game.rules;
+  // Older forfeits could name a winner without recording a win.
+  const exitWin = finished && state.exitWin === true && won(game.winner) && !game.penalized
+    && (reason === 'forfeit' || (reason === 'abandoned' && game.disconnected));
   return {
     id, round, startsAt, deadline, seconds, finished, reason, win: won(game.winner), points,
     paused: game.paused === true, disconnectAt: game.paused ? game.disconnectAt : null,
     disconnected: game.disconnected === true, penaltiesEnabled: game.penaltiesEnabled !== false,
     earned: reason === 'completed' ? (won(game.winner) ? points.win : points.loss)
+      : exitWin ? points.win
       : game.penalized && (reason === 'forfeit' || reason === 'abandoned') ? -points.loss : 0,
     fighter: avatar(players[side], filter), opponent: avatar(players[other], filter),
     position: view(state.arena, side).position,

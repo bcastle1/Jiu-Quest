@@ -123,7 +123,7 @@ function Lobby({ account, fighter, beltStatus, tournament, onLogin }) {
           <p>Win by submission or win more exchanges after 10. Missing two turns in a row ends the match without points.</p></div>
         <div><Trophy size={19} aria-hidden="true" /><h3>Match results</h3>
           <p>If you forfeit or leave an active match for more than two minutes, you lose {points.loss.toLocaleString('en-US')} points.
-            Your opponent’s score stays the same. Draws earn no points.</p></div>
+            The player who stays earns all {points.win.toLocaleString('en-US')} points for the win. Draws earn no points.</p></div>
       </section>
     </section>
   );
@@ -252,6 +252,7 @@ function reportText(match, phase) {
     if (reason === 'forfeit' || disconnected) {
       const action = reason === 'forfeit' ? 'forfeited' : 'disconnected';
       if (match.penaltiesEnabled === false) return [win ? 'Your opponent forfeited' : 'You forfeited', 'No points awarded.'];
+      if (win && earned > 0) return ['You won the match', `Your opponent ${action}. ${pointChange(earned)}.`];
       return earned < 0
         ? [`You ${action}`, pointChange(earned)]
         : [`Your opponent ${action}`, 'Your score stays the same.'];
@@ -276,9 +277,9 @@ function reportText(match, phase) {
 
 function MatchReport({ match, phase, busy, run }) {
   const { result, finished, win, reason, opponent, earned } = match;
-  const voided = reason === 'forfeit' || reason === 'abandoned';
+  const endedEarly = reason === 'forfeit' || reason === 'abandoned';
   const [title, detail] = reportText(match, phase);
-  const finalOutcome = voided ? (earned < 0 ? false : null) : win;
+  const finalOutcome = endedEarly ? (earned === 0 ? null : earned > 0) : win;
   const outcome = finished ? finalOutcome : phase === 'result' ? result.win : null;
   return (
     <aside className="panel tournament-report" aria-label="Match status">
@@ -286,7 +287,7 @@ function MatchReport({ match, phase, busy, run }) {
         <span>{title}</span>
         <p>{detail}</p>
       </div>
-      {result && !voided && (finished || phase === 'result') && (
+      {result && !endedEarly && (finished || phase === 'result') && (
         <div className="tournament-recap">
           <h3>Exchange {result.round}</h3>
           <dl>
@@ -333,9 +334,10 @@ function Match({ match, tournament }) {
   };
   const forfeit = () => {
     const loss = match.points.loss.toLocaleString('en-US');
+    const win = match.points.win.toLocaleString('en-US');
     const warning = match.penaltiesEnabled === false
       ? 'Neither player’s score will change.'
-      : `You’ll lose ${loss} leaderboard points. Your opponent’s score stays the same.`;
+      : `You’ll lose ${loss} leaderboard points. Your opponent will earn all ${win} points for the win.`;
     if (window.confirm(`Forfeit this match? ${warning}`)) run('leave');
   };
   const expandLabel = expanded ? 'Show match' : phase === 'ordering' ? 'Expand sequence' : 'Expand techniques';
