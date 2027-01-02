@@ -138,7 +138,7 @@ export function moveCall(result) {
   // can succeed with no film, and submissions have their own victory call.
   if (result?.outcome !== 'exchange' || result.finished || result.move?.isSubmission
       || typeof result.actorIsPlayer !== 'boolean') return null;
-  const id = result.move?.id;
+  const id = result.move?.id === 'arena-defend' ? 'protect-position' : result.move?.id;
   const phrase = actions.get(id);
   if (!phrase) return null;
   const name = cleanName(result.actorName);

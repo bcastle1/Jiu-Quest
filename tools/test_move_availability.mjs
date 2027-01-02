@@ -149,8 +149,8 @@ async function checkTrainingUnlocks({ page, go }) {
   await page.close();
 }
 
-// Each turn leaves one legal reply for the rival. Both roles can then be
-// checked against the Admin chart independently of the weighted random draw.
+// Each turn leaves one active reply plus Defend Position. Take the first
+// reply so the charted sequence stays deterministic.
 async function checkArenaChain({ start = 'standing', difficulty, reps = 50, locked = [], turns }) {
   const ids = new Set(turns.flatMap(turn => [turn.fighter, turn.opponent]));
   if (start === 'mount-bottom') ids.add('hip-toss');
@@ -161,9 +161,10 @@ async function checkArenaChain({ start = 'standing', difficulty, reps = 50, lock
   const choices = (role, untrained = []) => {
     const routes = graph[role].filter(edge => edge.enabled && !untrained.includes(edge.move.id));
     const regular = routes.filter(edge => !edge.conditional);
-    return regular.some(edge => !edge.move.voluntary) ? regular : routes;
+    return regular.some(edge => !edge.move.voluntary && edge.move.id !== 'arena-defend') ? regular : routes;
   };
   const { page, go } = await device(false, { availability, progress, difficulty, search: '?engine=snapshot' });
+  await page.evaluate(() => { Math.random = () => 0; });
   const press = label => page.getByRole('button', { name: label, exact: true }).click();
   const outcome = page.locator('.arena-outcome');
   const record = () => page.evaluate(() => {
@@ -193,7 +194,7 @@ async function checkArenaChain({ start = 'standing', difficulty, reps = 50, lock
       assert.ok(hint.includes(option.move.isSubmission ? 'Win by tap' : '→ ' + target), option.move.name + ' · ' + hint);
       if (option.threat) assert.ok(hint.includes(option.threat.name), 'the charted counter names its trigger');
     }
-    assert.deepEqual(rivalOptions.map(edge => edge.move.id), [opponent], 'rival reply from ' + other);
+    assert.deepEqual(rivalOptions.map(edge => edge.move.id), [opponent, 'arena-defend'], 'rival replies from ' + other);
     const attack = playerOptions.find(edge => edge.move.id === fighter);
     assert.ok(attack, fighter + ' must be reachable from ' + role);
     const [reply] = rivalOptions;
@@ -746,11 +747,12 @@ async function checkAvailability() {
     'the starter Insights catalog fits a laptop screen without scrolling');
   await starter.go('Academy');
   await starter.page.getByRole('button', { name: 'START', exact: true }).click();
-  assert.equal(await starter.page.locator('.combat-moves button').count(), 3, 'starter reps do not count as watching a film');
+  assert.equal(await starter.page.locator('.combat-moves button').count(), 4, 'starter reps do not count as watching a film');
   assert.equal(await starter.page.locator('.combat-moves button[data-move-id="hip-toss"]').count(), 0);
   assert.ok(await starter.page.locator('button[data-move-id="basic-punch"]').isEnabled());
   assert.ok(await starter.page.locator('button[data-move-id="basic-kick"]').isEnabled());
   assert.ok(await starter.page.locator('button[data-move-id="arena-sit-guard"]').isEnabled());
+  assert.ok(await starter.page.locator('button[data-move-id="arena-defend"]').isEnabled());
   await starter.page.close();
   await checkPlayerOrder(false);
   await checkPlayerOrder(true);

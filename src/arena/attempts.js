@@ -19,12 +19,20 @@ export function savedOpponentStreaks(value) {
   return Object.fromEntries(entries.slice(-128));
 }
 
+// The optional three-step Protect Your Position lesson and the immediate
+// defense must not let either player alternate buttons to bypass the limit.
+const hold = id => id === 'arena-defend' || id === 'protect-position';
+export function consecutiveAttempts(streak, moveId) {
+  if (!streak) return 0;
+  return streak.moveId === moveId || (hold(streak.moveId) && hold(moveId)) ? streak.count : 0;
+}
+
 export function repeatLimitReached(streak, moveId) {
-  return streak?.count >= repeatLimit && streak.moveId === moveId;
+  return consecutiveAttempts(streak, moveId) >= repeatLimit;
 }
 
 // Count either side's settled choices, regardless of who won the exchange.
 export function nextArenaStreak(streak, moveId) {
   if (repeatLimitReached(streak, moveId)) return streak;
-  return { moveId, count: streak && streak.moveId === moveId ? streak.count + 1 : 1 };
+  return { moveId, count: consecutiveAttempts(streak, moveId) + 1 };
 }

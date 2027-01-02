@@ -98,5 +98,6 @@ test('every lesson and fallback position action has a recording for every name a
       }
     }
   }
-  assert.equal(recordings.size, (names.length + 1) * moves.size);
+  assert.deepEqual(moveCall(exchange('Gus', true, 'arena-defend')), moveCall(exchange('Gus', true, 'protect-position')));
+  assert.equal(recordings.size, (names.length + 1) * (moves.size - 1), 'the two holds share their recording');
 });

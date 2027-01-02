@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { allMoves } from '../src/data/curriculum.js';
 import { createArenaState, getPositionForSide, resolveArenaOutcome } from '../src/arena/outcome.js';
-import { scoreMove, tieWinner } from '../src/arena/exchange.js';
+import { defenseDecision, scoreMove, tieWinner } from '../src/arena/exchange.js';
 import { nextArenaStreak } from '../src/arena/attempts.js';
 import { playerOptions } from '../src/arena/positionActions.js';
 import { isMoveUnlocked } from '../src/arena/unlocks.js';
@@ -77,8 +77,10 @@ export function resolveRound(game) {
       belt: rank(fighter).belt, settings: rules.outcome, submittedAt: elapsedMs });
   });
   const rates = scores.map(score => Math.round(score.total));
-  const winner = pickWinner(moves, scores, rates);
-  const attack = moves[winner];
+  const { mutualHold, forfeits, concededTo } = defenseDecision(moves, scores);
+  const successfulSide = mutualHold ? null : pickWinner(moves, scores, rates);
+  const winner = concededTo ?? successfulSide;
+  const attack = moves[successfulSide];
   const succeeded = attack && (!attack.isSubmission || scores[winner].total >= 52);
   const strikes = [...(state.strikes ?? [0, 0])];
   const knockdown = Boolean(start.position === 'standing' && attack?.category === 'strike' && ++strikes[winner] === 3);
@@ -95,7 +97,8 @@ export function resolveRound(game) {
   return {
     matchId: game.id, round, state: { arena: end, scores: totals, strikes, streaks, misses },
     result: { round, winner, moveId: succeeded ? attack.id : null, name: succeeded ? attack.name : null,
-      names: moves.map(move => move?.name ?? 'Time expired'), rates, start, end, knockdown },
+      names: moves.map(move => move?.name ?? 'Time expired'), rates, start, end, knockdown,
+      defenseLimit: forfeits.some(Boolean) },
     winner: victor, draw: victor === null && (round >= 10 || abandoned), void: abandoned,
   };
 }
@@ -144,6 +147,7 @@ function publicMatch(game, filter) {
       yourMove: result.names[side], opponentMove: result.names[other],
       yourRate: result.rates[side], opponentRate: result.rates[other],
       start: view(result.start, side), end: view(result.end, side), knockdown: result.knockdown,
+      defenseLimit: result.defenseLimit === true,
     },
   };
 }

@@ -5,7 +5,7 @@ import { getArenaPositionLabel as label } from '../arena/outcome.js';
 import '../game/arenaFlow.css';
 
 const phases = ['Starting position', 'Make your move', 'Gain control', 'Follow up or finish'];
-const universalHold = move => move.id === 'protect-position' && !move.lessonStarts && !move.arenaEndsByStart
+const universalHold = move => move.id === 'arena-defend' || move.id === 'protect-position' && !move.lessonStarts && !move.arenaEndsByStart
   && (!move.arenaEnd || move.arenaEnd === 'hold');
 
 // Join the actual edges of the buttons. Long technique names can wrap and

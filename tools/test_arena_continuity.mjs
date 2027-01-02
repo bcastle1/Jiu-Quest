@@ -42,6 +42,8 @@ async function run(mobile) {
     }));
   }, { ids, availability, difficulty: mobile ? 42 : 55 });
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
+  // Use the scripted active reply instead of the optional position hold.
+  await page.evaluate(() => { Math.random = () => 0.05; });
   const press = label => page.getByRole('button', { name: label, exact: true }).click();
   const choose = name => page.locator('.combat-moves button:enabled').filter({ has: page.getByText(name, { exact: true }) }).click();
   const prepare = () => press('Prepare Next Action');

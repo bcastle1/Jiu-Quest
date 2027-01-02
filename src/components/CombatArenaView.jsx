@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, BookOpen, Check, ChevronRight, Maximize2, Minimize2, Play, RotateCcw, Swords, Trophy, Volume2, VolumeX } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronRight, Maximize2, Minimize2, Play, RotateCcw, Shield, Swords, Trophy, Volume2, VolumeX } from "lucide-react";
 import { TechniqueStep } from './TechniqueText.js';
 import { arenaModes, arenaModeLabels, defaultArenaMode, defaultArenaSeconds } from '../arenaModes.js';
 import { previewArenaPoints } from '../arena/leaderboardPoints.js';
 import { opponentSlot } from '../arena/matchText.js';
-import { repeatLimitReached } from '../arena/attempts.js';
+import { consecutiveAttempts, repeatLimitReached } from '../arena/attempts.js';
+import { defendPosition } from '../arena/positionActions.js';
 import { studyPair } from '../unreal/studyCast.js';
 import { defaultLeaderboardWeights } from '../leaderboardWeights.js';
 import { beltLabels } from "../data/curriculum.js";
@@ -161,7 +162,8 @@ export default function CombatArenaView({
   const positionLabel = getArenaPositionLabel(combat);
   const fittingMoves = fittingRoutes.map(edge => edge.move);
   const defensiveSwitches = fittingMoves.filter(move => move.voluntary && move.category === 'defense');
-  const techniques = fittingMoves.filter(move => !defensiveSwitches.includes(move));
+  const techniques = fittingMoves.filter(move => move !== defendPosition && !defensiveSwitches.includes(move));
+  const defenseCount = consecutiveAttempts(combat.arenaStreak, defendPosition.id);
   function moveHint(move) {
     const edge = fittingRoutes.find(route => route.move === move);
     const ending = arenaEndFrom(move, edge.from);
@@ -663,6 +665,17 @@ export default function CombatArenaView({
                 ? "Train a technique for this position to continue."
                 : "Unlock a standing technique in Training to start a match."}</p>}
             </div>
+            {fittingMoves.includes(defendPosition) && (
+              <div className="combat-group">
+                <button type="button" className="arena-defend" data-category="defense" data-move-id={defendPosition.id}
+                  disabled={!canChoose} onClick={() => chooseCombatMove(defendPosition)}>
+                  <span><Shield size={16} aria-hidden="true" />{defendPosition.name}</span>
+                  {repeatLimitReached(combat.arenaStreak, defendPosition.id)
+                    ? <small className="arena-repeat-warning">3/3 in a row. Defend again and you lose this exchange. Choose another move to reset.</small>
+                    : <small>Immediate → Hold position on success · {defenseCount}/3 in a row</small>}
+                </button>
+              </div>
+            )}
             {defensiveSwitches.length > 0 && (
               <div className="combat-group">
                 <h3>Defensive position changes</h3>

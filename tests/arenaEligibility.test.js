@@ -4,7 +4,7 @@ import { allMoves, positionLabels } from '../src/data/curriculum.js';
 import { defaultAdminSettings as settings } from '../src/storage.js';
 import { scoreMove, scoreNpc } from '../src/arena/exchange.js';
 import { canExecuteArenaMove, createArenaState, getPositionForSide, resolveArenaOutcome } from '../src/arena/outcome.js';
-import { npcResponses, playerOptions } from '../src/arena/positionActions.js';
+import { defendPosition, npcResponses, playerOptions } from '../src/arena/positionActions.js';
 
 // Independent of move.starts so a misplaced curriculum entry fails the test.
 // Each row names the actor's role, the other athlete's role and the techniques
@@ -119,8 +119,8 @@ test('a counter is selectable only if the rival has access to the matching threa
     const threat = threatFor(id);
     assert.deepEqual(playerOptions(current, [counter], [counter, unrelated]), []);
     assert.deepEqual(playerOptions(current, [counter], [counter, threat]).map(move => move.id),
-      position === 'standing' ? [counter.id, 'arena-sit-guard'] : [counter.id]);
+      position === 'standing' ? [counter.id, 'arena-sit-guard', 'arena-defend'] : [counter.id, 'arena-defend']);
     assert.deepEqual(npcResponses(current, unrelated, [counter]), []);
-    assert.deepEqual(npcResponses(current, threat, [counter]), [counter]);
+    assert.deepEqual(npcResponses(current, threat, [counter]), [counter, defendPosition]);
   }
 });
