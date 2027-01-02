@@ -149,7 +149,40 @@ export function pack(root = REPO) {
   return release;
 }
 
-export function restore(root = REPO) {
+// A recognized manifest alone cannot prove the rest of an existing player is disposable.
+// Check the complete tree before filling in missing files from a previous interrupted run.
+function existingPlayer(output, byPath, releaseBuild) {
+  const existing = new Set();
+  const info = fs.lstatSync(output, { throwIfNoEntry: false });
+  if (!info) return existing;
+  if (!info.isDirectory()) fail('Unsafe Unity output directory.');
+  const inspect = dir => {
+    for (const base of fs.readdirSync(path.join(output, dir))) {
+      const name = dir ? dir + '/' + base : base;
+      const file = path.join(output, name);
+      const stat = fs.lstatSync(file);
+      if (stat.isDirectory() && ['Build', 'StreamingAssets', 'StreamingAssets/Bjj'].includes(name)) {
+        inspect(name);
+        continue;
+      }
+      if (!stat.isFile() || stat.nlink !== 1) fail('Unsafe Unity output entry: ' + name);
+      if (name === 'build-sha256.txt' && !releaseBuild) {
+        // A standalone native pack can include its original hash list. Keep it in place.
+        const lines = fs.readFileSync(file, 'utf8').trimEnd().split(/\r?\n/).sort();
+        const expected = [...byPath].map(([key, bytes]) => digest(bytes) + '  ' + key).sort();
+        if (JSON.stringify(lines) !== JSON.stringify(expected)) fail('Preserved different Unity checksum list.');
+      } else if (!byPath.has(name) || stat.size !== byPath.get(name).length ||
+                 !fs.readFileSync(file).equals(byPath.get(name))) {
+        fail('Preserved unpublished or unexpected Unity output. Use a fresh checkout or move this file: ' + file);
+      }
+      existing.add(name);
+    }
+  };
+  inspect('');
+  return existing;
+}
+
+export function restore(root = REPO, { createdFiles } = {}) {
   const release = json(path.join(root, 'releases/unity/release.json'));
   if (release.format !== 1 || release.player !== 'player.bundle.gz') fail('Unknown release descriptor.');
   const archive = fs.readFileSync(path.join(root, 'releases/unity/player.bundle.gz'));
@@ -166,19 +199,31 @@ export function restore(root = REPO) {
     byPath.set(`StreamingAssets/Bjj/${clip.path}`, content);
   }
   const output = path.join(root, 'public/unity');
-  // Replace only this repo's generated player directory, after all validation.
-  // Leaving old hashed builds here would silently ship stale player contents.
-  if (fs.lstatSync(path.join(root, 'public')).isSymbolicLink()) fail('Public output cannot be a symlink.');
-  if (fs.existsSync(output)) {
-    if (fs.lstatSync(output).isSymbolicLink() || !fs.existsSync(path.join(output, 'build-manifest.json'))) fail('Refusing to replace an unrecognized player output directory.');
-    if (path.resolve(output) !== path.resolve(root, 'public', 'unity')) fail('Player output escaped the repository.');
-    fs.rmSync(output, { recursive: true });
-  }
+  if (!fs.lstatSync(path.join(root, 'public')).isDirectory()) fail('Public output cannot be a symlink.');
+  const existing = existingPlayer(output, byPath, !!createdFiles);
   prepareOutputDirectory(output);
   for (const [name, bytes] of byPath) {
+    if (existing.has(name)) continue;
     const file = path.join(output, name);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, bytes);
+    let dir = output;
+    for (const part of ['', ...name.split('/').slice(0, -1)]) {
+      dir = path.join(dir, part);
+      if (!fs.lstatSync(dir, { throwIfNoEntry: false })) fs.mkdirSync(dir);
+      if (!fs.lstatSync(dir).isDirectory()) fail('Unsafe Unity output directory: ' + dir);
+    }
+    const fd = fs.openSync(file, 'wx');
+    let identity;
+    try {
+      fs.writeFileSync(fd, bytes);
+      identity = fs.fstatSync(fd, { bigint: true });
+    } finally { fs.closeSync(fd); }
+    const current = fs.lstatSync(file, { bigint: true });
+    if (!current.isFile() || current.nlink !== 1n || current.dev !== identity.dev ||
+        current.ino !== identity.ino || current.size !== BigInt(bytes.length)) fail('Unity output changed during restore.');
+    if (createdFiles && !existing.size) {
+      createdFiles.push({ path: name, size: bytes.length, sha256: digest(bytes),
+        dev: String(current.dev), ino: String(current.ino), mtimeNs: String(current.mtimeNs) });
+    }
   }
   return { files: byPath.size, playerBytes: release.bytes, sourceFingerprint: source.fingerprint, moves: manifest.supportedMoves.length };
 }

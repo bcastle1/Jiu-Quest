@@ -189,6 +189,30 @@ def install(pairs):
         write(candidate, data)
         staged.append((candidate, target))
     storage.install_staged(job, checkout, staged)
+    for source, target in pairs:
+        if isinstance(source, _VerifiedPin) and target == pin_path:
+            source.finish(checkout)
+
+
+class _VerifiedPin(bytes):
+    """Carry temporary verification copies through install, even for separate legacy pin calls."""
+
+    def finish(self, checkout):
+        if not self.copies:
+            return
+        commit = storage.github_main()
+        if not commit:
+            return
+        for path, relative, info, expected in self.copies:
+            try:
+                storage.checked_dir(path.parent)
+                target = checkout / relative
+                storage.checked_dir(target.parent)
+                if (storage.published_digest(commit, storage.ROOT / relative) == expected
+                        and storage.digest(target) == expected):
+                    storage._retire_verified_copy(path, expected, info)
+            except (OSError, ValueError):
+                continue
 
 
 def pins(repo, pairs):
@@ -196,17 +220,23 @@ def pins(repo, pairs):
     repo = Path(repo).absolute()
     pending = {Path(target).absolute(): data for data, target in pairs}
     view = repo
+    copies = []
     media = Path("public/assets/unreal-studies")
     mounted = [media / f"straight-armlock-mount-{side}.{ext}"
                for side in ("fighter", "opponent") for ext in ("mp4", "webp")]
     if any(repo / name in pending for name in mounted):
         view = storage.create_job()
         for name in mounted:
-            write(view / name, _bytes(pending.get(repo / name, repo / name)))
+            path = view / name
+            write(path, _bytes(pending.get(repo / name, repo / name)))
+            copies.append((path, name, storage.regular(path), storage.digest(path)))
     script = ("import { mountedStudyRows } from './tools/publish_straight_arm_lock_film.mjs';"
               "process.stdout.write(JSON.stringify(mountedStudyRows(process.argv[1]), null, 2) + '\\n')")
-    return subprocess.run(["node", "--input-type=module", "-e", script, str(view)],
-                          cwd=storage.ROOT, check=True, stdout=subprocess.PIPE, timeout=120).stdout
+    result = subprocess.run(["node", "--input-type=module", "-e", script, str(view)],
+                            cwd=storage.ROOT, check=True, stdout=subprocess.PIPE, timeout=120)
+    pin_data = _VerifiedPin(result.stdout)
+    pin_data.copies = copies
+    return pin_data
 
 
 def pin(repo):

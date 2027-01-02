@@ -5,7 +5,7 @@
     "Description": "Local armbar playback and browser performance study.",
     "PreBuildSteps": {
         "Win64": [
-            "if exist \"$(ProjectDir)\\..\\..\\tools\\prepare_output_storage.ps1\" \"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NonInteractive -NoProfile -ExecutionPolicy RemoteSigned -File \"$(ProjectDir)\\..\\..\\tools\\prepare_output_storage.ps1\" -Mode Armbar || echo JiuQuest compression unavailable"
+            "if exist \"$(ProjectDir)\\..\\..\\tools\\prepare_output_storage.ps1\" \"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NonInteractive -NoProfile -ExecutionPolicy RemoteSigned -File \"$(ProjectDir)\\..\\..\\tools\\prepare_output_storage.ps1\" -Mode Armbar -BuildTarget $(TargetName) -Platform $(TargetPlatform) -Configuration $(TargetConfiguration) -EnginePython \"$(EngineDir)\\Binaries\\ThirdParty\\Python3\\3.13\\Win64\\python.exe\" || echo JiuQuest compression unavailable"
         ]
     },
     "Modules": [

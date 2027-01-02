@@ -115,6 +115,23 @@ class RenderStorageTests(unittest.TestCase):
         for path in private:
             self.assertEqual(path.read_bytes(), b"saved")
 
+    def test_only_recognized_github_publication_duplicates_can_be_retired(self):
+        self.published.return_value = sha(b"published")
+        pairs = []
+        for relative in ("src/unreal/mountedStudy.json", "public/assets/study-cast/part-012345abcdef.gz.bin",
+                         "src/unreal/positionStills.data.js", "public/assets/unreal-positions/standing/lead-belt.webp",
+                         "src/unreal/private.json", "public/assets/study-cast/private.gz.bin",
+                         "public/assets/unreal-positions/standing/draft.webp"):
+            copy, original = self.stage / relative, storage.ROOT / relative
+            for path in (copy, original):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"published")
+            pairs.append((copy, original))
+        with patch.object(storage, "_retire_verified_copy", return_value=False) as remove:
+            storage.install_staged(self.job, storage.ROOT, pairs)
+        self.assertEqual([call.args[0] for call in remove.call_args_list], [p[0] for p in pairs[:4]])
+        self.assertTrue(all(original.read_bytes() == b"published" for _, original in pairs))
+
     def test_offline_identical_copies_stay_and_new_mask_is_installed(self):
         dest = self.dest.parent / "clip-face-tracks"
         dest.mkdir()

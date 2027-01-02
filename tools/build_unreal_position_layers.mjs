@@ -39,7 +39,8 @@
 //                    Pillow hands the same RGB to libwebp with quality and method=6. The bytes
 //                    depend on the libwebp release, so they are not expected to equal Pillow's.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { publishPositionLayers } from './output_storage.mjs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -404,8 +405,9 @@ async function main() {
   const listed = {};
   for (const entry of manifest) (listed[entry.position] ??= {})[entry.pass] = entry;
 
-  const stills = [], report = {};
+  const stills = [], report = {}, outputs = new Map();
   for (const [position, settings] of Object.entries(POSITIONS)) {
+    if (!/^[a-zA-Z0-9_-]+$/.test(position)) fail('Unsafe position folder');
     const entries = listed[position];
     if (!entries || JSON.stringify(Object.keys(entries).sort()) !== JSON.stringify([...PASSES].sort())) fail(`${position}: positions.json must list exactly ${PASSES.join(', ')}`);
     const renders = {}, sources = {};
@@ -547,10 +549,6 @@ async function main() {
     }
 
     const folder = join(publicFolder, position);
-    mkdirSync(folder, { recursive: true });
-    for (const stale of readdirSync(folder)) {
-      if (/^(base|(lead|other)-(gi|jacket|pants|belt))\.webp$/.test(stale)) unlinkSync(join(folder, stale));
-    }
     const files = {}, urls = {};
     for (const [name, pixels] of Object.entries(layers)) {
       const fileName = `${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}.webp`;
@@ -574,7 +572,7 @@ async function main() {
         }
       }
       const data = await sharp(Buffer.from(resized), { raw: { width: settings.size[0], height: settings.size[1], channels: 3 } }).webp({ quality: name === 'base' ? 90 : quality, effort: 6 }).toBuffer();
-      writeFileSync(join(folder, fileName), data);
+      outputs.set(join(folder, fileName), data);
       files[name] = { bytes: data.length, sha256: sha256(data) };
       urls[name] = `/assets/unreal-positions/${position}/${fileName}`;
     }
@@ -611,7 +609,8 @@ async function main() {
     + '  sources: Object.freeze(still.sources),\n'
     + '})));\n';
   // Python's write_text on Windows writes CRLF line ends; so does this.
-  writeFileSync(modulePath, text.replace(/\n/g, '\r\n'), 'utf8');
+  outputs.set(modulePath, Buffer.from(text.replace(/\n/g, '\r\n')));
+  publishPositionLayers(ROOT, outputs);
   console.log(JSON.stringify(report, null, 2));
 }
 

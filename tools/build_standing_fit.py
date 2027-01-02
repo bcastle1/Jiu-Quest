@@ -193,14 +193,14 @@ def bilinear(pixels, x, y):
     return (1-fy)*top + fy*bottom
 
 
-def feminine_plates(role, record, output):
+def feminine_plates(role, record, output, intermediate):
     poses = json.loads((ROOT / 'tools/feminine_standing_landmarks.json').read_text())
     faces = json.loads((ROOT / 'src/unreal/feminineBodyFaces.json').read_text())
     x, y, w, h = record['box']
     yy, xx = np.mgrid[:h, :w].astype(np.float64)
     sx, sy, gain = feminine_lookup(poses[role], xx+x, yy+y)
     def fit_atlas(atlas, layers):
-        source = np.array(Image.open(output/atlas).convert('RGB'))
+        source = intermediate[atlas] if atlas in intermediate else np.array(Image.open(output/atlas).convert('RGB'))
         fitted = []
         for i, file in enumerate(layers):
             full = np.array(Image.open(STANDING/file).convert('RGB'))
@@ -218,8 +218,6 @@ def feminine_plates(role, record, output):
             folder = Path(kind)/face
             jacket = folder/f'{role}-jacket.webp'
             fit_atlas(jacket, [folder/f'{role}-base.webp', jacket])
-            # This preset uses its fitted body in every saved look.
-            (output/jacket).unlink()
 
     # The face and scalp are fixed by the body fit. Sample the same displacement
     # on the ends of the transferable long groom that reach the fitted shoulder.
@@ -280,6 +278,7 @@ def build(before, after, matte_root, output, eye_index, proof_path):
     fit = json.loads((ROOT / 'src/unreal/standingFit.json').read_text())
     pins = json.loads((ROOT / 'src/unreal/athletePresetStanding.pins.json').read_text())
     eyes = json.loads((ROOT / 'tools/standing_eye_centers.json').read_text())
+    fitted_faces = json.loads((ROOT / 'src/unreal/feminineBodyFaces.json').read_text())
     atlases = {}
     cv2.setNumThreads(1)
     for role, record in fit.items():
@@ -299,6 +298,8 @@ def build(before, after, matte_root, output, eye_index, proof_path):
             wardrobe.append(np.clip(np.rint(source + edge*(native-source)), 0, 255).astype(np.uint8))
         output.mkdir(exist_ok=True, parents=True)
         Image.fromarray(np.concatenate(wardrobe)).save(output / f'{role}-waist.webp', lossless=True, method=4)
+        # These plates only feed the final fitted jackets. Keep the lossless pixels in memory.
+        intermediate = {}
         for base_file, jacket_file, hair_file in variations(role, matte_root, pins):
             hair = gray(hair_file, box) if hair_file else np.zeros((h, w), np.float32)
             # Long native hair remains in its original depth order at the nape.
@@ -337,7 +338,9 @@ def build(before, after, matte_root, output, eye_index, proof_path):
                 # Recompose her captured hair over the fitted hairless plates.
                 # Only her long rear strands need a second contact motion.
                 bald_dir = Path('hair-bases/celeste')
-                bald = np.asarray(Image.open(output / bald_dir / jacket_file.name).convert('RGB'), dtype=np.float32)
+                atlas = bald_dir / jacket_file.name
+                bald = (intermediate[atlas].astype(np.float32) if atlas in intermediate
+                        else np.asarray(Image.open(output / atlas).convert('RGB'), dtype=np.float32))
                 alpha = hair[..., None]
                 bent_alpha = sample(warp(hair, rigid), contact_x-x, contact_y-y)[..., None]
                 for i, (source, filename) in enumerate([(src_base, base_file.name), (src_jacket, jacket_file.name)]):
@@ -346,13 +349,16 @@ def build(before, after, matte_root, output, eye_index, proof_path):
                     bent = sample(warp(foreground, rigid), contact_x-x, contact_y-y)
                     composite = bald[i*h:(i+1)*h]*(1-bent_alpha) + bent
                     result[i] = np.clip(np.rint(composite), 0, 255).astype(np.uint8)
+            if jacket_file.parts[0] in ('presets', 'hair-bases') and jacket_file.parent.name in fitted_faces:
+                intermediate[jacket_file] = np.concatenate(result, axis=0)
+                continue
             destination = output / jacket_file
             destination.parent.mkdir(parents=True, exist_ok=True)
             # Lossless patches keep native hair, beards and small eye details.
             Image.fromarray(np.concatenate(result, axis=0)).save(destination, lossless=True, method=4)
         atlases[role] = legacy_eyes(role, record, eyes, warp, output)
         draped_sprites(role, record, output)
-        feminine_plates(role, record, output)
+        feminine_plates(role, record, output, intermediate)
     eye_index.write_text(json.dumps(atlases, indent=2) + '\n', encoding='utf-8')
     # Pins the complete release to the camera frames, including the small
     # legacy eye atlases. File names are relative to the standing patch folder.

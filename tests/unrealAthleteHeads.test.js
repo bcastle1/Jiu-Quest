@@ -861,12 +861,10 @@ test('the build tool stops before it reads or writes anything when a flag has no
   assert.equal(trialWithoutModule.status, 1);
   assert.match(trialWithoutModule.stderr, /--public needs --module too/);
   const source = repoFile('tools/build_unreal_athlete_heads.mjs').toString('utf8');
-  // Nothing published is touched until every picture is built: pictures go to a folder beside the published one,
-  // and the only removal of a published folder is the exchange at the end.
-  assert.match(source, /const target = join\(publicDir, building\(folder\), name\);/);
-  assert.equal(source.match(/rmSync\(/g).length, 2, 'the unfinished folders, and the exchange at the end');
-  assert.ok(source.indexOf('const standingVariants = variantsOf(\'standing\');') < source.indexOf('discardUnfinished = () => { for (const scene of'), 'both lists are read before anything is written');
-  assert.ok(source.indexOf('rmSync(target, { recursive: true, force: true });') > source.indexOf('// ---- the data module ----'), 'the exchange comes after every picture');
+  assert.match(source, /const target = join\(stage.root, folder, name\);/);
+  assert.doesNotMatch(source, /\brmSync\(/);
+  assert.ok(source.indexOf('const standingVariants = variantsOf(\'standing\');') < source.indexOf('const stage = createHeadStage('), 'both lists precede staging');
+  assert.ok(source.indexOf('stage.publish(moduleText, pinsText);') > source.indexOf('const pinsText ='), 'publish only after both modules are ready');
 });
 
 test('a head picture leaves out only faint light at the edge of its box, and a head that reaches the edge still stops the tool', () => {

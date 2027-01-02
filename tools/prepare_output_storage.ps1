@@ -3,6 +3,10 @@
 param(
     [Parameter(Mandatory)][ValidateSet('Output','Armbar','Characters','Unity','Workspace')][string]$Mode,
     [string[]]$Directory = @(),
+    [string]$BuildTarget,
+    [string]$Platform,
+    [string]$Configuration,
+    [string]$EnginePython,
     [switch]$ExistingOnly,
     [switch]$Report
 )
@@ -152,4 +156,25 @@ namespace JiuQuest {
     elseif ($storage.Skipped) { Write-Warning "JiuQuest skipped compression on $($storage.Skipped) folders. Files are preserved." }
 } catch {
     Write-Warning 'JiuQuest could not enable NTFS compression. The build can continue with uncompressed files.'
+}
+
+# Native Build.bat launches this step from the active UnrealBuildTool process.
+# A full web package uses one outer check after cooking and staging instead.
+if ($Mode -eq 'Armbar' -and $BuildTarget -and !$env:JQ_PACKAGE_IN_PROGRESS) {
+    try {
+        $helper = Join-Path $repo 'unreal\ArmbarWeb\Tools\native_cleanup.py'
+        if (!(Test-Path -LiteralPath $helper -PathType Leaf) -or
+            !(Test-Path -LiteralPath $EnginePython -PathType Leaf)) { return }
+        $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$PID"
+        for ($i = 0; $i -lt 6 -and $owner.ParentProcessId; $i++) {
+            $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($owner.ParentProcessId)"
+            if ($owner.Name -eq 'UnrealBuildTool.exe' -or
+                ($owner.Name -eq 'dotnet.exe' -and $owner.CommandLine -match 'UnrealBuildTool\.dll')) {
+                & $EnginePython -I -B $helper observe $owner.ProcessId $BuildTarget $Platform $Configuration
+                break
+            }
+        }
+    } catch {
+        Write-Warning 'Could not verify the Unreal build owner. Keeping compiler files.'
+    }
 }

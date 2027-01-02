@@ -80,17 +80,29 @@ For an older standalone project, pass its absolute dedicated render or build fol
 
 The helper marks directories, including existing generated subdirectories. It skips junctions and leaves existing files unchanged. Moving a file on the same volume can preserve its original compression setting. Already encoded media may save little space. If NTFS compression is unavailable, allow room for uncompressed output. Compression does not publish files or prove that they are backed up.
 
-The two Python tools print the private `Local/Render-*` folder for each run. After all outputs succeed, they compare the previous films, posters or masks with the exact paths on the live GitHub `bcastle1/Jiu-Quest` main branch. They use the locally available Git objects for that commit. They remove only matching MP4, WebP and PNG copies from this run after rechecking SHA-256 under an exclusive Windows file handle. No upload, commit or push happens during rendering.
+The two Python tools print the private `Local/Render-*` folder for each run. After all outputs succeed, they compare the previous films, posters or masks with the exact paths on the live GitHub `bcastle1/Jiu-Quest` main branch. They use the locally available Git objects for that commit. They can remove matching MP4, WebP and PNG copies from this run after rechecking SHA-256 under an exclusive Windows file handle. The same check applies to staged copies of the mounted study index and hash-named study assets. No upload, commit or push happens during rendering.
 
 If GitHub is unreachable, the commit is missing locally or an existing asset has unpublished changes, the tools keep the copies. When a replacement would overwrite an unverified file, the batch stops with the new outputs in `Staged`. Review them there. A failed install can also leave backups in `Previous`.
 
 Raw BGRA frames, private MKVs, geometry, logs and prior jobs stay local. A published movie does not preserve the original frames. The cleanup never scans old folders or expires files by age. Use `render_studies.py --resume` to reuse complete captures. Move incomplete or mismatched takes to separate private storage before retrying.
 
+The mask and shaved-film renderers can also discard exact input copies in the new, one-use project after successful processing. They compare playback against the decompressed, hash-pinned assets on GitHub. They keep altered parts, reusable projects and every raw capture.
+
+The standing builders keep intermediate fitted plates in memory and skip writing identical preset images. The head and position builders preserve prior versions when publishing. Look for the recovery folder printed by the Node tools or the private render folder printed by the Python position builder. They leave unrelated layers and unfinished jobs alone.
+
+### Automatic build cleanup on Windows
+
+- Unreal 5.9 starts a temporary helper in the ArmbarWeb prebuild step. It waits for UnrealBuildTool to exit successfully. The web packaging script waits for the outer build to complete. Both check project source, configuration and project descriptor against the same GitHub main commit before and after the build. Look for the result in `Local/BuildCleanup-*.log`.
+- Only new precompiled headers and object files for the Win64 Development editor and Wasm Shipping game qualify. They need a fresh target receipt, the expected build products, compiler signatures and a matching compiler response file. Files already present when the build started stay in place. Removing this scratch saves space and can make the next compile slower. Overlapping builds cancel cleanup.
+- The Unity preview script protects existing staged clips before launching the editor. After a verified WebGL build, it can remove newly staged copies that match both the authored clip and GitHub. Unity metadata, Library and finished builds stay in place.
+- A release build checks the restored player against the approved bundle, clips and finished site. It can remove the copies it restored to `public/unity`. Vite saves any previous Windows site under `tmp/previous-vite-*/dist` and only removes files that match the new site and GitHub. Check this directory for changed files or for the previous site if a build fails.
+- Cleanup skips uncertain files, including locked files, links, additional NTFS streams and files that change before removal. It needs Git, Windows and Python 3.11 or newer. No automated cleanup publishes local work.
+
 ### Standalone rendering jobs
 
 Older film, grip and mask launchers use `Tools/standalone_guard.py` in the maintained editor checkout. Keep that checkout and its editor build available. A missing guard stops the launcher. Older study projects that run independently carry the same `render_storage.py` beside their renderer. Existing project-specific motion, wardrobe and editor checks still apply.
 
-Use a new job folder for new work. The legacy raw cleanup switches now request lossless compression and retain the original captures. Retaining both passes can require substantially more disk space than the encoded movies. For a mixed publication, every changed destination must match the corresponding file on GitHub main before the first replacement. Old projects with divergent assets stop and print the private staging folder. Review those outputs before proceeding. Only verified movie, poster and mask copies are eligible for automatic removal.
+Use a new job folder for new work. The legacy raw cleanup switches now request lossless compression and retain the original captures. Retaining both passes can require substantially more disk space than the encoded movies. For a mixed publication, every changed destination must match the corresponding file on GitHub main before the first replacement. Old projects with divergent assets stop and print the private staging folder. Review those outputs before proceeding. Verified copies in the temporary mounted-study check can also be removed once installation succeeds.
 
 The [standalone script archive](https://github.com/bcastle1/Jiu-Quest/tree/archive/jq-standalone-20270101) stores portable source snapshots with SHA-256 inventories. Earlier revisions are for recovery only. Never run an older revision as a cleanup tool.
 

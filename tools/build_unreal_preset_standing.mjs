@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { fitStandingPresetCollar, loadStandingCollarPhotograph } from './fit_standing_preset_collar.mjs';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -249,7 +249,11 @@ function compareRender(black, white, jacket, pants) {
   };
 }
 
-async function buildImages(id, role, dark, light, staging, clean) {
+async function writeImages(directory, images) {
+  for (const [name, bytes] of images) await writeFile(join(directory, name), bytes, { flag: 'wx' });
+}
+
+async function buildImages(id, role, dark, light, images, clean) {
   let bakedBase = dark.pixels;
   let bakedJacket = roleJacket(dark.pixels, light.pixels, role);
   let collar;
@@ -323,9 +327,8 @@ async function buildImages(id, role, dark, light, staging, clean) {
     .resize(260, 270, { fit: 'cover' })
     .png()
     .toBuffer();
-  await Promise.all(
-    ['base', 'jacket'].map((kind, i) => writeFile(join(staging, role + '-' + kind + '.webp'), encoded[i]))
-  );
+  images.set(role + '-base.webp', encoded[0]);
+  images.set(role + '-jacket.webp', encoded[1]);
   await writeFile(join(qa, id + '-' + role + '.png'), preview);
   return {
     collar,
@@ -387,7 +390,9 @@ if (calibration) {
         };
       })
     );
-    const evidence = await buildImages('dean-reference', role, ...passes, checkDir);
+    const images = new Map();
+    const evidence = await buildImages('dean-reference', role, ...passes, images);
+    await writeImages(checkDir, images);
     console.log('Native Dean calibration ' + role + ' ' + JSON.stringify(evidence.quality));
   }
 }
@@ -436,7 +441,8 @@ for (const folder of args.map((arg) => resolve(arg))) {
       for (const pass of passes) assert.deepEqual(pass.slots, expected, 'Incorrect bound scalp material for ' + id);
     }
     const destination = join(root, id);
-    const staged = await mkdtemp(join(root, '.' + id + '-'));
+    const images = new Map();
+    let staged;
     const record = { face: id, preset: donor.nativePreset, run: basename(folder), roles: {} };
     try {
       for (const role of Object.keys(roles)) {
@@ -454,26 +460,34 @@ for (const folder of args.map((arg) => resolve(arg))) {
             ['black', 'white'].map((color) => loadPass(folder, result, report, id, role, color, true))
           );
         }
-        record.roles[role] = await buildImages(id, role, ...passes, staged, clean);
+        record.roles[role] = await buildImages(id, role, ...passes, images, clean);
       }
-      const exists = await stat(destination).catch((error) => {
+      const exists = await lstat(destination).catch((error) => {
         if (error.code === 'ENOENT') return null;
         throw error;
       });
       if (exists) {
-        for (const role of Object.keys(roles)) {
-          for (const kind of ['base', 'jacket']) {
-            const existing = await readFile(join(destination, role + '-' + kind + '.webp'));
-            assert.equal(sha(existing), record.roles[role][kind], 'A different face set already exists for ' + id);
-          }
+        assert.ok(exists.isDirectory(), 'Expected a regular preset folder');
+        for (const [name, bytes] of images) {
+          const file = join(destination, name);
+          assert.ok((await lstat(file)).isFile(), 'Expected a regular preset image');
+          assert.ok((await readFile(file)).equals(bytes), 'A different face set already exists for ' + id);
         }
       } else {
+        staged = await mkdtemp(join(root, '.' + id + '-'));
+        await writeImages(staged, images);
         await rename(staged, destination);
       }
-      await writeFile(join(qa, id + '.json'), JSON.stringify(record, null, 2) + '\n');
-      console.log(JSON.stringify(record));
-    } finally {
-      await rm(staged, { recursive: true, force: true });
+    } catch (error) {
+      // Retain completed images even if a later pass fails or the destination differs.
+      if (images.size && !staged) {
+        staged = await mkdtemp(join(root, '.' + id + '-'));
+        await writeImages(staged, images);
+      }
+      if (staged) console.warn('Review retained preset files in', staged);
+      throw error;
     }
+    await writeFile(join(qa, id + '.json'), JSON.stringify(record, null, 2) + '\n');
+    console.log(JSON.stringify(record));
   }
 }

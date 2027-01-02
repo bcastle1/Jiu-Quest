@@ -52,9 +52,8 @@
 // Receipt consistency does not verify the complete native catalog, the protected
 // hem proof, or visual acceptance; those remain separate integration gates.
 //
-// Nothing published is touched until every picture is built: the tool writes
-// into a folder beside each published one and exchanges the two at the end, so
-// a run that stops leaves the published pictures and both modules as they were.
+// Pictures and both modules are built outside the served tree. Each job has
+// its own folder. Interrupted work and previous versions stay there for review.
 //
 // The gi layers stay the published ones. They are added on top of a base in the
 // browser (see src/unreal/athlete.js), so a base must show the black gi exactly
@@ -66,7 +65,8 @@
 // sharp is not a dependency of this project: the tool loads the copy pnpm keeps
 // in node_modules for the build tools, or a sharp that Node can resolve.
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { ensureOutputDir, publishStaged } from './output_storage.mjs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,9 +79,35 @@ import { fitDeanStandingCollar } from './fit_dean_standing_collar.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-// Once the tool has begun to write, this removes what a stopped run has written so far.
-let discardUnfinished = () => {};
-const fail = (message) => { console.error(`build_unreal_athlete_heads: ${message}`); discardUnfinished(); process.exit(1); };
+const fail = (message) => { console.error(`build_unreal_athlete_heads: ${message}`); process.exit(1); };
+
+export function createHeadStage(publicDir, moduleFile) {
+  const parent = publicDir === join(ROOT, 'public') ? join(ROOT, 'tmp') : dirname(publicDir);
+  ensureOutputDir(parent);
+  const root = mkdtempSync(join(parent, 'athlete-heads-'));
+  const previous = join(root, 'previous');
+  const folders = Object.values(SCENES).map(scene => scene.folder);
+  function publish(moduleText, pinsText) {
+    const entries = [...folders.map(folder => [folder, join(publicDir, folder), true]),
+      ['heads.data.js', moduleFile], ['heads.pins.js', moduleFile.replace(/\.data\.js$/, '.pins.js')]];
+    writeFileSync(join(root, 'heads.data.js'), moduleText, { flag: 'wx' });
+    writeFileSync(join(root, 'heads.pins.js'), pinsText, { flag: 'wx' });
+    mkdirSync(previous);
+    for (const [name, target, folder] of entries) {
+      ensureOutputDir(dirname(target));
+      const old = lstatSync(target, { throwIfNoEntry: false });
+      const fresh = lstatSync(join(root, name));
+      if ([old, fresh].some(info => info && !(folder ? info.isDirectory() : info.isFile() && info.nlink === 1))) {
+        throw new Error('Unsafe head output: ' + target);
+      }
+      ensureOutputDir(dirname(join(previous, name)));
+    }
+    publishStaged(entries.map(([name, file]) => ({
+      file, previous: join(previous, name), fresh: join(root, name),
+    })));
+  }
+  return { root, previous, publish };
+}
 
 export function loadSharp() {
   try { return require('sharp'); } catch { /* not resolvable by name: use pnpm's copy */ }
@@ -382,16 +408,12 @@ async function jacketWith(publishedUrl, piece, [left, top, width, height]) {
 // from the base, with a soft edge, and faint parts at the edge of its box left out. Null when nothing differs.
 
 // ---- output ----
-// Nothing published is touched until every picture is built. The tool writes into a folder beside each published
-// one and exchanges the two at the end, so a run that stops (a pack it refuses, a render that does not fit) leaves
-// the published pictures and both modules exactly as they were.
-const building = (folder) => `${folder}.building`;
 const written = [];
 async function publish(folder, name, pipeline, options) {
   const data = await pipeline.webp({ effort: 6, ...options }).toBuffer();
-  const target = join(publicDir, building(folder), name);
+  const target = join(stage.root, folder, name);
   mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, data);
+  writeFileSync(target, data, { flag: 'wx' });
   written.push(`${folder}/${name}`);
   return { url: `/${folder}/${name}`, bytes: data.length, sha256: sha256(data) };
 }
@@ -400,8 +422,9 @@ const rgba = (image) => sharp(image.data, { raw: { width: image.width, height: i
 const fileKey = (key) => key.replaceAll('/', '-');
 async function debug(name, image, channels = 3) {
   if (!debugDir) return;
-  mkdirSync(debugDir, { recursive: true });
-  await sharp(image.data, { raw: { width: image.width, height: image.height, channels } }).png().toFile(join(debugDir, name));
+  ensureOutputDir(resolve(debugDir));
+  const data = await sharp(image.data, { raw: { width: image.width, height: image.height, channels } }).png().toBuffer();
+  writeFileSync(join(debugDir, name), data, { flag: 'wx' });
 }
 
 // ---- the plan: which render is which ----
@@ -455,8 +478,9 @@ function noteLeftOut(scene, name, picture) {
 const frontVariants = variantsOf('front');
 const standingVariants = variantsOf('standing');
 
-discardUnfinished = () => { for (const scene of Object.values(SCENES)) rmSync(join(publicDir, building(scene.folder)), { recursive: true, force: true }); };
-discardUnfinished();   // what an earlier run that stopped may have left
+const stage = createHeadStage(publicDir, moduleFile);
+console.error('Head build and recovery folder: ' + stage.root);
+report.paths.previous = stage.previous;
 
 // ---- the Fighter Creator athlete ----
 const front = SCENES.front;
@@ -533,7 +557,7 @@ function publishCollarEdits(folder, edits, groups) {
 }
 const collarPatch = isAthleticV2 && readFileSync(join(ROOT, 'tools/assets/dean-gi-collar.png'));
 if (collarPatch) {
-  const folder = join(publicDir, building(front.folder));
+  const folder = join(stage.root, front.folder);
   const edits = await fitDeanFrontCollar(sharp, front, collarPatch, readdirSync(folder), name => readFileSync(join(folder, name)));
   publishCollarEdits(folder, edits, [frontData.bases, frontData.jackets, frontData.heads, frontData.thumbs]);
 }
@@ -592,7 +616,7 @@ const standingData = { lead: { headBox: standing.headBoxes.lead, bases: {}, jack
 }
 
 if (isAthleticV2) {
-  const folder = join(publicDir, building(standing.folder));
+  const folder = join(stage.root, standing.folder);
   for (const role of ['lead', 'other']) {
     const edits = await fitDeanStandingCollar(sharp, role, readdirSync(folder),
       name => readFileSync(join(folder, name)),
@@ -640,17 +664,6 @@ const moduleText = `// Written by tools/build_unreal_athlete_heads.mjs from Unre
 // src/unreal/athleteHeads.js names each picture; athleteHeads.pins.js pins every file.
 export default ${literal(data)};
 `;
-// Every picture is built. Exchange each published folder for the one just written, then write the two modules
-// that describe them. (A copy, not a rename: a dev server watching the public folder can hold a folder open.)
-for (const scene of Object.values(SCENES)) {
-  const target = join(publicDir, scene.folder);
-  rmSync(target, { recursive: true, force: true });
-  cpSync(join(publicDir, building(scene.folder)), target, { recursive: true });
-}
-discardUnfinished();
-discardUnfinished = () => {};
-mkdirSync(dirname(moduleFile), { recursive: true });
-writeFileSync(moduleFile, moduleText);
 // Every published file with its size and SHA-256, and the hashes of the renders they were made from.
 // Read by the tests, never by the page: hundreds of hashes would only make the page's script larger.
 const pinned = {};
@@ -665,7 +678,7 @@ const pinsText = `// Written by tools/build_unreal_athlete_heads.mjs from Unreal
 // still the published ones. The page never imports this module.
 export default ${literal({ layers: layersRead, files: pinned, sources })};
 `;
-writeFileSync(moduleFile.replace(/\.data\.js$/, '.pins.js'), pinsText);
+stage.publish(moduleText, pinsText);
 
 const bytes = (rows) => Object.values(rows).reduce((sum, row) => sum + row.bytes, 0);
 report.files = written.length;
