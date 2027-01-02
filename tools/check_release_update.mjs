@@ -158,7 +158,6 @@ async function check(engine, options, device) {
           await new Promise(resolve => setTimeout(resolve, 200));
           return route.fulfill({ headers, json: published });
         }
-        if (url.pathname === '/api/settings-events') return route.fulfill({ status: 204, headers });
         errors.push('Unexpected API call ' + request.method() + ' ' + url.pathname);
         return route.abort();
       }
@@ -175,6 +174,9 @@ async function check(engine, options, device) {
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(guest => {
+      // Exercise release checks independently of the optional Admin stream.
+      // A finite HTTP fixture cannot keep a real EventSource connection open.
+      Object.defineProperty(window, 'EventSource', { value: undefined });
       if (!localStorage.getItem('jiuquest:v1')) localStorage.setItem('jiuquest:v1', JSON.stringify({
         ...guest, adminSettings: { music: { enabled: false } },
       }));
