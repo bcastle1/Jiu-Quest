@@ -9,6 +9,7 @@ import { fitFace, fitLegacyCollars, fitLegacyCuffs, fitLegacyElbows, fitLegacyKn
   fitLegacyUpperArms, fitLegacyRankPanels, prepareCast, unpackGlb, jsonGlb } from './animation_cast_models.mjs';
 import { fitLegacyShoulders } from './legacy_shoulders.mjs';
 import { fitLegacyContacts } from './legacy_contacts.mjs';
+import matFit from './legacy_mat.json' with { type: 'json' };
 
 const root = fileURLToPath(new URL('../public/', import.meta.url));
 const dir = '/assets/animation-cast/';
@@ -19,6 +20,22 @@ const models = new Map(readdirSync(resolve(root,'animations/bjj')).filter(n=>n.e
 models.set('opening.glb','/assets/orbit/straight-arm-lock-opening.glb');
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex').slice(0,16);
+
+// The Unity tatami surface sits 27 mm above the GLB origin. For a pair
+// that moves together, position its shared parent once. When a leg, hand
+// or shoulder crosses the mat independently, apply the fitted contact
+// track to the dressed pose, leaving its existing grip helpers intact.
+export function fitLegacyMat(model, name) {
+  const track = matFit[name];
+  if (typeof track !== 'number') {
+    if (!Array.isArray(track)) throw Error('Missing mat contact for ' + name);
+    return fitLegacyContacts(model, name, track, { fitArms: false, fitSkin: false });
+  }
+  const pair = model.doc.nodes.find(node => node.name === 'JQ_Pair');
+  if (!pair || pair.matrix || pair.translation) throw Error('Unexpected pair root in ' + name);
+  pair.translation = [0, track / 1000, 0];
+  return model;
+}
 
 // The offline contact fit and the published cast must see the same surfaces.
 export function fitLegacyGarments(bytes, opening, name) {
@@ -48,7 +65,7 @@ export default function animationCastModels() {
   for (const path of ['assets/unreal-athlete/animated-heads','assets/unreal-athlete/face-angles',
     'assets/unreal-athlete/film-head-angles','assets/unreal-athlete/facial-hair-geometry','assets/unreal-athlete/facial-hair','assets/unreal-athlete/facial-hair-angles','assets/clip-face-tracks','assets/orbit']) addTree(resolve(root,path));
   for (const file of ['./vite_animation_cast.mjs','./animation_cast_models.mjs','./legacy_shoulders.mjs',
-    './legacy_contacts.mjs','./legacy_contacts.json','./legacy_held_skin.json','./legacy_self_contacts.json',
+    './legacy_contacts.mjs','./legacy_contacts.json','./legacy_held_skin.json','./legacy_self_contacts.json','./legacy_mat.json',
     './readPairedPose.mjs','../src/unreal/animationCast.js','../src/unreal/animationSkinColors.json','../src/unreal/studyBelt.js']) {
     fingerprint.update(readFileSync(new URL(file,import.meta.url)));
   }
@@ -68,7 +85,8 @@ export default function animationCastModels() {
     if (!fitted.has(name)) {
       const url = motion + name;
       const dressed = fitLegacyGarments(read(models.get(name)), opening, name);
-      const source = fitLegacyRankPanels(fitLegacyContacts(dressed, name), opening);
+      const grounded = fitLegacyMat(fitLegacyContacts(dressed, name), name);
+      const source = fitLegacyRankPanels(grounded, opening, name);
       const { template } = prepareCast(source, posix.relative('/animations/bjj/',url), null);
       fitted.set(name, { url, source, alias: jsonGlb(template) });
     }

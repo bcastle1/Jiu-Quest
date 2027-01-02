@@ -198,9 +198,28 @@ function withUpdatedBounds(source) {
   return unpackGlb(bytes);
 }
 
+// In the held rear choke the seated defender's loose ends hang 41 mm
+// through the mat. Take up the slack between the knot and the rank panel.
+// The panel and all four stripes move together, preserving their spacing.
+function fitSeatedBelt(source) {
+  for (const end of ['Belt', 'BeltStripe_1', 'BeltStripe_2', 'BeltStripe_3', 'BeltStripe_4']) {
+    const { pos, bounds } = garmentPart(source, 'JQ_Defender_' + end);
+    let low = Infinity, high = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.get(i, 1);
+      pos.set(i, 1, y + .044 * (1 - MathUtils.smoothstep(y, .11, .245)));
+      low = Math.min(low, pos.get(i, 1));
+      high = Math.max(high, pos.get(i, 1));
+    }
+    bounds.min[1] = low;
+    bounds.max[1] = high;
+  }
+}
+
 // Both athletes share triangle indices, but their bind poses can be rotated
 // differently. Identify the stripe end once on the matching upright model.
-export function fitLegacyRankPanels(source, opening) {
+export function fitLegacyRankPanels(source, opening, name) {
+  if (name === 'rear_naked_choke.glb') fitSeatedBelt(source);
   const { doc } = source;
   const mesh = name => doc.meshes[doc.nodes.find(n => n.name === name).mesh];
   const reference = garmentPart(opening, 'UpperBelt');

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Box3, Matrix4, Ray, Vector3 } from 'three';
+import { UNITY_PREVIEWS } from '../src/unity/bridge.js';
 import { unpackGlb } from '../tools/animation_cast_models.mjs';
 import { fitLegacyShoulders } from '../tools/legacy_shoulders.mjs';
 import { readPairedPose } from '../tools/readPairedPose.mjs';
@@ -12,6 +13,8 @@ const version = JSON.parse(plugin.config().define.__JQ_ANIMATION_CAST_VERSION__)
 let serve;
 plugin.configureServer({ middlewares: { use(fn) { serve = fn; } } });
 const opening = unpackGlb(readFileSync(new URL('../public/assets/orbit/straight-arm-lock-opening.glb', import.meta.url)));
+// DojoStage.cs places the 40 mm tiles 7 mm above the scene origin.
+const tatami = .007 + .04 / 2;
 
 function published(move) {
   let bytes;
@@ -35,6 +38,38 @@ function mesh({ doc, bytes, offset }, name) {
     joints: array(attributes.JOINTS_0), weights: array(attributes.WEIGHTS_0),
     bones: skin.joints.map((id, i) => ({ id, bind: new Matrix4().fromArray(binds, 16 * i) })) };
 }
+
+test('Both athletes and their clothing clear the surface of the Unity tatami in every preview', () => {
+  for (const { id } of UNITY_PREVIEWS) {
+    const { model, clip } = published(id);
+    const parts = model.doc.nodes.filter(n => n.mesh !== undefined).map(n => [n.name, mesh(model, n.name)]);
+    const last = clip.subframeTimes.length - 1;
+    for (const step of [0, 1, 2, 3, 4]) {
+      const time = clip.subframeTimes[last * step / 4], world = clip.sample(time);
+      for (const [name, { positions, joints, weights, bones }] of parts) {
+        // Only world Y is needed for the mat. Include every skinned vertex
+        // from both roles, including belt ends, fingers and hair variants.
+        const pose = bones.map(b => world[b.id].clone().multiply(b.bind).elements);
+        let low = Infinity;
+        for (let p = 0, j = 0; p < positions.length; p += 3, j += 4) {
+          let y = 0;
+          for (let k = j; k < j + 4; k++) if (weights[k]) {
+            const m = pose[joints[k]];
+            y += weights[k] * (m[1]*positions[p] + m[5]*positions[p+1] + m[9]*positions[p+2] + m[13]);
+          }
+          low = Math.min(low, y);
+        }
+        const label = `${id} ${name} at ${time}s has a low point at ${low}m`;
+        assert.ok(low >= tatami, label);
+        if (id === 'mount' || id === 'closed_guard') {
+          const top = id === 'mount' ? 'JQ_Attacker_' : 'JQ_Defender_';
+          const bottom = id === 'mount' ? 'JQ_Defender_' : 'JQ_Attacker_';
+          if (name === top + 'GiPantsMesh' || name === bottom + 'GiJacket') assert.ok(low < tatami + .015, label);
+        }
+      }
+    }
+  }
+});
 
 // Identify the same triangles in both rigs using the opening's common Y-up bind space.
 // Only the vertex selection uses that reference. Skin the actual published clip.
@@ -148,6 +183,7 @@ test('Classic keeps the sleeve clear inside the elbow from standing guard to the
 
 test('Classic Rear Naked Choke keeps both forearms clear of the shoulders without moving the grip', () => {
   const { model, clip } = published('rear_naked_choke');
+  assert.deepEqual(clip.gltf.nodes.find(node => node.name === 'JQ_Pair').translation, [0, tatami, 0]);
   const source = readFileSync(new URL('../public/animations/bjj/rear_naked_choke.glb', import.meta.url));
   const original = readPairedPose(fitLegacyShoulders(source));
   const dressed = readPairedPose(fitLegacyGarments(source, opening, 'rear_naked_choke.glb').bytes);
@@ -185,7 +221,14 @@ test('Classic Rear Naked Choke keeps both forearms clear of the shoulders withou
     for (const { joints } of original.gltf.skins) for (const [i, id] of joints.entries()) {
       const label = original.gltf.nodes[id].name + ' at ' + time;
       assert.ok(fitted[id].equals(authored[id]), label);
-      if (i < 55) assert.ok(world[id].equals(authored[id]), label);
+      if (i < 55) {
+        // Adding the shared height before matrix multiplication can round
+        // the Y offset differently. All other matrix elements remain exact.
+        const actual = world[id].clone();
+        assert.ok(Math.abs(actual.elements[13] - authored[id].elements[13] - tatami) < 1e-12, label);
+        actual.elements[13] = authored[id].elements[13];
+        assert.ok(actual.equals(authored[id]), label);
+      }
     }
     const grip = attacker.bones.map(({ id, bind }) => world[id].clone().multiply(bind));
     assert.ok(!intersects(grippingHand(grip), outside(grip)), 'fingers poke through the shoulder at ' + time);
@@ -243,6 +286,7 @@ test('Classic hands and sleeves stay outside their own jacket, legs and opposite
     ['standing_stance', [0]], ['armbar', [4, 56.5, 76]], ['double_leg', [56, 64, 85.75, 96]],
     ['trap_roll_escape', [32, 68, 104.5]], ['triangle_choke', [28, 52, 72, 108]],
     ['rear_naked_choke', [24, 56, 68.5, 84, 96]],
+    ['side_control', [0, 32.5, 65]],
   ]) {
     const { model, clip } = published(move);
     const frames = keys.map(key => clip.sample(clip.subframeTimes[4*key]));
