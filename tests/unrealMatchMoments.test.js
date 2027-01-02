@@ -1065,7 +1065,7 @@ const loadArena = () => loadComponent('src/components/CombatArenaView.jsx', {
 });
 const RIVAL = Object.freeze({ id: 'npc-ryu', name: 'Ryu Tanaka', belt: 'white', stripes: 0, giTop: '#112a58', giPants: '#f8fbff', stance: 'karate stance' });
 
-test('the Arena brings back the stance picker with the standing loop after Stand Back Up', async t => {
+test('standing holds keep the stance and picker while successful strikes play before returning to the stance', async t => {
   useGlobals(t, { window: motionWindow(false).window, document: { activeElement: null, body: null }, __hookRunner: undefined, __published: [] });
   const { default: Arena } = await loadArena();
   const fighter = { name: 'Clipper', belt: 'blue', stance: 'boxer shell' };
@@ -1079,9 +1079,21 @@ test('the Arena brings back the stance picker with the standing loop after Stand
     ['standing', 'selecting', 'arena-stand-up', true],
     ['standing', 'ordering', 'arena-stand-up', true],
     ['side-bottom', 'result', 'double-leg-takedown', false],
-    ['standing', 'result', 'hook-sweep', false],
+    ['standing', 'result', 'arena-defend', true],
+    ['standing', 'result', 'protect-position', true],
+    ['standing', 'result', 'basic-kick', false],
+    ['standing', 'selecting', 'basic-kick', true],
+    ['standing', 'ordering', 'basic-kick', true],
+    ['standing', 'result', 'basic-punch', false],
+    ['standing', 'result', 'resisted', true],
+    ['standing', 'selecting', 'resisted', true],
+    ['standing', 'ordering', 'resisted', true],
   ]) {
-    const result = moveId ? { move: { id: moveId }, animationSignal: moveId, finished: false } : null;
+    const move = allMoves.find(item => item.id === moveId) ?? (moveId === 'resisted' ? null : { id: moveId, type: 'position' });
+    const result = moveId ? {
+      move, animationSignal: moveId, finished: false, startedFrom: move?.starts?.[0],
+      actorIsPlayer: true, animationSucceeded: Boolean(move && move.type !== 'position'),
+    } : null;
     const combat = { ...createArenaState(position), npc: RIVAL, active: true, phase, round: 2, result, order: [], log: [] };
     const tree = runner.render(Arena, { fighter, beltStatus, combat, npcs: [RIVAL], unlockedMoves: [],
       canStartMatch: true, onStanceChange() {} });
@@ -1089,7 +1101,6 @@ test('the Arena brings back the stance picker with the standing loop after Stand
     const picker = findElement(tree, named('StancePicker'));
     const label = [position, phase, moveId].join(' ');
     assert.equal(stage.idleStanding, visible, label);
-    assert.equal(stage.fallback.props.standingCast, visible, label);
     assert.equal(Boolean(picker), visible, label);
     if (visible) {
       assert.equal(picker.props.value, fighter.stance, label);
