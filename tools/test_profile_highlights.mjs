@@ -17,7 +17,8 @@ const read = url => sharp(fileURLToPath(new URL('../public' + url, import.meta.u
 
 // Measure the final 8-bit pixels separately from the exposure calculation.
 // Include the translucent perimeter and check tilt and glints independently.
-function highlights(data, width, threshold) {
+function highlights(data, width, threshold, mid) {
+  let fill = 0, fillHeight = 0;
   let first = width, last = 0, energy = 0, center = 0, count = 0;
   let top = data.length, bottom = 0, vertical = 0;
   const bins = new Uint32Array(256);
@@ -35,6 +36,11 @@ function highlights(data, width, threshold) {
       bins[value]++;
       count++;
     }
+    // Include the wider pool of light on the temple. Limit the influence
+    // of the strongest glints, which already have their own measurement.
+    const soft = Math.max(0, Math.min(value, threshold) - mid) ** 2 * alpha;
+    fill += soft;
+    fillHeight += soft * y;
     const weight = Math.max(0, value - threshold) * alpha;
     center += x * weight;
     vertical += y * weight;
@@ -44,6 +50,7 @@ function highlights(data, width, threshold) {
   for (let i = 1; i < bins.length; i++) bins[i] += bins[i - 1];
   return {
     x: (center / energy - first) / (last - first + 1),
+    fillY: (fillHeight / fill - top) / (bottom - top + 1),
     y: (vertical / energy - top) / (bottom - top + 1),
     strength: energy / (255 * count),
     sheen: bins.findIndex(n => n > .97 * (count - 1)),
@@ -68,6 +75,7 @@ const cell = new Uint8ClampedArray(scores.length * 4);
 const before = new Uint8ClampedArray(cell.length);
 for (const color of colors) {
   let samples = 0, original = 0, corrected = 0, peakError = 0, tiltError = 0, midError = 0;
+  let sides = 0, sideError = 0, sideFillError = 0;
   let selectedViews = 0, maxWidthError = 0, totalHeightError = 0;
   const shifts = [], deviations = [];
   for (const [style, { source, knots }] of Object.entries(tones)) {
@@ -79,7 +87,7 @@ for (const color of colors) {
     const target = measurePortraitShine(portrait.data, portrait.info.width, color !== 'groom');
     assert.ok(target, style);
     const threshold = target.mid + .4 * target.span;
-    const ref = highlights(portrait.data, portrait.info.width, threshold);
+    const ref = highlights(portrait.data, portrait.info.width, threshold, target.mid);
     for (const pitch of [0, -8, 10, 20, 30]) {
       let previous, sheet, last = ref;
       for (let angle = 0; angle < 360; angle += pitch ? 15 : 5) {
@@ -95,7 +103,7 @@ for (const color of colors) {
         shadeProfileHair(cell, knots, color);
         before.set(cell);
         matchPortraitShine(cell, 416, target, scores, style);
-        const old = highlights(before, 416, threshold), now = highlights(cell, 416, threshold);
+        const old = highlights(before, 416, threshold, target.mid), now = highlights(cell, 416, threshold, target.mid);
         original += Math.abs(old.x - ref.x);
         const deviation = Math.abs(now.x - ref.x);
         if (style in verticalLimits) {
@@ -103,6 +111,11 @@ for (const color of colors) {
           maxWidthError = Math.max(maxWidthError, deviation);
           totalHeightError += Math.abs(now.y - ref.y);
           selectedViews++;
+          if ((angle >= 60 && angle <= 120) || (angle >= 240 && angle <= 300)) {
+            sides++;
+            sideError += Math.abs(now.y - ref.y);
+            sideFillError += Math.abs(now.fillY - ref.fillY);
+          }
           assert.ok(deviation < .0001, label + ' misplaced reflection');
           assert.ok(now.strength > .15 * ref.strength, label + ' reflection too dim');
           assert.ok(Math.abs(now.peak - ref.peak) <= 6, label + ' lost bright strands');
@@ -137,8 +150,12 @@ for (const color of colors) {
       assert.ok(sheenError / styleViews < (style === 'brush-cut' ? .24 : .05), label + ' lost soft light');
     }
   }
+  assert.equal(sides, 330);
+  assert.ok(sideError / sides < .087, color + ' steep angle highlight drift');
+  assert.ok(sideFillError / sides < .03, color + ' steep angle fill drift');
+  console.log(`${color} · ${sides} steep views · highlight height ${(100 * sideError / sides).toFixed(3)}% · fill height ${(100 * sideFillError / sides).toFixed(3)}%`);
   assert.equal(selectedViews, 840);
-  assert.ok(totalHeightError / selectedViews < .059, color + ' braid and short cut vertical drift');
+  assert.ok(totalHeightError / selectedViews < .0575, color + ' braid and short cut vertical drift');
   console.log(`${color} · ${selectedViews} braid and short cut views · worst horizontal ${(100 * maxWidthError).toFixed(4)}% · mean vertical ${(100 * totalHeightError / selectedViews).toFixed(3)}%`);
   const p95 = values => values.sort((a, b) => a - b)[Math.floor(.95 * values.length)];
   assert.ok(corrected < original * .6 && corrected / samples < .003, color + ' horizontal drift');
