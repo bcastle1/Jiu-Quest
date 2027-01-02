@@ -130,6 +130,9 @@ export function scoreMove({ move, current, opposingMove, fighter, settings, belt
 }
 
 export function scoreNpc({ current, move, opposingMove, settings, variance }) {
+  if (move && repeatLimitReached(current.opponentStreak, move.id)) {
+    return { total: 0, eligible: false, repeatLimit: true };
+  }
   if (move && !canExecuteArenaMove(move, current, 'opponent', opposingMove)) return { total: 0, eligible: false };
   const { npc } = current;
   const base = npcBaseDifficulty(npc);
@@ -169,8 +172,10 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   const playerRate = Math.round(playerScore.total);
   const npcRate = Math.round(npcScore.total);
   const tied = move.successChance == null && playerScore.eligible && npcScore.eligible && playerRate === npcRate;
-  const playerWins = tied ? tieWinner(move, npcMove)
+  let playerWins = tied ? tieWinner(move, npcMove)
     : playerScore.eligible && (move.successChance != null ? chanceRoll < move.successChance : playerRate > npcRate);
+  // A failed counter or guard-break roll cannot give a blocked reply a win.
+  if (playerWins === false && npcScore.repeatLimit) playerWins = null;
   const start = normalizeArenaState(current);
   const { end: next, move: winnerMove, headlineParts, finished, startedFrom, defense, strikesLanded, knockdown } =
     resolveTechniques(current, { start, choice, replyRoute, playerWins, playerScore, npcScore });
@@ -178,8 +183,9 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
     : playerScore.eligible ? '' : `${move.name} needed a different attack. `;
   const reply = npcMove?.name ?? 'resistance';
   const lineParts = move.successChance != null
-    ? `${feedback}${move.name} · ${playerRate}% chance · ${playerWins ? 'Succeeded' : 'Failed'} against ${reply}.`
+    ? [`${feedback}${move.name} · ${playerRate}% chance · ${playerWins ? 'Succeeded' : 'Failed'} against ${reply}${npcScore.repeatLimit ? ' 0%' : ''}.`]
     : [feedback, fighterSlot, ` · ${move.name} ${playerRate}% vs. `, opponentSlot, ` · ${reply} ${npcRate}%.`];
+  if (npcScore.repeatLimit) lineParts.push(' ', opponentSlot, ' reached the repeat limit.');
   if (tied && playerWins !== null) lineParts.push(' Defense wins the tie.');
   if (playerScore.takedownBonus || npcScore.takedownBonus) lineParts.push(' Takedown vs. strike +50% (max 100%).');
   const submission = describeSubmission(playerScore);
@@ -206,6 +212,7 @@ export function settleExchange(current, { fighter, belt, settings, arenaMoves, u
   return {
     ...current, ...cleared, ...next, result, strikesLanded,
     arenaStreak: nextArenaStreak(current.arenaStreak, move.id),
+    opponentStreak: npcMove ? nextArenaStreak(current.opponentStreak, npcMove.id) : current.opponentStreak,
     phase: finished ? 'finished' : 'result',
     active: !finished,
     round: finished ? current.round : current.round + 1,
@@ -221,7 +228,7 @@ function resolveTechniques(current, { start, choice, replyRoute, playerWins, pla
     return {
       move: null, startedFrom: null, defense: null, finished: false, end: start,
       strikesLanded, knockdown: false,
-      headlineParts: ['Exchange tied. Both fighters hold position.'],
+      headlineParts: [npcScore.repeatLimit ? 'Both moves failed. Both fighters hold position.' : 'Exchange tied. Both fighters hold position.'],
     };
   }
   const move = choice.move;
@@ -240,7 +247,7 @@ function resolveTechniques(current, { start, choice, replyRoute, playerWins, pla
   // A defended submission reverses the roles even though the attacker
   // outscored the defender. Otherwise the winner stops the opposing
   // attempt, with or without a successful counter of its own.
-  const opposingAttempt = playerWins ? npcMove : playerScore.eligible ? move : null;
+  const opposingAttempt = playerWins ? (npcScore.eligible ? npcMove : null) : (playerScore.eligible ? move : null);
   const stopped = defended ? attack : opposingAttempt;
   // A voluntary position change isn't an attack for the announcer to call.
   const defense = !finished && stopped && !stopped.voluntary && stopped.category !== 'defense' ? {

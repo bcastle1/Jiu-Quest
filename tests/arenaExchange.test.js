@@ -34,7 +34,8 @@ test('the fourth consecutive attempt fails even after a miss, until a different 
   const options = { arenaMoves: [hold, punch], unlockedMoves: [hold, punch] };
   let match = start('standing');
   for (const count of [1, 2, 3]) {
-    match = submit({ ...match, npc: { ...npc, difficulty: count === 2 ? 100 : 0 } }, hold, options);
+    match = submit({ ...match, npc: { ...npc, difficulty: count === 2 ? 100 : 0 } }, hold,
+      { ...options, arenaMoves: count === 2 ? [punch, hold] : options.arenaMoves });
     assert.equal(match.result.playerWins, count !== 2);
     assert.ok(match.result.playerScore.total > 0);
     assert.deepEqual(match.arenaStreak, { moveId: hold.id, count });
@@ -55,6 +56,87 @@ test('the fourth consecutive attempt fails even after a miss, until a different 
   assert.equal(different.result.playerWins, false);
   assert.deepEqual(different.arenaStreak, { moveId: punch.id, count: 1 });
   assert.ok(submit(different, hold, options).result.playerScore.total > 0);
+});
+
+test('an opponent repeating the same move in a match fails on the fourth and resets only by switching moves', () => {
+  const hold = byId('protect-position');
+  const punch = byId('basic-punch');
+  const options = { arenaMoves: [hold, punch], unlockedMoves: [hold, punch] };
+  let match = start('standing');
+  for (const count of [1, 2, 3]) {
+    match = submit({ ...match, npc: { ...npc, difficulty: count === 2 ? 0 : 100 } }, count === 2 ? punch : hold, options);
+    assert.equal(match.result.playerWins, count === 2);
+    assert.deepEqual(match.opponentStreak, { moveId: hold.id, count });
+    assert.ok(match.result.npcScore.total > 0);
+  }
+  const fourth = submit(match, punch, options);
+  assert.equal(fourth.result.playerWins, true);
+  assert.equal(fourth.result.npcScore.total, 0);
+  assert.equal(fourth.result.move.id, punch.id);
+  assert.equal(fourth.npcExchanges, match.npcExchanges);
+  assert.match(fourth.result.line, /Rival · .* 0%. Rival reached the repeat limit/);
+  assert.match(presentCombat(fourth, 'Player', { ...npc, name: 'Another' }).log[1], /Another reached the repeat limit/);
+  const fifth = submit(fourth, hold, options);
+  assert.equal(fifth.result.npcScore.total, 0);
+  const changed = submit(fifth, hold, { ...options, arenaMoves: [punch, hold] });
+  assert.deepEqual(changed.opponentStreak, { moveId: punch.id, count: 1 });
+  assert.ok(submit(changed, hold, options).result.npcScore.total > 0);
+});
+
+test('a fourth opponent submission cannot end the match, even across rematches', () => {
+  const choke = byId('guillotine-choke');
+  const hold = byId('protect-position');
+  const options = { arenaMoves: [choke, hold], unlockedMoves: [hold] };
+  let opponentStreak;
+  for (const count of [1, 2, 3, 4]) {
+    const match = submit({ ...start('standing'), opponentStreak, npc: { ...npc, difficulty: 100 } }, hold, options);
+    opponentStreak = match.opponentStreak;
+    assert.equal(match.result.opponentMoveId, choke.id);
+    assert.equal(match.result.finished, count < 4);
+    assert.equal(match.result.matchPlayerWins, count < 4 ? false : null);
+    if (count === 4) {
+      assert.equal(match.result.playerWins, true);
+      assert.equal(match.result.npcScore.total, 0);
+      assert.equal(match.result.defense, null);
+      assert.equal(match.position, 'standing');
+    }
+  }
+});
+
+test('both fourth attempts hold position without a win, animation or knockdown for either side', () => {
+  const punch = byId('basic-punch');
+  const streak = { moveId: punch.id, count: 3 };
+  const before = {
+    ...start('standing'), arenaStreak: streak, opponentStreak: streak, strikesLanded: { fighter: 2, opponent: 2 },
+  };
+  const after = submit(before, punch, { arenaMoves: [punch], unlockedMoves: [punch] });
+  assert.deepEqual([after.result.playerScore.total, after.result.npcScore.total], [0, 0]);
+  assert.deepEqual([after.playerExchanges, after.npcExchanges], [0, 0]);
+  assert.equal(after.result.playerWins, null);
+  assert.equal(after.result.move, null);
+  assert.equal(after.result.animationSucceeded, false);
+  assert.equal(after.result.knockdown, false);
+  assert.equal(exchangeCall(after.result), null);
+  assert.deepEqual(after.strikesLanded, before.strikesLanded);
+  assert.equal(after.position, 'standing');
+  assert.equal(after.active, true);
+});
+
+test('a missed fixed-odds action cannot award a blocked sweep and passive resistance does not count', () => {
+  const sweep = byId('elevator-sweep');
+  const current = { ...start('guard-top'), round: 2, opponentStreak: { moveId: sweep.id, count: 3 } };
+  const action = playerOptions(current, [], []).find(move => move.id === 'arena-break-guard');
+  const after = settleExchange(current, { ...turn, action, chanceRoll: 0.9, arenaMoves: [sweep], unlockedMoves: [] });
+  assert.equal(after.result.playerWins, null);
+  assert.equal(after.npcExchanges, 0);
+  assert.equal(after.position, current.position);
+  assert.match(after.result.line, /50% chance · Failed.*0%.*repeat limit/);
+  const arm = byId('americana-armlock');
+  const resisted = submit({ ...start('mount-top'), opponentStreak: current.opponentStreak }, arm,
+    { arenaMoves: [arm], unlockedMoves: [arm] });
+  assert.equal(resisted.result.opponentMoveId, null);
+  assert.ok(resisted.result.npcScore.total > 0);
+  assert.deepEqual(resisted.opponentStreak, current.opponentStreak);
 });
 
 test('a submission cannot win a fourth match in a row even with a perfect order and maximum bonuses', () => {
@@ -523,7 +605,7 @@ test('the first successful submission wins even after losing more than eight exc
     fighter: { ...fighter, progress: { ...fighter.progress, [hold.id]: 50 } },
   };
   for (let round = 1; round <= 12; round++) {
-    current = submit(current, round % 2 ? control : hold, controlTurn);
+    current = submit(current, round % 2 ? control : hold, { ...controlTurn, draw: round % 2 ? 0 : 0.99 });
     assert.equal(current.position, 'mount-top');
     assert.equal(current.round, round + 1);
     assert.equal(current.active, true);
