@@ -94,7 +94,10 @@ class CompilerOutputTests(unittest.TestCase):
         path = write(base / "UnrealGame/Shipping/ArmbarWeb/ArmbarStage.cpp.o", b"\0asm\1\0\0\0" + bytes(2000))
         pch = write(base / "ArmbarWeb/Shipping/Engine/SharedPCH.Engine.Project.ValApi.ValExpApi.Cpp20.h", "// header")
         header = write(pch.with_suffix(".h.gch"), b"CPCH" + bytes(2000))
-        for output, source, mode in ((path, self.source, "c++"), (header, pch, "c++-header")):
+        core = write(base / "ArmbarWeb/Shipping/Core/SharedPCH.Core.Cpp20.h", "// generated")
+        core_header = write(core.with_suffix(".h.gch"), b"CPCH" + bytes(2000))
+        for output, source, mode in ((path, self.source, "c++"), (header, pch, "c++-header"),
+                                     (core_header, core, "c++-header")):
             command = f'-x {mode}\n"{source.as_posix()}"\n-o "{output.as_posix()}"'
             rsp = write(output.with_suffix(output.suffix + ".rsp"), command)
             self.assertTrue(compiler.is_compiler_output(self.project, output, *WEB))

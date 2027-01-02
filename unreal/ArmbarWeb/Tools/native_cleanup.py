@@ -61,6 +61,25 @@ def verified_source(project):
     return commit if not expected else None
 
 
+def same_build_inputs(before, after):
+    """Permit unrelated fast-forwards only after both GitHub tips have been verified."""
+    if not before or not after:
+        return False
+    if before == after:
+        return True
+    try:
+        storage._git("merge-base", "--is-ancestor", before, after)
+        # Compare the entire project tree (including the packaging and cleanup
+        # scripts) and its separate prebuild hook. Missing objects stop cleanup.
+        def inputs(commit):
+            return storage._git("ls-tree", "-z", commit, "--", "unreal/ArmbarWeb",
+                                "tools/prepare_output_storage.ps1")
+        baseline = inputs(before)
+        return baseline.count(b"\0") == 2 and baseline == inputs(after)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
 def _receipt(path):
     if not os.path.lexists(path):
         return None
@@ -89,7 +108,7 @@ class Build:
 
     def finish(self, canceled=lambda: False):
         end = time.time_ns()
-        if canceled() or verified_source(self.project) != self.commit:
+        if canceled() or not same_build_inputs(self.commit, verified_source(self.project)):
             return 0, 0
         plan = []
         for key, previous in self.receipts.items():
